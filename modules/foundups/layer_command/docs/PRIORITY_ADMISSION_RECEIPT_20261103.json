@@ -1,0 +1,109 @@
+{
+  "artifact_files": {
+    "full-regression.xml": "e1e12d8846727d655292cc236c1a529f2b74c83fc7257b28e07906cebcd683a6",
+    "generation-receipt.json": "584544f41504ea7242905c8b12d564b30c914576337596dd6fb43e54c17beaf5",
+    "grammar-source.py": "c676eab0948051d67fb10a863e357ecec13cb26943de03fb2ad9e0623166badb",
+    "implementation.py": "0bf85a426eb5c84821af11be491e0866ec70791c28b7e3e3782808724bf2ece2",
+    "independent-oracle-before-review.py": "c6d666f03cf6d81eade7707abe7e4e316884d7825dc663d10431f36edd449e1c",
+    "initial-oracle.xml": "1762e948f722d1e792ad7a89db37954a838a26a6f6fc29b0915eaba03b978a4a",
+    "oracle-source-sha256.txt": "fcd5f4de8d909d3b985c3d96046eab9538fe52b6ded44442af5bc5f36e764f02",
+    "paid-ledger-snapshot.json": "237ce4c2497c4ffe4136b7c69055074b8dba041f301523e9163f124ccc00f367",
+    "pattern_memory.db": "311a3bfbdfd9e4c807e51769cff3029fec44058578db2912cb98052a6355ec72",
+    "receipt-builder.py": "b1556eb6a60b057f3cf4b6b94e0028fa557eb3922e8298dc3df04b1ecba75fb3",
+    "repair-request.json": "274c53a43e0f62328b89d1118671aa7fa6ab3ea54a16189046f2f33572271abc",
+    "repair-response.json": "3c76a54da35e8c9fd7c96593414e1163257501c185d4268d540663e9a8b85a07",
+    "repaired-implementation.py": "8acc2a3406d4e73ac43ad9efc3545e55e567acfa20fb87ab25662f1f4cd42d7c",
+    "repaired-oracle.xml": "df144a7b1d6da22b1403ae9a4e43d792a8ddd85290336df77c119d4f37dbf33d",
+    "repaired-tests.py": "e3af469eaa86e0c8dbee271eee5f4da99eba2e821607861679b9e204ba857e55",
+    "request.json": "c4799c13959554bafe48d027850b2ded2fa54b4e6a29e824518be99b7b02946d",
+    "response.json": "8401b46991b3dd59fddeec1e5542b20b3b0d68061b914fbf9503c51f0975b871",
+    "source-snapshot/modules/foundups/layer_command/src/commander_policy.py": "c676eab0948051d67fb10a863e357ecec13cb26943de03fb2ad9e0623166badb",
+    "source-snapshot/modules/foundups/layer_command/src/priority_microchange.py": "73fe07bc0a94f85a82a1db2681a87ee859d87c90cd8508a0fb4b5f836085a383",
+    "source-snapshot/modules/foundups/layer_command/tests/test_priority_microchange_oracle.py": "c6d666f03cf6d81eade7707abe7e4e316884d7825dc663d10431f36edd449e1c",
+    "source-snapshot/modules/infrastructure/shared_utilities/lm_studio_native_transport.py": "8b5d6f69de87194992c84827bac38111daca8b0d77f141165b4198e04bc44f95",
+    "source-snapshot/modules/infrastructure/shared_utilities/local_llm_backends.py": "ebeb088efdbdc93f338c18f24f45b19949436ddd15378c2da81e0a2f1ef8f228",
+    "tests.py": "0b9a99d799280ccfe9b530c9721509323277b87c5bd5734dea7d52251419a75c",
+    "wre-observation.json": "0e192a3fc28331d65dc9a38e2d63a7ffcbdd210958c76a89223505f62ed713fb"
+  },
+  "artifact_root": "O:\\AgentData\\RSI\\scratch\\layer-command-priority-adapter-20261103-0951",
+  "limits": [
+    "Pure admission helper only; immutable priority derivation, runner routing and independent feedback-plan branch remain next.",
+    "No new game-policy improvement, trained weights or production qualification is claimed.",
+    "Model-generated tests had invalid imports/fixtures and remain unaccepted; independent oracle supplies validation."
+  ],
+  "schema_version": "layer_command_priority_admission.v1",
+  "source_files": {
+    "modules/foundups/layer_command/src/commander_policy.py": "c676eab0948051d67fb10a863e357ecec13cb26943de03fb2ad9e0623166badb",
+    "modules/foundups/layer_command/src/priority_microchange.py": "73fe07bc0a94f85a82a1db2681a87ee859d87c90cd8508a0fb4b5f836085a383",
+    "modules/foundups/layer_command/tests/test_priority_microchange_oracle.py": "c6d666f03cf6d81eade7707abe7e4e316884d7825dc663d10431f36edd449e1c",
+    "modules/infrastructure/shared_utilities/lm_studio_native_transport.py": "8b5d6f69de87194992c84827bac38111daca8b0d77f141165b4198e04bc44f95",
+    "modules/infrastructure/shared_utilities/local_llm_backends.py": "ebeb088efdbdc93f338c18f24f45b19949436ddd15378c2da81e0a2f1ef8f228"
+  },
+  "source_parent": "9bf3e79c32503943f3808c39a39f6919fd1aa307",
+  "summary": {
+    "admitted_adjacent_pairs": 72,
+    "automatic_runner_integration": false,
+    "cloud_calls": 0,
+    "component": "priority_microchange.validate_priority_microchange",
+    "final_oracle_passes": 34,
+    "frozen_sources_unchanged": true,
+    "generated_test_drafts": "QUARANTINED_NOT_EXECUTED",
+    "initial_oracle_failures": 30,
+    "initial_oracle_passes": 4,
+    "local_generations": 2,
+    "measured_local_tokens": 3469,
+    "model": "resident qwen3.5-4b",
+    "new_trial_games": 0,
+    "paid_calls_remaining": 4,
+    "paid_calls_used": 8,
+    "paid_ledger_unchanged": true,
+    "permutation_pairs": 576,
+    "production_promotion": false,
+    "rejected_other_pairs": 504,
+    "semantic_repairs": 1
+  },
+  "validation": {
+    "additional_subtests": 179,
+    "full_game_registry_tests": 376,
+    "junit": {
+      "initial": {
+        "errors": "0",
+        "failures": "30",
+        "hostname": "DESKTOP-1R4S7E6",
+        "name": "pytest",
+        "skipped": "0",
+        "tests": "34",
+        "time": "0.385",
+        "timestamp": "2026-11-03T09:53:38.346062+09:00"
+      },
+      "oracle": {
+        "errors": "0",
+        "failures": "0",
+        "hostname": "DESKTOP-1R4S7E6",
+        "name": "pytest",
+        "skipped": "0",
+        "tests": "34",
+        "time": "0.219",
+        "timestamp": "2026-11-03T09:55:12.061827+09:00"
+      },
+      "regression": {
+        "errors": "0",
+        "failures": "0",
+        "hostname": "DESKTOP-1R4S7E6",
+        "name": "pytest",
+        "skipped": "0",
+        "tests": "555",
+        "time": "173.607",
+        "timestamp": "2026-11-03T09:55:56.769935+09:00"
+      }
+    },
+    "oracle_authorship": "Coordinator oracle saved before reading model source",
+    "oracle_tests": 34,
+    "paid_ledger": "BYTE_IDENTICAL",
+    "prior_receipt_sources": "UNCHANGED",
+    "test_registry_quarantined": 260,
+    "test_registry_total": 1837,
+    "worker_source_application": "Repaired model implementation with module docstring and whitespace normalization only",
+    "wre_owner": "WRE PatternMemory.record_learning_event"
+  }
+}

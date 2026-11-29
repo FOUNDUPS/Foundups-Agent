@@ -1,0 +1,352 @@
+{
+  "comparisons": [
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 0,
+      "matched_outcome_count": 64,
+      "profile_id": "legacy-initial",
+      "same_trajectory_count": 64,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 56,
+      "profile_id": "commander-0-baseline",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 33,
+      "profile_id": "commander-0-observe",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 36,
+      "profile_id": "commander-0-move",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 56,
+      "profile_id": "commander-1-baseline",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 33,
+      "profile_id": "commander-1-observe",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 36,
+      "profile_id": "commander-1-move",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 40,
+      "profile_id": "commander-2-baseline",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 32,
+      "profile_id": "commander-2-observe",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 37,
+      "profile_id": "commander-2-move",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 56,
+      "profile_id": "commander-3-baseline",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 33,
+      "profile_id": "commander-3-observe",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "legacy-initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 36,
+      "profile_id": "commander-3-move",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    }
+  ],
+  "compatibility": {
+    "current_viewer_exporter_compatible": false,
+    "replay_format": "ARENA_POLICY_AGNOSTIC_5_KEYS"
+  },
+  "contract_digest": "ce1727c2884a8848fb887ce107072b0607b3b04f730d5dbe00ce54b46dd1150e",
+  "coordinator_sha256": "8dbaaa2412cb9292b6ccc9c2078faff8014c3369a2cf9a02d35fa16b41f4b205",
+  "driver_sha256": "19b75ffd14a5f28d03102e6a318350d20cccc1b2b2c933087378c129cf4f9ddf",
+  "evidence_kind": "unsigned_local_scripted_development_summary",
+  "generated_at": "2026-11-02T18:12:01.540947+00:00",
+  "groups": [
+    {
+      "id": "group-d0aaadcafa60435c7539a6da4dbe5039f511277032bba478786b59e4ee42f99c",
+      "profiles": [
+        "legacy-initial"
+      ]
+    },
+    {
+      "id": "group-50f9178f021867967b1651eb0b09923360039c11e17609549ba58cb4ad72a39f",
+      "profiles": [
+        "commander-0-baseline",
+        "commander-1-baseline",
+        "commander-3-baseline"
+      ]
+    },
+    {
+      "id": "group-3caa0489f46258f7eadaa808b7126c14cd4e5ac089a01efa07a33ba30a0ab352",
+      "profiles": [
+        "commander-0-observe",
+        "commander-1-observe",
+        "commander-3-observe"
+      ]
+    },
+    {
+      "id": "group-ed4ce67fe4ea8ec2ef508a70e221bd54d0e553ec93a63939b03dfcb917c70119",
+      "profiles": [
+        "commander-0-move",
+        "commander-1-move",
+        "commander-3-move"
+      ]
+    },
+    {
+      "id": "group-1260c3f710e9d27c56b7ab40d622a34f1aa16877557e3acb1a47cb88efdf012b",
+      "profiles": [
+        "commander-2-baseline"
+      ]
+    },
+    {
+      "id": "group-8a819fd8b709d2a4c143f7ec6ea9a794055d23a0afc85f6bd2048fcf486d1fb4",
+      "profiles": [
+        "commander-2-observe"
+      ]
+    },
+    {
+      "id": "group-994ba1e406e860e974dc87e6e16737771e0f34eef513de974139afb1b890e746",
+      "profiles": [
+        "commander-2-move"
+      ]
+    }
+  ],
+  "independent_audit": {
+    "accepted": true,
+    "declared_controller_team_turns_rebound": 40442,
+    "historical_files_unchanged": 3849,
+    "legacy_contexts_exact_parity": 64,
+    "path": "O:\\AgentData\\RSI\\scratch\\layer-command-commander-development-20261103\\independent-audit.json",
+    "replays_verified": 832,
+    "sha256": "1b7dc98a052a3b4d4cb065aeb22e855720f4f0e1aa4f3bf73f79771aad112c77"
+  },
+  "jst_date": "2026-11-03",
+  "limitations": [
+    "Scripted public-development probes; no native model generated or retained policy, held-out qualification or statistical generalization claim.",
+    "Exact action groups apply only to this recorded suite.",
+    "Five-key policy-independent arena replays bind declared controllers in the separate contract/report; current viewer exporter requires an explicit adapter.",
+    "No source mutation to previous referee/evaluators/runtime/viewer, production admission or lifecycle advancement."
+  ],
+  "preservation": {
+    "exposed_public_seeds": [
+      92001,
+      92002,
+      92003,
+      92004,
+      92005,
+      92006,
+      92007,
+      92008
+    ],
+    "historical_files_unchanged": 3849,
+    "native_allocation": "CLOSED:24/24; no reset or extension",
+    "original_incumbent_unchanged": true,
+    "prior_exposed_seed_count": 224,
+    "prior_seed_overlap": false,
+    "wre_counts": {
+      "learning_events": 1,
+      "skill_outcomes": 0,
+      "skill_variations": 0
+    }
+  },
+  "profiles": [
+    {
+      "controller": "legacy",
+      "fitness": 0.4921875,
+      "group": "group-d0aaadcafa60435c7539a6da4dbe5039f511277032bba478786b59e4ee42f99c",
+      "id": "legacy-initial",
+      "profile_digest": "44112936c2374b6d9eafe6985a9d3d55e4e6f3d5ed1f5c604e0e8dcaf41d14d2",
+      "suite_trajectory_digest": "d0aaadcafa60435c7539a6da4dbe5039f511277032bba478786b59e4ee42f99c"
+    },
+    {
+      "controller": "commander",
+      "fitness": 0.5234375,
+      "group": "group-50f9178f021867967b1651eb0b09923360039c11e17609549ba58cb4ad72a39f",
+      "id": "commander-0-baseline",
+      "profile_digest": "c03bccae0ec1fe92efba0ad149e0b29853ee111453538c21a1f038f1e8755259",
+      "suite_trajectory_digest": "50f9178f021867967b1651eb0b09923360039c11e17609549ba58cb4ad72a39f"
+    },
+    {
+      "controller": "commander",
+      "fitness": 0.0625,
+      "group": "group-3caa0489f46258f7eadaa808b7126c14cd4e5ac089a01efa07a33ba30a0ab352",
+      "id": "commander-0-observe",
+      "profile_digest": "d0687fc188a580ce52739e979c54ce30a836c1a7a9f13757cd5556a512ae7f6b",
+      "suite_trajectory_digest": "3caa0489f46258f7eadaa808b7126c14cd4e5ac089a01efa07a33ba30a0ab352"
+    },
+    {
+      "controller": "commander",
+      "fitness": 0.5078125,
+      "group": "group-ed4ce67fe4ea8ec2ef508a70e221bd54d0e553ec93a63939b03dfcb917c70119",
+      "id": "commander-0-move",
+      "profile_digest": "e9c188a00f80a3e5160f78a18ae2b241666d637d98203c82969f94e5405d3acf",
+      "suite_trajectory_digest": "ed4ce67fe4ea8ec2ef508a70e221bd54d0e553ec93a63939b03dfcb917c70119"
+    },
+    {
+      "controller": "commander",
+      "fitness": 0.5234375,
+      "group": "group-50f9178f021867967b1651eb0b09923360039c11e17609549ba58cb4ad72a39f",
+      "id": "commander-1-baseline",
+      "profile_digest": "e82bfb23c9f493cdb22bd04c48643667ed02236baefc8eea9609bba41f0f4941",
+      "suite_trajectory_digest": "50f9178f021867967b1651eb0b09923360039c11e17609549ba58cb4ad72a39f"
+    },
+    {
+      "controller": "commander",
+      "fitness": 0.0625,
+      "group": "group-3caa0489f46258f7eadaa808b7126c14cd4e5ac089a01efa07a33ba30a0ab352",
+      "id": "commander-1-observe",
+      "profile_digest": "01a0bebd92e6b65b0a99ab0f1d40d15c02ebc024f34760a386496ebf2a7b0c34",
+      "suite_trajectory_digest": "3caa0489f46258f7eadaa808b7126c14cd4e5ac089a01efa07a33ba30a0ab352"
+    },
+    {
+      "controller": "commander",
+      "fitness": 0.5078125,
+      "group": "group-ed4ce67fe4ea8ec2ef508a70e221bd54d0e553ec93a63939b03dfcb917c70119",
+      "id": "commander-1-move",
+      "profile_digest": "63e94cba56095d2876461402808c3e776d10ec4d7329b7741c2ef7a11aec2528",
+      "suite_trajectory_digest": "ed4ce67fe4ea8ec2ef508a70e221bd54d0e553ec93a63939b03dfcb917c70119"
+    },
+    {
+      "controller": "commander",
+      "fitness": 0.1875,
+      "group": "group-1260c3f710e9d27c56b7ab40d622a34f1aa16877557e3acb1a47cb88efdf012b",
+      "id": "commander-2-baseline",
+      "profile_digest": "c3ae8474e1bfb5935f5be51b74be3fbdeb4c11c5e18a79228795f77d56221c95",
+      "suite_trajectory_digest": "1260c3f710e9d27c56b7ab40d622a34f1aa16877557e3acb1a47cb88efdf012b"
+    },
+    {
+      "controller": "commander",
+      "fitness": 0.0625,
+      "group": "group-8a819fd8b709d2a4c143f7ec6ea9a794055d23a0afc85f6bd2048fcf486d1fb4",
+      "id": "commander-2-observe",
+      "profile_digest": "483c05a0658ce846e93f422d65737acf2ec39848a113fcfad42fce631440eef3",
+      "suite_trajectory_digest": "8a819fd8b709d2a4c143f7ec6ea9a794055d23a0afc85f6bd2048fcf486d1fb4"
+    },
+    {
+      "controller": "commander",
+      "fitness": 0.1875,
+      "group": "group-994ba1e406e860e974dc87e6e16737771e0f34eef513de974139afb1b890e746",
+      "id": "commander-2-move",
+      "profile_digest": "cec53539543299bea7b3985f46a94ec3528e2cd8ae8163aea2f8cb6332f8f1cb",
+      "suite_trajectory_digest": "994ba1e406e860e974dc87e6e16737771e0f34eef513de974139afb1b890e746"
+    },
+    {
+      "controller": "commander",
+      "fitness": 0.5234375,
+      "group": "group-50f9178f021867967b1651eb0b09923360039c11e17609549ba58cb4ad72a39f",
+      "id": "commander-3-baseline",
+      "profile_digest": "86007d016033fea30a0ee38c7a0f2911e0780338242caaeed08270c030101994",
+      "suite_trajectory_digest": "50f9178f021867967b1651eb0b09923360039c11e17609549ba58cb4ad72a39f"
+    },
+    {
+      "controller": "commander",
+      "fitness": 0.0625,
+      "group": "group-3caa0489f46258f7eadaa808b7126c14cd4e5ac089a01efa07a33ba30a0ab352",
+      "id": "commander-3-observe",
+      "profile_digest": "736b14d9a7118417dba421b30acc0821014e61eec4c877f141c800f3171572eb",
+      "suite_trajectory_digest": "3caa0489f46258f7eadaa808b7126c14cd4e5ac089a01efa07a33ba30a0ab352"
+    },
+    {
+      "controller": "commander",
+      "fitness": 0.5078125,
+      "group": "group-ed4ce67fe4ea8ec2ef508a70e221bd54d0e553ec93a63939b03dfcb917c70119",
+      "id": "commander-3-move",
+      "profile_digest": "0a640c49ad0eb3f3883e5d0019ce60a958a49f4ebb0bdc953cd8e9531d162f97",
+      "suite_trajectory_digest": "ed4ce67fe4ea8ec2ef508a70e221bd54d0e553ec93a63939b03dfcb917c70119"
+    }
+  ],
+  "report_sha256": "68510f6ff1a1f0cd1daabd07c41d45e9b8540c5cb3c6fa4d31350d6ad0a1fdbf",
+  "run_path": "O:\\AgentData\\RSI\\scratch\\layer-command-commander-development-20261103",
+  "schema_version": "layer_command_commander_receipt.v1",
+  "source_hashes": {
+    "arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "commander_lab.py": "038cc0bf7ca59586bc3e66c96d837023962ce9563292fcfe7f809ea4beb9e587",
+    "commander_policy.py": "c676eab0948051d67fb10a863e357ecec13cb26943de03fb2ad9e0623166badb",
+    "experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "policy_diagnostics.py": "7bce501db1966ba3c853cc6ade8162d6e861e29d8cbe3831d10a32d84d7d3850"
+  },
+  "source_parent": "770814e43f434ecf9784f56c7ef9704effc67153",
+  "summary": {
+    "best_scripted_fitness": 0.5234375,
+    "commander_groups": 6,
+    "contexts_per_profile": 64,
+    "cumulative_observed_trial_matches": 6592,
+    "groups": 7,
+    "legacy_fitness": 0.4921875,
+    "matches_completed": 832,
+    "native_model_gain_claimed": false,
+    "paired_public_development_gain": 0.03125,
+    "policy_selected": false,
+    "prior_observed_trial_matches": 5760,
+    "production_promotion": false,
+    "profiles": 13,
+    "provider_calls": 0
+  },
+  "validation": {
+    "additional_subtests": 71,
+    "author_controller_tests": 7,
+    "author_lab_tests": 7,
+    "combined_python_registry_tests": 232,
+    "independent_audit": "PASS",
+    "independent_tests": 3,
+    "local_links": 183,
+    "markdown_docs": 32,
+    "missing_links": 0,
+    "new_node_browser_checks": false,
+    "skips": 0,
+    "unused_asyncio_config_warnings": 2
+  }
+}

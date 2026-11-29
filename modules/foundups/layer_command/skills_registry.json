@@ -1,0 +1,28 @@
+{
+  "version": "2.0",
+  "total_skills": 2,
+  "skills": {
+    "layer-command-role-priority-probe": {
+      "location": "modules/foundups/layer_command/skillz/role_priority_probe",
+      "agents": ["qwen"],
+      "primary_agent": "qwen",
+      "logical_roles": ["strategy", "reviewer"],
+      "intent_type": "DECISION",
+      "promotion_state": "prototype",
+      "domain": "foundups",
+      "version": 1,
+      "wsp_chain": ["WSP 48", "WSP 77", "WSP 95", "WSP 97"]
+    },
+    "layer-command-scout-microchange": {
+      "location": "modules/foundups/layer_command/skillz/scout_microchange",
+      "agents": ["qwen"],
+      "primary_agent": "qwen",
+      "logical_roles": ["strategy", "commander"],
+      "intent_type": "DECISION",
+      "promotion_state": "prototype",
+      "domain": "foundups",
+      "version": 1,
+      "wsp_chain": ["WSP 48", "WSP 77", "WSP 95", "WSP 97"]
+    }
+  }
+}

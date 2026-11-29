@@ -1,0 +1,4 @@
+const PREFIX='layer-command-region-',CACHE=PREFIX+'v15',BASE=new URL('./',self.location.href),SHELL=['./','index.html','app.mjs','view.mjs','style.css','manifest.webmanifest','../game/pixel.mjs','../game/style.css','../icons/icon.svg','../../src/replay_view.mjs'].map(p=>new URL(p,BASE).href);
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);u.search='';u.hash='';if(e.request.method!=='GET'||!SHELL.includes(u.href))return;e.respondWith(caches.open(CACHE).then(c=>c.match(u.href).then(hit=>hit||fetch(e.request))));});

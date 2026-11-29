@@ -1,0 +1,505 @@
+{
+  "comparisons": [
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 0,
+      "matched_outcome_count": 64,
+      "policy_id": "initial",
+      "same_trajectory_count": 64,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 4,
+      "matched_outcome_count": 64,
+      "policy_id": "native-01",
+      "same_trajectory_count": 60,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 12,
+      "matched_outcome_count": 61,
+      "policy_id": "native-02",
+      "same_trajectory_count": 52,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 4,
+      "matched_outcome_count": 64,
+      "policy_id": "native-03",
+      "same_trajectory_count": 60,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 4,
+      "matched_outcome_count": 64,
+      "policy_id": "native-04",
+      "same_trajectory_count": 60,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 12,
+      "matched_outcome_count": 61,
+      "policy_id": "native-05",
+      "same_trajectory_count": 52,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 53,
+      "policy_id": "corner-00",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 53,
+      "policy_id": "corner-01",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 53,
+      "policy_id": "corner-02",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 53,
+      "policy_id": "corner-03",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 53,
+      "policy_id": "corner-04",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 53,
+      "policy_id": "corner-05",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 53,
+      "policy_id": "corner-06",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 53,
+      "policy_id": "corner-07",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 4,
+      "matched_outcome_count": 64,
+      "policy_id": "corner-08",
+      "same_trajectory_count": 60,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 53,
+      "policy_id": "corner-09",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 28,
+      "matched_outcome_count": 61,
+      "policy_id": "corner-10",
+      "same_trajectory_count": 36,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 53,
+      "policy_id": "corner-11",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 4,
+      "matched_outcome_count": 64,
+      "policy_id": "corner-12",
+      "same_trajectory_count": 60,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 53,
+      "policy_id": "corner-13",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 28,
+      "matched_outcome_count": 61,
+      "policy_id": "corner-14",
+      "same_trajectory_count": 36,
+      "total_contexts": 64
+    },
+    {
+      "baseline_id": "initial",
+      "changed_match_count": 64,
+      "matched_outcome_count": 53,
+      "policy_id": "corner-15",
+      "same_trajectory_count": 0,
+      "total_contexts": 64
+    }
+  ],
+  "contract_digest": "9b8f6f6e6a18fbdd41bc2282f96ef9c65eff176d1576dab38f8fa4157c299677",
+  "coordinator_receipt_sha256": "afc49c79f6d4134d1a1619605f235df4a563e210185b6f980d21bf576e6d1cd3",
+  "driver_sha256": "a6b74249e32abcb15a4b843986bb8a4db977dff350d6d089f2f011fb679f0a47",
+  "evidence_kind": "unsigned_local_development_summary",
+  "generated_at": "2026-11-02T16:12:07.356568+00:00",
+  "groups": [
+    {
+      "id": "group-06f23f31a4f637e6c05086f92f8576a299031e21a3c395dda82322744494d18e",
+      "policies": [
+        "initial"
+      ]
+    },
+    {
+      "id": "group-b13febca3a03b91511f8a404d068e6e1530c7217ed831fab64915ed2bcaaf42b",
+      "policies": [
+        "native-01",
+        "native-03",
+        "native-04",
+        "corner-08",
+        "corner-12"
+      ]
+    },
+    {
+      "id": "group-32b0e099ddf2c9625a710e45c7e7e54e90141657325da3d9dad132360385b72c",
+      "policies": [
+        "native-02",
+        "native-05"
+      ]
+    },
+    {
+      "id": "group-14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794",
+      "policies": [
+        "corner-00",
+        "corner-01",
+        "corner-04",
+        "corner-05",
+        "corner-09",
+        "corner-13"
+      ]
+    },
+    {
+      "id": "group-d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c",
+      "policies": [
+        "corner-02",
+        "corner-03",
+        "corner-06",
+        "corner-07",
+        "corner-11",
+        "corner-15"
+      ]
+    },
+    {
+      "id": "group-d2574d0f97b0db5752ca9356bfee2c447a72de671f807f32c0581df7196ae41d",
+      "policies": [
+        "corner-10",
+        "corner-14"
+      ]
+    }
+  ],
+  "independent_audit": {
+    "accepted": true,
+    "historical_files_unchanged": 2400,
+    "native_origin_joins": 5,
+    "path": "O:\\AgentData\\RSI\\scratch\\layer-command-policy-diagnostics-20261103\\independent-audit.json",
+    "sha256": "096944da65eaeac6fbcc07e7654af553c168bf386a9da40bd3a0f8e9211fd15b",
+    "verified_replays": 1408
+  },
+  "jst_date": "2026-11-03",
+  "limitations": [
+    "Exact action-trajectory equivalence applies only to this public development suite.",
+    "Matched outcome means winner equality, not identical actions, positions, HP or scores.",
+    "New public development scores are post-hoc observations, not held-out qualification or retained model improvement.",
+    "Original source-bound native trial failures and closed allocation remain unchanged.",
+    "Codex authored this diagnostic; native agents did not author or promote this source."
+  ],
+  "native_policy_origins": [
+    {
+      "batch_index": 0,
+      "checkpoint": "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v3-20261102\\checkpoint.json",
+      "checkpoint_sha256": "e9f8d0f540c27c7f76b2efdfd5fbc5b71108a59b4ab8cd75cc4497aa0cbeac5c",
+      "id": "native-01",
+      "policy_digest": "e32e47d0aadc3d303648b7bd3a4fcf6de81ec3a55b600dcf88325d59ec321945"
+    },
+    {
+      "batch_index": 1,
+      "checkpoint": "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v3-20261102\\checkpoint.json",
+      "checkpoint_sha256": "e9f8d0f540c27c7f76b2efdfd5fbc5b71108a59b4ab8cd75cc4497aa0cbeac5c",
+      "id": "native-02",
+      "policy_digest": "71ab88eff9f981b0cfc50772dddd8cc4a4f75de9485ba2feaeab5ea1fd947558"
+    },
+    {
+      "batch_index": 2,
+      "checkpoint": "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v3-20261102\\checkpoint.json",
+      "checkpoint_sha256": "e9f8d0f540c27c7f76b2efdfd5fbc5b71108a59b4ab8cd75cc4497aa0cbeac5c",
+      "id": "native-03",
+      "policy_digest": "9787548eeea7fa8cd284c97800ceb7a73a5ce984bb5ad21dc4dba9494b26fdf8"
+    },
+    {
+      "batch_index": 3,
+      "checkpoint": "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v3-20261102\\checkpoint.json",
+      "checkpoint_sha256": "e9f8d0f540c27c7f76b2efdfd5fbc5b71108a59b4ab8cd75cc4497aa0cbeac5c",
+      "id": "native-04",
+      "policy_digest": "0252d0b16c29d7f103470b8f1684441be0bb299cf24949c958b6078e7f2a4373"
+    },
+    {
+      "batch_index": 7,
+      "checkpoint": "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v3-20261102\\checkpoint.json",
+      "checkpoint_sha256": "e9f8d0f540c27c7f76b2efdfd5fbc5b71108a59b4ab8cd75cc4497aa0cbeac5c",
+      "id": "native-05",
+      "policy_digest": "75de86daa8c942c362b122c59dd42cebaf0d2a01df794f76700dcfcabc10b268"
+    }
+  ],
+  "policies": [
+    {
+      "fitness": 0.453125,
+      "group": "group-06f23f31a4f637e6c05086f92f8576a299031e21a3c395dda82322744494d18e",
+      "id": "initial",
+      "policy_digest": "07066a3a5e6e655aa116d3ea546608097ffa8f61705117d40ca03b28f2fc6c00",
+      "suite_trajectory_digest": "06f23f31a4f637e6c05086f92f8576a299031e21a3c395dda82322744494d18e"
+    },
+    {
+      "fitness": 0.453125,
+      "group": "group-b13febca3a03b91511f8a404d068e6e1530c7217ed831fab64915ed2bcaaf42b",
+      "id": "native-01",
+      "policy_digest": "e32e47d0aadc3d303648b7bd3a4fcf6de81ec3a55b600dcf88325d59ec321945",
+      "suite_trajectory_digest": "b13febca3a03b91511f8a404d068e6e1530c7217ed831fab64915ed2bcaaf42b"
+    },
+    {
+      "fitness": 0.5,
+      "group": "group-32b0e099ddf2c9625a710e45c7e7e54e90141657325da3d9dad132360385b72c",
+      "id": "native-02",
+      "policy_digest": "71ab88eff9f981b0cfc50772dddd8cc4a4f75de9485ba2feaeab5ea1fd947558",
+      "suite_trajectory_digest": "32b0e099ddf2c9625a710e45c7e7e54e90141657325da3d9dad132360385b72c"
+    },
+    {
+      "fitness": 0.453125,
+      "group": "group-b13febca3a03b91511f8a404d068e6e1530c7217ed831fab64915ed2bcaaf42b",
+      "id": "native-03",
+      "policy_digest": "9787548eeea7fa8cd284c97800ceb7a73a5ce984bb5ad21dc4dba9494b26fdf8",
+      "suite_trajectory_digest": "b13febca3a03b91511f8a404d068e6e1530c7217ed831fab64915ed2bcaaf42b"
+    },
+    {
+      "fitness": 0.453125,
+      "group": "group-b13febca3a03b91511f8a404d068e6e1530c7217ed831fab64915ed2bcaaf42b",
+      "id": "native-04",
+      "policy_digest": "0252d0b16c29d7f103470b8f1684441be0bb299cf24949c958b6078e7f2a4373",
+      "suite_trajectory_digest": "b13febca3a03b91511f8a404d068e6e1530c7217ed831fab64915ed2bcaaf42b"
+    },
+    {
+      "fitness": 0.5,
+      "group": "group-32b0e099ddf2c9625a710e45c7e7e54e90141657325da3d9dad132360385b72c",
+      "id": "native-05",
+      "policy_digest": "75de86daa8c942c362b122c59dd42cebaf0d2a01df794f76700dcfcabc10b268",
+      "suite_trajectory_digest": "32b0e099ddf2c9625a710e45c7e7e54e90141657325da3d9dad132360385b72c"
+    },
+    {
+      "fitness": 0.546875,
+      "group": "group-14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794",
+      "id": "corner-00",
+      "policy_digest": "0c7a5e6fc47fd7d528e36890a5e6970ecbf9a35fc3ef5df2c587a5091ad9d2d0",
+      "suite_trajectory_digest": "14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794"
+    },
+    {
+      "fitness": 0.546875,
+      "group": "group-14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794",
+      "id": "corner-01",
+      "policy_digest": "c657bf09f80939fe0da22be338100d812ff1498ad66dc9811de232aba2ccf0d4",
+      "suite_trajectory_digest": "14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794"
+    },
+    {
+      "fitness": 0.546875,
+      "group": "group-d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c",
+      "id": "corner-02",
+      "policy_digest": "1005656cc07b7b6bb81d9c69f4e1dd25c52a4ec2e100f3bbb9640c9eb9319ba5",
+      "suite_trajectory_digest": "d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c"
+    },
+    {
+      "fitness": 0.546875,
+      "group": "group-d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c",
+      "id": "corner-03",
+      "policy_digest": "fbc203e8c0ecd305e2574c42a7a0480acfd0c5b157da46ef931ff7ad3f6a5ca8",
+      "suite_trajectory_digest": "d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c"
+    },
+    {
+      "fitness": 0.546875,
+      "group": "group-14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794",
+      "id": "corner-04",
+      "policy_digest": "e54d2785c39063c10f1f49c7d1f1e61bf9f1bffec4d7015a5e607436643e47dd",
+      "suite_trajectory_digest": "14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794"
+    },
+    {
+      "fitness": 0.546875,
+      "group": "group-14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794",
+      "id": "corner-05",
+      "policy_digest": "c24cd227e73a00f64829adc9630c29d338593667b98cf38a50e72444abe38d9d",
+      "suite_trajectory_digest": "14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794"
+    },
+    {
+      "fitness": 0.546875,
+      "group": "group-d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c",
+      "id": "corner-06",
+      "policy_digest": "5dcbb611db48b3ebbf561561f1934814a1bec69f7a3fb841267a98a5f5b7e4f0",
+      "suite_trajectory_digest": "d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c"
+    },
+    {
+      "fitness": 0.546875,
+      "group": "group-d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c",
+      "id": "corner-07",
+      "policy_digest": "025528881ba4dc744f98fc91d4912d9348e4dadac592bd607c98035331379a4e",
+      "suite_trajectory_digest": "d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c"
+    },
+    {
+      "fitness": 0.453125,
+      "group": "group-b13febca3a03b91511f8a404d068e6e1530c7217ed831fab64915ed2bcaaf42b",
+      "id": "corner-08",
+      "policy_digest": "2b11eedfb1844110af28a390183470498e7180f63006ee412d7e114673cfe690",
+      "suite_trajectory_digest": "b13febca3a03b91511f8a404d068e6e1530c7217ed831fab64915ed2bcaaf42b"
+    },
+    {
+      "fitness": 0.546875,
+      "group": "group-14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794",
+      "id": "corner-09",
+      "policy_digest": "a4050a38cc60020e06f34ef83ad98efc9ea590dc26be15860873ac519139b501",
+      "suite_trajectory_digest": "14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794"
+    },
+    {
+      "fitness": 0.5,
+      "group": "group-d2574d0f97b0db5752ca9356bfee2c447a72de671f807f32c0581df7196ae41d",
+      "id": "corner-10",
+      "policy_digest": "57aa5d01c906086f4e8859f3db55c60adf29a43bf038f5ff8622ff7ba48052bd",
+      "suite_trajectory_digest": "d2574d0f97b0db5752ca9356bfee2c447a72de671f807f32c0581df7196ae41d"
+    },
+    {
+      "fitness": 0.546875,
+      "group": "group-d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c",
+      "id": "corner-11",
+      "policy_digest": "31670da009d712c7be4fa8eb25281e7bcb8d61bda57769a32ce254c231c46b82",
+      "suite_trajectory_digest": "d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c"
+    },
+    {
+      "fitness": 0.453125,
+      "group": "group-b13febca3a03b91511f8a404d068e6e1530c7217ed831fab64915ed2bcaaf42b",
+      "id": "corner-12",
+      "policy_digest": "294e4733abf103119859656ad25e374fab14aafd21d93c9cbb596b10d6d1c20c",
+      "suite_trajectory_digest": "b13febca3a03b91511f8a404d068e6e1530c7217ed831fab64915ed2bcaaf42b"
+    },
+    {
+      "fitness": 0.546875,
+      "group": "group-14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794",
+      "id": "corner-13",
+      "policy_digest": "fcaa8aa914b8b356386de831aa2fc6fb838f6ca3c1848230d7704e955c81cc74",
+      "suite_trajectory_digest": "14e96525f99eae3cb6e67fce39be836759a31927eba68dcb1abbfe56f6570794"
+    },
+    {
+      "fitness": 0.5,
+      "group": "group-d2574d0f97b0db5752ca9356bfee2c447a72de671f807f32c0581df7196ae41d",
+      "id": "corner-14",
+      "policy_digest": "5f2efc9ec3ac672f87edbfa4ad0377fd66f8f9a38a64b3037ff3e8ba66b87fdb",
+      "suite_trajectory_digest": "d2574d0f97b0db5752ca9356bfee2c447a72de671f807f32c0581df7196ae41d"
+    },
+    {
+      "fitness": 0.546875,
+      "group": "group-d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c",
+      "id": "corner-15",
+      "policy_digest": "663853689fbd13386ce371457223202d6d028bd0c1d31eb0c42a27259f1306d8",
+      "suite_trajectory_digest": "d56f668f1893cc625efbfc05b79f63e704b11357e60c21c2cdb58aa6a883cb3c"
+    }
+  ],
+  "preservation": {
+    "development_seed_overlap": false,
+    "historical_files_unchanged": 2400,
+    "native_allocation": "CLOSED:24/24; no reset, extension, refund or call",
+    "prior_used_seed_count": 216,
+    "wre_readonly_counts": {
+      "learning_events": 1,
+      "skill_outcomes": 0,
+      "skill_variations": 0
+    }
+  },
+  "report_sha256": "9920ea5b8cca10e712be390cae8e2d7e9ef3b12323138d3318c747d21255d889",
+  "run_path": "O:\\AgentData\\RSI\\scratch\\layer-command-policy-diagnostics-20261103",
+  "schema_version": "layer_command_policy_diagnostic_receipt.v1",
+  "source_hashes": {
+    "arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "policy_diagnostics.py": "7bce501db1966ba3c853cc6ade8162d6e861e29d8cbe3831d10a32d84d7d3850"
+  },
+  "source_parent": "d8018175fdddc71c7fbfa0ecf3af8322604d4f42",
+  "summary": {
+    "candidate_sides": 2,
+    "cumulative_observed_matches": 5760,
+    "matches_completed": 1408,
+    "native_profile_trajectory_groups": 2,
+    "policies": 22,
+    "policy_selected": false,
+    "prior_observed_matches": 4352,
+    "production_promotion": false,
+    "provider_calls": 0,
+    "public_development_seeds": [
+      91001,
+      91002,
+      91003,
+      91004,
+      91005,
+      91006,
+      91007,
+      91008
+    ],
+    "reference_policies": 4,
+    "trajectory_groups": 6,
+    "unique_archived_native_profiles": 5
+  },
+  "validation": {
+    "additional_subtests": 57,
+    "author_tests": 7,
+    "combined_python_registry_tests": 204,
+    "independent_tests": 3,
+    "independent_verification": "PASS",
+    "local_links_checked": 162,
+    "markdown_docs": 30,
+    "missing_links": 0,
+    "new_browser_or_node_verification": false,
+    "skips": 0,
+    "unused_asyncio_config_warnings": 2
+  }
+}

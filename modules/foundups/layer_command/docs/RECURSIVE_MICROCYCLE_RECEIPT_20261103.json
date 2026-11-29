@@ -1,0 +1,164 @@
+{
+  "artifacts": {
+    "coordinator": {
+      "files": {
+        "budget-after.json": "522fbe832f271eb35522b5ea3fba63f653696d77c67f61b53a7e0763f1c89ed3",
+        "budget-before.json": "a6b59d33f482b9d860fb15ef5d9a1cf5029e026c850cf55be7742597dd868bb7",
+        "coordinator-receipt.json": "4eb7d292f7a00324cad82375ada3488782c9d1f1b5a3edd5965425fb465f63aa",
+        "history-before.json": "0b0d14f0ad8477303d2b1db8f6710fa1914b762359afbf23deb72bd7c7682bae",
+        "independent-audit.json": "41fd2b701f592d64ce0376ed002cd0c39e3557f9ea0cea56f7a0436055784f1c",
+        "independent-prefix-audit.json": "8132094587ea2353e081d9e2b49a1d899e1fe19c4740bec8a98e63bedb84a22b",
+        "resume-before.json": "3a143ea78317e2f8e5e36cc36bb37410338f3813f8d4c579430a51e0ab7c9f37",
+        "resume-proof.json": "25127669514a5ae1aca897739ab9a1a2d3fe518bd25f36545ceeb42d3578148a"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-recursive-coordinator-20261103"
+    },
+    "native-prefix": {
+      "files": {
+        "contract.json": "751bc28f17884616255a5d44e969adfde813b9e0b8e88f11a533c537e4b68076",
+        "cycle-001/result.json": "1d3350ed7e9c4905f021622390e1263abe4d33c4c5e0346f4f63664cc3fa9eed",
+        "cycle-001/session/independent-audit.json": "c7716a46ee26f06ba247853a5b48658af054ea26d71b8f8632682519c1fd6afe",
+        "cycle-002/strategy-context.json": "2eaa1a96ae8d7f28efdfbde7b2c0f46032f5630624dbaf270f838aba23aaab32",
+        "cycle-002/strategy-response.json": "ac84c10871b0067b937fbdda47455ca1dbfff697f84b5b10076ef3060f4d57f3",
+        "cycle-002/strategy-settled.json": "f853087f93bd8ef557467e65db92b4babdebf3888ce7900748baf6f31536b863",
+        "report.json": "afa6d1c5618a9012cd861589ed7ba937ce8968b3a023ee4cfe9c3cf7ba941a91"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-recursive-live-20261103"
+    },
+    "native-repair": {
+      "files": {
+        "contract.json": "054a39869ca8fb9af2cc3017ba720c6afb48e40320b18d04e16fb3148c7ff966",
+        "cycle-001/plan/independent-audit.json": "1b721279220f40ad99f0343ef517697e000c17d878a3ae743b3d5dfa132dc91a",
+        "cycle-001/plan/plan.json": "1f8908d075c45eddc29468b4c3694d4a78c4b893932756e5d555196b283e37f8",
+        "cycle-001/result.json": "7c75161c566548cfa4e3110fda0e60981ed2805cc6b17017dd368975dc2b3498",
+        "cycle-001/session/independent-audit.json": "91bb247f305d88873cf0ea642e5e99ba5fea98a9849342af4a65cd84638d665b",
+        "cycle-001/session/report.json": "4fedd6bf9e9553da363de1fe68a272f490760f479830bb5f9b2d0b1bd814ea98",
+        "cycle-001/strategy-context.json": "bb9c9d88fda6929cc92984d09a8dde563e963f4d1cfc859420aee8dc61e82757",
+        "cycle-001/strategy-decision.json": "0dd8deddac04827255b6db874289e39b2e6805871c6bdb96a34bee79c8bc8e60",
+        "cycle-001/strategy-response.json": "d2f2bc37bf67f69cbed31ff0261eac186dcd41f7245de9a94fcd0b1705f8323d",
+        "report.json": "e0de7caa829b97116adba53f49382b1aeb14e1cf1e068c8ef1b17aa183111f71"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-recursive-live-repair-20261103"
+    },
+    "offline": {
+      "files": {
+        "contract.json": "5c0a91cb04c1ee6a86e3dc44d72adeb62a9ec0ea8add2f82af326cb122f513d9",
+        "cycle-001/result.json": "747f474c444d1bebdcbea1836e07fc203347902459e5e147d1521c1e59a47e92",
+        "cycle-002/result.json": "7bce563a4b66cb9dec02cce860b49c337f1e6a3817f9f544d9684c279be27c31",
+        "cycle-002/strategy-context.json": "37d70a091a8f138b33101f3c1afcb2f4481709656751c55d72dc38fcda9e6f2f",
+        "report.json": "5df5c22e816f12eb724e11813aab569319ea9da021084a653a030310f1618c4d"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-recursive-offline-20261103"
+    }
+  },
+  "evidence_kind": "unsigned_local_native_micro_skill_research",
+  "next_action": "Scout choice domain is exhausted. Qualify one different micro-skill offline with the existing registry, field validator, independent oracle and actual WRE evidence before spending any of the five remaining native invocations.",
+  "retained_limits": [
+    "The original loop remains halted after its fully accounted invalid strategy; the successor alone completes remaining work.",
+    "The unsuccessful move decision was never coerced into baseline. The repair is a new bounded native task on the exact original ledger.",
+    "LOSS and TIE occurred on distinct public suites and do not show causal or held-out policy improvement.",
+    "Local Gemma/Qwen files were inventoried; active strategy/commander roles use qualified Hermes/Qwen/OpenRouter.",
+    "Production admission, source auto-promotion, model-weight training, public deployment and external messaging remain unchanged."
+  ],
+  "schema_version": "layer_command_recursive_microcycle_receipt.v1",
+  "source_files": {
+    ".agents/skills/layer-command-microcycle/SKILL.md": "50fb703984e4267c2f28c67f765be07a6e581f98387d7a193893e28e616fd470",
+    "modules/foundups/layer_command/skills_registry.json": "be4e56e5c1ed9cbabfbdc65c60aac309ffdc9be742babc76717cfd922ed13229",
+    "modules/foundups/layer_command/skillz/scout_microchange/SKILLz.md": "001c6e221c18075066ac64ba44d116635abfacf20bdeae13799931c9494aeaa1",
+    "modules/foundups/layer_command/src/arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "modules/foundups/layer_command/src/commander_lab.py": "038cc0bf7ca59586bc3e66c96d837023962ce9563292fcfe7f809ea4beb9e587",
+    "modules/foundups/layer_command/src/commander_policy.py": "c676eab0948051d67fb10a863e357ecec13cb26943de03fb2ad9e0623166badb",
+    "modules/foundups/layer_command/src/commander_session.py": "e26a623b4dacab47a6a63e56a5ed0e1e9533619165de4b8ac13abaf18c97915f",
+    "modules/foundups/layer_command/src/commander_task.py": "c9fa5cf83d1f76ba9b334bc74fe5548675b3c4030e0f1461b9395a4129f4685e",
+    "modules/foundups/layer_command/src/experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "modules/foundups/layer_command/src/feedback_plan.py": "769849f2654036246d7b813e466de0030b2a3b205e3fecd6caa63bfaebfd18c9",
+    "modules/foundups/layer_command/src/feedback_plan_verifier.py": "49403fab761c13fc6eea58b7780f8ade416247f7791bd1059cf176f167a8e5f1",
+    "modules/foundups/layer_command/src/model_comparison_plan.py": "8ba80d751701bac600aea2e4d133f79dd5511b131d8defdb1213a6c40a0e05b5",
+    "modules/foundups/layer_command/src/native_runtime.py": "a33578017120484e50a5030607cd78af4150fa5e427602328906bed3eb5d24df",
+    "modules/foundups/layer_command/src/policy_diagnostics.py": "7bce501db1966ba3c853cc6ade8162d6e861e29d8cbe3831d10a32d84d7d3850",
+    "modules/foundups/layer_command/src/recursive_microcycle.py": "8066553c1b28c7da5e72dfa37512c5171fc321f2c5f42da04e4dd1eee9c49a85",
+    "modules/foundups/layer_command/tests/test_feedback_plan.py": "d5f070771bbf5c97fa2d86d5de8d830cd827e9d94dc69cc6be682bb98e034399",
+    "modules/foundups/layer_command/tests/test_feedback_plan_verifier.py": "3cf79521aecda3d5eb5d5c1de86f15f401bff84cd0a3ef99a5086be31ac31e0c",
+    "modules/foundups/layer_command/tests/test_recursive_microcycle.py": "fa50822e9e9615f2d6dd7d6953cf131b1326a7ecc5a2598cce2984a254b80967",
+    "modules/foundups/layer_command/tests/test_recursive_microcycle_holdouts.py": "1d7c70c049cfdb65899f685e64b4cda1a2e2741499e1ba0dbbf2c52948eed824",
+    "modules/infrastructure/wre_core/skillz/wre_skills_loader.py": "42f9e18ed50f55c82fd59705b85fe83010888491a01ecb3bf04b549b014ed106",
+    "modules/infrastructure/wre_core/src/pattern_memory.py": "b9fabe78afdbf0159b8a3aea55f0a35b68c61489f7c49bee02de90c873f43112"
+  },
+  "source_parent": "be1e54a2769e1b1bc958f8a87832662f03645835",
+  "summary": {
+    "allocation": {
+      "cumulative_conservative_debit_usd": "0.17712240",
+      "halted": false,
+      "max_calls": 12,
+      "pending": null,
+      "remaining_calls": 5,
+      "used": 7
+    },
+    "completed_native_cycles": 2,
+    "cumulative_trial_games": 6868,
+    "historical_files_unchanged": 5702,
+    "initial_loop_status": "HALTED_ACCOUNTED_INVALID_DECISION",
+    "native_games": 64,
+    "native_model_roles": {
+      "commander": 2,
+      "strategy": 3
+    },
+    "native_provider_cost_usd": "0.00428197",
+    "new_conservative_debit_usd": "0.12651600",
+    "new_native_invocations": 5,
+    "new_trial_games": 128,
+    "offline_canned_games": 64,
+    "outcomes": [
+      "LOSS",
+      "TIE"
+    ],
+    "positive_candidate_retained": false,
+    "production_promotion": false,
+    "resume": {
+      "files_unchanged": 327,
+      "native_invocations": 0,
+      "provider_calls": 0,
+      "status": "NO_NEW_EFFECTS",
+      "wre_events_added": 0
+    },
+    "successor_status": "complete",
+    "trained_weights": false
+  },
+  "truth": {
+    "full_game": "SPECIFIED_NOT_IMPLEMENTED",
+    "local_gemma_inference": false,
+    "native_policy_improvement": false,
+    "production_rsi": "NOT_QUALIFIED",
+    "scope": "VALIDATED_OPERATIONAL supervised local feedback and bounded semantic-repair chain"
+  },
+  "validation": {
+    "additional_subtests": 179,
+    "archived_source_joins": 48,
+    "existing_config_warnings": 2,
+    "independent_audit": "ACCEPTED",
+    "independent_match_replays": 128,
+    "independent_native_generations": 5,
+    "independent_plan_derivations": 4,
+    "independent_team_turns": 7714,
+    "json": "PASS",
+    "links": 245,
+    "markdown_docs": 39,
+    "missing_links": 0,
+    "new_browser_node_checks": false,
+    "owned_containers_remaining": 0,
+    "owned_test_entries_added": 31,
+    "python_registry_tests": 322,
+    "reported_provider_tokens": 10584,
+    "shared_skill_outcomes_added": 0,
+    "shared_skill_variations_added": 0,
+    "skill_creator_validation": "PASS",
+    "skips": 0,
+    "source_artifact_hashes": "PASS",
+    "test_registry": "CURRENT",
+    "test_registry_quarantined": 260,
+    "test_registry_total": 1834,
+    "unrelated_test_entries_changed": 0,
+    "wre_databases_reopened": 15,
+    "wre_skill_loader": "WRESkillsLoader.load_skill"
+  }
+}

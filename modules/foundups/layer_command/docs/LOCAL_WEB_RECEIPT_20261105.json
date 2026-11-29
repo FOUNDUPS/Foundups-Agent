@@ -1,0 +1,223 @@
+{
+  "artifact_files": {
+    "adapter-before-body-drain.xml": "22f27daf84ea7cfa05d4ea1197e3c3b89a5e8225e5635a040609a0472cbd3626",
+    "adapter-tests.xml": "17d66de84098605e52fee3e2f09dcdcabbd408fcb0a7ee3dac9a94a59529523f",
+    "desktop-arena.png": "ab5ca0890a8c04a0b26b5638cefed27a8d95c7698e1cc7ed5cddc651f51485b2",
+    "desktop-controls.png": "1a38bca51c79a5bf33495a8ea7de1ab766bb085bd9c7f49be47d4b6607ab4ede",
+    "full-tests.xml": "debc596ed1d4089a5c59b73ba311539635f4f19d27ee388c1a2b9d32555e40e3",
+    "local-game.png": "a94c8a9b83f792c976b708a2fdbc4b9bf573f80cd89cccf4e33c96a07a44b8a6",
+    "node-tests.xml": "d2a362d2a4b2d5008d711fab439691baf90ffb36ffef5818c0ae0fc0f9706dde",
+    "offline-playback.png": "fa3e70fd89bc4b84af1bdd11a8c112c4851f895869794f2ffd6a95f1ae315073",
+    "rejected-request-probe.json": "86e1828153a9b2b4c0328a4e3ad9caca6111c4d214a0fdbfbd831f1826b72cc6",
+    "source-snapshot/WSP_knowledge/WSP_Test_Registry.json": "946bc34eb3484df2357265c788427767f706c2dcb4583e1ff04c029459d1ea2a",
+    "source-snapshot/modules/foundups/layer_command/INTERFACE.md": "b8c877118dc9f06dac608dc62206ab937c4a5f505db19ac2c5fe0155f1f3f3a6",
+    "source-snapshot/modules/foundups/layer_command/ModLog.md": "449bab8f12cca1ec06e2ecee19ee98381f679d7f61aa9e6d6e4a99505185aff0",
+    "source-snapshot/modules/foundups/layer_command/README.md": "e2de9761d29dc2ed6df3afa69683a58718df8cc015d1f65eb9bddde1bf8a3052",
+    "source-snapshot/modules/foundups/layer_command/ROADMAP.md": "70aa5ef77acd2132eb47eddfa60e9e39812a915b2435c1ae817607453122412d",
+    "source-snapshot/modules/foundups/layer_command/docs/AUTONOMOUS_LOCAL_RUN.md": "ccdbce60887d5d2a2f2a0d84c1a311f849b4946d78a04d605d428cdf92683c06",
+    "source-snapshot/modules/foundups/layer_command/docs/LOCAL_WEB_APP.md": "80924805c445cb08f7aa803a246418643cf96969b1c27305c9ca1e01e87e9956",
+    "source-snapshot/modules/foundups/layer_command/docs/SCHEDULED_LOCAL_EPOCH007_20261105.json": "0f0debd33c0b8d950ab00e7e777dc26e87dbe13221a44212ce89c06dd8d1f642",
+    "source-snapshot/modules/foundups/layer_command/frontend/replay/app.mjs": "962b6c0d4f64753b62ff722df8d15a4cc69d9c1db9666d0428504b038930b528",
+    "source-snapshot/modules/foundups/layer_command/frontend/replay/index.html": "a06f5c96a211bbc4c53f8fadf8ab6b4ab44f46e2faf4cfcd34cef9563cc0ec69",
+    "source-snapshot/modules/foundups/layer_command/frontend/replay/local.mjs": "7fe44f77dae78cec1d99341be73f2d1704da508858873c936d29cff9b7b0e501",
+    "source-snapshot/modules/foundups/layer_command/frontend/replay/manifest.webmanifest": "ba96e7689bfe495f68212842ed287020aadcac49670c796bc20e97e5bdbe3bfd",
+    "source-snapshot/modules/foundups/layer_command/frontend/replay/style.css": "a1ba18af806f3d1ff838b7620130db23bcf5bd489d246c423260e0fbd31b8f96",
+    "source-snapshot/modules/foundups/layer_command/frontend/replay/sw.js": "120c3894bd2c1470da34bc3a5651328c44d6f94c2673ae2cbd6749fe14b468b5",
+    "source-snapshot/modules/foundups/layer_command/requirements.txt": "8a41ad525879650a783d7fc95321bd6cdcf4d76e3f1ea750b0d1703a33099dd9",
+    "source-snapshot/modules/foundups/layer_command/scripts/start_local_game.cmd": "4d8382dc46b44eb8e5a20d700d663fb338f095d1f9fc1f755c61c19a8fa324a4",
+    "source-snapshot/modules/foundups/layer_command/src/local_web.py": "34402ef15897e7125210d557cf71357e1d957c0150f4dc4bbb338d56b44c5935",
+    "source-snapshot/modules/foundups/layer_command/tests/TestModLog.md": "af2f813100c79b8822cc0d8325c6a521e4a4487a13671b09cf94aeb7cc6c78ad",
+    "source-snapshot/modules/foundups/layer_command/tests/local_pwa.test.mjs": "8289a35196c770335f79d7004b4b6837959941ef552c459a9cbaa1288f029c20",
+    "source-snapshot/modules/foundups/layer_command/tests/test_local_web.py": "889c25c2a2ea7df0a6dd2c0ea257b2feed1c84a4e2b7771a443b69e760472cc4"
+  },
+  "artifact_root": "O:\\AgentData\\RSI\\scratch\\layer-command-local-web-20261105",
+  "browser": {
+    "continuous_matches_observed": 3,
+    "mobile_tested": false,
+    "os_installation_tested": false,
+    "pause": true,
+    "reconnection": true,
+    "saved_playback": true,
+    "screenshots": [
+      "local-game.png",
+      "desktop-arena.png",
+      "offline-playback.png"
+    ],
+    "service_stopped_offline_reload": true
+  },
+  "core_campaign_sources_unchanged": {
+    "arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "campaign.py": "1c4163ef7b75fa847d28a7cf4995be9e1b065151087cbaced151c7dc3fa3d0cc",
+    "campaign_memory.py": "ff9d9c192904946245315f64f67cdfd58a9a90595da6ed94ae04c5d36dce7976",
+    "experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "local_policy_schema.py": "df39a82a8f233436c4ee91c46987832656adb3865f0d4e56056e74201effd2d1",
+    "local_runtime.py": "c3812ef03113985e6fffeb73440238ba1fc1c10093ac7d33e70a9e63fdfbc3d2",
+    "native_runtime.py": "a33578017120484e50a5030607cd78af4150fa5e427602328906bed3eb5d24df",
+    "run_local_campaign.py": "6a0b7bf1289ba497942efd99a2276a34b6af7d10313261e1f4c2541bdf989ab3",
+    "run_native_campaign.py": "42f4fc298b6c2e6aadf9087282ab665b36891a33837cbb03afb18cc5bda5c890",
+    "runtime_adapter.py": "72745d6fcf7aec3e48228b12a57d452b4198713f757d433026f4a19262c7554a"
+  },
+  "final_adapter_cases_passed": 4,
+  "limits": [
+    "Showcases use retained policy against fixed reference bots; no model call or research selection per showcase.",
+    "Scheduled research remains the existing owner; the browser does not start another research scheduler.",
+    "Last match works offline; new matches and research status require the local service.",
+    "Each web service session caps at64 showcases. OS installation/mobile testing remain unverified.",
+    "Game/factory/Earth-campaign expansion and neural weight training remain future work.",
+    "Initial rejected-POST connection abort and negative adapter XML retained; final bounded drain verified in4 cases.",
+    "No missed queued heartbeat is counted as executed. No paid/Fusion call, deployment or external messaging."
+  ],
+  "local_document_links": 318,
+  "node_passed": 27,
+  "paid_ledgers_unchanged": {
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-20261102\\native-budget.json": "ab6f501d58093b0819c65c117dc5afd3a20eb73eab9f7711b6c505a2f7fcfa97",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v2-20261102\\native-budget.json": "bf61fc947de7809b429962f34bd9f2f573030dd6fe20094243cf995be3c71c29",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v3-20261102\\native-budget.json": "9aee8d68f3e45dc82811804e1b89c7c78569feadeebe560ceb07616311892cc3",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-commander-20261103\\native-budget.json": "ad99c2c35c06f5ada3c4e1887c3ba901fffbb7a61af1b9b6a47933e28d6e59d6"
+  },
+  "public_showcases": [
+    {
+      "frames": 20,
+      "source": "O:\\AgentData\\RSI\\scratch\\layer-command-autonomous-local-20261103\\web-sessions\\2a9a7955ac19448f8a20836597a01a7b\\match-001\\source.json",
+      "source_sha256": "e01c6f7e8d75ea7bb2b16e2dbe825e114f95fcfcb6f03afffb840455b186d064",
+      "view_sha256": "191b1e50eb0746c6d23cf129b8be70bb871eae7f4fec4a37ecf06d7ce05497dc"
+    },
+    {
+      "frames": 21,
+      "source": "O:\\AgentData\\RSI\\scratch\\layer-command-autonomous-local-20261103\\web-sessions\\2a9a7955ac19448f8a20836597a01a7b\\match-002\\source.json",
+      "source_sha256": "852ca9db98d32a5041fff7a098f3867962a913fc2b81018a1b01d2c93aee7cbf",
+      "view_sha256": "bc714fab1b1f30f27b51081a194de456ee561506ecdb766d237014b728446235"
+    },
+    {
+      "frames": 23,
+      "source": "O:\\AgentData\\RSI\\scratch\\layer-command-autonomous-local-20261103\\web-sessions\\2a9a7955ac19448f8a20836597a01a7b\\match-003\\source.json",
+      "source_sha256": "2851f6f88528dbad08e41655d0f777fe91870c6fe6b387234eb1beacf82913eb",
+      "view_sha256": "1a63f73135626ad8888f99f0d9806c35a4a2d53fe1ede5561deb55a20ad7329f"
+    },
+    {
+      "frames": 25,
+      "source": "O:\\AgentData\\RSI\\scratch\\layer-command-autonomous-local-20261103\\web-sessions\\5250e4f59c414f0b8401f50682b0f092\\match-001\\source.json",
+      "source_sha256": "b935ffbcd0b3fc48d270d04f74500b0a49552f7fbc4d321dff65e0944161a6cd",
+      "view_sha256": "c7beb6614819c1955592b8dbec4425d52f1ba81da857ed775539a3b3fdbef001"
+    },
+    {
+      "frames": 25,
+      "source": "O:\\AgentData\\RSI\\scratch\\layer-command-autonomous-local-20261103\\web-sessions\\6cc6953c31294db68086938bc3481503\\match-001\\source.json",
+      "source_sha256": "194da6d04da5815b7e61b3f0d3ea686d2783f5e67ef5ee4ab4c7d3a9a4527035",
+      "view_sha256": "629c5c860b7be282d06ad3a2dfefaba905bbf85af2d989a832db5077cf0c6571"
+    }
+  ],
+  "python_regression_passed": 395,
+  "python_subtests": 179,
+  "registry": {
+    "files": 1840,
+    "quarantined": 260
+  },
+  "research_epoch": {
+    "accepted": true,
+    "active_opponent_archive_inherited": false,
+    "campaigns": [
+      {
+        "batches": [
+          {
+            "accepted": false,
+            "changed_train": 64,
+            "index": 0,
+            "test_gain": null,
+            "train_gain": 0.0625,
+            "validation_gain": -0.125
+          },
+          {
+            "accepted": false,
+            "changed_train": 64,
+            "index": 1,
+            "test_gain": null,
+            "train_gain": 0.0,
+            "validation_gain": -0.0625
+          },
+          {
+            "accepted": false,
+            "changed_train": 64,
+            "index": 2,
+            "test_gain": null,
+            "train_gain": 0.0,
+            "validation_gain": 0.0
+          },
+          {
+            "accepted": false,
+            "changed_train": 64,
+            "index": 3,
+            "test_gain": -0.125,
+            "train_gain": 0.03125,
+            "validation_gain": 0.0625
+          }
+        ],
+        "games": 832,
+        "root": "campaign-epoch007",
+        "tokens": 18738
+      }
+    ],
+    "cloud_calls": 0,
+    "epoch": 7,
+    "kind": "INDEPENDENT_HOST_CONTROLLER_REPLAY_ACCOUNTING_AUDIT",
+    "model_generations": 8,
+    "model_tokens": 18738,
+    "new_trial_games": 832,
+    "paid_ledgers_unchanged": true,
+    "production_promotion": false,
+    "retained_local_policies": 0,
+    "retired_inputs": 706,
+    "weights_trained": false,
+    "wre_event_id": "lc_campaign_85d55d04b81c95310745f5fe9804bda6298030bdc5bf790d88c251df84a1d68b",
+    "wre_mode": "LIVE_CHECKPOINT"
+  },
+  "schema_version": "layer_command_local_web.v1",
+  "service": {
+    "host_record": {
+      "command": "\"O:\\RedDog-Builder-Artifacts\\cpython-3.12.10-amd64\\runtime\\python.exe\" -B -m modules.foundups.layer_command.src.local_web --port 8768",
+      "loopback": "127.0.0.1",
+      "pid": 19032,
+      "port": 8768
+    },
+    "intent": "retained local service for requested game",
+    "url": "http://127.0.0.1:8768/frontend/replay/?live=1"
+  },
+  "source_files": {
+    "WSP_knowledge/WSP_Test_Registry.json": "946bc34eb3484df2357265c788427767f706c2dcb4583e1ff04c029459d1ea2a",
+    "modules/foundups/layer_command/INTERFACE.md": "b8c877118dc9f06dac608dc62206ab937c4a5f505db19ac2c5fe0155f1f3f3a6",
+    "modules/foundups/layer_command/ModLog.md": "449bab8f12cca1ec06e2ecee19ee98381f679d7f61aa9e6d6e4a99505185aff0",
+    "modules/foundups/layer_command/README.md": "e2de9761d29dc2ed6df3afa69683a58718df8cc015d1f65eb9bddde1bf8a3052",
+    "modules/foundups/layer_command/ROADMAP.md": "70aa5ef77acd2132eb47eddfa60e9e39812a915b2435c1ae817607453122412d",
+    "modules/foundups/layer_command/docs/AUTONOMOUS_LOCAL_RUN.md": "ccdbce60887d5d2a2f2a0d84c1a311f849b4946d78a04d605d428cdf92683c06",
+    "modules/foundups/layer_command/docs/LOCAL_WEB_APP.md": "80924805c445cb08f7aa803a246418643cf96969b1c27305c9ca1e01e87e9956",
+    "modules/foundups/layer_command/docs/SCHEDULED_LOCAL_EPOCH007_20261105.json": "0f0debd33c0b8d950ab00e7e777dc26e87dbe13221a44212ce89c06dd8d1f642",
+    "modules/foundups/layer_command/frontend/replay/app.mjs": "962b6c0d4f64753b62ff722df8d15a4cc69d9c1db9666d0428504b038930b528",
+    "modules/foundups/layer_command/frontend/replay/index.html": "a06f5c96a211bbc4c53f8fadf8ab6b4ab44f46e2faf4cfcd34cef9563cc0ec69",
+    "modules/foundups/layer_command/frontend/replay/local.mjs": "7fe44f77dae78cec1d99341be73f2d1704da508858873c936d29cff9b7b0e501",
+    "modules/foundups/layer_command/frontend/replay/manifest.webmanifest": "ba96e7689bfe495f68212842ed287020aadcac49670c796bc20e97e5bdbe3bfd",
+    "modules/foundups/layer_command/frontend/replay/style.css": "a1ba18af806f3d1ff838b7620130db23bcf5bd489d246c423260e0fbd31b8f96",
+    "modules/foundups/layer_command/frontend/replay/sw.js": "120c3894bd2c1470da34bc3a5651328c44d6f94c2673ae2cbd6749fe14b468b5",
+    "modules/foundups/layer_command/requirements.txt": "8a41ad525879650a783d7fc95321bd6cdcf4d76e3f1ea750b0d1703a33099dd9",
+    "modules/foundups/layer_command/scripts/start_local_game.cmd": "4d8382dc46b44eb8e5a20d700d663fb338f095d1f9fc1f755c61c19a8fa324a4",
+    "modules/foundups/layer_command/src/local_web.py": "34402ef15897e7125210d557cf71357e1d957c0150f4dc4bbb338d56b44c5935",
+    "modules/foundups/layer_command/tests/TestModLog.md": "af2f813100c79b8822cc0d8325c6a521e4a4487a13671b09cf94aeb7cc6c78ad",
+    "modules/foundups/layer_command/tests/local_pwa.test.mjs": "8289a35196c770335f79d7004b4b6837959941ef552c459a9cbaa1288f029c20",
+    "modules/foundups/layer_command/tests/test_local_web.py": "889c25c2a2ea7df0a6dd2c0ea257b2feed1c84a4e2b7771a443b69e760472cc4"
+  },
+  "tests": {
+    "adapter-tests.xml": {
+      "sha256": "17d66de84098605e52fee3e2f09dcdcabbd408fcb0a7ee3dac9a94a59529523f",
+      "testcases": 4
+    },
+    "full-tests.xml": {
+      "sha256": "debc596ed1d4089a5c59b73ba311539635f4f19d27ee388c1a2b9d32555e40e3",
+      "testcases": 395
+    },
+    "node-tests.xml": {
+      "sha256": "d2a362d2a4b2d5008d711fab439691baf90ffb36ffef5818c0ae0fc0f9706dde",
+      "testcases": 27
+    }
+  },
+  "truth_classification": "VALIDATED_OPERATIONAL_LOCAL_COMPONENT",
+  "validation_order": "full regression then focused final constructor/request-body repair"
+}

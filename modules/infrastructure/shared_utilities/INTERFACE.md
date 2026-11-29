@@ -64,6 +64,13 @@ start/stop, download or arbitrary resident substitution is introduced.
 
 ### Shared language-role and LM Studio dispatch controls
 
+`LMStudioBackend.create_chat_completion(..., include_metadata=True)` optionally
+returns measured prompt/completion/total usage, exact model_instance_id, local
+response_id and finish_reason alongside choices. The flag is consumed locally
+and not forwarded to the server. Default callers retain the choices-only shape.
+This enables existing response_format JSON-schema generation to retain local
+accounting; residency, retry controls and provider selection remain unchanged.
+
 `local_model_selection.is_general_language_model(model_id)` is the common
 conservative role guard used by YouTube and AI Gateway; it rejects visual,
 coder, audio, embedding, tiny triage and xAI model identifiers.

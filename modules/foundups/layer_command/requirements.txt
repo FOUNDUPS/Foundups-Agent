@@ -1,0 +1,10 @@
+# The local observation-map demo uses browser APIs and dependency-free Node tests.
+# Current role inference uses the existing resident LM Studio/local backend;
+# no cloud key, new model or package installation is needed for the worker loop.
+# The headless arena/experiment use Python stdlib and existing WRE/advisory owners.
+# No new Python package is required. Standard-library HTTP server is optional.
+# The local PWA adapter also uses stdlib HTTP and existing referee/export/WRE owners.
+# Recursive micro-skills reuse the existing WRE loader/PyYAML and PatternMemory
+# from the vetted owner environment; no model or dependency install is performed.
+# Native research consumes the already installed WSL/Docker/Hermes candidate
+# environment and its SDK dependencies; it does not install a new local runtime.

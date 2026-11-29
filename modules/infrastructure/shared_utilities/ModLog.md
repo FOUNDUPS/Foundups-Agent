@@ -482,3 +482,12 @@ not autonomous code repair, native author admission or model promotion.
 - **WSP 50**: Pre-Action Verification Protocol - Added verification to all posting actions
 - **WSP 80**: Cube-Level DAE Orchestration - Enhanced orchestration safety
 - **WSP 22**: Module ModLog Protocol - Documented all changes per protocol
+
+## 2026-11-03 — Opt-in local structured-chat usage metadata
+
+Added include_metadata to existing LMStudioBackend chat completion so local
+schema-constrained game workers retain real usage and instance/response IDs.
+Default choices-only output and exact residency checks remain. No new client,
+server/model launch or cloud fallback. Existing backend suite plus metadata
+regression:31pass. Actual resident Qwen game run is recorded in Layer Command.
+WSP11/22/50/77/97.
