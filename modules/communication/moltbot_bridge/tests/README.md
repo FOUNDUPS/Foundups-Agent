@@ -2367,3 +2367,21 @@ and failed cleanup. The connected 181-case selection passes without errors/skips
 Ports use in-memory DB/Git/runtime doubles; no live maintenance is proved.
 Original failing runs, frozen criteria and commands are retained under
 `outputs/rsi-holo-grounding-20261005`. CI runs the connected selection.
+
+## Unresolved-work coverage regressions
+
+Extend `TestUnresolvedWorkQuery` in the existing `test_openclaw_memory_queries.py`.
+It covers both absent sources, valid empty/nonempty projections, asymmetric peer
+failures, unreadable/invalid JSON/UTF-8/schema, metadata leakage, generation-time
+normalization and display limits. These are synthetic local files and injected
+read failures; they do not query AgentDB, a model or the live Moshpit host.
+
+Focused offline invocation (from repository root, with an owned `--basetemp`):
+
+```text
+python -B -m pytest --noconftest --import-mode=importlib -c NUL -p no:cacheprovider -q modules/communication/moltbot_bridge/tests/test_openclaw_memory_queries.py::TestUnresolvedWorkQuery modules/communication/moltbot_bridge/tests/test_openclaw_memory_queries.py::TestMemoryQueryIntentDetection::test_detects_unresolved_work_variants modules/communication/moltbot_bridge/tests/test_openclaw_memory_queries.py::TestMemoryQueryIntentDetection::test_non_memory_query_returns_none modules/communication/moltbot_bridge/tests/test_openclaw_memory_queries.py::TestMemoryQueryIntentDetection::test_false_positive_openclaw_model_query modules/communication/moltbot_bridge/tests/test_openclaw_memory_queries.py::TestMemoryQueryIntentDetection::test_false_positive_latest_docs_query
+```
+
+Set `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, `PYTHONDONTWRITEBYTECODE=1` and UTF-8;
+use `/dev/null` instead of `NUL` on POSIX. Other tests in the same file access
+AgentDB and require separate disposable-state qualification before a full run.

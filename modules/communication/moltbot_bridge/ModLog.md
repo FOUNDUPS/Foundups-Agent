@@ -1,3 +1,9 @@
+## 2026-11-30 — Truthful unresolved-work snapshot coverage (converged to main)
+
+- Converged `fix/reddog-unresolved-coverage-20261115` (`8b6be5d26`) onto `origin/main` (`e406bc9cf`) in isolated branch `feat/reddog-unresolved-coverage-converged` (zero FoundUps/pfMALL overlap).
+- Reused `src/openclaw_memory_queries.py::query_unresolved_work(dae)` so missing, unreadable, invalid, available-empty, and available-nonempty snapshots stay distinct, valid peer coverage survives failures, naive/malformed `generated_on` returns `unknown`, and raw errors/paths/payloads are withheld.
+- Reconciled `.github/workflows/ci.yml` (`Verify local unresolved-work snapshot coverage`), `extensions/reddog/docs/MOSHPIT_ACTIVITY_MEMORY_ARCHITECTURE.md`, `WSP97_M2M_MEMEX_EMITTER_IMPLEMENTATION_PROMPT.md`, and backend manifest pins (`MAX_RUNTIME_FILES=1496`). WSP 22, 50, 71, 91, and 97.
+
 ## 2026-11-20 — HPC public OpenRouter responder
 
 The [public admission owner](../../../extensions/reddog/docs/REDDOG_PUBLIC_SURFACE_ADMISSION.md#hpc-guest-prototype-2026-11-20)

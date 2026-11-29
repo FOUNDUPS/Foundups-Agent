@@ -1,11 +1,13 @@
 # RedDog Moshpit Projection Architecture
 
-Status: `PARTIALLY_SUPPORTED` / `UNIFIED_RENDERER_NOT_IMPLEMENTED`
+Status: `PARTIALLY_SUPPORTED` / `UNMOUNTED_CANDIDATE_IMPLEMENTED`
 
 **Canonical term:** `Moshpit` (one word). **Canonical machine token:** `moshpit`. Split or underscored variants must not be introduced into active contracts.
 
-Existing Breadcrumb and Brain/Memex query components are reusable inputs. The
-unified Moshpit projection and reverse-chronological renderer are not wired.
+Existing Breadcrumb and Brain/Memex query components are reusable inputs. A
+bounded read-only Moshpit projector and reverse-chronological HTML renderer are
+implemented as an unmounted, unregistered candidate. Authenticated source supply
+and unified RedDog integration remain deferred.
 
 ## Purpose
 
@@ -320,10 +322,18 @@ HISTORY
 The repository already contains reusable runtime pieces for this retrieval path:
 
 - `query_past_work()` searches workspace memory plus AgentDB Breadcrumbs;
-- `query_unresolved_work()` retrieves unresolved/queued work;
+- `query_unresolved_work()` reads only the native execution queue and self-research local status snapshots. It distinguishes missing, unreadable, invalid, available-empty and available-nonempty sources, preserves usable results from another source, and reports parsed generation time where supported. Snapshot freshness remains unknown; absent records do not establish that all work is complete;
 - FoundUp Brain/Memex assembly already consumes Breadcrumb state plus active/queued work and verified outcomes.
 
-This PR **does not claim that a unified Moshpit runtime renderer is already wired into RedDog**. It defines the canonical composition so the next runtime slice extends those existing query surfaces rather than creating a parallel memory/query stack.
+`moshpit_projection.py`, `moshpit_render.py` and the `query_moshpit()` seam already
+provide the bounded candidate described in [the module contract](../../../modules/communication/moltbot_bridge/docs/interfaces/AUTH_AND_OPERATIONS.md#contract-133).
+The trusted host must authenticate the principal and authorize project,
+disclosure, snapshot and revocation boundaries before reading source data.
+[PR #1648](https://github.com/FOUNDUPS/Foundups-Agent/pull/1648) retains the host,
+reader, website and registration requirements. The local unresolved-work route
+does not mount this candidate or establish unified memory coverage, live RedDog
+integration or verified runtime activation. Extend the existing owners rather
+than creating a parallel memory/query stack.
 
 ## What Belongs in a Project Moshpit
 
