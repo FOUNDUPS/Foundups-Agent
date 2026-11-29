@@ -16382,7 +16382,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Metadata opt-in tests for LMStudioBackend used by Layer Command."
+      "description": "Metadata opt-in tests for Layer Command's local runtime adapter over LMStudioBackend."
     },
     {
       "id": "test::modules::foundups::layer_command::tests::test_local_runtime",

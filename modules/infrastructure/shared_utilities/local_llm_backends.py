@@ -285,7 +285,6 @@ class LMStudioBackend(LocalLLMBackend):
         messages: List[Dict],
         max_tokens: int = 512,
         temperature: float = 0.2,
-        include_metadata: bool = False,
         **kwargs,
     ) -> Dict:
         if not self._initialized or self._client is None:
@@ -320,14 +319,7 @@ class LMStudioBackend(LocalLLMBackend):
             )
             self._require_exact_instance_unchanged()
             content = response.choices[0].message.content if response.choices else ""
-            result = {"choices": [{"message": {"content": content}}]}
-            if include_metadata:
-                usage = getattr(response, "usage", None)
-                result.update(model_instance_id=self.expected_instance_id,
-                    response_id=getattr(response, "id", None),
-                    finish_reason=response.choices[0].finish_reason if response.choices else None,
-                    usage={key:getattr(usage,key,None) for key in ("prompt_tokens","completion_tokens","total_tokens")})
-            return result
+            return {"choices": [{"message": {"content": content}}]}
         except LMStudioAuthenticationError:
             raise
         except Exception as e:

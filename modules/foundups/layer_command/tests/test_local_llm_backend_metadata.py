@@ -1,12 +1,13 @@
-"""Metadata opt-in tests for LMStudioBackend used by Layer Command."""
+"""Metadata opt-in tests for Layer Command's local runtime adapter over LMStudioBackend."""
 
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+from modules.foundups.layer_command.src.local_runtime import _create_chat_completion_with_metadata
+from modules.infrastructure.shared_utilities.local_llm_backends import LMStudioBackend
+
 
 def test_chat_metadata_is_opt_in_and_preserves_measured_local_usage(monkeypatch):
-    from modules.infrastructure.shared_utilities.local_llm_backends import LMStudioBackend
-
     backend = LMStudioBackend(
         model_id="qwen3.5-4b",
         expected_instance_id="qwen3.5-4b",
@@ -32,12 +33,17 @@ def test_chat_metadata_is_opt_in_and_preserves_measured_local_usage(monkeypatch)
     plain = backend.create_chat_completion([{"role": "user", "content": "x"}])
     assert set(plain) == {"choices"}
 
-    packet = backend.create_chat_completion(
-        [{"role": "user", "content": "x"}],
-        include_metadata=True,
+    packet = _create_chat_completion_with_metadata(
+        backend,
+        messages=[{"role": "user", "content": "x"}],
+        max_tokens=1024,
+        temperature=0.2,
+        reasoning_effort="none",
+        enable_thinking=False,
         response_format={"type": "json_object"},
     )
     assert packet["usage"] == dict(prompt_tokens=20, completion_tokens=8, total_tokens=28)
     assert packet["model_instance_id"] == "qwen3.5-4b"
     assert packet["response_id"] == "local-response"
+    assert packet["finish_reason"] == "stop"
     assert "include_metadata" not in create.call_args.kwargs

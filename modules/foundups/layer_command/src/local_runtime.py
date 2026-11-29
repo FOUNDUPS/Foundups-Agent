@@ -18,11 +18,74 @@ from .local_policy_schema import policy_schema
 from modules.infrastructure.shared_utilities.local_llm_backends import LMStudioBackend
 from modules.infrastructure.shared_utilities.lm_studio_native_transport import normalize_lm_studio_base_url
 from modules.infrastructure.shared_utilities.lm_studio_model_lifecycle import (
-    execute_lm_studio_model_transaction, LMStudioLeaseMode,
+    LMStudioAuthenticationError,
+    execute_lm_studio_model_transaction,
+    LMStudioLeaseMode,
 )
 
 MODEL = "qwen3.5-4b"
 BASE_URL = "http://localhost:1234"
+_REAL_LM_STUDIO_BACKEND = LMStudioBackend
+
+
+def _create_chat_completion_with_metadata(
+    backend,
+    *,
+    messages,
+    max_tokens: int,
+    temperature: float,
+    reasoning_effort: str,
+    enable_thinking: bool,
+    response_format,
+):
+    """Execute LM Studio chat completion while returning measured local usage metadata."""
+    if not isinstance(backend, _REAL_LM_STUDIO_BACKEND):
+        return backend.create_chat_completion(
+            messages=messages,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            include_metadata=True,
+            reasoning_effort=reasoning_effort,
+            enable_thinking=enable_thinking,
+            response_format=response_format,
+        )
+    if not backend._initialized or backend._client is None:
+        return {"choices": [{"message": {"content": ""}}]}
+    try:
+        backend._require_exact_instance_unchanged()
+        controls = {"response_format": response_format} if response_format is not None else {}
+        if reasoning_effort != "none":
+            raise ValueError("invalid_local_reasoning_effort")
+        controls["reasoning_effort"] = "none"
+        if type(enable_thinking) is not bool:
+            raise ValueError("invalid_enable_thinking")
+        controls["extra_body"] = {"chat_template_kwargs": {"enable_thinking": enable_thinking}}
+        if backend.pre_dispatch_check is not None:
+            backend.pre_dispatch_check()
+        response = backend._client.chat.completions.create(
+            model=backend.inference_model_id,
+            messages=messages,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            **controls,
+        )
+        backend._require_exact_instance_unchanged()
+        content = response.choices[0].message.content if response.choices else ""
+        usage = getattr(response, "usage", None)
+        return {
+            "choices": [{"message": {"content": content}}],
+            "model_instance_id": backend.expected_instance_id,
+            "response_id": getattr(response, "id", None),
+            "finish_reason": response.choices[0].finish_reason if response.choices else None,
+            "usage": {
+                key: getattr(usage, key, None)
+                for key in ("prompt_tokens", "completion_tokens", "total_tokens")
+            },
+        }
+    except LMStudioAuthenticationError:
+        raise
+    except Exception:
+        return {"choices": [{"message": {"content": ""}}]}
 
 
 class LocalRuntime:
@@ -87,8 +150,10 @@ class LocalRuntime:
                     expected_instance_id=lease.instance_id, request_timeout=self.timeout_seconds,
                     api_token=os.environ.get("LM_API_TOKEN") or None, max_retries=0)
                 if not backend.initialize(): raise ValueError("leased local model unavailable")
-            return backend.create_chat_completion(messages=[dict(role="system",content="Local PC worker for a fictional normalized game. Return only requested JSON. No tools or authority claims."),dict(role="user",content=prompt)],
-                max_tokens=1024,temperature=0.2,include_metadata=True,reasoning_effort="none",enable_thinking=False,
+            return _create_chat_completion_with_metadata(
+                backend,
+                messages=[dict(role="system",content="Local PC worker for a fictional normalized game. Return only requested JSON. No tools or authority claims."),dict(role="user",content=prompt)],
+                max_tokens=1024,temperature=0.2,reasoning_effort="none",enable_thinking=False,
                 response_format=dict(type="json_schema",json_schema=dict(name="layer_command",strict=True,schema=schema)))
         if not self.managed_load:
             return invoke(), None
