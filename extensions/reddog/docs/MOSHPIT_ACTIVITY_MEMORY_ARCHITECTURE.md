@@ -1,6 +1,6 @@
 # RedDog Moshpit Projection Architecture
 
-Status: `PARTIALLY_SUPPORTED` / `UNMOUNTED_CANDIDATE_IMPLEMENTED`
+Status: `PARTIALLY_SUPPORTED` / `UNIFIED_RENDERER_NOT_IMPLEMENTED`
 
 **Canonical term:** `Moshpit` (one word). **Canonical machine token:** `moshpit`. Split or underscored variants must not be introduced into active contracts.
 
