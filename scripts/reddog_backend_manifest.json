@@ -1964,7 +1964,7 @@
     "modules/communication/moltbot_bridge/src/openclaw_identity_context.py": "d80a20eb777177ff3e751ba09dfb6ad46c4c1370af3d1b12f9c1fe9af7789b1b",
     "modules/communication/moltbot_bridge/src/openclaw_intent_planner.py": "624b9d85b1df2ee7478b064a1330bbf4a35f9ca813432c35aff46233e633c533",
     "modules/communication/moltbot_bridge/src/openclaw_maintenance_selector.py": "91681fe1a1f4adade391c259cbdf5aa85319a83f695fcb6d3abb21a0998a25ea",
-    "modules/communication/moltbot_bridge/src/openclaw_memory_queries.py": "c3337b429974b828e1e6d6a727dbc8384f13bcc4a65a02f98ea8c5ad46a11673",
+    "modules/communication/moltbot_bridge/src/openclaw_memory_queries.py": "31d1f2cdd54a6084fd91b9e9c94f69ff206623deee5f1c7a27a484f319b64e8e",
     "modules/communication/moltbot_bridge/src/openclaw_model_policy.py": "e2e492601580c585419a973361f4e2bc1598035f6078f465311f53c4c0124152",
     "modules/communication/moltbot_bridge/src/openclaw_permission_policy.py": "2748526b64d3166d1dce8d0970d89a3501229083d66a7042a201787196e648df",
     "modules/communication/moltbot_bridge/src/openclaw_process_loop.py": "12841fce787b064a687a255867c9bdca2892df838318f88d1a3e898589e062b8",

@@ -1454,6 +1454,23 @@ jobs:
           -p no:cacheprovider
           modules/communication/moltbot_bridge/tests/test_openclaw_preflight_boundary.py
 
+      - name: Verify local unresolved-work snapshot coverage
+        if: steps.audit-scope.outputs.lane != 'docs'
+        env:
+          PYTHONUTF8: '1'
+          PYTHONDONTWRITEBYTECODE: '1'
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+          PYTHON_DOTENV_DISABLED: '1'
+        run: >-
+          python -B -m pytest -q -c /dev/null --noconftest --import-mode=importlib
+          -o pythonpath=. -p no:cacheprovider
+          modules/communication/moltbot_bridge/tests/test_openclaw_memory_queries.py::TestUnresolvedWorkQuery
+          modules/communication/moltbot_bridge/tests/test_openclaw_memory_queries.py::TestMemoryQueryIntentDetection::test_detects_unresolved_work_variants
+          modules/communication/moltbot_bridge/tests/test_openclaw_memory_queries.py::TestMemoryQueryIntentDetection::test_non_memory_query_returns_none
+          modules/communication/moltbot_bridge/tests/test_openclaw_memory_queries.py::TestMemoryQueryIntentDetection::test_false_positive_openclaw_model_query
+          modules/communication/moltbot_bridge/tests/test_openclaw_memory_queries.py::TestMemoryQueryIntentDetection::test_false_positive_latest_docs_query
+          modules/communication/moltbot_bridge/tests/test_moshpit_projection.py
+
       - name: Verify OpenClaw Ollama fallback contract
         if: steps.audit-scope.outputs.lane != 'docs'
         env:
