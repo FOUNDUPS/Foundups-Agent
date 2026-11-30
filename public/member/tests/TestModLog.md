@@ -1,3 +1,17 @@
+## 2026-11-30 — Selected collection paging above the Dock
+
+At the end of the selected EDUIT field, the center of Load more videos
+initially hit the Dock in Chromium and WebKit at 390 × 844, 414 × 896 and
+402 × 874. The same six offline cases passed after applying the existing
+scroll-tail clearance. A normal tap loaded the next page of the EDUIT queue
+and Back restored the card's focus.
+
+The existing public TV browser suite passed 138 assertions across both
+engines with offline transport, including a failed-page retry, explicit
+Floating-to-theater transition and EDUIT scroll and focus restoration. The
+theater test saves Floating before selection so it exercises that transition.
+The existing desktop default suite covers a fresh WikiTube choice.
+
 ## 2026-11-28 — Desktop WikiTube selection and reachable controls
 
 Extend the existing preference VM with actual capability combinations, legacy

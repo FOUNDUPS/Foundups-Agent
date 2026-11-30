@@ -1,5 +1,21 @@
 # Member Area Module Change Log
 
+## 2026-11-30 — Keep selected FoundUp paging above the Search Dock
+
+When a public Play tile opens its video collection, the field switches away
+from the Mall's portrait grid and lost its bottom scroll clearance. The
+floating Dock covered the center of the manual Load more videos control even
+at the end of the field. Apply the existing Mall scroll-tail clearance to the
+selected field too, including the existing desktop value. The Dock remains an
+overlay and the active FoundUp queue stays with the shared player.
+
+The EDUIT catalog card reproduced the obstruction before the change at
+390 × 844, 414 × 896 and 402 × 874 in Chromium and WebKit. The same six offline
+cases then reached the control with a normal tap, loaded the next page in the
+same scope and returned focus to the EDUIT card. These cases exercise the
+existing public video collection. TV/Canvas switching and module navigation
+have separate acceptance.
+
 ## 2026-11-28 — Wave 5 desktop WikiTube and shared navigation acceptance
 
 Use the existing preference owner to select WikiTube for fresh >=900px desktop

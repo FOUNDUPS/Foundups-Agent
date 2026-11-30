@@ -409,11 +409,14 @@ def verify_desktop_selected_theater(engine):
     context,page,ledger=context_for(browser,1366,900,disable_io=True)
     try:
         boot(page)
+        # The explicit theater transition starts from Floating. Fresh desktop
+        # defaults are checked separately in mall_phone_ui_browser.py.
+        page.evaluate("window.mallStateRestore.setVideoOptions({tileTapDestination:'floating'})")
         record=metadata_record('move2japan')
         expected=[x['video_id'] for x in local_json(record['video_pages']['catalog'])['items']]
         page.locator('#mallTileField [data-foundup-id="move2japan"]').click(position={'x':30,'y':50})
         base.expect_playing_id(page,expected[0])
-        check(engine.name+' desktop tile uses confirmed Floating default',page.evaluate('window.mallVideoPlayer.isFloating()&&!window.mallVideoPlayer.isTheater()'))
+        check(engine.name+' desktop tile honors saved Floating choice',page.evaluate('window.mallVideoPlayer.isFloating()&&!window.mallVideoPlayer.isTheater()'))
         # Exercise the existing public mode owner explicitly. This is API-level
         # theater coverage, not evidence that a Watch button selects this mode.
         page.evaluate('window.mallVideoPlayer.setTheater(true)')

@@ -31,8 +31,10 @@
   scroll-padding-bottom: calc(6rem + var(--safe-bottom, 0px));
 }
 
-/* The dock overlays the field; only the scroll tail clears its controls. */
-[data-mall-open-landing="play"] .mall-entity-portrait-grid {
+/* The dock overlays both the Mall and selected FoundUp field. Their scroll
+   tails let the last row and paging controls move clear of the dock. */
+[data-mall-open-landing="play"] .mall-entity-portrait-grid,
+[data-mall-open-landing="play"] .mall-selected-video-wrapper > .mall-tile-field {
   padding-bottom: calc(6rem + var(--safe-bottom, 0px));
 }
 
@@ -1987,7 +1989,8 @@
     scroll-padding-bottom: calc(8.25rem + var(--safe-bottom, 0px));
   }
 
-  [data-mall-open-landing="play"] .mall-entity-portrait-grid {
+  [data-mall-open-landing="play"] .mall-entity-portrait-grid,
+  [data-mall-open-landing="play"] .mall-selected-video-wrapper > .mall-tile-field {
     padding-bottom: calc(8.25rem + var(--safe-bottom, 0px));
   }
 
