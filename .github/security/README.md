@@ -1,3 +1,13 @@
+## Historical homepage receipt digest bindings (P0a) - 2026-11-30
+
+Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084) (job `141713774716` on `7da2b899a`) reported 0 unreviewed findings in the tracked tree and 41 unreviewed findings in retained history. This review binds only the 3 byte-verified non-secret SHA-256 source-file digests in historical receipt `docs/architecture/receipts/FOUNDUPS_MALL_HOMEPAGE_20261025.json` at commit `326654ae104d7f8acf15c91c5347addb9baa86b0` (exact blob verification recorded in [reviewed-homepage-receipt-evidence.json](reviewed-homepage-receipt-evidence.json)):
+
+- Line `494` (`public/alpha-access.html`): recorded digest matches the historical HTML Git blob after restoring Windows CRLF line endings (CRLF byte match; LF bytes differ).
+- Line `519` (`public/legal/terms-of-access.html`): recorded digest matches the historical HTML Git blob after restoring Windows CRLF line endings (CRLF byte match; LF bytes differ).
+- Line `548` (`public/kosei/app/js/kosei-app-auth.js`): recorded digest matches the stored JavaScript Git blob LF bytes directly.
+
+Append only these 3 exact historical `generic-api-key` bindings to `reviewed-findings.json` while preserving all 5,437 existing records (`5,440` total). The other `38` retained-history findings from run `46379148084` remain unreviewed and blocking (`5` local wheel digests awaiting policy review, `10` metadata findings awaiting original artifact recovery, and `23` credential-shaped findings grouped into `5` candidate values). Scheduled HPC WikiTube refresh remains blocked, and P0b decisions (credential revocation verification, history rewrite, or workflow policy separation) remain deferred pending credential-owner records. No scanner rules, exclusions, fingerprint logic, or workflow gating changed.
+
 ## HPC v26 main reconciliation metadata renewal - 2026-11-22
 
 The normal main-into-feature reconciliation preserves all 4,822 main and
