@@ -2120,7 +2120,7 @@
     "modules/communication/moltbot_bridge/src/reddog_holoindex_blocked_request_recovery_events.py": "1589f84ff0d80d77ac384e489306a4f4150b45dad60e053aa0d2bde453ac4da4",
     "modules/communication/moltbot_bridge/src/reddog_holoindex_first_external_research_grounding_adapter.py": "997de51a7e46604fb78561f34ad480620227c0287604436be62d2542889db79e",
     "modules/communication/moltbot_bridge/src/reddog_holoindex_incident_repair_contract.py": "cd9262c74eaf64c35b94d80a195256e32cda2ff1629340242a17cbe7e313e73b",
-    "modules/communication/moltbot_bridge/src/reddog_holoindex_incident_repair_runtime.py": "1f0f24d883c54cc6cab844a2da1c905ae418498bf617385e499accb46eaf3835",
+    "modules/communication/moltbot_bridge/src/reddog_holoindex_incident_repair_runtime.py": "ca9c2351d8c39fd4a7911d4bb198e7384552a316425553adc723da21cc523d33",
     "modules/communication/moltbot_bridge/src/reddog_holoindex_owner_query_client.py": "e793c239384bb80cd7faa985a8edfb64647c4c358cc7bb75cd92c7d7018ad7c6",
     "modules/communication/moltbot_bridge/src/reddog_holoindex_owner_result_verification.py": "ebe37f529b5e760e762a79036017894a8dacb0f061a6190fda17719a64378111",
     "modules/communication/moltbot_bridge/src/reddog_holoindex_query_adapter.py": "b7397a7bdc7432c25c84bb76a539c420f06fc0381c43e9117e8ab432dc4c13fb",
