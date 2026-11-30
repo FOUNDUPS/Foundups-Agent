@@ -305,14 +305,25 @@ def test_coordinator_authority_binding_mismatch_escalates(
     assert result.rejection_reasons == ("maintenance_authority_binding_mismatch",)
 
 
-def test_pre_target_coordinator_failure_preserves_exact_reason(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "origin_main_fetch_failed",
+        "origin_main_observation_failed",
+        "origin_main_observation_invalid",
+        "origin_main_sha_unproven",
+    ],
+)
+def test_pre_target_coordinator_failure_preserves_exact_reason(
+    tmp_path: Path, reason: str
+) -> None:
     coordinated = SimpleNamespace(
         accepted=False,
         status="REJECTED",
         task_id="",
         target_repo_head_sha="",
         authority_root_digest=DIGEST,
-        rejection_reasons=("origin_main_fetch_failed",),
+        rejection_reasons=(reason,),
     )
 
     result, called = _run(tmp_path, coordinated=coordinated)
@@ -321,7 +332,7 @@ def test_pre_target_coordinator_failure_preserves_exact_reason(tmp_path: Path) -
     assert result.accepted is False
     assert result.status == "ESCALATE"
     assert result.coding_candidate_required is True
-    assert result.rejection_reasons == ("origin_main_fetch_failed",)
+    assert result.rejection_reasons == (reason,)
 
 
 def test_pre_target_failure_with_wrong_authority_digest_stays_generic(

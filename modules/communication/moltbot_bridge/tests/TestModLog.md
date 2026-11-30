@@ -1,3 +1,7 @@
+## 2026-11-30 - HoloIndex incident repair pre-target observation reasons (Slice 3)
+
+- Parametrized `test_pre_target_coordinator_failure_preserves_exact_reason` in `tests/test_reddog_holoindex_incident_repair_runtime.py` across all four verified pre-target reasons (`origin_main_fetch_failed`, `origin_main_observation_failed`, `origin_main_observation_invalid`, `origin_main_sha_unproven`). WSP 22, 50, 84, and 97.
+
 ## 2026-11-30 - HoloIndex incident repair pre-target escalation tests (Slice 2)
 
 - Added 3 cases to `tests/test_reddog_holoindex_incident_repair_runtime.py` verifying exact pre-target `origin_main_fetch_failed` preservation when authority digest matches and generic `maintenance_authority_binding_mismatch` masking on wrong digest or unrecognized reasons. WSP 22, 50, 84, and 97.

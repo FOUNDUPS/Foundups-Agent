@@ -1,5 +1,9 @@
 # foundups_mcp_bridge - ModLog
 
+## 2026-11-30: Observe origin/main read-only before mutating HoloIndex authority fetch (RedDog Slice 3)
+
+WSP 22/50/62/71/91/97. Extracted `src/reddog_holoindex_authority_git.py` (97 lines) from `src/reddog_holoindex_authority_transaction.py` (bringing the transaction coordinator from 599 to 557 lines) and switched initial/final remote HEAD checks to read-only `git ls-remote --exit-code origin refs/heads/main` (`observe_origin_main`) so unchanged authority performs zero mutating `git fetch` calls. Added fail-closed `_unproven_final_remote_result` quarantine on final remote observation failure without invalidating proven prior state.
+
 ## 2026-11-15: Harden Windows chained-venv resolution in _mcp_runtime_python
 
 WSP 22/50/97. Updated `_mcp_runtime_python()` in `scripts/launch.py` to retain

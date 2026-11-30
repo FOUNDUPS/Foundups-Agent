@@ -44,6 +44,8 @@ from modules.communication.moltbot_bridge.src.reddog_holoindex_owner_result_veri
 
 _PRETARGET_COORDINATOR_REASONS = frozenset({
     "origin_main_fetch_failed",
+    "origin_main_observation_failed",
+    "origin_main_observation_invalid",
     "origin_main_sha_unproven",
 })
 
