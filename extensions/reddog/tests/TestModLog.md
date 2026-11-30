@@ -1,3 +1,9 @@
+## 2026-11-30 — Complete-target RedDog FoundUp resolver regression tests
+
+- Extracted brand-context and new complete-target regressions into `foundup_target_resolver_regressions.js` (keeping every function `<= 30` lines and every candidate JS file well within the WSP 62 400-line cap) invoked from `test_foundup_work_grounding.js`.
+- Verified `Identity Shield` / `identity_shield` / `identity-shield` / `Shield Pro` remain unresolved against the live registry (`applied: false`, `requires_wsp109_resolution: true`) instead of mis-resolving to `shield`, while `Shield`, `the Shield`, and `The Huang Affair` resolve cleanly.
+- Verified compound `shield` + `identity_shield` disambiguation, Tier 1 (`exact_id`) vs. Tier 2 (`declared_alias`) precedence, duplicate-alias/multi-target `foundup_reference_ambiguous` rejection, and `verifyFoundupWorkGroundingReceipt()` explicit/forged target validation.
+
 ## 2026-11-18 — Reconcile PR #1792 registered brand-context fixture copy and YUMORI.me grounding check
 
 - Updated `test_foundup_work_grounding.js::writeFixture()` so existing `entity.brand_context_path`

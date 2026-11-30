@@ -122,7 +122,7 @@ function manifestState(repoRoot, entity, modulePath, records) {
 }
 
 function success(repoRoot, authority, registryState, selected) {
-  const { entity, reference, brand_state: brandState, brand_foundup_id: brandFoundupId, canonical_brand: canonicalBrand } = selected;
+  const { entity, reference, matched_target_phrase: matchedTargetPhrase, brand_state: brandState, brand_foundup_id: brandFoundupId, canonical_brand: canonicalBrand } = selected;
   const modulePath = entity.module_path == null ? null : containedRelative(entity.module_path);
   if (entity.module_path != null && (!modulePath || !realPathContained(repoRoot, path.resolve(repoRoot, modulePath), 'directory'))) throw new Error('foundup_module_path_invalid');
   const records = readEvidence(repoRoot, authority, evidencePaths(entity, modulePath, brandState));
@@ -132,6 +132,7 @@ function success(repoRoot, authority, registryState, selected) {
   if (entity.manifest_status === 'exists' && !manifest.manifest_path) throw new Error('foundup_manifest_evidence_missing');
   const values = { schema_version: RECEIPT_SCHEMA, applied: true, passed: true, rejection_reasons: [],
     resolver_version: '1.0.0', foundup_id: String(entity.foundup_id), matched_reference: reference,
+    matched_target_phrase: matchedTargetPhrase || reference,
     entity_type: String(entity.entity_type || ''), module_path: modulePath, manifest_path: manifest.manifest_path,
     registry_schema_version: registryState.registry.schema_version, registry_digest: registryState.registry_digest,
     registry_schema_digest: registryState.registry_schema_digest,
@@ -159,9 +160,12 @@ function resolveFoundupWorkGrounding(repoRoot, taskText, options) {
   }
 }
 
-function verifyFoundupWorkGroundingReceipt(repoRoot, receipt, options) {
+function verifyFoundupWorkGroundingReceipt(repoRoot, receipt, options, taskText) {
   if (!receiptIntegrityValid(receipt)) return false;
-  const current = resolveFoundupWorkGrounding(repoRoot, 'work on ' + receipt.matched_reference + ' foundup', options);
+  const explicit = typeof taskText === 'string' && taskText ? taskText
+    : (options && typeof options.task_text === 'string' && options.task_text ? options.task_text : null);
+  const query = explicit || ('work on ' + (receipt.matched_target_phrase || receipt.matched_reference) + ' foundup');
+  const current = resolveFoundupWorkGrounding(repoRoot, query, options);
   return current.passed === true && current.receipt_id === receipt.receipt_id;
 }
 
