@@ -272,9 +272,13 @@ does not persist drafts, establish project ownership or grant execution/tokens.
 
 ## Explicit write surface
 
-`export_mall_catalog(output_path=..., shell=None) -> Path` is a separate,
-explicit generation command. It writes the projected member catalog and is not
-called by catalog reads or Holo queries.
+`export_mall_catalog(output_path=..., shell=None, registry_path=None) -> Path` is a
+separate, explicit generation command. It writes the projected legacy member
+catalog (`public/member/mall-catalog.json`) filtered fail-closed against
+`modules/foundups/foundup_registry.json` (`mall_entry_status` not in
+`{"not_listed", "not_applicable"}` and `public_surface_status != "hidden"`),
+preserving internal manifest discovery via `list_foundups(shell=shell)`, and is
+not called by catalog reads or Holo queries.
 
 `export_fractal_tile_graph(output_path=..., store=None, repo_root=...) -> Path`
 writes the schema-validated `public_mall` projection to
