@@ -1,0 +1,155 @@
+{
+  "artifacts": {
+    "consumer-revalidation-v2.json": "da86635f98b5a15de3db0c92b2801da2340b739dbe4d287ede557325360444bc",
+    "coordinator-receipt.json": "0c9b3a668dd3e6480c9552892121cb0a0fbd5ac5e0ac5fdb764ac32b7fa4df6b",
+    "history-before.json": "0e81c27dea8778abb0b1785c0947f44e2c2ab4ce772d4a2f75ea86b72042f58f",
+    "independent-audit.json": "2ea5797d953d365a07f3ed0b24e4f902bfcd13342018ce497b41c1fcb3a2f816",
+    "linux-launcher.py": "9c7fd8ddd3a9edeacf8bd3647a47d1d8ca4ac83cbfb843efb6b2a70c18e33730"
+  },
+  "consumer_v2": {
+    "initial_receipts_preserved": true,
+    "new_native_conversations": 0,
+    "results": [
+      {
+        "fixture_sha256": "81d73d57c4831d2f0d6a7868cf87d5a641adce4c161d31d8fa4d7e5d97ba0ca2",
+        "profile": "qwen-control",
+        "receipt_sha256": "156d78b82d46e4175df6015e3215e883ad06f0a0acaaebc9891d61e5d4c64af2",
+        "result": {
+          "body_shape_pass": true,
+          "native_counters": {
+            "api_calls": 1,
+            "completion_tokens": 10,
+            "prompt_tokens": 100,
+            "total_tokens": 110
+          },
+          "observed_requests": 1,
+          "observed_usage": {
+            "completion_tokens": 10,
+            "prompt_tokens": 100,
+            "total_tokens": 110
+          },
+          "qualified": true,
+          "reason": "offline_request_profile_matched",
+          "reasoning_evidence": {
+            "classification": "OFFLINE_FIXTURE_NATIVE_CLASSIFICATION",
+            "mandatory": false,
+            "nonreasoning_qualified": true,
+            "status": "NONREASONING_WIRE_FIXTURE_ONLY",
+            "supports_reasoning": false,
+            "wire_reasoning_present": false,
+            "wire_verbosity_present": false
+          },
+          "status": "OFFLINE_FIXTURE_PASS"
+        }
+      },
+      {
+        "fixture_sha256": "c0d8462f07a7965f9157680731b9f72ed78b8b18283cb5ced779782e28ae96f8",
+        "profile": "sonnet-candidate",
+        "receipt_sha256": "8cdbdb5df914a8bda77c1a96a6c8810cd6fabcd95a0c53bbc13f6cf1f75cff5d",
+        "result": {
+          "native_counters": null,
+          "observed_requests": 1,
+          "observed_usage": {
+            "completion_tokens": 0,
+            "prompt_tokens": 0,
+            "total_tokens": 0
+          },
+          "qualified": false,
+          "reason": "text_messages_only",
+          "status": "NOT_QUALIFIED"
+        }
+      }
+    ],
+    "same_packets": true
+  },
+  "evidence_kind": "unsigned_local_mock_transport_summary",
+  "initial_results": [
+    {
+      "fixture_sha256": "81d73d57c4831d2f0d6a7868cf87d5a641adce4c161d31d8fa4d7e5d97ba0ca2",
+      "host_exit": 0,
+      "model": "qwen/qwen3-coder",
+      "profile": "qwen-control",
+      "receipt_sha256": "7a46119cdcb612e67038d79b50451853b3351ddd8619e20d6e772b8a1735a6e7",
+      "result": {
+        "native_counters": null,
+        "observed_requests": 1,
+        "observed_usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        },
+        "qualified": false,
+        "reason": "malformed_offline_evidence",
+        "status": "NOT_QUALIFIED"
+      },
+      "wre_counts": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      }
+    },
+    {
+      "fixture_sha256": "c0d8462f07a7965f9157680731b9f72ed78b8b18283cb5ced779782e28ae96f8",
+      "host_exit": 0,
+      "model": "anthropic/claude-sonnet-4.6",
+      "profile": "sonnet-candidate",
+      "receipt_sha256": "39a3664fb5aee3c180b92179f9a1ee2e80fb23a4f76764001042951059ec40f7",
+      "result": {
+        "native_counters": null,
+        "observed_requests": 1,
+        "observed_usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        },
+        "qualified": false,
+        "reason": "malformed_offline_evidence",
+        "status": "NOT_QUALIFIED"
+      },
+      "wre_counts": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      }
+    }
+  ],
+  "limitations": [
+    "Canned transport only; no live provider, model-quality or real billing evidence.",
+    "Reasoning flags are synthetic cache assumptions, not live endpoint facts.",
+    "Initial negative receipts preserved; same captured packets revalidated under source-bound UTF8 consumer repair.",
+    "Sonnet structured-body rejection prevents a canned response; worker exit2 differs from launcher cleanup success."
+  ],
+  "run_path": "O:\\AgentData\\RSI\\scratch\\layer-command-offline-profile-20261103",
+  "schema_version": "layer_command_offline_profile_receipt.v1",
+  "source_files": {
+    "src/offline_hermes_fixture.py": "2fc4b8b6211b6a8d63788115f249dcd8933aadb06024d2512bc70e2a3d70be3b",
+    "src/offline_profile_qualification.py": "51176e3bc9e2b7b2f8ff83487ddc8adc720b6054dbce943a05d2574de9783c9b",
+    "tests/test_offline_profile_holdouts.py": "5ffe95b2ffff43c6597c48ef7345b9d10fd81813b24439685b7135676dc31601",
+    "tests/test_offline_profile_qualification.py": "413c11d915944b3fd743971def6bb21240ed6c095b4ff42700afcdf76629056e"
+  },
+  "source_parent": "1605af43b41f4bc389b6299df345e007fbb58b30",
+  "summary": {
+    "actual_inference_calls": 0,
+    "historical_files_unchanged": 4777,
+    "live_admission": "NOT_ADMITTED",
+    "mocked_http_attempts": 2,
+    "new_trial_matches": 0,
+    "offline_attempts": 2,
+    "paid_native_invocations": 0,
+    "qwen_canned_responses": 1,
+    "sonnet_canned_responses": 0
+  },
+  "validation": {
+    "additional_subtests": 134,
+    "author_tests": 8,
+    "independent_audit": "PASS",
+    "independent_tests": 6,
+    "links": 214,
+    "markdown_docs": 35,
+    "missing_links": 0,
+    "new_browser_node_checks": false,
+    "python_registry_tests": 273,
+    "skips": 0,
+    "unused_config_warnings": 2
+  }
+}

@@ -128,6 +128,22 @@
     "entry_copy": ""
   },
   {
+    "foundup_id": "layer_command",
+    "name": "Layer Command",
+    "tagline": "Regional tactics and autonomous drone workbench.",
+    "description": "Provisional hidden incubating regional tactics and drone workbench FoundUp prototype.",
+    "category": "games",
+    "tier": "F0_DAE",
+    "lifecycle_stage": "incubating",
+    "launch_readiness": "discoverable_only",
+    "token_symbol": "",
+    "routing_prefix": "/f/layer_command",
+    "theme": "default",
+    "hero_label": "",
+    "hero_mood": "",
+    "entry_copy": ""
+  },
+  {
     "foundup_id": "magadoom_001",
     "name": "MAGADOOM",
     "tagline": "Gamified moderation for live streams",
