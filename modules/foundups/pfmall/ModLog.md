@@ -1,3 +1,9 @@
+## 2026-12-01 — Enforce onboarding eligibility boundary on legacy mall-catalog export
+
+- Added fail-closed registry eligibility filtering (`is_legacy_mall_eligible()`, `registry_path` defaulting to `modules/foundups/foundup_registry.json`) inside `build_mall_catalog()` and `export_mall_catalog()` in `member_catalog_export.py`, excluding entities missing from registry, with `mall_entry_status` in `{"not_listed", "not_applicable"}`, or with `public_surface_status == "hidden"`.
+- Preserved `PfmallShell.discover()` / `list_foundups()` internal manifest discovery (`18` valid local manifests unchanged), and regenerated `public/member/mall-catalog.json` via targeted `python -m modules.foundups.pfmall.member_catalog_export` (`18 -> 13` eligible entries; excluded `detect_ai`, `getk`, `layer_command`, `memory_horizon`, `shield`).
+- Left `public/member/mall-video-catalog.json`, `public/f/public_catalog.json`, `modules/foundups/pfmall/projections/*`, and `modules/foundups/foundup_registry.json` untouched.
+
 ## 2026-11-26 — Port Fractal Tile Graph backend, patch API, schemas, projections, client & paper onto post-HPC main
 
 - Ported `fractal_tile_graph.py`, `tile_graph_context.py`, `tile_graph_store.py`, `http_api.py` (`GET /pfmall/tile-graph`, `POST /pfmall/tile-graph/patches`), `member_catalog_export.py` (`export_fractal_tile_graph`), schemas, public projections, `sprint1_registry_benchmark_manifest.json`, `public/member/js/mall-tile-graph-client.js`, `public/member/js/pfmall-control-dispatcher.js`, and [PFMALL_Fractal_Tile_Elements_Architecture.md](../../../WSP_knowledge/docs/Papers/PFMALL_Fractal_Tile_Elements_Architecture.md) onto post-`#2459` `main`, keeping `#2459`'s `public/member` UI owners intact (`?fractal=1` UI shell reconciliation stays separate).

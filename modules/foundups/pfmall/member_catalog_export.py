@@ -36,9 +36,11 @@ logger = logging.getLogger("pfmall_export")
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _MODULE_PROJECTIONS_DIR = Path(__file__).resolve().parent / "projections"
 DEFAULT_OUTPUT_PATH = _REPO_ROOT / "public" / "member" / "mall-catalog.json"
+DEFAULT_REGISTRY_PATH = _REPO_ROOT / "modules" / "foundups" / "foundup_registry.json"
 DEFAULT_FRACTAL_GRAPH_OUTPUT_PATH = _MODULE_PROJECTIONS_DIR / "fractal_tile_graph.public.json"
 DEFAULT_FRACTAL_SOURCE_FILES_OUTPUT_PATH = _MODULE_PROJECTIONS_DIR / "fractal_source_files.public.json"
 SOURCE_FILE_INDEX_SCHEMA_VERSION = "fractal_source_file_index.v1"
+_INELIGIBLE_MALL_ENTRY_STATUSES = frozenset({"not_listed", "not_applicable"})
 
 
 def _assert_outside_public_root(
@@ -81,20 +83,57 @@ _TILE_FIELDS = [
 ]
 
 
-def build_mall_catalog(shell=None) -> List[Dict[str, Any]]:
-    """Build the member Mall catalog from canonical pfmall truth.
+def _load_registry_by_id(
+    registry_path: Path = DEFAULT_REGISTRY_PATH,
+) -> Dict[str, Dict[str, Any]]:
+    """Load canonical FoundUp registry entities keyed by ``foundup_id``."""
+    data = json.loads(Path(registry_path).read_text(encoding="utf-8"))
+    entities = data.get("entities", [])
+    return {
+        str(entity["foundup_id"]): entity
+        for entity in entities
+        if isinstance(entity, Mapping) and entity.get("foundup_id")
+    }
 
-    Returns a list of dicts matching the shape consumed by
-    public/member/index.html: tile fields + presentation overrides.
+
+def is_legacy_mall_eligible(
+    foundup_id: str,
+    registry_by_id: Mapping[str, Mapping[str, Any]],
+) -> bool:
+    """Return True iff *foundup_id* is registered and eligible for legacy mall-catalog.json."""
+    entry = registry_by_id.get(foundup_id)
+    if not entry:
+        return False
+    mall_entry_status = entry.get("mall_entry_status")
+    if not mall_entry_status or mall_entry_status in _INELIGIBLE_MALL_ENTRY_STATUSES:
+        return False
+    if entry.get("public_surface_status") == "hidden":
+        return False
+    return True
+
+
+def build_mall_catalog(
+    shell=None,
+    registry_path: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    """Build the member Mall catalog from canonical pfmall truth + registry eligibility.
+
+    Preserves internal manifest discovery via ``list_foundups(shell=shell)`` while
+    filtering ``public/member/mall-catalog.json`` to registered entities whose
+    ``mall_entry_status`` is eligible and ``public_surface_status`` is not hidden.
     """
+    registry_by_id = _load_registry_by_id(registry_path or DEFAULT_REGISTRY_PATH)
     tiles = list_foundups(shell=shell)
     catalog = []
     for tile in tiles:
+        foundup_id = tile["foundup_id"]
+        if not is_legacy_mall_eligible(foundup_id, registry_by_id):
+            continue
         entry: Dict[str, Any] = {}
         for field in _TILE_FIELDS:
             entry[field] = tile.get(field, "")
         # Merge presentation overrides
-        presentation = get_presentation(tile["foundup_id"])
+        presentation = get_presentation(foundup_id)
         entry.update(presentation)
         catalog.append(entry)
     return catalog
@@ -103,17 +142,19 @@ def build_mall_catalog(shell=None) -> List[Dict[str, Any]]:
 def export_mall_catalog(
     output_path: Path = DEFAULT_OUTPUT_PATH,
     shell=None,
+    registry_path: Optional[Path] = None,
 ) -> Path:
     """Generate and write mall-catalog.json.
 
     Args:
         output_path: Where to write the JSON file.
         shell: Optional PfmallShell instance (uses default if None).
+        registry_path: Optional FoundUp registry JSON path for eligibility checks.
 
     Returns:
         Path to the written file.
     """
-    catalog = build_mall_catalog(shell=shell)
+    catalog = build_mall_catalog(shell=shell, registry_path=registry_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(catalog, f, indent=2, ensure_ascii=False)
