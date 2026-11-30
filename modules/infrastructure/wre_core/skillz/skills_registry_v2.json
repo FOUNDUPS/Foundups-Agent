@@ -1,7 +1,7 @@
 {
   "version": "2.0",
-  "last_updated": "2026-11-19T00:00:00+00:00",
-  "total_skills": 40,
+  "last_updated": "2026-11-30T02:30:00+00:00",
+  "total_skills": 41,
   "skills": {
     "gemma_pqn_data_processor": {
       "location": "modules/ai_intelligence/pqn_alignment/skillz/gemma_pqn_data_processor",
@@ -697,6 +697,35 @@
         "WSP 50",
         "WSP 95",
         "WSP 97"
+      ]
+    },
+    "yumori_financial_model": {
+      "location": "modules/foundups/esingularity/skillz/yumori_financial_model",
+      "agents": [
+        "0102",
+        "qwen",
+        "gemma"
+      ],
+      "intent_type": "ANALYSIS",
+      "version": "0.2.0",
+      "promotion_state": "prototype",
+      "domain": "foundup_operations",
+      "wsp_chain": [
+        "WSP 00",
+        "WSP 15",
+        "WSP 22",
+        "WSP 50",
+        "WSP 84",
+        "WSP 95",
+        "WSP 97"
+      ],
+      "description": "Route Red Dog/0102 to the repository-owned YUMORI.me financial engine for audit, financial-vehicle selection, recalculation, scenario/feasibility funding, debt/DSCR/IRR/NPV, grants-as-scenarios, customer/offtake cash boundaries, and workbook export.",
+      "primary_agent": "0102",
+      "logical_roles": [
+        "REDDOG_INTAKE",
+        "0102_FINANCE_PROXY",
+        "FINANCIAL_MODELER",
+        "FINANCIAL_VERIFIER"
       ]
     }
   }
