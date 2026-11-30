@@ -1,0 +1,390 @@
+{
+  "artifact_manifest": {
+    "files": 1944,
+    "path": "artifact-manifest.json",
+    "sha256": "bf2c8e093d7e27e407b91a425c2ec828ec23bbffee1895046aa8edee56727cb2"
+  },
+  "artifact_root": "O:\\AgentData\\RSI\\scratch\\layer-command-autonomous-local-20261103",
+  "continuation": {
+    "active_owned_campaign": false,
+    "automation_id": "layer-command-rsi-development",
+    "future_run_already_executed": false,
+    "name": "Layer Command local self-play",
+    "worker_state_at_close": {
+      "batches_per_epoch": 4,
+      "cloud_fallback": false,
+      "next_epoch": 3,
+      "paid_calls_authorized_by_this_state": 0,
+      "parent_campaign": "O:\\AgentData\\RSI\\scratch\\layer-command-autonomous-local-20261103\\campaign-v2",
+      "parent_history": "O:\\AgentData\\RSI\\scratch\\layer-command-autonomous-local-20261103\\campaign-v2\\history-export.json",
+      "parent_runtime": "O:\\AgentData\\RSI\\scratch\\layer-command-autonomous-local-20261103\\runtime-v2",
+      "retired_inputs": "O:\\AgentData\\RSI\\scratch\\layer-command-autonomous-local-20261103\\retired-inputs-v2.json",
+      "schema": "layer_command_local_worker_state.v1",
+      "warmup": "O:/AgentData/RSI/scratch/layer-command-reference-warmup-20261102/training_table.json",
+      "worker_cli": "modules.foundups.layer_command.src.run_local_campaign"
+    }
+  },
+  "cumulative_trial_games": 8788,
+  "epochs": [
+    {
+      "calls": 8,
+      "campaign": "campaign",
+      "checkpoint_sha256": "1e6740cd31f54b1c5a4eb97ec272ca7da241fa159b3840abcb9f3b81ad943981",
+      "contract_digest": "28355836a9e2983f02e562433c9a45a6faea3f8e8ed80d1e91a40fede5c95647",
+      "games": 768,
+      "history_export_sha256": "c92c2c75ebd7e9846c8ac4d34bf508785bc06ae26a87b1ce448e3b58e20777c0",
+      "incumbent": {
+        "parameters": {
+          "aggression": 0.45,
+          "objective_weight": 0.65,
+          "repair_threshold": 0.4,
+          "scout_bias": 0.4
+        },
+        "style": "objective"
+      },
+      "parent_lineage": {
+        "history_digest": "c223172179bc398a9e0e4c56916dd1c63972b818abf27ad93a199ae3a5b3d98b",
+        "history_sha256": "21b8a8a097f0729d67f48b40033d554a5bd316a66c4e6f3d4382091e50923093",
+        "runtime_budget_contract_digest": "sha256:e5bdf51d619d317e7709d889b48500ce6f5108aed177d92b6f1d3a2c24ab61cf",
+        "runtime_root": "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v3-20261102",
+        "source_checkpoint_sha256": "e9f8d0f540c27c7f76b2efdfd5fbc5b71108a59b4ab8cd75cc4497aa0cbeac5c",
+        "source_contract_digest": "80ce901ab5e8bfdb36818bca22e60e58e447bf724e9164596a563ee016e20106"
+      },
+      "runtime": "runtime",
+      "runtime_identity": "sha256:1ad7b9fec0dc11d59279d399416a928de327f9c522e1f26a0ffa0389de3f7e3f",
+      "source_hashes": {
+        "arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+        "campaign.py": "7185719b75f6d4f382e325a082e83d4e148a5d367ee4a1f001874dbdc0740029",
+        "campaign_memory.py": "ff9d9c192904946245315f64f67cdfd58a9a90595da6ed94ae04c5d36dce7976",
+        "experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+        "local_policy_schema.py": "df39a82a8f233436c4ee91c46987832656adb3865f0d4e56056e74201effd2d1",
+        "local_runtime.py": "c3812ef03113985e6fffeb73440238ba1fc1c10093ac7d33e70a9e63fdfbc3d2",
+        "native_runtime.py": "a33578017120484e50a5030607cd78af4150fa5e427602328906bed3eb5d24df",
+        "run_local_campaign.py": "7eb98354ee8c2227585b409ecb4111652d4866414bc4a0ef619834d44504b36c",
+        "run_native_campaign.py": "42f4fc298b6c2e6aadf9087282ab665b36891a33837cbb03afb18cc5bda5c890",
+        "runtime_adapter.py": "72745d6fcf7aec3e48228b12a57d452b4198713f757d433026f4a19262c7554a"
+      },
+      "status": "complete",
+      "tokens": 14538,
+      "wre_recording": "BACKFILL"
+    },
+    {
+      "calls": 8,
+      "campaign": "campaign-v2",
+      "checkpoint_sha256": "76ffcc50979748e7aec94719623d7b66adaf87b2423587ed7359f4734b8a826a",
+      "contract_digest": "cf729781386aa860b67bf96cc21ac3b8571a051b8edb7ce8851e4a1973ff4e9d",
+      "games": 976,
+      "history_export_sha256": "d24438f60f07c8d5a44a35496c55e470ecd84f087e801a3bac83fad464e87898",
+      "incumbent": {
+        "parameters": {
+          "aggression": 0.2,
+          "objective_weight": 0.4,
+          "repair_threshold": 0.75,
+          "scout_bias": 1.0
+        },
+        "style": "recon"
+      },
+      "parent_lineage": {
+        "history_digest": "004a7dc05a68919a2d9061d38ec229511f3992a5111424acc09786522a25249c",
+        "history_sha256": "c92c2c75ebd7e9846c8ac4d34bf508785bc06ae26a87b1ce448e3b58e20777c0",
+        "runtime_budget_contract_digest": "sha256:1ad7b9fec0dc11d59279d399416a928de327f9c522e1f26a0ffa0389de3f7e3f",
+        "runtime_root": "O:\\AgentData\\RSI\\scratch\\layer-command-autonomous-local-20261103\\runtime",
+        "scope": "LOCAL_ZERO_PROVIDER_COST",
+        "source_checkpoint_sha256": "1e6740cd31f54b1c5a4eb97ec272ca7da241fa159b3840abcb9f3b81ad943981",
+        "source_contract_digest": "28355836a9e2983f02e562433c9a45a6faea3f8e8ed80d1e91a40fede5c95647"
+      },
+      "runtime": "runtime-v2",
+      "runtime_identity": "sha256:1ad7b9fec0dc11d59279d399416a928de327f9c522e1f26a0ffa0389de3f7e3f",
+      "source_hashes": {
+        "arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+        "campaign.py": "1c4163ef7b75fa847d28a7cf4995be9e1b065151087cbaced151c7dc3fa3d0cc",
+        "campaign_memory.py": "ff9d9c192904946245315f64f67cdfd58a9a90595da6ed94ae04c5d36dce7976",
+        "experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+        "local_policy_schema.py": "df39a82a8f233436c4ee91c46987832656adb3865f0d4e56056e74201effd2d1",
+        "local_runtime.py": "c3812ef03113985e6fffeb73440238ba1fc1c10093ac7d33e70a9e63fdfbc3d2",
+        "native_runtime.py": "a33578017120484e50a5030607cd78af4150fa5e427602328906bed3eb5d24df",
+        "run_local_campaign.py": "6a0b7bf1289ba497942efd99a2276a34b6af7d10313261e1f4c2541bdf989ab3",
+        "run_native_campaign.py": "42f4fc298b6c2e6aadf9087282ab665b36891a33837cbb03afb18cc5bda5c890",
+        "runtime_adapter.py": "72745d6fcf7aec3e48228b12a57d452b4198713f757d433026f4a19262c7554a"
+      },
+      "status": "complete",
+      "tokens": 18644,
+      "wre_recording": "LIVE_CHECKPOINT"
+    }
+  ],
+  "fusion": {
+    "live_call": false,
+    "mock_and_nonexecuting_preflight_only": true
+  },
+  "independent_audit": {
+    "accepted": true,
+    "campaign_games": 1744,
+    "campaigns": [
+      {
+        "batches": [
+          {
+            "accepted": false,
+            "changed_train": null,
+            "index": 0,
+            "test_gain": null,
+            "train_gain": 0.0,
+            "validation_gain": 0.0
+          },
+          {
+            "accepted": false,
+            "changed_train": null,
+            "index": 1,
+            "test_gain": null,
+            "train_gain": 0.0,
+            "validation_gain": 0.0
+          },
+          {
+            "accepted": false,
+            "changed_train": null,
+            "index": 2,
+            "test_gain": null,
+            "train_gain": 0.0,
+            "validation_gain": 0.0
+          },
+          {
+            "accepted": false,
+            "changed_train": null,
+            "index": 3,
+            "test_gain": null,
+            "train_gain": 0.0,
+            "validation_gain": 0.0
+          }
+        ],
+        "games": 768,
+        "root": "campaign",
+        "tokens": 14538
+      },
+      {
+        "batches": [
+          {
+            "accepted": true,
+            "changed_train": 64,
+            "index": 0,
+            "test_gain": 0.0625,
+            "train_gain": 0.09375,
+            "validation_gain": 0.125
+          },
+          {
+            "accepted": false,
+            "changed_train": 80,
+            "index": 1,
+            "test_gain": null,
+            "train_gain": 0.0,
+            "validation_gain": -0.125
+          },
+          {
+            "accepted": false,
+            "changed_train": 80,
+            "index": 2,
+            "test_gain": null,
+            "train_gain": 0.0,
+            "validation_gain": 0.025
+          },
+          {
+            "accepted": false,
+            "changed_train": 20,
+            "index": 3,
+            "test_gain": null,
+            "train_gain": 0.0,
+            "validation_gain": 0.0
+          }
+        ],
+        "games": 976,
+        "root": "campaign-v2",
+        "tokens": 18644
+      }
+    ],
+    "cloud_calls": 0,
+    "duel_games": 16,
+    "duel_wins": {
+      "draw": 0,
+      "new": 9,
+      "old": 7
+    },
+    "kind": "INDEPENDENT_HOST_CONTROLLER_REPLAY_ACCOUNTING_AUDIT",
+    "model_generations": 16,
+    "model_tokens": 33182,
+    "new_trial_games": 1760,
+    "paid_ledgers_unchanged": true,
+    "production_promotion": false,
+    "retained_local_policies": 1,
+    "retired_inputs": 386,
+    "weights_trained": false
+  },
+  "lifecycle": {
+    "actual_calls": 16,
+    "installed_load_release_tested_in_shared_owner": true,
+    "mode": "managed_load",
+    "observed_effect": "BORROWED_PREEXISTING",
+    "real_installed_model_load_performed": false
+  },
+  "limits": [
+    "Fixed Qwen weights; policy/configuration search is not neural weight training.",
+    "Four fresh test seed clusters; posthoc interval includes zero; no general superiority or full-game balance claim.",
+    "Earlier epoch source archive recovered by exact recorded hash; WRE backfill is not live capture.",
+    "Actual lifecycle execution borrowed resident Qwen; no real empty-node installed-model load was necessary.",
+    "Current active opponent archive restarts per epoch; prior archive evidence is preserved in parent artifacts.",
+    "Fusion panel, factory gameplay and geographic battle/campaign are staged or specified, not live implementations.",
+    "Original exhausted 24-call history preserved; second pinned Hermes allowance remains9/12 used,3 left.",
+    "No additional paid allocation, deployment, publication or external messaging."
+  ],
+  "local_probe": {
+    "accepted": false,
+    "calls": 1,
+    "reason": "literal placeholder instead of Python; source never applied",
+    "total_tokens": 167
+  },
+  "models": {
+    "lm_studio": [
+      {
+        "key": "nvidia/nemotron-3.5-lightning",
+        "resident_instances": []
+      },
+      {
+        "key": "gemma4-e2b",
+        "resident_instances": []
+      },
+      {
+        "key": "qwen3-tts",
+        "resident_instances": []
+      },
+      {
+        "key": "qwen3.5-4b",
+        "resident_instances": [
+          "qwen3.5-4b"
+        ]
+      },
+      {
+        "key": "qwen-coder-7b",
+        "resident_instances": []
+      },
+      {
+        "key": "gemma-270m",
+        "resident_instances": []
+      },
+      {
+        "key": "qwen3-4b",
+        "resident_instances": []
+      },
+      {
+        "key": "text-embedding-nomic-embed-text-v1.5",
+        "resident_instances": []
+      },
+      {
+        "key": "ui-tars-1.5-7b",
+        "resident_instances": []
+      }
+    ],
+    "no_models_downloaded": true,
+    "no_preexisting_model_unloaded": true,
+    "ollama_resident": [],
+    "selected": "qwen3.5-4b"
+  },
+  "next_action": "Carry bounded opponent archive across source-qualified local epochs; then isolate production ledger/queue.",
+  "paid_ledgers": {
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-20261102\\native-budget.json": {
+      "after": "ab6f501d58093b0819c65c117dc5afd3a20eb73eab9f7711b6c505a2f7fcfa97",
+      "before": "ab6f501d58093b0819c65c117dc5afd3a20eb73eab9f7711b6c505a2f7fcfa97",
+      "unchanged": true
+    },
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v2-20261102\\native-budget.json": {
+      "after": "bf61fc947de7809b429962f34bd9f2f573030dd6fe20094243cf995be3c71c29",
+      "before": "bf61fc947de7809b429962f34bd9f2f573030dd6fe20094243cf995be3c71c29",
+      "unchanged": true
+    },
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v3-20261102\\native-budget.json": {
+      "after": "9aee8d68f3e45dc82811804e1b89c7c78569feadeebe560ceb07616311892cc3",
+      "before": "9aee8d68f3e45dc82811804e1b89c7c78569feadeebe560ceb07616311892cc3",
+      "unchanged": true
+    },
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-commander-20261103\\native-budget.json": {
+      "after": "ad99c2c35c06f5ada3c4e1887c3ba901fffbb7a61af1b9b6a47933e28d6e59d6",
+      "before": "ad99c2c35c06f5ada3c4e1887c3ba901fffbb7a61af1b9b6a47933e28d6e59d6",
+      "unchanged": true
+    }
+  },
+  "production_promotion": false,
+  "recorded_utc": "2026-11-03T03:48:02.013790+00:00",
+  "resume": {
+    "new_game_matches": 0,
+    "new_model_calls": 0,
+    "new_wre_events": 0,
+    "status": "COMPLETED_RESUME_NO_EFFECT",
+    "unchanged_files": 1042
+  },
+  "schema_version": "layer_command_autonomous_local.v1",
+  "source_files": {
+    ".agents/skills/layer-command-microcycle/SKILL.md": "761b18942f289152b108cdc37e5e2f5f0a33987f2fe440fb1994133d6fc6414d",
+    "ModLog.md": "33eae86385d05363e1df73dd0923463f44ca8d56687e947d568a65ef1282f63a",
+    "WSP_knowledge/WSP_Test_Registry.json": "30a46554ba458eaa5b498e15cfce555e44e60d10cd1a566002c9029702a61a09",
+    "modules/foundups/layer_command/INTERFACE.md": "cf737c24b2d8af379d112e967cdabe3996c46d9a15e502c288ee3cc36c527626",
+    "modules/foundups/layer_command/ModLog.md": "e990939d28e41ff7db542980c283cf6ed556db615350313be54ef724e410f2a8",
+    "modules/foundups/layer_command/README.md": "6cd4bb4df218d17c29acf33c16ffc798411ab48e3153ebc29eecd543be8e35ed",
+    "modules/foundups/layer_command/ROADMAP.md": "d447ee04dce8169a0a6794bfbea2ea49778d6a723557854c0fda3d5f4c833be6",
+    "modules/foundups/layer_command/docs/AUTONOMOUS_CONTINUATION.md": "538181616681ec28325c1187daeed257459f1b11c61f614075b4789df4d44a22",
+    "modules/foundups/layer_command/docs/AUTONOMOUS_LOCAL_RUN.md": "d262737c1636adfb1a19191d53d23db08d1df3f91b6849b2c2586d913e3adf62",
+    "modules/foundups/layer_command/docs/GAME_DESIGN.md": "aa83e018234fb58660a4a93d1de8194e3851eef4e79c080d7cdb3ae753c46d20",
+    "modules/foundups/layer_command/docs/LEARNING_AND_PRODUCTION_RESEARCH.md": "44828cde49827e71bebf01404544a2533b46fbf764eabba6343e14f4665bb041",
+    "modules/foundups/layer_command/docs/LOCAL_WORKERS.md": "7db0da8b30cce40b5d413516fd7735f2bc40d1dc61aefba5663def7777c3ccb2",
+    "modules/foundups/layer_command/docs/SYSTEMS_EXPANSION.md": "7e58b6d699f736c5bb72e2a047ef084c4a7af5388ed2464c4ab37fdc8eb5235d",
+    "modules/foundups/layer_command/docs/VALIDATION.md": "95d0f28dacd7db3ee657a22d8530fc8985f7caeda0b7406c2d36f0eac72eda7a",
+    "modules/foundups/layer_command/docs/intake/SOLUTION.md": "fbbbf6504de26d207a6650e5c534697d17c348bbbe4e7e2cefb7d15b8840e99e",
+    "modules/foundups/layer_command/src/campaign.py": "1c4163ef7b75fa847d28a7cf4995be9e1b065151087cbaced151c7dc3fa3d0cc",
+    "modules/foundups/layer_command/src/local_policy_schema.py": "df39a82a8f233436c4ee91c46987832656adb3865f0d4e56056e74201effd2d1",
+    "modules/foundups/layer_command/src/local_runtime.py": "c3812ef03113985e6fffeb73440238ba1fc1c10093ac7d33e70a9e63fdfbc3d2",
+    "modules/foundups/layer_command/src/run_local_campaign.py": "6a0b7bf1289ba497942efd99a2276a34b6af7d10313261e1f4c2541bdf989ab3",
+    "modules/foundups/layer_command/tests/README.md": "5843360fb9e7fa212fae09cbcb02a36851518ffdb71c8bc51105191f2c6ef726",
+    "modules/foundups/layer_command/tests/TestModLog.md": "80e2efe5d18a4c54a9030a17126a52321b655ef7ef0f88596809c63b4c611565",
+    "modules/foundups/layer_command/tests/test_campaign.py": "7479ad20964e810d31d2abb0b578e1bd5664d3eb171a77fe4f1bac1a856a002c",
+    "modules/foundups/layer_command/tests/test_campaign_memory.py": "ddc6c786ee3ffdbed7079012434ebb37900583f32a572287e5d1dd2203dd1cfd",
+    "modules/foundups/layer_command/tests/test_local_campaign.py": "0bfa5e1a44a383ec8e04049bfd8c8a63db88486236c0318a10347fce2689ecb0",
+    "modules/foundups/layer_command/tests/test_native_campaign_holdouts.py": "85f1f1e7aab1bb9d5aa545b7affb3ef078e34528b5a4031538d21f05cd952f88"
+  },
+  "source_recovery": {
+    "checkpoint_unchanged": true,
+    "kind": "EXACT_RECORDED_HASH_RECOVERY_AND_BACKFILL",
+    "source_sha256": "7185719b75f6d4f382e325a082e83d4e148a5d367ee4a1f001874dbdc0740029"
+  },
+  "source_snapshot": "source-snapshot",
+  "tests": {
+    "canonical_registry_files": 1839,
+    "existing_config_warnings_per_scope": 2,
+    "game_registry_passed": 391,
+    "game_subtests": 179,
+    "junit_counts": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 570
+    },
+    "quarantined_files": 260,
+    "shared_junit_counts": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 55
+    },
+    "shared_owner_passed": 55
+  },
+  "truth_classification": "VALIDATED_OPERATIONAL_LOCAL_RESEARCH_COMPONENT",
+  "uncertainty": {
+    "contexts": 32,
+    "interval_95": [
+      0.0,
+      0.1875
+    ],
+    "method": "EXACT_PERCENTILE_BOOTSTRAP_OVER_SEED_CLUSTERS",
+    "observed_gain": 0.0625,
+    "posthoc_diagnostic_only": true,
+    "resamples": 256,
+    "seed_clusters": 4,
+    "selection_rule_changed": false,
+    "zero_in_interval": true
+  },
+  "weights_trained": false
+}

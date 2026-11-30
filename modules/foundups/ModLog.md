@@ -1,3 +1,13 @@
+## 2026-11-30 - Converge Layer Command FoundUp prototype and sync canonical registry
+
+- Converged `modules/foundups/layer_command/` (`236` files) and `.agents/skills/layer-command-microcycle/SKILL.md` from local coach branch (`agent/layer-command-coach` `1fb5c2714`) alongside `shared_utilities/local_llm_backends.py` metadata support.
+- Registered `layer_command` in canonical `modules/foundups/foundup_registry.json` (`26` entities), regenerated `WSP_knowledge/WSP_Test_Registry.json`, and updated derived `public/member/mall-catalog.json` via `member_catalog_export`. WSP 15/22/49/97/109.
+
+## 2026-11-30 - Recover progressive_execution_agent and sync canonical registry & Mall cards
+
+- Recovered `progressive_execution_agent` (`modules/foundups/progressive_execution_agent/` + 8-file `docs/foundups/intake/progressive_execution_agent/` package) from `backup/docs/progressive-execution-agent-foundup-intake` (`9e3be6a9f`).
+- Registered `progressive_execution_agent` and `the_affair` (landed via PR #2485) in canonical `modules/foundups/foundup_registry.json` (`25` entities) and regenerated derived p.fMALL catalog and Fractal Tile Graph projections (`member_catalog_export --all`). WSP 15/22/49/97/109.
+
 ## 2026-09-19 - Registry-driven FoundUp brand context
 
 - Added an optional `brand_context_path` to the canonical FoundUp registry and a shared `brand_context.schema.json`.

@@ -1,0 +1,189 @@
+{
+  "checks": {
+    "additional_subtests": 34,
+    "asyncio_config_warnings": 2,
+    "browser_rerun": false,
+    "combined_python_tests": 135,
+    "geographic_node_tests": 17,
+    "module_python_tests": 59,
+    "registry_tests": 76,
+    "skipped": 0
+  },
+  "cleanup": {
+    "automatic_cleanup_review": "blocked by policy; no specific reason supplied; no retry or bypass",
+    "existing_task_lane": "retained_reviewable_deliverable",
+    "failed_fixture_retained": "C:/Users/user/AppData/Local/Temp/lc-independent-memory-aernmbb4/pattern_memory.db",
+    "new_worktree_created": false,
+    "service_started": false
+  },
+  "commands": {
+    "node": "node --test modules/foundups/layer_command/tests/map_demo.test.mjs",
+    "python": "O:/Foundups-Agent/.venv/Scripts/python.exe -B -m pytest modules/foundups/layer_command/tests modules/foundups/tests/test_foundup_registry_schema.py modules/foundups/tests/test_foundup_registry_loader.py -q"
+  },
+  "evidence_kind": "unsigned_local_research_summary",
+  "generated_at": "2026-11-02T12:25:32.243786+00:00",
+  "limitations": {
+    "automatic_rule_balancing": false,
+    "autonomous_software_improvement_proved": false,
+    "cross_run_retention_consumed": false,
+    "full_game_poc_passed": false,
+    "model_computation_performed": false,
+    "native_author_execution_performed": false,
+    "trained_weights": false,
+    "usd_invoice_reconciled": false
+  },
+  "production_authority": false,
+  "retrieval": {
+    "authority_head": "de6917e59c68cc2036622741455737366242bde7",
+    "bundle_ok": true,
+    "freshness": "UNKNOWN",
+    "index_gap_detected": true,
+    "semantic_ok": false,
+    "workspace_head": "4557503565b731b7567eab7ed7cc7568f57590b5"
+  },
+  "runs": {
+    "control": {
+      "contract_digest": "d86b969a690de1f244118fed601893069c8d56e52e1614b7d786d31f2088bb94",
+      "directory": "O:/AgentData/RSI/scratch/layer-command-control-20261102-final-2",
+      "final_baseline_draw_rate": 0.1875,
+      "final_baseline_fitness": 0.46875,
+      "final_baseline_mean_turns": 30.375,
+      "final_matches_per_policy": 32,
+      "final_paired_gain": 0.0,
+      "history": [
+        {
+          "accepted": false,
+          "candidate_digest": "5b235e4f0d8aded0a810f347bb94cd98c83f96f5f22e0cbcd01e7b2fbdc7f816",
+          "generation": 0,
+          "parent_digest": "07066a3a5e6e655aa116d3ea546608097ffa8f61705117d40ca03b28f2fc6c00",
+          "proposal": {
+            "policy": {
+              "parameters": {
+                "aggression": 0.9,
+                "objective_weight": 0.4,
+                "repair_threshold": 0.6,
+                "scout_bias": 0.6
+              },
+              "style": "aggressive"
+            },
+            "reflection": "Scripted harness control, not an AI-generated proposal."
+          },
+          "reason": "insufficient_gain",
+          "training_gain": -0.125,
+          "validation_gain": null
+        },
+        {
+          "accepted": false,
+          "candidate_digest": "c9c9e495a6c25371157a32f43ae05b96c46cabafbdeaea4499d0f94e8f9cdc45",
+          "generation": 1,
+          "parent_digest": "07066a3a5e6e655aa116d3ea546608097ffa8f61705117d40ca03b28f2fc6c00",
+          "proposal": {
+            "policy": {
+              "parameters": {
+                "aggression": 0.15,
+                "objective_weight": 1.0,
+                "repair_threshold": 0.6,
+                "scout_bias": 0.6
+              },
+              "style": "objective"
+            },
+            "reflection": "Scripted harness control, not an AI-generated proposal."
+          },
+          "reason": "insufficient_gain",
+          "training_gain": 0.0,
+          "validation_gain": null
+        }
+      ],
+      "mode": "scripted_harness_control",
+      "provider_evidence": [],
+      "replay_count": 112,
+      "report_sha256": "781415c7f86722a7838c596857274b1349b079a8742554cdf22597d5b36b4e05",
+      "selected": false,
+      "source_hashes": {
+        "advisory_owner": "0709da092821f06f30df6458cb0e4db7f44716d7736beef32872fd3992f2e1e3",
+        "arena": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+        "evaluator": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+        "runtime_adapter": "72745d6fcf7aec3e48228b12a57d452b4198713f757d433026f4a19262c7554a"
+      },
+      "sqlite_rows": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "stop_reason": "generation_cap",
+      "wre": {
+        "owner": "WRE PatternMemory.record_learning_event",
+        "path": "pattern_memory.db",
+        "production_promotion": false,
+        "research_events": 1,
+        "shared_memory_write": false,
+        "skill_outcome_write": false
+      }
+    },
+    "guarded": {
+      "contract_digest": "d86b969a690de1f244118fed601893069c8d56e52e1614b7d786d31f2088bb94",
+      "directory": "O:/AgentData/RSI/scratch/layer-command-guarded-20261102-final-2",
+      "final_baseline_draw_rate": 0.1875,
+      "final_baseline_fitness": 0.46875,
+      "final_baseline_mean_turns": 30.375,
+      "final_matches_per_policy": 32,
+      "final_paired_gain": 0.0,
+      "history": [
+        {
+          "accepted": false,
+          "generation": 0,
+          "reason": "model_runtime_topology_not_ready"
+        }
+      ],
+      "mode": "guarded_model_proposals",
+      "provider_evidence": [
+        {
+          "accounting_source": "provider_reported_not_invoice_reconciled",
+          "calls_used": 1,
+          "cost_accounting_complete": false,
+          "generation_id": null,
+          "halted": true,
+          "made_network_call": false,
+          "max_calls": 3,
+          "max_tokens": 1024,
+          "model": "qwen/qwen3-coder",
+          "native_runtime_executed": false,
+          "owner_max_http_attempts_per_invocation": 3,
+          "progress_receipt_id": "sha256:2912b3214717313751d64f590a8f82ce0fc795ceab60bb37a5c7f160f65475ec",
+          "provider_call_receipt_id": null,
+          "provider_runtime": "direct_openrouter_advisory",
+          "reason": "model_runtime_topology_not_ready",
+          "retry_count": null,
+          "timeout_seconds": 60,
+          "usage": {},
+          "usage_verified": false
+        }
+      ],
+      "replay_count": 80,
+      "report_sha256": "c289813a6d44d7f054e5053b22c5887dcad453875ffde25b385250f6b95b6e41",
+      "selected": false,
+      "source_hashes": {
+        "advisory_owner": "0709da092821f06f30df6458cb0e4db7f44716d7736beef32872fd3992f2e1e3",
+        "arena": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+        "evaluator": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+        "runtime_adapter": "72745d6fcf7aec3e48228b12a57d452b4198713f757d433026f4a19262c7554a"
+      },
+      "sqlite_rows": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "stop_reason": "provider_blocked",
+      "wre": {
+        "owner": "WRE PatternMemory.record_learning_event",
+        "path": "pattern_memory.db",
+        "production_promotion": false,
+        "research_events": 1,
+        "shared_memory_write": false,
+        "skill_outcome_write": false
+      }
+    }
+  },
+  "schema_version": "layer_command_local_experiment_receipt.v1",
+  "source_parent": "4557503565b731b7567eab7ed7cc7568f57590b5"
+}

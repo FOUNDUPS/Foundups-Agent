@@ -1,0 +1,54 @@
+{
+  "$schema": "https://foundups.org/schemas/foundup-manifest/v1.json",
+  "foundup_id": "progressive_execution_agent",
+  "name": "Progressive Execution Agent",
+  "version": "0.0.1",
+  "description": "Evidence-driven FoundUp execution system that models the whole project while exposing one verified next-best action at a time to the founder.",
+  "tagline": "See the whole project. Do the next right thing.",
+  "tier": "F0_DAE",
+  "lifecycle_stage": "incubating",
+  "entry_url": "",
+  "routing_prefix": "/f/progressive_execution_agent",
+  "icon_url": null,
+  "required_subscription_tier": "free",
+  "is_invite_only": true,
+  "capabilities": ["search", "agents_basic", "offline"],
+  "agent_routes": ["openclaw_query"],
+  "holo_collections": [],
+  "data_namespace": "idb_progressive_execution_agent",
+  "cabr_contract": {
+    "v1_gate": "default",
+    "v2_proof": "default",
+    "v3_score_min": 0.5
+  },
+  "owner_id": "012",
+  "token_symbol": "",
+  "category": "startup",
+  "launch_readiness": "discoverable_only",
+  "created_at": "2026-08-25T00:00:00Z",
+  "signature": "",
+  "implementation_status": "SPECIFIED",
+  "token_status": "TOKEN_DEFERRED",
+  "poc_status": "idea",
+  "name_status": "provisional",
+  "next_slice": "PROGRESSIVE_EXECUTION_AGENT_POC_PHASE1",
+  "poc": {
+    "environment": "Fukui E-Singularity community feasibility",
+    "loop": "evidence_gap -> capability_resolution -> guided_field_action -> evidence_receipt -> graph_update -> next_best_action"
+  },
+  "architecture": {
+    "owns": [
+      "project dependency/evidence state",
+      "capability demand",
+      "progressive disclosure UX",
+      "evidence receipt integration"
+    ],
+    "does_not_own": [
+      "WRE orchestration",
+      "SKILLz runtime",
+      "model/provider selection"
+    ]
+  },
+  "_wsp97_implementation_state": "SPECIFIED_NOT_IMPLEMENTED",
+  "_wsp97_note": "Discoverable FoundUp manifest only. No runtime PWA or execution engine implemented in this slice."
+}

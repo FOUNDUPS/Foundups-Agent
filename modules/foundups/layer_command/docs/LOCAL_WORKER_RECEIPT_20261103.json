@@ -1,0 +1,141 @@
+{
+  "artifacts": {
+    "coordinator": {
+      "files": {
+        "cloud-cutover.json": "d0053bbe97896057dfe621cb53676446ff23ad485cd646e787940bffb5d35bbd",
+        "execution-audit.json": "6727bda47eca3c3b4e827131afb02f783617a5856523ad403f395149d8db7e92",
+        "paid-ledger-before.json": "522fbe832f271eb35522b5ea3fba63f653696d77c67f61b53a7e0763f1c89ed3",
+        "resume-before.json": "a0b30f51772d20787564666ea6961bcccab04fdae4d3b6893efb26c707691c47",
+        "resume-proof.json": "f20bbf52ca4a01bffdb854260bbc543cbe613f6c1abf8354193cd33e66395023"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-local-coordinator-20261103"
+    },
+    "loop": {
+      "files": {
+        "contract.json": "a0604de5d2f930c5abd8e69154d6e771bb0cff6359bc0382b73eade718ee8d61",
+        "cycle-001/result.json": "87da0b51f4dc4b9418e1a76900a406a7a032d232eda0866e97dfda995fd83108",
+        "cycle-001/session/independent-audit.json": "3aca71bd48df2760310e767ce00d2a4702502a8aa079a210cf5f1d1566c0bd81",
+        "cycle-002/result.json": "a8b9779c4839c70560938438d78e28e8f8d3c13f51aa922464079895c633caa6",
+        "cycle-002/session/independent-audit.json": "c40cd27f3112e8e332df2efab75a00e6e728fe92d9629a1b57c9f8d07ba430d5",
+        "cycle-002/strategy-context.json": "24556497e91a8fdde32efdb01995a644994a0647e72b5b05e08a52731b6c1dc5",
+        "report.json": "9b0ae18ed214d14bc51d37895a7b05f20b343a4d18a041212fe49eb72dd5ff59"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-local-loop-v2-20261103"
+    },
+    "runtime": {
+      "files": {
+        "call-001/request.json": "35375832e783711b5eb235ac6d4acef210f059fd20f33ac5ba239ddddf7bffbe",
+        "call-001/response.json": "7bce16c0fd78c40d2e701aa3ea646ba377e09f9d1ebb01a0c692088ecd2bb1b7",
+        "call-001/result.json": "8343c5adc7232875e3a97a5394583abd0dbffdfd4a706475a396923216815f75",
+        "call-002/request.json": "4e00b1009604170b9928613dff757404e6b6db3fbdad370b9f03329c842973b9",
+        "call-002/response.json": "ec4f461e632f3e926e25c2414957bda44d1c73dad0c0cc5662a373fb3e8d59a6",
+        "call-002/result.json": "9779333009a2866d3860b84db6829b14db0ba384ef1d649c0a99fc6f6a5ebee7",
+        "call-003/request.json": "5f18ad6270f42220c37af6bb66e37c5227124be1207a4182e4f99df3ff12e766",
+        "call-003/response.json": "84ad62020be59b445b992bb0c5ba7842ee2e31b8bf24eb34d961b31457b988ce",
+        "call-003/result.json": "261955cb4c73cf4dfd5f1eaad179acd2a7dfb23c229f35abd6aaa844a379eac6",
+        "call-004/request.json": "8ff79e1bbf90d54d8637d44bab408612b5ef680a363277cc29b99ad489ccb3c1",
+        "call-004/response.json": "3536f175fb6b27f3da03b5973ef01f570008ce468303c6c7219b0050615a56d9",
+        "call-004/result.json": "062bf94beb088c1de1d95538fd2c49bbf8d2d8fb59c5b7ed8ffc831c8ce79056",
+        "local-contract.json": "e4af925a55f304e133eab5c6ef050228a325fb4161f9e3b32992f6a01c16030b"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-local-runtime-v2-20261103"
+    },
+    "unconstrained-negative": {
+      "files": {
+        "cycle-001/strategy-response.json": "7604a586a2feaba49a6e636b3d89be9284c32c0b5fa5cb8422da54a78addae66",
+        "cycle-001/strategy-settled.json": "287316c34e4c3f0084d9b483d621b815b95821963fa0031336c8f694638069bb",
+        "report.json": "72023112c437f3c0fb99c0287e6f7988c6b011d7d43da33693075b19d7c346cd"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-local-loop-20261103"
+    }
+  },
+  "evidence_kind": "LOCAL_RESIDENT_PC_WORKER_EXECUTION",
+  "limits": [
+    "Same local model currently serves strategy and commander; Gemma was not activated.",
+    "Earlier unconstrained local reply was malformed; its response and measured usage remain. Its trace is not a complete new-adapter source archive.",
+    "Qualified structured run has three exact runtime/backend/transport source snapshots and full loop source snapshots.",
+    "Interactive readiness probes are outside the four recorded completed-loop inference calls.",
+    "Policy gain, trained weights and protected production promotion are not established."
+  ],
+  "policy": {
+    "cli_paid_budget_refused": true,
+    "cloud_fallback": false,
+    "cloud_subagents_used": false,
+    "coordinator": "SMALL_ROUTING_AND_REVIEW_ONLY",
+    "default_worker": "LOCAL_PC"
+  },
+  "schema_version": "layer_command_local_worker_receipt.v1",
+  "source_files": {
+    ".agents/skills/layer-command-microcycle/SKILL.md": "8a23bda35e9f875b1f3747f1c33a2cb1905bff4f0d7fc4c8ccb05ec7cab99f70",
+    "modules/foundups/layer_command/skills_registry.json": "be4e56e5c1ed9cbabfbdc65c60aac309ffdc9be742babc76717cfd922ed13229",
+    "modules/foundups/layer_command/skillz/scout_microchange/SKILLz.md": "001c6e221c18075066ac64ba44d116635abfacf20bdeae13799931c9494aeaa1",
+    "modules/foundups/layer_command/src/arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "modules/foundups/layer_command/src/commander_lab.py": "038cc0bf7ca59586bc3e66c96d837023962ce9563292fcfe7f809ea4beb9e587",
+    "modules/foundups/layer_command/src/commander_policy.py": "c676eab0948051d67fb10a863e357ecec13cb26943de03fb2ad9e0623166badb",
+    "modules/foundups/layer_command/src/commander_session.py": "8b7d008f44a050c55803f885d40f609bfa744275b1e7a2b65ad3bda62c256dd0",
+    "modules/foundups/layer_command/src/commander_task.py": "c9fa5cf83d1f76ba9b334bc74fe5548675b3c4030e0f1461b9395a4129f4685e",
+    "modules/foundups/layer_command/src/experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "modules/foundups/layer_command/src/feedback_plan.py": "769849f2654036246d7b813e466de0030b2a3b205e3fecd6caa63bfaebfd18c9",
+    "modules/foundups/layer_command/src/feedback_plan_verifier.py": "f96367648950e6226bdaa26592a08c8168dd10972c4919ae86580702c15df19d",
+    "modules/foundups/layer_command/src/local_runtime.py": "d4dd32b96ba6e5366afa78fdb6128f728d6e297e3e51921411eb7337fb350779",
+    "modules/foundups/layer_command/src/model_comparison_plan.py": "8ba80d751701bac600aea2e4d133f79dd5511b131d8defdb1213a6c40a0e05b5",
+    "modules/foundups/layer_command/src/native_runtime.py": "a33578017120484e50a5030607cd78af4150fa5e427602328906bed3eb5d24df",
+    "modules/foundups/layer_command/src/policy_diagnostics.py": "7bce501db1966ba3c853cc6ade8162d6e861e29d8cbe3831d10a32d84d7d3850",
+    "modules/foundups/layer_command/src/recursive_microcycle.py": "fd9f090756df8ca8396ee13e2ef95d626efeb003c82ce987e30c5c4ded7e16d5",
+    "modules/foundups/layer_command/tests/test_local_runtime.py": "1566500e98c7cf21d80057943c96666858d9880026d1b394b711443f3841d51d",
+    "modules/infrastructure/shared_utilities/lm_studio_native_transport.py": "8b5d6f69de87194992c84827bac38111daca8b0d77f141165b4198e04bc44f95",
+    "modules/infrastructure/shared_utilities/local_llm_backends.py": "ebeb088efdbdc93f338c18f24f45b19949436ddd15378c2da81e0a2f1ef8f228",
+    "modules/infrastructure/shared_utilities/tests/test_local_llm_backends.py": "6e1f476fc49839059fb900bc135fe3b2a2af2122d3784b7a4a1648e61d78e463",
+    "modules/infrastructure/wre_core/skillz/wre_skills_loader.py": "42f9e18ed50f55c82fd59705b85fe83010888491a01ecb3bf04b549b014ed106",
+    "modules/infrastructure/wre_core/src/pattern_memory.py": "b9fabe78afdbf0159b8a3aea55f0a35b68c61489f7c49bee02de90c873f43112"
+  },
+  "source_parent": "3156c62b104edfbaa7b22b2255f938aadfb9a704",
+  "summary": {
+    "cloud_worker_calls": 0,
+    "completed_cycles": 2,
+    "cumulative_trial_games": 6932,
+    "endpoint": "http://localhost:1234",
+    "local_model_or_server_started": false,
+    "measured_worker_tokens": 7122,
+    "mode": "LOCAL_NATIVE",
+    "model": "qwen3.5-4b",
+    "models_installed_or_downloaded": false,
+    "new_paid_invocations": 0,
+    "new_trial_games": 64,
+    "outcomes": [
+      "LOSS",
+      "LOSS"
+    ],
+    "paid_ledger_unchanged": true,
+    "positive_candidate_retained": false,
+    "recorded_worker_inferences": 4,
+    "resident_instance": "qwen3.5-4b",
+    "verified_games": 64,
+    "worker_provider_charges_usd": "0",
+    "wre_feedback_consumed": true
+  },
+  "validation": {
+    "additional_subtests": 179,
+    "current_source_hashes": "PASS",
+    "exact_local_packet_and_usage_joins": "PASS",
+    "existing_config_warnings_per_run": 2,
+    "game_registry_tests": 326,
+    "links": 254,
+    "markdown_docs": 40,
+    "missing_links": 0,
+    "replay_controller_verifier": "PASS",
+    "resume": {
+      "files_unchanged": 208,
+      "new_inference_calls": 0,
+      "new_wre_events": 0,
+      "paid_ledger_unchanged": true,
+      "status": "NO_NEW_INFERENCE_OR_STATE_EFFECTS"
+    },
+    "shared_backend_tests": 31,
+    "skill_wrapper": "PASS",
+    "skips": 0,
+    "test_registry": "CURRENT",
+    "test_registry_quarantined": 260,
+    "test_registry_total": 1835
+  }
+}

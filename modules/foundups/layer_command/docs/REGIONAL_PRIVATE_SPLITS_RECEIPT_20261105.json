@@ -1,0 +1,152 @@
+{
+  "artifact_files": {
+    "automation-at-close.json": "df463d1da4f521d1c6cf8277d39e620349083719a8e9b1ac3f9551d320f54734",
+    "build-receipt.py": "d1c5a4c97728f0a1495b6e6c8fbf8dab180294621f1f05829ac31dc23821a717",
+    "candidate-a/base-contract.json": "86e554b863a1e75ce41509fd6aa0da4393bd57ff40ab42b313674740e6b61229",
+    "candidate-a/candidate.json": "fd133fb08a340014c9b88b5641027fddd75a4140f2561ecb23239bca2d7fb9b5",
+    "candidate-a/pattern_memory.db": "a855dd6c39621b0e870d25aade089faf568c17418e4e265ef94d24c27b5e7f7f",
+    "candidate-a/private-splits.json": "a02bf880da8bf0611e5e71e5944ba598b2da471aea56832ba264f098a5820074",
+    "candidate-a/public-manifest.json": "bb931b2f192271a80a220e480a16cb5654caf18f72379801ac1fcedf4c4a7d6e",
+    "candidate-a/receipt.json": "76c48d69abda122b391f33007b1aa8a94b5c50c2b5540dbc8c325b7643eb619f",
+    "candidate-a/source-snapshot/arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "candidate-a/source-snapshot/experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "candidate-a/source-snapshot/region.py": "21d0fd23c06f5c8679732bcc50cf371640b353fc61ae1553e998079fde170694",
+    "candidate-a/source-snapshot/regional_evaluation.py": "258ba48069c71dc155e351a19dc4054d3c5144bba9219ad10b0ba5d04d2b1a67",
+    "candidate-a/source-snapshot/regional_splits.py": "55a1db36259b10a58b966d8e6d4a49c134faddf0cc387b19ba411c6eb323b4cd",
+    "candidate-a/source-snapshot/replay_export.py": "400b059e63a68efbdd59ddf665ceca5aaa68e9d3551fe41638346eb3ddc2351f",
+    "candidate-b/base-contract.json": "86e554b863a1e75ce41509fd6aa0da4393bd57ff40ab42b313674740e6b61229",
+    "candidate-b/candidate.json": "9bc3b2fee81994b09d3ff02ef98922c3998e31535f75a55408316a54183d6b4e",
+    "candidate-b/pattern_memory.db": "9b706712f1a7b2d5873f67bd6b6bfcb2f0b56dc93169c0f6cc30a2b00fcd41f1",
+    "candidate-b/private-splits.json": "3b66b063a1e50898d81777d054ada6fafd45e4378cdd274bf5520a25341a677a",
+    "candidate-b/public-manifest.json": "5f914c8df04995928dc060ef01e99df351f167a74f51f3425f94eef59a09ce03",
+    "candidate-b/receipt.json": "a825095b9b952b2edfc7abfb57d26469057926c074450beb2444c68dac38b803",
+    "candidate-b/source-snapshot/arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "candidate-b/source-snapshot/experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "candidate-b/source-snapshot/region.py": "21d0fd23c06f5c8679732bcc50cf371640b353fc61ae1553e998079fde170694",
+    "candidate-b/source-snapshot/regional_evaluation.py": "258ba48069c71dc155e351a19dc4054d3c5144bba9219ad10b0ba5d04d2b1a67",
+    "candidate-b/source-snapshot/regional_splits.py": "55a1db36259b10a58b966d8e6d4a49c134faddf0cc387b19ba411c6eb323b4cd",
+    "candidate-b/source-snapshot/replay_export.py": "400b059e63a68efbdd59ddf665ceca5aaa68e9d3551fe41638346eb3ddc2351f",
+    "independent-audit.json": "11c99c705a210105260a6d470cc6063f63a7b9012ec2b01731737521bce01112",
+    "invocation.json": "b6bcbf667afdd48b0930defa4a33a4732fe98cb9d448e9f052a2446fccea710e",
+    "retirement-ledger/base-contract.json": "86e554b863a1e75ce41509fd6aa0da4393bd57ff40ab42b313674740e6b61229",
+    "retirement-ledger/entry-001.json": "a817bc52ba744b0e53d2ff1b0d8418134e1a096f74b12175fda0f7834335b56c",
+    "retirement-ledger/entry-002.json": "961e62cd6eeeca21b1a42d98b4c65c9f6ff461f740684056b3e0d391a282a0d6",
+    "retirement-ledger/ledger.json": "3ec0feb50a814e9c0862e654d2de573aa0208bc1a9bdc3ed49d4b355189a519f",
+    "source-snapshot/WSP_knowledge/WSP_Test_Registry.json": "01d6316a03bb2f83dac6ce50c25decec7b5304a7fbeb72fa4960c214bb87586e",
+    "source-snapshot/modules/foundups/layer_command/INTERFACE.md": "87e4ea1e90c36235db1d1051edb3e6cb41b637e918ba5236dab7a7251e4a6adb",
+    "source-snapshot/modules/foundups/layer_command/ModLog.md": "903188475d371ea0f5c8cf4129633c35c3f09239bdaf5a34c4edfd53557aa81b",
+    "source-snapshot/modules/foundups/layer_command/README.md": "ed5cb99932b170502c586b134ca52bcf0c42e432caf6b3087b169d3fd5c857ac",
+    "source-snapshot/modules/foundups/layer_command/ROADMAP.md": "a2cd915f3f2d8c2cf0ec5712c742209cfebae3c5aac686483b7f61bf6be5afd7",
+    "source-snapshot/modules/foundups/layer_command/docs/REGIONAL_EVALUATION.md": "f89d0961a4679af5a6eca4ccb651384a3cf7998789b9d09cbe71226602bc9c6d",
+    "source-snapshot/modules/foundups/layer_command/docs/REGIONAL_PRIVATE_SPLITS.md": "1f3801b8ea24b4772f4083ba15952cc1be10b8be05301ae03b7035424dca4f9c",
+    "source-snapshot/modules/foundups/layer_command/docs/REGIONAL_PROTOTYPE.md": "2cbd5205fe07978ba7ac9a0931892e2c7744a9637c9c6cd8cff414b46e0ba4f9",
+    "source-snapshot/modules/foundups/layer_command/src/regional_splits.py": "55a1db36259b10a58b966d8e6d4a49c134faddf0cc387b19ba411c6eb323b4cd",
+    "source-snapshot/modules/foundups/layer_command/tests/README.md": "4529f5c493ca52eacb6ad3d18365f479972749263fc574fdc9a4176819597f64",
+    "source-snapshot/modules/foundups/layer_command/tests/TestModLog.md": "d97eee8913583fdd978b31202d8df2492225b23888ee0f518176f628985f20ac",
+    "source-snapshot/modules/foundups/layer_command/tests/test_regional_splits.py": "c9b4756a4f6c88ccd8aa9e75b516d80438f79849ca4f27abc38d83d84f084fab",
+    "tests.xml": "014d7f3a3122e782a99fb7276d9316c9b1583be41ca86546111c7cf1bf67c9e9"
+  },
+  "artifact_root": "O:\\AgentData\\RSI\\scratch\\layer-command-regional-private-20261105",
+  "canonical_test_registry_total": 1843,
+  "cloud_calls": 0,
+  "execution_admitted": false,
+  "independent_audit": {
+    "allocations": 2,
+    "execution_admitted": false,
+    "legacy_paid_unchanged": true,
+    "model_calls": 0,
+    "new_game_evaluations": 0,
+    "no_effect_reads_files": 29,
+    "no_effect_reads_verified": true,
+    "retention_admitted": false,
+    "retired_private_ids": 8,
+    "split_counts": {
+      "test": 4,
+      "validation": 4
+    },
+    "status": "INDEPENDENT_STAGING_CHAIN_PRIVACY_SOURCE_VERIFIED",
+    "summaries": [
+      {
+        "candidate": "A",
+        "entry_digest": "0b1d27280d30b3fa750a0b8c92dccc3af9563f4857df1d90d0a397b75a3fbb6f",
+        "private_packet_digest": "84d101691ec7f9ed1558d6385973c3a40cda97e48fd114d97586c9a8bc9aea46",
+        "public_seed_leak": false
+      },
+      {
+        "candidate": "B",
+        "entry_digest": "a9e3fc5e4b3e5fb55be10d49c440c1980b9d7d809b0191c7e1d0a803439a4f76",
+        "private_packet_digest": "fcf7e44707dcd38a5efb3891a161853c37e611bea0ac7f10a3b3207c104050ed",
+        "public_seed_leak": false
+      }
+    ]
+  },
+  "legacy_core_sources_unchanged": {
+    "arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "campaign.py": "1c4163ef7b75fa847d28a7cf4995be9e1b065151087cbaced151c7dc3fa3d0cc",
+    "campaign_memory.py": "ff9d9c192904946245315f64f67cdfd58a9a90595da6ed94ae04c5d36dce7976",
+    "experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "local_policy_schema.py": "df39a82a8f233436c4ee91c46987832656adb3865f0d4e56056e74201effd2d1",
+    "local_runtime.py": "c3812ef03113985e6fffeb73440238ba1fc1c10093ac7d33e70a9e63fdfbc3d2",
+    "native_runtime.py": "a33578017120484e50a5030607cd78af4150fa5e427602328906bed3eb5d24df",
+    "run_local_campaign.py": "6a0b7bf1289ba497942efd99a2276a34b6af7d10313261e1f4c2541bdf989ab3",
+    "run_native_campaign.py": "42f4fc298b6c2e6aadf9087282ab665b36891a33837cbb03afb18cc5bda5c890",
+    "runtime_adapter.py": "72745d6fcf7aec3e48228b12a57d452b4198713f757d433026f4a19262c7554a"
+  },
+  "legacy_worker_sha256": "ecb71c793a25d5bad23e8cf8d7c29af242221b3322739793ba78079f3fc5568e",
+  "limits": [
+    "Reservations retire inputs before delivery; they are not single-use evaluation leases, provider budgets or retention authority.",
+    "Private IDs are omitted from public/proposer/WRE summaries, not encrypted against the local PC owner.",
+    "The public evaluator cannot be relabeled for private execution; a separately qualified consumer and decision rule are still required.",
+    "Fixture64-entry exhaustion and256 IDs are separate from the actual2-entry/8-ID ledger.",
+    "No private games, policy comparisons, model requests, legacy changes, publication, deployment or production admission."
+  ],
+  "local_model_calls": 0,
+  "new_public_comparisons": 0,
+  "next_action": "Qualify a source-bound once-only private phase consumer with fixed candidate/control/decision bindings and validation-to-test gating.",
+  "paid_ledgers_unchanged": {
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-20261102\\native-budget.json": "ab6f501d58093b0819c65c117dc5afd3a20eb73eab9f7711b6c505a2f7fcfa97",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v2-20261102\\native-budget.json": "bf61fc947de7809b429962f34bd9f2f573030dd6fe20094243cf995be3c71c29",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v3-20261102\\native-budget.json": "9aee8d68f3e45dc82811804e1b89c7c78569feadeebe560ceb07616311892cc3",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-commander-20261103\\native-budget.json": "ad99c2c35c06f5ada3c4e1887c3ba901fffbb7a61af1b9b6a47933e28d6e59d6"
+  },
+  "parent_metric_receipt_sha256": "f8c74357cd95423a9bd0b993bf7d507d6281a8ca4e5e8e8dd2d98a7445567107",
+  "private_ids_executed": 0,
+  "private_ids_retired": 8,
+  "private_reservations": 2,
+  "production_promotion": false,
+  "recorded_utc": "2026-11-05T08:33:28.881127+00:00",
+  "retention_admitted": false,
+  "retrieval": {
+    "freshness": "UNKNOWN",
+    "index_gap_detected": true,
+    "mode": "lexical",
+    "owners_reused": [
+      "campaign lock/retirement pattern",
+      "immutable plan staging",
+      "atomic JSON writer",
+      "WRE research events"
+    ]
+  },
+  "schema": "layer_command_regional_private_staging_receipt.v1",
+  "source_files": {
+    "WSP_knowledge/WSP_Test_Registry.json": "01d6316a03bb2f83dac6ce50c25decec7b5304a7fbeb72fa4960c214bb87586e",
+    "modules/foundups/layer_command/INTERFACE.md": "87e4ea1e90c36235db1d1051edb3e6cb41b637e918ba5236dab7a7251e4a6adb",
+    "modules/foundups/layer_command/ModLog.md": "903188475d371ea0f5c8cf4129633c35c3f09239bdaf5a34c4edfd53557aa81b",
+    "modules/foundups/layer_command/README.md": "ed5cb99932b170502c586b134ca52bcf0c42e432caf6b3087b169d3fd5c857ac",
+    "modules/foundups/layer_command/ROADMAP.md": "a2cd915f3f2d8c2cf0ec5712c742209cfebae3c5aac686483b7f61bf6be5afd7",
+    "modules/foundups/layer_command/docs/REGIONAL_EVALUATION.md": "f89d0961a4679af5a6eca4ccb651384a3cf7998789b9d09cbe71226602bc9c6d",
+    "modules/foundups/layer_command/docs/REGIONAL_PRIVATE_SPLITS.md": "1f3801b8ea24b4772f4083ba15952cc1be10b8be05301ae03b7035424dca4f9c",
+    "modules/foundups/layer_command/docs/REGIONAL_PROTOTYPE.md": "2cbd5205fe07978ba7ac9a0931892e2c7744a9637c9c6cd8cff414b46e0ba4f9",
+    "modules/foundups/layer_command/src/regional_splits.py": "55a1db36259b10a58b966d8e6d4a49c134faddf0cc387b19ba411c6eb323b4cd",
+    "modules/foundups/layer_command/tests/README.md": "4529f5c493ca52eacb6ad3d18365f479972749263fc574fdc9a4176819597f64",
+    "modules/foundups/layer_command/tests/TestModLog.md": "d97eee8913583fdd978b31202d8df2492225b23888ee0f518176f628985f20ac",
+    "modules/foundups/layer_command/tests/test_regional_splits.py": "c9b4756a4f6c88ccd8aa9e75b516d80438f79849ca4f27abc38d83d84f084fab"
+  },
+  "source_head_before": "ac3999b39d07c66b6c34dde15e087480e29818e4",
+  "tests": {
+    "broad_regression_rerun": false,
+    "config_warnings": 2,
+    "focused_passed": 13
+  },
+  "truth_classification": "VALIDATED_LOCAL_PRIVATE_INPUT_STAGING_ONLY"
+}

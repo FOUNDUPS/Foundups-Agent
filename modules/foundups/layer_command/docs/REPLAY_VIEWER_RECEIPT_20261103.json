@@ -1,0 +1,134 @@
+{
+  "artifacts": {
+    "browser-receipt.json": "425c0fb20db1a5e991eb29c85ade09911c901d0fc3dd065a262f74d7b4f953af",
+    "coordinator-receipt.json": "cb5393197d31f4267112b5f01d3b50a18bdb41d8588f37234d0985ac498882de",
+    "desktop.png": "9350358f83072f5ad29a281e62921d08567aef924106d1ca19f8ea6056de4863",
+    "independent-audit.json": "87ba5719579651d4948ceb16f06ae0b00340ad5e4573b50c9b1ad0348887371a",
+    "phone.png": "0bd56e65327fe497967a02d1684b3f55a259af57f8d5ec770cfdd41ca4559ec6"
+  },
+  "cumulative_observed_trial_matches": 5760,
+  "evidence_kind": "unsigned_local_readonly_replay_summary",
+  "exports": [
+    {
+      "first_units": 4,
+      "frames": 27,
+      "last_units": 1,
+      "path": "O:\\AgentData\\RSI\\scratch\\layer-command-replay-export-20261103-A",
+      "perspective": "A",
+      "receipt_sha256": "df2927411fa5f01a7a267c442cb948c5175aa41af50b28e1c988b14822023e0c",
+      "view_sha256": "537eb05d08c4220e4b509336e76f2070c0b15c5a0a0885c7aa87322475f8235f",
+      "wre_counts": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      }
+    },
+    {
+      "first_units": 4,
+      "frames": 27,
+      "last_units": 0,
+      "path": "O:\\AgentData\\RSI\\scratch\\layer-command-replay-export-20261103-B",
+      "perspective": "B",
+      "receipt_sha256": "0e50626626ae93ff5cd43aca22ae8236d26badba33717119b1890278f4aef8fb",
+      "view_sha256": "988f4a846ba1e8b49496b2d2f6c6b3683fe710830db6b024d2aac4c08492e41a",
+      "wre_counts": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      }
+    },
+    {
+      "first_units": 8,
+      "frames": 27,
+      "last_units": 8,
+      "path": "O:\\AgentData\\RSI\\scratch\\layer-command-replay-export-20261103-referee",
+      "perspective": "referee",
+      "receipt_sha256": "da0ab7ab1d5dfc3d59d624f627ce9e5fede1e8c6e834c943c8940e6dbc9d4adb",
+      "view_sha256": "74c2a749943d1bed51b91e12e73c6f74e4ef0a12b01dc82218cbde7c7090c0bb",
+      "wre_counts": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      }
+    }
+  ],
+  "gameplay_changed": false,
+  "generated_at": "2026-11-02T17:11:28.026454+00:00",
+  "historical_files_unchanged": 3817,
+  "independent_audit": {
+    "accepted": true,
+    "coordinator_historical_preservation_count": 3817,
+    "diagnostic_receipt_and_source_joins_verified": true,
+    "frames_per_perspective": 27,
+    "path": "O:\\AgentData\\RSI\\scratch\\layer-command-replay-qa-20261103\\independent-audit.json",
+    "perspectives": 3,
+    "prior_native_files_rechecked": 2400,
+    "sha256": "87ba5719579651d4948ceb16f06ae0b00340ad5e4573b50c9b1ad0348887371a"
+  },
+  "jst_date": "2026-11-03",
+  "limitations": [
+    "Read-only research arena view, not full-game prototype, geographic battle or player command UI.",
+    "Imported files receive structural validation; browser cannot authenticate source or correct visibility.",
+    "Portable A/B files omit the full input hash; source/input bindings stay in audit sidecars.",
+    "A single existing public development match supplies the sample; no additional experiment or model gain is claimed.",
+    "No new service worker, offline-shell verification, hosted publication or production RSI admission."
+  ],
+  "native_allocation": "CLOSED: 24/24 invocations; no reset or extension",
+  "new_trial_matches": 0,
+  "policy_selected": false,
+  "production_promotion": false,
+  "provider_calls": 0,
+  "qa_path": "O:\\AgentData\\RSI\\scratch\\layer-command-replay-qa-20261103",
+  "sample_sha256": "537eb05d08c4220e4b509336e76f2070c0b15c5a0a0885c7aa87322475f8235f",
+  "schema_version": "layer_command_replay_view_receipt.v1",
+  "source_files": {
+    "frontend/replay/app.mjs": "64bb0733a1b1bde13c7a16c30d255495abef4f0260d4a173d5eba2ac570255f8",
+    "frontend/replay/index.html": "7566502e6e3d514c13169e6837c8d0d1346819a9b4980894cb6b08fe9b74ae61",
+    "frontend/replay/sample.json": "537eb05d08c4220e4b509336e76f2070c0b15c5a0a0885c7aa87322475f8235f",
+    "frontend/replay/style.css": "feb0286cc6c7dc257244abc05bb53908629f54e8c42835abf07e5c5b8f8d56db",
+    "src/replay_export.py": "400b059e63a68efbdd59ddf665ceca5aaa68e9d3551fe41638346eb3ddc2351f",
+    "src/replay_view.mjs": "bb93ed66deba1938397019c079de503a80b35e3e25d91dbc61a893883f56f448",
+    "tests/replay_browser_smoke.mjs": "52409967b9ea8291197fc2a86fd682ec4546b4d574b6ac7ed6036c1ad32264f9",
+    "tests/replay_view.test.mjs": "4b1b6560b09b39168650ebda618d0899a8e00733964bf50aa5e128ef4f49a464",
+    "tests/test_replay_export.py": "1274698df9048066f536f49bd7bc118aa58cefbd1d1e045a0c92a15a5ae643ae",
+    "tests/test_replay_export_holdouts.py": "cb780b4cd163ec83c6aca58c13ad2c2590a2f28902e031bedb5e15d55ceb9fd1"
+  },
+  "source_parent": "2099dfaa5b238b820bb3e8895608251d8805e795",
+  "validation": {
+    "additional_subtests": 63,
+    "atlas_node_tests": 17,
+    "author_export_tests": 8,
+    "browser": [
+      {
+        "checks": "sample,projection,transport,scrub,selection,keyboard_focus,terminal,invalid_import,xss_literal,byte_limit,responsive",
+        "status": "PASS",
+        "viewport": "desktop"
+      },
+      {
+        "checks": "sample,projection,transport,scrub,selection,keyboard_focus,terminal,invalid_import,xss_literal,byte_limit,responsive",
+        "status": "PASS",
+        "viewport": "phone"
+      },
+      {
+        "case": "actual_B_and_referee_exports",
+        "checks": "single_perspective,empty_B_terminal,explicit_omniscience,dead_units,own_vs_both_material",
+        "status": "PASS"
+      }
+    ],
+    "combined_python_registry_passed": 215,
+    "independent_audit": "PASS",
+    "independent_export_tests": 3,
+    "local_links": 173,
+    "markdown_docs": 31,
+    "missing_links": 0,
+    "node_passed": 25,
+    "preview_stopped": true,
+    "screenshots_inspected": [
+      "desktop.png",
+      "phone.png"
+    ],
+    "skips": 0,
+    "unused_asyncio_config_warnings": 2,
+    "viewer_node_tests": 8
+  }
+}
