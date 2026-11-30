@@ -1,3 +1,8 @@
+## 2026-11-30 — Handle partial Markdown manifest drafts explicitly in grounding
+
+- Updated `manifestState()` in `foundup_work_grounding.js` so entities with non-`exists` `manifest_status` (such as `the_affair` with `manifest_status: "partial"` and `FOUNDUP_MANIFEST_DRAFT.md`) keep hashing the declared Markdown draft into `evidence_targets` / `evidence_digests` and keep fail-closed dirty checks (`foundup_manifest_evidence_dirty`), while returning `manifest_path: null` and `safe_mutation_surfaces: []` instead of calling `JSON.parse()` on Markdown.
+- Preserved fail-closed JSON validation when `manifest_status === "exists"`. No registry or Python verifier changes required.
+
 ## 2026-11-30 — Complete-target RedDog FoundUp resolver repair
 
 - Replaced substring/suffix fallback in `foundup_target_phrase.js` with exact punctuation-preserving tokenization (`exactKey`), normalized spacing (`normalizedReference`), clause-scoped explicit target extraction (`extractTargetPhrases`), and complete-target comparison.
