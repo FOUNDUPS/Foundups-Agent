@@ -1,3 +1,7 @@
+## 2026-11-30 — Read-only HoloIndex authority observation regressions (Slice 3)
+
+- Extended `tests/test_holoindex_postmerge_authority_order.py` with `test_unchanged_authority_uses_remote_observation_without_mutating_fetch` and `test_final_remote_observation_failure_quarantines_without_invalidation`, and added `ls-remote` handling to `FakeGit` in `tests/test_holoindex_postmerge_coordinator.py`. WSP 22, 50, 84, and 97.
+
 ## 2026-10-23 — Scheduled resident FoundUp reconciliation canary
 
 - Reused the already-registered `test_schedule_evaluator.py` and
