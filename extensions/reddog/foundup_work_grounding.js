@@ -113,6 +113,9 @@ function readEvidence(repoRoot, authority, candidates) {
 function manifestState(repoRoot, entity, modulePath, records) {
   const manifestPath = containedRelative(entity.manifest_path);
   if (!manifestPath || !records.some((record) => record.path === manifestPath)) return { manifest_path: null, safe_mutation_surfaces: [] };
+  if (entity.manifest_status !== 'exists' && !manifestPath.toLowerCase().endsWith('.json')) {
+    return { manifest_path: null, safe_mutation_surfaces: [] };
+  }
   const manifest = JSON.parse(fs.readFileSync(path.resolve(repoRoot, manifestPath), 'utf8'));
   if (String(manifest.foundup_id || '') !== String(entity.foundup_id || '')) throw new Error('foundup_manifest_identity_mismatch');
   const raw = manifest.build_contract && Array.isArray(manifest.build_contract.safe_mutation_surface) ? manifest.build_contract.safe_mutation_surface : [];

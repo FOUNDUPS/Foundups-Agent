@@ -165,11 +165,40 @@ function runVerificationTests(ctx) {
   assert.strictEqual(grounding.verifyFoundupWorkGroundingReceipt(root, Object.assign({}, shieldDirect, { matched_target_phrase: 'identity_shield' }), rootAuthority), false);
 }
 
+function runPartialMarkdownManifestTests(ctx) {
+  const { grounding, writeFixture, fixtureEntity, authority, sourceRoot } = ctx;
+  const affairDraftPath = 'modules/foundups/media/the_affair/FOUNDUP_MANIFEST_DRAFT.md';
+  const entity = Object.assign(fixtureEntity('the_affair', 'The Huang Affair', null, 'media/the_affair'), {
+    entity_type: 'skeleton_candidate', token_status: 'TOKEN_DEFERRED', manifest_status: 'partial', manifest_path: affairDraftPath
+  });
+  const repo = writeFixture([entity]);
+  fs.writeFileSync(path.join(repo, affairDraftPath), fs.readFileSync(path.join(sourceRoot, affairDraftPath)));
+  const cleanAuth = authority(repo);
+  for (const prompt of ['work on The Huang Affair FoundUp', 'work on the_affair foundup']) {
+    const receipt = grounding.resolveFoundupWorkGrounding(repo, prompt, cleanAuth);
+    assert.strictEqual(receipt.passed, true, prompt);
+    assert.strictEqual(receipt.applied, true, prompt);
+    assert.strictEqual(receipt.foundup_id, 'the_affair');
+    assert.strictEqual(receipt.manifest_path, null);
+    assert.deepStrictEqual(receipt.safe_mutation_surfaces, []);
+    assert.strictEqual(receipt.grants_authority, false);
+    assert(receipt.evidence_targets.includes(affairDraftPath));
+    assert.strictEqual(grounding.verifyFoundupWorkGroundingReceipt(repo, receipt, cleanAuth), true);
+  }
+  const dirtyAuth = Object.assign({}, cleanAuth, { dirty_paths: [affairDraftPath] });
+  assert(grounding.resolveFoundupWorkGrounding(repo, 'work on The Huang Affair FoundUp', dirtyAuth)
+    .rejection_reasons.includes('foundup_manifest_evidence_dirty'));
+  const strictRepo = writeFixture([Object.assign({}, entity, { manifest_status: 'exists' })]);
+  fs.writeFileSync(path.join(strictRepo, affairDraftPath), fs.readFileSync(path.join(sourceRoot, affairDraftPath)));
+  assert.strictEqual(grounding.resolveFoundupWorkGrounding(strictRepo, 'work on The Huang Affair FoundUp', authority(strictRepo)).passed, false);
+}
+
 function run(ctx) {
   runBrandContextTests(ctx);
   runLiveCompleteTargetTests(ctx);
   runCompoundFixtureTests(ctx);
   runVerificationTests(ctx);
+  runPartialMarkdownManifestTests(ctx);
 }
 
 module.exports = { run };
