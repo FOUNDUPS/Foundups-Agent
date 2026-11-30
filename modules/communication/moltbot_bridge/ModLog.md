@@ -1,3 +1,8 @@
+## 2026-11-30 — Pre-target escalation reasons in HoloIndex incident repair (Slice 2)
+
+- Extended `src/reddog_holoindex_incident_repair_runtime.py::_coordination_receipt()` with `_PRETARGET_COORDINATOR_REASONS` (`origin_main_fetch_failed`, `origin_main_sha_unproven`) so verified-authority pre-target rejections escalate with exact diagnostic reasons while forged/unrecognized failures remain masked behind `maintenance_authority_binding_mismatch`, preserving all `#2063` `_resume_incident_binding` logic.
+- Added 3 regressions in `tests/test_reddog_holoindex_incident_repair_runtime.py` and refreshed `scripts/reddog_backend_manifest.json` (`1,496` runtime files). WSP 22, 50, 71, 91, and 97.
+
 ## 2026-11-30 — Truthful unresolved-work snapshot coverage (converged to main)
 
 - Converged `fix/reddog-unresolved-coverage-20261115` (`8b6be5d26`) onto `origin/main` (`e406bc9cf`) in isolated branch `feat/reddog-unresolved-coverage-converged` (zero FoundUps/pfMALL overlap).

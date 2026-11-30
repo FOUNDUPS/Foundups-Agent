@@ -1,3 +1,7 @@
+## 2026-11-30 - HoloIndex incident repair pre-target escalation tests (Slice 2)
+
+- Added 3 cases to `tests/test_reddog_holoindex_incident_repair_runtime.py` verifying exact pre-target `origin_main_fetch_failed` preservation when authority digest matches and generic `maintenance_authority_binding_mismatch` masking on wrong digest or unrecognized reasons. WSP 22, 50, 84, and 97.
+
 ## 2026-11-30 - Unresolved-work coverage truthfulness (converged)
 
 - Ported `TestUnresolvedWorkQuery` regressions into `tests/test_openclaw_memory_queries.py` onto `origin/main` (`e406bc9cf`) distinguishing missing/unreadable/invalid/empty/nonempty snapshots, asymmetric peer failures, sentinel redaction, naive vs timezone-aware `generated_on`, and display limits; existing intent controls preserved. Verified with `-B --noconftest --import-mode=importlib -p no:cacheprovider` and isolated `--basetemp`. WSP 22, 50, 84, and 97.

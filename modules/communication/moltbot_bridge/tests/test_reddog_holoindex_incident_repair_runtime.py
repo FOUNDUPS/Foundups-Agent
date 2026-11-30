@@ -305,6 +305,67 @@ def test_coordinator_authority_binding_mismatch_escalates(
     assert result.rejection_reasons == ("maintenance_authority_binding_mismatch",)
 
 
+def test_pre_target_coordinator_failure_preserves_exact_reason(tmp_path: Path) -> None:
+    coordinated = SimpleNamespace(
+        accepted=False,
+        status="REJECTED",
+        task_id="",
+        target_repo_head_sha="",
+        authority_root_digest=DIGEST,
+        rejection_reasons=("origin_main_fetch_failed",),
+    )
+
+    result, called = _run(tmp_path, coordinated=coordinated)
+
+    assert len(called) == 1
+    assert result.accepted is False
+    assert result.status == "ESCALATE"
+    assert result.coding_candidate_required is True
+    assert result.rejection_reasons == ("origin_main_fetch_failed",)
+
+
+def test_pre_target_failure_with_wrong_authority_digest_stays_generic(
+    tmp_path: Path,
+) -> None:
+    coordinated = SimpleNamespace(
+        accepted=False,
+        status="REJECTED",
+        task_id="",
+        target_repo_head_sha="",
+        authority_root_digest="sha256:" + ("f" * 64),
+        rejection_reasons=("attacker_selected",),
+    )
+
+    result, called = _run(tmp_path, coordinated=coordinated)
+
+    assert len(called) == 1
+    assert result.accepted is False
+    assert result.status == "ESCALATE"
+    assert result.coding_candidate_required is True
+    assert result.rejection_reasons == ("maintenance_authority_binding_mismatch",)
+
+
+def test_pre_target_failure_with_unrecognized_reason_stays_generic(
+    tmp_path: Path,
+) -> None:
+    coordinated = SimpleNamespace(
+        accepted=False,
+        status="REJECTED",
+        task_id="",
+        target_repo_head_sha="",
+        authority_root_digest=DIGEST,
+        rejection_reasons=("attacker_selected",),
+    )
+
+    result, called = _run(tmp_path, coordinated=coordinated)
+
+    assert len(called) == 1
+    assert result.accepted is False
+    assert result.status == "ESCALATE"
+    assert result.coding_candidate_required is True
+    assert result.rejection_reasons == ("maintenance_authority_binding_mismatch",)
+
+
 def test_current_generation_requires_successful_owner_requery(tmp_path: Path) -> None:
     query_calls = []
 
