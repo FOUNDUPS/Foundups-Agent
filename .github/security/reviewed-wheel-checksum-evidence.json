@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "review_date": "2026-12-01",
+  "scope": "HISTORICAL_LOCAL_WHEEL_CHECKSUM_FIVE_BINDINGS",
+  "failed_runs": [
+    {
+      "run_id": 46379148084,
+      "job_id": 141713774716,
+      "url": "https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084",
+      "head_sha": "7da2b899ae33293c98c93e1059819d0a2d6b5888",
+      "retained_history_unreviewed": 41
+    },
+    {
+      "run_id": 46556961137,
+      "url": "https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46556961137",
+      "head_sha": "256d24218e9606383de4dc4071bc0fc6a2612400",
+      "retained_history_unreviewed": 38
+    }
+  ],
+  "retained_wheel_verification": {
+    "package": "llama_cpp_python",
+    "version": "0.3.20",
+    "member_path": "llama_cpp/llama_tokenizer.py",
+    "byte_length": 3876,
+    "line_endings": "LF",
+    "crlf_count": 0,
+    "hashed_without_package_import": true,
+    "dist_info_record_sha256_match": true,
+    "dist_info_record_size_match": true,
+    "matched_digest_value_omitted": true,
+    "provenance_boundary": "Verified against the locally retained .venv llama_cpp_python 0.3.20 wheel installation and its dist-info/RECORD entry; not an upstream PyPI cryptographic attestation."
+  },
+  "independent_security_review": {
+    "reviewer": "Independent Security Reviewer (separate read-only context)",
+    "policy": "WSP 71 Section 5.5",
+    "verdict": "ACCEPT_ALL_5",
+    "head_baseline_sha": "a62bd61fc2a09e7c50500cbdb46af48562148c20",
+    "head_counterparts_already_reviewed_lines": [
+      6910,
+      8342,
+      10344,
+      11115,
+      11765
+    ],
+    "prior_readme_reviews": [
+      "2026-10-13 (f73e7b712, 53edf24f6)",
+      "2026-10-30 (PR2276, job 123866749916)"
+    ],
+    "resolves_triage_proof_gap": "2026-10-18 reviewed-history-triage-evidence.json UNKNOWN_METADATA entries for the five historical wheel checksum occurrences"
+  },
+  "verified_bindings": [
+    {
+      "triage_index": 4,
+      "commit": "5b830f1ca6041a2cd9334b88a5b4d4fb1e084e3f",
+      "file": "docs/roadmaps/rsi_swarm_backlog.json",
+      "start_line": 9645,
+      "rule": "generic-api-key",
+      "blob_sha256": "1a166e44fbf5ecff293b3dde5fb9996b6670508008618f8622126663105aa43c",
+      "reviewed_fingerprint": "9763657994efa006ab56720f5dbd55f78af5ec969eb9ebc0cc487dff952cc31f",
+      "recorded_path_style": "windows_venv_site_packages_path",
+      "matches_disk_and_dist_info_record": true,
+      "surrounding_context_verified_clean": true,
+      "verdict": "ACCEPT",
+      "classification": "CONFIRMED_NON_SECRET_LOCAL_WHEEL_CHECKSUM"
+    },
+    {
+      "triage_index": 5,
+      "commit": "b65870f897398eb0bc90376bb3c14481cd519c3d",
+      "file": "docs/roadmaps/rsi_swarm_backlog.json",
+      "start_line": 8856,
+      "rule": "generic-api-key",
+      "blob_sha256": "17f047277e54ac88b7891f43814219aef79c91f2081b08b42ce546b25405aab5",
+      "reviewed_fingerprint": "387bd7ef859362cc9d65e9ca8724755c04c498ff3ea0c8b483160cad6c7393f9",
+      "recorded_path_style": "windows_venv_site_packages_path",
+      "matches_disk_and_dist_info_record": true,
+      "surrounding_context_verified_clean": true,
+      "verdict": "ACCEPT",
+      "classification": "CONFIRMED_NON_SECRET_LOCAL_WHEEL_CHECKSUM"
+    },
+    {
+      "triage_index": 6,
+      "commit": "6103615e26dc1c4a0309b32139b27b83fe42f411",
+      "file": "docs/roadmaps/rsi_swarm_backlog.json",
+      "start_line": 10313,
+      "rule": "generic-api-key",
+      "blob_sha256": "20c182f0052d0a5e45efdeb2bddfadda4c2b6272953cd937affad779136f3266",
+      "reviewed_fingerprint": "35201b2d1fcb24a250154885ea66ce015ddeb1708d6ed38874550a38c0cf8f84",
+      "recorded_path_style": "windows_venv_site_packages_path",
+      "matches_disk_and_dist_info_record": true,
+      "surrounding_context_verified_clean": true,
+      "verdict": "ACCEPT",
+      "classification": "CONFIRMED_NON_SECRET_LOCAL_WHEEL_CHECKSUM"
+    },
+    {
+      "triage_index": 7,
+      "commit": "b5175561123edfa8f6bc3581190f808ffa1a7da1",
+      "file": "docs/roadmaps/rsi_swarm_backlog.json",
+      "start_line": 6836,
+      "rule": "generic-api-key",
+      "blob_sha256": "dafeed2623f248730ccc1964b85c3c6ade4011a8e39e6d22e4dd96b2fe5b4d36",
+      "reviewed_fingerprint": "bdc0c9cf5e3541f80b69f0cac9338e652e5411137bfa0a0ae9448fa70494278d",
+      "recorded_path_style": "windows_venv_site_packages_path",
+      "matches_disk_and_dist_info_record": true,
+      "surrounding_context_verified_clean": true,
+      "verdict": "ACCEPT",
+      "classification": "CONFIRMED_NON_SECRET_LOCAL_WHEEL_CHECKSUM"
+    },
+    {
+      "triage_index": 8,
+      "commit": "1a8cc62e6457846f945c850f8ce066f0f199263d",
+      "file": "docs/roadmaps/rsi_swarm_backlog.json",
+      "start_line": 5297,
+      "rule": "generic-api-key",
+      "blob_sha256": "48135d8d803422b44d6020cfad73648b4f0d2453981ae2e182a737ccb3bac05a",
+      "reviewed_fingerprint": "31c535db404ef91f22d5584a1141d8b7ec953a7fd87dd77699ccd81b0fb5b4bc",
+      "recorded_path_style": "basename_under_runtime_distribution",
+      "matches_disk_and_dist_info_record": true,
+      "surrounding_context_verified_clean": true,
+      "verdict": "ACCEPT",
+      "classification": "CONFIRMED_NON_SECRET_LOCAL_WHEEL_CHECKSUM"
+    }
+  ],
+  "retained_review_records": 5440,
+  "added_review_records": 5,
+  "resulting_review_records": 5445,
+  "remaining_blocking_findings_expected_after_merge": {
+    "total_remaining": 33,
+    "metadata_findings_awaiting_original_artifacts": 10,
+    "credential_shaped_occurrences": 23,
+    "distinct_credential_candidate_values": 5,
+    "scheduled_refresh_status": "REMAINS_BLOCKED",
+    "p0b_status": "DEFERRED_PENDING_OWNER_RECORDS",
+    "full_history_scan_confirmation_required": true
+  },
+  "scope_boundary": "Only these five exact historical local wheel checksum bindings are added. No scanner rule, exclusion, fingerprint function, workflow policy, or other retained-history finding is changed or approved."
+}
