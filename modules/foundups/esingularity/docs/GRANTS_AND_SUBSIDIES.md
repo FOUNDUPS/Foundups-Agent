@@ -388,6 +388,17 @@ SII first-party October 30 notices confirm F-11 (equipment track) and F-14 (whol
 - Internal review 2026-12-01; preparation target 2027-01-15 to investigate municipality/qualified study partner, public-asset retention, prior subsidy coverage and structural/grid feasibility. FY2027 dates UNANNOUNCED / NOT VERIFIED. Earlier rounds require separate terms inventory; do not carry forward rates automatically.
 - Official sources: https://rcespa.jp/r08-jisso/r08-jisso-no4 ; https://rcespa.jp/r08-jisso/r08-jisso-no4/r08-jisso-no4-adopt ; https://rcespa.jp/wordpress/wp-content/uploads/R07hosei-4_jisso_kouboyouryou_20260713.pdf ; https://rcespa.jp/r08-jisso/r08-jisso-no5 ; https://rcespa.jp/wordpress/wp-content/uploads/R08_jisso_kouboyouryou_20260817.pdf ; https://rcespa.jp/r08-jisso/r08-jisso-no5/r08-jisso-no5-adopt ; https://rcespa.jp/r08-jisso/r08-jisso-no3/r08-jisso-no3-adopt ; https://www.env.go.jp/policy/post_169_00001.html .
 
+## F-19 — 令和8年度 ふくいの逸品創造ファンド事業助成金（地域資源活用・新商品／新サービス開発）
+
+- Agency: 公益財団法人ふくい産業支援センター (Fukui Industrial Support Center); Fukui Prefecture business-support listing updated 2026-12-01.
+- Status: **VERIFIED PROGRAM only / FY2026 second call OPEN**. First call 2026-08-10 to 2026-09-30 17:00 JST receipt (historical, closed); second call announced/opened 2026-12-01, closes 2027-01-29 17:00 JST receipt. Review committee 2027-02-25; grant decision planned early April 2027 (not an actual award).
+- Rate/cap: small-scale enterprises up to 2/3, SMEs up to 1/2. New product/service development plus market development up to ¥2,000,000 total, including at most ¥1,000,000 marketing. Market development only for products/services launched within preceding three years up to ¥1,000,000. Rates for other eligible entity types require confirmation. Development project period ends no later than December 2028; marketing-only within 12 months of grant decision.
+- Scope: expressly includes recognized hot springs and other local tourism resources. Potentially relevant to a **separately scoped new onsen/tourism service** or local-resource-derived product, market research, prototyping and promotion. Not a general public-asset acquisition, restoration, data-center construction or heating-system installation grant. Production machinery, deposits, taxes, indistinguishable overheads and ordinary revenue-generating costs excluded per published terms; no costs ordered/spent before grant decision. Reimbursement follows actual performance/amount confirmation.
+- Applicant: eligible SME/small enterprise (not deemed large), LLP, listed cooperatives or NPO with principal establishment in Fukui; corporate women's-advancement registration required by review (sole proprietors excepted); prior fund recipients barred for two years after project completion; specified concurrent prefectural industry subsidies including pending applications excluded. Confirm actual eligible operator, qualifying recognized resource and new service, cost segmentation, lawful access/use rights, pre-award procurement and financing; closed Sukatto has no established reuse authorization. Do not infer eligibility for preparatory committee or ordinary reopening.
+- Application: paper hand delivery/post, or JGrants with gBizID Prime (electronic link marked in preparation on current page). Desk: 0776-67-7406. No eligibility inquiry, application, selection or award for YUMORI.me established. No committed funding.
+- Internal review 2026-12-07: decide if a genuinely distinct service work package and qualifying operator exist; verify detailed guide, legal rights, exclusions, any stacking conditions, application readiness. FY2027 call dates/continuation UNANNOUNCED / NOT VERIFIED; the January 2027 deadline is the **FY2026** second call.
+- Primary sources: https://www.fisc.jp/subsidy/ippin/ ; https://www.fisc.jp/offering/consult/2026/12/173674/ ; https://www.fisc.jp/offering/consult/2026/08/173674/ ; https://www.pref.fukui.lg.jp/shigoto/news2026.html .
+
 ## Other tracked programs
 
 - METI GX regional-co-creation / decarbonized-power-region investment programs: monitor for scale, regional and applicant fit; potentially relevant to later DC expansion, not assumed for Phase 1.
@@ -461,6 +472,10 @@ Grant reimbursement timing, bridging finance and actual award allocation must be
 reconciled with the delivery schedule before a deployment gate can pass.
 
 ## Change log
+
+### 2026-12-02 — F-19 second call opened December 1
+
+Verified new FY2026 local-resource service development/marketing round and historical first call. Recognized hot springs are in scope as resources, not automatic reopening/capital eligibility. Project remains VERIFIED PROGRAM only; no funding booked.
 
 ### 2026-11-27 — F-18 official November 25 selection results and retained public-PV planning coverage
 
