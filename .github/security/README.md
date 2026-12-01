@@ -1,3 +1,17 @@
+## Historical local wheel checksum bindings - 2026-12-01
+
+Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084) (41 unreviewed retained-history findings) and subsequent run [46556961137](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46556961137) (38 unreviewed after `#2498`) retained five historical `generic-api-key` findings in `docs/roadmaps/rsi_swarm_backlog.json`. Direct on-disk byte hashing (without importing `llama_cpp`) of the retained `.venv` wheel member `llama_cpp/llama_tokenizer.py` (`3,876` bytes, pure LF) and comparison against `llama_cpp_python-0.3.20.dist-info/RECORD`, paired with independent read-only security-owner verification ([reviewed-wheel-checksum-evidence.json](reviewed-wheel-checksum-evidence.json)), confirmed `ACCEPT` for all five historical checksum entries:
+
+- Commit `5b830f1ca6041a2cd9334b88a5b4d4fb1e084e3f`, line `9645`
+- Commit `b65870f897398eb0bc90376bb3c14481cd519c3d`, line `8856`
+- Commit `6103615e26dc1c4a0309b32139b27b83fe42f411`, line `10313`
+- Commit `b5175561123edfa8f6bc3581190f808ffa1a7da1`, line `6836`
+- Commit `1a8cc62e6457846f945c850f8ce066f0f199263d`, line `5297`
+
+All five align with their already-reviewed `HEAD` counterparts in `docs/roadmaps/rsi_swarm_backlog.json` (`lines 6910, 8342, 10344, 11115, 11765`) and prior `2026-10-13` / `2026-10-30` reviews, resolving the `2026-10-18` `UNKNOWN_METADATA` proof gap for these entries (provenance is against the retained local `.venv` wheel and `RECORD`, not an upstream PyPI attestation; matched digest values are omitted).
+
+Append only these 5 exact historical bindings to `reviewed-findings.json` while preserving all 5,440 existing records (`5,445` total). The expected `33` remaining retained-history findings stay unreviewed and blocking (`10` missing-artifact metadata findings awaiting original artifacts and `23` credential-shaped findings across `5` candidate values, with P0b owner disposition deferred). Scheduled HPC WikiTube refresh remains blocked pending owner resolution and a matching full-history scan; no scanner rules, exclusions, fingerprint logic, or workflow gating changed.
+
 ## Historical homepage receipt digest bindings (P0a) - 2026-11-30
 
 Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084) (job `141713774716` on `7da2b899a`) reported 0 unreviewed findings in the tracked tree and 41 unreviewed findings in retained history. This review binds only the 3 byte-verified non-secret SHA-256 source-file digests in historical receipt `docs/architecture/receipts/FOUNDUPS_MALL_HOMEPAGE_20261025.json` at commit `326654ae104d7f8acf15c91c5347addb9baa86b0` (exact blob verification recorded in [reviewed-homepage-receipt-evidence.json](reviewed-homepage-receipt-evidence.json)):
