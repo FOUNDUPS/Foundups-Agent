@@ -1,9 +1,9 @@
 # HoloIndex External FoundUp Surface
 
 **Type**: INFRA (Infrastructure)
-**Tier**: INFRA
+**Tier**: F3_INFRA
 **Lifecycle Stage**: incubating
-**Launch Readiness**: discoverable_only
+**Launch Readiness**: conditional (Mall catalog metadata only; `entry_url` is empty and public search readiness requires separate evidence)
 
 ---
 
@@ -33,8 +33,10 @@ HoloIndex has a dual identity:
 
 | File | Purpose |
 |------|---------|
-| `foundup_manifest.json` | External FoundUp surface manifest (discovery only) |
+| `foundup_manifest.json` | Owns p.fMALL discovery metadata (`F3_INFRA`, `conditional`, empty `entry_url`; separate from `holo_index/foundup_manifest.json`, which describes the adapter stub) |
 | `README.md` | This documentation |
+| `INTERFACE.md` | Declarative discovery and boundary contract |
+| `ModLog.md` | Module change history |
 
 ---
 
@@ -53,15 +55,19 @@ This module intentionally does NOT contain:
 
 ## Catalog Binding
 
-This FoundUp is registered in `public/member/mall-video-catalog.json` with:
+This FoundUp is registered in `public/member/mall-video-catalog.json` (and derived `public/member/mall-catalog.json`) from the owning [foundup_manifest.json](foundup_manifest.json) with:
 
 ```json
 {
   "foundup_id": "holoindex_prod_01",
+  "tier": "F3_INFRA",
   "routing_prefix": "/f/holoindex_prod_01",
-  "launch_readiness": "discoverable_only"
+  "launch_readiness": "conditional",
+  "entry_url": ""
 }
 ```
+
+In `modules/foundups/foundup_registry.json`, `tier` is `F3_INFRA` and `mall_entry_status` remains `discoverable_only`. `conditional` describes catalog metadata only; public search readiness requires separate runtime and endpoint verification. `holo_index/foundup_manifest.json` separately describes the `holo_index.foundup_adapter.bridge_stub` stub surface.
 
 ---
 
