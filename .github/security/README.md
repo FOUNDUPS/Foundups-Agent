@@ -1,3 +1,20 @@
+## Historical audit-artifact checksum bindings - 2026-12-01
+
+Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084) (41 unreviewed retained-history findings) and run [46556961137](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46556961137) (38 unreviewed after `#2498`, before `#2504`'s 5 wheel bindings) left ten `generic-api-key` findings from historical observations awaiting original audit artifacts. All three referenced audit files were located in their recorded local audit directories under `O:/Foundups-Agent-audits/` and raw-byte hashed without retaining payloads or matched digest values ([reviewed-audit-artifact-evidence.json](reviewed-audit-artifact-evidence.json)):
+
+- `20260920-rsi-hermes-child-contract-1715/upstream-contract-evidence-partial-before-api-recovery.json` (`10,905` bytes, pure LF; exact raw and LF SHA-256 match).
+- `20260920-rsi-hermes-child-contract-1715/upstream-gateway__platforms__api_server.py` (`350,346` bytes, pure LF; exact raw and LF SHA-256 match).
+- `20260920-rsi-context-contract-1500/resumed-accounting-api-snapshot.json` (`529,428` bytes, `12,848` CRLFs; matches raw Windows CRLF bytes directly, LF bytes differ).
+
+Independent read-only security-owner review under WSP 71 Section 5.5 confirmed `ACCEPT` for all ten historical metadata rows, resolving `UNKNOWN_METADATA` `findings[6..15]` from the `2026-10-18` triage and aligning with the five already-reviewed `HEAD` counterparts in `docs/roadmaps/RSI_BASELINE_OBSERVATIONS_20260913.json` (`lines 52083, 56534, 56544, 56811, 57160`):
+
+- Commit `9909103ea4d38c6659438ea140c2f85b78a45686`, `docs/roadmaps/rsi_swarm_backlog.json`, lines `2182`, `2192`, `2459`, `2807`
+- Commit `443c8d33a263dcea79a2ab11a054c6e7fb2a8a81`, `docs/roadmaps/RSI_BASELINE_OBSERVATIONS_20260913.json`, lines `56534`, `56544`, `56811`, `57160`
+- Commit `470161321f6b95371b52c756d339560520f093c3`, `docs/roadmaps/RSI_BASELINE_OBSERVATIONS_20260913.json`, line `52083`
+- Commit `11c2f164dcd4f23c75fd3e35fe8d61b0b72cb507`, `docs/roadmaps/rsi_swarm_backlog.json`, line `5011`
+
+Append only these 10 exact historical bindings to `reviewed-findings.json` while preserving all 5,445 existing records (`5,455` total). Zero unresolved non-secret metadata findings remain; only the `23` retained-history credential-shaped findings across `5` candidate values remain unreviewed and blocking (P0b owner disposition deferred). Scheduled HPC WikiTube refresh remains blocked pending owner resolution and a matching full-history scan; no scanner rules, exclusions, fingerprint logic, or workflow gating changed.
+
 ## Historical local wheel checksum bindings - 2026-12-01
 
 Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084) (41 unreviewed retained-history findings) and subsequent run [46556961137](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46556961137) (38 unreviewed after `#2498`) retained five historical `generic-api-key` findings in `docs/roadmaps/rsi_swarm_backlog.json`. Direct on-disk byte hashing (without importing `llama_cpp`) of the retained `.venv` wheel member `llama_cpp/llama_tokenizer.py` (`3,876` bytes, pure LF) and comparison against `llama_cpp_python-0.3.20.dist-info/RECORD`, paired with independent read-only security-owner verification ([reviewed-wheel-checksum-evidence.json](reviewed-wheel-checksum-evidence.json)), confirmed `ACCEPT` for all five historical checksum entries:
