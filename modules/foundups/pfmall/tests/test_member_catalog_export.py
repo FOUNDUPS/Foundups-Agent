@@ -12,7 +12,7 @@ import json
 import pytest
 from pathlib import Path
 
-from modules.foundups.pfmall.api import list_foundups, reset_default_shell
+from modules.foundups.pfmall.api import get_foundup, list_foundups, reset_default_shell
 from modules.foundups.pfmall.fractal_tile_graph import (
     ROOT_TILE_ID,
     build_graph_indices,
@@ -278,7 +278,6 @@ EXPECTED_ELIGIBLE_IDS = {
     "kosei",
     "magadoom_001",
     "move2japan",
-    "progressive_execution_agent",
     "trade",
     "voteballots",
 }
@@ -289,13 +288,16 @@ class TestLegacyMallEligibilityBoundary:
 
     def test_excludes_not_listed_and_hidden_registry_entries(self):
         internal_ids = {t["foundup_id"] for t in list_foundups()}
-        assert len(internal_ids) == 18
+        assert len(internal_ids) == 17
+        assert "progressive_execution_agent" not in internal_ids
+        assert get_foundup("progressive_execution_agent") is None
         assert EXCLUDED_HIDDEN_IDS.issubset(internal_ids)
 
         exported_ids = {e["foundup_id"] for e in build_mall_catalog()}
-        assert len(exported_ids) == 13
+        assert len(exported_ids) == 12
         assert exported_ids == EXPECTED_ELIGIBLE_IDS
         assert not (exported_ids & EXCLUDED_HIDDEN_IDS)
+        assert "progressive_execution_agent" not in exported_ids
 
     def test_committed_legacy_catalog_matches_eligible_export(self, tmp_path):
         committed_bytes = DEFAULT_OUTPUT_PATH.read_text(encoding="utf-8")

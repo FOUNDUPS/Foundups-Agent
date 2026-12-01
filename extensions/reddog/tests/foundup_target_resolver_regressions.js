@@ -105,7 +105,8 @@ function runLiveCompleteTargetTests(ctx) {
   const { grounding, root, rootAuthority } = ctx;
   for (const prompt of [
     'work on Identity Shield FoundUp', 'work on identity_shield foundup',
-    'work on identity-shield foundup', 'work on FoundUp Identity Shield', 'work on Shield Pro FoundUp'
+    'work on identity-shield foundup', 'work on FoundUp Identity Shield', 'work on Shield Pro FoundUp',
+    'work on Progressive Execution Agent FoundUp', 'work on progressive_execution_agent foundup'
   ]) {
     const res = grounding.resolveFoundupWorkGrounding(root, prompt, rootAuthority);
     assert.strictEqual(res.passed, true, prompt);

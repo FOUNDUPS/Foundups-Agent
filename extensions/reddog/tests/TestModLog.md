@@ -1,3 +1,7 @@
+## 2026-12-01 — Retired progressive_execution_agent unresolved target regression
+
+- Added `work on Progressive Execution Agent FoundUp` and `work on progressive_execution_agent foundup` to `runLiveCompleteTargetTests()` in `foundup_target_resolver_regressions.js` verifying the retired ID no longer resolves as a registered RedDog target.
+
 ## 2026-11-30 — Partial Markdown manifest draft grounding regressions
 
 - Added `runPartialMarkdownManifestTests()` to `foundup_target_resolver_regressions.js` verifying `The Huang Affair` / `the_affair` with real `FOUNDUP_MANIFEST_DRAFT.md` (`manifest_status: "partial"`) resolves read-only (`passed: true`, `manifest_path: null`, `safe_mutation_surfaces: []`, draft hashed in `evidence_targets`, `verifyFoundupWorkGroundingReceipt` passes), while dirty drafts (`foundup_manifest_evidence_dirty`) and `manifest_status: "exists"` non-JSON manifests still fail closed.
