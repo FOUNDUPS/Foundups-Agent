@@ -128,22 +128,6 @@
     "entry_copy": ""
   },
   {
-    "foundup_id": "progressive_execution_agent",
-    "name": "Progressive Execution Agent",
-    "tagline": "See the whole project. Do the next right thing.",
-    "description": "Evidence-driven FoundUp execution system that models the whole project while exposing one verified next-best action at a time to the founder.",
-    "category": "startup",
-    "tier": "F0_DAE",
-    "lifecycle_stage": "incubating",
-    "launch_readiness": "discoverable_only",
-    "token_symbol": "",
-    "routing_prefix": "/f/progressive_execution_agent",
-    "theme": "default",
-    "hero_label": "",
-    "hero_mood": "",
-    "entry_copy": ""
-  },
-  {
     "foundup_id": "trade",
     "name": "Trade",
     "tagline": "Compute into market intelligence",
