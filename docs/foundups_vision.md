@@ -2,7 +2,7 @@
 
 **Document class:** FoundUps vision and design thesis
 
-**Updated:** 2026-11-19 (fractal product description; economic thesis retained)
+**Updated:** 2026-12-02 (one Fractal Mall player across FoundUp entry points)
 
 **Truth rule:** economic outcomes, adoption counts, token budgets, network
 effects, quantum language, and planetary-scale claims below are targets or
@@ -86,6 +86,21 @@ Independent FoundUps may interoperate through versioned, permission-scoped contr
 Canonical implementation references: [master architecture](../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md), [Mall platform](../modules/foundups/pfmall/README.md), [manifest schema](../modules/foundups/docs/PFMALL_FOUNDUP_MANIFEST_SCHEMA.md). Bootstrap navigation belongs in WSP_00; evidence, drift reconciliation and verification remain WSP_97 responsibilities.
 
 ### How the fractal system works
+
+Play, HPC and Vote are different ways into one Fractal Mall player. Play
+opens the whole Mall. A FoundUp address opens that FoundUp's tiles in the
+same player. The same rule applies to ClassAction and each future FoundUp.
+A person can enter from either direction and keep their place as they move
+between a collection, its documents and its videos.
+
+For example, someone reading a ClassAction document can switch to Videos
+at that document, watch a reaction and return to the passage they were
+reading. An invited member can use AutoPost to record a reaction of up to
+60 seconds. Its tile points back to the case and the edition being discussed.
+Consented unlisted reactions are discoverable in the relevant Video view.
+The author chooses to post, and the case's publication and access rules apply.
+This is the intended journey. The master architecture defines what a release
+must demonstrate. [One Fractal Mall player](../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#one-fractal-mall-player)
 
 The fractal is the repeating way FoundUps organizes and explores its ecosystem.
 A module supplies a bounded capability. An orchestration cube composes

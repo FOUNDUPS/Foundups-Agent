@@ -1,6 +1,6 @@
 # WSP 109: FoundUp Onboarding Intake Protocol
 
-**Version**: 1.1.0  
+**Version**: 1.2.0
 **Status**: Draft  
 **Created**: 2026-05-25  
 **Author**: 0102  
@@ -141,6 +141,16 @@ WSP 109 produces eight structured artifacts:
 | `FOUNDUP_MANIFEST_DRAFT.md` | Draft manifest for registry seed | YES |
 
 These are NOT final build instructions. They are WRE-ready intake artifacts.
+
+For every new FoundUp, including one developed in an external repository,
+describe its shared-player integration in the existing artifacts. In `SOLUTION.md`, map
+the first container, its children, a representative leaf, its supported
+views and its return path. In `FOUNDUP_MANIFEST_DRAFT.md`, record the stable
+FoundUp ID, canonical route, data namespace and any proposed host alias or
+approved external tool handoff. In `PROTOTYPE_GATE.md`, specify how to prove
+the journey in the same player from the Mall and any registered doorway. Keep
+unbuilt mappings explicit. Follow [WSP 102 section 8A](WSP_102_FoundUps_Web_Design_Protocol.md#8a-mall--foundup-runtime-boundary)
+and [WSP 104](WSP_104_FoundUp_Route_Namespace_and_Tenant_Isolation_Protocol.md).
 
 ### Packet Output Order
 
