@@ -66,6 +66,18 @@ class TestLandingPage:
         for anchor in ("how", "build", "roc", "terms", "fractal-mall"):
             assert f'id="{anchor}"' in html
 
+    def test_public_deck_has_ten_illustrated_slides_and_a_mall_entry(self):
+        assert 'href="/overview/"' in GATEWAY.read_text(encoding="utf-8")
+        root = GATEWAY.parent / "overview"
+        page = (root / "index.html").read_text(encoding="utf-8")
+        assert page.count('<section class="slide"') == 10
+        for number in range(1, 11):
+            assert page.count(f'id="slide-{number}"') == 1
+        assert page.count('<img src="art/') == 10
+        for part in page.split('<img src="art/')[1:]:
+            assert (root / "art" / part.split('"', 1)[0]).is_file()
+        assert 'href="https://play.foundups.com/"' in page.split('id="slide-10"', 1)[1]
+
     def test_fractal_mall_discovery(self):
         html = GATEWAY.read_text(encoding="utf-8")
         start = html.index('id="fractal-mall"')
