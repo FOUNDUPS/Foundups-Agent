@@ -7,7 +7,8 @@
 
 - Canonical discovery route (WSP 104): `/f/classaction`
 - Mall entry route: `/member/foundup.html?id=classaction`
-- Static mobile POC surface: `/classaction/` (plus `/classaction/case/CUBE-CA-001`, `/classaction/case/CUBE-CA-002`, `/classaction/doc/TILE-DOC-00`..`05`, `/classaction/skills`, `/classaction/claimant`, `/classaction/propose`, `/classaction/feedback`, `/classaction/attorney-gate`)
+- Static mobile POC surface: `/classaction/` (plus `/classaction/case/CUBE-CA-001`, `/classaction/case/CUBE-CA-002`, `/classaction/doc/TILE-DOC-00`..`05` with `?mode=videos`, `/classaction/add-documentation`, `/classaction/assign-compute`, `/classaction/propose`, `/classaction/attorney-gate`, `/classaction/skills`, `/classaction/claimant`, `/classaction/feedback`) and unified Fractal Mall discovery (`/member/?foundup=classaction&fractal=1`)
+- Durable backend & `/pfmall/classaction/*` FastAPI endpoints (`modules/foundups/classaction/src/{public_editions,reaction_service,workflows_service}.py`): all 6 open editions (`TILE-DOC-00..05`) publicly accessible (`PUBLIC_APPROVED` / `PUBLIC_OPEN`), scoped 60-second single-segment unlisted YouTube reaction handoff to AutoPost, quarantined documentation/proposals, real FAM `ComputeAccessService` credit reserve/debit/release, Red Dog analysis, and revocable case-scoped Attorney vetting + non-binding endorsement ballot.
 - Target future hostname (NOT verified deployed until DNS/TLS observed): `classaction.foundups.com`
 
 ## App Mount

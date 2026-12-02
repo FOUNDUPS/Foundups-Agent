@@ -1,12 +1,15 @@
 (function (global) {
   'use strict';
 
-  const LEGAL_NOTICE = 'Not a law firm. No legal advice. Submission creates no attorney-client relationship. No fee-sharing or referral bounty is offered.';
-  const OPSEC_NOTICE = 'Do not submit classified, controlled, privileged, or sensitive personal information.';
+  var LEGAL_NOTICE = 'Not a law firm. No legal advice. Submission creates no attorney-client relationship. No fee-sharing or referral bounty is offered.';
+  var OPSEC_NOTICE = 'Do not submit classified, controlled, privileged, or sensitive personal information.';
+  var YOUTUBE_UNLISTED_NOTICE = 'Anyone who receives an unlisted YouTube link can reshare it. Open-case guest viewing requires explicit consent and approval.';
+  var RESTRICTED_COUNSEL_SUMMARY = 'Restricted counsel work product (internal strategy, outreach target lists, and private intake credentials) remains withheld inside Legal Team.';
 
-  const CASES = {
+  var CASES = {
     'CUBE-CA-001': {
       cube_id: 'CUBE-CA-001',
+      foundup_id: 'classaction_ca_001',
       title: 'SpaceX / Starlink Conflict Communications Research',
       subject: 'SpaceX / Starlink',
       dated_status: 'Researched as of 2026-12-02 (no court filing verified in public search scope)',
@@ -15,6 +18,10 @@
       visibility_class: 'PUBLIC_APPROVED',
       legal_procedure_status: 'no_filing_verified_in_scope',
       summary: 'Tracks attributed November 28, 2026 Washington Post reporting regarding alleged unauthorized Starlink use during the 2026 conflict, SpaceX public denial on X, Iranian Foreign Ministry response, and Hencely v. Fluor preemption framework research.',
+      research_holds: [
+        { topic: 'Ukraine terminal service events', status: 'PROPOSED_RESEARCH', reason: 'Held pending verified primary-record dossier.' },
+        { topic: 'Launch-site environmental claims', status: 'PROPOSED_RESEARCH', reason: 'Held pending verified regulatory/docket citations.' }
+      ],
       party_responses: [
         {
           party: 'SpaceX',
@@ -35,11 +42,12 @@
         observed_at: '2026-12-02T08:52:00+09:00',
         coverage_limits: 'Attributed journalism is not proof of underlying allegations. No civil complaint or class action filing against SpaceX on this subject was verified within public web search scope as of 2026-12-02.'
       },
-      doc_ids: ['TILE-DOC-01', 'TILE-DOC-02', 'TILE-DOC-03', 'TILE-DOC-04', 'TILE-DOC-05'],
+      doc_ids: ['TILE-DOC-00', 'TILE-DOC-01', 'TILE-DOC-02', 'TILE-DOC-03', 'TILE-DOC-04', 'TILE-DOC-05'],
       synthetic_fixture_id: 'FIXTURE-CA-001-SYNTHETIC'
     },
     'CUBE-CA-002': {
       cube_id: 'CUBE-CA-002',
+      foundup_id: 'classaction_ca_002',
       title: 'NVIDIA / Kistenmacher Securities Class Action Research',
       subject: 'NVIDIA Corporation & Jen-Hsun Huang',
       dated_status: 'Complaint filed 2026-11-09 (N.D. Cal. 5:26-cv-13448; lead plaintiff deadline 2027-01-08)',
@@ -48,6 +56,7 @@
       visibility_class: 'PUBLIC_APPROVED',
       legal_procedure_status: 'complaint_filed',
       summary: 'Proposed PSLRA federal securities class action filed November 9, 2026 in U.S. District Court N.D. Cal. before Hon. Charles R. Breyer regarding Megaspeed / export-control and disclosure allegations. Filing a proposed complaint establishes neither class certification, liability, nor court-appointed lead counsel.',
+      research_holds: [],
       party_responses: [
         {
           party: 'NVIDIA Board / CEO (attributed public reaction)',
@@ -63,102 +72,202 @@
         observed_at: '2026-12-02T08:52:00+09:00',
         coverage_limits: 'Early PSLRA pleading stage only; no certification order, liability finding, or lead-counsel appointment exists.'
       },
-      doc_ids: ['TILE-DOC-01', 'TILE-DOC-02', 'TILE-DOC-03', 'TILE-DOC-04', 'TILE-DOC-05'],
+      doc_ids: ['TILE-DOC-00', 'TILE-DOC-02', 'TILE-DOC-03', 'TILE-DOC-04', 'TILE-DOC-05'],
       synthetic_fixture_id: 'FIXTURE-CA-002-SYNTHETIC'
     }
   };
 
-  const DOCUMENTS = {
+  var DOCUMENTS = {
     'TILE-DOC-00': {
       doc_id: 'TILE-DOC-00',
-      title: 'START HERE: ClassAction Overview & Stage Roadmap',
+      title: 'TILE-DOC-00: Start Here & Research Roadmap',
       visibility_class: 'PUBLIC_APPROVED',
+      open_access_tier: 'PUBLIC_OPEN',
       engineering_state: 'IMPLEMENTED_LOCAL',
       evidence_type: 'legal_analysis',
       legal_procedure_status: 'researched',
+      edition_revision: 'sha256:33cd63fcdc45877c3dfcdeb46c3ffd92e2b746afa88e8b81f27b8966b29f014e',
+      applicable_case_ids: ['CUBE-CA-001', 'CUBE-CA-002'],
+      primary_case_id: null,
       source: 'modules/foundups/classaction/ROADMAP.md',
       date: '2026-12-02',
       observed_at: '2026-12-02T08:52:00+09:00',
-      uncertainty: 'Original private Drive source packet is unverified in this session (no signed-in Drive plugin); public copy uses verified public anchors and Stage 1 POC scope only.',
-      excerpt: 'ClassAction organizes fragmented public legal research into reusable Case Cubes, accessible public readers, synthetic Stage 1 walkthroughs, quarantined proposals, and gated counsel workspaces. Stage 1 disables live claimant intake and protects restricted counsel work product.'
+      uncertainty: 'Public orientation edition as of 2026-12-02. Does not constitute legal advice or form an attorney-client relationship.',
+      sections: [
+        {
+          section_anchor: 'sec-0-orientation',
+          heading: '1. Public Open Research Charter',
+          body: 'ClassAction organizes public-approved primary records, court dockets, procedural rules, and ethical guardrails under distinct case cubes so topics and defendants never blur together.'
+        },
+        {
+          section_anchor: 'sec-0-workflow',
+          heading: '2. Document <-> Video Reaction Workflow',
+          body: 'Any visitor may read all six public research editions openly. Admitted members can switch into the scoped Video view for a passage, publish a reviewed 60-second unlisted AutoPost reaction after explicit unlisted reshare consent, and return to this exact anchor.'
+        },
+        {
+          section_anchor: 'sec-0-holds',
+          heading: '3. Active Research Holds (PROPOSED_RESEARCH)',
+          body: 'Ukraine battlefield connectivity and Launch-site environmental incidents remain tagged PROPOSED_RESEARCH without claim verification until primary records are audited.'
+        }
+      ],
+      excerpt: 'Public orientation for ClassAction inside p.fMALL covering CUBE-CA-001 and CUBE-CA-002, open edition anchors, Video reaction rounds, and active research holds.'
     },
     'TILE-DOC-01': {
       doc_id: 'TILE-DOC-01',
-      title: 'Legal Feasibility & Precedent (Hencely v. Fluor Distinction)',
+      title: 'TILE-DOC-01: Legal Feasibility & Precedent (Hencely v. Fluor)',
       visibility_class: 'PUBLIC_APPROVED',
+      open_access_tier: 'PUBLIC_OPEN',
       engineering_state: 'IMPLEMENTED_LOCAL',
       evidence_type: 'court_record',
-      legal_procedure_status: 'researched',
+      legal_procedure_status: 'no_filing_verified_in_scope',
+      edition_revision: 'sha256:7bd58907a21e2c6cc895f9e2f8f867cd263c89ec029a04a63436bd756f535d96',
+      applicable_case_ids: ['CUBE-CA-001'],
+      primary_case_id: 'CUBE-CA-001',
       source: 'https://www.supremecourt.gov/opinions/25pdf/24-924_3d9g.pdf',
       date: '2026-04-22',
       observed_at: '2026-12-02T08:52:00+09:00',
-      uncertainty: 'Verified via secondary SCOTUS summaries pending direct PDF ingestion. Hencely establishes no liability in SpaceX, NVIDIA, or any other matter.',
+      uncertainty: 'Hencely holding establishes preemption doctrine only; it establishes neither facts nor liability for SpaceX/Starlink. Not applicable to CUBE-CA-002.',
+      sections: [
+        {
+          section_anchor: 'sec-1-hencely-rule',
+          heading: '1. Hencely v. Fluor Holding (2026-04-22)',
+          body: 'The Supreme Court held 6-3 (Thomas, J.) that combatant-activities preemption under the FTCA does not bar state tort claims against contractors when federal authorities neither ordered nor authorized the challenged conduct.'
+        },
+        {
+          section_anchor: 'sec-1-ca001-fit',
+          heading: '2. Bounded Applicability to CUBE-CA-001 Only',
+          body: 'Feasibility depends on establishing unapproved commercial-network conduct, proximate causation, and cognizable injuries in a proper forum. Reported allegations are denied by SpaceX on X and unconfirmed as a filed lawsuit as of 2026-12-02.'
+        }
+      ],
       case_excerpts: {
-        'CUBE-CA-001': 'In Hencely v. Fluor Corp., No. 24-924 (decided Apr. 22, 2026, 6-3, Thomas, J.), the Supreme Court held that state-law tort claims against military contractors in war zones are not preempted where the federal government neither ordered nor authorized the contractor\'s challenged conduct. Researchers distinguish that preemption holding from any unfiled SpaceX/Starlink tort theory.',
-        'CUBE-CA-002': 'For CUBE-CA-002 (Kistenmacher v. NVIDIA Corp., N.D. Cal. 5:26-cv-13448), federal Exchange Act / PSLRA pleading standards govern securities claims; Hencely v. Fluor (contractor preemption) is cited solely as comparative research context and does not establish securities liability.'
+        'CUBE-CA-001': 'In Hencely v. Fluor Corp., No. 24-924 (decided Apr. 22, 2026, 6-3, Thomas, J.), state-law tort claims against contractors in war zones are not preempted where the federal government neither ordered nor authorized the challenged conduct. Strictly scoped to CUBE-CA-001 research.'
       }
     },
     'TILE-DOC-02': {
       doc_id: 'TILE-DOC-02',
-      title: 'Rule 23, PSLRA & MDL Procedural Reference',
+      title: 'TILE-DOC-02: Rule 23, PSLRA & MDL Procedural Primer',
       visibility_class: 'PUBLIC_APPROVED',
+      open_access_tier: 'PUBLIC_OPEN',
       engineering_state: 'IMPLEMENTED_LOCAL',
       evidence_type: 'legal_analysis',
-      legal_procedure_status: 'researched',
-      source: 'Federal Rules of Civil Procedure Rule 23; PSLRA 15 U.S.C. 78u-4',
+      legal_procedure_status: 'complaint_filed',
+      edition_revision: 'sha256:21528b2782f9f99e25961aa0b87977057af58215a77990830a5efb91c81959dd',
+      applicable_case_ids: ['CUBE-CA-001', 'CUBE-CA-002'],
+      primary_case_id: 'CUBE-CA-002',
+      source: 'Federal Rules of Civil Procedure Rule 23; 15 U.S.C. 78u-4 (PSLRA)',
       date: '2026-12-02',
       observed_at: '2026-12-02T08:52:00+09:00',
-      uncertainty: 'General educational reference only; does not establish Rule 23 certification in any case.',
+      uncertainty: 'Educational procedural summary only; not legal advice. Filing in CUBE-CA-002 establishes neither class certification, liability, nor lead-counsel appointment.',
+      sections: [
+        {
+          section_anchor: 'sec-2-rule23',
+          heading: '1. FRCP Rule 23 Prerequisites',
+          body: 'Any putative class must satisfy Rule 23(a) numerosity, commonality, typicality, and adequacy, plus at least one Rule 23(b) pathway before certification.'
+        },
+        {
+          section_anchor: 'sec-2-pslra-docket',
+          heading: '2. PSLRA Framework in CUBE-CA-002 (N.D. Cal. 5:26-cv-13448)',
+          body: 'Kistenmacher v. NVIDIA Corp. (filed 2026-11-09, reassigned to Hon. Charles R. Breyer) sets a statutory PSLRA lead-plaintiff motion deadline of Jan 8, 2027 and initial CMC on Feb 12, 2027.'
+        }
+      ],
       case_excerpts: {
         'CUBE-CA-001': 'Educational Rule 23 overview (numerosity, commonality, typicality, adequacy, predominance/superiority) for CUBE-CA-001 research. No Rule 23 complaint or certification motion is verified filed for SpaceX/Starlink in this scope.',
-        'CUBE-CA-002': 'In CUBE-CA-002 (Kistenmacher v. NVIDIA, filed Nov. 9, 2026), PSLRA requires notice and a 60-day lead-plaintiff window (deadline Jan. 8, 2027) before class certification briefing. No class has been certified and no lead counsel has been appointed.'
+        'CUBE-CA-002': 'In CUBE-CA-002 (Kistenmacher v. NVIDIA Corp., N.D. Cal. 5:26-cv-13448, filed Nov. 9, 2026), PSLRA requires notice and a 60-day lead-plaintiff window (deadline Jan. 8, 2027) before class certification briefing. No class has been certified.'
       }
     },
     'TILE-DOC-03': {
       doc_id: 'TILE-DOC-03',
-      title: 'Intake & Ethics Blueprint (ABA Rules 5.4 / 5.5 / 7.3)',
-      visibility_class: 'RESTRICTED_COUNSEL',
+      title: 'TILE-DOC-03: Public Participation & ABA Ethics Safeguards',
+      visibility_class: 'PUBLIC_APPROVED',
+      open_access_tier: 'PUBLIC_OPEN',
       engineering_state: 'IMPLEMENTED_LOCAL',
       evidence_type: 'legal_analysis',
       legal_procedure_status: 'researched',
-      source: 'https://www.americanbar.org/groups/professional_responsibility/publications/model_rules_of_professional_conduct/rule_5_4_professional_independence_of_a_lawyer/',
+      edition_revision: 'sha256:75e19d98b7f280c400eec3d7306eb5b49caacd93695a87b40bda1e7a17a729f9',
+      applicable_case_ids: ['CUBE-CA-001', 'CUBE-CA-002'],
+      primary_case_id: null,
+      source: 'ABA Model Rules of Professional Conduct 5.4, 5.5, 7.3',
       date: '2026-12-02',
       observed_at: '2026-12-02T08:52:00+09:00',
-      uncertainty: 'Full counsel ethics blueprint is RESTRICTED_COUNSEL and omitted from static public bundles. Public notices do not certify compliance; counsel review of ABA Rules 5.4, 5.5, and 7.3 is required before live operation.',
-      preview_only: true,
-      synthetic_sample: 'LABELLED SYNTHETIC PREVIEW: Stage 1 displays non-law-firm notices, bars fee-sharing/referral bounties, disables attachments, and blocks live claimant transmission pending designated counsel sign-off.'
+      uncertainty: 'FoundUps and ClassAction are not law firms and do not represent claimants or select lead counsel. Internal counsel agreements remain withheld in Legal Team.',
+      sections: [
+        {
+          section_anchor: 'sec-3-non-law-firm',
+          heading: '1. Non-Law-Firm & No Fee-Splitting Boundary (ABA 5.4 / 5.5)',
+          body: 'Platform compute credits and documentation tools support public research only. They confer zero contingency-fee interest and never substitute for licensed legal representation.'
+        },
+        {
+          section_anchor: 'sec-3-solicitation-wall',
+          heading: '2. No Solicitation & Endorsement Non-Binding Notice (ABA 7.3)',
+          body: 'Coalition preferences and attorney interest registrations are informational and non-binding. Only court orders or direct engagement with vetted counsel establish representation.'
+        }
+      ],
+      excerpt: 'Open public edition explaining ABA Model Rules 5.4, 5.5, and 7.3 boundaries separating research participation from Legal Team counsel work product.'
     },
     'TILE-DOC-04': {
       doc_id: 'TILE-DOC-04',
-      title: 'Venue, Parties & Counsel Outreach Matrix',
-      visibility_class: 'RESTRICTED_COUNSEL',
+      title: 'TILE-DOC-04: Venue, Parties & Public Response Matrix',
+      visibility_class: 'PUBLIC_APPROVED',
+      open_access_tier: 'PUBLIC_OPEN',
       engineering_state: 'IMPLEMENTED_LOCAL',
-      evidence_type: 'attributed_allegation',
+      evidence_type: 'party_response',
       legal_procedure_status: 'researched',
-      source: 'Public docket anchors + gated counsel workspace contract',
+      edition_revision: 'sha256:1bb962b0dcc37f815e9c6bce2eadfc1d1add02cd2669259ad167e8dfea476bb5',
+      applicable_case_ids: ['CUBE-CA-001', 'CUBE-CA-002'],
+      primary_case_id: 'CUBE-CA-001',
+      source: 'Public docket anchors + party public statements as of 2026-12-02',
       date: '2026-12-02',
       observed_at: '2026-12-02T08:52:00+09:00',
-      uncertainty: 'Counsel outreach lists and strategy remain RESTRICTED_COUNSEL and are absent from this static bundle.',
-      preview_only: true,
-      synthetic_sample: 'LABELLED SYNTHETIC PREVIEW: Venue anchors track N.D. Cal. (CUBE-CA-002) and preserve case-isolated counsel access boundaries.'
+      uncertainty: 'News reporting represents attributed allegations only; SpaceX publicly denied military authorization/use on X. Ukraine and Launch-site remain PROPOSED_RESEARCH.',
+      sections: [
+        {
+          section_anchor: 'sec-4-ca001-parties',
+          heading: '1. CUBE-CA-001 Parties & Party Response (SpaceX / Starlink)',
+          body: 'Subject: SpaceX / Starlink reporting (2026-11-28). SpaceX issued a public denial on X; Iran Foreign Ministry statements did not confirm military operation. Ukraine and Launch-site sub-topics remain PROPOSED_RESEARCH.'
+        },
+        {
+          section_anchor: 'sec-4-ca002-venue',
+          heading: '2. CUBE-CA-002 Venue & Docket (NVIDIA / N.D. Cal.)',
+          body: 'Forum: U.S. District Court, Northern District of California, Case No. 5:26-cv-13448 (Kistenmacher v. NVIDIA Corp., filed 2026-11-09). Tracked separately from CUBE-CA-001.'
+        }
+      ],
+      case_excerpts: {
+        'CUBE-CA-001': 'Public venue and party-response summary for SpaceX / Starlink (Washington Post 2026-11-28 reporting + SpaceX denial on X). Ukraine and Launch-site remain PROPOSED_RESEARCH.',
+        'CUBE-CA-002': 'Public venue anchor for Kistenmacher v. NVIDIA Corp. (N.D. Cal. 5:26-cv-13448, Hon. Charles R. Breyer). Internal firm outreach lists remain withheld to Legal Team.'
+      }
     },
     'TILE-DOC-05': {
       doc_id: 'TILE-DOC-05',
-      title: 'FME & Intake Adapter Specification',
-      visibility_class: 'RESTRICTED_COUNSEL',
+      title: 'TILE-DOC-05: FME Participation & Privacy Disclosure Spec',
+      visibility_class: 'PUBLIC_APPROVED',
+      open_access_tier: 'PUBLIC_OPEN',
       engineering_state: 'IMPLEMENTED_LOCAL',
       evidence_type: 'legal_analysis',
       legal_procedure_status: 'researched',
-      source: 'modules/foundups/classaction/src/intake_adapters.py',
+      edition_revision: 'sha256:436963140a7c6d5348a9fa426da0abe533499b7151e4939f286c1bd8fdc2c8af',
+      applicable_case_ids: ['CUBE-CA-001', 'CUBE-CA-002'],
+      primary_case_id: null,
+      source: 'https://support.google.com/youtube/answer/157177?hl=en',
       date: '2026-12-02',
       observed_at: '2026-12-02T08:52:00+09:00',
-      uncertainty: 'Live Google Forms URLs and field entry IDs are unverified and disabled in Stage 1.',
-      preview_only: true,
-      synthetic_sample: 'LABELLED SYNTHETIC PREVIEW: Defines distinct v1 adapters for claimant, attorney, proposal, and feedback flows without exposing private endpoints or credentials.'
+      uncertainty: 'Live claimant intake forms remain disabled in release candidate; external YouTube unlisted videos carry an inherent link-reshare property disclosed explicitly prior to upload and guest viewing.',
+      sections: [
+        {
+          section_anchor: 'sec-5-unlisted-disclosure',
+          heading: '1. YouTube Unlisted Link-Reshare Notice',
+          body: 'Per YouTube unlisted-video rules, anyone who receives or forwards an unlisted video link can view and reshare that link. Members must accept this disclosure before posting a 60s reaction, and open-case guest viewing requires explicit consent and approval.'
+        },
+        {
+          section_anchor: 'sec-5-quarantine',
+          heading: '2. Quarantine & Synthetic Boundary (CA-v1)',
+          body: 'Member submissions and case proposals are validated against CA-v1 quotas and stored in isolated quarantine pending Red Dog analysis and reviewer promotion; nothing overwrites verified public editions automatically.'
+        }
+      ],
+      excerpt: 'Public participation, unlisted YouTube reshare disclosure, and CA-v1 quarantine specification. Provisioned form credentials remain restricted to Legal Team.'
     }
   };
 
-  const SKILLS_PUBLIC_SUMMARIES = [
+  var SKILLS_PUBLIC_SUMMARIES = [
     {
       skill_id: 'classaction-hub-architect',
       status: 'SPECIFIED_AND_CONTRACT_TESTED_LOCAL',
@@ -181,7 +290,7 @@
     }
   ];
 
-  const SYNTHETIC_CLAIMANT_FIXTURES = {
+  var SYNTHETIC_CLAIMANT_FIXTURES = {
     'FIXTURE-CA-001-SYNTHETIC': {
       fixture_id: 'FIXTURE-CA-001-SYNTHETIC',
       case_id: 'CUBE-CA-001',
@@ -198,7 +307,7 @@
     }
   };
 
-  const SYNTHETIC_PROPOSAL_FIXTURES = {
+  var SYNTHETIC_PROPOSAL_FIXTURES = {
     'FIXTURE-PROP-SYNTHETIC-01': {
       fixture_id: 'FIXTURE-PROP-SYNTHETIC-01',
       title: 'Synthetic Public Docket Proposal',
@@ -207,7 +316,7 @@
     }
   };
 
-  const FEEDBACK_ISSUE_CODES = [
+  var FEEDBACK_ISSUE_CODES = [
     { code: 'SYNTHETIC-A11Y-CONTRAST', label: 'Accessibility / Contrast check (Synthetic)' },
     { code: 'SYNTHETIC-MOBILE-REFLOW', label: 'Mobile viewport reflow check (Synthetic)' },
     { code: 'SYNTHETIC-ROUTE-BACK', label: 'Mall Back navigation check (Synthetic)' }
@@ -216,6 +325,8 @@
   global.CLASSACTION_DATA = {
     LEGAL_NOTICE: LEGAL_NOTICE,
     OPSEC_NOTICE: OPSEC_NOTICE,
+    YOUTUBE_UNLISTED_NOTICE: YOUTUBE_UNLISTED_NOTICE,
+    RESTRICTED_COUNSEL_SUMMARY: RESTRICTED_COUNSEL_SUMMARY,
     CASES: CASES,
     DOCUMENTS: DOCUMENTS,
     SKILLS_PUBLIC_SUMMARIES: SKILLS_PUBLIC_SUMMARIES,
@@ -224,4 +335,3 @@
     FEEDBACK_ISSUE_CODES: FEEDBACK_ISSUE_CODES
   };
 })(typeof window !== 'undefined' ? window : globalThis);
-

@@ -768,6 +768,56 @@
   }
 
   // ---- sign out ----
+  async function clearMemberDataOnSignOut() {
+    try {
+      if (window.mallStateRestore) {
+        if (typeof window.mallStateRestore.suspendSave === 'function') {
+          window.mallStateRestore.suspendSave();
+        }
+        if (typeof window.mallStateRestore.clearFractal === 'function') {
+          window.mallStateRestore.clearFractal();
+        }
+        if (typeof window.mallStateRestore.clear === 'function') {
+          window.mallStateRestore.clear();
+        }
+      }
+      if (window.mallTileField && typeof window.mallTileField.exitFractalMode === 'function' &&
+          window.mallTileField.getFractalState && window.mallTileField.getFractalState().loaded) {
+        window.mallTileField.exitFractalMode();
+      }
+    } catch (_e) {}
+    try {
+      if (typeof window !== 'undefined' && 'caches' in window && window.caches) {
+        var keys = await window.caches.keys();
+        await Promise.all(
+          keys.filter(function (k) { return /^pfmall-member-v\d+$/.test(k); })
+            .map(async function (k) {
+              var c = await window.caches.open(k);
+              var cachedReqs = typeof c.keys === 'function' ? await c.keys() : [];
+              var apiDeletes = cachedReqs
+                .filter(function (req) {
+                  var path = new URL(req.url, window.location.origin).pathname;
+                  return path.indexOf('/pfmall/tile-graph') === 0 ||
+                    path.indexOf('/pfmall/source-files') === 0 ||
+                    path.indexOf('/pfmall/classaction') === 0;
+                })
+                .map(function (req) { return c.delete(req); });
+              await Promise.all([
+                c.delete('/member/mall-video-catalog.json'),
+                c.delete('/member/fractal_tile_graph.public.json'),
+                c.delete('/member/fractal_source_files.public.json')
+              ].concat(apiDeletes));
+            })
+        );
+      }
+    } catch (_e) {}
+    try {
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_MEMBER_DATA' });
+      }
+    } catch (_e) {}
+  }
+
   if (signOutBtn) {
     signOutBtn.addEventListener('click', async function () {
       if (productDiscovery && !discoveryAdmitted) return;
@@ -776,6 +826,7 @@
       try {
         if (window.Clerk) await window.Clerk.signOut();
       } finally {
+        await clearMemberDataOnSignOut();
         window.location.href = '/';
       }
     });

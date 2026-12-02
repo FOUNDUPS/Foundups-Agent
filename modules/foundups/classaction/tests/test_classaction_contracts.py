@@ -61,11 +61,18 @@ class TestClassActionGraphContract:
         for tile in graph["tiles"].values():
             assert tile["wsp80_orchestration_authority"] is False
 
-    def test_public_projection_strips_restricted_fields(self):
+    def test_public_projection_exposes_all_six_docs_and_strips_restricted_fields(self):
         graph = build_classaction_graph()
         pub = project_public_graph(graph)
         assert validate_classaction_graph(pub) == []
-        for tid in ("tile:doc:TILE-DOC-03", "tile:doc:TILE-DOC-04", "tile:doc:TILE-DOC-05"):
+        for i in range(6):
+            node = pub["tiles"][f"tile:doc:TILE-DOC-0{i}"]
+            assert node["visibility_class"] == "PUBLIC_APPROVED"
+        for tid in (
+            "tile:counsel:LEGAL-ETHICS-WORKPRODUCT",
+            "tile:counsel:OUTREACH-STRATEGY-MATRIX",
+            "tile:counsel:FORMS-PROVISIONING",
+        ):
             node = pub["tiles"][tid]
             assert "restricted_body" not in node
             assert node.get("public_preview_only") is True
@@ -79,7 +86,7 @@ class TestClassActionGraphContract:
 
     def test_detects_public_leak_if_restricted_field_retained(self):
         pub = project_public_graph(build_classaction_graph())
-        pub["tiles"]["tile:doc:TILE-DOC-03"]["restricted_body"] = "LEAKED"
+        pub["tiles"]["tile:counsel:LEGAL-ETHICS-WORKPRODUCT"]["restricted_body"] = "LEAKED"
         errors = validate_classaction_graph(pub)
         assert any("leak" in e.lower() for e in errors)
 

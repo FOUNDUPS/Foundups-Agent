@@ -2,19 +2,70 @@
   'use strict';
 
   // Dedicated public hosts start guest discovery without member account reads.
-  // hpc.foundups.com mounts the single-FoundUp HPC Shorts projection;
-  // play.foundups.com mounts the open p.fMALL discovery landing for all FoundUps,
-  // Public cards/video stay readable. Account and contribution intents use the
-  // existing same-host sign-in/invite flow; this is not a graph ACL or writer.
+  // Scopes register declaratively in FOUNDUP_SCOPE_REGISTRY (hosts, preview patterns,
+  // public projection flags, and optional workspace paths) rather than switch branches.
   const OPEN_MALL_ORIGIN = 'https://play.foundups.com';
-  const dedicatedHosts = new Map([
-    ['hpc.foundups.com', 'hpc'],
-    ['play.foundups.com', 'mall']
-  ]);
-  if (/^foundupscom--(?:play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2))-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/.test(window.location.hostname)) {
-    dedicatedHosts.set(window.location.hostname, 'mall');
+  const FOUNDUP_SCOPE_REGISTRY = new Map();
+  const dedicatedHosts = new Map();
+  const previewHostMatchers = [];
+  const publicScopes = new Set();
+
+  function registerFoundUpScope(config) {
+    if (!config || typeof config !== 'object') return false;
+    const id = validFoundUpId(config.id);
+    if (!id) return false;
+    const hosts = Array.isArray(config.hosts)
+      ? config.hosts.filter(h => typeof h === 'string' && h.trim()).map(h => h.trim().toLowerCase())
+      : [];
+    const entry = {
+      id,
+      publicVideoScope: config.publicVideoScope === true,
+      workspacePath: typeof config.workspacePath === 'string' && config.workspacePath.startsWith('/')
+        ? config.workspacePath : null,
+      hosts,
+      previewPattern: typeof config.previewPattern?.test === 'function' ? config.previewPattern : null
+    };
+    FOUNDUP_SCOPE_REGISTRY.set(id, entry);
+    if (entry.publicVideoScope) publicScopes.add(id);
+    for (const host of hosts) dedicatedHosts.set(host, id);
+    if (entry.previewPattern) {
+      const existing = previewHostMatchers.findIndex(item => item.id === id);
+      const matcher = { id, pattern: entry.previewPattern };
+      if (existing >= 0) previewHostMatchers[existing] = matcher;
+      else previewHostMatchers.push(matcher);
+    }
+    return true;
   }
-  const publicScopes = new Set(['hpc', 'voteballots']);
+
+  function getRegisteredScope(scopeId) {
+    const clean = validFoundUpId(scopeId);
+    return clean ? (FOUNDUP_SCOPE_REGISTRY.get(clean) || null) : null;
+  }
+
+  registerFoundUpScope({
+    id: 'mall',
+    publicVideoScope: false,
+    hosts: ['play.foundups.com'],
+    previewPattern: /^foundupscom--(?:play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2)|classaction-fractal-preview)-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/
+  });
+  registerFoundUpScope({
+    id: 'hpc',
+    publicVideoScope: true,
+    hosts: ['hpc.foundups.com', 'hpc.foundups.org']
+  });
+  registerFoundUpScope({
+    id: 'voteballots',
+    publicVideoScope: true,
+    hosts: []
+  });
+  registerFoundUpScope({
+    id: 'classaction',
+    publicVideoScope: false,
+    workspacePath: '/classaction/',
+    hosts: ['classaction.foundups.com'],
+    previewPattern: /^foundupscom--classaction-(?!fractal-preview-)[a-z0-9-]+\.(?:web\.app|firebaseapp\.com)$/
+  });
+
   let scopedPhoneDock = null;
   const memberPaths = new Set(['/member', '/member/', '/member/index.html']);
   // Keep this display label aligned with the shell cache generation.
@@ -22,7 +73,13 @@
   const buildLabel = `<small class="mall-build-label">Build ${mallBuild} · Home &amp; Dock</small>`;
 
   function hostScope(location) {
-    return dedicatedHosts.get(location?.hostname) || null;
+    const hostname = typeof location?.hostname === 'string' ? location.hostname.toLowerCase() : '';
+    if (!hostname) return null;
+    if (dedicatedHosts.has(hostname)) return dedicatedHosts.get(hostname);
+    for (const matcher of previewHostMatchers) {
+      if (matcher.pattern.test(hostname)) return matcher.id;
+    }
+    return null;
   }
 
   function isOpenMallHost(location) {
@@ -50,12 +107,17 @@
   }
 
   function dedicatedLandingPath(location) {
-    if (!hostScope(location) || !['/', '/index.html'].includes(location?.pathname) || isAdmissionRequest(location)) return null;
+    const scope = hostScope(location);
+    if (!scope || !['/', '/index.html'].includes(location?.pathname) || isAdmissionRequest(location)) return null;
     const query = new URLSearchParams(location.search || '');
     // An old entry link must resolve its intended read-only card, not disappear.
     if (query.has('enter')) {
       const entries = query.getAll('enter');
       return entries.length === 1 ? memberEntryPath(entries[0]) : null;
+    }
+    const registered = getRegisteredScope(scope);
+    if (registered?.workspacePath) {
+      return registered.workspacePath + (location.search || '') + (location.hash || '');
     }
     return '/member/' + (location.search || '') + (location.hash || '');
   }
@@ -229,11 +291,15 @@
   }
 
   function discoveryPath(foundupId, pocUrl) {
-    for (const [host, scope] of dedicatedHosts) {
-      if (!publicScopes.has(scope) || foundupId !== scope) continue;
+    const entry = getRegisteredScope(foundupId);
+    if (!entry) return null;
+    for (const host of entry.hosts) {
       const url = 'https://' + host + '/';
       // Recognize a cached discovery card from before the host split.
-      if (pocUrl === url || pocUrl === 'https://foundups.com' + memberPath(scope)) return url;
+      if (pocUrl === url || (entry.publicVideoScope && pocUrl === 'https://foundups.com' + memberPath(foundupId)) ||
+          (entry.workspacePath && pocUrl === 'https://foundups.com' + entry.workspacePath)) {
+        return url;
+      }
     }
     return null;
   }
@@ -1139,6 +1205,8 @@
 
   window.mallVideoProjection = {
     mallBuild,
+    registerFoundUpScope,
+    getRegisteredScope,
     hostScope,
     isOpenMallHost,
     isAdmissionRequest,

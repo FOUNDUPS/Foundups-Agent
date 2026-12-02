@@ -684,6 +684,12 @@
       // Initialize tile field with catalog
       if (window.mallTileField) {
         window.mallTileField.initialize(mallCatalog);
+        if (new URLSearchParams(window.location.search).get('fractal') === '1' ||
+            window.location.hash.startsWith('#tile:')) {
+          await window.mallTileField.bootstrapFractalGraph?.('/pfmall/tile-graph?scope=public_mall', {
+            sourceFileIndexUrl: '/pfmall/source-files?scope=public_mall'
+          });
+        }
       }
 
       // Restore saved mall state (projection, scope, scroll)
@@ -899,6 +905,21 @@
 
       if (window.mallTileField) {
         window.mallTileField.initialize(mallCatalog);
+        const devParams = new URLSearchParams(window.location.search);
+        if (devParams.get('fractal') === '1' || window.location.hash.startsWith('#tile:')) {
+          const devArchitect = devParams.get('fractalScope') === 'architect';
+          const graphPath = devArchitect
+            ? '/__dev_architect_graph__.json'
+            : '/pfmall/tile-graph?scope=public_mall';
+          const graphOpts = devArchitect
+            ? {
+                allowArchitect: true,
+                sessionScope: '012_architect',
+                sourceFileIndexUrl: '/__dev_architect_source_files__.json'
+              }
+            : { sourceFileIndexUrl: '/pfmall/source-files?scope=public_mall' };
+          await window.mallTileField.bootstrapFractalGraph?.(graphPath, graphOpts);
+        }
       }
 
       // Restore saved mall state (projection, scope, scroll)
@@ -1168,8 +1189,38 @@
 
     // Gate sign out button
     document.getElementById('gateSignOutBtn')?.addEventListener('click', async () => {
-      await window.Clerk.signOut();
-      window.location.href = '/';
+      try {
+        if (window.Clerk) await window.Clerk.signOut();
+      } finally {
+        try {
+          window.mallStateRestore?.suspendSave?.();
+          localStorage.removeItem('pfmall_fractal_state_v1');
+          localStorage.removeItem('pfmall_mall_state_v1');
+          if ('caches' in window && window.caches) {
+            const ks = await window.caches.keys();
+            await Promise.all(ks.filter((k) => /^pfmall-member-v\d+$/.test(k)).map(async (k) => {
+              const c = await window.caches.open(k);
+              const cachedReqs = typeof c.keys === 'function' ? await c.keys() : [];
+              const protectedDeletes = cachedReqs
+                .filter((req) => {
+                  const path = new URL(req.url, window.location.origin).pathname;
+                  return path.startsWith('/pfmall/tile-graph') ||
+                    path.startsWith('/pfmall/source-files') ||
+                    path.startsWith('/pfmall/classaction');
+                })
+                .map((req) => c.delete(req));
+              await Promise.all([
+                c.delete('/member/mall-video-catalog.json'),
+                c.delete('/member/fractal_tile_graph.public.json'),
+                c.delete('/member/fractal_source_files.public.json'),
+                ...protectedDeletes
+              ]);
+            }));
+          }
+          navigator.serviceWorker?.controller?.postMessage({ type: 'CLEAR_MEMBER_DATA' });
+        } catch (_e) {}
+        window.location.href = '/';
+      }
     });
 
     // ─── USERNAME CLAIM LOGIC ───
@@ -1366,6 +1417,7 @@
   <script src="js/shell-bridge-interceptor.js"></script>
   <script src="js/mall-planes.js?v=26"></script>
   <script src="js/mall-discovery-pager.js?v=26"></script>
+  <script src="js/mall-tile-graph-client.js"></script>
   <script src="js/mall-tile-field.js?v=26"></script>
   <script src="js/mall-video-player.js?v=26"></script>
   <script src="js/account-concierge.js"></script>

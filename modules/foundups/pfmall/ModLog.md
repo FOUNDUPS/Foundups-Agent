@@ -1,3 +1,10 @@
+## 2026-12-03 — ClassAction Fractal UI merge, FOUNDUP_SCOPE_REGISTRY & `/pfmall/classaction/*` HTTP API
+
+- Reconciled 4-state Fractal Tile Graph (`7912e809`) onto current `main` (`#2508`/`#2459`) in `public/member/`.
+- Refactored `public/member/js/mall-video-projection.js` to data-driven `FOUNDUP_SCOPE_REGISTRY` + `registerFoundUpScope`.
+- Extended `modules/foundups/pfmall/fractal_tile_graph.py` with `_add_classaction_fractal()`, `member_catalog_export.py` with `fractal_source_files.public.json` revision sync on `--fractal-graph`, and `modules/foundups/pfmall/http_api.py` with fail-closed `/pfmall/classaction/*` endpoints and `_require_classaction_operator` gating.
+- Regenerated `modules/foundups/pfmall/projections/fractal_tile_graph.public.json` and `fractal_source_files.public.json`.
+
 ## 2026-12-02 — Integrate classaction FoundUp into p.fMALL catalog and presentation
 
 - Added `"classaction"` presentation override (`theme: "classaction"`, `hero_label: "CASES"`) in `modules/foundups/pfmall/member_presentation.py`.

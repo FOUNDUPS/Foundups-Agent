@@ -1,5 +1,11 @@
 # p.fMALL Test ModLog
 
+## 2026-12-03 — ClassAction Fractal UI, Scope Registry & Provenance Verification
+
+- Updated `test_mall_video_player.py` (`test_projection_defines_play_open_mall_and_member_portal_handoff`) to assert `registerFoundUpScope` and registered `mall`/`play.foundups.com` scope entries in `mall-video-projection.js`.
+- Updated `public/member/tests/test_mall_fractal_tile_graph.py` for v26 SW/asset names and extended `public/member/tests/mall_fractal_tile_graph_vm.mjs` (31 checks) and `mall_projection_routing_vm.mjs` (20 checks).
+- Verified `/pfmall/classaction/*` endpoints, operator-only 403 boundaries, and negative discovery isolation in `modules/foundups/classaction/tests/test_classaction_full_workflows.py`.
+
 ## 2026-12-02 — Integrate classaction FoundUp catalog count assertions
 
 - Updated `TestLegacyMallEligibilityBoundary` in `test_member_catalog_export.py` to assert `18` internal discovered manifests and `13` eligible legacy `mall-catalog.json` entries (adding `"classaction"`).

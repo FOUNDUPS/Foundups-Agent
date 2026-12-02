@@ -495,5 +495,30 @@ await check('isolated v26 controls, gestures and home previews are read-only whi
   }
 });
 
+await check('data-driven FoundUp scope registry routes classaction, vote preview, and unfamiliar fixture FoundUps', () => {
+  const caRoot = new URL('https://classaction.foundups.com/');
+  const h = runtime(caRoot.href);
+  assert.equal(h.api.hostScope(caRoot), 'classaction');
+  assert.equal(h.api.dedicatedLandingPath(caRoot), '/classaction/');
+  assert.equal(h.api.discoveryPath('classaction', 'https://classaction.foundups.com/'), 'https://classaction.foundups.com/');
+  const caPreview = new URL('https://foundupscom--classaction-fractal-preview-abc123.web.app/member/');
+  assert.equal(h.api.hostScope(caPreview), 'mall');
+  const caDedicatedPreview = new URL('https://foundupscom--classaction-stage-abc123.web.app/');
+  assert.equal(h.api.hostScope(caDedicatedPreview), 'classaction');
+  assert.equal(h.api.dedicatedLandingPath(caDedicatedPreview), '/classaction/');
+
+  assert.equal(h.api.registerFoundUpScope({
+    id: 'fixture_foundup_z99',
+    publicVideoScope: true,
+    hosts: ['fixture-z99.foundups.example'],
+    previewPattern: /^foundupscom--z99-[a-z0-9-]+\.(?:web\.app|firebaseapp\.com)$/
+  }), true);
+  assert.equal(h.api.hostScope(new URL('https://fixture-z99.foundups.example/member/')), 'fixture_foundup_z99');
+  assert.equal(h.api.hostScope(new URL('https://foundupscom--z99-test-1234.web.app/member/')), 'fixture_foundup_z99');
+  assert.equal(h.api.resolve(new URL('https://play.foundups.com/member/?foundup=fixture_foundup_z99')), 'fixture_foundup_z99');
+  assert.equal(h.api.memberPath('fixture_foundup_z99'), '/member/?foundup=fixture_foundup_z99');
+  assert.equal(h.api.discoveryPath('fixture_foundup_z99', 'https://fixture-z99.foundups.example/'), 'https://fixture-z99.foundups.example/');
+});
+
 console.log(JSON.stringify({ checks, real_auth: 'UNEXECUTED', membership_editor: 'UNEXECUTED',
   browser_layout: 'UNEXECUTED', physical_phone: 'UNEXECUTED', external_requests: 0, submitted: false }));

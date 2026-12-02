@@ -32,3 +32,19 @@
 - `sha256_digest`, `sign_ed25519`, `verify_ed25519`: Separated integrity hashing and key-possession checks (neither grants access or proves licensure; zero embedded private keys).
 - `create_watermark_record`: Non-destructive deterrence metadata (`prevents_copying=False`, `proves_leaker_identity=False`, `survives_screenshots=False`, rejects claimant identifiers).
 - `screen_sensitive_patterns`: Supplemental OPSEC screening (`classification_certified=False`, `halt_flow=True` on match, `storage_model="logical_segregation"`).
+
+### 7. Public Editions Registry (`public_editions.py`)
+- `PUBLIC_EDITIONS_BY_ID`, `list_public_editions(case_id=None)`, `get_public_edition(doc_id, case_id=None, edition_revision=None, section_anchor=None)`, `check_edition_supersession(doc_id, requested_revision)`: Serves all 6 open `PUBLIC_APPROVED`/`PUBLIC_OPEN` editions (`TILE-DOC-00..05`) with deterministic `sha256:...` revisions, explicit `CUBE-CA-001` vs `CUBE-CA-002` case isolation (no silent fallback), and supersession detection.
+
+### 8. Scoped Unlisted Reaction Service (`reaction_service.py`)
+- `ClassActionReactionService(db_path)` (SQLite WAL): manages TTL capture intents with allowlisted `return_to` (`play.foundups.com`, `classaction.foundups.com`, `foundups.com`, `foundupscom--*.web.app`, localhost), idempotent `attach_reaction` (`<=60_000 ms`, `segment_count == 1`, forced `unlisted`, `public_playlist == False`, `embeddable == True`, `link_reshare_consent == True`), moderation (`approve`/`reject`), author withdrawal, provider-drift delisting, and audience-before-pagination discovery.
+
+### 9. Workflows, FAM Compute & Attorney Service (`workflows_service.py`)
+- `ClassActionWorkflowsService(db_path, fam_market=None)` (SQLite WAL + `InMemoryAgentMarket`): quarantined member documentation contributions, `ensure_access` + atomic reserve/debit/release FAM compute assignment, Red Dog structural analysis, durable `CA-v1` quarantine + `content_sha256`-bound child FoundUp promotion, attorney interest vs revocable case-scoped counsel vetting, and deduplicated non-binding coalition endorsement ballots.
+
+### 10. p.fMALL FastAPI ClassAction Endpoints (`modules/foundups/pfmall/http_api.py`)
+- `GET /pfmall/classaction/editions`, `GET /pfmall/classaction/editions/{doc_id}`
+- `GET /pfmall/classaction/reactions` (`Private, no-store`; non-guest requires RS256 session; `counsel` requires vetted access for requested `case_id`)
+- `POST /pfmall/classaction/reactions/intent`, `POST /pfmall/classaction/reactions/attach`, `POST /pfmall/classaction/reactions/{reaction_id}/withdraw`
+- Operator-gated `POST` routes (`_require_classaction_operator` via `app.state.classaction_operator_handles` or `TileGraphAuthPolicy.is_architect`): `/reactions/{reaction_id}/moderate`, `/reactions/{reaction_id}/provider-sync`, `/proposals/{proposal_id}/promote`, `/attorney/vetting`
+- `POST /pfmall/classaction/documentation`, `POST /pfmall/classaction/compute/assign`, `POST /pfmall/classaction/reddog/analyze`, `POST /pfmall/classaction/proposals`, `POST /pfmall/classaction/attorney/interest`, `GET /pfmall/classaction/attorney/counsel-workspace`, `POST /pfmall/classaction/endorsements`

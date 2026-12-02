@@ -212,6 +212,21 @@ def export_fractal_tile_graph(
         public_graph.get("public_graph_etag", ""),
         resolved_out,
     )
+    if resolved_out == DEFAULT_FRACTAL_GRAPH_OUTPUT_PATH.resolve() and DEFAULT_FRACTAL_SOURCE_FILES_OUTPUT_PATH.is_file():
+        src_idx = json.loads(DEFAULT_FRACTAL_SOURCE_FILES_OUTPUT_PATH.read_text(encoding="utf-8"))
+        if src_idx.get("git_revision") != public_graph.get("git_revision"):
+            src_idx["git_revision"] = public_graph.get("git_revision")
+            src_revs = src_idx.setdefault("source_revisions", {})
+            graph_src_revs = public_graph.get("source_revisions") or {}
+            if isinstance(graph_src_revs, Mapping):
+                for key in ("mall_feature_code_revision", "scanner_projector_revision"):
+                    if key in graph_src_revs:
+                        src_revs[key] = graph_src_revs[key]
+            idx_errors = validate_source_file_index(src_idx, public_graph)
+            if not idx_errors:
+                with open(DEFAULT_FRACTAL_SOURCE_FILES_OUTPUT_PATH, "w", encoding="utf-8") as sf:
+                    json.dump(src_idx, sf, separators=(",", ":"), ensure_ascii=False)
+                    sf.write("\n")
     return resolved_out
 
 

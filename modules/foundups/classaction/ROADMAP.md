@@ -1,9 +1,10 @@
 # ClassAction FoundUp Roadmap (Stage 1 -> Stage 2 -> Stage 3)
 
-## Stage 1 — POC (Implemented Local, Release Gate Pending)
-- Canonical Mall registration (`foundup_registry.json`, `foundup_manifest.json`, `mall-catalog.json`, `mall-video-catalog.json`, `public_catalog.json`).
-- Mobile-first static surface (`public/classaction/`) covering Landing (`TILE-DOC-00`), `CUBE-CA-001` (SpaceX/Starlink research subject), `CUBE-CA-002` (NVIDIA/Kistenmacher research subject), `TILE-DOC-01..05` readers/restricted previews, `/skills`, synthetic claimant/proposal/feedback flows, and attorney-gate walkthrough.
-- **Stage 1 Release Gate Pending**: Authorized push/PR/merge, Firebase Hosting deploy, `classaction.foundups.com` DNS/TLS verification, and physical-phone walkthrough (`PHONE_NOT_VERIFIED`).
+## Stage 1 — POC (Implemented Local, Preview Verification In Progress)
+- Canonical Mall registration (`foundup_registry.json` incl. `classaction_ca_001`/`classaction_ca_002`, `foundup_manifest.json`, `mall-catalog.json`, `mall-video-catalog.json`, `public_catalog.json`, `fractal_tile_graph.public.json` with 6 open `TILE-DOC-00..05` editions and separated `principal_only` counsel tile).
+- Unified Fractal Mall UX (`public/member/js/mall-tile-field.js`, `public/member/js/mall-video-projection.js` `FOUNDUP_SCOPE_REGISTRY`) + ClassAction surface (`public/classaction/`): Document <-> scoped Video toggle (zero `fractalAllVideos` fallback), 60-second unlisted AutoPost reaction handoff with explicit YouTube unlisted link-reshare & guest viewing consent, superseded-edition warning + `Read source`, anchor-preserving `Back`, and synthetic workflow UI for Add Documentation, Assign Compute, Red Dog Analysis + Proposal, and Attorney Portal.
+- Durable SQLite WAL services & `/pfmall/classaction/*` RS256-authenticated FastAPI endpoints (`reaction_service.py`, `workflows_service.py`, `http_api.py`).
+- **Open Release Gates**: Live YouTube OAuth upload round-trip (`LIVE_YOUTUBE_OAUTH_ROUNDTRIP`), physical-phone walkthrough (`PHONE_NOT_VERIFIED`), live DNS/TLS cutover (`classaction.foundups.com`), and production merge to `main`.
 
 ## Stage 2 — Prototype Contracts (Scaffolded + Fixture-Verified)
 - Versioned graph, `foundups.com` Clerk gate adapter, 4 distinct intake/feedback adapters, `CA-v1` proposal quarantine with dual-evidence + counsel promotion bound to content SHA-256, attorney vetting/conflict wall, and separated SHA-256/Ed25519/deterrence-watermark/OPSEC guard.
