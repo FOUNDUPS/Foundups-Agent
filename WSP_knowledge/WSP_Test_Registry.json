@@ -15850,12 +15850,14 @@
       "owner": "modules/foundups/classaction",
       "suite_class": "unit",
       "shard_id": "modules-foundups-classaction-unit",
-      "capabilities": [],
+      "capabilities": [
+        "network"
+      ],
       "execution_type": "unit",
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "End-to-end backend unit and FastAPI RS256 HTTP tests for ClassAction full workflows.\n\nCovers:\n  - Open public editions (all 6 TILE-DOC-00..05, no silent CUBE-CA-001 fallback, supersession)\n  - Durable SQLite WAL reaction service (intents, 60s unlisted/reshare policy, idempotency,\n    moderation, author withdrawal, provider drift delisting, audience-before-pagination)\n  - Durable SQLite WAL workflows + real FAM ComputeAccessService reserve/debit/release\n  - Red Dog analysis + recoverable outage +"
+      "description": "End-to-end backend unit and FastAPI RS256 HTTP tests for ClassAction full workflows.\n\nCovers:\n  - Open public editions (all 6 TILE-DOC-00..05, no silent CUBE-CA-001 fallback, supersession)\n  - Durable SQLite WAL reaction service (intents, 60s unlisted/reshare policy, idempotency,\n    moderation, author withdrawal, provider drift delisting, audience-before-pagination)\n  - Private documented-source intake, case proposals, and checked governance owner receipts\n  - Unavailable external analysis, set"
     },
     {
       "id": "test::modules::foundups::classaction::tests::test_classaction_gate_and_quarantine",

@@ -14,7 +14,7 @@ import hashlib
 import json
 from typing import Any, Dict, List, Mapping, Optional
 
-VALID_CASE_IDS = frozenset({"CUBE-CA-001", "CUBE-CA-002"})
+VALID_CASE_IDS = frozenset({"CUBE-CA-001", "CUBE-CA-002", "CUBE-CA-003", "CUBE-CA-004"})
 AS_OF_DATE = "2026-12-02"
 
 
@@ -68,7 +68,7 @@ _EDITIONS_LIST: List[Dict[str, Any]] = [
         doc_id="TILE-DOC-00",
         title="TILE-DOC-00: Start Here & Research Roadmap",
         subtitle="Open public orientation, evidence rules, and multi-case navigation",
-        applicable_case_ids=["CUBE-CA-001", "CUBE-CA-002"],
+        applicable_case_ids=["CUBE-CA-001", "CUBE-CA-002", "CUBE-CA-003", "CUBE-CA-004"],
         primary_case_id=None,
         evidence_type="legal_analysis",
         legal_procedure_status="researched",
@@ -122,8 +122,8 @@ _EDITIONS_LIST: List[Dict[str, Any]] = [
     _build_edition(
         doc_id="TILE-DOC-01",
         title="TILE-DOC-01: Legal Feasibility & Precedent (Hencely v. Fluor)",
-        subtitle="Military-contractor preemption limits applied to CUBE-CA-001 (SpaceX / Starlink) only",
-        applicable_case_ids=["CUBE-CA-001"],
+        subtitle="Military-contractor preemption limits & Starlink tracks (CUBE-CA-001 / 003 / 004)",
+        applicable_case_ids=["CUBE-CA-001", "CUBE-CA-003", "CUBE-CA-004"],
         primary_case_id="CUBE-CA-001",
         evidence_type="court_record",
         legal_procedure_status="no_filing_verified_in_scope",
@@ -165,8 +165,8 @@ _EDITIONS_LIST: List[Dict[str, Any]] = [
     _build_edition(
         doc_id="TILE-DOC-02",
         title="TILE-DOC-02: Rule 23, PSLRA & MDL Procedural Primer",
-        subtitle="Comparative civil-procedure framework across CUBE-CA-001 and CUBE-CA-002",
-        applicable_case_ids=["CUBE-CA-001", "CUBE-CA-002"],
+        subtitle="Comparative civil-procedure framework across active and exploratory case tracks",
+        applicable_case_ids=["CUBE-CA-001", "CUBE-CA-002", "CUBE-CA-003", "CUBE-CA-004"],
         primary_case_id="CUBE-CA-002",
         evidence_type="legal_analysis",
         legal_procedure_status="complaint_filed",
@@ -208,7 +208,7 @@ _EDITIONS_LIST: List[Dict[str, Any]] = [
         doc_id="TILE-DOC-03",
         title="TILE-DOC-03: Public Participation & ABA Ethics Safeguards",
         subtitle="Open summary of ABA 5.4, 5.5, and 7.3 compliance walls (public edition)",
-        applicable_case_ids=["CUBE-CA-001", "CUBE-CA-002"],
+        applicable_case_ids=["CUBE-CA-001", "CUBE-CA-002", "CUBE-CA-003", "CUBE-CA-004"],
         primary_case_id=None,
         evidence_type="legal_analysis",
         legal_procedure_status="researched",
@@ -249,7 +249,7 @@ _EDITIONS_LIST: List[Dict[str, Any]] = [
         doc_id="TILE-DOC-04",
         title="TILE-DOC-04: Venue, Parties & Public Response Matrix",
         subtitle="Source-attributed forum, named parties, and party denials as of 2026-12-02",
-        applicable_case_ids=["CUBE-CA-001", "CUBE-CA-002"],
+        applicable_case_ids=["CUBE-CA-001", "CUBE-CA-002", "CUBE-CA-003", "CUBE-CA-004"],
         primary_case_id="CUBE-CA-001",
         evidence_type="party_response",
         legal_procedure_status="researched",
@@ -294,7 +294,7 @@ _EDITIONS_LIST: List[Dict[str, Any]] = [
         doc_id="TILE-DOC-05",
         title="TILE-DOC-05: FME Participation & Privacy Disclosure Spec",
         subtitle="Public disclosure rules for claimant/counsel separation, reactions, and synthetic demos",
-        applicable_case_ids=["CUBE-CA-001", "CUBE-CA-002"],
+        applicable_case_ids=["CUBE-CA-001", "CUBE-CA-002", "CUBE-CA-003", "CUBE-CA-004"],
         primary_case_id=None,
         evidence_type="legal_analysis",
         legal_procedure_status="researched",

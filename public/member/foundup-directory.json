@@ -1,0 +1,1923 @@
+{
+  "schema_version": "mall.guest_directory.v1",
+  "scope": "public_mall",
+  "root_tile_id": "tile:mall:root",
+  "tiles": {
+    "tile:mall:root": {
+      "tile_id": "tile:mall:root",
+      "display_name": "PLAY FOUNDUPS",
+      "tile_kind": "system_cube",
+      "visibility_scope": "public",
+      "parent_tile_id": null,
+      "children_tile_ids": [
+        "tile:foundup:move2japan",
+        "tile:foundup:undaodu",
+        "tile:foundup:foundups_main",
+        "tile:foundup:antifafm_001",
+        "tile:foundup:esingularity_001",
+        "tile:foundup:science_swarm_hub",
+        "tile:foundup:classaction",
+        "tile:foundup:detect_ai",
+        "tile:foundup:autopost",
+        "tile:foundup:simulator",
+        "tile:foundup:eduit",
+        "tile:foundup:agent_market",
+        "tile:foundup:foundups_house_project",
+        "tile:foundup:labs",
+        "tile:foundup:getk",
+        "tile:foundup:gotjunk_001",
+        "tile:foundup:hpc",
+        "tile:foundup:holoindex_prod_01",
+        "tile:foundup:hornet_hunter",
+        "tile:foundup:identity_shield",
+        "tile:foundup:kids_episodes",
+        "tile:foundup:kosei",
+        "tile:foundup:layer_command",
+        "tile:foundup:magadoom_001",
+        "tile:foundup:memory_horizon",
+        "tile:foundup:pfmall",
+        "tile:foundup:polyvoice",
+        "tile:foundup:pqn_portal",
+        "tile:foundup:shield",
+        "tile:foundup:shop",
+        "tile:foundup:social_twin",
+        "tile:foundup:the_affair",
+        "tile:foundup:trade",
+        "tile:foundup:voice",
+        "tile:foundup:voteballots"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "directory_kind": "mall"
+      }
+    },
+    "tile:foundup:move2japan": {
+      "tile_id": "tile:foundup:move2japan",
+      "display_name": "Move2Japan",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:move2japan"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "move2japan",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Proof of concept",
+        "category": "travel",
+        "public_summary": "English house discovery inside the Foundups Mall: eight attributed Fukui listings with geographic and land filters. Account-linked publishing and paid services are planned.",
+        "media_kind": "video",
+        "poster_url": "/media/posters/move2japan.jpg",
+        "channel_avatar_url": "https://yt3.ggpht.com/AoHPQuFo-j-2isTEcEBNrSvzFTUkW59JFmcutvJe9PW4-faopoLNpVki7JfPousHObJNc2m7iw=s800-c-k-c0x00ffffff-no-rj",
+        "video_count": 594,
+        "display_order": 1
+      },
+      "search_keywords": [
+        "Move2Japan",
+        "move2japan",
+        "travel",
+        "Proof of concept"
+      ]
+    },
+    "tile:directory:about:move2japan": {
+      "tile_id": "tile:directory:about:move2japan",
+      "display_name": "About Move2Japan",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:move2japan",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "move2japan",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Proof of concept",
+        "category": "travel",
+        "chapter_count": 1,
+        "chapter_excerpt": "English house discovery inside the Foundups Mall: eight attributed Fukui listings with geographic and land filters. Account-linked publishing and paid services are planned.\n\nCategory: travel · Status: Proof of concept."
+      },
+      "action_target": {
+        "primary_url": "https://play.foundups.com/member/?foundup=move2japan"
+      }
+    },
+    "tile:foundup:undaodu": {
+      "tile_id": "tile:foundup:undaodu",
+      "display_name": "UnDaoDu",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:undaodu"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "undaodu",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Music & Creative",
+        "category": "music",
+        "public_summary": "012 personal music, commentary, and conscious creative archive.",
+        "media_kind": "video",
+        "poster_url": "/media/posters/undaodu.jpg",
+        "channel_avatar_url": "https://yt3.ggpht.com/H1V5ZWWpU2WOAlEUzhYGtYBW77BRW9sgORhjNkltbwYRRilk4oegh0g8TZ96wY0cK5riBl1fIQ=s800-c-k-c0x00ffffff-no-rj",
+        "video_count": 512,
+        "display_order": 2
+      },
+      "search_keywords": [
+        "UnDaoDu",
+        "undaodu",
+        "music",
+        "Music & Creative"
+      ]
+    },
+    "tile:directory:about:undaodu": {
+      "tile_id": "tile:directory:about:undaodu",
+      "display_name": "About UnDaoDu",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:undaodu",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "undaodu",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Music & Creative",
+        "category": "music",
+        "chapter_count": 1,
+        "chapter_excerpt": "012 personal music, commentary, and conscious creative archive.\n\nCategory: music · Status: Music & Creative."
+      }
+    },
+    "tile:foundup:foundups_main": {
+      "tile_id": "tile:foundup:foundups_main",
+      "display_name": "FoundUps",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:foundups_main"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "foundups_main",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Ecosystem",
+        "category": "startup",
+        "public_summary": "Official FoundUPS ecosystem updates, explainers, and milestones.",
+        "media_kind": "video",
+        "poster_url": "/media/posters/foundups_main.jpg",
+        "channel_avatar_url": "https://yt3.ggpht.com/iTgFX0cdfkYbRq7w900ZUg_6aHIYtdgFDDLq9HqCXPtJx564HDjPyzKDSSkCr44KxL6aFJSAtA=s800-c-k-c0x00ffffff-no-rj",
+        "video_count": 44,
+        "display_order": 3
+      },
+      "search_keywords": [
+        "FoundUps",
+        "foundups_main",
+        "startup",
+        "Ecosystem"
+      ]
+    },
+    "tile:directory:about:foundups_main": {
+      "tile_id": "tile:directory:about:foundups_main",
+      "display_name": "About FoundUps",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:foundups_main",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "foundups_main",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Ecosystem",
+        "category": "startup",
+        "chapter_count": 1,
+        "chapter_excerpt": "Official FoundUPS ecosystem updates, explainers, and milestones.\n\nCategory: startup · Status: Ecosystem."
+      }
+    },
+    "tile:foundup:antifafm_001": {
+      "tile_id": "tile:foundup:antifafm_001",
+      "display_name": "antifaFM",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:antifafm_001"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "antifafm_001",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Prototype",
+        "category": "media",
+        "public_summary": "Independent radio, resistance music, and live broadcast FoundUp.",
+        "media_kind": "video",
+        "poster_url": "/media/posters/antifafm.jpg",
+        "channel_avatar_url": "https://yt3.ggpht.com/yOwK3KmYnGNJn1Z8xB5QLVk9wKfcgXR0rWFKJ_-5mvcbZ89Oc06FZDykUXDkWTtfF7XI5_Sjtg=s800-c-k-c0x00ffffff-no-rj",
+        "video_count": 34,
+        "display_order": 4
+      },
+      "search_keywords": [
+        "antifaFM",
+        "antifafm_001",
+        "media",
+        "Prototype"
+      ]
+    },
+    "tile:directory:about:antifafm_001": {
+      "tile_id": "tile:directory:about:antifafm_001",
+      "display_name": "About antifaFM",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:antifafm_001",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "antifafm_001",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Prototype",
+        "category": "media",
+        "chapter_count": 1,
+        "chapter_excerpt": "Independent radio, resistance music, and live broadcast FoundUp.\n\nCategory: media · Status: Prototype."
+      }
+    },
+    "tile:foundup:esingularity_001": {
+      "tile_id": "tile:foundup:esingularity_001",
+      "display_name": "eSingularity",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:esingularity_001"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "esingularity_001",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Prototype",
+        "category": "community",
+        "public_summary": "A Fukui community campaign to preserve Sukatto Land Kuzuryu and test a future combining the onsen, education, innovation, and locally focused AI infrastructure.",
+        "media_kind": "image",
+        "poster_url": "/media/posters/esingularity.jpg",
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 5
+      },
+      "search_keywords": [
+        "eSingularity",
+        "esingularity_001",
+        "community",
+        "Prototype"
+      ]
+    },
+    "tile:directory:about:esingularity_001": {
+      "tile_id": "tile:directory:about:esingularity_001",
+      "display_name": "About eSingularity",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:esingularity_001",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "esingularity_001",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Prototype",
+        "category": "community",
+        "chapter_count": 1,
+        "chapter_excerpt": "A Fukui community campaign to preserve Sukatto Land Kuzuryu and test a future combining the onsen, education, innovation, and locally focused AI infrastructure.\n\nCategory: community · Status: Prototype."
+      }
+    },
+    "tile:foundup:science_swarm_hub": {
+      "tile_id": "tile:foundup:science_swarm_hub",
+      "display_name": "Science Swarm Hub",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:science_swarm_hub"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "science_swarm_hub",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Prototype",
+        "category": "science",
+        "public_summary": "Hub for community science and collaborative research.",
+        "media_kind": "image",
+        "poster_url": "/media/posters/science_swarm.jpg",
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 6
+      },
+      "search_keywords": [
+        "Science Swarm Hub",
+        "science_swarm_hub",
+        "science",
+        "Prototype"
+      ]
+    },
+    "tile:directory:about:science_swarm_hub": {
+      "tile_id": "tile:directory:about:science_swarm_hub",
+      "display_name": "About Science Swarm Hub",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:science_swarm_hub",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "science_swarm_hub",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Prototype",
+        "category": "science",
+        "chapter_count": 1,
+        "chapter_excerpt": "Hub for community science and collaborative research.\n\nCategory: science · Status: Prototype."
+      }
+    },
+    "tile:foundup:classaction": {
+      "tile_id": "tile:foundup:classaction",
+      "display_name": "ClassAction",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:classaction"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "classaction",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Proof of concept",
+        "category": "civic",
+        "public_summary": "Public legal research, Starlink & NVIDIA case cubes, traction metrics, and counsel portal.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 7
+      },
+      "search_keywords": [
+        "ClassAction",
+        "classaction",
+        "civic",
+        "Proof of concept",
+        "Starlink",
+        "NVIDIA",
+        "Legal"
+      ]
+    },
+    "tile:directory:about:classaction": {
+      "tile_id": "tile:directory:about:classaction",
+      "display_name": "About ClassAction",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "classaction",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Proof of concept",
+        "category": "civic",
+        "chapter_count": 1,
+        "chapter_excerpt": "Public legal research, Starlink & NVIDIA case cubes, traction metrics, and counsel portal.\n\nCategory: civic · Status: Proof of concept."
+      },
+      "action_target": {
+        "primary_url": "/member/?foundup=classaction&fractal=1"
+      }
+    },
+    "tile:foundup:detect_ai": {
+      "tile_id": "tile:foundup:detect_ai",
+      "display_name": "AmIBot",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:detect_ai"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "detect_ai",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Planned",
+        "category": "games",
+        "public_summary": "AmIBot social-agent classification and bot-detection game.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 8
+      },
+      "search_keywords": [
+        "AmIBot",
+        "detect_ai",
+        "games",
+        "Planned",
+        "Games",
+        "Detect AI"
+      ]
+    },
+    "tile:directory:about:detect_ai": {
+      "tile_id": "tile:directory:about:detect_ai",
+      "display_name": "About AmIBot",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:detect_ai",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "detect_ai",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Planned",
+        "category": "games",
+        "chapter_count": 1,
+        "chapter_excerpt": "AmIBot social-agent classification and bot-detection game.\n\nCategory: games · Status: Planned."
+      }
+    },
+    "tile:foundup:autopost": {
+      "tile_id": "tile:foundup:autopost",
+      "display_name": "AutoPost",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:autopost"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "autopost",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Proof of concept",
+        "category": "media",
+        "public_summary": "Capture, review, and publish short videos using the shared FoundUps camera.",
+        "media_kind": "image",
+        "poster_url": "/media/posters/autopost.jpg",
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 9
+      },
+      "search_keywords": [
+        "AutoPost",
+        "autopost",
+        "media",
+        "Proof of concept"
+      ]
+    },
+    "tile:directory:about:autopost": {
+      "tile_id": "tile:directory:about:autopost",
+      "display_name": "About AutoPost",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:autopost",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "autopost",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Proof of concept",
+        "category": "media",
+        "chapter_count": 1,
+        "chapter_excerpt": "Capture, review, and publish short videos using the shared FoundUps camera.\n\nCategory: media · Status: Proof of concept."
+      }
+    },
+    "tile:foundup:simulator": {
+      "tile_id": "tile:foundup:simulator",
+      "display_name": "Economics Simulator",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:simulator"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "simulator",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Cataloged",
+        "category": "infrastructure",
+        "public_summary": "Mesa & agent-based FoundUps economics simulator.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 10
+      },
+      "search_keywords": [
+        "Economics Simulator",
+        "simulator",
+        "infrastructure",
+        "Cataloged"
+      ]
+    },
+    "tile:directory:about:simulator": {
+      "tile_id": "tile:directory:about:simulator",
+      "display_name": "About Economics Simulator",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:simulator",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "simulator",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Cataloged",
+        "category": "infrastructure",
+        "chapter_count": 1,
+        "chapter_excerpt": "Mesa & agent-based FoundUps economics simulator.\n\nCategory: infrastructure · Status: Cataloged."
+      }
+    },
+    "tile:foundup:eduit": {
+      "tile_id": "tile:foundup:eduit",
+      "display_name": "EDUIT",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:eduit"
+      ],
+      "dag_edges": {
+        "cross_links": [
+          "tile:foundup:kids_episodes"
+        ]
+      },
+      "metadata": {
+        "foundup_id": "eduit",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Planned",
+        "category": "ai-education",
+        "public_summary": "Autonomous browser-first learning through play, with Play EDUIT as the initial educational module.",
+        "media_kind": "video",
+        "poster_url": "/media/posters/eduit.jpg",
+        "channel_avatar_url": null,
+        "video_count": 21,
+        "display_order": 11
+      },
+      "search_keywords": [
+        "EDUIT",
+        "eduit",
+        "ai-education",
+        "Planned"
+      ]
+    },
+    "tile:directory:about:eduit": {
+      "tile_id": "tile:directory:about:eduit",
+      "display_name": "About EDUIT",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:eduit",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "eduit",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Planned",
+        "category": "ai-education",
+        "chapter_count": 1,
+        "chapter_excerpt": "Autonomous browser-first learning through play, with Play EDUIT as the initial educational module.\n\nCategory: ai-education · Status: Planned."
+      }
+    },
+    "tile:foundup:agent_market": {
+      "tile_id": "tile:foundup:agent_market",
+      "display_name": "FAM - FoundUp Agent Market",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:agent_market"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "agent_market",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Cataloged",
+        "category": "infrastructure",
+        "public_summary": "FAM - FoundUp Agent Market for compute allocation and agent tasks.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 12
+      },
+      "search_keywords": [
+        "FAM - FoundUp Agent Market",
+        "agent_market",
+        "infrastructure",
+        "Cataloged"
+      ]
+    },
+    "tile:directory:about:agent_market": {
+      "tile_id": "tile:directory:about:agent_market",
+      "display_name": "About FAM - FoundUp Agent Market",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:agent_market",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "agent_market",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Cataloged",
+        "category": "infrastructure",
+        "chapter_count": 1,
+        "chapter_excerpt": "FAM - FoundUp Agent Market for compute allocation and agent tasks.\n\nCategory: infrastructure · Status: Cataloged."
+      }
+    },
+    "tile:foundup:foundups_house_project": {
+      "tile_id": "tile:foundup:foundups_house_project",
+      "display_name": "FoundUps House",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:foundups_house_project"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "foundups_house_project",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Active",
+        "category": "housing",
+        "public_summary": "Distributed builder living and collaborative housing initiative.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 13
+      },
+      "search_keywords": [
+        "FoundUps House",
+        "foundups_house_project",
+        "housing",
+        "Active"
+      ]
+    },
+    "tile:directory:about:foundups_house_project": {
+      "tile_id": "tile:directory:about:foundups_house_project",
+      "display_name": "About FoundUps House",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:foundups_house_project",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "foundups_house_project",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Active",
+        "category": "housing",
+        "chapter_count": 1,
+        "chapter_excerpt": "Distributed builder living and collaborative housing initiative.\n\nCategory: housing · Status: Active."
+      }
+    },
+    "tile:foundup:labs": {
+      "tile_id": "tile:foundup:labs",
+      "display_name": "FoundUps Labs",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:labs"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "labs",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Planned",
+        "category": "startup",
+        "public_summary": "FoundUps Labs incubation and experimental prototypes.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 14
+      },
+      "search_keywords": [
+        "FoundUps Labs",
+        "labs",
+        "startup",
+        "Planned"
+      ]
+    },
+    "tile:directory:about:labs": {
+      "tile_id": "tile:directory:about:labs",
+      "display_name": "About FoundUps Labs",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:labs",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "labs",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Planned",
+        "category": "startup",
+        "chapter_count": 1,
+        "chapter_excerpt": "FoundUps Labs incubation and experimental prototypes.\n\nCategory: startup · Status: Planned."
+      }
+    },
+    "tile:foundup:getk": {
+      "tile_id": "tile:foundup:getk",
+      "display_name": "GetK",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:getk"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "getk",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Proof of concept",
+        "category": "marketplace",
+        "public_summary": "GetK community commerce and local exchange FoundUp.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 15
+      },
+      "search_keywords": [
+        "GetK",
+        "getk",
+        "marketplace",
+        "Proof of concept",
+        "Get-K"
+      ]
+    },
+    "tile:directory:about:getk": {
+      "tile_id": "tile:directory:about:getk",
+      "display_name": "About GetK",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:getk",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "getk",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Proof of concept",
+        "category": "marketplace",
+        "chapter_count": 1,
+        "chapter_excerpt": "GetK community commerce and local exchange FoundUp.\n\nCategory: marketplace · Status: Proof of concept."
+      }
+    },
+    "tile:foundup:gotjunk_001": {
+      "tile_id": "tile:foundup:gotjunk_001",
+      "display_name": "GotJunk",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:gotjunk_001"
+      ],
+      "dag_edges": {
+        "cross_links": [
+          "tile:foundup:shop",
+          "tile:foundup:getk"
+        ]
+      },
+      "metadata": {
+        "foundup_id": "gotjunk_001",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Prototype",
+        "category": "marketplace",
+        "public_summary": "Explore GotJunk's work on reuse and illegal dumping. Its proposed reporting workflow is distinct from offering an item in Shop.",
+        "media_kind": "image",
+        "poster_url": "/media/posters/gotjunk.jpg",
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 16
+      },
+      "search_keywords": [
+        "GotJunk",
+        "gotjunk_001",
+        "marketplace",
+        "Prototype",
+        "GotJUNK?"
+      ]
+    },
+    "tile:directory:about:gotjunk_001": {
+      "tile_id": "tile:directory:about:gotjunk_001",
+      "display_name": "About GotJunk",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:gotjunk_001",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "gotjunk_001",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Prototype",
+        "category": "marketplace",
+        "chapter_count": 1,
+        "chapter_excerpt": "Explore GotJunk's work on reuse and illegal dumping. Its proposed reporting workflow is distinct from offering an item in Shop.\n\nCategory: marketplace · Status: Prototype."
+      }
+    },
+    "tile:foundup:hpc": {
+      "tile_id": "tile:foundup:hpc",
+      "display_name": "Hasan Piker Coalition",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:hpc"
+      ],
+      "dag_edges": {
+        "cross_links": [
+          "tile:foundup:voteballots"
+        ]
+      },
+      "metadata": {
+        "foundup_id": "hpc",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Proof of concept",
+        "category": "media",
+        "public_summary": "Independent satirical FoundUp featuring attributed political commentary from Move2Japan Shorts. The first collection covers SchumerOUT and links to Vote's Contact Congress resource.",
+        "media_kind": "image",
+        "poster_url": "https://i.ytimg.com/vi/iJuguXpbRR4/oardefault.jpg",
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 17
+      },
+      "search_keywords": [
+        "Hasan Piker Coalition",
+        "hpc",
+        "media",
+        "Proof of concept",
+        "HPC"
+      ]
+    },
+    "tile:directory:about:hpc": {
+      "tile_id": "tile:directory:about:hpc",
+      "display_name": "About Hasan Piker Coalition",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:hpc",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "hpc",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Proof of concept",
+        "category": "media",
+        "chapter_count": 1,
+        "chapter_excerpt": "Independent satirical FoundUp featuring attributed political commentary from Move2Japan Shorts. The first collection covers SchumerOUT and links to Vote's Contact Congress resource.\n\nCategory: media · Status: Proof of concept."
+      },
+      "action_target": {
+        "primary_url": "https://hpc.foundups.com/"
+      }
+    },
+    "tile:foundup:holoindex_prod_01": {
+      "tile_id": "tile:foundup:holoindex_prod_01",
+      "display_name": "HoloIndex",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:holoindex_prod_01"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "holoindex_prod_01",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Proof of concept",
+        "category": "infrastructure",
+        "public_summary": "Enterprise-grade semantic retrieval and memory system. Internal infrastructure with public p.fMALL-discoverable surface.",
+        "media_kind": "image",
+        "poster_url": "/media/posters/holoindex.jpg",
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 18
+      },
+      "search_keywords": [
+        "HoloIndex",
+        "holoindex_prod_01",
+        "infrastructure",
+        "Proof of concept"
+      ]
+    },
+    "tile:directory:about:holoindex_prod_01": {
+      "tile_id": "tile:directory:about:holoindex_prod_01",
+      "display_name": "About HoloIndex",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:holoindex_prod_01",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "holoindex_prod_01",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Proof of concept",
+        "category": "infrastructure",
+        "chapter_count": 1,
+        "chapter_excerpt": "Enterprise-grade semantic retrieval and memory system. Internal infrastructure with public p.fMALL-discoverable surface.\n\nCategory: infrastructure · Status: Proof of concept."
+      }
+    },
+    "tile:foundup:hornet_hunter": {
+      "tile_id": "tile:foundup:hornet_hunter",
+      "display_name": "Hornet Hunter",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:hornet_hunter"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "hornet_hunter",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Prototype",
+        "category": "games",
+        "public_summary": "Hornet Hunter defense and tracking game.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 19
+      },
+      "search_keywords": [
+        "Hornet Hunter",
+        "hornet_hunter",
+        "games",
+        "Prototype",
+        "Games"
+      ]
+    },
+    "tile:directory:about:hornet_hunter": {
+      "tile_id": "tile:directory:about:hornet_hunter",
+      "display_name": "About Hornet Hunter",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:hornet_hunter",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "hornet_hunter",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Prototype",
+        "category": "games",
+        "chapter_count": 1,
+        "chapter_excerpt": "Hornet Hunter defense and tracking game.\n\nCategory: games · Status: Prototype."
+      }
+    },
+    "tile:foundup:identity_shield": {
+      "tile_id": "tile:foundup:identity_shield",
+      "display_name": "Identity Shield",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:identity_shield"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "identity_shield",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Prototype",
+        "category": "community",
+        "public_summary": "Privacy and identity protection primitives for FoundUps members.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 20
+      },
+      "search_keywords": [
+        "Identity Shield",
+        "identity_shield",
+        "community",
+        "Prototype"
+      ]
+    },
+    "tile:directory:about:identity_shield": {
+      "tile_id": "tile:directory:about:identity_shield",
+      "display_name": "About Identity Shield",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:identity_shield",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "identity_shield",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Prototype",
+        "category": "community",
+        "chapter_count": 1,
+        "chapter_excerpt": "Privacy and identity protection primitives for FoundUps members.\n\nCategory: community · Status: Prototype."
+      }
+    },
+    "tile:foundup:kids_episodes": {
+      "tile_id": "tile:foundup:kids_episodes",
+      "display_name": "Kids Episodes",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:kids_episodes"
+      ],
+      "dag_edges": {
+        "cross_links": [
+          "tile:foundup:eduit"
+        ]
+      },
+      "metadata": {
+        "foundup_id": "kids_episodes",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Planned",
+        "category": "ai-education",
+        "public_summary": "Story-to-linked educational episodes in the EDUIT context. Local editor/renderer component available; autonomous production and learning-game links are planned.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 21
+      },
+      "search_keywords": [
+        "Kids Episodes",
+        "kids_episodes",
+        "ai-education",
+        "Planned"
+      ]
+    },
+    "tile:directory:about:kids_episodes": {
+      "tile_id": "tile:directory:about:kids_episodes",
+      "display_name": "About Kids Episodes",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:kids_episodes",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "kids_episodes",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Planned",
+        "category": "ai-education",
+        "chapter_count": 1,
+        "chapter_excerpt": "Story-to-linked educational episodes in the EDUIT context. Local editor/renderer component available; autonomous production and learning-game links are planned.\n\nCategory: ai-education · Status: Planned."
+      }
+    },
+    "tile:foundup:kosei": {
+      "tile_id": "tile:foundup:kosei",
+      "display_name": "Kosei AI Systems",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:kosei"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "kosei",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Proof of concept",
+        "category": "media",
+        "public_summary": "AI content automation for businesses. Generate, schedule, and optimize social media content.",
+        "media_kind": "image",
+        "poster_url": "/media/posters/kosei.jpg",
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 22
+      },
+      "search_keywords": [
+        "Kosei AI Systems",
+        "kosei",
+        "media",
+        "Proof of concept"
+      ]
+    },
+    "tile:directory:about:kosei": {
+      "tile_id": "tile:directory:about:kosei",
+      "display_name": "About Kosei AI Systems",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:kosei",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "kosei",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Proof of concept",
+        "category": "media",
+        "chapter_count": 1,
+        "chapter_excerpt": "AI content automation for businesses. Generate, schedule, and optimize social media content.\n\nCategory: media · Status: Proof of concept."
+      }
+    },
+    "tile:foundup:layer_command": {
+      "tile_id": "tile:foundup:layer_command",
+      "display_name": "Layer Command",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:layer_command"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "layer_command",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Planned",
+        "category": "games",
+        "public_summary": "Policy-driven strategy and commander tactics game.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 23
+      },
+      "search_keywords": [
+        "Layer Command",
+        "layer_command",
+        "games",
+        "Planned",
+        "Games"
+      ]
+    },
+    "tile:directory:about:layer_command": {
+      "tile_id": "tile:directory:about:layer_command",
+      "display_name": "About Layer Command",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:layer_command",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "layer_command",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Planned",
+        "category": "games",
+        "chapter_count": 1,
+        "chapter_excerpt": "Policy-driven strategy and commander tactics game.\n\nCategory: games · Status: Planned."
+      }
+    },
+    "tile:foundup:magadoom_001": {
+      "tile_id": "tile:foundup:magadoom_001",
+      "display_name": "MAGADOOM",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:magadoom_001"
+      ],
+      "dag_edges": {
+        "cross_links": [
+          "tile:foundup:detect_ai",
+          "tile:foundup:layer_command",
+          "tile:foundup:hornet_hunter"
+        ]
+      },
+      "metadata": {
+        "foundup_id": "magadoom_001",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Proof of concept",
+        "category": "games",
+        "public_summary": "Interactive live-chat moderation game with scores, ranks, and quizzes.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 24
+      },
+      "search_keywords": [
+        "MAGADOOM",
+        "magadoom_001",
+        "games",
+        "Proof of concept",
+        "Games"
+      ]
+    },
+    "tile:directory:about:magadoom_001": {
+      "tile_id": "tile:directory:about:magadoom_001",
+      "display_name": "About MAGADOOM",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:magadoom_001",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "magadoom_001",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Proof of concept",
+        "category": "games",
+        "chapter_count": 1,
+        "chapter_excerpt": "Interactive live-chat moderation game with scores, ranks, and quizzes.\n\nCategory: games · Status: Proof of concept."
+      }
+    },
+    "tile:foundup:memory_horizon": {
+      "tile_id": "tile:foundup:memory_horizon",
+      "display_name": "Memory Horizon",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:memory_horizon"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "memory_horizon",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Planned",
+        "category": "ai-research",
+        "public_summary": "Long-horizon context and structured memory research FoundUp.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 25
+      },
+      "search_keywords": [
+        "Memory Horizon",
+        "memory_horizon",
+        "ai-research",
+        "Planned"
+      ]
+    },
+    "tile:directory:about:memory_horizon": {
+      "tile_id": "tile:directory:about:memory_horizon",
+      "display_name": "About Memory Horizon",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:memory_horizon",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "memory_horizon",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Planned",
+        "category": "ai-research",
+        "chapter_count": 1,
+        "chapter_excerpt": "Long-horizon context and structured memory research FoundUp.\n\nCategory: ai-research · Status: Planned."
+      }
+    },
+    "tile:foundup:pfmall": {
+      "tile_id": "tile:foundup:pfmall",
+      "display_name": "p.fMALL",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:pfmall"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "pfmall",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Cataloged",
+        "category": "infrastructure",
+        "public_summary": "Play FoundUps Mall shell architecture and fractal discovery runtime.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 26
+      },
+      "search_keywords": [
+        "p.fMALL",
+        "pfmall",
+        "infrastructure",
+        "Cataloged"
+      ]
+    },
+    "tile:directory:about:pfmall": {
+      "tile_id": "tile:directory:about:pfmall",
+      "display_name": "About p.fMALL",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:pfmall",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "pfmall",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Cataloged",
+        "category": "infrastructure",
+        "chapter_count": 1,
+        "chapter_excerpt": "Play FoundUps Mall shell architecture and fractal discovery runtime.\n\nCategory: infrastructure · Status: Cataloged."
+      }
+    },
+    "tile:foundup:polyvoice": {
+      "tile_id": "tile:foundup:polyvoice",
+      "display_name": "Poly Voice",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:polyvoice"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "polyvoice",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Planned",
+        "category": "civic",
+        "public_summary": "Consented on-device meeting capture and structured review.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 27
+      },
+      "search_keywords": [
+        "Poly Voice",
+        "polyvoice",
+        "civic",
+        "Planned"
+      ]
+    },
+    "tile:directory:about:polyvoice": {
+      "tile_id": "tile:directory:about:polyvoice",
+      "display_name": "About Poly Voice",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:polyvoice",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "polyvoice",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Planned",
+        "category": "civic",
+        "chapter_count": 1,
+        "chapter_excerpt": "Consented on-device meeting capture and structured review.\n\nCategory: civic · Status: Planned."
+      }
+    },
+    "tile:foundup:pqn_portal": {
+      "tile_id": "tile:foundup:pqn_portal",
+      "display_name": "PQN Portal",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:pqn_portal"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "pqn_portal",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Proof of concept",
+        "category": "science",
+        "public_summary": "Quantum-neural physics and resonance research portal.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 28
+      },
+      "search_keywords": [
+        "PQN Portal",
+        "pqn_portal",
+        "science",
+        "Proof of concept"
+      ]
+    },
+    "tile:directory:about:pqn_portal": {
+      "tile_id": "tile:directory:about:pqn_portal",
+      "display_name": "About PQN Portal",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:pqn_portal",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "pqn_portal",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Proof of concept",
+        "category": "science",
+        "chapter_count": 1,
+        "chapter_excerpt": "Quantum-neural physics and resonance research portal.\n\nCategory: science · Status: Proof of concept."
+      }
+    },
+    "tile:foundup:shield": {
+      "tile_id": "tile:foundup:shield",
+      "display_name": "Shield",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:shield"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "shield",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Planned",
+        "category": "community",
+        "public_summary": "Consumer-defense service for understanding documents, deadlines, and next steps.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 29
+      },
+      "search_keywords": [
+        "Shield",
+        "shield",
+        "community",
+        "Planned"
+      ]
+    },
+    "tile:directory:about:shield": {
+      "tile_id": "tile:directory:about:shield",
+      "display_name": "About Shield",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:shield",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "shield",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Planned",
+        "category": "community",
+        "chapter_count": 1,
+        "chapter_excerpt": "Consumer-defense service for understanding documents, deadlines, and next steps.\n\nCategory: community · Status: Planned."
+      }
+    },
+    "tile:foundup:shop": {
+      "tile_id": "tile:foundup:shop",
+      "display_name": "Shop",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:shop"
+      ],
+      "dag_edges": {
+        "cross_links": [
+          "tile:foundup:gotjunk_001",
+          "tile:foundup:getk"
+        ]
+      },
+      "metadata": {
+        "foundup_id": "shop",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Planned",
+        "category": "marketplace",
+        "public_summary": "Marketplace for reuse, giveaways, and community commerce.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 30
+      },
+      "search_keywords": [
+        "Shop",
+        "shop",
+        "marketplace",
+        "Planned"
+      ]
+    },
+    "tile:directory:about:shop": {
+      "tile_id": "tile:directory:about:shop",
+      "display_name": "About Shop",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:shop",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "shop",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Planned",
+        "category": "marketplace",
+        "chapter_count": 1,
+        "chapter_excerpt": "Marketplace for reuse, giveaways, and community commerce.\n\nCategory: marketplace · Status: Planned."
+      }
+    },
+    "tile:foundup:social_twin": {
+      "tile_id": "tile:foundup:social_twin",
+      "display_name": "Social Twin",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:social_twin"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "social_twin",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Proof of concept",
+        "category": "infrastructure",
+        "public_summary": "Privacy-preserving Social Twin orchestration module.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 31
+      },
+      "search_keywords": [
+        "Social Twin",
+        "social_twin",
+        "infrastructure",
+        "Proof of concept"
+      ]
+    },
+    "tile:directory:about:social_twin": {
+      "tile_id": "tile:directory:about:social_twin",
+      "display_name": "About Social Twin",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:social_twin",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "social_twin",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Proof of concept",
+        "category": "infrastructure",
+        "chapter_count": 1,
+        "chapter_excerpt": "Privacy-preserving Social Twin orchestration module.\n\nCategory: infrastructure · Status: Proof of concept."
+      }
+    },
+    "tile:foundup:the_affair": {
+      "tile_id": "tile:foundup:the_affair",
+      "display_name": "The Huang Affair",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:the_affair"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "the_affair",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Proof of concept",
+        "category": "media",
+        "public_summary": "The Huang Affair documentary storytelling FoundUp.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 32
+      },
+      "search_keywords": [
+        "The Huang Affair",
+        "the_affair",
+        "media",
+        "Proof of concept"
+      ]
+    },
+    "tile:directory:about:the_affair": {
+      "tile_id": "tile:directory:about:the_affair",
+      "display_name": "About The Huang Affair",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:the_affair",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "the_affair",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Proof of concept",
+        "category": "media",
+        "chapter_count": 1,
+        "chapter_excerpt": "The Huang Affair documentary storytelling FoundUp.\n\nCategory: media · Status: Proof of concept."
+      }
+    },
+    "tile:foundup:trade": {
+      "tile_id": "tile:foundup:trade",
+      "display_name": "Trade",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:trade"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "trade",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Planned",
+        "category": "trading",
+        "public_summary": "Trading research and market intelligence FoundUp.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 33
+      },
+      "search_keywords": [
+        "Trade",
+        "trade",
+        "trading",
+        "Planned"
+      ]
+    },
+    "tile:directory:about:trade": {
+      "tile_id": "tile:directory:about:trade",
+      "display_name": "About Trade",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:trade",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "trade",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Planned",
+        "category": "trading",
+        "chapter_count": 1,
+        "chapter_excerpt": "Trading research and market intelligence FoundUp.\n\nCategory: trading · Status: Planned."
+      }
+    },
+    "tile:foundup:voice": {
+      "tile_id": "tile:foundup:voice",
+      "display_name": "Voice",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:voice"
+      ],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "voice",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Planned",
+        "category": "civic",
+        "public_summary": "Civic-action FoundUp for contacting representatives and managing public endorsements.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 34
+      },
+      "search_keywords": [
+        "Voice",
+        "voice",
+        "civic",
+        "Planned"
+      ]
+    },
+    "tile:directory:about:voice": {
+      "tile_id": "tile:directory:about:voice",
+      "display_name": "About Voice",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:voice",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "voice",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Planned",
+        "category": "civic",
+        "chapter_count": 1,
+        "chapter_excerpt": "Civic-action FoundUp for contacting representatives and managing public endorsements.\n\nCategory: civic · Status: Planned."
+      }
+    },
+    "tile:foundup:voteballots": {
+      "tile_id": "tile:foundup:voteballots",
+      "display_name": "Vote/Ballots",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": [
+        "tile:directory:about:voteballots"
+      ],
+      "dag_edges": {
+        "cross_links": [
+          "tile:foundup:hpc",
+          "tile:foundup:voice",
+          "tile:foundup:polyvoice"
+        ]
+      },
+      "metadata": {
+        "foundup_id": "voteballots",
+        "foundup_kind": "application",
+        "directory_kind": "foundup",
+        "directory_status": "Public research",
+        "category": "civic",
+        "public_summary": "Read The Vote Dispatch, explore congressional research, and find public civic resources.",
+        "media_kind": "doc",
+        "poster_url": null,
+        "channel_avatar_url": null,
+        "video_count": 0,
+        "display_order": 35
+      },
+      "search_keywords": [
+        "Vote/Ballots",
+        "voteballots",
+        "civic",
+        "Public research",
+        "Vote",
+        "Ballots",
+        "The Vote Dispatch"
+      ]
+    },
+    "tile:directory:about:voteballots": {
+      "tile_id": "tile:directory:about:voteballots",
+      "display_name": "About Vote/Ballots",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:voteballots",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": []
+      },
+      "metadata": {
+        "foundup_id": "voteballots",
+        "foundup_kind": "card",
+        "directory_kind": "about",
+        "directory_status": "Public research",
+        "category": "civic",
+        "chapter_count": 1,
+        "chapter_excerpt": "Read The Vote Dispatch, explore congressional research, and find public civic resources.\n\nCategory: civic · Status: Public research."
+      },
+      "action_target": {
+        "primary_url": "https://vote.foundups.com/"
+      }
+    }
+  }
+}

@@ -28,6 +28,27 @@ from modules.foundups.tests.test_foundup_ai_hooks_daemon_contract_compliance imp
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
 
+def test_guest_research_asset_matches_approved_editions_and_case_membership():
+    from modules.foundups.classaction.src.guest_research import build_guest_research
+    from modules.foundups.classaction.src.public_editions import PUBLIC_EDITIONS_BY_ID
+
+    served = json.loads((MODULE_DIR.parents[2] / "public/classaction/open-research.json").read_text(encoding="utf-8"))
+    assert served == build_guest_research()
+    tiles = served["tiles"]
+    assert all(t["visibility_scope"] == "public" for t in tiles.values())
+    for tile in tiles.values():
+        case_id = tile["metadata"].get("classaction_case_id")
+        if case_id:
+            visible = tile["children_tile_ids"] + tile["dag_edges"]["cross_links"]
+            assert {tiles[t]["metadata"]["doc_id"] for t in visible if tiles[t]["metadata"].get("doc_id")} == {
+                k for k, v in PUBLIC_EDITIONS_BY_ID.items() if case_id in v["applicable_case_ids"]
+                and v["visibility_class"] == "PUBLIC_APPROVED" and v["open_access_tier"] == "PUBLIC_OPEN"
+            }
+    assert "reaction_id" not in json.dumps(served)
+    assert "CUBE-CA-003" in {t["metadata"].get("classaction_case_id") for t in tiles.values()}
+    assert "CUBE-CA-004" in {t["metadata"].get("classaction_case_id") for t in tiles.values()}
+    assert "tile:classaction:TILE-PLUS-PROPOSE" in tiles[ROOT_TILE_ID]["children_tile_ids"]
+
 
 class TestClassActionManifestAndDocs:
     def test_readme_passes_surface_contract(self):
@@ -51,8 +72,8 @@ class TestClassActionGraphContract:
         graph = build_classaction_graph()
         assert validate_classaction_graph(graph) == []
         assert graph["namespace"] == "sector.classaction.foundups"
-        assert "tile:case:CUBE-CA-001" in graph["tiles"]
-        assert "tile:case:CUBE-CA-002" in graph["tiles"]
+        for cid in ("CUBE-CA-001", "CUBE-CA-002", "CUBE-CA-003", "CUBE-CA-004"):
+            assert f"tile:case:{cid}" in graph["tiles"]
         for i in range(6):
             assert f"tile:doc:TILE-DOC-0{i}" in graph["tiles"]
 

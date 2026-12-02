@@ -4,8 +4,8 @@ Covers:
   - Open public editions (all 6 TILE-DOC-00..05, no silent CUBE-CA-001 fallback, supersession)
   - Durable SQLite WAL reaction service (intents, 60s unlisted/reshare policy, idempotency,
     moderation, author withdrawal, provider drift delisting, audience-before-pagination)
-  - Durable SQLite WAL workflows + real FAM ComputeAccessService reserve/debit/release
-  - Red Dog analysis + recoverable outage + CA-v1 quarantine + idempotent child FoundUp promotion
+  - Private documented-source intake, case proposals, and checked governance owner receipts
+  - Unavailable external analysis, settlement or protected workspace returns an explicit result
   - Attorney interest vs revocable case-scoped vetting + deduplicated non-binding ballot
   - FastAPI /pfmall/classaction/* fail-closed 503 / RS256 401 / Cache-Control private, no-store
   - Negative discovery assertions: reactions never leak into Mall catalog, fractal graph, or SW caches
@@ -37,12 +37,10 @@ from modules.foundups.classaction.src.reaction_service import (
     ReactionValidationError,
     is_allowed_return_url,
 )
-from modules.foundups.classaction.src.workflows_service import (
-    ClassActionWorkflowsService,
-    RedDogProviderUnavailable,
-    WorkflowStateError,
-)
+from modules.foundups.classaction.src.reaction_provider import VideoObservation
+from modules.foundups.classaction.src.workflows_service import ClassActionWorkflowOwners, ClassActionWorkflowsService
 from modules.foundups.pfmall.http_api import app
+from modules.foundups.pfmall.tile_graph_store import TileGraphAuthPolicy
 
 ISSUER = "https://identity.example.com"
 ORIGIN = "https://foundups.example.com"
@@ -82,13 +80,16 @@ def configured_client(tmp_path, rsa_key, monkeypatch):
     wf_svc = ClassActionWorkflowsService(tmp_path / "workflows.sqlite3")
     member_handle = _clerk_handle("user_member1")
     operator_handle = _clerk_handle("user_operator1")
-    wf_svc.fam_market.purchase_credits(member_handle, 100, "test_rail", "ref_001")
-    wf_svc.fam_market.activate_compute_plan(member_handle, "builder", monthly_credit_allocation=0)
+    # Admission and external service evidence are configured independently.
 
     monkeypatch.setattr(app.state, "clerk_intake_policy", policy, raising=False)
     monkeypatch.setattr(app.state, "classaction_reaction_service", rx_svc, raising=False)
     monkeypatch.setattr(app.state, "classaction_workflows_service", wf_svc, raising=False)
     monkeypatch.setattr(app.state, "classaction_operator_handles", frozenset({operator_handle}), raising=False)
+    monkeypatch.setattr(app.state, "classaction_admission_policy",
+                        TileGraphAuthPolicy((), admitted_member_actors=(member_handle, operator_handle)), raising=False)
+    monkeypatch.setattr(app.state, "classaction_provider_verifier",
+                        lambda video_id: VideoObservation(True, "unlisted", True, True, 59000), raising=False)
     with TestClient(app) as client:
         yield client, rx_svc, wf_svc
     rx_svc.close()
@@ -177,10 +178,12 @@ class TestReactionServiceDurableWAL:
             actor_id="member_1",
             idempotency_key="k-ok",
             intent_token=intent["intent_token"],
-            video_id="vidOK001",
+            video_id="vidOK001abc",
             duration_ms=45000,
             link_reshare_consent=True,
             title="Hencely Reaction",
+            audience="PUBLIC_APPROVED",
+            guest_viewing_consent=True,
         )
         assert created["idempotent_replay"] is False
         assert created["status"] == "pending_review"
@@ -188,19 +191,26 @@ class TestReactionServiceDurableWAL:
             actor_id="member_1",
             idempotency_key="k-ok",
             intent_token=intent["intent_token"],
-            video_id="vidOK001",
+            video_id="vidOK001abc",
             duration_ms=45000,
             link_reshare_consent=True,
+            title="Hencely Reaction",
+            audience="PUBLIC_APPROVED",
+            guest_viewing_consent=True,
         )
         assert replay["idempotent_replay"] is True
         assert replay["reaction_id"] == created["reaction_id"]
 
         # Audience before pagination & guest consent gate
+        with pytest.raises(ReactionConflictError, match="publication_evidence_required"):
+            svc.moderate_reaction(reaction_id=created["reaction_id"], decision="approve")
+        svc.record_provider_observation(created["reaction_id"], VideoObservation(True, "unlisted", True, True, 45000), False)
         svc.moderate_reaction(reaction_id=created["reaction_id"], decision="approve")
         assert svc.query_discoverable_reactions(doc_id="TILE-DOC-01", viewer_role="guest", guest_consent=False)["consent_required"] is True
         res = svc.query_discoverable_reactions(doc_id="TILE-DOC-01", case_id="CUBE-CA-001", viewer_role="guest", guest_consent=True)
         assert res["total_eligible"] == 1
-        assert res["items"][0]["video_id"] == "vidOK001"
+        assert res["items"][0]["video_id"] == "vidOK001abc"
+        assert {"actor_id", "idempotency_key", "intent_token"}.isdisjoint(res["items"][0])
         assert svc.query_discoverable_reactions(doc_id="TILE-DOC-02", case_id="CUBE-CA-002", viewer_role="guest", guest_consent=True)["empty"] is True
         svc.close()
 
@@ -224,20 +234,89 @@ class TestReactionServiceDurableWAL:
                 actor_id="m1",
                 idempotency_key=f"aud-{idx}",
                 intent_token=it["intent_token"],
-                video_id=f"vid_{idx}",
+                video_id=f"vid_000000{idx}",
                 duration_ms=10000,
                 link_reshare_consent=True,
-                audience="COUNSEL_ONLY" if idx < 2 else "PUBLIC_APPROVED",
+                audience="MEMBER_ONLY" if idx < 2 else "PUBLIC_APPROVED",
+                guest_viewing_consent=idx == 2,
                 now=1000.0 + idx,
             )
+            svc.record_provider_observation(rx["reaction_id"], VideoObservation(True, "unlisted", True, True, 10000), False)
             svc.moderate_reaction(reaction_id=rx["reaction_id"], decision="approve")
         guest_page = svc.query_discoverable_reactions(doc_id="TILE-DOC-01", viewer_role="guest", guest_consent=True, limit=1, offset=0)
         assert guest_page["total_eligible"] == 1
-        assert guest_page["items"][0]["video_id"] == "vid_2"
+        assert guest_page["items"][0]["video_id"] == "vid_0000002"
         svc.close()
 
 
 class TestWorkflowsFAMAndHTTP:
+    def test_configured_application_persists_reviewed_publication_across_startup(self, tmp_path, rsa_key, monkeypatch):
+        import httpx
+
+        member = _clerk_handle("user_member1")
+        operator = _clerk_handle("user_operator1")
+        policy_file = tmp_path / "clerk.json"
+        policy_file.write_text(json.dumps({
+            "issuer": ISSUER, "authorized_parties": [ORIGIN],
+            "public_key_pem": rsa_key.public_key().public_bytes(
+                serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode("ascii"),
+        }))
+        provider_file = tmp_path / "provider-setting"
+        provider_file.write_text("fixture")
+        config_file = tmp_path / "classaction.json"
+        config_file.write_text(json.dumps({
+            "data_directory": str(tmp_path / "private"), "admitted_member_actors": [member, operator],
+            "operator_actors": [operator], "youtube_api_key_file": str(provider_file),
+        }))
+        monkeypatch.setenv("PFMALL_CLASSACTION_CONFIG_FILE", str(config_file))
+        monkeypatch.setenv("PFMALL_CLERK_POLICY_FILE", str(policy_file))
+        media = {"id": "abcdefghijk", "status": {"uploadStatus": "processed", "privacyStatus": "unlisted",
+                                                  "embeddable": True}, "contentDetails": {"duration": "PT1M"}}
+        def fetch_provider(url, *, params, headers, timeout, follow_redirects):
+            assert params["id"] == media["id"]
+            return httpx.Response(200, request=httpx.Request("GET", url), json={"items": [media]})
+        monkeypatch.setattr(httpx, "get", fetch_provider)
+        path = "/pfmall/classaction/reactions"
+        hdrs = _auth_headers(rsa_key)
+        editor = _auth_headers(rsa_key, sub="user_operator1")
+        query = {"doc_id": "TILE-DOC-01", "case_id": "CUBE-CA-001", "guest_consent": True}
+        intent = {"doc_id": query["doc_id"], "case_id": query["case_id"], "return_to": "/member/?foundup=classaction"}
+        source = {"case_id": query["case_id"], "doc_id": query["doc_id"], "citation_url": "https://research.example/edition",
+                  "edition_revision": PUBLIC_EDITIONS_BY_ID[query["doc_id"]]["edition_revision"],
+                  "source_revision": "edition-one", "review_consent": True, "idempotency_key": "source-1"}
+        with TestClient(app) as client:
+            added = client.post("/pfmall/classaction/documentation", headers=hdrs, json=source)
+            assert added.status_code == 201
+            contribution = added.json()["contribution_id"]
+            assert client.post(path + "/intent", json=intent, headers=_auth_headers(rsa_key, sub="user_visitor")).status_code == 403
+            created = client.post(path + "/intent", json=intent, headers=hdrs)
+            assert created.status_code == 201
+            upload = dict(idempotency_key="upload-receipt", intent_token=created.json()["intent_token"],
+                          video_id=media["id"], title="Reviewed response", duration_ms=60000, segment_count=1,
+                          privacy_status="unlisted", embeddable=True, public_playlist=False, link_reshare_consent=True,
+                          audience="PUBLIC_APPROVED", guest_viewing_consent=True)
+            result = client.post(path + "/attach", json=upload, headers=hdrs)
+            assert result.status_code == 201
+            assert set(result.json()) == {"reaction_id", "status", "idempotent_replay"}
+            rid = result.json()["reaction_id"]
+            assert client.get(path, params=query).json()["items"] == []
+            approved = client.post(f"{path}/{rid}/moderate", headers=editor,
+                                   json={"decision": "approve", "in_public_playlist": False})
+            assert approved.status_code == 200
+        with TestClient(app) as client:
+            restored = client.post("/pfmall/classaction/documentation", headers=hdrs, json=source)
+            assert restored.status_code == 200 and restored.json()["contribution_id"] == contribution
+            assert restored.json()["idempotent_replay"]
+            listed = client.get(path, params=query)
+            assert listed.json()["items"][0]["video_id"] == media["id"]
+            assert "no-store" in listed.headers["cache-control"]
+            assert client.post(path + "/attach", headers=hdrs, json=upload).json()["idempotent_replay"]
+            assert client.post(path + "/attach", headers=hdrs, json={**upload, "title": "Different"}).status_code == 409
+            media["status"]["privacyStatus"] = "public"
+            synced = client.post(f"{path}/{rid}/provider-sync", headers=editor, json={"in_public_playlist": False})
+            assert synced.json()["status"] == "delisted"
+            assert client.get(path, params=query).json()["items"] == []
+
     def test_fail_closed_503_when_unconfigured(self, monkeypatch):
         monkeypatch.delattr(app.state, "classaction_reaction_service", raising=False)
         monkeypatch.delattr(app.state, "classaction_workflows_service", raising=False)
@@ -283,13 +362,16 @@ class TestWorkflowsFAMAndHTTP:
                 "public_playlist": False,
                 "embeddable": True,
                 "link_reshare_consent": True,
+                "audience": "PUBLIC_APPROVED",
+                "guest_viewing_consent": True,
             },
         )
         assert ar.status_code == 201
         rid = ar.json()["reaction_id"]
         assert client.post(f"/pfmall/classaction/reactions/{rid}/moderate", headers=hdrs, json={"decision": "approve"}).status_code == 403
         assert client.post(f"/pfmall/classaction/reactions/{rid}/provider-sync", headers=hdrs, json={"provider_privacy_status": "unlisted"}).status_code == 403
-        assert client.post(f"/pfmall/classaction/reactions/{rid}/moderate", headers=op_hdrs, json={"decision": "approve"}).status_code == 200
+        assert client.post(f"/pfmall/classaction/reactions/{rid}/moderate", headers=op_hdrs,
+                           json={"decision": "approve", "in_public_playlist": False}).status_code == 200
 
         q_ok = client.get("/pfmall/classaction/reactions?case_id=CUBE-CA-001&doc_id=TILE-DOC-01&guest_consent=true")
         assert q_ok.status_code == 200
@@ -309,65 +391,178 @@ class TestWorkflowsFAMAndHTTP:
         assert client.post(f"/pfmall/classaction/reactions/{rid}/withdraw", headers=hdrs, json={}).status_code == 200
         assert client.get("/pfmall/classaction/reactions?case_id=CUBE-CA-001&doc_id=TILE-DOC-01&guest_consent=true").json()["empty"] is True
 
-        # Add documentation (quarantined)
-        doc_sub = client.post(
-            "/pfmall/classaction/documentation",
-            headers=hdrs,
-            json={"case_id": "CUBE-CA-002", "doc_id": "TILE-DOC-02", "citation_url": "https://www.supremecourt.gov/", "note": "Rule 23 filing link"},
-        )
-        assert doc_sub.status_code == 201
-        assert doc_sub.json()["quarantine_status"] == "QUARANTINED_PENDING_REVIEW"
+        submission = {"case_id": "CUBE-CA-002", "doc_id": "TILE-DOC-02", "citation_url": "https://research.example/brief",
+                      "edition_revision": PUBLIC_EDITIONS_BY_ID["TILE-DOC-02"]["edition_revision"],
+                      "source_revision": "owner-edition-2", "review_consent": True, "idempotency_key": "source-one"}
+        base = "/pfmall/classaction"
+        assert client.post(base + "/documentation", headers=hdrs, json={**submission, "review_consent": False}).status_code == 422
+        receipt = client.post(base + "/documentation", headers=hdrs, json=submission)
+        assert receipt.status_code == 201 and receipt.json()["quarantine_status"] == "QUARANTINED_PENDING_REVIEW"
+        assert client.post(base + "/documentation", headers=hdrs, json=submission).json()["contribution_id"] == receipt.json()["contribution_id"]
+        assert client.post(base + "/documentation", headers=hdrs, json={**submission, "source_revision": "another"}).status_code == 409
+        compute = {"case_id": "CUBE-CA-001", "credits_amount": 30, "idempotency_key": "compute-one"}
+        assert client.post(base + "/compute/assign", headers=hdrs, json=compute).status_code == 503
+        assert client.post(base + "/reddog/analyze", headers=hdrs, json={"case_id": "CUBE-CA-001"}).status_code == 503
 
-        # FAM Compute reserve/debit/release on failure -> clean debit on retry
-        comp_fail = client.post(
-            "/pfmall/classaction/compute/assign",
-            headers=hdrs,
-            json={"case_id": "CUBE-CA-001", "credits_amount": 30, "idempotency_key": "cmp-fail", "simulate_failure": True},
-        )
-        assert comp_fail.status_code == 201
-        assert comp_fail.json()["state"] == "released"
-        assert comp_fail.json()["wallet"]["credit_balance"] == 100
+        proposal = {"title": "Synthetic research request", "case_subject": "Fixture", "summary": "Check the public record."}
+        creation = client.post(base + "/proposals", headers=hdrs, json={**proposal, "idempotency_key": "first"})
+        assert creation.status_code == 201
+        pid, first = creation.json()["proposal_id"], creation.json()["content_sha256"]
+        promote = f"{base}/proposals/{pid}/promote"
+        revision = {**proposal, "summary": "Check two records.", "source_urls": [], "expected_content_sha256": first}
+        assert client.post(f"{base}/proposals/{pid}/revise", headers=op_hdrs, json=revision).status_code == 404
+        updated = client.post(f"{base}/proposals/{pid}/revise", headers=hdrs, json=revision)
+        assert updated.status_code == 200
+        digest = updated.json()["content_sha256"]
+        data = {"child_foundup_id": "classaction_ca_003", "expected_content_sha256": digest}
+        assert client.post(promote, headers=hdrs, json=data).status_code == 403
+        assert client.post(promote, headers=op_hdrs, json={**data, "expected_content_sha256": first}).status_code == 409
+        assert client.post(promote, headers=op_hdrs, json={**data, "approved": True}).status_code == 503
 
-        comp_ok = client.post(
-            "/pfmall/classaction/compute/assign",
-            headers=hdrs,
-            json={"case_id": "CUBE-CA-001", "credits_amount": 25, "idempotency_key": "cmp-ok"},
-        )
-        assert comp_ok.status_code == 201
-        assert comp_ok.json()["state"] == "committed"
-        assert comp_ok.json()["wallet"]["credit_balance"] == 75
+        case = "CUBE-CA-002"
+        interest = {"case_id": case, "bar_state": "CA", "firm_domain": "counsel.example", "endorsement_consent": True}
+        assert client.post(base + "/attorney/interest", headers=hdrs, json=interest).status_code == 200
+        vet = {"case_id": case, "target_actor_id": member_handle, "vetting_status": "vetted"}
+        assert client.post(base + "/attorney/vetting", headers=hdrs, json=vet).status_code == 403
+        reviewed = client.post(base + "/attorney/vetting", headers=op_hdrs, json={**vet, "bar_verified": True})
+        assert reviewed.json()["vetting_status"] == "review_required"
+        assert client.get(base + "/attorney/counsel-workspace", params={"case_id": case}, headers=hdrs).status_code == 403
+        assert client.post(base + "/endorsements", headers=hdrs, json={"case_id": case, "candidate_label": "Firm A"}).status_code == 503
 
-        # Red Dog outage -> retry + durable CA-v1 proposal + idempotent promotion
-        assert client.post("/pfmall/classaction/reddog/analyze", headers=hdrs, json={"case_id": "CUBE-CA-002", "simulate_outage": True}).status_code == 503
-        assert client.post("/pfmall/classaction/reddog/analyze", headers=hdrs, json={"case_id": "CUBE-CA-002"}).status_code == 200
-        prop = client.post(
-            "/pfmall/classaction/proposals",
-            headers=hdrs,
-            json={"idempotency_key": "prop-1", "title": "Consumer Safety Case", "case_subject": "Public Widget Co", "summary": "Public docket citations"},
-        )
-        assert prop.status_code == 201
-        pid = prop.json()["proposal_id"]
-        sha = prop.json()["content_sha256"]
-        assert client.post(f"/pfmall/classaction/proposals/{pid}/promote", headers=hdrs, json={"expected_content_sha256": sha, "child_foundup_id": "classaction_ca_003"}).status_code == 403
-        assert client.post(f"/pfmall/classaction/proposals/{pid}/promote", headers=op_hdrs, json={"expected_content_sha256": "wrong", "child_foundup_id": "classaction_ca_003"}).status_code == 409
-        prom1 = client.post(f"/pfmall/classaction/proposals/{pid}/promote", headers=op_hdrs, json={"expected_content_sha256": sha, "child_foundup_id": "classaction_ca_003"})
-        prom2 = client.post(f"/pfmall/classaction/proposals/{pid}/promote", headers=op_hdrs, json={"expected_content_sha256": sha, "child_foundup_id": "classaction_ca_003"})
-        assert prom1.status_code == 200 and prom1.json()["idempotent_replay"] is False
-        assert prom2.status_code == 200 and prom2.json()["idempotent_replay"] is True
 
-        # Attorney interest vs revocable case-scoped vetting + non-binding endorsement ballot
-        assert client.post("/pfmall/classaction/attorney/interest", headers=hdrs, json={"case_id": "CUBE-CA-002", "bar_state": "CA", "firm_domain": "counsel.example"}).status_code == 200
-        assert client.get("/pfmall/classaction/attorney/counsel-workspace?case_id=CUBE-CA-002", headers=hdrs).status_code == 403
-        assert client.post("/pfmall/classaction/attorney/vetting", headers=hdrs, json={"target_actor_id": member_handle, "case_id": "CUBE-CA-002", "vetting_status": "vetted"}).status_code == 403
-        assert client.post("/pfmall/classaction/attorney/vetting", headers=op_hdrs, json={"target_actor_id": member_handle, "case_id": "CUBE-CA-002", "vetting_status": "vetted"}).status_code == 200
-        assert client.get("/pfmall/classaction/attorney/counsel-workspace?case_id=CUBE-CA-002", headers=hdrs).status_code == 200
-        assert client.get("/pfmall/classaction/attorney/counsel-workspace?case_id=CUBE-CA-001", headers=hdrs).status_code == 403
-        assert client.post("/pfmall/classaction/attorney/vetting", headers=op_hdrs, json={"target_actor_id": member_handle, "case_id": "CUBE-CA-002", "vetting_status": "revoked", "revoked_reason": "conflict"}).status_code == 200
-        assert client.get("/pfmall/classaction/attorney/counsel-workspace?case_id=CUBE-CA-002", headers=hdrs).status_code == 403
+def test_explicit_root_video_scope_across_cases(configured_client):
+    client, service, _ = configured_client
+    for number, (case, audience, approve) in enumerate([
+        ("CUBE-CA-001", "PUBLIC_APPROVED", True), ("CUBE-CA-002", "PUBLIC_APPROVED", True),
+        ("CUBE-CA-002", "MEMBER_ONLY", True), ("CUBE-CA-001", "PUBLIC_APPROVED", False),
+    ]):
+        intent = service.create_capture_intent(actor_id="synthetic", case_id=case, doc_id="TILE-DOC-03", return_to="/member/")
+        record = service.attach_reaction(actor_id="synthetic", idempotency_key=str(number), intent_token=intent["intent_token"],
+                                        video_id=f"root_00000{number}", duration_ms=8000, audience=audience,
+                                        link_reshare_consent=True, guest_viewing_consent=audience == "PUBLIC_APPROVED")
+        if approve:
+            service.record_provider_observation(record["reaction_id"], VideoObservation(True, "unlisted", True, True, 8000), False)
+            service.moderate_reaction(reaction_id=record["reaction_id"], decision="approve")
+    route = "/pfmall/classaction/reactions"
+    assert client.get(route, params={"guest_consent": True}).status_code == 422
+    assert client.get(route, params={"foundup_id": "other", "guest_consent": True}).status_code == 422
+    assert client.get(route, params={"foundup_id": "classaction"}).json()["consent_required"]
+    query = {"foundup_id": "classaction", "guest_consent": True, "limit": 1}
+    first = client.get(route, params=query).json()
+    second = client.get(route, params={**query, "offset": 1}).json()
+    assert first["total_eligible"] == second["total_eligible"] == 2
+    assert {first["items"][0]["case_id"], second["items"][0]["case_id"]} == {"CUBE-CA-001", "CUBE-CA-002"}
 
-        e1 = client.post("/pfmall/classaction/endorsements", headers=hdrs, json={"case_id": "CUBE-CA-002", "candidate_label": "Firm A"})
-        e2 = client.post("/pfmall/classaction/endorsements", headers=hdrs, json={"case_id": "CUBE-CA-002", "candidate_label": "Firm B"})
-        assert e1.json()["tally"]["total_votes"] == 1
-        assert e2.json()["tally"]["counts"] == {"Firm B": 1}
-        e3 = client.post("/pfmall/classaction/endorsements", headers=hdrs, json={"case_id": "CUBE-CA-002", "withdraw": True})
-        assert e3.json()["tally"]["total_votes"] == 0
+
+def test_member_capabilities_require_exact_origin_and_isolated_preview_identity(configured_client, rsa_key, monkeypatch):
+    from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import ClerkIntakePolicy
+    preview = "https://site--classaction-preview.web.app"
+    prod = "https://play.example.org"
+    key = rsa_key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+    path = "/pfmall/classaction/capabilities"
+    client, _, _ = configured_client
+    assert client.get(preview + path).json() == {"member_actions_available": False}
+    policy = ClerkIntakePolicy(ISSUER, (preview, prod), key.decode("ascii"))
+    monkeypatch.setattr(app.state, "classaction_clerk_policy", policy, raising=False)
+    assert client.get(prod + path).json() == {"member_actions_available": True}
+    assert client.get(preview + path).json() == {"member_actions_available": False}
+    now = int(time.time())
+    token = jwt.encode({"iss": ISSUER, "azp": preview, "sub": "user_member1", "sid": "sess_member1", "v": 2,
+                        "iat": now, "nbf": now - 5, "exp": now + 120}, rsa_key, algorithm="RS256")
+    response = client.post(preview + "/pfmall/classaction/proposals",
+                           headers={"Origin": preview, "Authorization": "Bearer " + token},
+                           json={"title": "Fixture", "case_subject": "Scope", "summary": "Private draft", "idempotency_key": "p1"})
+    assert response.status_code == 503 and response.json()["detail"] == "preview_identity_unavailable"
+    isolated = ClerkIntakePolicy("https://isolated-fixture.clerk.accounts.dev", (preview,), key.decode("ascii"))
+    monkeypatch.setattr(app.state, "classaction_clerk_policy", isolated)
+    ready = client.get(preview + path)
+    assert ready.json() == {"member_actions_available": True} and "no-store" in ready.headers["cache-control"]
+    assert client.get(preview + path, headers={"Origin": prod}).json() == {"member_actions_available": False}
+    monkeypatch.delattr(app.state, "classaction_workflows_service")
+    assert client.get(preview + path).json() == {"member_actions_available": False}
+
+
+def test_legacy_governance_records_require_fresh_evidence(tmp_path):
+    import sqlite3
+    path = tmp_path / "workflows.sqlite3"
+    service = ClassActionWorkflowsService(path)
+    original = dict(actor_id="owner", idempotency_key="first", title="Source", case_subject="Fixture", summary="Review")
+    confirmed = service.submit_case_proposal(**original)
+    service.register_attorney_interest(actor_id="owner", case_id="CUBE-CA-001", bar_state="CA", firm_domain="fixture.example")
+    service.close()
+    with sqlite3.connect(path) as old:
+        old.execute("""UPDATE proposal_quarantine SET submission_sha=NULL, content_sha256='legacy_hash',
+                       quarantine_status='PROMOTED', promoted_foundup_id='classaction_legacy'""")
+        old.execute("UPDATE attorney_profiles SET vetting_status='vetted', revalidate_epoch=NULL")
+    reopened = ClassActionWorkflowsService(path)
+    try:
+        receipt = reopened.submit_case_proposal(**original)
+        assert receipt["proposal_id"] == confirmed["proposal_id"] and receipt["idempotent_replay"]
+        assert receipt["quarantine_status"] == "LEGACY_PROMOTION_UNVERIFIED"
+        assert not reopened.check_counsel_workspace_access(actor_id="owner", case_id="CUBE-CA-001")
+    finally:
+        reopened.close()
+
+
+def test_serving_governance_evidence_and_eligible_ballot(configured_client, rsa_key):
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+    from modules.foundups.classaction.src.attorney_vetting import (
+        BarRecord, ConflictScreenRecord, FirmDomainRecord, IdentityRecord, VettingPacket,
+    )
+    from modules.foundups.classaction.src.proposal_quarantine import CounselApproval, ProposalAssessment, QuarantinedProposal
+
+    client, _, service = configured_client
+    member, operator = _clerk_handle("user_member1"), _clerk_handle("user_operator1")
+    mh, oh = _auth_headers(rsa_key), _auth_headers(rsa_key, sub="user_operator1")
+    base, case = "/pfmall/classaction", "CUBE-CA-002"
+    proposal = client.post(base + "/proposals", headers=mh, json={
+        "idempotency_key": "reviewed", "title": "Review fixture", "summary": "Compare public records.", "case_subject": "Research"})
+    pid, digest = proposal.json()["proposal_id"], proposal.json()["content_sha256"]
+    record = QuarantinedProposal(pid, member, "Review fixture", "Compare public records.", [], digest)
+    reviews = lambda proposal_id, sha: record
+    path = f"{base}/proposals/{pid}/promote"
+    child = "classaction_reviewed"
+    data = {"child_foundup_id": child, "expected_content_sha256": digest}
+    service.owners = ClassActionWorkflowOwners(proposal_reviews=reviews)
+    assert client.post(path, headers=oh, json=data).json()["detail"] == "requires_two_independent_evidenced_assessments"
+    record.assessments = [ProposalAssessment(who, digest, ["private-review-ref"], "EVIDENCED_PASS") for who in ("one", "two")]
+    assert client.post(path, headers=oh, json=data).json()["detail"] == "requires_designated_counsel_approval"
+    record.counsel_approval = CounselApproval("designated", digest, True)
+    assert client.post(path, headers=oh, json=data).status_code == 503
+    registration = SimpleNamespace(foundup_id=child, immutable_metadata={})
+    registry = SimpleNamespace(get_foundup=lambda child_id: registration)
+    service.owners = ClassActionWorkflowOwners(proposal_reviews=reviews, child_registry=registry)
+    assert client.post(path, headers=oh, json=data).status_code == 409
+    registration.immutable_metadata.update(parent_foundup_id="classaction", proposal_id=pid, content_sha256=digest)
+    assert client.post(path, headers=oh, json=data).json()["quarantine_status"] == "PROMOTED"
+    assert client.post(path, headers=oh, json=data).json()["idempotent_replay"]
+
+    now = datetime.now(timezone.utc)
+    at = now.isoformat()
+    packet = VettingPacket(member, case, BarRecord("CA", "synthetic", "ACTIVE", "fixture", at, "one state"),
+        FirmDomainRecord("Synthetic firm", "counsel.example", False, "fixture", at),
+        IdentityRecord(member, "idp_plus_bar_attestation", at),
+        ConflictScreenRecord("NO_MATCH_FOUND", "synthetic case only", at, "one case"),
+        "ADMIT", (now + timedelta(days=1)).isoformat())
+    service.owners = ClassActionWorkflowOwners(vetting_packet=lambda actor, scope: packet)
+    service.electorates = {case: frozenset({operator})}
+    interest = {"bar_state": "CA", "firm_domain": "counsel.example", "case_id": case}
+    vet = {"target_actor_id": member, "case_id": case, "vetting_status": "vetted"}
+    client.post(base + "/attorney/interest", headers=mh, json=interest).raise_for_status()
+    hidden = client.post(base + "/attorney/vetting", headers=oh, json=vet).json()
+    assert hidden["vetting_status"] == "vetted" and hidden["candidate_id"] is None
+    assert client.get(base + "/endorsements", headers=oh, params={"case_id": case}).json()["candidates"] == {}
+    shown = client.post(base + "/attorney/interest", headers=mh, json={**interest, "endorsement_consent": True})
+    candidate = shown.json()["candidate_id"]
+    assert candidate and client.get(base + "/endorsements", headers=oh, params={"case_id": case}).json()["candidates"] == {candidate: "counsel.example"}
+    vote = {"case_id": case, "candidate_id": candidate}
+    assert client.post(base + "/endorsements", headers=mh, json=vote).status_code == 403
+    assert client.post(base + "/endorsements", headers=oh, json={**vote, "candidate_id": "free text"}).status_code == 422
+    for _ in range(2):
+        assert client.post(base + "/endorsements", headers=oh, json=vote).json()["tally"]["counts"] == {candidate: 1}
+    assert client.get(base + "/attorney/counsel-workspace", headers=mh, params={"case_id": case}).status_code == 503
+    assert client.get(base + "/attorney/counsel-workspace", headers=mh, params={"case_id": "CUBE-CA-001"}).status_code == 403
+    assert client.post(base + "/attorney/vetting", headers=oh, json={**vet, "vetting_status": "revoked"}).status_code == 200
+    assert client.get(base + "/endorsements", headers=oh, params={"case_id": case}).json()["tally"]["total_votes"] == 0
+    assert client.post(base + "/endorsements", headers=oh, json={"case_id": case, "withdraw": True}).json()["status"] == "withdrawn"

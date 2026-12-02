@@ -1,3 +1,7 @@
+## ClassAction preview review, 2026-12-03
+
+An independent WSP 71 review reproduced five generated benchmark references in the public tile graph at Git blob `b32e9b806abc45fe89a3780b5287466cce91d1a6`. Four are SHA-256 hashes of sorted reference arrays from `sprint1-census-benchmark-20261119/packets/CARBON_INITIAL_REFERENCE_20261119.json`. The fifth hashes the bytes of `semantic_rubric.v2_3.json`. The same graph bytes occurred in the introduced history. The publishable Clerk browser identifier in `public/member/index.html` at blob `5e61ad8b79c8702608ef5ffa75f5418e6ebaed60` matches the previously reviewed browser template at `d7ce4e974`. The two bindings identify the exact files and scanner locations reported by Gitleaks 8.30.1.
+
 ## Historical audit-artifact checksum bindings - 2026-12-01
 
 Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084) (41 unreviewed retained-history findings) and run [46556961137](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46556961137) (38 unreviewed after `#2498`, before `#2504`'s 5 wheel bindings) left ten `generic-api-key` findings from historical observations awaiting original audit artifacts. All three referenced audit files were located in their recorded local audit directories under `O:/Foundups-Agent-audits/` and raw-byte hashed without retaining payloads or matched digest values ([reviewed-audit-artifact-evidence.json](reviewed-audit-artifact-evidence.json)):

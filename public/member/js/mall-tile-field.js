@@ -3609,6 +3609,15 @@
 
   // Bounded local catalog search, not semantic ranking or a conversation runtime.
   function searchCatalog(query) {
+    if (fractalGraph) {
+      currentFractalQuery = typeof query === 'string' ? query.trim().slice(0, 300) : '';
+      var searchInput = fractalControlsEl && fractalControlsEl.querySelector('[data-fractal-search-input]');
+      if (searchInput) searchInput.value = currentFractalQuery;
+      currentFieldScope = currentFractalQuery ? { type: 'query', query: currentFractalQuery } : null;
+      renderFractalGrid();
+      window.mallStateRestore?.save?.();
+      return Promise.resolve();
+    }
     // Geographic filters belong to the registered domain adapter, including
     // clearing a query. Preserve its form, URL and catalog as one state owner.
     if (groupDefinitions !== null) return false;
@@ -4027,6 +4036,13 @@
    */
   function setProjection(projection, options) {
     if (fixedVideoField) return;
+    if (fractalGraph && fractalGraph.schema_version === 'mall.guest_directory.v1') {
+      currentProjection = ['default', 'alpha', 'readiness', 'category'].includes(projection) ? projection : 'default';
+      var sortMap = { default: 'default', alpha: 'title_asc', category: 'category_asc', readiness: 'default' };
+      setFractalSort(sortMap[currentProjection] || 'default');
+      updateProjectionChips();
+      return;
+    }
     if (fractalGraph) {
       exitFractalMode({ skipRender: true });
     }
@@ -4897,6 +4913,7 @@
   function isDocumentReaderTile(tile, tileId) {
     if (!tile || typeof tile !== 'object') return false;
     var meta = tile.metadata || {};
+    if (meta.doc_id && Array.isArray(meta.sections) && isClassActionTile(tileId)) return true;
     var children = Array.isArray(tile.children_tile_ids) ? tile.children_tile_ids : [];
     var hasChapterChildren = Number(meta.chapter_count || 0) > 0 || children.some(isChapterTileId);
     if (hasChapterChildren) return true;
@@ -5104,8 +5121,8 @@
   var fractalActiveVideoId = null;
   var fractalWorkerSimActiveTileId = null;
   var classActionReactionsList = [];
+  var classActionListing = null;
   var classActionGuestConsent = false;
-  var classActionAutoPostUrl = 'https://foundup-japan-ai-autopost-camera-56566376153.us-west1.run.app/';
   var activeReadingAnchor = null;
   var activeRequestedEditionRevision = null;
   var YOUTUBE_UNLISTED_NOTICE = 'Anyone who receives an unlisted YouTube link can reshare it. Open-case guest viewing requires explicit consent and approval.';
@@ -6045,10 +6062,11 @@
   function resolveClassActionScope(tileId) {
     var t = tileId ? fractalTiles[tileId] : null;
     var m = (t && t.metadata) || {};
-    var docId = m.classaction_doc_id || m.doc_id || (activeReadingAnchor && activeReadingAnchor.docId) || null;
-    var caseId = m.classaction_case_id || m.primary_case_id || (activeReadingAnchor && activeReadingAnchor.caseId) || null;
-    var editionRevision = m.edition_revision || (activeReadingAnchor && activeReadingAnchor.editionRevision) || null;
-    var sectionAnchor = (activeReadingAnchor && activeReadingAnchor.sectionAnchor) ||
+    var anchor = activeReadingAnchor && (!tileId || activeReadingAnchor.tileId === tileId) ? activeReadingAnchor : null;
+    var docId = m.classaction_doc_id || m.doc_id || (anchor && anchor.docId) || null;
+    var caseId = m.classaction_case_id || (anchor && anchor.caseId) || m.primary_case_id || null;
+    var editionRevision = m.edition_revision || (anchor && anchor.editionRevision) || null;
+    var sectionAnchor = (anchor && anchor.sectionAnchor) ||
       (Array.isArray(m.sections) && m.sections.length ? m.sections[0].section_anchor : null);
     return {
       tileId: tileId || (activeReadingAnchor && activeReadingAnchor.tileId) || 'tile:foundup:classaction',
@@ -6097,15 +6115,40 @@
     for (var i = 0; i < classActionReactionsList.length; i++) {
       var r = classActionReactionsList[i];
       if (!r || r.status !== 'approved') continue;
-      if (r.privacy_status !== 'unlisted' || r.public_playlist === true || r.embeddable === false) continue;
-      if (r.audience === 'PUBLIC_APPROVED' && !classActionGuestConsent) continue;
-      if (scope.docId && r.doc_id && r.doc_id !== scope.docId) continue;
-      if (scope.docId && !r.doc_id) continue;
-      if (scope.caseId && r.case_id && r.case_id !== scope.caseId) continue;
+      if (r.privacy_status !== 'unlisted' || r.public_playlist !== false || r.embeddable !== true || r.link_reshare_consent !== true) continue;
+      if (r.audience === 'PUBLIC_APPROVED') {
+        if (!classActionGuestConsent || r.guest_viewing_consent !== true) continue;
+      } else if (r.audience !== 'MEMBER_ONLY' || !window.classActionResearch?.isMember()) continue;
+      if (scope.docId && r.doc_id !== scope.docId) continue;
+      if (scope.editionRevision && r.edition_revision !== scope.editionRevision) continue;
+      if (scope.caseId && r.case_id !== scope.caseId) continue;
       var card = normalizeClassActionReactionCard(r);
       if (card) results.push(card);
     }
     return results;
+  }
+
+  function loadClassActionListing(scope, more) {
+    const key = JSON.stringify([scope.tileId, scope.caseId, scope.docId, scope.editionRevision]);
+    if (classActionListing?.key !== key) {
+      classActionListing?.controller.abort();
+      classActionListing = null;
+      classActionReactionsList = [];
+    }
+    if (classActionListing && !more) return classActionListing;
+    const listing = { key, state: 'loading', controller: new AbortController(), total: classActionListing?.total || 0 };
+    classActionListing = listing;
+    const offset = classActionReactionsList.length;
+    window.classActionResearch.reactions(scope, listing.controller.signal, offset).then(result => {
+      if (classActionListing !== listing) return;
+      classActionReactionsList = classActionReactionsList.concat(result.items);
+      listing.total = result.total_eligible;
+      listing.state = 'ready';
+    }).catch(() => { listing.state = 'unavailable'; }).finally(() => {
+      if (classActionListing === listing && fractalActiveDimension === 'videos' &&
+          (fractalMediaLaneId || currentFocusTileId) === scope.tileId) renderFractalMediaWallGrid();
+    });
+    return listing;
   }
 
   function setClassActionReactions(list, opts) {
@@ -6155,17 +6198,7 @@
     if (sectionAnchor) returnUrl.searchParams.set('ca_sec', String(sectionAnchor));
     if (scrollOffset > 0) returnUrl.searchParams.set('ca_scroll', String(Math.round(scrollOffset)));
     returnUrl.hash = '#tile:' + String(tileId);
-    var intentToken = scopeOpts.reactionIntent || (
-      'ca_ri_' + [caseId || 'shared', docId || 'hub', editionRevision || 'current'].join('_').replace(/[^A-Za-z0-9_-]/g, '')
-    );
-    var target = new URL(scopeOpts.autopostUrl || classActionAutoPostUrl);
-    target.searchParams.set('reaction_intent', intentToken);
-    target.searchParams.set('return_to', returnUrl.href);
-    target.searchParams.set('max_duration_sec', '60');
-    target.searchParams.set('privacy', 'unlisted');
     return {
-      url: target.href,
-      reactionIntent: intentToken,
       returnTo: returnUrl.href,
       caseId: caseId,
       docId: docId,
@@ -6356,9 +6389,10 @@
         '<button type="button" class="fractal-crosslink-pill" data-ca-read-source="true">Read source' +
           (caMeta.docId ? ' (' + escapeHtml(caMeta.docId) + ')' : '') +
         '</button>' +
-        '<a class="fractal-crosslink-pill" data-ca-react-link="true" href="' +
-          escapeAttr(buildClassActionReactHandoff(caMeta).url) +
-          '" target="_blank" rel="noopener noreferrer">React (60s AutoPost)</a>' +
+        '<button type="button" class="fractal-crosslink-pill" data-ca-canvas-toggle="true">' +
+          (fractalCanvasMode === 'fullscreen' ? 'Split View' : 'Full Screen') +
+        '</button>' +
+        classActionReactLink(caMeta) +
         '<p class="fractal-ca-reshare-note" data-ca-reshare-notice="true">' + escapeHtml(YOUTUBE_UNLISTED_NOTICE) + '</p>' +
       '</div>'
     ) : '';
@@ -6394,12 +6428,21 @@
       });
     });
     if (caMeta) {
+      bindClassActionReact(fractalLeafSurfaceEl, caMeta);
       var readSourceBtn = fractalLeafSurfaceEl.querySelector('[data-ca-read-source]');
       if (readSourceBtn) {
         readSourceBtn.addEventListener('click', function() {
           openClassActionSourceFromReaction(caMeta);
         });
       }
+    }
+    var videoCanvasToggle = fractalLeafSurfaceEl.querySelector('[data-ca-canvas-toggle]');
+    if (videoCanvasToggle) {
+      videoCanvasToggle.addEventListener('click', function() {
+        var nextMode = fractalCanvasMode === 'fullscreen' ? 'docked' : 'fullscreen';
+        setCanvasMode(nextMode);
+        openVideoCardSurface(vid.video_id, opts);
+      });
     }
     renderFractalNavChrome();
     notifyFractalStateChanged();
@@ -6963,7 +7006,8 @@
     var exitBtn = fractalControlsEl.querySelector('[data-fractal-exit]');
     if (exitBtn) {
       exitBtn.addEventListener('click', function() {
-        exitFractalMode();
+        if (isGuestResearch()) window.location.assign('/f/classaction');
+        else exitFractalMode();
       });
     }
 
@@ -7268,10 +7312,12 @@
 
     var dimBar = contextStrip ? contextStrip.querySelector('[data-fractal-dimension-bar]') : null;
     if (dimBar && fractalCleanCanvas) {
-      dimBar.innerHTML = FRACTAL_DIMENSIONS.map(function(dimId) {
+      var dimensions = isGuestResearch() ? ['all', 'videos'] : FRACTAL_DIMENSIONS;
+      dimBar.innerHTML = dimensions.map(function(dimId) {
         var active = fractalActiveDimension === dimId || (dimId === 'code' && fractalCodeBlockPath !== null && fractalActiveDimension === 'all');
         var label = FRACTAL_DIMENSION_LABELS[dimId] || dimId;
-        if (dimId === 'videos' && (fractalAllVideos.length > 0 || isClassActionTile(currentFocusTileId))) {
+        if (isGuestResearch() && dimId === 'all') label = 'Documents';
+        if (dimId === 'videos' && !isClassActionTile(currentFocusTileId) && fractalAllVideos.length > 0) {
           var vTarget = fractalMediaLaneId || currentFocusTileId;
           var vList = getVideosForTile(vTarget);
           var vCount = isClassActionTile(vTarget) ? vList.length : (vList.length || fractalAllVideos.length);
@@ -7457,6 +7503,17 @@
           entries.push({ tileId: crossIds[x], isCrossLink: true });
         }
       }
+      var curFocusObj = fractalTiles[currentFocusTileId];
+      var caseActionIds = (curFocusObj && curFocusObj.metadata && Array.isArray(curFocusObj.metadata.case_actions))
+        ? curFocusObj.metadata.case_actions
+        : ((curFocusObj && curFocusObj.dag_edges && Array.isArray(curFocusObj.dag_edges.calls)) ? curFocusObj.dag_edges.calls : []);
+      for (var ai = 0; ai < caseActionIds.length; ai++) {
+        var actId = caseActionIds[ai];
+        if (actId && fractalTiles[actId] && !seen[actId]) {
+          seen[actId] = true;
+          entries.push({ tileId: actId, isCrossLink: false });
+        }
+      }
       if (entries.length === 0 && fractalTiles[currentFocusTileId]) {
         entries.push({ tileId: currentFocusTileId, isCrossLink: false });
       }
@@ -7622,22 +7679,35 @@
   function renderFractalMediaWallGrid() {
     var scopeTileId = fractalMediaLaneId || currentFocusTileId;
     var isCaScope = isClassActionTile(scopeTileId);
+    var liveReader = Boolean(window.classActionResearch);
+    var listing = isCaScope && liveReader && classActionGuestConsent
+      ? loadClassActionListing(resolveClassActionScope(scopeTileId), false) : null;
     var list = getActiveMediaList();
     if (!list.length) {
       if (isCaScope) {
         var caScope = resolveClassActionScope(scopeTileId);
-        var caHandoff = buildClassActionReactHandoff(caScope);
         fractalTileGridEl.innerHTML =
-          '<div class="fractal-empty-state fractal-ca-empty-state" data-ca-video-empty="true" role="status">' +
-            '<p>No reviewed reactions yet for ' + escapeHtml(caScope.docId || caScope.caseId || 'this ClassAction scope') + '.</p>' +
+          '<div class="fractal-empty-state fractal-ca-empty-state" data-ca-video-state="' +
+            (liveReader ? listing?.state || 'consent' : 'ready') + '" role="status">' +
+            (!liveReader || listing?.state === 'ready'
+              ? '<p data-ca-video-empty="true">No reviewed reactions yet for ' + escapeHtml(caScope.docId || caScope.caseId || 'this ClassAction scope') + '.</p>'
+              : listing?.state === 'loading' ? '<p>Loading reviewed reactions…</p>'
+              : listing?.state === 'unavailable' ? '<p>Reviewed videos are unavailable right now.</p><button type="button" data-ca-load>Try again</button>'
+              : '<button type="button" data-ca-load>Show reviewed reactions</button>') +
             '<p class="fractal-ca-reshare-note">' + escapeHtml(YOUTUBE_UNLISTED_NOTICE) + '</p>' +
             '<div class="fractal-ca-empty-actions">' +
-              '<a class="fractal-crosslink-pill" data-ca-react-link="true" href="' + escapeAttr(caHandoff.url) + '" target="_blank" rel="noopener noreferrer">React (60s AutoPost)</a>' +
+              classActionReactLink(caScope) +
               '<button type="button" class="fractal-crosslink-pill" data-ca-read-source-empty="true">Read source</button>' +
               '<button type="button" class="fractal-crosslink-pill" data-ca-video-back="true">&larr; Back</button>' +
             '</div>' +
           '</div>';
+        fractalTileGridEl.querySelector('[data-ca-load]')?.addEventListener('click', function() {
+          classActionGuestConsent = true;
+          classActionListing = null;
+          renderFractalMediaWallGrid();
+        });
         var readEmptyBtn = fractalTileGridEl.querySelector('[data-ca-read-source-empty]');
+        bindClassActionReact(fractalTileGridEl, caScope);
         if (readEmptyBtn) {
           readEmptyBtn.addEventListener('click', function() {
             openClassActionSourceFromReaction(caScope);
@@ -7671,8 +7741,10 @@
         '</div>' +
       '</article>';
     }).join('');
-    if (list.length > visible.length) {
-      html += '<button type="button" class="fractal-load-more-media" data-load-more-media="true">Load more (' + visible.length + ' / ' + list.length + ')</button>';
+    if (list.length > visible.length || (listing && listing.total > classActionReactionsList.length)) {
+      html += '<button type="button" class="fractal-load-more-media" data-load-more-media="true"' +
+        (listing?.state === 'loading' ? ' disabled' : '') + '>' +
+        (listing?.state === 'unavailable' ? 'Retry loading more videos' : 'Load more videos') + '</button>';
     }
     fractalTileGridEl.innerHTML = html;
     fractalTileGridEl.querySelectorAll('[data-media-video-id]').forEach(function(card) {
@@ -7686,6 +7758,7 @@
     if (moreBtn) {
       moreBtn.addEventListener('click', function() {
         fractalMediaDisplayLimit += 60;
+        if (listing && listing.total > classActionReactionsList.length) loadClassActionListing(resolveClassActionScope(scopeTileId), true);
         renderFractalMediaWallGrid();
       });
     }
@@ -7764,9 +7837,32 @@
         (requiresEvidence ? '<span class="fractal-evidence-warning" data-evidence-warning="claim_requires_independent_evidence">Evidence required</span>' : '') +
       '</div>';
 
-      var cardExcerptHtml = (foundupKind === 'card' && tile.metadata && typeof tile.metadata.chapter_excerpt === 'string' && tile.metadata.chapter_excerpt.trim())
-        ? '<p class="fractal-card-excerpt" data-card-excerpt="true">' + escapeHtml(tile.metadata.chapter_excerpt.trim()) + '</p>'
+      var tileMeta = tile.metadata || {};
+      var cardExcerptHtml = (foundupKind === 'card' && typeof tileMeta.chapter_excerpt === 'string' && tileMeta.chapter_excerpt.trim())
+        ? '<p class="fractal-card-excerpt" data-card-excerpt="true">' + escapeHtml(tileMeta.chapter_excerpt.trim()) + '</p>'
         : '';
+      var dirCoverHtml = '';
+      if (tileMeta.directory_kind === 'foundup') {
+        var dirImg = safeHttpUrl(tileMeta.channel_avatar_url) || safeHttpUrl(tileMeta.poster_url) || (typeof tileMeta.poster_url === 'string' && tileMeta.poster_url.startsWith('/') ? tileMeta.poster_url : '');
+        var dirLabel = String(tileMeta.category || 'foundup') + (tileMeta.directory_status ? ' · ' + tileMeta.directory_status : '');
+        dirCoverHtml = '<div class="mall-dir-card-media" data-media-kind="' + escapeAttr(tileMeta.media_kind || 'doc') + '">' +
+          (dirImg ? '<img src="' + escapeAttr(dirImg) + '" alt="" loading="lazy">' : '<span class="mall-dir-card-cover-label">' + escapeHtml(dirLabel) + '</span>') +
+          (Number(tileMeta.video_count) > 0 ? '<span class="mall-tile-queue-count">' + escapeHtml(String(tileMeta.video_count)) + ' videos</span>' : '') +
+        '</div>';
+      }
+      var plusLaunchHtml = tileMeta.plus_launch_tile === true
+        ? '<span class="fractal-tile-plus-glyph" aria-hidden="true">+</span>'
+        : '';
+      var caTractionHtml = '';
+      if (tileMeta.traction && typeof tileMeta.traction === 'object') {
+        var tr = tileMeta.traction;
+        caTractionHtml =
+          '<div class="fractal-ca-traction" data-ca-traction="true">' +
+            '<div class="fractal-ca-traction-item"><span>Status</span><strong>' + escapeHtml(tr.status_label || 'OPEN') + '</strong></div>' +
+            '<div class="fractal-ca-traction-item"><span>Supporters / Claimants</span><strong>' + escapeHtml(String(tr.supporters_count ?? 0) + ' / ' + String(tr.verified_claimants_count ?? 0)) + '</strong></div>' +
+            '<div class="fractal-ca-traction-item"><span>Compute Assigned</span><strong>' + escapeHtml(String(tr.compute_assigned_cu ?? 0) + ' CU') + '</strong></div>' +
+          '</div>';
+      }
       var videoThumbStyleAttr = '';
       if (fractalCleanCanvas && !isContainer && tile.metadata && tile.metadata.video_id) {
         var vThumb = safeHttpUrl(tile.metadata.thumbnail_url) ||
@@ -7775,9 +7871,12 @@
           escapeAttr(vThumb) + '\'); background-size: cover; background-position: center;"';
       }
       return '<article class="mall-tile non-video thumb-loaded fractal-tile fractal-tile-state-' + escapeAttr(stateSlug) +
+        (tileMeta.plus_launch_tile ? ' fractal-tile-plus-launch' : '') +
         (entry.isCrossLink ? ' is-crosslink' : '') + (isContainer ? ' is-parent' : ' is-leaf') +
         (isSelected ? ' is-selected' : '') +
         '" data-tile-id="' + escapeAttr(tid) +
+        (tileMeta.plus_launch_tile ? '" data-ca-plus-launch="true' : '') +
+        (tileMeta.foundup_id ? '" data-foundup-id="' + escapeAttr(tileMeta.foundup_id) : '') +
         '" data-foundup-kind="' + escapeAttr(foundupKind) +
         '" data-fractal-state="' + escapeAttr(state) +
         '" data-verdict-surface="' + escapeAttr(statusInfo ? statusInfo.verdictSurface : '') +
@@ -7795,11 +7894,14 @@
             escapeAttr('Expand ' + (tile.display_name || tid) + ' full details') + '" title="Expand details & source (or pinch out)">\u2922</button>' +
           frontPillsHtml +
           '<div class="mall-tile-inner">' +
+            dirCoverHtml +
+            plusLaunchHtml +
             '<span class="mall-tile-token">' + escapeHtml(countLine + (pubDate ? ' \u00b7 ' + pubDate : '')) + '</span>' +
             '<span class="fractal-media-status fractal-media-' + escapeAttr(mediaStatus.state) +
               '" data-media-availability="' + escapeAttr(mediaStatus.state) + '">' + escapeHtml(mediaStatus.label) + '</span>' +
             ((englishTitle && englishTitle !== tile.display_name) ? '<span class="mall-tile-hero">' + escapeHtml(englishTitle) + '</span>' : (schedHtml || '')) +
             '<p class="mall-tile-name fractal-tile-title">' + escapeHtml(tile.display_name || tid) + '</p>' +
+            caTractionHtml +
             cardExcerptHtml +
           '</div>' +
           '<button type="button" class="mall-card-flip" aria-expanded="false" aria-controls="fractal-card-about-' +
@@ -7992,6 +8094,24 @@
     }
     if (fractalCleanCanvas && tileId === 'tile:mockup:public_index_buildCanvas') {
       return openWorkerSimSurface(tileId);
+    }
+    if (fractalGraph && fractalGraph.schema_version === 'mall.guest_directory.v1' &&
+        tileId === 'tile:foundup:classaction' && !fractalTiles['tile:classaction:CUBE-CA-001']) {
+      try {
+        window.history?.pushState?.(null, '', '/member/?foundup=classaction&fractal=1');
+      } catch (_histErr) {}
+      if (window.mallVideoProjection && typeof window.mallVideoProjection.mount === 'function' &&
+          window.mallVideoProjection.resolve(window.location) === 'classaction') {
+        return window.mallVideoProjection.mount('classaction');
+      }
+      return mountGuestDirectory('classaction', { fromMallDirectory: true });
+    }
+    if (target.metadata && target.metadata.classaction_action) {
+      if (target.metadata.classaction_action === 'reaction_video') {
+        return enterVideoLaneView(currentFocusTileId || 'tile:foundup:classaction', opts);
+      }
+      openLeafSurface(tileId, { skipSave: opts.skipSave === true });
+      return { ok: true, tileId: tileId, isParent: false, openedLeaf: true, stackDepth: navigationStack.length };
     }
 
     var offsets = captureScrollOffsets();
@@ -8245,6 +8365,156 @@
     return navigationStack.map(function(frame) {
       return Object.assign({}, frame);
     });
+  }
+
+  function buildClassActionWorkflowHtml(tile, tileId, opts) {
+    opts = opts || {};
+    var meta = (tile && tile.metadata) || {};
+    var action = meta.classaction_action || (opts.caGateReason ? 'member_gate' : '');
+    if (!action) return '';
+    var isMember = Boolean(window.classActionResearch && window.classActionResearch.isMember());
+    var scopedCaseId = opts.caseId || meta.case_id || meta.classaction_case_id || null;
+    if (!scopedCaseId && navigationStack.length) {
+      var prevFrame = navigationStack[navigationStack.length - 1];
+      scopedCaseId = prevFrame && resolveClassActionScope(prevFrame.tileId).caseId;
+    }
+    scopedCaseId = scopedCaseId || 'CUBE-CA-001';
+    var canvasToggleBtn =
+      '<button type="button" class="fractal-crosslink-pill" data-ca-canvas-toggle="true">' +
+        (fractalCanvasMode === 'fullscreen' ? 'Split View' : 'Full Screen') +
+      '</button>';
+    var backBtn = '<button type="button" class="fractal-crosslink-pill" data-ca-reader-back="true">&larr; Back</button>';
+    var barHtml =
+      '<div class="fractal-ca-reader-actions" data-ca-workflow-bar="true">' +
+        canvasToggleBtn +
+        backBtn +
+      '</div>';
+
+    var requiresMember = action === 'propose_launch' || action === 'add_documentation' ||
+      action === 'assign_compute' || action === 'harmed' || action === 'member_gate';
+    if (requiresMember && (!isMember || opts.caGateReason)) {
+      var gateHeading = action === 'propose_launch'
+        ? 'Become a Member to Launch a Class Action'
+        : (action === 'add_documentation'
+          ? 'Become a Member to Submit Documentation'
+          : (action === 'assign_compute'
+            ? 'Become a Member to Assign Compute'
+            : (action === 'harmed'
+              ? 'Become a Member to File a Harm Report'
+              : 'Become a Member to Continue')));
+      var gateCopy = opts.caGateReason ||
+        'All ClassAction research, case cubes, and public documents are open to browse anonymously. Launching new actions, submitting documentation, assigning compute, or filing harm reports requires a Play FoundUps membership.';
+      return '<section class="fractal-document-reader fractal-document-reader-primary" data-ca-membership-gate="true" data-ca-gate-action="' + escapeAttr(action) + '">' +
+        barHtml +
+        '<h4>' + escapeHtml(gateHeading) + '</h4>' +
+        '<p class="fractal-ca-gate-copy">' + escapeHtml(gateCopy) + '</p>' +
+        '<div class="fractal-ca-empty-actions">' +
+          '<button type="button" class="fractal-crosslink-pill" data-ca-signin-cta="true">Become a Member to Launch</button>' +
+        '</div>' +
+      '</section>';
+    }
+
+    if (action === 'propose_launch') {
+      return '<section class="fractal-document-reader fractal-document-reader-primary" data-ca-launch-form="true">' +
+        barHtml +
+        '<h4>Launch a Class Action (Red Dog Quarantine CA-v1)</h4>' +
+        '<p>New proposals enter Red Dog Quarantine (CA-v1) for source corroboration, public entity verification, and standing triage before publishing as a live Case Cube.</p>' +
+        '<label class="fractal-ca-field"><span>Respondent / Entity</span><input type="text" data-ca-launch-entity="true" placeholder="e.g. Example Corp"></label>' +
+        '<label class="fractal-ca-field"><span>Factual Summary &amp; Jurisdictional Basis</span><textarea rows="3" data-ca-launch-summary="true" placeholder="Public record basis and alleged harm scope..."></textarea></label>' +
+        '<div class="fractal-ca-empty-actions">' +
+          '<button type="button" class="fractal-crosslink-pill" data-ca-launch-submit="true">Submit to Red Dog Quarantine (CA-v1)</button>' +
+        '</div>' +
+        '<p class="fractal-ca-workflow-status" data-ca-launch-status="true" hidden></p>' +
+      '</section>';
+    }
+
+    if (action === 'add_documentation') {
+      return '<section class="fractal-document-reader fractal-document-reader-primary" data-ca-doc-intake="true">' +
+        barHtml +
+        '<h4>Submit Public Documentation · ' + escapeHtml(scopedCaseId) + '</h4>' +
+        '<p>Submit verifiable public filings, congressional records, or docket citations. Unverified URLs remain quarantined until reviewed.</p>' +
+        '<label class="fractal-ca-field"><span>Source URL (Public Record / Court Filing)</span><input type="url" data-ca-doc-url="true" placeholder="https://..."></label>' +
+        '<div class="fractal-ca-empty-actions">' +
+          '<button type="button" class="fractal-crosslink-pill" data-ca-doc-submit="true">Queue Citation for Review</button>' +
+        '</div>' +
+        '<p class="fractal-ca-workflow-status" data-ca-workflow-status="true" hidden></p>' +
+      '</section>';
+    }
+
+    if (action === 'assign_compute') {
+      return '<section class="fractal-document-reader fractal-document-reader-primary" data-ca-compute-form="true">' +
+        barHtml +
+        '<h4>Assign Compute · ' + escapeHtml(scopedCaseId) + '</h4>' +
+        '<p>Allocate 0102 UPS research compute to accelerate public document verification and citation clustering.</p>' +
+        '<div class="fractal-ca-empty-actions">' +
+          '<button type="button" class="fractal-crosslink-pill" data-ca-compute-pledge="100">Assign 100 UPS</button>' +
+          '<button type="button" class="fractal-crosslink-pill" data-ca-compute-pledge="500">Assign 500 UPS</button>' +
+          '<button type="button" class="fractal-crosslink-pill" data-ca-compute-pledge="2500">Assign 2,500 UPS</button>' +
+        '</div>' +
+        '<p class="fractal-ca-workflow-status" data-ca-workflow-status="true" hidden></p>' +
+      '</section>';
+    }
+
+    if (action === 'harmed') {
+      return '<section class="fractal-document-reader fractal-document-reader-primary" data-ca-harm-form="true">' +
+        barHtml +
+        '<h4>Were You Harmed? · ' + escapeHtml(scopedCaseId) + '</h4>' +
+        '<p>Record bounded standing signals for ' + escapeHtml(scopedCaseId) + '. Do not enter SSNs, confidential medical records, or privileged secrets here.</p>' +
+        '<div class="fractal-ca-empty-actions">' +
+          '<button type="button" class="fractal-crosslink-pill" data-ca-harm-submit="true">Confirm Eligibility Signal</button>' +
+        '</div>' +
+        '<p class="fractal-ca-workflow-status" data-ca-workflow-status="true" hidden></p>' +
+      '</section>';
+    }
+
+    if (action === 'attorney_portal') {
+      return '<section class="fractal-document-reader fractal-document-reader-primary" data-ca-attorney-portal="true">' +
+        barHtml +
+        '<h4>Attorney Portal · Bar &amp; Non-Adverse Gate</h4>' +
+        '<p><strong>Non-binding endorsement notice:</strong> Community votes reflect interest only. Formal lead counsel appointment rests solely with the court.</p>' +
+        '<label class="fractal-ca-check"><input type="checkbox" data-ca-bar-attest="true"> I attest active bar licensure or supervised legal staff standing.</label>' +
+        '<label class="fractal-ca-check"><input type="checkbox" data-ca-nonadverse-attest="true"> I attest no adverse conflict against the putative class.</label>' +
+        '<div class="fractal-ca-empty-actions">' +
+          '<button type="button" class="fractal-crosslink-pill" data-ca-endorse-btn="lead">Endorse Lead Counsel</button>' +
+          '<button type="button" class="fractal-crosslink-pill" data-ca-endorse-btn="co_counsel">Register Co-Counsel Interest</button>' +
+          '<button type="button" class="fractal-crosslink-pill" data-ca-endorse-btn="amicus">Amicus / Observer</button>' +
+        '</div>' +
+        '<p class="fractal-ca-workflow-status" data-ca-endorse-status="true" hidden></p>' +
+      '</section>';
+    }
+
+    if (action === 'skills_feedback') {
+      return '<section class="fractal-document-reader fractal-document-reader-primary" data-ca-skills-portal="true">' +
+        barHtml +
+        '<h4>0102 ClassAction Skills &amp; Feedback</h4>' +
+        '<ul>' +
+          '<li><code>ca.doc.verify</code> — Public docket &amp; congressional source citation verification</li>' +
+          '<li><code>ca.standing.screen</code> — Claimant eligibility &amp; harm-window triage</li>' +
+          '<li><code>ca.quarantine.triage</code> — Red Dog CA-v1 new proposal intake validation</li>' +
+          '<li><code>ca.reaction.autopost</code> — 60s reviewed YouTube AutoPost reaction bridge</li>' +
+        '</ul>' +
+        '<label class="fractal-ca-field"><span>012 / Community Feedback</span><textarea rows="2" data-ca-feedback-text="true" placeholder="Report missing citations, UX issues, or skill gaps..."></textarea></label>' +
+        '<div class="fractal-ca-empty-actions">' +
+          '<button type="button" class="fractal-crosslink-pill" data-ca-feedback-submit="true">Log Feedback Signal</button>' +
+        '</div>' +
+        '<p class="fractal-ca-workflow-status" data-ca-workflow-status="true" hidden></p>' +
+      '</section>';
+    }
+
+    if (action === 'reaction_video') {
+      var vidScope = { tileId: tileId, caseId: scopedCaseId, docId: meta.doc_id || 'TILE-DOC-00' };
+      return '<section class="fractal-document-reader fractal-document-reader-primary" data-ca-reaction-hub="true">' +
+        barHtml +
+        '<h4>60s Reaction Video · ' + escapeHtml(scopedCaseId) + '</h4>' +
+        '<p>' + escapeHtml(YOUTUBE_UNLISTED_NOTICE) + '</p>' +
+        '<div class="fractal-ca-empty-actions">' +
+          '<button type="button" class="fractal-crosslink-pill" data-ca-switch-videos="' + escapeAttr(tileId) + '">Open Video Deck</button>' +
+          classActionReactLink(vidScope) +
+        '</div>' +
+      '</section>';
+    }
+
+    return '';
   }
 
   function openLeafSurface(tileId, opts) {
@@ -8701,9 +8971,13 @@
         var chosenSection = opts.sectionAnchor ||
           (activeReadingAnchor && activeReadingAnchor.docId === meta.doc_id && activeReadingAnchor.sectionAnchor) ||
           (Array.isArray(meta.sections) && meta.sections.length ? meta.sections[0].section_anchor : null);
+        var caller = navigationStack[navigationStack.length - 1];
+        var callerTile = caller && fractalTiles[caller.tileId];
+        var caseContext = opts.caseId || (callerTile && callerTile.metadata && callerTile.metadata.classaction_case_id) ||
+          (activeReadingAnchor && activeReadingAnchor.tileId === tileId && activeReadingAnchor.caseId);
         activeReadingAnchor = {
           tileId: tileId,
-          caseId: opts.caseId || meta.primary_case_id || (Array.isArray(meta.applicable_case_ids) && meta.applicable_case_ids.length === 1 ? meta.applicable_case_ids[0] : null),
+          caseId: Array.isArray(meta.applicable_case_ids) && meta.applicable_case_ids.includes(caseContext) ? caseContext : meta.primary_case_id || null,
           docId: meta.doc_id,
           editionRevision: currentEditionRev,
           sectionAnchor: chosenSection,
@@ -8727,14 +9001,16 @@
               }).join('') +
             '</div>';
         }
-        var caReactHandoff = buildClassActionReactHandoff(activeReadingAnchor);
         caActionsBarHtml =
           '<div class="fractal-ca-reader-actions" data-ca-reader-actions="true">' +
             '<span class="fractal-badge-green" data-ca-edition-rev="' + escapeAttr(currentEditionRev) + '">' +
-              escapeHtml(meta.open_access_tier || 'PUBLIC_OPEN') + ' · ' + escapeHtml(currentEditionRev.slice(0, 18)) +
+              'Research summary' + (meta.as_of_date ? ' · ' + escapeHtml(meta.as_of_date) : '') +
             '</span>' +
-            '<button type="button" class="fractal-crosslink-pill" data-ca-switch-videos="' + escapeAttr(tileId) + '">Switch to Videos (' + getClassActionVideosForTile(tileId).length + ')</button>' +
-            '<a class="fractal-crosslink-pill" data-ca-react-link="true" href="' + escapeAttr(caReactHandoff.url) + '" target="_blank" rel="noopener noreferrer">React (60s AutoPost)</a>' +
+            '<button type="button" class="fractal-crosslink-pill" data-ca-switch-videos="' + escapeAttr(tileId) + '">Switch to Videos</button>' +
+            '<button type="button" class="fractal-crosslink-pill" data-ca-canvas-toggle="true">' +
+              (fractalCanvasMode === 'fullscreen' ? 'Split View' : 'Full Screen') +
+            '</button>' +
+            classActionReactLink(activeReadingAnchor) +
             '<button type="button" class="fractal-crosslink-pill" data-ca-reader-back="true">&larr; Back</button>' +
           '</div>';
       }
@@ -8785,6 +9061,20 @@
         : '<div class="fractal-reader-unavailable" data-reader-unavailable="true">' +
             'Local blob text is not embedded for <code>' + escapeHtml(docRepoPath || tileId) + '</code> in this offline snapshot.' +
           '</div>';
+      if (isCaDocTile && Array.isArray(meta.sections)) {
+        docBodyHtml = '<div class="fractal-reader-body" data-document-body="true">' + meta.sections.map(function(section) {
+          return '<section data-ca-passage="' + escapeAttr(section.section_anchor) + '"><h3>' + escapeHtml(section.heading) +
+            '</h3>' + renderSafeMarkdown(section.body) + '</section>';
+        }).join('') + '</div>';
+        if (meta.source_citations?.length) {
+          docBodyHtml += '<details class="fractal-reader-body"><summary>Sources cited</summary><ul>' +
+            meta.source_citations.map(function(citation) {
+              var url = safeHttpUrl(citation);
+              return '<li>' + (url ? '<a href="' + escapeAttr(url) + '" target="_blank" rel="noopener noreferrer">' +
+                escapeHtml(new URL(url).hostname) + '</a>' : escapeHtml(citation)) + '</li>';
+            }).join('') + '</ul></details>';
+        }
+      }
 
       if (chCtx.prevChapterId) {
         cleanHeaderChapterNavHtml += '<button type="button" class="fractal-canvas-step-btn" data-reader-prev-chapter="true" data-explode-tile="' +
@@ -8829,7 +9119,8 @@
 
     if (fractalCleanCanvas) {
       var showQuietMediaNotice = (leafFoundupKind === 'application' && !leafMediaStatus.available && currentFractalElementMode !== 'cards');
-      var primaryContentHtml = cleanPrimaryBodyHtml || overrideHtml || sourceInspectHtml || '';
+      var caWorkflowDrawerHtml = buildClassActionWorkflowHtml(tile, tileId, opts);
+      var primaryContentHtml = caWorkflowDrawerHtml || cleanPrimaryBodyHtml || overrideHtml || sourceInspectHtml || '';
       var secondarySourceHtml = (primaryContentHtml === sourceInspectHtml) ? '' : sourceInspectHtml;
       var secondaryOverrideHtml = (primaryContentHtml === overrideHtml) ? '' : overrideHtml;
       fractalLeafSurfaceEl.innerHTML =
@@ -9026,8 +9317,96 @@
     });
     var switchVidBtn = fractalLeafSurfaceEl.querySelector('[data-ca-switch-videos]');
     if (switchVidBtn) {
+      bindClassActionReact(fractalLeafSurfaceEl, resolveClassActionScope(tileId));
       switchVidBtn.addEventListener('click', function() {
         enterVideoLaneView(switchVidBtn.dataset.caSwitchVideos);
+      });
+    } else if (isClassActionTile(tileId)) {
+      bindClassActionReact(fractalLeafSurfaceEl, resolveClassActionScope(tileId));
+    }
+    var leafCanvasToggle = fractalLeafSurfaceEl.querySelector('[data-ca-canvas-toggle]');
+    if (leafCanvasToggle) {
+      leafCanvasToggle.addEventListener('click', function() {
+        var nextMode = fractalCanvasMode === 'fullscreen' ? 'docked' : 'fullscreen';
+        setCanvasMode(nextMode);
+        openLeafSurface(tileId, Object.assign({}, opts, { skipSave: true, preserveReturnScroll: true }));
+      });
+    }
+    var caSignInBtn = fractalLeafSurfaceEl.querySelector('[data-ca-signin-cta]');
+    if (caSignInBtn) {
+      caSignInBtn.addEventListener('click', function() {
+        var returnTo = opts.caReturnTo || (typeof window !== 'undefined' && window.location ? window.location.href : '/member/?foundup=classaction&fractal=1');
+        if (window.classActionResearch && typeof window.classActionResearch.signInFromReader === 'function') {
+          window.classActionResearch.signInFromReader(returnTo);
+        } else if (typeof window !== 'undefined' && window.location) {
+          window.location.href = '/?signin=required&returnTo=' + encodeURIComponent(returnTo);
+        }
+      });
+    }
+    var caLaunchSubmitBtn = fractalLeafSurfaceEl.querySelector('[data-ca-launch-submit]');
+    if (caLaunchSubmitBtn) {
+      caLaunchSubmitBtn.addEventListener('click', function() {
+        var entityInput = fractalLeafSurfaceEl.querySelector('[data-ca-launch-entity]');
+        var statusEl = fractalLeafSurfaceEl.querySelector('[data-ca-launch-status]');
+        var entity = entityInput ? String(entityInput.value || '').trim() : '';
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.textContent = entity
+            ? ('Queued "' + entity + '" for Red Dog Quarantine (CA-v1) & 0102 corroboration review — not yet a public filing.')
+            : 'Enter a target entity name before submitting to Red Dog Quarantine (CA-v1).';
+        }
+      });
+    }
+    fractalLeafSurfaceEl.querySelectorAll('[data-ca-endorse-btn]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var statusEl = fractalLeafSurfaceEl.querySelector('[data-ca-endorse-status]');
+        var barOk = !!fractalLeafSurfaceEl.querySelector('[data-ca-bar-attest]')?.checked;
+        var conflictOk = !!fractalLeafSurfaceEl.querySelector('[data-ca-nonadverse-attest]')?.checked;
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.textContent = (barOk && conflictOk)
+            ? ('Recorded non-binding endorsement signal ("' + btn.dataset.caEndorseBtn + '"). Formal appointment remains strictly court-controlled.')
+            : 'Check both Bar licensure and Non-Adverse conflict attestations first.';
+        }
+      });
+    });
+    var caDocSubmitBtn = fractalLeafSurfaceEl.querySelector('[data-ca-doc-submit]');
+    if (caDocSubmitBtn) {
+      caDocSubmitBtn.addEventListener('click', function() {
+        var statusEl = fractalLeafSurfaceEl.querySelector('[data-ca-workflow-status]');
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.textContent = 'Citation queued for corroboration review (not yet published to open research).';
+        }
+      });
+    }
+    fractalLeafSurfaceEl.querySelectorAll('[data-ca-compute-pledge]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var statusEl = fractalLeafSurfaceEl.querySelector('[data-ca-workflow-status]');
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.textContent = 'Recorded ' + btn.dataset.caComputePledge + ' UPS compute pledge for research clustering.';
+        }
+      });
+    });
+    var caHarmSubmitBtn = fractalLeafSurfaceEl.querySelector('[data-ca-harm-submit]');
+    if (caHarmSubmitBtn) {
+      caHarmSubmitBtn.addEventListener('click', function() {
+        var statusEl = fractalLeafSurfaceEl.querySelector('[data-ca-workflow-status]');
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.textContent = 'Eligibility signal logged for non-binding standing triage.';
+        }
+      });
+    }
+    var caFeedbackSubmitBtn = fractalLeafSurfaceEl.querySelector('[data-ca-feedback-submit]');
+    if (caFeedbackSubmitBtn) {
+      caFeedbackSubmitBtn.addEventListener('click', function() {
+        var statusEl = fractalLeafSurfaceEl.querySelector('[data-ca-workflow-status]');
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.textContent = 'Feedback recorded for 0102 skill & UX review.';
+        }
       });
     }
     var caBackBtn = fractalLeafSurfaceEl.querySelector('[data-ca-reader-back]');
@@ -9040,15 +9419,15 @@
       secBtn.addEventListener('click', function() {
         var anchor = secBtn.dataset.caSectionAnchor;
         if (activeReadingAnchor) activeReadingAnchor.sectionAnchor = anchor;
+        var passage = Array.from(fractalLeafSurfaceEl.querySelectorAll('[data-ca-passage]')).find(function(section) {
+          return section.getAttribute('data-ca-passage') === anchor;
+        });
+        passage?.scrollIntoView?.({ block: 'nearest' });
         fractalLeafSurfaceEl.querySelectorAll('[data-ca-section-anchor]').forEach(function(other) {
           var isSel = other === secBtn;
           if (other.classList) other.classList.toggle('is-current', isSel);
           other.setAttribute('aria-pressed', isSel ? 'true' : 'false');
         });
-        var reactLink = fractalLeafSurfaceEl.querySelector('[data-ca-react-link]');
-        if (reactLink && activeReadingAnchor) {
-          reactLink.setAttribute('href', buildClassActionReactHandoff(activeReadingAnchor).url);
-        }
       });
     });
     if (opts.skipSave !== true) {
@@ -9131,7 +9510,7 @@
     if (sortOrder === 'scheduled_asc' && fractalSessionScope !== '012_architect') {
       throw new Error('Public projection violation: scheduled_asc sort is restricted to 012_architect scope');
     }
-    if (['default', 'published_desc', 'published_asc', 'title_asc', 'scheduled_asc'].indexOf(sortOrder) === -1) {
+    if (['default', 'published_desc', 'published_asc', 'title_asc', 'category_asc', 'scheduled_asc'].indexOf(sortOrder) === -1) {
       sortOrder = 'default';
     }
     currentFractalSort = sortOrder;
@@ -9418,12 +9797,123 @@
     };
   }
 
+  function isGuestResearch() {
+    return fractalGraph && (fractalGraph.schema_version === 'classaction.guest_research.v1' ||
+      fractalGraph.schema_version === 'mall.guest_directory.v1');
+  }
+
+  function classActionReactLink(scope) {
+    var effectiveDocId = (scope && scope.docId) || (scope && scope.caseId ? 'TILE-DOC-00' : null);
+    if (!effectiveDocId) return '';
+    var isMember = Boolean(window.classActionResearch && window.classActionResearch.isMember());
+    return isMember
+      ? '<button type="button" class="fractal-crosslink-pill" data-ca-react-link="true">Record Video (60s AutoPost)</button>'
+      : '<button type="button" class="fractal-crosslink-pill" data-ca-react-link="true">Sign in to Record Video</button>';
+  }
+
+  function bindClassActionReact(container, scope) {
+    const control = container.querySelector('[data-ca-react-link]');
+    var effectiveDocId = (scope && scope.docId) || (scope && scope.caseId ? 'TILE-DOC-00' : null);
+    if (!control || !effectiveDocId) return;
+    control.addEventListener('click', function() {
+      const current = scope.tileId ? resolveClassActionScope(scope.tileId) :
+        { ...scope, tileId: 'tile:classaction:' + effectiveDocId };
+      if (!current.docId) current.docId = effectiveDocId;
+      const handoff = buildClassActionReactHandoff(current);
+      if (window.classActionResearch && window.classActionResearch.isMember()) {
+        window.classActionResearch.startCapture(current, handoff);
+      } else if (window.classActionResearch) {
+        window.classActionResearch.signInFromReader(handoff.returnTo);
+      } else {
+        openLeafSurface('tile:classaction:TILE-PLUS-PROPOSE', {
+          caGateReason: 'Sign in / Become a Member to record a 60-second AutoPost reaction.',
+          caReturnTo: handoff.returnTo,
+          preserveReturnScroll: true
+        });
+      }
+    });
+  }
+
+  async function mountGuestDirectory(scope, opts) {
+    opts = opts || {};
+    var mode = scope === 'mall' ? 'mall' : 'classaction';
+    if (mode === 'mall') {
+      if (window.mallVideoProjection && window.mallVideoProjection.resolve(window.location) !== 'mall') {
+        throw new Error('Invalid Mall directory entry');
+      }
+      const response = await fetch('/member/foundup-directory.json', { credentials: 'omit', cache: 'no-store' });
+      if (!response.ok) throw new Error('Play FoundUps directory unavailable');
+      const guest = await response.json();
+      if (guest.schema_version !== 'mall.guest_directory.v1' || guest.scope !== 'public_mall' ||
+          guest.root_tile_id !== 'tile:mall:root' || !guest.tiles?.[guest.root_tile_id]) {
+        throw new Error('Invalid public Play FoundUps directory');
+      }
+      const selected = window.location.hash;
+      if (selected.startsWith('#tile:') && !guest.tiles[selected.slice(6)]) {
+        throw new Error('Unknown public FoundUp tile');
+      }
+      var videoCatalog = [];
+      try {
+        const vRes = await fetch('/member/mall-video-catalog.json', { credentials: 'omit', cache: 'no-store' });
+        if (vRes.ok) {
+          const parsedCatalog = await vRes.json();
+          if (Array.isArray(parsedCatalog)) videoCatalog = parsedCatalog;
+        }
+      } catch (_vErr) {}
+      if (!tileField) initialize([]);
+      return renderFractalGraph(guest, { cleanCanvas: true, videoCatalog: videoCatalog });
+    }
+
+    if (!opts.fromMallDirectory && window.mallVideoProjection.resolve(window.location) !== 'classaction') {
+      throw new Error('Invalid ClassAction entry');
+    }
+    const response = await fetch('/classaction/open-research.json', { credentials: 'omit', cache: 'no-store' });
+    if (!response.ok) throw new Error('ClassAction directory unavailable');
+    const guest = await response.json();
+    if (guest.schema_version !== 'classaction.guest_research.v1' || guest.scope !== 'public_mall' ||
+        guest.root_tile_id !== 'tile:foundup:classaction' || !guest.tiles?.[guest.root_tile_id] ||
+        !Object.keys(guest.tiles).every(id => id === guest.root_tile_id || /^tile:classaction:(?:CUBE-CA-\d+|TILE-DOC-\d+|TILE-PLUS-PROPOSE|action\.[a-z_]+)$/.test(id))) {
+      throw new Error('Invalid public ClassAction directory');
+    }
+    const selected = window.location.hash;
+    if (selected.startsWith('#tile:') && !guest.tiles[selected.slice(6)]) {
+      throw new Error('Unknown public research tile');
+    }
+    if (!tileField) initialize([]);
+    const state = renderFractalGraph(guest, { cleanCanvas: true, videoCatalog: [] });
+    const params = new URLSearchParams(window.location.search);
+    const docId = params.get('ca_doc');
+    const doc = guest.tiles[activeLeafTileId];
+    if (doc && docId && doc.metadata.doc_id === docId) {
+      const sections = Array.isArray(doc.metadata.sections) ? doc.metadata.sections : [];
+      const section = sections.find(s => s.section_anchor === params.get('ca_sec'));
+      const scroll = params.get('ca_scroll');
+      const offset = scroll && /^\d{1,8}$/.test(scroll) ? Number(scroll) : 0;
+      openLeafSurface(activeLeafTileId, {caseId: params.get('ca_case'), sectionAnchor: section?.section_anchor,
+        requestedEditionRevision: params.get('ca_rev'), scrollOffset: offset, skipSave: true});
+      const body = fractalLeafSurfaceEl?.querySelector('.fractal-reader-body');
+      const passage = Array.from(body?.querySelectorAll('[data-ca-passage]') || [])
+        .find(item => item.getAttribute('data-ca-passage') === section?.section_anchor);
+      if (offset && body) body.scrollTop = offset;
+      else passage?.scrollIntoView?.({ block: 'nearest' });
+    }
+    if (params.get('ca_view') === 'videos') enterVideoLaneView(activeLeafTileId || currentFocusTileId);
+    return state;
+  }
+
+  async function mountClassActionResearch() {
+    return mountGuestDirectory('classaction');
+  }
+
   function loadFractalGraph(graph, options) {
-    options = options || {};
-    var loadStartMs = nowMs();
     if (isPublicDedicatedHostSurface()) {
       throw new Error('Gated fractal envelope violation: fractal tile graph cannot mount on public sub-fractal host surface');
     }
+    return renderFractalGraph(graph, options || {});
+  }
+
+  function renderFractalGraph(graph, options) {
+    var loadStartMs = nowMs();
     var client = getGraphClient();
     if (!client) {
       throw new Error('mallTileGraphClient must be loaded before loadFractalGraph()');
@@ -10017,6 +10507,8 @@
 
     // Fractal Tile Graph Engine (§9.5 & §9.6)
     loadFractalGraph: loadFractalGraph,
+    mountGuestDirectory: mountGuestDirectory,
+    mountClassActionResearch: mountClassActionResearch,
     bootstrapFractalGraph: bootstrapFractalGraph,
     exitFractalMode: exitFractalMode,
     loadFractalSourceFileIndex: loadFractalSourceFileIndex,

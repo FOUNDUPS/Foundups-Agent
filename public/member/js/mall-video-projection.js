@@ -46,7 +46,7 @@
     id: 'mall',
     publicVideoScope: false,
     hosts: ['play.foundups.com'],
-    previewPattern: /^foundupscom--(?:play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2)|classaction-fractal-preview)-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/
+    previewPattern: /^foundupscom--(?:classaction-fractal-preview|play-fractal-directory|play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2))-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/
   });
   registerFoundUpScope({
     id: 'hpc',
@@ -56,12 +56,12 @@
   registerFoundUpScope({
     id: 'voteballots',
     publicVideoScope: true,
-    hosts: []
+    hosts: ['vote.foundups.com']
   });
   registerFoundUpScope({
     id: 'classaction',
     publicVideoScope: false,
-    workspacePath: '/classaction/',
+    workspacePath: '/f/classaction',
     hosts: ['classaction.foundups.com'],
     previewPattern: /^foundupscom--classaction-(?!fractal-preview-)[a-z0-9-]+\.(?:web\.app|firebaseapp\.com)$/
   });
@@ -102,6 +102,7 @@
   }
 
   function shouldLoadMemberAuth(location) {
+    if (['classaction', 'mall', 'hpc', 'voteballots'].includes(resolve(location))) return false;
     return !hostScope(location) || isAdmissionRequest(location) ||
       (new URLSearchParams(location?.search || '').has('enter') && !publicEntryPath(location));
   }
@@ -115,6 +116,7 @@
       const entries = query.getAll('enter');
       return entries.length === 1 ? memberEntryPath(entries[0]) : null;
     }
+    if (scope === 'classaction') return classActionReaderPath(location);
     const registered = getRegisteredScope(scope);
     if (registered?.workspacePath) {
       return registered.workspacePath + (location.search || '') + (location.hash || '');
@@ -134,6 +136,7 @@
   function portalOrigin(location = window.location) {
     // A preview remains isolated, including its auth callback. The production
     // HPC site uses Play's existing gate; no provider configuration is changed.
+    if (hostScope(location) === 'classaction' && location.origin) return location.origin;
     return isOpenMallHost(location) && location.origin ? location.origin : OPEN_MALL_ORIGIN;
   }
 
@@ -159,8 +162,11 @@
     if (!location || !memberPaths.has(location.pathname)) return null;
     if (isAdmissionRequest(location) || new URLSearchParams(location.search || '').has('enter')) return null;
     const scope = hostScope(location);
+    const requested = new URLSearchParams(location.search).getAll('foundup');
+    if (scope === 'classaction' && requested.length === 1 && requested[0] === 'mall') return 'mall';
+    if (requested.length === 1 && requested[0] === 'classaction' &&
+        (scope === 'mall' || location.hostname === 'foundups.com')) return 'classaction';
     if (scope === 'mall') {
-      const requested = new URLSearchParams(location.search).getAll('foundup');
       if (requested.length === 1 && requested[0] === 'move2japan') return null;
       if (requested.length === 1 && publicScopes.has(requested[0])) return requested[0];
       return 'mall';
@@ -183,6 +189,47 @@
 
   function memberPath(foundupId) {
     return publicScopes.has(foundupId) ? '/member/?foundup=' + foundupId : null;
+  }
+
+  const CLASSACTION_ACTION_ROUTE_MAP = {
+    '/classaction/attorney-gate': 'action.attorney_portal',
+    '/classaction/attorney-portal': 'action.attorney_portal',
+    '/classaction/propose': 'TILE-PLUS-PROPOSE',
+    '/classaction/add-documentation': 'action.add_documentation',
+    '/classaction/assign-compute': 'action.assign_compute',
+    '/classaction/claimant': 'action.harmed',
+    '/classaction/skills': 'action.skills_feedback',
+    '/classaction/feedback': 'action.skills_feedback'
+  };
+
+  function classActionReaderPath(location) {
+    const params = new URLSearchParams(location.search || '');
+    const target = new URLSearchParams({ foundup: 'classaction', fractal: '1' });
+    const path = (location.pathname || '').replace(/\/+$/, '');
+    const bookmark = /^\/classaction\/(?:case\/(CUBE-CA-\d+)|doc\/(TILE-DOC-\d+))$/.exec(path);
+    const actionTile = CLASSACTION_ACTION_ROUTE_MAP[path] || null;
+    const hashTile = /^#tile:(?:tile:)?classaction:(TILE-DOC-\d+|CUBE-CA-\d+|TILE-PLUS-PROPOSE|action\.[a-z_]+)$/.exec(location.hash || '')?.[1];
+    const caseId = bookmark?.[1] || params.get('ca_case') || params.get('case') || (hashTile && /^CUBE-CA-\d+$/.test(hashTile) ? hashTile : null);
+    const docId = bookmark?.[2] || params.get('ca_doc') || params.get('doc') || (hashTile && /^TILE-DOC-\d+$/.test(hashTile) ? hashTile : null);
+    if (caseId && /^CUBE-CA-\d+$/.test(caseId)) target.set('ca_case', caseId);
+    if (docId && /^TILE-DOC-\d+$/.test(docId)) target.set('ca_doc', docId);
+    const tile = target.get('ca_doc') || target.get('ca_case') || actionTile || hashTile;
+    for (const [key, short, alias, pattern] of [
+      ['ca_sec', 'sec', 'section', /^[\w:-]{1,96}$/],
+      ['ca_rev', 'rev', 'revision', /^[\w:-]{1,96}$/],
+      ['ca_scroll', 'scroll', 'scroll', /^\d{1,8}$/]
+    ]) {
+      const value = params.get(key) || params.get(short) || params.get(alias);
+      if (tile && value && pattern.test(value)) target.set(key, value);
+    }
+    if ([params.get('ca_view'), params.get('mode')].includes('videos')) target.set('ca_view', 'videos');
+    return '/member/?' + target + (tile ? '#tile:tile:classaction:' + tile : '');
+  }
+
+  function openResearchApp(location) {
+    if (!/^\/(?:f\/classaction(?:\/app)?|classaction(?:\/(?:index\.html|case\/CUBE-CA-\d+|doc\/TILE-DOC-\d+|attorney-gate|attorney-portal|propose|add-documentation|assign-compute|claimant|skills|feedback))?)\/?$/.test(location.pathname || '')) return false;
+    location.replace(classActionReaderPath(location));
+    return true;
   }
 
   function memberEntryPath(foundupId) {
@@ -293,6 +340,10 @@
   function discoveryPath(foundupId, pocUrl) {
     const entry = getRegisteredScope(foundupId);
     if (!entry) return null;
+    if (foundupId === 'classaction' && ['https://classaction.foundups.com/',
+        'https://foundups.com/f/classaction', 'https://foundups.com/classaction/'].includes(pocUrl)) {
+      return '/member/?foundup=classaction&fractal=1';
+    }
     for (const host of entry.hosts) {
       const url = 'https://' + host + '/';
       // Recognize a cached discovery card from before the host split.
@@ -930,15 +981,15 @@
     const element = (id) => document.getElementById(id);
     const field = element('mallTileField');
     document.documentElement.dataset.mallOpenLanding = 'play';
-    document.title = 'Play FoundUps Mall | FoundUPS';
+    document.title = 'PLAY FOUNDUPS | FoundUps Mall';
     element('gestureHints')?.remove();
     element('loadingState').style.display = 'none';
     element('memberArea').style.display = 'block';
 
     const home = document.querySelector('.mall-header .mall-brand-minimal');
     if (home) {
-      home.href = '/member/';
-      home.setAttribute('aria-label', 'Return to Play FoundUps Mall');
+      home.href = isOpenMallHost(window.location) ? '/member/' : '/member/?foundup=mall';
+      home.setAttribute('aria-label', 'PLAY FOUNDUPS home');
       home.addEventListener('click', () => window.mallStateRestore?.save?.());
     }
 
@@ -993,19 +1044,18 @@
     }
 
     try {
-      const catalogPager = await window.mallDiscoveryPager.openCatalog();
-      const catalog = catalogPager.items;
-      window.mallTileField?.initialize(catalog, { entityPortraitField: true, catalogPager });
-      window.mallStateRestore?.restore?.();
-
       const creator = new URLSearchParams(window.location.search).getAll('creator');
       if (creator.length === 1 && creator[0] === 'move2japan') {
+        const catalogPager = await window.mallDiscoveryPager.openCatalog();
+        window.mallTileField.initialize(catalogPager.items, { entityPortraitField: true, catalogPager });
+        window.mallStateRestore?.restore?.();
         await window.mallTileField?.openEntityById?.('move2japan');
+        window.mallPlanesSync = function () {};
+        window.mallPlanes?.setCatalog(window.mallTileField?.getLoadedCatalog?.() || catalogPager.items);
+        window.mallStateRestore?.bindAutoSave?.();
+      } else {
+        await window.mallTileField.mountGuestDirectory('mall');
       }
-
-      window.mallPlanesSync = function () {};
-      window.mallPlanes?.setCatalog(window.mallTileField?.getLoadedCatalog?.() || catalog);
-      window.mallStateRestore?.bindAutoSave?.();
 
       element('overlayScrim')?.addEventListener('click', () => {
         window.redDog?.close?.();
@@ -1021,7 +1071,7 @@
         window.mallPlanes?.closeView?.();
       });
     } catch (error) {
-      console.warn('[Mall] Open Mall catalog unavailable:', error);
+      console.warn('[Mall] Open Mall directory unavailable:', error);
       field.textContent = 'Play FoundUps Mall is unavailable right now. Reload the page to try again.';
     }
   }
@@ -1030,6 +1080,30 @@
     const memberCards = scope === 'voteballots';
     if (scope === 'mall') {
       await mountOpenMall();
+      return;
+    }
+    if (scope === 'classaction') {
+      document.documentElement.dataset.mallProduct = 'classaction';
+      document.title = 'ClassAction | PLAY FOUNDUPS';
+      document.getElementById('gestureHints')?.remove();
+      document.getElementById('loadingState').style.display = 'none';
+      document.getElementById('memberArea').style.display = 'block';
+      const field = document.getElementById('mallTileField');
+      field.setAttribute('aria-label', 'ClassAction public research');
+      const home = document.querySelector('.mall-header .mall-brand-minimal');
+      if (home) {
+        home.href = hostScope(window.location) === 'classaction' ? '/member/?foundup=mall' :
+          (isOpenMallHost(window.location) ? '/member/' : OPEN_MALL_ORIGIN + '/');
+        home.setAttribute('aria-label', 'Return to Play FoundUps Mall');
+        home.classList.add('mall-back-to-play');
+        home.innerHTML = '<span aria-hidden="true">\u2190</span> <span>Play FoundUps</span>';
+      }
+      try {
+        await window.mallTileField.mountGuestDirectory('classaction');
+      } catch (error) {
+        console.warn('[Mall] ClassAction research unavailable:', error);
+        field.textContent = 'The case directory could not be loaded. Reload this page to try again.';
+      }
       return;
     }
     const element = (id) => document.getElementById(id);
@@ -1212,6 +1286,7 @@
     isAdmissionRequest,
     shouldLoadMemberAuth,
     publicEntryPath,
+    openResearchApp,
     dedicatedLandingPath,
     plannedApexLandingUrl,
     authCompletionPath,

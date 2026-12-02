@@ -26,8 +26,8 @@ def _unique_fields(pairs: list) -> dict:
     return result
 
 
-def create_app() -> FastAPI:
-    """Construct only after a bounded, explicit operator-selected policy loads.
+def read_clerk_policy() -> ClerkIntakePolicy:
+    """Load a bounded, explicit operator-selected policy.
 
     PFMALL_CLERK_POLICY_FILE names an absolute regular file. Its public RSA key,
     issuer and allowed origins are administrative inputs, never HTTP input.
@@ -46,11 +46,14 @@ def create_app() -> FastAPI:
                 or set(values) != {"issuer", "authorized_parties", "public_key_pem"}
                 or type(values["authorized_parties"]) is not list):
             raise ValueError
-        policy = ClerkIntakePolicy(values["issuer"], tuple(values["authorized_parties"]),
-                                   values["public_key_pem"])
+        return ClerkIntakePolicy(values["issuer"], tuple(values["authorized_parties"]), values["public_key_pem"])
     except Exception:
         raise RuntimeError("intake_configuration_invalid") from None
 
+
+def create_app() -> FastAPI:
+    """Construct only after the trusted policy loads."""
+    policy = read_clerk_policy()
     application = FastAPI(title="FoundUp draft intake", docs_url=None,
                           redoc_url=None, openapi_url=None)
     application.state.clerk_intake_policy = policy

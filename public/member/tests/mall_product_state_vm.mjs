@@ -115,7 +115,7 @@ await check('VOTE collection selection does not grant member application admissi
     assert.equal(route.resolve(new URL('https://play.foundups.com/member/?' + query)), null);
   }
   assert.equal(route.resolve(new URL('https://play.foundups.com/f/voteballots/app')), null);
-  assert.equal(route.hostScope(new URL('https://vote.foundups.com/')), null);
+  assert.equal(route.hostScope(new URL('https://vote.foundups.com/')), 'voteballots');
 });
 
 await check('HPC sign-in return is bounded to a registered member path and one use', () => {

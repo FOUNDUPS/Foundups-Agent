@@ -66,6 +66,26 @@ class QuarantinedProposal:
     counsel_approval: Optional[CounselApproval] = None
 
 
+def require_promotion_reviews(record: QuarantinedProposal) -> None:
+    """Apply the same exact-revision review gate to private and durable proposals."""
+    digest = record.content_sha256
+    passing = {
+        a.assessor_id for a in record.assessments
+        if a.content_sha256 == digest and a.verdict == "EVIDENCED_PASS"
+        and a.assessor_id and a.assessor_id != record.submitter_id
+        and any(isinstance(ref, str) and ref.strip() for ref in a.evidence_refs)
+    }
+    if len(passing) < 2:
+        raise ValueError("requires_two_independent_evidenced_assessments")
+    counsel = record.counsel_approval
+    if counsel is None or not counsel.counsel_id or counsel.counsel_id == record.submitter_id:
+        raise ValueError("requires_designated_counsel_approval")
+    if counsel.content_sha256 != digest:
+        raise ValueError("counsel_approval_stale_for_current_revision")
+    if counsel.approved is not True:
+        raise ValueError("counsel_declined_promotion")
+
+
 class ProposalQuarantineStore:
     """Private quarantine store; never exposes unapproved proposals to public exports."""
 
@@ -160,20 +180,7 @@ class ProposalQuarantineStore:
     def promote(self, proposal_id: str) -> str:
         """Promote only when 2 distinct evidenced assessments + counsel approval match current hash."""
         record = self._by_id[proposal_id]
-        current_hash = record.content_sha256
-        valid_passes = {
-            a.assessor_id: a
-            for a in record.assessments
-            if a.content_sha256 == current_hash and a.verdict == "EVIDENCED_PASS" and a.evidence_refs
-        }
-        if len(valid_passes) < 2:
-            raise ValueError("requires_two_independent_evidenced_assessments")
-        if record.counsel_approval is None:
-            raise ValueError("requires_designated_counsel_approval")
-        if record.counsel_approval.content_sha256 != current_hash:
-            raise ValueError("counsel_approval_stale_for_current_revision")
-        if not record.counsel_approval.approved:
-            raise ValueError("counsel_declined_promotion")
+        require_promotion_reviews(record)
         record.status = "PUBLIC_APPROVED"
         return record.status
 

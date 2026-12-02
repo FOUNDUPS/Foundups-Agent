@@ -36,6 +36,7 @@ const SHELL_ASSETS = [
   '/member/js/mall-planes.js?v=26',
   '/member/js/mall-discovery-pager.js?v=26',
   '/member/js/mall-tile-graph-client.js',
+  '/member/js/classaction-research.js',
   '/member/js/mall-tile-field.js?v=26',
   '/member/js/mall-video-player.js?v=26',
   '/member/js/mall-video-projection.js?v=26',
@@ -82,6 +83,8 @@ const NEVER_CACHE = [
   '/pfmall/classaction',
   '/member/fractal_tile_graph.public.json',
   '/member/fractal_source_files.public.json',
+  '/member/foundup-directory.json',
+  '/classaction/open-research.json',
 ];
 
 function shouldNeverCache(url) {

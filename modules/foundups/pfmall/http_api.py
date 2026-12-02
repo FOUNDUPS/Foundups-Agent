@@ -34,11 +34,13 @@ FoundUp Route Handoff:
 """
 
 import asyncio
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 import hashlib
 import ipaddress
 import json
 import logging
+import os
 import re
 import subprocess
 import threading
@@ -84,10 +86,23 @@ from modules.infrastructure.foundups_mcp_bridge.src.reddog_bounded_child_process
 
 logger = logging.getLogger("pfmall_http")
 
+
+@asynccontextmanager
+async def _lifespan(application: FastAPI):
+    config_path = os.environ.get("PFMALL_CLASSACTION_CONFIG_FILE")
+    if not config_path:
+        yield
+        return
+    from modules.foundups.classaction.src.reaction_host import configured_reactions
+    with configured_reactions(application, config_path):
+        yield
+
+
 app = FastAPI(
     title="p.fMALL Catalog API",
     description="Public catalog reads and explicitly configured authenticated draft proposals.",
     version="0.1.0",
+    lifespan=_lifespan,
 )
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
@@ -983,6 +998,56 @@ def resolve_route(path: str = Query(..., description="URL path to resolve")) -> 
 # ClassAction Reactions, Open Editions & Workflows
 # ---------------------------------------------------------------------------
 
+async def _classaction_admission_error(request: Request, actor: str) -> Optional[JSONResponse]:
+    policy_for_origin = _classaction_clerk_policy(request)
+    for origin in (str(request.base_url).rstrip("/"), request.headers.get("origin", "")):
+        if _classaction_preview_origin(origin) and not _classaction_origin_enabled(policy_for_origin, origin):
+            return JSONResponse({"detail": "preview_identity_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    policy = getattr(request.app.state, "classaction_admission_policy", None)
+    if policy is None:
+        policy = getattr(request.app.state, "tile_graph_policy", None)
+    if type(policy) is not TileGraphAuthPolicy:
+        return JSONResponse({"detail": "member_admission_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    if not await run_in_threadpool(_is_admitted_member, request, actor, policy):
+        return JSONResponse({"detail": "member_admission_required"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+    return None
+
+
+def _classaction_clerk_policy(request: Request):
+    return getattr(request.app.state, "classaction_clerk_policy", None) or getattr(request.app.state, "clerk_intake_policy", None)
+
+
+def _classaction_preview_origin(origin):
+    try:
+        host = urlsplit(origin).hostname or ""
+    except ValueError:
+        return False
+    return "--" in host.split(".")[0] and host.endswith((".web.app", ".firebaseapp.com"))
+
+
+def _classaction_origin_enabled(clerk, origin):
+    if clerk is None or origin not in clerk.authorized_parties:
+        return False
+    if _classaction_preview_origin(origin):
+        return (urlsplit(clerk.issuer).hostname or "").endswith(".clerk.accounts.dev")
+    return True
+
+
+@app.get("/pfmall/classaction/capabilities")
+async def classaction_capabilities(request: Request) -> JSONResponse:
+    origin = str(request.base_url).rstrip("/")
+    clerk = getattr(request.app.state, "classaction_clerk_policy", None)
+    admission = getattr(request.app.state, "classaction_admission_policy", None)
+    workflows = getattr(request.app.state, "classaction_workflows_service", None)
+    ready = False
+    if clerk is not None and workflows is not None and type(admission) is TileGraphAuthPolicy:
+        from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import ClerkIntakePolicy
+        from modules.foundups.classaction.src.workflows_service import ClassActionWorkflowsService
+        ready = (type(clerk) is ClerkIntakePolicy and type(workflows) is ClassActionWorkflowsService
+                 and request.headers.get("origin", origin) == origin and _classaction_origin_enabled(clerk, origin))
+    return JSONResponse({"member_actions_available": ready}, headers=_MEMBER_PRIVATE_HEADERS)
+
+
 async def _authenticate_classaction_json_post(
     request: Request,
     *,
@@ -992,7 +1057,7 @@ async def _authenticate_classaction_json_post(
 ) -> Tuple[Optional[Any], Optional[Any], Optional[Dict[str, Any]], Optional[JSONResponse]]:
     """Fail-closed header, bounded JSON, Clerk RS256, and service guard for ClassAction writes."""
     svc = getattr(request.app.state, service_attr, None)
-    clerk_policy = getattr(request.app.state, "clerk_intake_policy", None)
+    clerk_policy = _classaction_clerk_policy(request)
     from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import (
         ClerkIntakePolicy,
         _verify_session,
@@ -1025,7 +1090,9 @@ async def _authenticate_classaction_json_post(
     ctx = await run_in_threadpool(_verify_session, headers, clerk_policy)
     if not ctx.authenticated:
         return None, None, None, JSONResponse({"detail": "not_authorized"}, status_code=401, headers=_MEMBER_PRIVATE_HEADERS)
-
+    admission_error = await _classaction_admission_error(request, ctx.requester_handle)
+    if admission_error is not None:
+        return None, None, None, admission_error
     return svc, ctx, payload, None
 
 
@@ -1094,6 +1161,7 @@ def classaction_get_edition(
 @app.get("/pfmall/classaction/reactions")
 async def classaction_list_reactions(
     request: Request,
+    foundup_id: Optional[str] = Query(None),
     case_id: Optional[str] = Query(None),
     doc_id: Optional[str] = Query(None),
     edition_revision: Optional[str] = Query(None),
@@ -1114,7 +1182,7 @@ async def classaction_list_reactions(
 
     eff_role = viewer_role
     if eff_role != "guest":
-        clerk_policy = getattr(request.app.state, "clerk_intake_policy", None)
+        clerk_policy = _classaction_clerk_policy(request)
         from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import ClerkIntakePolicy
         if clerk_policy is None or type(clerk_policy) is not ClerkIntakePolicy:
             return JSONResponse({"detail": "classaction_reactions_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
@@ -1123,6 +1191,9 @@ async def classaction_list_reactions(
             return JSONResponse({"detail": "invalid_request"}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
         if not ctx.authenticated:
             return JSONResponse({"detail": "not_authorized"}, status_code=401, headers=_MEMBER_PRIVATE_HEADERS)
+        admission_error = await _classaction_admission_error(request, ctx.requester_handle)
+        if admission_error is not None:
+            return admission_error
         if eff_role == "counsel":
             wf = getattr(request.app.state, "classaction_workflows_service", None)
             from modules.foundups.classaction.src.workflows_service import ClassActionWorkflowsService
@@ -1137,6 +1208,7 @@ async def classaction_list_reactions(
     try:
         res = await run_in_threadpool(
             svc.query_discoverable_reactions,
+            foundup_id=foundup_id,
             case_id=case_id,
             doc_id=doc_id,
             edition_revision=edition_revision,
@@ -1165,7 +1237,15 @@ async def classaction_create_reaction_intent(request: Request) -> JSONResponse:
     )
     if err is not None:
         return err
+    if not callable(getattr(request.app.state, "classaction_provider_verifier", None)):
+        return JSONResponse({"detail": "provider_verification_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
     try:
+        return_to = payload.get("return_to")
+        if not isinstance(return_to, str):
+            raise ReactionValidationError("return_to required")
+        target = urlsplit(return_to)
+        if target.netloc and f"{target.scheme}://{target.netloc}" != request.headers.get("origin"):
+            raise ReactionValidationError("return_to must use the originating Mall")
         res = await run_in_threadpool(
             svc.create_capture_intent,
             actor_id=ctx.requester_handle,
@@ -1174,7 +1254,7 @@ async def classaction_create_reaction_intent(request: Request) -> JSONResponse:
             edition_revision=payload.get("edition_revision"),
             section_anchor=payload.get("section_anchor"),
             scroll_offset=int(payload.get("scroll_offset") or 0),
-            return_to=str(payload.get("return_to") or ""),
+            return_to=return_to,
         )
     except (ReactionValidationError, ValueError, TypeError) as exc:
         return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
@@ -1201,28 +1281,31 @@ async def classaction_attach_reaction(request: Request) -> JSONResponse:
         res = await run_in_threadpool(
             svc.attach_reaction,
             actor_id=ctx.requester_handle,
-            idempotency_key=str(payload.get("idempotency_key") or ""),
-            intent_token=str(payload.get("intent_token") or ""),
-            video_id=str(payload.get("video_id") or ""),
-            duration_ms=int(payload.get("duration_ms") or 0),
-            segment_count=int(payload.get("segment_count", 1)),
+            idempotency_key=payload.get("idempotency_key"),
+            intent_token=payload.get("intent_token"),
+            video_id=payload.get("video_id"),
+            duration_ms=payload.get("duration_ms"),
+            segment_count=payload.get("segment_count"),
             privacy_status=str(payload.get("privacy_status") or ""),
-            public_playlist=bool(payload.get("public_playlist", False)),
-            embeddable=bool(payload.get("embeddable", False)),
-            link_reshare_consent=bool(payload.get("link_reshare_consent", False)),
-            title=str(payload.get("title") or ""),
-            audience=str(payload.get("audience") or "PUBLIC_APPROVED"),
+            public_playlist=payload.get("public_playlist"),
+            embeddable=payload.get("embeddable"),
+            link_reshare_consent=payload.get("link_reshare_consent"),
+            title=payload.get("title", ""),
+            audience=payload.get("audience"),
+            guest_viewing_consent=payload.get("guest_viewing_consent", False),
         )
     except ReactionConflictError as exc:
         return JSONResponse({"detail": str(exc)}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
     except (ReactionValidationError, ValueError, TypeError) as exc:
         return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(res, status_code=200 if res.get("idempotent_replay") else 201, headers=_MEMBER_PRIVATE_HEADERS)
+    receipt = {key: res[key] for key in ("reaction_id", "status", "idempotent_replay")}
+    return JSONResponse(receipt, status_code=200 if res.get("idempotent_replay") else 201, headers=_MEMBER_PRIVATE_HEADERS)
 
 
 @app.post("/pfmall/classaction/reactions/{reaction_id}/moderate")
 async def classaction_moderate_reaction(reaction_id: str, request: Request) -> JSONResponse:
     from modules.foundups.classaction.src.reaction_service import (
+        ReactionConflictError,
         ClassActionReactionService,
         ReactionValidationError,
     )
@@ -1239,6 +1322,10 @@ async def classaction_moderate_reaction(reaction_id: str, request: Request) -> J
     if op_err is not None:
         return op_err
     try:
+        if payload.get("decision") == "approve":
+            observed = await _observe_classaction_provider(request, svc, reaction_id, payload)
+            if isinstance(observed, JSONResponse):
+                return observed
         res = await run_in_threadpool(
             svc.moderate_reaction,
             reaction_id=reaction_id,
@@ -1247,9 +1334,11 @@ async def classaction_moderate_reaction(reaction_id: str, request: Request) -> J
         )
     except KeyError as exc:
         return JSONResponse({"detail": str(exc)}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionConflictError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
     except ReactionValidationError as exc:
         return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(res, status_code=200, headers=_MEMBER_PRIVATE_HEADERS)
+    return JSONResponse({"reaction_id": reaction_id, "status": res["status"]}, headers=_MEMBER_PRIVATE_HEADERS)
 
 
 @app.post("/pfmall/classaction/reactions/{reaction_id}/withdraw")
@@ -1273,7 +1362,7 @@ async def classaction_withdraw_reaction(reaction_id: str, request: Request) -> J
         return JSONResponse({"detail": str(exc)}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
     except ReactionConflictError as exc:
         return JSONResponse({"detail": str(exc)}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(res, status_code=200, headers=_MEMBER_PRIVATE_HEADERS)
+    return JSONResponse({"reaction_id": reaction_id, "status": res["status"]}, headers=_MEMBER_PRIVATE_HEADERS)
 
 
 @app.post("/pfmall/classaction/reactions/{reaction_id}/provider-sync")
@@ -1291,292 +1380,177 @@ async def classaction_sync_reaction_provider(reaction_id: str, request: Request)
     op_err = _require_classaction_operator(request, ctx.requester_handle)
     if op_err is not None:
         return op_err
+    observed = await _observe_classaction_provider(request, svc, reaction_id, payload)
+    if isinstance(observed, JSONResponse):
+        return observed
+    return JSONResponse({"reaction_id": reaction_id, "status": observed["status"]}, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+async def _observe_classaction_provider(request, svc, reaction_id, payload):
+    from modules.foundups.classaction.src.reaction_provider import ReactionProviderUnavailable, VideoObservation
+    from modules.foundups.classaction.src.reaction_service import ReactionConflictError
+
+    verifier = getattr(request.app.state, "classaction_provider_verifier", None)
+    if not callable(verifier):
+        return JSONResponse({"detail": "provider_verification_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    # The YouTube video record does not enumerate public playlists containing the video.
+    # The editor independently reviews the publishing channel's playlist placement.
+    if type(payload.get("in_public_playlist")) is not bool:
+        return JSONResponse({"detail": "playlist_review_required"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
     try:
-        res = await run_in_threadpool(
-            svc.sync_provider_status,
-            reaction_id=reaction_id,
-            provider_privacy_status=str(payload.get("provider_privacy_status") or "unlisted"),
-            exists=bool(payload.get("exists", True)),
-            embeddable=bool(payload.get("embeddable", True)),
-            in_public_playlist=bool(payload.get("in_public_playlist", False)),
-        )
-    except KeyError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(res, status_code=200, headers=_MEMBER_PRIVATE_HEADERS)
+        video_id = await run_in_threadpool(svc.provider_target, reaction_id)
+        observation = await run_in_threadpool(verifier, video_id)
+        if type(observation) is not VideoObservation:
+            raise ReactionProviderUnavailable
+        return await run_in_threadpool(svc.record_provider_observation, reaction_id, observation, payload["in_public_playlist"])
+    except KeyError:
+        return JSONResponse({"detail": "reaction_not_found"}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionConflictError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionProviderUnavailable:
+        return JSONResponse({"detail": "provider_verification_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+async def _classaction_workflow_write(request, operation, required, *, optional=(), operator=False,
+                                      include_actor=True, route_args=None, created=False):
+    from modules.foundups.classaction.src.workflows_service import (
+        ClassActionWorkflowsService, WorkflowOwnerUnavailable, WorkflowStateError, WorkflowValidationError,
+    )
+    svc, ctx, payload, err = await _authenticate_classaction_json_post(
+        request, service_attr="classaction_workflows_service", expected_service_type=ClassActionWorkflowsService,
+        unavailable_detail="classaction_workflows_unavailable",
+    )
+    if err is not None:
+        return err
+    if operator:
+        err = _require_classaction_operator(request, ctx.requester_handle)
+        if err is not None:
+            return err
+    if any(k not in payload for k in required):
+        return JSONResponse({"detail": "required_workflow_field_missing"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    values = {}
+    for key in (*required, *optional):
+        if key not in payload:
+            continue
+        value = payload[key]
+        allowed_type = {"withdraw": bool, "endorsement_consent": bool, "review_consent": bool,
+                        "credits_amount": int, "source_urls": list}.get(key, str)
+        if type(value) is not allowed_type:
+            return JSONResponse({"detail": "invalid_workflow_field"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+        values["actor_id" if key == "target_actor_id" else key] = value
+    if include_actor:
+        values["actor_id"] = ctx.requester_handle
+    try:
+        result = await run_in_threadpool(getattr(svc, operation), **values, **(route_args or {}))
+    except KeyError:
+        return JSONResponse({"detail": "record_unavailable"}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowOwnerUnavailable as exc:
+        return JSONResponse({"detail": str(exc), "retryable": True}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    except PermissionError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowStateError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowValidationError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    status = 201 if created and not result.get("idempotent_replay") else 200
+    return JSONResponse(result, status_code=status, headers=_MEMBER_PRIVATE_HEADERS)
 
 
 @app.post("/pfmall/classaction/documentation")
 async def classaction_submit_documentation(request: Request) -> JSONResponse:
-    from modules.foundups.classaction.src.workflows_service import (
-        ClassActionWorkflowsService,
-        WorkflowValidationError,
+    return await _classaction_workflow_write(
+        request, "submit_documentation_contribution",
+        ("case_id", "doc_id", "citation_url", "edition_revision", "source_revision", "review_consent", "idempotency_key"),
+        optional=("note",), created=True,
     )
-
-    svc, ctx, payload, err = await _authenticate_classaction_json_post(
-        request,
-        service_attr="classaction_workflows_service",
-        expected_service_type=ClassActionWorkflowsService,
-        unavailable_detail="classaction_workflows_unavailable",
-    )
-    if err is not None:
-        return err
-    try:
-        res = await run_in_threadpool(
-            svc.submit_documentation_contribution,
-            actor_id=ctx.requester_handle,
-            case_id=str(payload.get("case_id") or ""),
-            doc_id=str(payload.get("doc_id") or ""),
-            citation_url=str(payload.get("citation_url") or ""),
-            note=str(payload.get("note") or ""),
-        )
-    except WorkflowValidationError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(res, status_code=201, headers=_MEMBER_PRIVATE_HEADERS)
 
 
 @app.post("/pfmall/classaction/compute/assign")
 async def classaction_assign_compute(request: Request) -> JSONResponse:
-    from modules.foundups.classaction.src.workflows_service import (
-        ClassActionWorkflowsService,
-        WorkflowStateError,
-        WorkflowValidationError,
-    )
-
-    svc, ctx, payload, err = await _authenticate_classaction_json_post(
-        request,
-        service_attr="classaction_workflows_service",
-        expected_service_type=ClassActionWorkflowsService,
-        unavailable_detail="classaction_workflows_unavailable",
-    )
-    if err is not None:
-        return err
-    try:
-        res = await run_in_threadpool(
-            svc.assign_compute,
-            actor_id=ctx.requester_handle,
-            case_id=str(payload.get("case_id") or ""),
-            credits_amount=int(payload.get("credits_amount") or 0),
-            idempotency_key=str(payload.get("idempotency_key") or ""),
-            simulate_failure=bool(payload.get("simulate_failure", False)),
-        )
-    except (WorkflowValidationError, ValueError, TypeError) as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
-    except WorkflowStateError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=402, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(res, status_code=200 if res.get("idempotent_replay") else 201, headers=_MEMBER_PRIVATE_HEADERS)
+    return await _classaction_workflow_write(request, "assign_compute", ("case_id", "credits_amount", "idempotency_key"))
 
 
 @app.post("/pfmall/classaction/reddog/analyze")
 async def classaction_reddog_analyze(request: Request) -> JSONResponse:
-    from modules.foundups.classaction.src.workflows_service import (
-        ClassActionWorkflowsService,
-        RedDogProviderUnavailable,
-        WorkflowValidationError,
-    )
-
-    svc, ctx, payload, err = await _authenticate_classaction_json_post(
-        request,
-        service_attr="classaction_workflows_service",
-        expected_service_type=ClassActionWorkflowsService,
-        unavailable_detail="classaction_workflows_unavailable",
-    )
-    if err is not None:
-        return err
-    try:
-        res = await run_in_threadpool(
-            svc.run_reddog_analysis,
-            actor_id=ctx.requester_handle,
-            case_id=str(payload.get("case_id") or ""),
-            doc_id=payload.get("doc_id"),
-            simulate_outage=bool(payload.get("simulate_outage", False)),
-        )
-    except RedDogProviderUnavailable as exc:
-        return JSONResponse({"detail": str(exc), "retryable": True}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
-    except WorkflowValidationError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(res, status_code=200, headers=_MEMBER_PRIVATE_HEADERS)
+    return await _classaction_workflow_write(request, "run_reddog_analysis", ("case_id",), optional=("doc_id",))
 
 
 @app.post("/pfmall/classaction/proposals")
 async def classaction_submit_proposal(request: Request) -> JSONResponse:
-    from modules.foundups.classaction.src.workflows_service import (
-        ClassActionWorkflowsService,
-        WorkflowValidationError,
-    )
+    return await _classaction_workflow_write(request, "submit_case_proposal", ("idempotency_key", "title", "case_subject", "summary"),
+                                            optional=("source_urls",), created=True)
 
-    svc, ctx, payload, err = await _authenticate_classaction_json_post(
-        request,
-        service_attr="classaction_workflows_service",
-        expected_service_type=ClassActionWorkflowsService,
-        unavailable_detail="classaction_workflows_unavailable",
+
+@app.post("/pfmall/classaction/proposals/{proposal_id}/revise")
+async def classaction_revise_proposal(proposal_id: str, request: Request) -> JSONResponse:
+    return await _classaction_workflow_write(
+        request, "revise_proposal", ("expected_content_sha256", "title", "case_subject", "summary", "source_urls"),
+        route_args={"proposal_id": proposal_id},
     )
-    if err is not None:
-        return err
-    try:
-        res = await run_in_threadpool(
-            svc.submit_case_proposal,
-            actor_id=ctx.requester_handle,
-            idempotency_key=str(payload.get("idempotency_key") or ""),
-            title=str(payload.get("title") or ""),
-            case_subject=str(payload.get("case_subject") or ""),
-            summary=str(payload.get("summary") or ""),
-        )
-    except WorkflowValidationError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(res, status_code=200 if res.get("idempotent_replay") else 201, headers=_MEMBER_PRIVATE_HEADERS)
 
 
 @app.post("/pfmall/classaction/proposals/{proposal_id}/promote")
 async def classaction_promote_proposal(proposal_id: str, request: Request) -> JSONResponse:
-    from modules.foundups.classaction.src.workflows_service import (
-        ClassActionWorkflowsService,
-        WorkflowStateError,
-        WorkflowValidationError,
-    )
-
-    svc, ctx, payload, err = await _authenticate_classaction_json_post(
-        request,
-        service_attr="classaction_workflows_service",
-        expected_service_type=ClassActionWorkflowsService,
-        unavailable_detail="classaction_workflows_unavailable",
-    )
-    if err is not None:
-        return err
-    op_err = _require_classaction_operator(request, ctx.requester_handle)
-    if op_err is not None:
-        return op_err
-    try:
-        res = await run_in_threadpool(
-            svc.approve_and_promote_proposal,
-            proposal_id=proposal_id,
-            expected_content_sha256=str(payload.get("expected_content_sha256") or ""),
-            child_foundup_id=str(payload.get("child_foundup_id") or ""),
-        )
-    except KeyError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
-    except WorkflowValidationError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
-    except WorkflowStateError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(res, status_code=200, headers=_MEMBER_PRIVATE_HEADERS)
+    return await _classaction_workflow_write(request, "approve_and_promote_proposal", ("expected_content_sha256", "child_foundup_id"),
+                                            operator=True, include_actor=False, route_args={"proposal_id": proposal_id})
 
 
 @app.post("/pfmall/classaction/attorney/interest")
 async def classaction_attorney_interest(request: Request) -> JSONResponse:
-    from modules.foundups.classaction.src.workflows_service import (
-        ClassActionWorkflowsService,
-        WorkflowValidationError,
-    )
-
-    svc, ctx, payload, err = await _authenticate_classaction_json_post(
-        request,
-        service_attr="classaction_workflows_service",
-        expected_service_type=ClassActionWorkflowsService,
-        unavailable_detail="classaction_workflows_unavailable",
-    )
-    if err is not None:
-        return err
-    try:
-        res = await run_in_threadpool(
-            svc.register_attorney_interest,
-            actor_id=ctx.requester_handle,
-            case_id=str(payload.get("case_id") or ""),
-            bar_state=str(payload.get("bar_state") or ""),
-            firm_domain=str(payload.get("firm_domain") or ""),
-        )
-    except WorkflowValidationError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(res, status_code=200, headers=_MEMBER_PRIVATE_HEADERS)
+    return await _classaction_workflow_write(request, "register_attorney_interest", ("case_id", "bar_state", "firm_domain"),
+                                            optional=("endorsement_consent",))
 
 
 @app.post("/pfmall/classaction/attorney/vetting")
 async def classaction_attorney_vetting(request: Request) -> JSONResponse:
-    from modules.foundups.classaction.src.workflows_service import (
-        ClassActionWorkflowsService,
-        WorkflowValidationError,
-    )
+    return await _classaction_workflow_write(request, "set_attorney_vetting_status", ("target_actor_id", "case_id", "vetting_status"),
+                                            optional=("revoked_reason",), operator=True, include_actor=False)
 
-    svc, ctx, payload, err = await _authenticate_classaction_json_post(
-        request,
-        service_attr="classaction_workflows_service",
-        expected_service_type=ClassActionWorkflowsService,
-        unavailable_detail="classaction_workflows_unavailable",
-    )
-    if err is not None:
-        return err
-    op_err = _require_classaction_operator(request, ctx.requester_handle)
-    if op_err is not None:
-        return op_err
-    try:
-        res = await run_in_threadpool(
-            svc.set_attorney_vetting_status,
-            actor_id=str(payload.get("target_actor_id") or ""),
-            case_id=str(payload.get("case_id") or ""),
-            vetting_status=str(payload.get("vetting_status") or ""),
-            revoked_reason=str(payload.get("revoked_reason") or ""),
-        )
-    except KeyError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
-    except WorkflowValidationError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(res, status_code=200, headers=_MEMBER_PRIVATE_HEADERS)
+
+async def _read_classaction_workflow(request):
+    from modules.foundups.classaction.src.workflows_service import ClassActionWorkflowsService
+    from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import ClerkIntakePolicy
+    svc = getattr(request.app.state, "classaction_workflows_service", None)
+    clerk = _classaction_clerk_policy(request)
+    if type(svc) is not ClassActionWorkflowsService or type(clerk) is not ClerkIntakePolicy:
+        return None, None, JSONResponse({"detail": "classaction_workflows_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    ctx = await _verify_member_get_session(request, clerk)
+    if ctx is None or not ctx.authenticated:
+        return None, None, JSONResponse({"detail": "not_authorized"}, status_code=401, headers=_MEMBER_PRIVATE_HEADERS)
+    err = await _classaction_admission_error(request, ctx.requester_handle)
+    return svc, ctx.requester_handle, err
 
 
 @app.get("/pfmall/classaction/attorney/counsel-workspace")
-async def classaction_counsel_workspace(request: Request, case_id: str = Query(...)) -> JSONResponse:
-    from modules.foundups.classaction.src.workflows_service import ClassActionWorkflowsService
-    from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import ClerkIntakePolicy
-
-    svc = getattr(request.app.state, "classaction_workflows_service", None)
-    clerk_policy = getattr(request.app.state, "clerk_intake_policy", None)
-    if (
-        svc is None
-        or type(svc) is not ClassActionWorkflowsService
-        or clerk_policy is None
-        or type(clerk_policy) is not ClerkIntakePolicy
-    ):
-        return JSONResponse({"detail": "classaction_workflows_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
-
-    ctx = await _verify_member_get_session(request, clerk_policy)
-    if ctx is None:
-        return JSONResponse({"detail": "invalid_request"}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
-    if not ctx.authenticated:
-        return JSONResponse({"detail": "not_authorized"}, status_code=401, headers=_MEMBER_PRIVATE_HEADERS)
-    if not svc.check_counsel_workspace_access(actor_id=ctx.requester_handle, case_id=case_id):
+async def classaction_counsel_workspace(request: Request, case_id: str) -> JSONResponse:
+    svc, actor, err = await _read_classaction_workflow(request)
+    if err is not None:
+        return err
+    if not await run_in_threadpool(svc.check_counsel_workspace_access, actor_id=actor, case_id=case_id):
         return JSONResponse({"detail": "counsel_vetting_required"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(
-        {"case_id": case_id, "actor_id": ctx.requester_handle, "restricted_workspace": "COUNSEL_VETTED_ACCESS"},
-        status_code=200,
-        headers=_MEMBER_PRIVATE_HEADERS,
-    )
+    return JSONResponse({"detail": "protected_workspace_owner_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+@app.get("/pfmall/classaction/endorsements")
+async def classaction_get_endorsement_ballot(request: Request, case_id: str) -> JSONResponse:
+    from modules.foundups.classaction.src.workflows_service import WorkflowOwnerUnavailable, WorkflowValidationError
+    svc, actor, err = await _read_classaction_workflow(request)
+    if err is not None:
+        return err
+    try:
+        ballot = await run_in_threadpool(svc.ballot, actor_id=actor, case_id=case_id)
+    except PermissionError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowOwnerUnavailable as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowValidationError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    return JSONResponse(ballot, headers=_MEMBER_PRIVATE_HEADERS)
 
 
 @app.post("/pfmall/classaction/endorsements")
 async def classaction_cast_endorsement(request: Request) -> JSONResponse:
-    from modules.foundups.classaction.src.workflows_service import (
-        ClassActionWorkflowsService,
-        WorkflowValidationError,
-    )
-
-    svc, ctx, payload, err = await _authenticate_classaction_json_post(
-        request,
-        service_attr="classaction_workflows_service",
-        expected_service_type=ClassActionWorkflowsService,
-        unavailable_detail="classaction_workflows_unavailable",
-    )
-    if err is not None:
-        return err
-    try:
-        res = await run_in_threadpool(
-            svc.cast_coalition_endorsement,
-            actor_id=ctx.requester_handle,
-            case_id=str(payload.get("case_id") or ""),
-            candidate_label=str(payload.get("candidate_label") or ""),
-            withdraw=bool(payload.get("withdraw", False)),
-        )
-    except WorkflowValidationError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
-    return JSONResponse(res, status_code=200, headers=_MEMBER_PRIVATE_HEADERS)
+    return await _classaction_workflow_write(request, "cast_coalition_endorsement", ("case_id",), optional=("candidate_id", "withdraw"))
 
 
 # ---------------------------------------------------------------------------

@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <script src="/member/js/mall-video-projection.js?v=26"></script>
+  <script>
+    // Transfer every /classaction/* entry directly into Play FoundUps Mall's ClassAction tiles.
+    if (window.mallVideoProjection?.openResearchApp?.(window.location)) {
+      document.documentElement.hidden = true;
+    } else {
+      window.location.replace('/member/?foundup=classaction&fractal=1');
+    }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ClassAction | FoundUps Mall POC</title>
+  <title>ClassAction | PLAY FOUNDUPS</title>
   <meta name="description" content="ClassAction FoundUp Stage 1 POC: public legal research, case cubes, synthetic walkthroughs, and counsel gate preview.">
   <meta name="theme-color" content="#08080f">
   <meta name="robots" content="noindex, nofollow">
@@ -19,29 +28,16 @@
       <div class="ca-topbar-row">
         <a id="caBackToMall" class="ca-nav-btn" href="/member/">
           <span aria-hidden="true">&larr;</span>
-          <span>Back to Mall</span>
+          <span>Play FoundUps</span>
         </a>
         <div class="ca-brand-title">
-          <span class="ca-kicker">p.fMALL &middot; Stage 1 POC</span>
-          <span class="ca-title">ClassAction</span>
+          <span class="ca-kicker">PLAY FOUNDUPS &middot; ClassAction</span>
+          <span class="ca-title">ClassAction Tiles</span>
         </div>
         <button id="caLargePrintBtn" type="button" class="ca-nav-btn ca-toggle-btn" aria-pressed="false">
           Large Print: Off
         </button>
       </div>
-      <nav class="ca-subnav" aria-label="ClassAction primary navigation">
-        <a class="ca-pill-link" href="/classaction/" data-ca-route="/">Home</a>
-        <a class="ca-pill-link" href="/classaction/case/CUBE-CA-001" data-ca-route="/case/CUBE-CA-001">SpaceX Cube</a>
-        <a class="ca-pill-link" href="/classaction/case/CUBE-CA-002" data-ca-route="/case/CUBE-CA-002">NVIDIA Cube</a>
-        <a class="ca-pill-link" href="/classaction/add-documentation" data-ca-route="/add-documentation">Add Docs</a>
-        <a class="ca-pill-link" href="/classaction/assign-compute" data-ca-route="/assign-compute">Compute</a>
-        <a class="ca-pill-link" href="/classaction/propose" data-ca-route="/propose">Red Dog &amp; Propose</a>
-        <a class="ca-pill-link" href="/classaction/attorney-gate" data-ca-route="/attorney-gate">Legal Team</a>
-        <a class="ca-pill-link" href="/member/?foundup=classaction&amp;fractal=1#tile:foundup:classaction">Fractal Mall</a>
-        <a class="ca-pill-link" href="/classaction/skills" data-ca-route="/skills">Skills</a>
-        <a class="ca-pill-link" href="/classaction/claimant" data-ca-route="/claimant">Claimant Demo</a>
-        <a class="ca-pill-link" href="/classaction/feedback" data-ca-route="/feedback">Feedback</a>
-      </nav>
     </header>
 
     <section class="ca-notice-banner" aria-label="Legal and security notices">
@@ -77,9 +73,16 @@
     </footer>
   </div>
 
-  <script src="/classaction/js/classaction-data.js"></script>
-  <script src="/classaction/js/classaction-gate.js"></script>
-  <script src="/classaction/js/classaction-app.js"></script>
+  <script>
+    if (!document.documentElement.hidden) {
+      for (const file of ['classaction-data.js', 'classaction-gate.js', 'classaction-app.js']) {
+        const script = document.createElement('script');
+        script.async = false;
+        script.src = '/classaction/js/' + file;
+        document.head.appendChild(script);
+      }
+    }
+  </script>
 </body>
 </html>
 

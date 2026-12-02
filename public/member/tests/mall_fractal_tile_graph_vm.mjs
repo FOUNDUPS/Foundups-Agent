@@ -3291,7 +3291,7 @@ await check('31. ClassAction fractal Video-View (no fractalAllVideos fallback), 
   assert.ok(grid.querySelector('[data-ca-video-empty="true"]'), 'authoritative empty state shown for ClassAction Videos');
   assert.ok(!grid.innerHTML.includes('unrelatedGlobal01'), 'NEVER falls back to fractalAllVideos');
 
-  // React handoff builds bounded AutoPost URL with reaction_intent & return_to anchor
+  // The tile supplies reader position. The admitted Mall creates the capture session.
   const handoff = tf.buildClassActionReactHandoff({
     tileId: 'tile:classaction:TILE-DOC-01',
     caseId: 'CUBE-CA-001',
@@ -3299,9 +3299,8 @@ await check('31. ClassAction fractal Video-View (no fractalAllVideos fallback), 
     sectionAnchor: 'sec-1-ca001-fit',
     scrollOffset: 120
   });
-  const hUrl = new URL(handoff.url);
-  assert.ok(hUrl.searchParams.get('reaction_intent'));
-  const retUrl = new URL(hUrl.searchParams.get('return_to'));
+  assert.equal(handoff.url, undefined);
+  const retUrl = new URL(handoff.returnTo);
   assert.equal(retUrl.searchParams.get('ca_case'), 'CUBE-CA-001');
   assert.equal(retUrl.searchParams.get('ca_doc'), 'TILE-DOC-01');
   assert.equal(retUrl.searchParams.get('ca_sec'), 'sec-1-ca001-fit');
@@ -3309,11 +3308,14 @@ await check('31. ClassAction fractal Video-View (no fractalAllVideos fallback), 
 
   // Scoped approved unlisted reaction requires guest consent, filters out wrong doc/unapproved
   const currentRev = pub.tiles['tile:classaction:TILE-DOC-01'].metadata.edition_revision;
-  tf.setClassActionReactions([
-    { reaction_id: 'r1', case_id: 'CUBE-CA-001', doc_id: 'TILE-DOC-01', edition_revision: 'sha256:oldrev000', section_anchor: 'sec-1-ca001-fit', video_id: 'caReact001', title: 'Hencely Reaction', duration_ms: 45000, privacy_status: 'unlisted', status: 'approved', audience: 'PUBLIC_APPROVED' },
+  const observations = [
+    { reaction_id: 'r1', case_id: 'CUBE-CA-001', doc_id: 'TILE-DOC-01', edition_revision: currentRev, section_anchor: 'sec-1-ca001-fit', video_id: 'caReact001', title: 'Hencely Reaction', duration_ms: 45000, privacy_status: 'unlisted', status: 'approved', audience: 'PUBLIC_APPROVED' },
+    { reaction_id: 'r4', case_id: 'CUBE-CA-001', doc_id: 'TILE-DOC-01', edition_revision: 'sha256:oldrev000', video_id: 'caEarlier01', title: 'Earlier edition', duration_ms: 45000, privacy_status: 'unlisted', status: 'approved', audience: 'PUBLIC_APPROVED' },
     { reaction_id: 'r2', case_id: 'CUBE-CA-002', doc_id: 'TILE-DOC-02', edition_revision: 'sha256:other', video_id: 'caReact002', title: 'Wrong Doc Reaction', duration_ms: 30000, privacy_status: 'unlisted', status: 'approved', audience: 'PUBLIC_APPROVED' },
     { reaction_id: 'r3', case_id: 'CUBE-CA-001', doc_id: 'TILE-DOC-01', edition_revision: currentRev, video_id: 'caPending03', title: 'Unapproved Reaction', duration_ms: 30000, privacy_status: 'unlisted', status: 'pending', audience: 'PUBLIC_APPROVED' }
-  ]);
+  ];
+  tf.setClassActionReactions(observations.map(row => ({ ...row, embeddable: true, public_playlist: false,
+    link_reshare_consent: true, guest_viewing_consent: true })));
   assert.equal(tf.getClassActionVideosForTile('tile:classaction:TILE-DOC-01').length, 0, 'blocked before guest consent');
   tf.setClassActionGuestConsent(true);
   const visibleCa = tf.getClassActionVideosForTile('tile:classaction:TILE-DOC-01');
@@ -3338,6 +3340,107 @@ await check('31. ClassAction fractal Video-View (no fractalAllVideos fallback), 
 
   tf.navigateBack();
   assert.equal(tf.getFractalState().currentFocusTileId, 'tile:foundup:classaction');
+});
+
+await check('32. PLAY FOUNDUPS 35-FoundUp directory, search/sort, ClassAction Level-1/2 pure fractal tiles, + Propose gate & Split/Full-Screen/AutoPost handoff', async () => {
+  const guestDir = JSON.parse(readFileSync(join(memberRoot, 'foundup-directory.json'), 'utf8'));
+  const openResearch = JSON.parse(readFileSync(join(memberRoot, '..', 'classaction', 'open-research.json'), 'utf8'));
+  const rt = createRuntime();
+  rt.sandbox.window.mallVideoProjection = {
+    resolve(loc) {
+      const url = new URL(String(loc.href || 'https://play.foundups.com/member/'));
+      return url.searchParams.get('foundup') === 'classaction' ? 'classaction' : 'mall';
+    }
+  };
+  rt.sandbox.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('foundup-directory.json')) return { ok: true, async json() { return structuredClone(guestDir); } };
+    if (s.includes('open-research.json')) return { ok: true, async json() { return structuredClone(openResearch); } };
+    return { ok: false, async json() { return {}; } };
+  };
+  const tf = rt.sandbox.window.mallTileField;
+  await tf.mountGuestDirectory('mall');
+
+  const gridEl = rt.doc.getElementById('fractalTileGrid');
+  const mallCards = Array.from(gridEl.querySelectorAll('.fractal-tile'));
+  assert.ok(mallCards.length >= 35, 'Expected all 35+ FoundUps in root tile grid without 6-card cutoff, got ' + mallCards.length);
+  const renderedIds = mallCards.map(el => el.getAttribute('data-tile-id'));
+  for (const requiredId of [
+    'tile:foundup:move2japan', 'tile:foundup:undaodu', 'tile:foundup:foundups_main',
+    'tile:foundup:antifafm_001', 'tile:foundup:esingularity_001', 'tile:foundup:science_swarm_hub',
+    'tile:foundup:classaction', 'tile:foundup:hpc', 'tile:foundup:voteballots',
+    'tile:foundup:voice', 'tile:foundup:shop', 'tile:foundup:shield',
+    'tile:foundup:getk', 'tile:foundup:gotjunk_001', 'tile:foundup:magadoom_001',
+    'tile:foundup:layer_command', 'tile:foundup:hornet_hunter'
+  ]) {
+    assert.ok(renderedIds.includes(requiredId), 'Missing expected FoundUp tile: ' + requiredId);
+  }
+
+  // Search and sort across all 35+ tiles without leaving PLAY FOUNDUPS
+  tf.searchCatalog('ClassAction');
+  const filteredCards = Array.from(gridEl.querySelectorAll('.fractal-tile'));
+  assert.ok(filteredCards.some(el => el.getAttribute('data-tile-id') === 'tile:foundup:classaction'));
+  tf.searchCatalog('');
+  tf.setProjection('category_asc');
+  assert.equal(tf.getFractalState().currentFocusTileId, 'tile:mall:root');
+
+  // Tap ClassAction directly from PLAY FOUNDUPS directory (no throw on /member/ -> ClassAction transition)
+  await tf.explodeTile('tile:foundup:classaction');
+
+  const liveGrid = rt.doc.getElementById('fractalTileGrid');
+  const l1Cards = Array.from(liveGrid.querySelectorAll('.fractal-tile')).map(el => el.getAttribute('data-tile-id'));
+  for (const l1Id of [
+    'tile:classaction:CUBE-CA-001', 'tile:classaction:CUBE-CA-003',
+    'tile:classaction:CUBE-CA-004', 'tile:classaction:CUBE-CA-002',
+    'tile:classaction:TILE-PLUS-PROPOSE', 'tile:classaction:TILE-DOC-00',
+    'tile:classaction:action.attorney_portal', 'tile:classaction:action.skills_feedback'
+  ]) {
+    assert.ok(l1Cards.includes(l1Id), 'Missing ClassAction L1 tile: ' + l1Id);
+  }
+  assert.ok(rt.doc.querySelector('[data-ca-traction="true"]'), 'Case tiles render traction metadata strip');
+  assert.ok(rt.doc.querySelector('[data-ca-plus-launch="true"]'), '+ Propose / Launch tile rendered');
+
+  // Signed-out + Propose / Launch -> membership gate ("Become a Member to Launch")
+  tf.explodeTile('tile:classaction:TILE-PLUS-PROPOSE');
+  const leaf = rt.doc.getElementById('fractalLeafSurface');
+  assert.ok(leaf.querySelector('[data-ca-membership-gate="true"]'), '+ Propose / Launch shows membership gate when signed out');
+
+  // Member -> + Propose / Launch shows Red Dog Quarantine CA-v1 intake; Doc -> Split/Full-Screen & Record Video AutoPost handoff
+  const startedCaptures = [];
+  rt.sandbox.window.classActionResearch = {
+    isMember: () => true,
+    startCapture: (scope, handoff) => { startedCaptures.push({ scope, handoff }); },
+    signInFromReader: () => {},
+    reactions: async () => ({ items: [], total_eligible: 0 })
+  };
+  tf.navigateBack();
+  tf.explodeTile('tile:classaction:TILE-PLUS-PROPOSE');
+  assert.ok(leaf.querySelector('[data-ca-launch-form="true"]'), '+ Propose / Launch shows Red Dog Quarantine CA-v1 form for members');
+  tf.navigateBack();
+
+  // Case CUBE-CA-001 -> Level 2 shows action tiles + docs
+  tf.explodeTile('tile:classaction:CUBE-CA-001');
+  const l2Cards = Array.from(liveGrid.querySelectorAll('.fractal-tile')).map(el => el.getAttribute('data-tile-id'));
+  for (const actId of [
+    'tile:classaction:action.harmed', 'tile:classaction:action.attorney_portal',
+    'tile:classaction:action.add_documentation', 'tile:classaction:action.assign_compute',
+    'tile:classaction:action.reaction_video', 'tile:classaction:TILE-DOC-01'
+  ]) {
+    assert.ok(l2Cards.includes(actId), 'Missing CUBE-CA-001 L2 tile: ' + actId);
+  }
+
+  // Open TILE-DOC-01 -> toggle Split/Full-Screen -> click Record Video (60s AutoPost)
+  tf.explodeTile('tile:classaction:TILE-DOC-01');
+  const toggleBtn = leaf.querySelector('[data-ca-canvas-toggle="true"]');
+  assert.ok(toggleBtn, 'Doc reader includes Full Screen / Split View canvas toggle');
+  toggleBtn.fire('click');
+  assert.equal(tf.getCanvasMode(), 'fullscreen');
+  const reactBtn = leaf.querySelector('[data-ca-react-link="true"]');
+  assert.ok(reactBtn, 'Doc reader includes Record Video (60s AutoPost) action');
+  reactBtn.fire('click');
+  assert.equal(startedCaptures.length, 1);
+  assert.equal(startedCaptures[0].scope.docId, 'TILE-DOC-01');
+  assert.ok(startedCaptures[0].handoff.returnTo.includes('ca_doc=TILE-DOC-01'));
 });
 
 console.log(`mall_fractal_tile_graph_vm.mjs: ${checks} passed.`);

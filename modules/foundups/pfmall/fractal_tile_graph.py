@@ -2925,10 +2925,20 @@ def _add_classaction_fractal(
         for doc_id, ed in PUBLIC_EDITIONS_BY_ID.items()
         if "CUBE-CA-002" in ed["applicable_case_ids"]
     ]
+    ca3_doc_links = [
+        f"tile:classaction:{doc_id}"
+        for doc_id, ed in PUBLIC_EDITIONS_BY_ID.items()
+        if "CUBE-CA-003" in ed["applicable_case_ids"]
+    ]
+    ca4_doc_links = [
+        f"tile:classaction:{doc_id}"
+        for doc_id, ed in PUBLIC_EDITIONS_BY_ID.items()
+        if "CUBE-CA-004" in ed["applicable_case_ids"]
+    ]
 
     tiles["tile:classaction:CUBE-CA-001"] = make_tile(
         tile_id="tile:classaction:CUBE-CA-001",
-        display_name="CUBE-CA-001: SpaceX / Starlink Research Subject",
+        display_name="Starlink — Iran Conflict",
         tile_kind="community_fractal",
         visibility_scope="public",
         owner_namespace="sector.classaction.foundups",
@@ -2937,19 +2947,62 @@ def _add_classaction_fractal(
         dag_edges={"cross_links": ca1_doc_links},
         action_target={"primary_url": "/classaction/?case=CUBE-CA-001"},
         evidence_status="claim_requires_independent_evidence",
-        search_keywords=["ClassAction", "CUBE-CA-001", "SpaceX", "Starlink", "Hencely"],
+        search_keywords=["ClassAction", "CUBE-CA-001", "SpaceX", "Starlink", "Iran", "Hencely"],
         metadata={
             "foundup_id": "classaction_ca_001",
             "parent_foundup_id": "classaction",
             "classaction_case_id": "CUBE-CA-001",
             "legal_procedure_status": "no_filing_verified_in_scope",
+            "traction": {"status_label": "PRE-SUIT / DISPUTED", "supporters_count": 0, "verified_claimants_count": 0, "compute_assigned_cu": 0},
             "wsp80_orchestration_authority": False,
             "scoped_video_deck_empty_message": "No reviewed reactions yet for CUBE-CA-001.",
         },
     )
+    tiles["tile:classaction:CUBE-CA-003"] = make_tile(
+        tile_id="tile:classaction:CUBE-CA-003",
+        display_name="Starlink — Ukraine Disruptions",
+        tile_kind="community_fractal",
+        visibility_scope="public",
+        owner_namespace="sector.classaction.foundups",
+        parent_tile_id=root_tid,
+        state="AMBER",
+        dag_edges={"cross_links": ca3_doc_links},
+        action_target={"primary_url": "/classaction/?case=CUBE-CA-003"},
+        evidence_status="claim_requires_independent_evidence",
+        search_keywords=["ClassAction", "CUBE-CA-003", "SpaceX", "Starlink", "Ukraine"],
+        metadata={
+            "parent_foundup_id": "classaction",
+            "classaction_case_id": "CUBE-CA-003",
+            "legal_procedure_status": "researched",
+            "traction": {"status_label": "CONGRESSIONAL OVERSIGHT", "supporters_count": 0, "verified_claimants_count": 0, "compute_assigned_cu": 0},
+            "wsp80_orchestration_authority": False,
+            "scoped_video_deck_empty_message": "No reviewed reactions yet for CUBE-CA-003.",
+        },
+    )
+    tiles["tile:classaction:CUBE-CA-004"] = make_tile(
+        tile_id="tile:classaction:CUBE-CA-004",
+        display_name="Starlink — Launch / FCC & Environmental",
+        tile_kind="community_fractal",
+        visibility_scope="public",
+        owner_namespace="sector.classaction.foundups",
+        parent_tile_id=root_tid,
+        state="AMBER",
+        dag_edges={"cross_links": ca4_doc_links},
+        action_target={"primary_url": "/classaction/?case=CUBE-CA-004"},
+        evidence_status="claim_requires_independent_evidence",
+        search_keywords=["ClassAction", "CUBE-CA-004", "SpaceX", "Starlink", "Launch", "FCC"],
+        metadata={
+            "parent_foundup_id": "classaction",
+            "classaction_case_id": "CUBE-CA-004",
+            "legal_procedure_status": "no_filing_verified_in_scope",
+            "traction": {"status_label": "TRACKING / PRE-SUIT", "supporters_count": 0, "verified_claimants_count": 0, "compute_assigned_cu": 0},
+            "wsp80_orchestration_authority": False,
+            "scoped_video_deck_empty_message": "No reviewed reactions yet for CUBE-CA-004.",
+        },
+    )
     tiles["tile:classaction:CUBE-CA-002"] = make_tile(
         tile_id="tile:classaction:CUBE-CA-002",
-        display_name="CUBE-CA-002: NVIDIA / Kistenmacher Research Subject",
+        display_name="NVIDIA — Kistenmacher Securities Class Action",
         tile_kind="community_fractal",
         visibility_scope="public",
         owner_namespace="sector.classaction.foundups",
@@ -2965,6 +3018,7 @@ def _add_classaction_fractal(
             "classaction_case_id": "CUBE-CA-002",
             "legal_procedure_status": "complaint_filed",
             "docket": "N.D. Cal. 5:26-cv-13448",
+            "traction": {"status_label": "ACTIVE FILING", "supporters_count": 0, "verified_claimants_count": 0, "compute_assigned_cu": 0},
             "wsp80_orchestration_authority": False,
             "scoped_video_deck_empty_message": "No reviewed reactions yet for CUBE-CA-002.",
         },
@@ -3012,11 +3066,28 @@ def _add_classaction_fractal(
             },
         )
 
+    tiles["tile:classaction:TILE-PLUS-PROPOSE"] = make_tile(
+        tile_id="tile:classaction:TILE-PLUS-PROPOSE",
+        display_name="+ Propose / Launch a Class Action",
+        tile_kind="system_cube",
+        visibility_scope="public",
+        owner_namespace="sector.classaction.foundups",
+        parent_tile_id=root_tid,
+        state="AMBER",
+        action_target={"primary_url": "/classaction/propose", "repo_path": "modules/foundups/classaction/src/workflows_service.py"},
+        evidence_status="verified_repo_or_receipt",
+        search_keywords=["ClassAction", "propose", "launch", "TILE-PLUS-PROPOSE"],
+        metadata={"classaction_action": "propose_launch", "parent_foundup_id": "classaction", "requires_membership": True, "plus_launch_tile": True},
+    )
+
     action_specs = [
-        ("add_documentation", "Add Documentation (Member Queue)", "/classaction/?action=add-documentation"),
-        ("assign_compute", "Assign Compute (FAM Credits)", "/classaction/?action=assign-compute"),
+        ("harmed", "Were You Harmed?", "/classaction/claimant"),
+        ("add_documentation", "+ Add Docs", "/classaction/add-documentation"),
+        ("assign_compute", "Assign Compute", "/classaction/assign-compute"),
         ("reddog_analysis", "Red Dog Analysis & Propose Case", "/classaction/?action=reddog-analysis"),
-        ("attorney_portal", "Attorney Portal — Legal Team", "/classaction/?action=attorney-portal"),
+        ("attorney_portal", "Attorney Portal — Legal Team", "/classaction/attorney-gate"),
+        ("reaction_video", "60s Reaction Video", "/classaction/?mode=videos"),
+        ("skills_feedback", "0102 Skills & Feedback", "/classaction/skills"),
     ]
     for slug, title, url in action_specs:
         atid = f"tile:classaction:action.{slug}"

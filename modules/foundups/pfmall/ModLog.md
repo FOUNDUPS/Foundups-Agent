@@ -1,3 +1,9 @@
+## 2026-12-03 — `PLAY FOUNDUPS` 35-FoundUp Guest Directory & ClassAction Fractal Repair (`CA-FRACTAL-M2M-REPAIR-v4`)
+
+- Updated `modules/foundups/pfmall/guest_directory.py` and regenerated `public/member/foundup-directory.json` (`35` public FoundUps: keeping the featured 6 cards first and adding all remaining registry/codebase FoundUps).
+- Updated `modules/foundups/pfmall/fractal_tile_graph.py` (`CUBE-CA-003`, `CUBE-CA-004`, traction metadata, `TILE-PLUS-PROPOSE`, Level-2 action tiles) and regenerated `projections/fractal_tile_graph.public.json` (`682` public tiles) & `projections/fractal_source_files.public.json`.
+- Updated `public/member/js/mall-video-projection.js`, `public/member/index.html`, `public/f/index.html`, `public/member/js/mall-tile-field.js`, `public/member/js/mall-tile-graph-client.js`, `public/member/css/mall-tile-field.css`, and `public/member/member-sw.js` so `play.foundups.com` and `classaction-fractal-preview` open `PLAY FOUNDUPS` directly with live 35-tile search/sort and 100% pure Fractal ClassAction tiles.
+
 ## 2026-12-03 — ClassAction Fractal UI merge, FOUNDUP_SCOPE_REGISTRY & `/pfmall/classaction/*` HTTP API
 
 - Reconciled 4-state Fractal Tile Graph (`7912e809`) onto current `main` (`#2508`/`#2459`) in `public/member/`.

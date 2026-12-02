@@ -9,18 +9,21 @@ Provides:
 
 from __future__ import annotations
 
+import re
 import secrets
 import sqlite3
 import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from modules.foundups.classaction.src.public_editions import PUBLIC_EDITIONS_BY_ID, VALID_CASE_IDS
+from modules.foundups.classaction.src.reaction_provider import VideoObservation
 
 MAX_REACTION_DURATION_MS = 60_000
 DEFAULT_INTENT_TTL_SECONDS = 900
+PROVIDER_OBSERVATION_MAX_AGE = 24 * 60 * 60
 
 ALLOWED_RETURN_HOSTS = frozenset({
     "play.foundups.com",
@@ -29,36 +32,37 @@ ALLOWED_RETURN_HOSTS = frozenset({
     "localhost",
     "127.0.0.1",
 })
-ALLOWED_RETURN_PATH_PREFIXES = ("/member/", "/classaction/", "/f/classaction")
+_PREVIEW_HOST = re.compile(r"foundupscom--classaction-[a-z0-9-]+\.(?:web\.app|firebaseapp\.com)")
+_SENSITIVE_RETURN_PARAMETERS = frozenset({"token", "access_token", "id_token", "session", "bearer", "secret",
+                                          "authorization", "reaction_intent", "intent_token", "email"})
 
 
 def is_allowed_return_url(url: str) -> bool:
     """Validate bounded allowlisted return URL for AutoPost reaction handoff."""
-    if not isinstance(url, str) or not url or len(url) > 1024:
+    if type(url) is not str or not url or len(url) > 1024 or url != url.strip():
         return False
-    trimmed = url.strip()
-    if trimmed.startswith("/") and not trimmed.startswith("//"):
-        parsed = urlparse(trimmed)
-        return (
-            not parsed.scheme
-            and not parsed.netloc
-            and any(parsed.path == p or parsed.path.startswith(p) for p in ALLOWED_RETURN_PATH_PREFIXES)
-        )
-    parsed = urlparse(trimmed)
-    host = (parsed.hostname or "").lower()
-    if parsed.scheme == "http" and host not in ("localhost", "127.0.0.1"):
+    if "\\" in url or any(ord(c) < 32 or ord(c) == 127 for c in url):
         return False
-    if parsed.scheme not in ("https", "http"):
+    try:
+        parsed = urlsplit(url)
+        host = (parsed.hostname or "").lower()
+        port = parsed.port
+    except ValueError:
         return False
-    if parsed.username or parsed.password:
+    if parsed.scheme or parsed.netloc:
+        local = host in ("localhost", "127.0.0.1")
+        if (not host or parsed.username is not None or parsed.password is not None
+                or not (host in ALLOWED_RETURN_HOSTS or _PREVIEW_HOST.fullmatch(host))
+                or not (parsed.scheme == "https" or (local and parsed.scheme == "http"))
+                or (port not in (443, None) and not local)):
+            return False
+    elif not url.startswith("/") or url.startswith("//"):
         return False
-    host_ok = (
-        host in ALLOWED_RETURN_HOSTS
-        or (host.startswith("foundupscom--") and (host.endswith(".web.app") or host.endswith(".firebaseapp.com")))
-    )
-    if not host_ok:
+    if (parsed.path != unquote(parsed.path) or any(part in (".", "..") for part in parsed.path.split("/"))
+            or any(key.lower() in _SENSITIVE_RETURN_PARAMETERS for key, _ in parse_qsl(parsed.query))):
         return False
-    return any(parsed.path == p or parsed.path.startswith(p) for p in ALLOWED_RETURN_PATH_PREFIXES)
+    return (parsed.path in ("/member/", "/member", "/member/index.html", "/f/classaction", "/f/classaction/app")
+            or parsed.path.startswith("/classaction/"))
 
 
 class ReactionValidationError(ValueError):
@@ -131,6 +135,14 @@ class ClassActionReactionService:
             """
         )
         self._conn.commit()
+        # Existing uploads predate explicit guest consent and provider observation.
+        with self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
+            columns = {row[1] for row in self._conn.execute("PRAGMA table_info(classaction_reactions)")}
+            if "guest_viewing_consent" not in columns:
+                self._conn.execute("ALTER TABLE classaction_reactions ADD COLUMN guest_viewing_consent INTEGER NOT NULL DEFAULT 0")
+            if "provider_verified_at" not in columns:
+                self._conn.execute("ALTER TABLE classaction_reactions ADD COLUMN provider_verified_at REAL")
 
     def create_capture_intent(
         self,
@@ -164,7 +176,9 @@ class ClassActionReactionService:
 
         ts = float(now if now is not None else time.time())
         token = "ca_ri_" + secrets.token_urlsafe(24)
-        eff_rev = edition_revision or edition["edition_revision"]
+        if edition_revision is not None and edition_revision != edition["edition_revision"]:
+            raise ReactionValidationError("edition_revision is no longer current")
+        eff_rev = edition["edition_revision"]
         clean_scroll = max(0, int(scroll_offset))
         with self._lock:
             self._conn.execute(
@@ -214,16 +228,19 @@ class ClassActionReactionService:
         embeddable: bool = True,
         link_reshare_consent: bool = False,
         title: str = "",
-        audience: str = "PUBLIC_APPROVED",
+        audience: str = "MEMBER_ONLY",
+        guest_viewing_consent: bool = False,
         now: Optional[float] = None,
     ) -> Dict[str, Any]:
         if not actor_id or not idempotency_key or not intent_token or not video_id:
             raise ReactionValidationError("actor_id, idempotency_key, intent_token, and video_id are required")
+        if not isinstance(intent_token, str):
+            raise ReactionValidationError("Invalid capture intent")
         if link_reshare_consent is not True:
             raise ReactionValidationError("Explicit YouTube unlisted link-reshare consent is required")
-        if duration_ms <= 0 or duration_ms > MAX_REACTION_DURATION_MS:
+        if type(duration_ms) is not int or duration_ms <= 0 or duration_ms > MAX_REACTION_DURATION_MS:
             raise ReactionValidationError("Reaction duration must be 1..60000 ms")
-        if segment_count != 1:
+        if type(segment_count) is not int or segment_count != 1:
             raise ReactionValidationError("ClassAction reactions must be single-segment")
         if privacy_status != "unlisted":
             raise ReactionValidationError("Reaction privacy_status must be unlisted")
@@ -231,22 +248,18 @@ class ClassActionReactionService:
             raise ReactionValidationError("Reaction must not join a public playlist")
         if embeddable is not True:
             raise ReactionValidationError("Reaction must be embeddable")
-        if audience not in ("PUBLIC_APPROVED", "MEMBER_ONLY", "COUNSEL_ONLY"):
-            raise ReactionValidationError(f"Invalid audience: {audience!r}")
+        if audience not in ("PUBLIC_APPROVED", "MEMBER_ONLY"):
+            raise ReactionValidationError("Invalid audience for unlisted video")
+        if type(guest_viewing_consent) is not bool or guest_viewing_consent != (audience == "PUBLIC_APPROVED"):
+            raise ReactionValidationError("Guest viewing requires explicit audience consent")
+        if not isinstance(video_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+            raise ReactionValidationError("Invalid YouTube video ID")
+        if type(idempotency_key) is not str or not 1 <= len(idempotency_key) <= 200 or type(title) is not str or len(title) > 200:
+            raise ReactionValidationError("Invalid attachment metadata")
 
         ts = float(now if now is not None else time.time())
-        with self._lock:
-            existing = self._conn.execute(
-                "SELECT * FROM classaction_reactions WHERE actor_id = ? AND idempotency_key = ?",
-                (actor_id, idempotency_key),
-            ).fetchone()
-            if existing is not None:
-                if existing["intent_token"] != intent_token or existing["video_id"] != video_id:
-                    raise ReactionConflictError("idempotency_key reused with different payload")
-                out = self._row_to_dict(existing)
-                out["idempotent_replay"] = True
-                return out
-
+        with self._lock, self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
             intent = self._conn.execute(
                 "SELECT * FROM reaction_capture_intents WHERE intent_token = ?",
                 (intent_token,),
@@ -255,21 +268,34 @@ class ClassActionReactionService:
                 raise ReactionValidationError("Unknown capture intent")
             if intent["actor_id"] != actor_id:
                 raise ReactionConflictError("Capture intent belongs to a different actor")
+            eff_title = title.strip() or f"60s Unlisted Reaction on {intent['doc_id']}"
+            existing = self._conn.execute(
+                "SELECT * FROM classaction_reactions WHERE actor_id = ? AND idempotency_key = ?",
+                (actor_id, idempotency_key),
+            ).fetchone()
+            if existing is not None:
+                if (existing["intent_token"] != intent_token or existing["video_id"] != video_id
+                        or existing["duration_ms"] != duration_ms or existing["title"] != eff_title
+                        or existing["audience"] != audience or bool(existing["guest_viewing_consent"]) != guest_viewing_consent):
+                    raise ReactionConflictError("idempotency_key reused with different payload")
+                out = self._row_to_dict(existing)
+                out["idempotent_replay"] = True
+                return out
+
             if ts > float(intent["expires_at_epoch"]):
                 raise ReactionValidationError("Capture intent expired")
             if intent["consumed_reaction_id"] is not None:
                 raise ReactionConflictError("Capture intent already consumed")
 
             reaction_id = "ca_rx_" + secrets.token_hex(10)
-            eff_title = (title or "").strip() or f"60s Unlisted Reaction on {intent['doc_id']}"
             self._conn.execute(
                 """
                 INSERT INTO classaction_reactions (
                     reaction_id, actor_id, idempotency_key, intent_token, video_id, title,
                     case_id, doc_id, edition_revision, section_anchor, duration_ms, segment_count,
                     privacy_status, public_playlist, embeddable, link_reshare_consent,
-                    audience, status, created_at_epoch, updated_at_epoch
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', ?, ?)
+                    audience, guest_viewing_consent, status, created_at_epoch, updated_at_epoch
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', ?, ?)
                 """,
                 (
                     reaction_id,
@@ -289,6 +315,7 @@ class ClassActionReactionService:
                     1,
                     1,
                     audience,
+                    int(guest_viewing_consent),
                     ts,
                     ts,
                 ),
@@ -297,7 +324,6 @@ class ClassActionReactionService:
                 "UPDATE reaction_capture_intents SET consumed_reaction_id = ? WHERE intent_token = ?",
                 (reaction_id, intent_token),
             )
-            self._conn.commit()
             created = self._conn.execute(
                 "SELECT * FROM classaction_reactions WHERE reaction_id = ?",
                 (reaction_id,),
@@ -319,13 +345,23 @@ class ClassActionReactionService:
         if new_status is None:
             raise ReactionValidationError(f"Unsupported moderation decision: {decision!r}")
         ts = float(now if now is not None else time.time())
-        with self._lock:
+        with self._lock, self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
             row = self._conn.execute(
                 "SELECT * FROM classaction_reactions WHERE reaction_id = ?",
                 (reaction_id,),
             ).fetchone()
             if row is None:
                 raise KeyError(f"Reaction not found: {reaction_id!r}")
+            if row["status"] == "withdrawn":
+                raise ReactionConflictError("withdrawn_reaction")
+            if decision == "approve" and (
+                row["provider_verified_at"] is None
+                or row["provider_verified_at"] < ts - PROVIDER_OBSERVATION_MAX_AGE
+                or (row["audience"] == "PUBLIC_APPROVED" and not row["guest_viewing_consent"])
+                or row["audience"] not in ("PUBLIC_APPROVED", "MEMBER_ONLY")
+            ):
+                raise ReactionConflictError("publication_evidence_required")
             self._conn.execute(
                 "UPDATE classaction_reactions SET status = ?, delist_reason = ?, updated_at_epoch = ? WHERE reaction_id = ?",
                 (new_status, reason or None, ts, reaction_id),
@@ -357,6 +393,40 @@ class ClassActionReactionService:
                 "SELECT * FROM classaction_reactions WHERE reaction_id = ?",
                 (reaction_id,),
             ).fetchone()
+            return self._row_to_dict(updated)
+
+    def provider_target(self, reaction_id: str) -> str:
+        with self._lock:
+            row = self._conn.execute("SELECT video_id FROM classaction_reactions WHERE reaction_id = ?",
+                                     (reaction_id,)).fetchone()
+        if row is None:
+            raise KeyError("Reaction not found")
+        return row["video_id"]
+
+    def record_provider_observation(self, reaction_id: str, observation: VideoObservation,
+                                    in_public_playlist: bool) -> Dict[str, Any]:
+        """Only a server provider read and an operator's playlist review can qualify a clip."""
+        with self._lock, self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
+            row = self._conn.execute("SELECT * FROM classaction_reactions WHERE reaction_id = ?",
+                                     (reaction_id,)).fetchone()
+            if row is None:
+                raise KeyError("Reaction not found")
+            if row["status"] == "withdrawn":
+                raise ReactionConflictError("withdrawn_reaction")
+            eligible = (observation.exists and observation.privacy == "unlisted" and observation.embeddable
+                        and observation.processed and 0 < observation.duration_ms <= MAX_REACTION_DURATION_MS
+                        and abs(row["duration_ms"] - observation.duration_ms) < 1000 and in_public_playlist is False)
+            ts = time.time()
+            self._conn.execute(
+                """UPDATE classaction_reactions SET provider_verified_at = ?, privacy_status = ?, embeddable = ?,
+                   public_playlist = ?, status = ?, delist_reason = ?, updated_at_epoch = ? WHERE reaction_id = ?""",
+                (ts if eligible else None, observation.privacy, int(observation.embeddable), int(in_public_playlist),
+                 row["status"] if eligible else "delisted", row["delist_reason"] if eligible else "provider_ineligible",
+                 ts, reaction_id),
+            )
+            updated = self._conn.execute("SELECT * FROM classaction_reactions WHERE reaction_id = ?",
+                                         (reaction_id,)).fetchone()
             return self._row_to_dict(updated)
 
     def sync_provider_status(
@@ -391,7 +461,8 @@ class ClassActionReactionService:
                 self._conn.execute(
                     """
                     UPDATE classaction_reactions
-                    SET status = 'delisted',
+                    SET status = CASE WHEN status = 'withdrawn' THEN status ELSE 'delisted' END,
+                        provider_verified_at = NULL,
                         delist_reason = ?,
                         privacy_status = ?,
                         public_playlist = ?,
@@ -418,6 +489,7 @@ class ClassActionReactionService:
     def query_discoverable_reactions(
         self,
         *,
+        foundup_id: Optional[str] = None,
         case_id: Optional[str] = None,
         doc_id: Optional[str] = None,
         edition_revision: Optional[str] = None,
@@ -432,8 +504,10 @@ class ClassActionReactionService:
             raise ReactionValidationError(f"Unknown case_id: {case_id!r}")
         if doc_id is not None and doc_id not in PUBLIC_EDITIONS_BY_ID:
             raise ReactionValidationError(f"Unknown doc_id: {doc_id!r}")
-        if case_id is None and doc_id is None:
-            raise ReactionValidationError("Scoped query requires case_id or doc_id")
+        if foundup_id not in (None, "classaction"):
+            raise ReactionValidationError("Unknown reaction FoundUp")
+        if case_id is None and doc_id is None and foundup_id is None:
+            raise ReactionValidationError("Scoped query requires foundup_id, case_id or doc_id")
 
         if viewer_role == "guest":
             if not guest_consent:
@@ -442,7 +516,7 @@ class ClassActionReactionService:
         elif viewer_role == "member":
             allowed_audiences = ("PUBLIC_APPROVED", "MEMBER_ONLY")
         else:
-            allowed_audiences = ("PUBLIC_APPROVED", "MEMBER_ONLY", "COUNSEL_ONLY")
+            allowed_audiences = ("PUBLIC_APPROVED", "MEMBER_ONLY")
 
         clauses = [
             "status = 'approved'",
@@ -450,9 +524,16 @@ class ClassActionReactionService:
             "public_playlist = 0",
             "embeddable = 1",
             "link_reshare_consent = 1",
+            "(audience != 'PUBLIC_APPROVED' OR guest_viewing_consent = 1)",
+            "provider_verified_at >= ?",
             f"audience IN ({','.join('?' for _ in allowed_audiences)})",
         ]
-        params: List[Any] = list(allowed_audiences)
+        params: List[Any] = [time.time() - PROVIDER_OBSERVATION_MAX_AGE, *allowed_audiences]
+        if foundup_id == "classaction" and case_id is None and doc_id is None:
+            allowed_pairs = [(case, doc) for doc, edition in PUBLIC_EDITIONS_BY_ID.items()
+                             for case in edition["applicable_case_ids"] if case in VALID_CASE_IDS]
+            clauses.append("(case_id, doc_id) IN (" + ",".join("(?,?)" for _ in allowed_pairs) + ")")
+            params.extend(item for pair in allowed_pairs for item in pair)
         if case_id is not None:
             clauses.append("case_id = ?")
             params.append(case_id)
@@ -467,7 +548,8 @@ class ClassActionReactionService:
         safe_limit = max(1, min(int(limit), 100))
         safe_offset = max(0, int(offset))
 
-        with self._lock:
+        with self._lock, self._conn:
+            self._conn.execute("BEGIN")
             total = int(
                 self._conn.execute(
                     f"SELECT COUNT(*) FROM classaction_reactions WHERE {where_sql}",
@@ -475,10 +557,13 @@ class ClassActionReactionService:
                 ).fetchone()[0]
             )
             rows = self._conn.execute(
-                f"SELECT * FROM classaction_reactions WHERE {where_sql} ORDER BY created_at_epoch DESC LIMIT ? OFFSET ?",
+                f"SELECT * FROM classaction_reactions WHERE {where_sql} ORDER BY created_at_epoch DESC, reaction_id LIMIT ? OFFSET ?",
                 tuple(params + [safe_limit, safe_offset]),
             ).fetchall()
-        items = [self._row_to_dict(r) for r in rows]
+        media_fields = ("reaction_id", "video_id", "title", "case_id", "doc_id", "edition_revision", "section_anchor",
+                        "duration_ms", "audience", "status", "privacy_status", "public_playlist", "embeddable",
+                        "link_reshare_consent", "guest_viewing_consent")
+        items = [{key: item[key] for key in media_fields} for item in map(self._row_to_dict, rows)]
         return {
             "items": items,
             "total_eligible": total,
@@ -505,6 +590,7 @@ class ClassActionReactionService:
             "public_playlist": bool(row["public_playlist"]),
             "embeddable": bool(row["embeddable"]),
             "link_reshare_consent": bool(row["link_reshare_consent"]),
+            "guest_viewing_consent": bool(row["guest_viewing_consent"]),
             "audience": row["audience"],
             "status": row["status"],
             "delist_reason": row["delist_reason"],

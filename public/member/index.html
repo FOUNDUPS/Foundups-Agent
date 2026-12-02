@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>p.fMALL | FoundUPS</title>
+  <title>PLAY FOUNDUPS | FoundUps Mall</title>
   <meta name="description" content="Invite-only FoundUPS Mall. Swipe through FoundUps and enter their shell handoff surfaces.">
   <meta name="theme-color" content="#08080f">
   <meta name="robots" content="noindex, nofollow">
@@ -292,8 +292,9 @@
           <button id="videoScopeInfo" type="button" aria-label="About this FoundUp" aria-haspopup="dialog">i</button>
         </div>
         <div class="mall-brand-cluster">
-          <a href="/" class="mall-brand-minimal" aria-label="FoundUPS home">
-            <img src="/logo-foundups.svg" alt="" class="mall-brand-logo-sm">
+          <a href="/" class="mall-brand-minimal" aria-label="PLAY FOUNDUPS home">
+            <span class="mall-brand-play">PLAY</span>
+            <img src="/logo-foundups.svg" alt="FOUNDUPS" class="mall-brand-logo-sm">
           </a>
           <a href="https://www.linkedin.com/company/foundups/" target="_blank" rel="noopener noreferrer" class="mall-brand-ln" aria-label="FoundUPS on LinkedIn" title="FoundUPS on LinkedIn">
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M19 3A2 2 0 0 1 21 5v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77Z"/></svg>
@@ -421,8 +422,12 @@
 
   <!-- Firebase SDK (for Firestore data) + Clerk Auth -->
   <script type="module" id="memberRuntime">
-    const publicVideo = !!(window.mallVideoProjection?.hostScope(window.location) &&
-      window.mallVideoProjection.resolve(window.location) || window.mallVideoProjection.publicEntryPath(window.location));
+    const publicVideo = Boolean(
+      window.mallVideoProjection?.resolve(window.location) === 'classaction' ||
+      (window.mallVideoProjection?.hostScope(window.location) &&
+        window.mallVideoProjection?.resolve(window.location)) ||
+      window.mallVideoProjection?.publicEntryPath(window.location)
+    );
     const publicProduct = !!window.Move2JapanSearch && window.Move2JapanSearch.isShellProductRoute(window.location);
 
     async function initializeMemberRuntime() {
@@ -639,6 +644,13 @@
       // The existing gate reaches this only after sign-in, invite admission and username.
       // This is presentation admission, not a new server-side editor grant.
       window.redDog?.setMemberAdmission?.(true);
+      const researchReturn = window.classActionResearch?.takeReaderReturn();
+      if (researchReturn) {
+        window.history.replaceState(window.history.state, '', researchReturn);
+        window.classActionResearch.admit(() => window.Clerk?.session?.getToken());
+        await window.mallVideoProjection.mount('classaction');
+        return;
+      }
       const admissionIntent = window.mallStateRestore?.consumeAdmissionIntent?.();
       if (admissionIntent) {
         window.history.replaceState(window.history.state, '', admissionIntent.returnPath);
@@ -1418,6 +1430,7 @@
   <script src="js/mall-planes.js?v=26"></script>
   <script src="js/mall-discovery-pager.js?v=26"></script>
   <script src="js/mall-tile-graph-client.js"></script>
+  <script src="js/classaction-research.js"></script>
   <script src="js/mall-tile-field.js?v=26"></script>
   <script src="js/mall-video-player.js?v=26"></script>
   <script src="js/account-concierge.js"></script>
@@ -1425,8 +1438,11 @@
   <script src="js/mall-state-restore.js?v=26"></script>
 
   <script id="productDiscoveryBoot">
-    const publicVideoScope = window.mallVideoProjection?.hostScope(window.location) &&
-      window.mallVideoProjection.resolve(window.location);
+    const publicVideoScope =
+      (window.mallVideoProjection?.resolve(window.location) === 'classaction' ||
+        window.mallVideoProjection?.hostScope(window.location))
+        ? window.mallVideoProjection.resolve(window.location)
+        : null;
     const publicEntry = window.mallVideoProjection?.publicEntryPath(window.location);
     if (publicEntry) {
       window.location.replace(publicEntry);

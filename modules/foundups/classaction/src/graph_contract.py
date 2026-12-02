@@ -117,6 +117,8 @@ def build_classaction_graph() -> Dict[str, Any]:
                 "tile:counsel:OUTREACH-STRATEGY-MATRIX",
                 "tile:counsel:FORMS-PROVISIONING",
                 "tile:case:CUBE-CA-001",
+                "tile:case:CUBE-CA-003",
+                "tile:case:CUBE-CA-004",
                 "tile:case:CUBE-CA-002",
                 "tile:action:TILE-PLUS-PROPOSE",
                 "tile:skill:classaction-hub-architect",
@@ -155,7 +157,7 @@ def build_classaction_graph() -> Dict[str, Any]:
         ),
         "tile:case:CUBE-CA-001": _make_node(
             tile_id="tile:case:CUBE-CA-001",
-            title="CUBE-CA-001: SpaceX / Starlink Research Subject",
+            title="Starlink — Iran Conflict",
             kind="case_cube",
             parent_tile_id=ROOT_TILE_ID,
             children_tile_ids=["tile:doc:TILE-DOC-01", "tile:doc:TILE-DOC-02"],
@@ -169,13 +171,78 @@ def build_classaction_graph() -> Dict[str, Any]:
                 "publication_date": "2026-11-28",
                 "observed_at": "2026-12-02T08:52:00+09:00",
                 "reviewer": "0102-ORCH",
-                "uncertainty": "Journalism is attributed reporting only. SpaceX denied the report on X; Iran Foreign Ministry called smuggled hardware 'lawful spoils' without confirming military use. No court filing verified within public web search scope as of 2026-12-02.",
+                "uncertainty": "Journalism is attributed reporting only. SpaceX and Pentagon officials disputed or denied claims; Iran Foreign Ministry called smuggled hardware 'lawful spoils'. No court filing verified within public web search scope as of 2026-12-02.",
             },
             a_rel={"cross_links": ["tile:doc:TILE-DOC-03", "tile:doc:TILE-DOC-04", "tile:doc:TILE-DOC-05"]},
+            extra={
+                "traction": {
+                    "status_label": "PRE-SUIT / DISPUTED",
+                    "supporters_count": 0,
+                    "verified_claimants_count": 0,
+                    "compute_assigned_cu": 0,
+                    "traction_disclosure": "PRE-SUIT / DISPUTED — notes SpaceX & Pentagon denials; traction metrics reflect verified non-synthetic activity (0 live).",
+                }
+            },
+        ),
+        "tile:case:CUBE-CA-003": _make_node(
+            tile_id="tile:case:CUBE-CA-003",
+            title="Starlink — Ukraine Disruptions",
+            kind="case_cube",
+            parent_tile_id=ROOT_TILE_ID,
+            children_tile_ids=[],
+            visibility_class="PUBLIC_APPROVED",
+            engineering_state="IMPLEMENTED_LOCAL",
+            evidence_type="attributed_allegation",
+            legal_procedure_status="researched",
+            case_scope="CUBE-CA-003",
+            source_provenance={
+                "source": "Nov 2026 Rep. Himes & Sens. Shaheen/Coons record-preservation & congressional oversight inquiries",
+                "observed_at": "2026-12-03T02:00:00+09:00",
+                "reviewer": "0102-ORCH",
+                "uncertainty": "Grounded in Nov 2026 congressional oversight record-preservation requests; no judicial liability finding or certified class.",
+            },
+            a_rel={"cross_links": ["tile:doc:TILE-DOC-01", "tile:doc:TILE-DOC-02", "tile:doc:TILE-DOC-03", "tile:doc:TILE-DOC-04", "tile:doc:TILE-DOC-05"]},
+            extra={
+                "traction": {
+                    "status_label": "CONGRESSIONAL OVERSIGHT",
+                    "supporters_count": 0,
+                    "verified_claimants_count": 0,
+                    "compute_assigned_cu": 0,
+                    "traction_disclosure": "CONGRESSIONAL OVERSIGHT — Rep. Himes & Sens. Shaheen/Coons record-preservation inquiries.",
+                }
+            },
+        ),
+        "tile:case:CUBE-CA-004": _make_node(
+            tile_id="tile:case:CUBE-CA-004",
+            title="Starlink — Launch / FCC & Environmental",
+            kind="case_cube",
+            parent_tile_id=ROOT_TILE_ID,
+            children_tile_ids=[],
+            visibility_class="PUBLIC_APPROVED",
+            engineering_state="IMPLEMENTED_LOCAL",
+            evidence_type="attributed_allegation",
+            legal_procedure_status="no_filing_verified_in_scope",
+            case_scope="CUBE-CA-004",
+            source_provenance={
+                "source": "Commercial & regulatory FCC/environmental orbital and launch accountability track",
+                "observed_at": "2026-12-03T02:00:00+09:00",
+                "reviewer": "0102-ORCH",
+                "uncertainty": "Regulatory/environmental tracking only; no certified class action verified in scope.",
+            },
+            a_rel={"cross_links": ["tile:doc:TILE-DOC-01", "tile:doc:TILE-DOC-02", "tile:doc:TILE-DOC-03", "tile:doc:TILE-DOC-04", "tile:doc:TILE-DOC-05"]},
+            extra={
+                "traction": {
+                    "status_label": "TRACKING / PRE-SUIT",
+                    "supporters_count": 0,
+                    "verified_claimants_count": 0,
+                    "compute_assigned_cu": 0,
+                    "traction_disclosure": "TRACKING / PRE-SUIT — commercial and regulatory accountability track.",
+                }
+            },
         ),
         "tile:case:CUBE-CA-002": _make_node(
             tile_id="tile:case:CUBE-CA-002",
-            title="CUBE-CA-002: NVIDIA / Kistenmacher Research Subject",
+            title="NVIDIA — Kistenmacher Securities Class Action",
             kind="case_cube",
             parent_tile_id=ROOT_TILE_ID,
             children_tile_ids=[],
@@ -192,7 +259,17 @@ def build_classaction_graph() -> Dict[str, Any]:
                 "reviewer": "0102-ORCH",
                 "uncertainty": "Filed proposed PSLRA securities class action before Hon. Charles R. Breyer; lead plaintiff deadline Jan 8, 2027; initial CMC Feb 12, 2027. Establishes neither class certification, liability, nor court-appointed lead counsel.",
             },
-            a_rel={"cross_links": ["tile:doc:TILE-DOC-01", "tile:doc:TILE-DOC-02", "tile:doc:TILE-DOC-03", "tile:doc:TILE-DOC-04", "tile:doc:TILE-DOC-05"]},
+            a_rel={"cross_links": ["tile:doc:TILE-DOC-02", "tile:doc:TILE-DOC-03", "tile:doc:TILE-DOC-04", "tile:doc:TILE-DOC-05"]},
+            extra={
+                "traction": {
+                    "status_label": "ACTIVE FILING",
+                    "supporters_count": 0,
+                    "verified_claimants_count": 0,
+                    "compute_assigned_cu": 0,
+                    "docket": "5:26-cv-13448 N.D. Cal. (filed Nov 9, 2026)",
+                    "traction_disclosure": "ACTIVE FILING — complaint filed N.D. Cal. Nov 9, 2026.",
+                }
+            },
         ),
         "tile:doc:TILE-DOC-01": _make_node(
             tile_id="tile:doc:TILE-DOC-01",
