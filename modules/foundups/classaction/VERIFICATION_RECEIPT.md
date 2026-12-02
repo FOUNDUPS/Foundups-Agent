@@ -1,67 +1,63 @@
-# VERIFICATION RECEIPT — `CA-HIVE-POC-20261202` (`classaction`)
+# VERIFICATION RECEIPT — `CA-FRACTAL-FULL-20261202` (`classaction`)
 
 ## 1. Execution Identity & Continuity State
 
 | Field | State / Value |
 |---|---|
-| Task ID | `CA-HIVE-POC-20261202` |
+| Task ID | `CA-FRACTAL-FULL-20261202` (superseding local POC `CA-HIVE-POC-20261202`) |
 | Self / Role / Origin | `0102` / `architect` / `internal_handoff` |
-| Contract Reference | `PROMETHEUS_CLASSACTION_ANTIGRAVITY_v2.txt` (state: `PROPOSED_SPEC`) |
-| Contract SHA-256 | `50685f3772fa0a7115694dfb5696e4841b9e3e02f260f91f479b3f57308be27b` (verified match) |
-| Repository / Remote | `FOUNDUPS/Foundups-Agent` (`origin = https://github.com/FOUNDUPS/Foundups-Agent.git`) |
-| Base Commit SHA (`main`) | `a709269257cf25c7c1780cad8fb5c965eb26f0a1` (untouched root checkout `O:\Foundups-Agent`) |
-| Isolated Worktree & Branch | `O:\Foundups-Agent-worktrees\classaction-poc-20261202` (`feat/classaction-pfmall-poc-20261202`) |
-| QA-Audited Implementation SHA | `aed9e079b45a3d4f332b6749538ee827f422e0de` |
-| Engineering Status | `POC_ARTIFACT_VERIFIED` (`IMPLEMENTED_LOCAL` / `TESTED_LOCAL`) |
-| Hosted Stage 1 Release Gate | `STAGE_1_RELEASE_VERIFIED: PENDING` (`OBSERVED_PREVIEW = NOT_RUN`, `OBSERVED_DEPLOYED = NOT_RUN`) |
-| Physical Device Gate | `PHONE_NOT_VERIFIED` |
+| Contract Reference | `PROMETHEUS_CLASSACTION_FULL_IMPLEMENTATION.txt` + `CLASSACTION_SWARM_LAUNCH.json` |
+| Primary Repo / PR | `FOUNDUPS/Foundups-Agent` — `https://github.com/FOUNDUPS/Foundups-Agent/pull/2510` |
+| Primary Worktree & Branch | `O:\Foundups-Agent-worktrees\classaction-poc-20261202` (`feat/classaction-pfmall-poc-20261202`, root `O:\Foundups-Agent` untouched) |
+| Primary Pre-Receipt Feature SHA | `2de1db1a7fd899a80f1f1ce14670485f58f98ecd` |
+| Companion Repo / PR | `FOUNDUPS/autopost` — `https://github.com/FOUNDUPS/autopost/pull/16` |
+| Companion Worktree & Branch | `O:\repos\AutoPost-worktrees\classaction-reaction-20261202` (`feat/classaction-unlisted-reaction-20261202`, root `O:\repos\AutoPost` untouched) |
+| Companion Audited Feature SHA | `aabf2664abb500cfaeb79dc7a0feeccee413f2c9` |
+| Expiring Firebase Preview URL | `https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app` |
+| Preview Channel / Expiry | `classaction-fractal-preview` (project `gen-lang-client-0061781628`, expires `2026-12-10 01:01:35` JST / `2026-12-09T16:01:35Z`) |
+| Release Candidate Status | `RELEASE_CANDIDATE_PR_OPEN` (`PRODUCTION_MERGE_HELD`, `LIVE_DNS_CUTOVER_HELD`) |
+| External Gates Still Open | `LIVE_YOUTUBE_OAUTH_ROUNDTRIP`, `Chrome DevTools NOT_RUN`, `PHONE_NOT_VERIFIED` |
 
-## 2. Bootstrap, Retrieval, Admission & Source Evidence (Kept Separate)
-
-- **`INSTRUCTIONS_LOADED` vs `NATIVE_BOOTSTRAP_EXECUTED`**:
-  - Loaded: `WSP_00`, `WSP_15`, `WSP_80`, `WSP_97`, `WSP_99`, `AGENTS.md`, `WSP_knowledge/red_dog_external_state/BOOTSTRAP.md`, `modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md`, `ROADMAP.md`, `.agents/skills/foundups-work/SKILL.md`.
-  - Native Bootstrap Executed (`O:\Foundups-Agent\.venv\Scripts\python.exe -B -u WSP_agentic/scripts/functional_0102_awakening_v2.py`): `state=0102`, `torch 2.11.0+cpu OK`, `7/7 passes negative`, `det(g) = -0.114781 ± 0.064502`, `resonance = 7.05Hz`, `coherence = 0.733 (>= 0.618)`.
-  - Compliance Gate (`wsp_00_zen_state_tracker.py --check --json`): `is_zen_compliant: true`, `gate_passed: true`.
-- **`HOLOINDEX_SEMANTIC_STATUS`**: `FAILED_CLOSED` (`ok=false`, `error="HOLOINDEX_AUTHORITY_ROOT_HEAD_MISMATCH"`, `authority_repo_head_sha="1ff13c8aa6311f08403a6ce0614c40b401428d93"` vs `workspace_repo_head_sha="a709269257cf25c7c1780cad8fb5c965eb26f0a1"`, `freshness="UNKNOWN"`, `index_gap_detected=true`). No reindex or authority mutation was performed.
-- **`WRE_RUNTIME_SWARM_ADMISSION`**: `UNAVAILABLE` (governed runtime-distributed WRE/OpenClaw/Hermes swarm dispatcher not active in this local host session). Executed bounded sequential lanes (`A`, `B`, `C`) with canonical WSP 99 envelope validation (`prompt/swarm/m2m_compiler.py`) and independent read-only QA (`research` subagent, `ROLE: verifier`).
-- **`DRIVE_SOURCE_PACKET`**: `EVIDENCE_UNAVAILABLE` (no Google Drive/Docs plugin account signed in via `list_plugin_accounts`). Public surfaces use verified primary public web anchors plus clearly labelled `SYNTHETIC_DEMO` previews only.
-
-## 3. Lifecycle State Separation
+## 2. Lifecycle State Separation
 
 | Stage | State | Scope & Truth Boundary |
 |---|---|---|
-| Attempted | `COMPLETE` | Lanes A/B/C/QA executed in isolated worktree `O:\Foundups-Agent-worktrees\classaction-poc-20261202` |
-| Implemented Locally | `COMPLETE` | Mall registry/manifest/catalogs, `firebase.json` rewrite, 4 skills + Codex projections, Stage 2 Python contracts, Stage 1 mobile UI |
-| Independently QA Verified | `VERIFIED_PASS` | Audited at SHA `aed9e079b45a3d4f332b6749538ee827f422e0de` by read-only `SWARM-QA-WSP97` (`8e633b2d-fe8b-423f-8716-e76f7d638ff6`) |
-| Merged to `main` | `NOT_EXECUTED` | Excluded from current authority (`no git push`, `no PR/merge`) |
-| Previewed (`OBSERVED_PREVIEW`) | `NOT_RUN` | Live Chrome DevTools blocked (`DevToolsActivePort` ENOENT); temporary loopback server (`127.0.0.1:41739`) killed and port verified closed |
-| Deployed (`OBSERVED_DEPLOYED`) | `NOT_EXECUTED` | Excluded (`no Firebase deploy`, `no DNS/TLS for classaction.foundups.com`) |
-| Physical Phone Verified | `PHONE_NOT_VERIFIED` | Emulation/VM tests do not substitute for physical device testing |
+| Merged Fractal UI + Scope Registry | `COMPLETE` | Merged `7912e809` onto `main`; refactored `mall-video-projection.js` to `FOUNDUP_SCOPE_REGISTRY` |
+| Six Open Editions + Backend / HTTP API | `COMPLETE` | All 6 `TILE-DOC-00..05` `PUBLIC_APPROVED`/`PUBLIC_OPEN`; SQLite WAL `reaction_service.py` + `workflows_service.py` + operator-gated `/pfmall/classaction/*` |
+| Companion AutoPost 60s Unlisted Handoff | `COMPLETE` | `mallReturn.ts`, `reactionPolicy.ts`, `reactionAttachClient.ts` (`PUBLIC_APPROVED` / `MEMBER_ONLY` / `COUNSEL_ONLY`), committed at `aabf2664abb500cfaeb79dc7a0feeccee413f2c9` |
+| Independently QA Verified | `VERIFIED_PASS` | Read-only `Independent QA Verifier` (`69598f6e-e715-413d-972e-d8f5e55e18b2`) re-verified PASS across Areas 1–4 at `2de1db1a` + `aabf2664` |
+| Feature Branches Pushed & PRs Opened | `COMPLETE` | `Foundups-Agent` PR #2510 & `AutoPost` PR #16 targeting `main` (NO merge to `main`) |
+| Expiring Firebase Preview Deployed | `OBSERVED_HTTP_200` | HTTP 200 & expected live markers observed on `/classaction/`, `/member/?foundup=classaction&fractal=1`, `/member/js/mall-video-projection.js`, `/classaction/js/classaction-data.js` |
+| Chrome DevTools Visual / DOM Check | `NOT_RUN` | Chrome DevTools MCP failed with `DevToolsActivePort` `ENOENT` |
+| Physical Phone Walkthrough | `PHONE_NOT_VERIFIED` | Requires 012 manual device walkthrough on expiring preview URL |
+| Production Merge & DNS (`classaction.foundups.com`) | `NOT_EXECUTED` | Explicitly held behind PR review and preview acceptance |
 
-## 4. Executed Checks & Exact Results
+## 3. Executed Checks & Exact Results
 
-- `node public/classaction/tests/classaction_ui_vm.mjs`: **PASS** (`CLASSACTION_UI_VM_ALL_PASSED`) — verified route parsing/reload, caller-aware Back allowlist, `CUBE-CA-001` vs `CUBE-CA-002` isolation, `TILE-DOC-00..05`, 4 skills, synthetic-only submission, retry/idempotency, client-tamper denial, zero Drive/private-key/fetch/storage leaks.
-- `pytest modules/foundups/classaction/tests -q`: **22 passed** (manifest, WSP 49/91/104 README compliance, acyclic graph & `A_rel`, `wsp80_orchestration_authority=False`, public projection leak checks, `ClerkIntakePolicy` RS256 gate reuse, cross-case scope & revocation, `CA-v1` quarantine dual-evidence + counsel promotion + revision invalidation, attorney vetting outage -> `REVIEW_REQUIRED`, Ed25519/SHA-256/watermark/OPSEC, UI contract).
-- `pytest modules/foundups/pfmall/tests -q`: **852 passed** (full Mall shell, Fractal Tile Graph, catalog export eligibility `18` manifests / `13` cards, video catalog truth gates `18` cards / `15` canonical IDs, Clerk intake, HTTP API).
-- `pytest public/member/tests/{test_foundup_entry_shell,test_mall_tile_field,test_route_contract_bridge,test_tile_keyboard_a11y,test_non_video_action_surfaces}.py -q`: **320 passed**.
-- `python -B -m modules.foundups.public_catalog_projector --validate`: **PASS** (`errors: 0, is_safe: True, projection_total: 7`).
-- `python -B modules/infrastructure/wre_core/scripts/generate_test_registry.py --check`: **PASS** (`test_registry=current total=1943 quarantined=263`).
-- `modules/foundups/tests/...` (excluding 6 pre-existing unrelated FoundUps): **232 passed**, **1 pre-existing unrelated failure** at base `a70926925` (`test_namespace_guardrail.py` on `kids_episodes`).
-- `modules/foundups/portfolio_validator --check`: **1 pre-existing warning** (`R10: 6 vs 3` at base `a70926925`, `errors=0`; `classaction` added no error).
-- `Chrome DevTools live browser check`: `NOT_RUN` (`DevToolsActivePort` ENOENT); `WebKit`: `NOT_RUN` (Playwright WebKit not installed in host `.venv`); `Physical Phone`: `PHONE_NOT_VERIFIED`.
+### Foundups-Agent (`O:\Foundups-Agent-worktrees\classaction-poc-20261202`)
+- `O:\Foundups-Agent\.venv\Scripts\python.exe -B -m modules.foundups.pfmall.member_catalog_export --fractal-graph`: **PASS** (wrote `676` public tiles to `fractal_tile_graph.public.json`, synced `fractal_source_files.public.json`).
+- `O:\Foundups-Agent\.venv\Scripts\python.exe -B -m modules.foundups.public_catalog_projector.src.projector --validate`: **PASS** (exit `0`).
+- `node public/classaction/tests/classaction_ui_vm.mjs`: **PASS** (`CLASSACTION_UI_VM_ALL_PASSED`).
+- `node public/member/tests/mall_projection_routing_vm.mjs`: **PASS** (`20 passed`).
+- `node public/member/tests/mall_fractal_tile_graph_vm.mjs`: **PASS** (`31 passed`).
+- `node public/member/tests/mall_product_state_vm.mjs`: **PASS** (`30 passed`).
+- `O:\Foundups-Agent\.venv\Scripts\python.exe -B -m pytest modules/foundups/classaction/tests modules/foundups/pfmall/tests public/member/tests modules/foundups/tests/test_foundup_registry_schema.py -q`: **PASS** (`2492 passed in 120.76s`).
+- `O:\Foundups-Agent\.venv\Scripts\python.exe -B modules/infrastructure/wre_core/scripts/generate_test_registry.py --write` + `--check`: **PASS** (`test_registry=current total=1948 quarantined=263`).
+- `Invoke-WebRequest` live preview checks (`https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app`): **HTTP 200** across `/classaction/` (`4453` B, `CA_TITLE=True`), `/member/?foundup=classaction&fractal=1` (`71112` B, `MEM_FRACTAL=True`), `/member/js/mall-video-projection.js` (`60084` B, `PROJ_REG=True`), `/classaction/js/classaction-data.js` (`19900` B, `DATA_6DOCS=True`).
 
-## 5. Source Anchors & Coverage Limits
+### AutoPost (`O:\repos\AutoPost-worktrees\classaction-reaction-20261202`)
+- `npm run lint` (`tsc --noEmit`): **PASS** (exit `0`).
+- `npm test` (`vitest run`): **PASS** (`32` test files / `96` tests passed).
+- `npm run build` (`vite build`): **PASS** (exit `0`, built production bundle).
 
-- **`CUBE-CA-001` (SpaceX/Starlink)**: Anchored to *The Washington Post* (Nov. 28, 2026) attributed reporting, SpaceX X denial, and Iranian Foreign Ministry spokesperson statement. Explicit dated search scope note: no civil filing verified in public web search scope as of 2026-12-02.
-- **`CUBE-CA-002` (NVIDIA/Kistenmacher)**: Anchored to *Mark Kistenmacher v. NVIDIA Corp. & Jen-Hsun Huang* (N.D. Cal., filed Nov. 9, 2026, Judge Hon. Charles R. Breyer, docket reconciled `3:26-cv-13448` / `5:26-cv-13448`, PSLRA lead plaintiff deadline Jan. 8, 2027, initial CMC Feb. 12, 2027). Explicitly states filed complaint establishes neither certification, liability, nor lead counsel.
-- **`Hencely v. Fluor Corp.`, No. 24-924**: Decided Apr. 22, 2026 (6–3, Thomas, J.). Holding distinguished from proposed applicability; verified via secondary legal summaries pending direct PDF ingestion.
-- **Ethics / ABA Model Rules 5.4, 5.5, 7.3**: Mandatory non-law-firm / no-advice / no-attorney-client-relationship / no-fee-sharing notices displayed; designated counsel compliance review required before Stage 3 activation.
+## 4. Physical-Phone Walkthrough Steps (Expiring Preview)
 
-## 6. Remaining Blockers, Owner & Restart Condition
+1. Open `https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app/member/?foundup=classaction&fractal=1` on phone (expires `2026-12-10 01:01:35` JST).
+2. Confirm ClassAction opens cleanly inside the 4-state Fractal canvas; inspect open research documents (`TILE-DOC-00..05`), toggle `Videos` (verify authoritative empty-deck state without unrelated Mall videos), inspect YouTube unlisted reshare + guest consent disclosures, tap `React (60s AutoPost)` to confirm bounded handoff URL, test `Read source` on a superseded edition reference, and tap `Back` to verify reading anchor preservation.
+3. Open `https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app/classaction/` and spot-check mobile layout (`CUBE-CA-001` vs `CUBE-CA-002` isolation, `Add Documentation`, `Assign Compute`, `Red Dog & Propose Case`, `Attorney Portal — Legal Team`).
 
-- **Owned Blockers for `STAGE_1_RELEASE_VERIFIED`**:
-  1. Authorized PR creation, CI pass, and merge to `main` (requires 012 authorization).
-  2. Firebase Hosting deploy (`foundups.com`) + `classaction.foundups.com` DNS/TLS provisioning (Platform Ops / 012).
-  3. Live Chromium/WebKit hosted verification and physical-phone walkthrough (`PHONE_NOT_VERIFIED`).
-- **Stage 3 Production Gaps**: Documented in `modules/foundups/classaction/ROADMAP.md` (verified encrypted intake/Forms destination, live Clerk revocation & per-case counsel ACL store, KMS/HSM credential custody/rotation/recovery, ABA ethics review, authenticated Drive research ingestion).
-- **Restart Condition**: Resume from branch `feat/classaction-pfmall-poc-20261202` in `O:\Foundups-Agent-worktrees\classaction-poc-20261202` once 012 authorizes push/PR/deploy or provides Drive credentials / physical-device test session.
+## 5. Open External Gates & Next Actions
+
+1. **Physical Phone & Desktop Browser Review**: Execute walkthrough above (`PHONE_NOT_VERIFIED`, `Chrome DevTools NOT_RUN` due to `DevToolsActivePort ENOENT`).
+2. **Live YouTube OAuth Upload Round-Trip (`LIVE_YOUTUBE_OAUTH_ROUNDTRIP`)**: Validate real channel OAuth + 60s single-segment unlisted upload + callback in a credentialed environment (not exercised offline).
+3. **Production Release**: Merge `Foundups-Agent` PR #2510 & `AutoPost` PR #16 after review, then execute authorized production hosting deploy and DNS/TLS cutover for `classaction.foundups.com`.

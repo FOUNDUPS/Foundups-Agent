@@ -1,139 +1,149 @@
 {
-  "schema_version": "wsp97_execution_receipt.v1.1",
-  "execution_id": "CA-HIVE-POC-20261202",
-  "execution_plane": "local_bounded_lanes",
-  "outcome": "POC_ARTIFACT_VERIFIED",
-  "release_gate_status": "STAGE_1_RELEASE_VERIFIED:PENDING",
+  "schema_version": "wsp97_execution_receipt.v1.2",
+  "execution_id": "CA-FRACTAL-FULL-20261202",
+  "prior_execution_id": "CA-HIVE-POC-20261202",
+  "outcome": "RELEASE_CANDIDATE_PR_AND_PREVIEW_VERIFIED",
+  "release_gate_status": "STAGE_1_PREVIEW_HTTP_VERIFIED:PR_OPEN",
   "physical_device_status": "PHONE_NOT_VERIFIED",
-  "contract_ref": "PROMETHEUS_CLASSACTION_ANTIGRAVITY_v2.txt",
-  "contract_sha256": "50685f3772fa0a7115694dfb5696e4841b9e3e02f260f91f479b3f57308be27b",
-  "contract_state": "PROPOSED_SPEC",
+  "contract_ref": "PROMETHEUS_CLASSACTION_FULL_IMPLEMENTATION.txt",
   "identity": {
     "self": "0102",
     "role": "architect",
     "origin": "internal_handoff",
-    "task_id": "CA-HIVE-POC-20261202"
+    "task_id": "CA-FRACTAL-FULL-20261202"
   },
   "repository_context": {
-    "repository": "FOUNDUPS/Foundups-Agent",
-    "root_checkout_untouched": "O:\\Foundups-Agent",
-    "worktree": "O:\\Foundups-Agent-worktrees\\classaction-poc-20261202",
-    "branch": "feat/classaction-pfmall-poc-20261202",
-    "base_commit": "a709269257cf25c7c1780cad8fb5c965eb26f0a1",
-    "qa_audited_commit": "aed9e079b45a3d4f332b6749538ee827f422e0de"
+    "primary_repository": "FOUNDUPS/Foundups-Agent",
+    "primary_root_checkout_untouched": "O:\\Foundups-Agent",
+    "primary_worktree": "O:\\Foundups-Agent-worktrees\\classaction-poc-20261202",
+    "primary_branch": "feat/classaction-pfmall-poc-20261202",
+    "primary_pre_receipt_commit": "2de1db1a7fd899a80f1f1ce14670485f58f98ecd",
+    "primary_pr_url": "https://github.com/FOUNDUPS/Foundups-Agent/pull/2510",
+    "companion_repository": "FOUNDUPS/autopost",
+    "companion_root_checkout_untouched": "O:\\repos\\AutoPost",
+    "companion_worktree": "O:\\repos\\AutoPost-worktrees\\classaction-reaction-20261202",
+    "companion_branch": "feat/classaction-unlisted-reaction-20261202",
+    "companion_commit": "aabf2664abb500cfaeb79dc7a0feeccee413f2c9",
+    "companion_pr_url": "https://github.com/FOUNDUPS/autopost/pull/16"
   },
-  "wsps_applied": [
-    "WSP_00",
-    "WSP_15",
-    "WSP_22",
-    "WSP_49",
-    "WSP_50",
-    "WSP_77",
-    "WSP_80",
-    "WSP_97",
-    "WSP_99",
-    "WSP_104"
-  ],
-  "bootstrap_and_admission": {
-    "instructions_loaded": [
-      "WSP_framework/src/WSP_00_Zen_State_Attainment_Protocol.md",
-      "WSP_framework/src/WSP_97_System_Execution_Prompting_Protocol.md",
-      "WSP_framework/src/WSP_99_M2M_Prompting.md",
-      "WSP_knowledge/red_dog_external_state/BOOTSTRAP.md",
-      "modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md",
-      "ROADMAP.md",
-      ".agents/skills/foundups-work/SKILL.md"
-    ],
-    "native_bootstrap": {
-      "command": "O:\\Foundups-Agent\\.venv\\Scripts\\python.exe -B -u WSP_agentic/scripts/functional_0102_awakening_v2.py",
-      "state": "0102",
-      "det_g_mean": -0.114781,
-      "resonance_hz": 7.05,
-      "coherence": 0.733,
-      "tracker_is_zen_compliant": true
-    },
-    "holoindex_semantic_status": {
-      "ok": false,
-      "error": "HOLOINDEX_AUTHORITY_ROOT_HEAD_MISMATCH",
-      "freshness": "UNKNOWN",
-      "index_gap_detected": true,
-      "no_reindex_performed": true
-    },
-    "wre_runtime_swarm_admission": "UNAVAILABLE",
-    "drive_source_packet": "EVIDENCE_UNAVAILABLE"
-  },
-  "lifecycle_states": {
-    "attempted": true,
-    "delivered_to_lanes": ["A", "B", "C", "QA"],
-    "implemented_local": true,
-    "independently_verified": true,
-    "merged": false,
-    "previewed": false,
-    "deployed": false,
-    "physical_phone_verified": false
+  "preview_deployment": {
+    "project": "gen-lang-client-0061781628",
+    "site": "foundupscom",
+    "channel": "classaction-fractal-preview",
+    "preview_url": "https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app",
+    "expires_utc": "2026-12-09T16:01:35.477898376Z",
+    "expires_jst": "2026-12-10 01:01:35",
+    "verified_http_paths": [
+      "/classaction/",
+      "/member/?foundup=classaction&fractal=1",
+      "/member/js/mall-video-projection.js",
+      "/classaction/js/classaction-data.js"
+    ]
   },
   "independent_qa": {
-    "verifier_conversation_id": "8e633b2d-fe8b-423f-8716-e76f7d638ff6",
+    "verifier_conversation_id": "69598f6e-e715-413d-972e-d8f5e55e18b2",
     "role": "verifier",
-    "audited_commit": "aed9e079b45a3d4f332b6749538ee827f422e0de",
-    "verdict": "VERIFIED_PASS"
+    "audited_primary_commit": "2de1db1a7fd899a80f1f1ce14670485f58f98ecd",
+    "audited_companion_commit": "aabf2664abb500cfaeb79dc7a0feeccee413f2c9",
+    "verdict": "PASS"
+  },
+  "lifecycle_states": {
+    "implemented_local": true,
+    "independently_verified": true,
+    "pr_opened": true,
+    "merged_to_main": false,
+    "preview_deployed_http_200": true,
+    "browser_devtools_verified": false,
+    "live_youtube_oauth_verified": false,
+    "physical_phone_verified": false,
+    "live_dns_cutover": false
   },
   "checks_executed": [
     {
+      "repo": "Foundups-Agent",
+      "name": "python -B -m modules.foundups.pfmall.member_catalog_export --fractal-graph",
+      "status": "PASS",
+      "public_tiles": 676
+    },
+    {
+      "repo": "Foundups-Agent",
+      "name": "python -B -m modules.foundups.public_catalog_projector.src.projector --validate",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    {
+      "repo": "Foundups-Agent",
       "name": "node public/classaction/tests/classaction_ui_vm.mjs",
       "status": "PASS",
       "summary": "CLASSACTION_UI_VM_ALL_PASSED"
     },
     {
-      "name": "pytest modules/foundups/classaction/tests -q",
+      "repo": "Foundups-Agent",
+      "name": "node public/member/tests/mall_projection_routing_vm.mjs",
       "status": "PASS",
-      "passed": 22,
+      "passed": 20
+    },
+    {
+      "repo": "Foundups-Agent",
+      "name": "node public/member/tests/mall_fractal_tile_graph_vm.mjs",
+      "status": "PASS",
+      "passed": 31
+    },
+    {
+      "repo": "Foundups-Agent",
+      "name": "node public/member/tests/mall_product_state_vm.mjs",
+      "status": "PASS",
+      "passed": 30
+    },
+    {
+      "repo": "Foundups-Agent",
+      "name": "pytest modules/foundups/classaction/tests modules/foundups/pfmall/tests public/member/tests modules/foundups/tests/test_foundup_registry_schema.py -q",
+      "status": "PASS",
+      "passed": 2492,
       "failed": 0
     },
     {
-      "name": "pytest modules/foundups/pfmall/tests -q",
-      "status": "PASS",
-      "passed": 852,
-      "failed": 0
-    },
-    {
-      "name": "pytest public/member/tests subset",
-      "status": "PASS",
-      "passed": 320,
-      "failed": 0
-    },
-    {
-      "name": "python -B -m modules.foundups.public_catalog_projector --validate",
-      "status": "PASS",
-      "errors": 0,
-      "is_safe": true
-    },
-    {
+      "repo": "Foundups-Agent",
       "name": "python -B modules/infrastructure/wre_core/scripts/generate_test_registry.py --check",
       "status": "PASS",
-      "total": 1943,
+      "total": 1948,
       "quarantined": 263
     },
     {
-      "name": "chrome_devtools_viewport_check",
-      "status": "NOT_RUN",
-      "reason": "DevToolsActivePort ENOENT; temporary loopback server port 41739 stopped and verified closed"
+      "repo": "AutoPost",
+      "name": "npm run lint (tsc --noEmit)",
+      "status": "PASS"
     },
     {
-      "name": "webkit_viewport_check",
-      "status": "NOT_RUN",
-      "reason": "Playwright WebKit not installed in host .venv"
+      "repo": "AutoPost",
+      "name": "npm test (vitest run)",
+      "status": "PASS",
+      "test_files": 32,
+      "passed": 96,
+      "failed": 0
     },
     {
+      "repo": "AutoPost",
+      "name": "npm run build (vite build)",
+      "status": "PASS"
+    },
+    {
+      "repo": "Preview",
+      "name": "chrome_devtools_preview_inspection",
+      "status": "NOT_RUN",
+      "reason": "DevToolsActivePort ENOENT"
+    },
+    {
+      "repo": "Preview",
       "name": "physical_phone_walkthrough",
       "status": "PHONE_NOT_VERIFIED",
-      "reason": "Physical device and hosted deployment outside local POC scope"
+      "preview_url": "https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app/member/?foundup=classaction&fractal=1"
     }
   ],
-  "exclusions": [
-    "No git push, PR creation/merge, Firebase deploy, or DNS/TLS changes",
-    "No live claimant intake or arbitrary user text transmission/persistence",
-    "No private Google Drive packet verification (EVIDENCE_UNAVAILABLE)"
-  ],
-  "next_action": "Obtain 012 authorization for push/PR/merge, Firebase deploy, DNS/TLS for classaction.foundups.com, and execute physical-phone walkthrough before STAGE_1_RELEASE_VERIFIED."
+  "open_external_gates": [
+    "LIVE_YOUTUBE_OAUTH_ROUNDTRIP",
+    "PHONE_NOT_VERIFIED",
+    "LIVE_DNS_CUTOVER_HELD",
+    "PRODUCTION_MERGE_HELD"
+  ]
 }
