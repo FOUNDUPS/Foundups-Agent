@@ -1,0 +1,139 @@
+{
+  "schema_version": "wsp97_execution_receipt.v1.1",
+  "execution_id": "CA-HIVE-POC-20261202",
+  "execution_plane": "local_bounded_lanes",
+  "outcome": "POC_ARTIFACT_VERIFIED",
+  "release_gate_status": "STAGE_1_RELEASE_VERIFIED:PENDING",
+  "physical_device_status": "PHONE_NOT_VERIFIED",
+  "contract_ref": "PROMETHEUS_CLASSACTION_ANTIGRAVITY_v2.txt",
+  "contract_sha256": "50685f3772fa0a7115694dfb5696e4841b9e3e02f260f91f479b3f57308be27b",
+  "contract_state": "PROPOSED_SPEC",
+  "identity": {
+    "self": "0102",
+    "role": "architect",
+    "origin": "internal_handoff",
+    "task_id": "CA-HIVE-POC-20261202"
+  },
+  "repository_context": {
+    "repository": "FOUNDUPS/Foundups-Agent",
+    "root_checkout_untouched": "O:\\Foundups-Agent",
+    "worktree": "O:\\Foundups-Agent-worktrees\\classaction-poc-20261202",
+    "branch": "feat/classaction-pfmall-poc-20261202",
+    "base_commit": "a709269257cf25c7c1780cad8fb5c965eb26f0a1",
+    "qa_audited_commit": "aed9e079b45a3d4f332b6749538ee827f422e0de"
+  },
+  "wsps_applied": [
+    "WSP_00",
+    "WSP_15",
+    "WSP_22",
+    "WSP_49",
+    "WSP_50",
+    "WSP_77",
+    "WSP_80",
+    "WSP_97",
+    "WSP_99",
+    "WSP_104"
+  ],
+  "bootstrap_and_admission": {
+    "instructions_loaded": [
+      "WSP_framework/src/WSP_00_Zen_State_Attainment_Protocol.md",
+      "WSP_framework/src/WSP_97_System_Execution_Prompting_Protocol.md",
+      "WSP_framework/src/WSP_99_M2M_Prompting.md",
+      "WSP_knowledge/red_dog_external_state/BOOTSTRAP.md",
+      "modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md",
+      "ROADMAP.md",
+      ".agents/skills/foundups-work/SKILL.md"
+    ],
+    "native_bootstrap": {
+      "command": "O:\\Foundups-Agent\\.venv\\Scripts\\python.exe -B -u WSP_agentic/scripts/functional_0102_awakening_v2.py",
+      "state": "0102",
+      "det_g_mean": -0.114781,
+      "resonance_hz": 7.05,
+      "coherence": 0.733,
+      "tracker_is_zen_compliant": true
+    },
+    "holoindex_semantic_status": {
+      "ok": false,
+      "error": "HOLOINDEX_AUTHORITY_ROOT_HEAD_MISMATCH",
+      "freshness": "UNKNOWN",
+      "index_gap_detected": true,
+      "no_reindex_performed": true
+    },
+    "wre_runtime_swarm_admission": "UNAVAILABLE",
+    "drive_source_packet": "EVIDENCE_UNAVAILABLE"
+  },
+  "lifecycle_states": {
+    "attempted": true,
+    "delivered_to_lanes": ["A", "B", "C", "QA"],
+    "implemented_local": true,
+    "independently_verified": true,
+    "merged": false,
+    "previewed": false,
+    "deployed": false,
+    "physical_phone_verified": false
+  },
+  "independent_qa": {
+    "verifier_conversation_id": "8e633b2d-fe8b-423f-8716-e76f7d638ff6",
+    "role": "verifier",
+    "audited_commit": "aed9e079b45a3d4f332b6749538ee827f422e0de",
+    "verdict": "VERIFIED_PASS"
+  },
+  "checks_executed": [
+    {
+      "name": "node public/classaction/tests/classaction_ui_vm.mjs",
+      "status": "PASS",
+      "summary": "CLASSACTION_UI_VM_ALL_PASSED"
+    },
+    {
+      "name": "pytest modules/foundups/classaction/tests -q",
+      "status": "PASS",
+      "passed": 22,
+      "failed": 0
+    },
+    {
+      "name": "pytest modules/foundups/pfmall/tests -q",
+      "status": "PASS",
+      "passed": 852,
+      "failed": 0
+    },
+    {
+      "name": "pytest public/member/tests subset",
+      "status": "PASS",
+      "passed": 320,
+      "failed": 0
+    },
+    {
+      "name": "python -B -m modules.foundups.public_catalog_projector --validate",
+      "status": "PASS",
+      "errors": 0,
+      "is_safe": true
+    },
+    {
+      "name": "python -B modules/infrastructure/wre_core/scripts/generate_test_registry.py --check",
+      "status": "PASS",
+      "total": 1943,
+      "quarantined": 263
+    },
+    {
+      "name": "chrome_devtools_viewport_check",
+      "status": "NOT_RUN",
+      "reason": "DevToolsActivePort ENOENT; temporary loopback server port 41739 stopped and verified closed"
+    },
+    {
+      "name": "webkit_viewport_check",
+      "status": "NOT_RUN",
+      "reason": "Playwright WebKit not installed in host .venv"
+    },
+    {
+      "name": "physical_phone_walkthrough",
+      "status": "PHONE_NOT_VERIFIED",
+      "reason": "Physical device and hosted deployment outside local POC scope"
+    }
+  ],
+  "exclusions": [
+    "No git push, PR creation/merge, Firebase deploy, or DNS/TLS changes",
+    "No live claimant intake or arbitrary user text transmission/persistence",
+    "No private Google Drive packet verification (EVIDENCE_UNAVAILABLE)"
+  ],
+  "next_action": "Obtain 012 authorization for push/PR/merge, Firebase deploy, DNS/TLS for classaction.foundups.com, and execute physical-phone walkthrough before STAGE_1_RELEASE_VERIFIED."
+}
