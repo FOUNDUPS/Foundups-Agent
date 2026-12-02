@@ -1,5 +1,10 @@
 # p.fMALL Test ModLog
 
+## 2026-12-02 — Integrate classaction FoundUp catalog count assertions
+
+- Updated `TestLegacyMallEligibilityBoundary` in `test_member_catalog_export.py` to assert `18` internal discovered manifests and `13` eligible legacy `mall-catalog.json` entries (adding `"classaction"`).
+- Updated `TestDiscoveryCardIdentity` in `test_mall_video_catalog.py` to assert `18` catalog entries and `15` mapped `canonical_foundup_id` entries after adding `classaction`.
+
 ## 2026-12-01 — Retire progressive_execution_agent expected catalog/manifest counts
 
 - Updated `TestLegacyMallEligibilityBoundary` in `test_member_catalog_export.py` to assert `17` internal discovered manifests, `get_foundup("progressive_execution_agent") is None`, and `12` eligible legacy `mall-catalog.json` entries.

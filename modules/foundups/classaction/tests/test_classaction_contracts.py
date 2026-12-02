@@ -1,0 +1,162 @@
+"""Fixture-backed contract tests for ClassAction graph, intake adapters, and WSP 49/104."""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from modules.foundups.classaction.src.graph_contract import (
+    ROOT_TILE_ID,
+    build_classaction_graph,
+    project_public_graph,
+    validate_classaction_graph,
+)
+from modules.foundups.classaction.src.intake_adapters import (
+    SYNTHETIC_CLAIMANT_FIXTURES,
+    SYNTHETIC_PROPOSAL_FIXTURES,
+    ClaimantIntakeAdapter,
+    FeedbackIntakeAdapter,
+    ProposalIntakeAdapter,
+    Stage1SyntheticError,
+)
+from modules.foundups.tests.test_foundup_ai_hooks_daemon_contract_compliance import (
+    validate_foundup_readme,
+)
+
+MODULE_DIR = Path(__file__).resolve().parents[1]
+
+
+class TestClassActionManifestAndDocs:
+    def test_readme_passes_surface_contract(self):
+        readme = (MODULE_DIR / "README.md").read_text(encoding="utf-8")
+        assert validate_foundup_readme(readme) == []
+
+    def test_manifest_fields_valid(self):
+        manifest = json.loads((MODULE_DIR / "foundup_manifest.json").read_text(encoding="utf-8"))
+        assert manifest["foundup_id"] == "classaction"
+        assert manifest["routing_prefix"] == "/f/classaction"
+        assert manifest["data_namespace"] == "idb_classaction"
+        assert manifest["entry_url"] == "/classaction/"
+        assert manifest["launch_readiness"] == "conditional"
+        assert manifest["build_contract"]["readiness"]["autonomous_execution_ready"] is False
+        assert manifest["execution_routing"]["declarative_only"] is True
+        assert manifest["execution_routing"]["can_self_authorize"] is False
+
+
+class TestClassActionGraphContract:
+    def test_canonical_graph_validates_cleanly(self):
+        graph = build_classaction_graph()
+        assert validate_classaction_graph(graph) == []
+        assert graph["namespace"] == "sector.classaction.foundups"
+        assert "tile:case:CUBE-CA-001" in graph["tiles"]
+        assert "tile:case:CUBE-CA-002" in graph["tiles"]
+        for i in range(6):
+            assert f"tile:doc:TILE-DOC-0{i}" in graph["tiles"]
+
+    def test_visual_cubes_grant_no_wsp80_authority(self):
+        graph = build_classaction_graph()
+        for tile in graph["tiles"].values():
+            assert tile["wsp80_orchestration_authority"] is False
+
+    def test_public_projection_strips_restricted_fields(self):
+        graph = build_classaction_graph()
+        pub = project_public_graph(graph)
+        assert validate_classaction_graph(pub) == []
+        for tid in ("tile:doc:TILE-DOC-03", "tile:doc:TILE-DOC-04", "tile:doc:TILE-DOC-05"):
+            node = pub["tiles"][tid]
+            assert "restricted_body" not in node
+            assert node.get("public_preview_only") is True
+
+    def test_detects_containment_cycle(self):
+        graph = build_classaction_graph()
+        broken = copy.deepcopy(graph)
+        broken["tiles"]["tile:doc:TILE-DOC-01"]["children_tile_ids"] = ["tile:case:CUBE-CA-001"]
+        errors = validate_classaction_graph(broken)
+        assert any("cycle" in e.lower() or "mismatch" in e.lower() for e in errors)
+
+    def test_detects_public_leak_if_restricted_field_retained(self):
+        pub = project_public_graph(build_classaction_graph())
+        pub["tiles"]["tile:doc:TILE-DOC-03"]["restricted_body"] = "LEAKED"
+        errors = validate_classaction_graph(pub)
+        assert any("leak" in e.lower() for e in errors)
+
+    def test_case_scoping_separates_spacex_and_nvidia(self):
+        graph = build_classaction_graph()
+        c1 = graph["tiles"]["tile:case:CUBE-CA-001"]
+        c2 = graph["tiles"]["tile:case:CUBE-CA-002"]
+        assert "nvidia" not in json.dumps(c1).lower()
+        assert "spacex" not in json.dumps(c2).lower()
+        assert "starlink" not in json.dumps(c2).lower()
+
+
+class TestStage1SyntheticBoundary:
+    def test_claimant_accepts_registered_fixture_and_is_idempotent(self):
+        adapter = ClaimantIntakeAdapter()
+        payload = copy.deepcopy(SYNTHETIC_CLAIMANT_FIXTURES["FIXTURE-CA-001-SYNTHETIC"])
+        r1 = adapter.submit_stage1_synthetic(
+            fixture_id="FIXTURE-CA-001-SYNTHETIC",
+            payload=payload,
+            idempotency_key="idem-1",
+        )
+        r2 = adapter.submit_stage1_synthetic(
+            fixture_id="FIXTURE-CA-001-SYNTHETIC",
+            payload=payload,
+            idempotency_key="idem-1",
+        )
+        assert r1.receipt_id == r2.receipt_id
+        assert r1.simulated is True
+        assert r1.sanitized_metadata["live_transmitted"] is False
+        assert adapter.contract.forms_endpoint_verified is False
+
+    def test_claimant_rejects_arbitrary_text_and_attachments(self):
+        adapter = ClaimantIntakeAdapter()
+        payload = copy.deepcopy(SYNTHETIC_CLAIMANT_FIXTURES["FIXTURE-CA-001-SYNTHETIC"])
+        payload["claimant_label"] = "John Doe Real Person"
+        with pytest.raises(Stage1SyntheticError, match="arbitrary_text_rejected"):
+            adapter.submit_stage1_synthetic(
+                fixture_id="FIXTURE-CA-001-SYNTHETIC",
+                payload=payload,
+                idempotency_key="idem-2",
+            )
+        with pytest.raises(Stage1SyntheticError, match="attachments_disabled"):
+            adapter.submit_stage1_synthetic(
+                fixture_id="FIXTURE-CA-001-SYNTHETIC",
+                payload={**SYNTHETIC_CLAIMANT_FIXTURES["FIXTURE-CA-001-SYNTHETIC"], "attachments": ["a.pdf"]},
+                idempotency_key="idem-3",
+            )
+
+    def test_proposal_and_feedback_exercise_failure_and_retry(self):
+        prop = ProposalIntakeAdapter()
+        payload = copy.deepcopy(SYNTHETIC_PROPOSAL_FIXTURES["FIXTURE-PROP-SYNTHETIC-01"])
+        with pytest.raises(RuntimeError, match="simulated_provider_unavailable"):
+            prop.submit_stage1_synthetic(
+                fixture_id="FIXTURE-PROP-SYNTHETIC-01",
+                payload=payload,
+                idempotency_key="prop-1",
+                simulate_failure=True,
+            )
+        ok = prop.submit_stage1_synthetic(
+            fixture_id="FIXTURE-PROP-SYNTHETIC-01",
+            payload=payload,
+            idempotency_key="prop-1",
+            simulate_failure=False,
+        )
+        assert ok.status == "SYNTHETIC_DEMO_ACCEPTED"
+
+        fb = FeedbackIntakeAdapter()
+        with pytest.raises(Stage1SyntheticError):
+            fb.submit_stage1_synthetic(
+                fixture_id="FIXTURE-FEEDBACK-SYNTHETIC",
+                issue_code="FREEFORM-USER-TEXT",
+                idempotency_key="fb-1",
+            )
+        fb_ok = fb.submit_stage1_synthetic(
+            fixture_id="FIXTURE-FEEDBACK-SYNTHETIC",
+            issue_code="SYNTHETIC-MOBILE-REFLOW",
+            idempotency_key="fb-2",
+        )
+        assert fb_ok.simulated is True
+

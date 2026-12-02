@@ -269,6 +269,7 @@ class TestFractalSourceFileIndexProvenance:
 EXCLUDED_HIDDEN_IDS = {"detect_ai", "getk", "layer_command", "memory_horizon", "shield"}
 EXPECTED_ELIGIBLE_IDS = {
     "antifafm_001",
+    "classaction",
     "eduit",
     "esingularity_001",
     "gotjunk_001",
@@ -288,13 +289,13 @@ class TestLegacyMallEligibilityBoundary:
 
     def test_excludes_not_listed_and_hidden_registry_entries(self):
         internal_ids = {t["foundup_id"] for t in list_foundups()}
-        assert len(internal_ids) == 17
+        assert len(internal_ids) == 18
         assert "progressive_execution_agent" not in internal_ids
         assert get_foundup("progressive_execution_agent") is None
         assert EXCLUDED_HIDDEN_IDS.issubset(internal_ids)
 
         exported_ids = {e["foundup_id"] for e in build_mall_catalog()}
-        assert len(exported_ids) == 12
+        assert len(exported_ids) == 13
         assert exported_ids == EXPECTED_ELIGIBLE_IDS
         assert not (exported_ids & EXCLUDED_HIDDEN_IDS)
         assert "progressive_execution_agent" not in exported_ids

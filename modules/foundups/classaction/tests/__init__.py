@@ -1,0 +1,2 @@
+"""ClassAction FoundUp test suite."""
+

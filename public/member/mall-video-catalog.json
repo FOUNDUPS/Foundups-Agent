@@ -11583,5 +11583,50 @@
     "geo": "Not specified",
     "display_order": 105,
     "related_lanes": []
+  },
+  {
+    "foundup_id": "classaction",
+    "title": "ClassAction",
+    "name": "ClassAction",
+    "creator": "012",
+    "creator_id": "012",
+    "creator_display": "UnDaoDu (012)",
+    "entity": "ClassAction",
+    "source_type": "internal_app",
+    "external_url": "https://foundups.com/classaction/",
+    "entry_url": "/classaction/",
+    "routing_prefix": "/f/classaction",
+    "data_namespace": "idb_classaction",
+    "category": "civic",
+    "tags": [
+      "012-lane",
+      "civic",
+      "legal-research",
+      "classaction",
+      "poc"
+    ],
+    "topic_family": "resistance",
+    "geo": "United States",
+    "status": "active",
+    "display_order": 54,
+    "related_lanes": [
+      "voteballots",
+      "esingularity_001"
+    ],
+    "tagline": "Public legal research, governed proposals, and counsel entry",
+    "description": "Stage 1 POC inside p.fMALL: case cubes, public-approved legal research, synthetic claimant/proposal/feedback walkthroughs, and counsel gate contracts. Not a law firm; no legal advice.",
+    "tier": "F0_DAE",
+    "lifecycle_stage": "incubating",
+    "launch_readiness": "conditional",
+    "token_symbol": "",
+    "hero_label": "CASES",
+    "theme": "classaction",
+    "video_count": 0,
+    "videos": [],
+    "outcome": "Affected people, researchers, and counsel navigate verified public filings, governed proposals, and separated access gates from one mobile shell.",
+    "solution": "Stage 1 POC: Case Cubes (CUBE-CA-001/002), document cards 00-05, synthetic intake/proposal/feedback flows, and foundups.com gate adapter.",
+    "pain": "Fragmented public research and unverified intake leave affected people and researchers without a clear, governed starting point.",
+    "canonical_foundup_id": "classaction",
+    "entry_copy": "Stage 1 POC in p.fMALL: public-approved sources and synthetic demo flows only. Live claimant intake is disabled; not a law firm."
   }
 ]

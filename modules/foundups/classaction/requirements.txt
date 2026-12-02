@@ -1,0 +1,3 @@
+# Inherited workspace dependencies (pytest, cryptography, PyJWT)
+# No standalone package installation required in Stage 1 POC.
+cryptography>=42.0.0

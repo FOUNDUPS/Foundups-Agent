@@ -1,0 +1,117 @@
+{
+  "$schema": "https://foundups.org/schemas/foundup-manifest/v1.json",
+  "foundup_id": "classaction",
+  "name": "ClassAction",
+  "version": "0.1.0",
+  "description": "Public legal research, governed case proposals, and counsel entry POC inside p.fMALL. Stage 1 uses public-approved sources and synthetic demo flows only; not a law firm and provides no legal advice.",
+  "tagline": "Public legal research, governed proposals, and counsel entry",
+  "tier": "F0_DAE",
+  "lifecycle_stage": "incubating",
+  "entry_url": "/classaction/",
+  "routing_prefix": "/f/classaction",
+  "icon_url": null,
+  "required_subscription_tier": "free",
+  "is_invite_only": false,
+  "capabilities": [
+    "search",
+    "offline",
+    "public_legal_research",
+    "governed_case_proposals"
+  ],
+  "agent_routes": [],
+  "holo_collections": [],
+  "data_namespace": "idb_classaction",
+  "cabr_contract": {
+    "v1_gate": "not_applicable",
+    "v2_proof": "not_applicable",
+    "v3_score_min": 0.0
+  },
+  "owner_id": "012",
+  "token_status": "TOKEN_DEFERRED",
+  "token_symbol": null,
+  "category": "civic",
+  "launch_readiness": "conditional",
+  "created_at": "2026-12-02T00:00:00Z",
+  "notes": "Stage 1 POC registration in p.fMALL. Uses approved public material and synthetic demo fixtures only; live claimant intake is disabled and counsel-restricted surfaces remain closed behind foundups.com gate contracts.",
+  "build_contract": {
+    "contract_version": "0.1.0",
+    "foundup_id": "classaction",
+    "module_path": "modules/foundups/classaction",
+    "owner_lane": "WRE",
+    "status": "BASELINE_DECLARATIVE_ONLY",
+    "build": {
+      "mode": "no_build",
+      "command": null,
+      "notes": "Static mobile POC assets in public/classaction/ served under the Mall shell. Grants no autonomous build or deploy authority."
+    },
+    "test": {
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "modules/foundups/classaction/tests"
+      ],
+      "required": true,
+      "notes": "Declarative test command; does not authorize autonomous execution."
+    },
+    "dry_run": {
+      "required": true,
+      "default": true,
+      "command": null,
+      "notes": "Execution remains gated; Stage 1 live intake is disabled."
+    },
+    "safe_mutation_surface": [
+      "modules/foundups/classaction/**"
+    ],
+    "forbidden_paths": [
+      ".env",
+      ".env.*",
+      "main.py",
+      "**/*_dae.py",
+      "**/vendor/**",
+      "**/wallet/**",
+      "**/token/**",
+      "**/reward/**",
+      "**/payout/**",
+      "**/cabr/**",
+      "**/blockchain/**",
+      "**/credentials*",
+      "**/secrets*"
+    ],
+    "required_gates": [
+      "genesis_gate",
+      "manifest_gate",
+      "dry_run_gate",
+      "test_gate",
+      "destructive_action_guard_d0_d6",
+      "typed_exec_boundary",
+      "no_live_launch",
+      "policy_required_sovereign_valve_for_non_dry_run"
+    ],
+    "evidence_output": {
+      "path": "modules/foundups/classaction/VERIFICATION_RECEIPT.md",
+      "redaction_required": true,
+      "notes": "Verification receipt location; no claimant PII or private keys permitted."
+    },
+    "readiness": {
+      "manifest_ready": false,
+      "build_ready": false,
+      "autonomous_execution_ready": false,
+      "reason": "Stage 1 POC implemented locally with synthetic demo flows only; hosted release, physical-phone walkthrough, and counsel-supervised Stage 3 gates remain pending."
+    }
+  },
+  "execution_routing": {
+    "orchestrator": "openclaw",
+    "executor": "hermes",
+    "auditor": "ai_overseer",
+    "wre_coordinator": true,
+    "external_agent_allowed": false,
+    "external_agent_contract_required": true,
+    "declarative_only": true,
+    "can_self_authorize": false,
+    "build_plan_source": "modules/foundups/agent/src/build_plan_generator.py",
+    "job_contract_source": "modules/communication/moltbot_bridge/src/foundup_job_contract.py",
+    "notes": "Declaration only; grants no deployment, live intake, counsel admission, or execution authority."
+  },
+  "signature": ""
+}

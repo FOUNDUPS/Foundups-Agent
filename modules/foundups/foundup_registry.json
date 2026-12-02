@@ -1067,6 +1067,47 @@
       "portfolio_priority": null,
       "portfolio_ready": false,
       "portfolio_evidence_docs": []
+    },
+    {
+      "foundup_id": "classaction",
+      "display_name": "ClassAction",
+      "entity_type": "foundup",
+      "module_path": "modules/foundups/classaction",
+      "stage": "incubating",
+      "tier": "F0_DAE",
+      "implementation_status": "IMPLEMENTED",
+      "public_surface_status": "listed",
+      "poc_status": "poc",
+      "prototype_gate_status": "pending",
+      "manifest_status": "exists",
+      "manifest_path": "modules/foundups/classaction/foundup_manifest.json",
+      "hermes_openclaw_build_status": "scaffold",
+      "token_status": "TOKEN_DEFERRED",
+      "token_symbol": null,
+      "evidence_docs": [
+        "modules/foundups/classaction/VERIFICATION_RECEIPT.md"
+      ],
+      "next_slice": "CLASSACTION_HOSTED_AND_PHONE_RELEASE_GATE_PHASE1",
+      "public_url_or_route": "/classaction/",
+      "mall_entry_status": "listed",
+      "invite_required": false,
+      "notes": "Stage 1 POC integrated into p.fMALL with public-approved research summaries, synthetic demo intake/proposal/feedback flows, and Stage 2 gate/quarantine/vetting/OPSEC contracts. Not a law firm; no legal advice; live intake disabled.",
+      "audit_date": "2026-12-02",
+      "auditor": "0102-ORCH",
+      "portfolio_status": "portfolio_candidate",
+      "poc_landing_status": "functional",
+      "website_url": null,
+      "poc_url": "https://foundups.com/classaction/",
+      "app_url": "/classaction/",
+      "github_url": null,
+      "docs_url": null,
+      "screenshot_url": null,
+      "public_summary": "Public legal research, governed case proposals, and counsel entry POC inside p.fMALL. Stage 1 uses public-approved sources and synthetic demo flows only; not a law firm.",
+      "portfolio_priority": null,
+      "portfolio_ready": false,
+      "portfolio_evidence_docs": [
+        "modules/foundups/classaction/VERIFICATION_RECEIPT.md"
+      ]
     }
   ]
 }

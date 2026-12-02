@@ -95,6 +95,10 @@
         "destination": "/f/index.html"
       },
       {
+        "source": "/classaction/**",
+        "destination": "/classaction/index.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

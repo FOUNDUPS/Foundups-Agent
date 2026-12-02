@@ -1,3 +1,9 @@
+## 2026-12-02 — Integrate classaction FoundUp into p.fMALL catalog and presentation
+
+- Added `"classaction"` presentation override (`theme: "classaction"`, `hero_label: "CASES"`) in `modules/foundups/pfmall/member_presentation.py`.
+- Regenerated `public/member/mall-catalog.json` via `python -m modules.foundups.pfmall.member_catalog_export` (`18` active discovered manifests, `13` legacy Mall cards) and added `classaction` (`internal_app`, `topic_family: "resistance"`, `external_url: "https://foundups.com/classaction/"`) to `public/member/mall-video-catalog.json` (`17 -> 18` catalog cards).
+- Preserved all existing Mall tiles, deep links, and member gate invariants; live hosted discovery and physical-phone walkthrough remain pending. WSP 15/22/97/104.
+
 ## 2026-12-01 — Regenerate legacy mall-catalog after progressive_execution_agent retirement
 
 - Reused `#2501`'s targeted `python -m modules.foundups.pfmall.member_catalog_export` export after retiring `progressive_execution_agent` as a standalone FoundUp (`27 -> 26` registry entities, `18 -> 17` active discovered manifests, `13 -> 12` legacy Mall cards).
