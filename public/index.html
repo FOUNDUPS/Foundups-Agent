@@ -242,7 +242,7 @@
       --border-hover: rgba(255, 255, 255, 0.12);
       --text: #e4e2ec;
       --text-dim: rgba(228, 226, 236, 0.5);
-      --text-muted: rgba(228, 226, 236, 0.3);
+      --text-muted: rgba(228, 226, 236, 0.62);
       --accent: #7c5cfc;
       --accent-dim: rgba(124, 92, 252, 0.15);
       --cyan: #00e5d0;
@@ -253,7 +253,7 @@
     }
 
     html {
-      scroll-snap-type: y mandatory;
+      scroll-padding-top: 5rem;
       overflow-y: scroll;
     }
 
@@ -264,16 +264,6 @@
       line-height: 1.6;
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
-    }
-
-    /* ─── SNAP SHELL ─── */
-    .snap-section {
-      scroll-snap-align: start;
-      min-height: 100vh;
-      min-height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
     }
 
     /* ─── NAV ─── */
@@ -337,6 +327,17 @@
       gap: 6px;
     }
 
+    nav .logo { display: flex; align-items: center; gap: 8px; text-decoration: none; }
+    .brand-symbol { width: 28px; height: auto; }
+    .wordmark { height: 32px; width: auto; }
+    .nav-right .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 5px 10px;
+      font-size: .7rem;
+    }
+
     .user-icon {
       width: 32px;
       height: 32px;
@@ -371,14 +372,12 @@
 
     /* ─── HERO ─── */
     .hero {
-      min-height: 100vh;
-      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 8rem 2rem 4rem;
+      padding: clamp(6rem, 9vw, 8rem) 1.25rem clamp(2rem, 4vw, 4rem);
       position: relative;
       overflow: hidden;
     }
@@ -458,7 +457,7 @@
       font-size: clamp(1.05rem, 2vw, 1.25rem);
       color: var(--text-dim);
       max-width: 540px;
-      margin: 0 auto 3rem;
+      margin: 0 auto .5rem;
       line-height: 1.8;
       animation: fadeInUp 0.7s ease 0.2s both;
     }
@@ -545,7 +544,7 @@
 
     /* ─── HOW IT WORKS (3-step) ─── */
     section {
-      padding: 6rem 2rem;
+      padding: clamp(2rem, 4vw, 4rem) clamp(1rem, 4vw, 2rem);
     }
 
     .container {
@@ -1171,20 +1170,53 @@
       }
     }
 
-    .reveal {
-      opacity: 0;
-      transform: translateY(24px);
-      transition: all 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    .mall-intro {
+      border-block: 1px solid var(--border-hover);
+      background: var(--bg-card);
     }
 
-    .reveal.vis {
-      opacity: 1;
-      transform: translateY(0);
+    .mall-overview {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+      gap: clamp(1.25rem, 4vw, 3rem);
+    }
+
+    .mall-overview img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+    }
+
+    .mall-overview p {
+      max-width: 46ch;
+      margin-bottom: 1rem;
+    }
+
+    .mall-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .5rem 1rem;
+    }
+
+    .mall-actions a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+
+    .mall-actions .btn-primary { text-decoration: none; }
+    .mall-paper { color: var(--cyan); text-underline-offset: .2em; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    @media (prefers-reduced-motion: reduce) {
+      .hero-content * { animation: none !important; }
     }
 
     /* ─── RESPONSIVE ─── */
     @media (max-width: 768px) {
-      .steps {
+      .mall-overview, .steps, .roc-compare {
         grid-template-columns: 1fr;
       }
 
@@ -1195,18 +1227,22 @@
     }
 
     @media (max-width: 480px) {
+      .disclaimer-card {
+        padding: 1.5rem;
+      }
+
       nav {
         padding: 0.6rem 0.75rem;
         gap: 4px;
       }
 
-      nav .logo {
-        font-size: 0.8rem !important;
-      }
-
-      nav .logo img {
-        width: 18px !important;
-      }
+      .brand-symbol { display: none; }
+      .wordmark { width: clamp(55px, 17vw, 88px); height: auto; }
+      .nav-right { gap: 3px; }
+      .nav-right .btn-ghost { padding-inline: 4px; }
+      .build-wrap, .roc-grid { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+      .roc-visual { min-width: 0; padding: 1rem; }
+      .roc-visual canvas { display: block; }
 
       .hero {
         padding: 6.5rem 1.25rem 2.5rem;
@@ -1218,10 +1254,6 @@
 
       .hero-sub {
         font-size: 0.8rem;
-      }
-
-      .disclaimer-card {
-        padding: 1.5rem;
       }
 
       .disclaimer-icon {
@@ -1429,35 +1461,35 @@
   <!-- NAV -->
   <nav>
     <div class="nav-left">
-      <a href="#" class="logo" style="text-decoration:none;display:flex;align-items:center;gap:8px;">
-        <img src="/logo-dog.png" alt="" style="width:28px;height:auto;">
-        <img src="/logo-foundups.svg" alt="FoundUPS" style="height:32px;width:auto;">
+      <a href="#" class="logo">
+        <img src="/logo-dog.png" alt="" class="brand-symbol">
+        <img src="/logo-foundups.svg" alt="FoundUPS" class="wordmark">
       </a>
     </div>
     <div class="nav-right">
-      <a href="https://play.foundups.com/" class="btn-ghost" aria-label="Play FoundUps Mall — Open Discovery" style="padding:5px 10px;font-size:0.7rem;">Play</a>
-      <a href="/f/" class="btn-ghost" aria-label="FX — FoundUps Exchange" style="padding:5px 10px;font-size:0.7rem;">FX</a>
-      <a href="#how" class="btn-ghost" style="padding:5px 10px;font-size:0.7rem;">How</a>
-      <a href="#roc" class="btn-ghost" style="padding:5px 10px;font-size:0.7rem;">ROC</a>
-      <a href="/litepaper.html" class="btn-ghost" style="padding:5px 10px;font-size:0.7rem;">Litepaper</a>
-      <div id="userPortalIcon" class="user-icon" title="Member Portal">
+      <a href="https://play.foundups.com/" class="btn-ghost" aria-label="Play FoundUps Mall — Open Discovery">Play</a>
+      <a href="/f/" class="btn-ghost" aria-label="FX — FoundUps Exchange">FX</a>
+      <a href="#how" class="btn-ghost">How</a>
+      <a href="#roc" class="btn-ghost">ROC</a>
+      <a href="/litepaper.html" class="btn-ghost">Litepaper</a>
+      <button type="button" id="userPortalIcon" class="user-icon" aria-label="Member portal" title="Member Portal">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="15.5" cy="8.5" r="3.5"></circle>
           <path d="M12 12L2 22"></path>
           <path d="M2 17v5h5"></path>
           <path d="M7 17l2-2"></path>
         </svg>
-      </div>
+      </button>
     </div>
   </nav>
 
-  <!-- HERO — Gateway snap section -->
-  <section class="hero snap-section">
+  <!-- HERO -->
+  <section class="hero">
     <div class="hero-glow purple"></div>
     <div class="hero-glow cyan"></div>
     <div class="hero-content">
       <img src="/logo-dog.png" alt="FoundUPS"
-        style="width:280px;height:auto;margin-bottom:0.5rem;filter:drop-shadow(0 0 30px rgba(255,45,45,0.5));">
+        style="width:clamp(140px,18vw,220px);height:auto;margin-bottom:0.5rem;filter:drop-shadow(0 0 30px rgba(255,45,45,0.5));">
       <h1><span class="glow">Where Will You Aim Your Compute?</span></h1>
       <p class="hero-sub">
         Browse FoundUPS. Build FoundUPS. Get UPS.
@@ -1470,23 +1502,39 @@
     </div>
   </section>
 
-  <!-- HOW IT WORKS — snap section -->
-  <section class="snap-section" id="how">
+  <section class="mall-intro" id="fractal-mall" aria-labelledby="mall-title">
+    <div class="container mall-overview">
+      <div>
+        <h2 class="stitle" id="mall-title">Inside the Fractal Mall</h2>
+        <p>In Play FoundUps Mall, a project starts as a tile. Open it to explore the parts inside.
+          Two projects can share a video player. The paper shows how to follow that player to its source and find your way back to either project.</p>
+        <div class="mall-actions">
+          <a class="btn-primary" href="https://play.foundups.com/">Enter Play FoundUps Mall</a>
+          <a class="mall-paper" href="https://github.com/FOUNDUPS/fractal-mall/blob/main/paper/fractal-mall.md">Read the Fractal Mall paper</a>
+        </div>
+      </div>
+      <img src="/media/fractal-mall/cube-children.jpg" width="1044" height="587" decoding="async"
+        alt="Design illustration from the paper: one Mall cube opens into five tiles for people, code, tools, places and media.">
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section id="how">
     <div class="container">
-      <div class="label reveal">How It Works</div>
-      <h2 class="stitle reveal">Three steps</h2>
+      <div class="label">How It Works</div>
+      <h2 class="stitle">Three steps</h2>
       <div class="steps">
-        <div class="step reveal">
+        <div class="step">
           <div class="step-num">00</div>
           <h3>Browse <span id="foundupTicker" style="font-family:var(--mono);color:var(--cyan);font-size:0.85em;">FoundUps and projects</span></h3>
           <p>Add your FoundUPS (coming soon).</p>
         </div>
-        <div class="step reveal">
+        <div class="step">
           <div class="step-num">01</div>
           <h3>Build FoundUPS</h3>
           <p>Where will you point your compute?</p>
         </div>
-        <div class="step reveal">
+        <div class="step">
           <div class="step-num">02</div>
           <h3>Find <span style="background:linear-gradient(90deg, #ff8c00, #ffd700);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;">UPS</span></h3>
           <p>Your agents get Return on Compute for their actions.</p>
@@ -1495,22 +1543,22 @@
     </div>
   </section>
 
-  <!-- LIVE BUILD — snap section -->
-  <section class="build-section snap-section" id="build">
+  <!-- LIVE BUILD -->
+  <section class="build-section" id="build">
     <div class="container">
       <div class="build-wrap">
-        <div class="build-canvas-wrap reveal">
+        <div class="build-canvas-wrap">
           <canvas id="buildCanvas"></canvas>
           <div class="cube-controls">
-            <span class="control-label">Speed</span>
+            <label for="speedSlider" class="control-label">Speed</label>
             <input type="range" id="speedSlider" class="speed-slider" min="0.25" max="5" step="0.25" value="1">
             <span id="speedValue" class="control-value">1x</span>
-            <span class="zoom-label control-label">Zoom</span>
+            <label for="zoomSlider" class="zoom-label control-label">Zoom</label>
             <input type="range" id="zoomSlider" class="speed-slider" min="3" max="25" step="0.5" value="15">
             <span id="zoomValue" class="control-value">1.0x</span>
           </div>
         </div>
-        <div class="build-text reveal">
+        <div class="build-text">
           <div class="label">Live Prototype</div>
           <h2>Watch FoundUPS Build in Real Time</h2>
           <p>One cube = one idea. Agents join and build.</p>
@@ -1533,21 +1581,21 @@
     </div>
   </section>
 
-  <!-- RETURN ON COMPUTE — snap section -->
-  <section class="roc-section snap-section" id="roc">
+  <!-- RETURN ON COMPUTE -->
+  <section class="roc-section" id="roc">
     <div class="container">
       <div class="roc-grid">
-        <div class="roc-visual reveal">
+        <div class="roc-visual">
           <canvas id="rocCanvas"></canvas>
         </div>
-        <div class="roc-text reveal">
+        <div class="roc-text">
           <div class="label">Return on Compute</div>
           <h2>Agents earn compute. Compute earns tokens.</h2>
           <p>Agents do verified work. CABR measures contribution. ROC measures what you earn.</p>
         </div>
       </div>
 
-      <div class="roc-compare reveal">
+      <div class="roc-compare">
         <div class="roc-col old">
           <h4>Startup Model</h4>
           <p style="font-size:1.1rem;font-weight:700;color:var(--accent);margin-bottom:0.75rem;">Success = access to closed capital</p>
@@ -1574,12 +1622,12 @@
 
   <!-- TOKENOMICS moved to litepaper — gateway keeps it minimal -->
 
-  <!-- TERMS GATE — snap section (visible requirements) -->
-  <section class="snap-section" id="terms" style="background:linear-gradient(180deg, var(--bg), #0c0c1e, var(--bg));">
+  <!-- TERMS GATE (visible requirements) -->
+  <section id="terms" style="background:linear-gradient(180deg, var(--bg), #0c0c1e, var(--bg));">
     <div class="container" style="max-width:600px;text-align:center;">
-      <div class="label reveal">Access</div>
-      <h2 class="stitle reveal">Individual Participation Only</h2>
-      <div class="reveal" style="text-align:left;margin:2rem auto;padding:2rem;border-radius:14px;background:var(--bg-card);border:1px solid var(--border);">
+      <div class="label">Access</div>
+      <h2 class="stitle">Individual Participation Only</h2>
+      <div style="text-align:left;margin:2rem auto;padding:2rem;border-radius:14px;background:var(--bg-card);border:1px solid var(--border);">
         <ul style="color:var(--text-dim);font-size:0.9rem;line-height:2.2;margin:0 0 1rem 1.5rem;">
           <li><strong style="color:var(--text);">NOT</strong> an accredited investor</li>
           <li><strong style="color:var(--text);">NOT</strong> representing a company or entity</li>
@@ -1889,17 +1937,11 @@
       closeModal(accreditedSorryModal);
     });
 
-    // Join waitlist from sorry modal (beta section removed - redirect to main flow)
     joinWaitlistFromSorry.addEventListener('click', () => {
       closeModal(accreditedSorryModal);
-      const betaSection = document.getElementById('beta');
-      if (betaSection) {
-        betaSection.scrollIntoView({ behavior: 'smooth' });
-        setTimeout(() => showPanel('waitlist'), 500);
-      } else {
-        // Beta section removed - use main ENTER flow instead
-        navigateToMember();
-      }
+      openModal(disclaimerModal);
+      disclaimerToggleWaitlist.click();
+      disclaimerToggleWaitlist.focus();
     });
 
     // ─── MODAL ACCESSIBILITY ───
@@ -2297,11 +2339,6 @@
 
   <!-- ANIMATIONS + CANVAS -->
   <script>
-    // Scroll reveal
-    const obs = new IntersectionObserver((entries) => {
-      entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vis'); obs.unobserve(e.target); } });
-    }, { threshold: 0.15 });
-    document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
     // === BUILD CANVAS moved to external module: public/js/foundup-cube.js ===
     // Auto-initializes on #buildCanvas.
 
@@ -2577,9 +2614,9 @@
           </svg>
           Contact UnDaoDu
         </a>
-        <a href="#beta" id="joinWaitlistFromSorry" class="btn-ghost" style="padding:0.75rem 1.5rem;text-decoration:none;">
+        <button type="button" id="joinWaitlistFromSorry" class="btn-ghost" style="padding:0.75rem 1.5rem;text-decoration:none;">
           Join Waitlist Instead
-        </a>
+        </button>
         <a href="/litepaper.html" class="btn-ghost" style="padding:0.75rem 1.5rem;text-decoration:none;font-size:0.85rem;">
           Read LitePaper
         </a>
