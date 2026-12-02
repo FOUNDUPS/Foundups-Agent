@@ -1,29 +1,27 @@
 {
   "schema_version": "wsp97_execution_receipt.v1.2",
-  "execution_id": "CA-FRACTAL-FULL-20261202",
-  "prior_execution_id": "CA-HIVE-POC-20261202",
+  "execution_id": "CA-FRACTAL-M2M-REPAIR-v4",
+  "prior_execution_id": "CA-FRACTAL-FULL-20261202",
   "outcome": "RELEASE_CANDIDATE_PR_AND_PREVIEW_VERIFIED",
   "release_gate_status": "STAGE_1_PREVIEW_HTTP_VERIFIED:PR_OPEN",
   "physical_device_status": "PHONE_NOT_VERIFIED",
-  "contract_ref": "PROMETHEUS_CLASSACTION_FULL_IMPLEMENTATION.txt",
+  "contract_ref": "CA-FRACTAL-M2M-REPAIR-v4+ADDENDUM-v4.1",
   "identity": {
     "self": "0102",
     "role": "architect",
     "origin": "internal_handoff",
-    "task_id": "CA-FRACTAL-FULL-20261202"
+    "task_id": "CA-FRACTAL-M2M-REPAIR-v4"
   },
   "repository_context": {
     "primary_repository": "FOUNDUPS/Foundups-Agent",
     "primary_root_checkout_untouched": "O:\\Foundups-Agent",
     "primary_worktree": "O:\\Foundups-Agent-worktrees\\classaction-poc-20261202",
     "primary_branch": "feat/classaction-pfmall-poc-20261202",
-    "primary_pre_receipt_commit": "2de1db1a7fd899a80f1f1ce14670485f58f98ecd",
+    "primary_code_commit": "70a4c972eab6f28bea9a043d15a3800d10fe9878",
     "primary_pr_url": "https://github.com/FOUNDUPS/Foundups-Agent/pull/2510",
     "companion_repository": "FOUNDUPS/autopost",
-    "companion_root_checkout_untouched": "O:\\repos\\AutoPost",
-    "companion_worktree": "O:\\repos\\AutoPost-worktrees\\classaction-reaction-20261202",
-    "companion_branch": "feat/classaction-unlisted-reaction-20261202",
-    "companion_commit": "aabf2664abb500cfaeb79dc7a0feeccee413f2c9",
+    "companion_commit_reported_by_012": "e4f5ee9",
+    "companion_prior_audited_commit": "aabf2664abb500cfaeb79dc7a0feeccee413f2c9",
     "companion_pr_url": "https://github.com/FOUNDUPS/autopost/pull/16"
   },
   "preview_deployment": {
@@ -31,26 +29,21 @@
     "site": "foundupscom",
     "channel": "classaction-fractal-preview",
     "preview_url": "https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app",
-    "expires_utc": "2026-12-09T16:01:35.477898376Z",
-    "expires_jst": "2026-12-10 01:01:35",
+    "expires_jst": "2026-12-10 02:40:15",
     "verified_http_paths": [
-      "/classaction/",
-      "/member/?foundup=classaction&fractal=1",
+      "/",
+      "/member/",
+      "/member/foundup-directory.json",
+      "/classaction/open-research.json",
+      "/classaction/index.html",
+      "/classaction/attorney-gate",
       "/member/js/mall-video-projection.js",
-      "/classaction/js/classaction-data.js"
+      "/member/js/mall-tile-field.js"
     ]
-  },
-  "independent_qa": {
-    "verifier_conversation_id": "69598f6e-e715-413d-972e-d8f5e55e18b2",
-    "role": "verifier",
-    "audited_primary_commit": "2de1db1a7fd899a80f1f1ce14670485f58f98ecd",
-    "audited_companion_commit": "aabf2664abb500cfaeb79dc7a0feeccee413f2c9",
-    "verdict": "PASS"
   },
   "lifecycle_states": {
     "implemented_local": true,
-    "independently_verified": true,
-    "pr_opened": true,
+    "pr_opened_and_pushed": true,
     "merged_to_main": false,
     "preview_deployed_http_200": true,
     "browser_devtools_verified": false,
@@ -61,33 +54,15 @@
   "checks_executed": [
     {
       "repo": "Foundups-Agent",
-      "name": "python -B -m modules.foundups.pfmall.member_catalog_export --fractal-graph",
-      "status": "PASS",
-      "public_tiles": 676
-    },
-    {
-      "repo": "Foundups-Agent",
-      "name": "python -B -m modules.foundups.public_catalog_projector.src.projector --validate",
-      "status": "PASS",
-      "exit_code": 0
-    },
-    {
-      "repo": "Foundups-Agent",
-      "name": "node public/classaction/tests/classaction_ui_vm.mjs",
-      "status": "PASS",
-      "summary": "CLASSACTION_UI_VM_ALL_PASSED"
-    },
-    {
-      "repo": "Foundups-Agent",
       "name": "node public/member/tests/mall_projection_routing_vm.mjs",
       "status": "PASS",
-      "passed": 20
+      "passed": 22
     },
     {
       "repo": "Foundups-Agent",
       "name": "node public/member/tests/mall_fractal_tile_graph_vm.mjs",
       "status": "PASS",
-      "passed": 31
+      "passed": 32
     },
     {
       "repo": "Foundups-Agent",
@@ -97,9 +72,33 @@
     },
     {
       "repo": "Foundups-Agent",
+      "name": "node public/classaction/tests/classaction_ui_vm.mjs",
+      "status": "PASS",
+      "summary": "CLASSACTION_UI_VM_ALL_PASSED"
+    },
+    {
+      "repo": "Foundups-Agent",
+      "name": "python -B -m modules.foundups.pfmall.guest_directory --check",
+      "status": "PASS",
+      "entries": 35
+    },
+    {
+      "repo": "Foundups-Agent",
+      "name": "python -B -m modules.foundups.pfmall.member_catalog_export --fractal-graph",
+      "status": "PASS",
+      "public_tiles": 682
+    },
+    {
+      "repo": "Foundups-Agent",
+      "name": "python -B -m modules.foundups.public_catalog_projector.src.projector --validate",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    {
+      "repo": "Foundups-Agent",
       "name": "pytest modules/foundups/classaction/tests modules/foundups/pfmall/tests public/member/tests modules/foundups/tests/test_foundup_registry_schema.py -q",
       "status": "PASS",
-      "passed": 2492,
+      "passed": 2498,
       "failed": 0
     },
     {
@@ -110,34 +109,16 @@
       "quarantined": 263
     },
     {
-      "repo": "AutoPost",
-      "name": "npm run lint (tsc --noEmit)",
-      "status": "PASS"
-    },
-    {
-      "repo": "AutoPost",
-      "name": "npm test (vitest run)",
-      "status": "PASS",
-      "test_files": 32,
-      "passed": 96,
-      "failed": 0
-    },
-    {
-      "repo": "AutoPost",
-      "name": "npm run build (vite build)",
-      "status": "PASS"
-    },
-    {
       "repo": "Preview",
       "name": "chrome_devtools_preview_inspection",
       "status": "NOT_RUN",
-      "reason": "DevToolsActivePort ENOENT"
+      "reason": "DevToolsActivePort ENOENT; playwright not installed"
     },
     {
       "repo": "Preview",
       "name": "physical_phone_walkthrough",
       "status": "PHONE_NOT_VERIFIED",
-      "preview_url": "https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app/member/?foundup=classaction&fractal=1"
+      "preview_url": "https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app/"
     }
   ],
   "open_external_gates": [
