@@ -1,5 +1,17 @@
 # p.fMALL Roadmap
 
+## 2026-12-02 — Qualify one player across FoundUp entry points
+
+The [shared-player contract](../docs/FOUNDUPS_MASTER_ARCHITECTURE.md#one-fractal-mall-player)
+applies to Play, HPC, Vote, ClassAction and future FoundUps. The graph backend,
+public projection and client landed in [#2462](https://github.com/FOUNDUPS/Foundups-Agent/pull/2462).
+The shared HPC and Vote presentation work landed in [#2459](https://github.com/FOUNDUPS/Foundups-Agent/pull/2459).
+The open integration is to connect tiles and their content to the same stage
+on the ordinary hosted entries. Prove a scoped host and in-Mall entry reach
+the same collection, a document and its related Video view round-trip to the
+same source revision, and a second FoundUp can use the contract through its
+manifest and adapter. Record actual hosted and physical-device results.
+
 ## 2026-11-25 — VOTE typed-media integration
 
 **IMPLEMENTED_CANDIDATE / combined release open.** Port the reviewed two-card

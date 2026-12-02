@@ -1,8 +1,8 @@
 # FoundUps Master Architecture
 
-**Version**: 1.3.0
+**Version**: 1.4.0
 
-**Updated**: 2026-11-21 (shared dock and player-preference ownership; lifecycle gates unchanged)
+**Updated**: 2026-12-02 (shared Fractal Mall player and FoundUp entry contract)
 
 **Status**: Canonical lifecycle and surface contract
 
@@ -39,6 +39,40 @@ open proposal. The [shared navigation contract, section 14](PFMALL_MALL_NAVIGATI
 owns the exact decisions, unresolved defaults, state/provider boundaries and
 acceptance. HPC qualifies this common behavior first; current v26 work is
 partial, and universal integration or cross-origin settings sync is not proved.
+
+### One Fractal Mall player
+
+All existing and future FoundUps compose into the p.fMALL player. Play opens
+the Mall root. Registered product hostnames open a scoped collection in the
+same runtime. Within the player, changing FoundUps selects another graph
+scope. One stage, one tile field and one dock serve the active view. Separate
+repositories and origin-specific admission remain compatible with this rule.
+The governing interface protocol is [WSP 102 §8A](../../../WSP_framework/src/WSP_102_FoundUps_Web_Design_Protocol.md#8a-mall--foundup-runtime-boundary).
+
+| Entry or selection | Target in the player | Owner |
+| --- | --- | --- |
+| `play.foundups.com` | Mall root and permitted FoundUp tiles | p.fMALL registry, router and shell |
+| `hpc.foundups.com` | HPC collection and scoped video queue | HPC curates content. p.fMALL renders the field and player. |
+| `vote.foundups.com` | Vote/Ballots collection and typed cards | Vote owns cards and the Dispatch, guide and contact destinations. p.fMALL renders the collection. |
+| ClassAction or a future FoundUp | Registered FoundUp root, then its child spaces and supported leaves | The FoundUp provides the content, skin and permitted actions. p.fMALL resolves the tiles and renders them. |
+
+**Canvas mapping.** A container replaces the field's child set. Selecting a
+document or image opens its renderer in the common stage. Selecting Videos
+on a document changes the stage and deck to the media related to that document
+in the current FoundUp and case. A reaction retains its own identity, the
+source tile and the source revision. Entering from a video can open that same
+source. Back restores the caller's lens, selection, focus and scroll or reading
+anchor. Docked WikiTube leaves the child deck independently scrollable below
+the stage. Floating, tucked and fullscreen use the same stage lifecycle.
+
+**Access and release.** A host alias selects presentation. Each resolver
+checks content, media and action permissions at the owning service. Keep
+unlisted contributions out of general discovery and static public catalogs.
+Verify the actual hosted root and scoped entries, including direct links,
+tile selection, view changes and return. Repeat the checks with an additional
+manifest-driven FoundUp to prove reuse. Existing public sites can retain
+bookmarked resources during migration. Verify the shell handoff before
+recording that site's integration. [Fractal Tile Elements architecture](../../../WSP_knowledge/docs/Papers/PFMALL_Fractal_Tile_Elements_Architecture.md) · [Mall navigation](PFMALL_MALL_NAVIGATION_CONTRACT.md#13-fractal-work-navigation)
 
 ### Fractal views of the same work
 
