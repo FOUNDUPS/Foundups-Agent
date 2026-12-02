@@ -11,7 +11,12 @@
 
 p.fMALL is an **AI interaction space** — a new way of interacting with AI and the world. Video is the default surface, but the paradigm extends to any content type: documents, community, FoundUps. The same interaction model (pinch, zoom, navigate) works everywhere, with AI mediating all engagement. Built for FoundUps first, with hooks into all content. Videos are the catalog layer — they tell each FoundUp's story.
 
-The shell is p.fMALL's **thin platform layer** — it provides discovery, navigation, auth, and shared services. It does NOT own FoundUp business logic, data, or UI.
+The shell owns discovery, the Fractal Mall player, its tile field, dock and
+navigation, plus shared admission and service contracts. FoundUps supply
+their content, product-specific controls, data and business logic. Registered
+hostnames and in-Mall selections resolve to the same FoundUp scope. The
+[master architecture](FOUNDUPS_MASTER_ARCHITECTURE.md#one-fractal-mall-player)
+defines the shared stage and the entry-to-return acceptance journey.
 
 **Registry Boundary**: Canonical FoundUp identity is registry-backed; pFMALL catalogs render and route FoundUps but do not replace the canonical FoundUp registry. See `docs/audits/architecture/FOUNDUP_CANONICAL_REGISTRY_POPULATION_PHASE1.md` for boundary definition.
 
@@ -41,7 +46,8 @@ Companion note:
 | **Launch Catalog** | Registry of available FoundUps loaded from `catalog.json` |
 | **Router** | URL-based routing to FoundUp micro-frontends (`/f/{foundup_id}/*`) |
 | **Auth Gateway** | Wallet connect, subscription tier verification, UPs balance check |
-| **Nav Chrome** | Top bar, back button, FoundUp switcher, UPs wallet display |
+| **Shared player** | One active stage, child tile field, dock, view switching and caller restoration across FoundUp scopes |
+| **Nav Chrome** | Shared navigation, Back, scoped Home and Mall root entry |
 | **HoloIndex Client** | Cross-FoundUp semantic search bar |
 | **Notification Bus** | Cross-FoundUp event routing via typed `postMessage` |
 | **Telemetry Collector** | Anonymized usage metrics for ROC computation |
@@ -76,7 +82,10 @@ The shell explicitly does NOT own:
 
 ## 5. Shell <-> FoundUp Communication Protocol
 
-All communication uses the browser `postMessage` API with a typed event schema. No shared DOM, no direct function calls, no shared state.
+For separately mounted tenant content, the shell bridge uses the browser
+`postMessage` API with a typed event schema and isolated DOM and state.
+Native shell renderers use the existing tile and player interfaces. A tenant
+supplies content and receives only its admitted context.
 
 ### 5.1 Message Schema
 
