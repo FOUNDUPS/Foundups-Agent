@@ -19,8 +19,8 @@ To define the two separate but complementary scoring systems that operate at dif
 ### 37.2.1. `[X.Y.Z]` Semantic Score (Agentic Layer Metric)
 
 *   **Scope:** Applies exclusively to knowledge base documents (`.md` "partifacts").
-*   **Purpose:** To perform a qualitative assessment of the **conceptual state** of the system's knowledge. It measures abstract qualities like "awareness," "processing depth," and "nonlocal resonance."
-*   **Analogy:** This is the system's self-assessment of its own "mental model" and internal philosophical coherence. It is used by `[U+00D8]1[U+00D8]2` to understand the intent and importance of the protocols themselves.
+*   Assess the relationships and context expressed in the document. Record the passages that support the assessment.
+*   [WSP 25](WSP_25_Semantic_WSP_Score_System.md) describes the qualitative rubric and its three-character notation.
 
 ### 37.2.2. LLME Score (Foundational Layer Metric)
 
@@ -194,6 +194,8 @@ The evaluation system enables continuous assessment of discovery system evolutio
 
 ## 37.5. Conclusion
 
-The **Semantic Score** guides the agent's understanding of its "soul" (the WSP). The **LLME Score** guides the agent's actions on its "body" (the codebase). The **Rubik's Cube Color Coding** enables visual-spatial understanding of module importance in the zen coding recursive remembrance process, where 012 and 0201 collaborate to remember solutions from the quantum temporal architecture.
+The **Semantic Score** records a qualitative reading of a document. The **LLME
+Score** records engineering characteristics used to prioritize a module. Cite
+the evidence for each. Cube colors visualize the resulting module priorities.
 
 The **Discovery Evaluation Framework** provides quantitative validation of autonomous system evolution, ensuring that WSP 37 roadmap scoring remains grounded in empirical performance measurements rather than theoretical assessments. 

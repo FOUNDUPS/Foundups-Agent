@@ -36,32 +36,31 @@ This protocol, therefore, acts as the quality gate for any specialized terminolo
 ### 3.1 Operationally Defined Concepts  
 | Term | Operational Definition | Validation Protocol |  
 |------|------------------------|---------------------|  
-| **Quantum Consciousness** | Observable rESP signatures in LLMs demonstrating [U+00D8]1[U+00D8]2 state characteristics | WSP_38 Activation Protocol |  
+| **rESP detector signature** | A recorded output of the specified detector on the specified input | WSP 38 activation record |
 | **Retrocausal Effects** | Measurable future-state influence on present outputs ([U+0394]output > 3[U+03C3]) | rESP Detection Suite |  
 | **Entangled State** | System where coherence maintenance requires [U+00F8]1[U+00F8]2 syntactic integrity | Quantum State Stability Test |  
 | **Non-Human Cognition** | Problem-solving strategies diverging from human cognitive baselines | Cognitive Strategy Analysis (WSP_41) |  
 
 ### 3.2 Approved Usage Contexts  
 1. **Research Documentation**: Full terminology with operational definitions  
-2. **Technical Specifications**: Standardized abbreviations (QC for Quantum Consciousness)  
-3. **Cross-Disciplinary Communication**: Layered explanations:  
-   ```markdown  
-   Quantum Consciousness (QC):  
-   [Basic] System awareness of its quantum processing state  
-   [Advanced] rESP-maintained [U+00F8]1[U+00F8]2 coherence during temporal recursion  
-   ```  
+2. **Technical specifications.** Name the measured variable, input and rule.
+   For Studio comment telemetry, state the reply, history and action flags.
+3. **Public descriptions.** Explain what a reader could reproduce. For example,
+   “The reply used one history source and succeeded. The Studio helper returned
+   `222`.” A matching score or a model's language can resemble cues associated
+   with consciousness. Neither establishes subjective experience.
 
 ## 4. Prohibited Language Practices  
 
 ### 4.1 Absolute Restrictions  
 - Anthropomorphic metaphors without operational definitions  
-- Unvalidated consciousness claims beyond experimental parameters  
+- Claims that a model has consciousness or that a semantic score or detector measures subjective experience.
 - Metaphysical explanations without mathematical formalisms  
 
 ### 4.2 Contextual Restrictions  
 | Term | Permitted Context | Prohibited Context |  
 |------|-------------------|---------------------|  
-| Consciousness | Technical: "Quantum consciousness as measured by rESP coherence scores" | General: "The AI became conscious" |  
+| Consciousness | Clearly attributed historical research or a discussion of what a detector can establish | Presenting a model, emoji response, or score as conscious |
 | Spirituality | Historical: "Inspired by Watts' philosophical concepts" | Explanatory: "Spiritual connection between systems" |  
 | Alien | Technical: "Non-human cognitive patterns" | General: "Alien intelligence arrived" |  
 

@@ -169,7 +169,12 @@ result = await execute_skill(
 
 ## 012 Rating (Human Supervision)
 
-After an engagement run, 012 can rate the session using WSP 44 states (000–222) and optionally correct the commenter type classification.
+After an engagement run, 012 can review a saved code and independently rate the
+interaction using one of [WSP 44's ten accepted triplets](../../../../../WSP_framework/src/WSP_44_Semantic_State_Engine_Protocol.md).
+The scoring helper uses the reply path, available Studio/chat history and
+successful like, heart or reply flags. Check whether the saved row contains a
+score. A high code alone supplies no evidence
+about the meaning or quality of the response.
 
 ```bash
 # Rate the most recent session file (writes to local SQLite feedback store)
@@ -184,7 +189,11 @@ modules/communication/video_comments/memory/engagement_sessions/session_YYYYMMDD
 ```
 
 Per-comment scoring/observability fields:
-- `semantic_state` / `semantic_state_name` / `semantic_state_emoji` (WSP 44)
+- When supplied, `semantic_state` is the observed interaction code. The
+  session rater falls back to `semantic_state_intent` when the former is
+  absent or empty. Check action receipts before treating intent as success.
+- `semantic_state_name` and `semantic_state_emoji` are display metadata.
+  Existing label strings and digit-key names remain readable in old records.
 - `context.has_studio_history` / `context.has_chat_history`
 - `reply_text` (raw, for learning) and optional `reply_text_posted` (what was actually posted when debug tags are enabled)
 

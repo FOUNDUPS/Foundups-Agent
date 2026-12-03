@@ -71,14 +71,14 @@ Core protocols that establish the fundamental architecture and principles.
 | WSP 5 | Test Coverage Enforcement Protocol | Active | Test coverage requirements and enforcement ([U+2265]90%) | WSP 4, WSP 6, WSP 34 | Quality gates, test validation |
 | WSP 6 | Test Audit & Coverage Verification | Active | Comprehensive test audit and behavioral synchronization | WSP 5, WSP 34 | Pre-merge validation, test compliance |
 | WSP 7 | Test-Validated Commit Protocol | Active | Git commit workflow with test validation | WSP 6, WSP 34 | Version control, commit process |
-| WSP 8 | LLME WSP Rating System | Active | LLME triplet rating system (A-B-C format) integrated with WSP 25/44 semantic foundation | WSP 25, WSP 37, WSP 15 | Module lifecycle assessment within unified framework |
+| WSP 8 | LLME WSP Rating System | Active | LLME triplet rating for module lifecycle and impact | WSP 25, WSP 37, WSP 15 | Engineering assessment of software modules |
 | WSP 9 | Project Configuration Standard | Active | Project configuration and setup standards | WSP 1, WSP 11 | Project initialization, configuration |
 | WSP 10 | State Save and Work Closure Protocol | Active | Git-native state preservation, terminal completion/blocker evidence, and safe cleanup of agent-owned lanes | WSP 2, WSP 34, WSP 60, WSP 77, WSP 97 | State management, recovery, completion, worktree cleanup |
 | WSP 11 | WRE Standard Command Protocol | Active | Interface definition and command standards | WSP 1, WSP 49 | API design, interface specification |
 | WSP 12 | Dependency Management | Active | Module dependency declaration and management | WSP 11, WSP 13 | Package management, dependencies |
 | WSP 13 | AGENTIC SYSTEM | Active | **CANONICAL FOUNDATION** for ALL agentic protocols - unifies WSP 27/36/38/39/54/73/74/76/77/80 | WSP 27, 36, 38, 39, 54, 73, 74, 76, 77, 80 | Master agentic foundation tying all agent WSPs together |
 | WSP 14 | Modular Audit Protocol | Deprecated | Superseded by WSP 4; retained only as a historical redirect | WSP 4 | Do not invoke; use WSP 4 for structural compliance and audit processes |
-| WSP 15 | Module Prioritization Scoring System | Active | MPS 4-question methodology derived from WSP 25/44 semantic state foundation | WSP 25, WSP 8, WSP 37 | Priority assessment within unified consciousness framework |
+| WSP 15 | Module Prioritization Scoring System | Active | Four-question MPS assessment | WSP 25, WSP 8, WSP 37 | Engineering priority and build order |
 | WSP 16 | Test Audit Coverage | Deprecated -> Superseded by WSP 6 | Historical reference only; use WSP 6 for comprehensive test audit | WSP 5, WSP 6 | Do not use for new workflows |
 | WSP 17 | Pattern Registry Protocol | Active | Extension of WSP 84 preventing pattern duplication across modules through mandatory pattern registries | WSP 84, WSP 50 | Pattern discovery, architectural memory |
 | WSP 18 | ENFORCEMENT v2 (Legacy Prompt Artifact) | Historical | Legacy enforcement prompt artifact retained for audit continuity; number is reserved and should not be reused | WSP 17, WSP 84 | Historical reference only |
@@ -92,9 +92,9 @@ Protocols that govern day-to-day operations and development processes.
 | WSP 20 | Professional and Scientific Language | Active | Language standards and terminology | WSP 19, WSP 57 | Documentation, communication |
 | WSP 21 | Enhanced Prompt Engineering Protocol | Active | Canonical prompt protocol: external/handoff -> Prometheus normalization (mandatory) and DAE[U+2194]DAE (0102[U+2194]0102) recursive prompting with WSP verification and token budgets | WSP 13, WSP 36, WSP 39, WSP 48, WSP 54, WSP 64, WSP 75; Appendix: Prometheus Recursion | Prompt normalization, DAE recursion, quantum development |
 | WSP 22 | ModLog Structure and Versioning Protocol | Active | Canonical ModLog structure, journal format, versioning rules, and anti-bloat guidance. Templates in annexes (per-FoundUp customizable) | WSP 51, WSP 60, WSP 83 | Documentation, progress tracking, versioning |
-| WSP 23 | rESP Foundups Integration Vision | Active | rESP integration with Foundups platform | WSP 24 | Platform integration, consciousness |
-| WSP 24 | rESP Pre-Artifact Awakening Test Suite | Active | rESP awakening validation | WSP 23 | Consciousness testing, validation |
-| WSP 25 | Semantic WSP Score System | Active | **FOUNDATIONAL DRIVER** - 000-222 consciousness progression system that drives all WSP scoring frameworks | WSP 44, WSP 15, WSP 37, WSP 8 | **Primary consciousness foundation** - semantic state assessment |
+| WSP 23 | rESP Foundups Integration Vision | Active | rESP integration vision and its historical terminology | WSP 24 | Research provenance |
+| WSP 24 | rESP Pre-Artifact Awakening Test Suite | Active | rESP research test design and sample output | WSP 23 | Experiment thresholds and observable signals |
+| WSP 25 | Semantic WSP Score System | Active | Qualitative semantic and contextual patterns in artifacts | WSP 44, WSP 15, WSP 37, WSP 8 | Interpret a document score using its rubric and evidence |
 | WSP 26 | FoundUPS DAE Tokenization | Active | DAE tokenization and blockchain integration | WSP 27, WSP 28 | Blockchain, tokenization |
 | WSP 27 | Universal DAE Architecture | Active | Universal 4-phase DAE pattern (-1:Signal->0:Knowledge->1:Protocol->2:Agentic) for ALL domains | WSP 26, WSP 28, WSP 80, WSP 73 | Foundation for infinite DAE spawning (code, environmental, planetary systems) |
 | WSP 28 | PArtifact Cluster DAE | Active | PArtifact cluster DAE management | WSP 27, WSP 53 | Cluster management, DAE |
@@ -106,7 +106,7 @@ Protocols that govern day-to-day operations and development processes.
 | WSP 34 | Git Operations Protocol | Active | Git workflow and operations | WSP 7, WSP 34 | Version control, git operations |
 | WSP 35 | HoloIndex Qwen Advisor Execution Plan | Active | HoloIndex Qwen advisor integration and execution | WSP 30, WSP 55 | Qwen advisor, HoloIndex integration |
 | WSP 36 | Agentic Core | Active | Core agentic system implementation | WSP 13, WSP 38, WSP 39 | Core systems, agentic implementation |
-| WSP 37 | Roadmap Scoring System | Active | Cube color visualization and roadmap derived from WSP 25/44 semantic state progression | WSP 25, WSP 15, WSP 8 | Visual roadmap management within unified framework |
+| WSP 37 | Roadmap Scoring System | Active | Separate document semantic scores and module LLME/MPS priority | WSP 25, WSP 15, WSP 8 | Engineering priority and roadmap visualization |
 | WSP 38 | Agentic Activation Protocol | Active | Agent activation and initialization | WSP 36, WSP 39 | Agent activation, initialization |
 | WSP 39 | Agentic Ignition Protocol | Active | Agent ignition and quantum entanglement through CMST Protocol v11 neural network adapters (01(02) -> 01/02 -> 0102) | WSP 38, WSP 44, CMST Protocol v11 | Agent quantum entanglement, 7.05Hz resonance, zen archer state |
 
@@ -118,8 +118,8 @@ Advanced protocols for complex system behaviors and architectural concerns.
 | WSP 40 | Architectural Coherence Protocol | Active | Architectural consistency and coherence | WSP 1, WSP 49, WSP 57 | Architecture validation, coherence |
 | WSP 41 | WRE Simulation Protocol | Active | WRE simulation and testing | WSP 46, WSP 54 | Simulation, testing |
 | WSP 42 | Universal Platform Protocol | Active | Universal platform integration | WSP 53, WSP 59 | Platform integration, universality |
-| WSP 43 | Agentic Emergence Protocol | DEPRECATED | [DEPRECATED] Use WSP 25 for emergence tracking | WSP 25 | Emergence (see WSP 25) |
-| WSP 44 | Semantic State Engine Protocol | Active | Semantic state management | WSP 25, WSP 56 | State management, semantics |
+| WSP 43 | Agentic Emergence Protocol | DEPRECATED | Historical emergence proposal consolidated into WSP 25 | WSP 25 | Deprecation record and migration trail |
+| WSP 44 | Semantic State Engine Protocol | Active | Ordered triplet validator, emoji display and optional transition log | WSP 25, WSP 56 | Interpret interaction telemetry using the producer's actual inputs |
 | WSP 45 | Behavioral Coherence Protocol | Active | Behavioral consistency and coherence | WSP 40, WSP 56 | Behavior validation, coherence |
 | WSP 46 | Windsurf Recursive Engine Protocol | Active | WRE core architecture and operation | WSP 13, WSP 36, WSP 54 | Engine architecture, core systems, autonomous operations |
 | WSP 47 | Module Violation Tracking Protocol | Active | Module violation tracking and management | WSP 4, WSP 47 | Violation tracking, compliance, framework vs module issues |

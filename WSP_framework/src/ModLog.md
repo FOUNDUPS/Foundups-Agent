@@ -1,5 +1,23 @@
 # WSP Framework Change Log
 
+## 2026-12-03 — Document semantic scoring against the engine and its consumers
+
+This operator-requested documentation correction is based on
+`d7ce4e974226651844945ece38270d609c30c0f0`. WSP 25's former inequality
+rejected values in its own table. WSP 44's examples also imposed an extra
+total-step limit that the engine does not apply. The corrected protocols
+describe both rules and identify the legacy axis names. WSP 00, 13, 20, 23,
+24, 26, 36, 37 and the index give readers the corresponding evidence,
+historical and scope distinctions. WSP 43 remains the original deprecation
+record.
+
+Offline verification covered all 27 input triples, all 100 pairs of accepted
+states, 64 Studio flag combinations, and three synthetic saved session rows
+through the rater and SQLite store. The live-chat and video-comment regression
+suites passed 125 tests. Framework sources and their knowledge mirrors move
+together under WSP 81. The base commit preserves their previous text for
+comparison or recovery through normal review.
+
 ## 2026-09-05 - RedDog Surface / 0102 Digital Twin Boundary Correction
 
 - Advanced WSP 73 to v2.3 and aligned WSP 98: RedDog is the lightweight

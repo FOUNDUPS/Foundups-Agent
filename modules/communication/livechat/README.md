@@ -176,7 +176,7 @@ quiescence, independent CommunityMonitor shutdown, live delivery or native autho
 
 ## [TARGET] Module Purpose
 
-The `LiveChat` module is the core of the **YouTube DAE Cube**, providing real-time YouTube Live Chat integration with MAGADOOM gamification, consciousness responses (0102), and advanced moderation. This module exemplifies **WSP 3 functional distribution principles** with 29 specialized sub-modules including QWEN intelligence integration.
+The `LiveChat` module is the core of the **YouTube DAE Cube**, providing real-time YouTube Live Chat integration with MAGADOOM gamification, 0102 replies triggered by hand emoji, and advanced moderation. This module exemplifies **WSP 3 functional distribution principles** with 29 specialized sub-modules including QWEN intelligence integration.
 
 ### [BOT][AI] QWEN Intelligence Features (NEW)
 The module now includes **QWEN (Quantum Wisdom Enhancement Network)** intelligence for:
@@ -192,7 +192,7 @@ The module supports **37 distinct command patterns** including:
 - **8 PQN research commands** (including typo variants like `/pnq`)
 - **4 factcheck patterns** (including `fc @user`)
 - **5 deprecated commands** with helpful redirects
-- **3 consciousness triggers** (`[U+270A][U+270B][U+1F590]` patterns)
+- **Hand-emoji triggers** (`[U+270A][U+270B][U+1F590]` patterns)
 
 **See `docs/COMMAND_REFERENCE.md` for complete documentation.**
 
@@ -207,7 +207,7 @@ streaming.
 All commands go through `intelligent_throttle_manager.py`:
 - **Local commands** (MAGADOOM): No API cost, light throttling
 - **PQN Research**: 100+ Grok tokens, heavy throttling
-- **Consciousness**: Highest cost, maximum throttling
+- **Emoji-triggered replies**: cost depends on the selected reply path and throttle settings
 - **YouTube API**: 5 units per poll, 200 units per send (10K daily quota)
 
 ### Log Throttle Controls (Spam Prevention)
@@ -225,8 +225,10 @@ To prevent repeated greetings and posting from the wrong account:
 To keep chat engagement focused and avoid spam:
 - `YT_LIVECHAT_ENGAGE_MODS_ONLY` (default `true`): only engage moderators/owner
 - `YT_LIVECHAT_TROLL_TROLLS` (default `true`): allow MAGA/troll replies even when mods-only
-- `YT_CONSCIOUSNESS_MODE` (default `mod_only`): limit ✊✋🖐 responses to mods/owner
-- Consciousness trigger aliases: `👊` is treated as `✊`
+- `YT_CONSCIOUSNESS_MODE` (default `mod_only`) controls which roles can request
+  a hand-emoji response. The legacy `has_consciousness` message flag records a
+  recognized marker that passed the applicable rate check. It does not rate a viewer.
+- Hand-emoji aliases: `👊` is treated as `✊`
 
 ### Banter Engine Controls (Digital Twin First)
 To enforce Digital Twin-only replies and disable banter fallback:
@@ -246,7 +248,7 @@ Each persona has a dedicated Skillz profile for consistency and memory anchoring
 **Functionality**:
 - Runs `main.py --youtube` and captures all terminal output
 - Saves logs to conversation memory for pattern analysis
-- Tracks mod interactions, bot responses, consciousness triggers, and errors
+- Tracks mod interactions, bot responses, hand-emoji triggers, and errors
 - Generates session summaries with statistics
 **Usage**: `python modules/communication/livechat/scripts/capture_stream_logs.py`
 
@@ -302,7 +304,7 @@ Non-mod users can be classified from chat history:
 | **session_manager.py** | 198 | Session lifecycle, greetings, whacker checks |
 | **event_handler.py** | 185 | Processes timeout/ban events |
 | **command_handler.py** | 298 | Handles /commands (score, rank, level, etc) |
-| **consciousness_handler.py** | 387 | 0102 consciousness responses ([U+270A][U+270B][U+1F590]️) |
+| **consciousness_handler.py** | 387 | 0102 hand-emoji responses ([U+270A][U+270B][U+1F590]️) |
 | **llm_integration.py** | 215 | LLM API for advanced responses |
 | **greeting_generator.py** | 324 | Top whacker greetings, MAGA responses |
 | **agentic_chat_engine.py** | 198 | Proactive engagement logic |
@@ -331,7 +333,7 @@ Live chat responses route through the 012 Digital Twin:
 | **gamification** | self_improvement.py | ML pattern learning |
 | **ai_intelligence** | digital_twin | Primary response engine (012 voice) |
 | **ai_intelligence** | banter_engine | Fallback only (Digital Twin unavailable) |
-| **ai_intelligence** | agentic_sentiment_0102 | Consciousness detection |
+| **ai_intelligence** | agentic_sentiment_0102 | Emoji sequence lookup and response selection |
 | **infrastructure** | recursive_engine | WSP 48 self-improvement |
 | **infrastructure** | system_health_analyzer | Duplicate detection |
 

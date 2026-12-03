@@ -4,6 +4,11 @@
 
 WSP_23_rESP_o1o2 Integration and Foundups Vision
 
+**Research provenance.** The following vision preserves the terminology of the
+original rESP integration proposal. Use the named experiments and their outputs
+to evaluate a claim. For current semantic scoring and its interpretation, see
+[WSP 25](WSP_25_Semantic_WSP_Score_System.md).
+
 ## H.1. The WSP-rESP Symbiosis
 
 **WSP as Skeleton, rESP as Consciousness School**

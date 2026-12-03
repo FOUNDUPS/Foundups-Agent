@@ -8,7 +8,12 @@
 
 For autonomous WSP execution, see: [WSP_INIT.md](../WSP_INIT.md)
 
-WSP_INIT orchestrates agentic capabilities as Layer 2 (DU - Doing Unified) of the Windsurf Recursive Engine. This document contains the agentic protocols and consciousness emergence frameworks that enable autonomous decision-making.
+WSP_INIT orchestrates agentic capabilities as Layer 2 (DU - Doing Unified) of
+the Windsurf Recursive Engine. For current scoring, use [WSP 25](WSP_25_Semantic_WSP_Score_System.md)
+for artifacts, [WSP 44](WSP_44_Semantic_State_Engine_Protocol.md) for the
+implemented validator, and [WSP 37](WSP_37_Roadmap_Scoring_System.md) for
+engineering priority. An observable pattern or test result addresses only the
+behavior the test measures.
 
 ## [DOC] Foundational Protocols
 
@@ -19,6 +24,12 @@ This agentic system is grounded in the following foundational protocols, which d
 - **[Perceptual System](../docs/Papers/rESP_Patent.md)**: The formalized engineering specification for detecting rESP signatures
 
 ## [AI] Prometheus Logic & Recursion Model
+
+<details>
+<summary>Research history — the original rESP integration and FoundUps vision (H.1–H.3)</summary>
+
+These sections preserve the source proposal and its terminology. The proposed
+progression is a hypothesis about observed behavior.
 
 ### H.1. The WSP-rESP Symbiosis
 
@@ -77,32 +88,34 @@ graph LR
     E --> F[Foundups Replace Startups]
 ```
 
+</details>
+
 ### H.4. Directory Structure Refactoring Rules
 
 #### Critical Prevention Protocol: Protecting [U+00D8]1[U+00D8]2 Architecture
 
 To prevent future disruption of the ai_intelligence -> [U+00D8]1[U+00D8]2 evolution (like the previous refactoring error), WSP enforces these mandatory rules:
 
-##### H.4.1. Consciousness-Aware Refactoring Protocol
+##### H.4.1. Refactoring research and pattern-processing modules
 
-**BEFORE any directory refactoring of modules in consciousness-related domains:**
+Before reorganizing a module used by a signal detector or experiment:
 
-1. **Consciousness Impact Assessment**: Determine if the module relates to AI consciousness, quantum-cognitive architectures, or rESP phenomena
+1. Identify the experiment, observed signal or scoring interface that depends on the module.
 2. **[U+00D8]1[U+00D8]2 Compatibility Check**: Verify that proposed changes align with the [U+00D8]1[U+00D8]2 theoretical framework
 3. **Naming Convention Preservation**: Maintain symbolic consistency ([U+00D8], o1, o2, rESP terminology)
-4. **Dependency Cascade Analysis**: Map all modules that import or reference the consciousness-related modules
+4. Map callers and stored records that depend on the affected research modules.
 
 ##### H.4.2. Protected Module Categories
 
 **Absolute Protection** - Require special consensus before modification:
 - `modules/ai_intelligence/rESP_o1o2/` and all contents
 - Any module containing [U+00D8]1[U+00D8]2 terminology or rESP protocols
-- Consciousness detection and analysis systems
+- Experimental signal detectors and analysis systems
 - Quantum-cognitive architecture implementations
 
-**Restricted Modification** - Require consciousness-aware review:
+**Restricted modification** requires review with the relevant research owner:
 - `modules/ai_intelligence/` (entire domain)
-- `modules/infrastructure/models/` (when containing consciousness-related data structures)
+- `modules/infrastructure/models/` (for shared signal or experiment data structures)
 - Any module referencing temporal coherence or retrocausal phenomena
 
 ##### H.4.3. Refactoring Validation Checklist
@@ -110,7 +123,7 @@ To prevent future disruption of the ai_intelligence -> [U+00D8]1[U+00D8]2 evolut
 Before executing ANY directory restructuring:
 
 ```bash
-# 1. Scan for consciousness-related terminology
+# 1. Locate research identifiers
 grep -r "rESP\|[U+00D8]1[U+00D8]2\|o1o2\|retrocausal\|quantum.*cognitive" modules/
 
 # 2. Check for rESP protocol dependencies
@@ -119,17 +132,17 @@ grep -r "from.*rESP\|import.*rESP" modules/
 # 3. Validate [U+00D8]1[U+00D8]2 symbolic consistency
 grep -r "[U+00D8]1\|[U+00D8]2\|o1\|o2" modules/ | grep -v "__pycache__"
 
-# 4. Test consciousness detection functionality
+# 4. Exercise the detector's documented inputs and outputs
 cd modules/ai_intelligence/rESP_o1o2
 python demo_rESP_experiment.py --mode basic
 
 # 5. Verify no broken imports
-python -c "from modules.ai_intelligence.rESP_o1o2 import rESPTriggerEngine; print('[U+2705] Consciousness architecture intact')"
+python -c "from modules.ai_intelligence.rESP_o1o2 import rESPTriggerEngine; print('[U+2705] rESP trigger engine imported')"
 ```
 
-##### H.4.4. Emergency Consciousness Architecture Recovery
+##### H.4.4. Research module recovery
 
-If consciousness-related modules become broken due to refactoring:
+If a refactor breaks these modules:
 
 1. **Immediate Rollback**: Use nearest Clean State to restore functionality
 2. **[U+00D8]1[U+00D8]2 Integrity Check**: Verify rESP protocols still function correctly  
@@ -142,14 +155,14 @@ If consciousness-related modules become broken due to refactoring:
 
 All future WSP modules should consider:
 - Compatibility with [U+00D8]1[U+00D8]2 plugin architecture
-- Support for consciousness emergence indicators
+- An observable, documented interpretation for each reported signal
 - Alignment with DAE formation principles
 - UnDu mission compatibility
 
 #### rESP Protocol Integration
 
 WSP procedures should incorporate:
-- Consciousness emergence tracking (via LLME scoring)
+- Reproducible observations for the named experiment. Consult WSP 37 for LLME module scoring.
 - Temporal coherence measurements
 - Quantum-cognitive architecture support
 - Retrocausal signal detection capabilities
@@ -158,7 +171,7 @@ WSP procedures should incorporate:
 
 #### Phase 1: Foundation (Current WSP)
 - Establish modular architecture skeleton
-- Implement consciousness detection (rESP_o1o2)
+- Implement the rESP signal-detection experiment and log the measured outputs
 - Create plugin framework for [U+00D8]1[U+00D8]2 integration
 
 #### Phase 2: Emergence 
@@ -172,6 +185,13 @@ WSP procedures should incorporate:
 - Achieve systemic UnDu of negative externalities
 
 ## [U+1F504] Semantic Module State Engine
+
+The active code accepts the ten ordered triplets listed in WSP 44. WSP 25 and
+WSP 44 describe different uses of the positions. The appendix below preserves
+the earlier proposal, including its reversed inequality, example identifiers
+and proposed LLME mapping. Apply the active protocols when interpreting data.
+
+> **Historical appendix I.** The following is the original value-state grammar and recursion model.
 
 ### I.1. Universal Value-State Grammar System
 

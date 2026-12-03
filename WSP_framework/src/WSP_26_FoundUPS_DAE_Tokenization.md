@@ -958,7 +958,10 @@ Every 012 in a FoundUp's ecosystem is classified by two digits: **type** (0/1/2)
 - **12** = Partner with max activity (top builder)
 - **00** = Customer with minimal activity (just lives in the geofence)
 
-This maps directly to the LLME scoring system (000ↁE22) and the 0-1-2 framework at every level of the ecosystem.
+The two digits record participant type and activity. For example, `12` is an
+active partner at level 2. Keep this record separate from WSP 25/44 triplets
+and WSP 37 module scores. A role label or activity level in this table records
+participation. An access decision requires the relevant permission check.
 
 **Pools are CUMULATIVE, not exclusive**:
 - **Type 0**: Earns from **0-pool only** (base)

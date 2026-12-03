@@ -1,3 +1,10 @@
+## 2026-12-03 — Document what a Studio semantic rating describes
+
+The engagement skill documents the action/history inputs and the rater's
+intent-only fallback. The README identifies A3A as a module rating. A local
+replay read synthetic old-format results, validated the operator rating and
+reopened the SQLite feedback store to verify both codes.
+
 ## 2026-11-10 — Human verification gate before comment browser effects
 
 Wrap the worker's Chrome/Edge driver with the existing infrastructure handoff

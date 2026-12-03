@@ -1,3 +1,11 @@
+## 2026-12-03 — Semantic score interpretation
+
+WSP 25/44 describe observable context and action flags. The framework records
+the ten ordered codes, distinguishes state validation from transitions, and
+keeps WSP 26 participation and WSP 37 engineering priority separate. See the
+[framework change record](WSP_framework/src/ModLog.md) for scope and verification. The [FoundUps WSP skill](modules/communication/moltbot_bridge/workspace/skills/foundups-wsp/SKILL.md#opening-a-new-red-dog-voice-conversation)
+also documents when to ask whether to resume and when to retrieve verified history.
+
 ## 2026-11-23 — Shared Mall clean gesture continuation
 
 The existing v26 #2439 lane supplies configurable mode-specific right swipes,
