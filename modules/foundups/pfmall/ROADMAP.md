@@ -1,5 +1,15 @@
 # p.fMALL Roadmap
 
+## 2026-12-03 — Read documents and reply at the source
+
+Planned for the shared Play experience. Enter a FoundUp through its ordinary tile. In Class Action, All shows cases alongside approved document tiles with Overview as the first document. Swipe up on the shared Search Dock to choose Documents or Cases in the same grid. Each approved document also appears in the sortable rail beneath the existing WikiTube Canvas. Returning from a reply restores the selected document, revision, passage and reading position, or the source video and playback position.
+
+On a tap of the existing Search Dock camera, the Mall records the FoundUp and the selected target. For a document it records a stable ID, revision and optional passage. For a video it records the source ID and optional timestamp. The server issues a short-lived reply intent scoped to that person, target and action. It rechecks authorization and expiry when the reply is attached. Keep private source identifiers and locations out of public URLs and provider titles, descriptions and other metadata.
+
+AutoPost handles one clip up to 60 seconds, lets the participant review it and obtains explicit consent to unlisted sharing before publication. Anyone with the unlisted link can watch and reshare it. AutoPost returns the confirmed provider video ID. The Mall attaches it once under the original source and shows eligible replies as Replies or Video tiles in the same WikiTube view. The Mall owns visibility, moderation and revocation. A revoked or moderated reply leaves the rail and search. A failed or uncertain save leaves the reply pending or failed. The companion camera work uses the existing Class Action reaction flow. [AutoPost review](https://github.com/FOUNDUPS/autopost/pull/16)
+
+First proof uses a synthetic document passage, a synthetic video timestamp and a mocked save. Check the exact return position, one reply after a retry, and no published result after failure, expiry or loss of permission. Exercise the sortable rail with a harmless reading copy approved for public display. AI-assisted public research follows the same approval process as other public sources. Future attorney or team material requires the appropriate team grant and source permission. Keep private Drive originals and their URLs out of guest payloads, links and embeds.
+
 ## 2026-12-02 — Qualify one player across FoundUp entry points
 
 The [shared-player contract](../docs/FOUNDUPS_MASTER_ARCHITECTURE.md#one-fractal-mall-player)
