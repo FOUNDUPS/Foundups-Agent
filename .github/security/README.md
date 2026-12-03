@@ -1,3 +1,13 @@
+## ClassAction PR #2510 WSP 71 exact-file renewal, 2026-12-03
+
+An independent WSP 71 security review (`CA-2510-WSP71-4D0897CF`) evaluated PR `#2510` head `4d0897cf8477a26fd385c936aa8966941ff784f3` against base `d7ce4e974226651844945ece38270d609c30c0f0` following `security / secrets` job `143981489618` (run `47026766220`, `7` unreviewed tracked-tree and `5` unreviewed introduced-history findings under `generic-api-key`). All three non-secret exact-file bindings were independently recomputed against canonical Git blob bytes and matched:
+
+- `modules/foundups/pfmall/projections/fractal_tile_graph.public.json`, line `1` (public benchmark digests; Git blob `c09d4c56c3996276077fefe45a75cac5bed2380c`, canonical SHA-256 `de011eb96420209d7b38d13c81eddc84c2f62aff928e2de63441e5c419b1b8d9`, identical blob on introduced commit `70a4c972eab6f28bea9a043d15a3800d10fe9878`) — ledger record `4cc60e47b070809c52cd8ef6fa357da3101a21c37e3a690e9bccc24c78c6ed24`.
+- `public/sso-callback/index.html`, line `57` (unchanged public frontend SDK identifier; Git blob `ee4bb8af25b4b20d12a0ab56d922d3b49f2f017f`, canonical SHA-256 `b141fe0ba45b2d1295738b521b1a49403a1a29d7d6c21f2de86c14c1f836eac1`) — ledger record `d132d21f51b09524ea1380d18edb8eec601c1e580445ee80310c4086f650eb92`.
+- `public/member/index.html`, line `28` (unchanged public frontend SDK identifier; Git blob `1aaf7e7fd79cd1877592d2205943fe664a10a0e9`, canonical SHA-256 `de4466a5d747f73dc7343a6839cf9e201086ce22894b02ec241d47ebc61e125c`) — ledger record `8f711623c353635a585dc6af3ff9aaa94894f8140e2403d1f485bfa44f119903`.
+
+Append only these three reviewed ledger records to `reviewed-findings.json`, preserving all `5,457` existing entries (`5,460` total). No matched values, scanner rules, exclusions, fingerprint logic, workflows, or history were modified. GitGuardian incident `42582785` remains with the authorized provider owner, and all preview, merge, and deployment holds remain in force.
+
 ## ClassAction preview review, 2026-12-03
 
 An independent WSP 71 review reproduced five generated benchmark references in the public tile graph at Git blob `b32e9b806abc45fe89a3780b5287466cce91d1a6`. Four are SHA-256 hashes of sorted reference arrays from `sprint1-census-benchmark-20261119/packets/CARBON_INITIAL_REFERENCE_20261119.json`. The fifth hashes the bytes of `semantic_rubric.v2_3.json`. The same graph bytes occurred in the introduced history. The publishable Clerk browser identifier in `public/member/index.html` at blob `5e61ad8b79c8702608ef5ffa75f5418e6ebaed60` matches the previously reviewed browser template at `d7ce4e974`. The two bindings identify the exact files and scanner locations reported by Gitleaks 8.30.1.
