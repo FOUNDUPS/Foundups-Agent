@@ -1801,7 +1801,29 @@
       syncSelectedControls();
       var restoredTile = null;
       if (savedCaller && !savedCaller.directEntry) {
+        if (tileFieldWrapper && tileFieldWrapper.style) {
+          tileFieldWrapper.style.scrollSnapType = 'none';
+        }
         restoredTile = restorePlayerCaller(savedCaller);
+        if (tileFieldWrapper && Number.isFinite(savedCaller.scrollTop)) {
+          var expectedTop = savedCaller.scrollTop;
+          var expectedLeft = savedCaller.scrollLeft || 0;
+          var wrapperRef = tileFieldWrapper;
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(function() {
+              if (!isEntityContainerScope() && wrapperRef.isConnected) {
+                wrapperRef.scrollTo({ top: expectedTop, left: expectedLeft, behavior: 'instant' });
+                requestAnimationFrame(function() {
+                  if (wrapperRef.style) wrapperRef.style.scrollSnapType = '';
+                });
+              } else if (wrapperRef.style) {
+                wrapperRef.style.scrollSnapType = '';
+              }
+            });
+          } else if (wrapperRef.style) {
+            wrapperRef.style.scrollSnapType = '';
+          }
+        }
       } else {
         restoredTile = sourceIdx < 0 ? null : getTileElement(sourceIdx);
         if (restoredTile && typeof restoredTile.scrollIntoView === 'function') {

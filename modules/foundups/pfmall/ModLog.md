@@ -1,3 +1,9 @@
+## 2026-12-03 — Fail-Closed Registry Visibility & `pfmall-member-v27` Cache-Warm Upgrade (`PLAY-CA-ROOT-ACCEPTANCE-20261203`)
+
+- Hardened `modules/foundups/pfmall/guest_directory.py` (`is_public_directory_eligible`) and regenerated `public/member/foundup-directory.json` (`35 -> 15` registry-approved public FoundUps; `0` hidden, `0` unregistered; discoverable non-portfolio FoundUps retained).
+- Advanced member shell cache generation from `pfmall-member-v26` (`?v=26`) to `pfmall-member-v27` (`?v=27`, `mallBuild = 'v27'`) across `public/member/member-sw.js`, `public/member/js/mall-video-projection.js`, and member/entry HTML shells (leaving PR `#2483`-owned `public/index.html` untouched) so cache-warm returning visitors from `#2483` (`pfmall-member-v26`) bypass stale v26 cache-first scripts on first return and cleanly retire `pfmall-member-v26`.
+- Added 1-frame `scrollSnapType='none'` guard during `returnEntityToMall()` in `public/member/js/mall-tile-field.js` to prevent WebKit `y proximity` scroll-snap drift on Back.
+
 ## 2026-12-03 — Slice 1 Shared Public Mall ClassAction Card & CodeQL Fixes (`CA-2510-SHARED-CARD-20261203`)
 
 - Restored `mountOpenMall()` in `public/member/js/mall-video-projection.js` and `public/member/index.html` to mount the shared `mallDiscoveryPager` + `.mall-entity-portrait-grid` catalog (retiring the duplicate `#fractalTileGrid` public root override while preserving existing tests and provenance).

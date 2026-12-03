@@ -27,14 +27,14 @@ def _resolve_node() -> str | None:
 
 
 def test_index_html_preserves_shell_contracts_and_client_order():
-    """index.html loads mall-tile-graph-client.js before mall-tile-field.js?v=26 and guards preserved invariants."""
+    """index.html loads mall-tile-graph-client.js before mall-tile-field.js?v=27 and guards preserved invariants."""
     html = (MEMBER_DIR / "index.html").read_text(encoding="utf-8")
     reddog = (JS_DIR / "red-dog-concierge.js").read_text(encoding="utf-8")
 
-    assert 'href="css/mall-tile-field.css?v=26"' in html
-    assert 'src="js/mall-tile-field.js?v=26"' in html
+    assert 'href="css/mall-tile-field.css?v=27"' in html
+    assert 'src="js/mall-tile-field.js?v=27"' in html
     assert 'src="js/mall-tile-graph-client.js"' in html
-    assert html.index('src="js/mall-tile-graph-client.js"') < html.index('src="js/mall-tile-field.js?v=26"')
+    assert html.index('src="js/mall-tile-graph-client.js"') < html.index('src="js/mall-tile-field.js?v=27"')
 
     assert "mall-copy" not in html
     assert "mall-carousel-shell" not in html
@@ -44,10 +44,10 @@ def test_index_html_preserves_shell_contracts_and_client_order():
 
 
 def test_member_sw_fractal_assets_and_patch_isolation():
-    """member-sw.js precaches client module, keeps v26 cache name, and NEVER_CACHE excludes gated member APIs."""
+    """member-sw.js precaches client module, advances to v27 cache name, and NEVER_CACHE excludes gated member APIs."""
     sw_text = (MEMBER_DIR / "member-sw.js").read_text(encoding="utf-8")
 
-    assert "const CACHE_NAME = 'pfmall-member-v26';" in sw_text
+    assert "const CACHE_NAME = 'pfmall-member-v27';" in sw_text
     assert "'/member/js/mall-tile-graph-client.js'" in sw_text
     assert "'/pfmall/tile-graph/patches'" in sw_text
     assert "'/pfmall/tile-graph'" in sw_text

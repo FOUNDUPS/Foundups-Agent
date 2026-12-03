@@ -1,16 +1,16 @@
 {
-  "schema_version": "wsp97_execution_receipt.v1.3",
-  "execution_id": "CA-2510-SHARED-CARD-20261203:SLICE_1",
-  "prior_execution_id": "CA-FRACTAL-M2M-REPAIR-v4",
-  "outcome": "SLICE_1_SHARED_CARD_VERIFIED_LOCAL",
-  "release_gate_status": "SLICE_1_PR_UPDATED:PREVIEW_HELD_CONTENT_SAFETY",
+  "schema_version": "wsp97_execution_receipt.v1.4",
+  "execution_id": "PLAY-CA-ROOT-ACCEPTANCE-20261203",
+  "prior_execution_id": "CA-2510-SHARED-CARD-20261203:SLICE_1",
+  "outcome": "ROOT_ACCEPTANCE_VERIFIED_COMBINED_FRESH_AND_CACHE_WARM",
+  "release_gate_status": "SLICE_1_AND_ROOT_ACCEPTANCE_VERIFIED:PREVIEW_HELD_CONTENT_SAFETY",
   "physical_device_status": "PHONE_NOT_VERIFIED",
-  "contract_ref": "CA-2510-SHARED-CARD-20261203",
+  "contract_ref": "CA-2510-SHARED-CARD-20261203+PLAY-CA-ROOT-ACCEPTANCE-20261203",
   "identity": {
     "self": "0102",
     "role": "architect",
     "origin": "internal_handoff",
-    "task_id": "CA-2510-SHARED-CARD-20261203"
+    "task_id": "PLAY-CA-ROOT-ACCEPTANCE-20261203"
   },
   "repository_context": {
     "primary_repository": "FOUNDUPS/Foundups-Agent",
@@ -18,6 +18,7 @@
     "primary_worktree": "O:\\Foundups-Agent-worktrees\\classaction-poc-20261202",
     "primary_branch": "feat/classaction-pfmall-poc-20261202",
     "intake_baseline_commit": "aaa4bf2ffbf1c82b935e42b407b2f8884c8a7901",
+    "prior_slice_1_commit": "4187f51ad2903156fd22aa16f2f3ae82953f8b77",
     "primary_pr_url": "https://github.com/FOUNDUPS/Foundups-Agent/pull/2510",
     "coordinated_peer_pr": {
       "pr_number": 2483,
@@ -29,19 +30,38 @@
         "public/member/css/mall-video-player.css",
         "public/member/js/mall-planes.js",
         "public/member/js/mall-state-restore.js",
-        "public/member/tests/TestModLog.md"
+        "public/member/tests/TestModLog.md",
+        "public/member/tests/mall_scoped_video_browser.py"
       ]
     },
     "companion_repository": "FOUNDUPS/autopost",
     "companion_commit_reported_by_012": "e4f5ee9",
     "companion_pr_url": "https://github.com/FOUNDUPS/autopost/pull/16"
   },
-  "discovery_catalog": {
-    "generation": "4d0e5c31e60face2f30eb282baea3322c7cfd62fa348c1f5da851c7d0eabaf5c",
-    "total_entries": 18,
-    "page_size": 6,
-    "classaction_page": "catalog/0002.json",
-    "content_mode": "synthetic_ui_proof_only"
+  "public_visibility_audit": {
+    "registry_path": "modules/foundups/foundup_registry.json",
+    "registry_hidden_count": 12,
+    "guest_directory_before_count": 35,
+    "guest_directory_after_count": 15,
+    "guest_directory_hidden_leaked": 0,
+    "guest_directory_missing_row_leaked": 0,
+    "discoverable_non_portfolio_positives": [
+      "voteballots",
+      "eduit",
+      "trade",
+      "magadoom_001",
+      "kids_episodes"
+    ],
+    "discovery_generation": "4d0e5c31e60face2f30eb282baea3322c7cfd62fa348c1f5da851c7d0eabaf5c",
+    "discovery_total_entries": 18
+  },
+  "service_worker_cache_generation": {
+    "previous_cache": "pfmall-member-v26",
+    "current_cache": "pfmall-member-v27",
+    "mall_build": "v27",
+    "obsolete_v26_retired_on_activate": true,
+    "returning_same_build_cache_first_verified": true,
+    "returning_2483_v26_to_v27_first_visit_verified": true
   },
   "preview_deployment": {
     "status": "HELD_NOT_CONTENT_SAFE",
@@ -49,11 +69,12 @@
     "prior_url": "https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app",
     "prior_served_sha": "aaa4bf2ffbf1c82b935e42b407b2f8884c8a7901",
     "prior_expires_jst": "2026-12-10 02:40:15",
-    "hold_reason": "Prior expiring preview serves pre-repair SHA aaa4bf2ff; redeploy held while disputed PUBLIC_APPROVED text remains preserved in public/classaction/open-research.json and public/classaction/js/classaction-data.js pending Slice 2 disposition."
+    "hold_reason": "Prior expiring preview serves pre-repair SHA aaa4bf2ff; public preview redeploy held while disputed PUBLIC_APPROVED artifacts remain preserved in public/classaction/* pending Slice 2 disposition."
   },
   "lifecycle_states": {
-    "slice_1_implemented_local": true,
-    "slice_1_playwright_chromium_webkit_8_of_8": true,
+    "slice_1_and_root_acceptance_implemented": true,
+    "combined_2483_2510_served_fresh_and_warm_verified": true,
+    "two_engine_8_viewport_playwright_verified": true,
     "slice_2_wikitube_document_canvas": false,
     "merged_to_main": false,
     "content_safe_preview_deployed": false,
@@ -61,84 +82,9 @@
     "physical_phone_verified": false,
     "live_dns_cutover": false
   },
-  "checks_executed": [
-    {
-      "name": "C:/Python312/python.exe -B public/member/tests/classaction_shared_card_browser.py",
-      "status": "PASS",
-      "passed": 8,
-      "engines": ["chromium", "webkit"],
-      "viewports": [
-        "desktop_1280x800",
-        "iphone_11_414x896",
-        "iphone_12_390x844",
-        "iphone_16_pro_402x874"
-      ],
-      "direct_entry_root_leaks": 0,
-      "alias_entry_root_leaks": 0,
-      "host_entry_root_leaks": 0,
-      "auth_sdk_requests": 0,
-      "physical_device": "UNEXECUTED"
-    },
-    {
-      "name": "node public/member/tests/mall_projection_routing_vm.mjs",
-      "status": "PASS",
-      "passed": 22
-    },
-    {
-      "name": "node public/member/tests/mall_fractal_tile_graph_vm.mjs",
-      "status": "PASS",
-      "passed": 32
-    },
-    {
-      "name": "node public/member/tests/mall_product_state_vm.mjs",
-      "status": "PASS",
-      "passed": 30
-    },
-    {
-      "name": "node public/member/tests/mall_discovery_pager_vm.mjs",
-      "status": "PASS",
-      "passed": 15
-    },
-    {
-      "name": "node public/member/tests/member_product_boot_vm.mjs",
-      "status": "PASS",
-      "passed": 35
-    },
-    {
-      "name": "node public/classaction/tests/classaction_ui_vm.mjs",
-      "status": "PASS",
-      "summary": "CLASSACTION_UI_VM_ALL_PASSED"
-    },
-    {
-      "name": "pytest modules/foundups/classaction/tests modules/foundups/pfmall/tests public/member/tests modules/foundups/tests/test_foundup_registry_schema.py -q",
-      "status": "PASS",
-      "passed": 2498,
-      "failed": 0
-    },
-    {
-      "name": "python -B -m modules.foundups.public_catalog_projector.src.projector --validate",
-      "status": "PASS",
-      "exit_code": 0
-    },
-    {
-      "name": "python -B modules/infrastructure/wre_core/scripts/generate_test_registry.py --check",
-      "status": "PASS",
-      "total": 1948,
-      "quarantined": 263
-    }
-  ],
-  "codeql_remediation": {
-    "prior_failed_check_run_id": 143651829538,
-    "alerts_addressed": 22,
-    "high_fixed": [
-      "public/member/tests/mall_fractal_tile_graph_vm.mjs (js/incomplete-multi-character-sanitization)",
-      "modules/foundups/pfmall/tests/test_mall_video_player.py (py/incomplete-url-substring-sanitization)"
-    ],
-    "medium_fixed": "modules/foundups/pfmall/http_api.py (20x py/stack-trace-exposure)"
-  },
-  "rollback_path": "git revert <slice1-commit-sha> (or reset branch to intake baseline aaa4bf2ffbf1c82b935e42b407b2f8884c8a7901)",
   "open_external_gates": [
-    "GITHUB_CODEQL_RECHECK_PENDING_PUSH",
+    "GITHUB_CI_AND_CODEQL_ON_ADDENDUM_COMMIT",
+    "WSP71_SECURITY_SECRETS_BLOB_RENEWAL",
     "SLICE_2_WIKITUBE_DOCUMENT_CANVAS",
     "CONTENT_SAFE_PREVIEW_DISPOSITION",
     "PHONE_NOT_VERIFIED",

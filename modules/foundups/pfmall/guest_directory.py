@@ -14,6 +14,10 @@ from modules.foundups.public_catalog_projector.src.projector import (
 
 ROOT_TILE = "tile:mall:root"
 ID = re.compile(r"[a-z0-9_]+")
+# Fail-closed public visibility contract aligned with modules/foundups/foundup_registry.json
+# and member_catalog_export.is_legacy_mall_eligible(): hidden and non-listed rows are never emitted.
+APPROVED_PUBLIC_SURFACE_STATUSES = frozenset({"discoverable", "listed", "promoted"})
+DISALLOWED_MALL_ENTRY_STATUSES = frozenset({"not_listed", "not_applicable"})
 STATUS = {
     "idea": "Planned",
     "poc": "Proof of concept",
@@ -36,102 +40,46 @@ FEATURED_SIX_ORDER = {
 
 PUBLIC_CATEGORIES = {
     "move2japan": "travel",
-    "undaodu": "music",
-    "foundups_main": "startup",
     "antifafm_001": "media",
     "esingularity_001": "community",
     "science_swarm_hub": "science",
     "classaction": "civic",
     "voteballots": "civic",
-    "voice": "civic",
-    "polyvoice": "civic",
     "hpc": "media",
     "eduit": "ai-education",
     "kids_episodes": "ai-education",
     "kosei": "media",
     "autopost": "media",
     "gotjunk_001": "marketplace",
-    "getk": "marketplace",
-    "shop": "marketplace",
-    "shield": "community",
-    "identity_shield": "community",
     "holoindex_prod_01": "infrastructure",
-    "pfmall": "infrastructure",
-    "agent_market": "infrastructure",
-    "simulator": "infrastructure",
-    "social_twin": "infrastructure",
     "trade": "trading",
     "magadoom_001": "games",
-    "detect_ai": "games",
-    "layer_command": "games",
-    "hornet_hunter": "games",
-    "memory_horizon": "ai-research",
-    "pqn_portal": "science",
-    "the_affair": "media",
-    "labs": "startup",
-    "foundups_house_project": "housing",
 }
 
 PUBLIC_DESCRIPTIONS = {
-    "gotjunk_001": "Explore GotJunk's work on reuse and illegal dumping. Its proposed reporting workflow is distinct from offering an item in Shop.",
-    "getk": "GetK community commerce and local exchange FoundUp.",
+    "gotjunk_001": "Explore GotJunk's work on reuse and illegal dumping.",
     "voteballots": "Read The Vote Dispatch, explore congressional research, and find public civic resources.",
     "trade": "Trading research and market intelligence FoundUp.",
     "magadoom_001": "Interactive live-chat moderation game with scores, ranks, and quizzes.",
-    "detect_ai": "AmIBot social-agent classification and bot-detection game.",
-    "layer_command": "Policy-driven strategy and commander tactics game.",
-    "hornet_hunter": "Hornet Hunter defense and tracking game.",
     "antifafm_001": "Independent radio, resistance music, and live broadcast FoundUp.",
     "autopost": "Capture, review, and publish short videos using the shared FoundUps camera.",
     "science_swarm_hub": "Hub for community science and collaborative research.",
-    "classaction": "Public legal research, Starlink & NVIDIA case cubes, traction metrics, and counsel portal.",
-    "undaodu": "012 personal music, commentary, and conscious creative archive.",
-    "foundups_main": "Official FoundUPS ecosystem updates, explainers, and milestones.",
-    "foundups_house_project": "Distributed builder living and collaborative housing initiative.",
-    "shield": "Consumer-defense service for understanding documents, deadlines, and next steps.",
-    "identity_shield": "Privacy and identity protection primitives for FoundUps members.",
-    "voice": "Civic-action FoundUp for contacting representatives and managing public endorsements.",
-    "polyvoice": "Consented on-device meeting capture and structured review.",
-    "shop": "Marketplace for reuse, giveaways, and community commerce.",
-    "pfmall": "Play FoundUps Mall shell architecture and fractal discovery runtime.",
-    "agent_market": "FAM - FoundUp Agent Market for compute allocation and agent tasks.",
-    "simulator": "Mesa & agent-based FoundUps economics simulator.",
-    "social_twin": "Privacy-preserving Social Twin orchestration module.",
-    "memory_horizon": "Long-horizon context and structured memory research FoundUp.",
-    "pqn_portal": "Quantum-neural physics and resonance research portal.",
-    "the_affair": "The Huang Affair documentary storytelling FoundUp.",
-    "labs": "FoundUps Labs incubation and experimental prototypes.",
-}
-
-EXTRA_CODEBASE_FOUNDUPS = {
-    "undaodu": ("UnDaoDu", "Music & Creative", "music"),
-    "foundups_main": ("FoundUps", "Ecosystem", "startup"),
-    "voice": ("Voice", "Planned", "civic"),
-    "polyvoice": ("Poly Voice", "Planned", "civic"),
-    "shop": ("Shop", "Planned", "marketplace"),
-    "identity_shield": ("Identity Shield", "Prototype", "community"),
-    "hornet_hunter": ("Hornet Hunter", "Prototype", "games"),
-    "foundups_house_project": ("FoundUps House", "Active", "housing"),
+    "classaction": "Synthetic ClassAction container UI proof inside the shared Play FoundUps Mall. Document-specific public clearance is pending.",
 }
 
 ALIASES = {
     "gotjunk_001": ["GotJunk", "GotJUNK?"],
-    "getk": ["GetK", "Get-K"],
     "voteballots": ["Vote", "Ballots", "The Vote Dispatch"],
     "hpc": ["HPC", "Hasan Piker Coalition"],
-    "polyvoice": ["Poly Voice"],
     "magadoom_001": ["MAGADOOM", "Games"],
-    "detect_ai": ["AmIBot", "Games", "Detect AI"],
-    "layer_command": ["Layer Command", "Games"],
-    "hornet_hunter": ["Hornet Hunter", "Games"],
-    "classaction": ["ClassAction", "Starlink", "NVIDIA", "Legal"],
+    "classaction": ["ClassAction", "Legal"],
 }
 
 PUBLIC_RESOURCES = {
     "voteballots": "https://vote.foundups.com/",
     "hpc": "https://hpc.foundups.com/",
     "move2japan": "https://play.foundups.com/member/?foundup=move2japan",
-    "classaction": "/member/?foundup=classaction&fractal=1",
+    "classaction": "/f/classaction",
 }
 
 
@@ -166,6 +114,19 @@ def _load_video_media_map(repo_root: Path):
     return by_id
 
 
+def is_public_directory_eligible(record):
+    """Fail-closed visibility check against foundup_registry.json."""
+    if not isinstance(record, dict):
+        return False
+    if record.get("public_surface_status") not in APPROVED_PUBLIC_SURFACE_STATUSES:
+        return False
+    if record.get("mall_entry_status") in DISALLOWED_MALL_ENTRY_STATUSES:
+        return False
+    if record.get("parent_foundup_id") == "classaction":
+        return False
+    return True
+
+
 def build_guest_directory(registry, video_media_map=None):
     video_media_map = video_media_map or {}
     portfolio = {e["foundup_id"]: e for e in generate_projection(registry)["entities"]}
@@ -175,28 +136,16 @@ def build_guest_directory(registry, video_media_map=None):
         fid = record["foundup_id"]
         if not isinstance(fid, str) or not ID.fullmatch(fid):
             raise ValueError("The FoundUp directory requires unique canonical identifiers")
-        # Child case cubes live inside the ClassAction FoundUp tile itself.
-        if record.get("parent_foundup_id") == "classaction":
+        if not is_public_directory_eligible(record):
             continue
         name = record.get("display_name") or fid
-        status = STATUS.get(record.get("poc_status"), "Active" if record.get("public_surface_status") in ("listed", "promoted", "discoverable") else "Cataloged")
+        status = STATUS.get(record.get("poc_status"), "Active")
         if fid == "voteballots":
             status = "Public research"
         summary = PUBLIC_DESCRIPTIONS.get(fid) or record.get("public_summary") or f"{name} in the Play FoundUps Mall."
         alias = portfolio.get(fid, {}).get("public_discovery_alias")
         cat = PUBLIC_CATEGORIES.get(fid) or record.get("category") or "community"
         entries[fid] = (name, status, summary, record.get("parent_foundup_id"), alias, cat)
-
-    for fid, (name, default_status, default_cat) in EXTRA_CODEBASE_FOUNDUPS.items():
-        if fid not in entries:
-            entries[fid] = (
-                name,
-                default_status,
-                PUBLIC_DESCRIPTIONS.get(fid, f"{name} in the Play FoundUps Mall."),
-                None,
-                None,
-                PUBLIC_CATEGORIES.get(fid, default_cat),
-            )
 
     root = _tile(ROOT_TILE, "PLAY FOUNDUPS", "system_cube", None, {"directory_kind": "mall"})
     tiles = {ROOT_TILE: root}
@@ -262,11 +211,8 @@ def build_guest_directory(registry, video_media_map=None):
             branch["dag_edges"]["cross_links"].append(f"tile:foundup:{parent}")
 
     for parent, related in {
-        "voteballots": ["hpc", "voice", "polyvoice"],
+        "voteballots": ["hpc"],
         "eduit": ["kids_episodes"],
-        "shop": ["gotjunk_001", "getk"],
-        "gotjunk_001": ["shop", "getk"],
-        "magadoom_001": ["detect_ai", "layer_command", "hornet_hunter"],
     }.items():
         if parent in entries:
             links = tiles["tile:foundup:" + parent]["dag_edges"]["cross_links"]

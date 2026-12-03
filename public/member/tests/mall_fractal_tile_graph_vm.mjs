@@ -1211,7 +1211,7 @@ await check('8. Dispatcher fractal commands, SW graph/patch boundaries & backwar
   const wait = [];
   handlers.get('install')({ waitUntil: p => wait.push(p) });
   await Promise.all(wait);
-  const memberCache = await caches.open('pfmall-member-v26');
+  const memberCache = await caches.open('pfmall-member-v27');
   assert.ok(await memberCache.match('/member/js/mall-tile-graph-client.js'), 'client JS precached in SHELL_ASSETS');
 
   let interceptedPatch = false;
@@ -1804,7 +1804,7 @@ if (existsSync(livePublicJsonPath)) {
       fetch: async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } })
     };
     runInNewContext(swSource, swCtx);
-    const memberCache = await caches.open('pfmall-member-v26');
+    const memberCache = await caches.open('pfmall-member-v27');
     await memberCache.put('/member/css/member.css', new Response('body{}'));
     await memberCache.put('/member/mall-video-catalog.json', new Response('[]'));
     await memberCache.put('/member/fractal_tile_graph.public.json', new Response('{}'));
@@ -3352,7 +3352,7 @@ await check('31. ClassAction fractal Video-View (no fractalAllVideos fallback), 
   assert.equal(tf.getFractalState().currentFocusTileId, 'tile:foundup:classaction');
 });
 
-await check('32. PLAY FOUNDUPS 35-FoundUp directory, search/sort, ClassAction Level-1/2 pure fractal tiles, + Propose gate & Split/Full-Screen/AutoPost handoff', async () => {
+await check('32. Approved public FoundUp directory (hidden/unregistered excluded, discoverable non-portfolio included), ClassAction tiles, + Propose gate & AutoPost handoff', async () => {
   const guestDir = JSON.parse(readFileSync(join(memberRoot, 'foundup-directory.json'), 'utf8'));
   const openResearch = JSON.parse(readFileSync(join(memberRoot, '..', 'classaction', 'open-research.json'), 'utf8'));
   const rt = createRuntime();
@@ -3373,17 +3373,28 @@ await check('32. PLAY FOUNDUPS 35-FoundUp directory, search/sort, ClassAction Le
 
   const gridEl = rt.doc.getElementById('fractalTileGrid');
   const mallCards = Array.from(gridEl.querySelectorAll('.fractal-tile'));
-  assert.ok(mallCards.length >= 35, 'Expected all 35+ FoundUps in root tile grid without 6-card cutoff, got ' + mallCards.length);
+  assert.equal(mallCards.length, 15, 'Expected exactly the 15 registry-approved public FoundUps, got ' + mallCards.length);
   const renderedIds = mallCards.map(el => el.getAttribute('data-tile-id'));
+  // Approved public positives: promoted, listed, discoverable portfolio, and discoverable non-portfolio
   for (const requiredId of [
-    'tile:foundup:move2japan', 'tile:foundup:undaodu', 'tile:foundup:foundups_main',
-    'tile:foundup:antifafm_001', 'tile:foundup:esingularity_001', 'tile:foundup:science_swarm_hub',
-    'tile:foundup:classaction', 'tile:foundup:hpc', 'tile:foundup:voteballots',
-    'tile:foundup:voice', 'tile:foundup:shop', 'tile:foundup:shield',
-    'tile:foundup:getk', 'tile:foundup:gotjunk_001', 'tile:foundup:magadoom_001',
-    'tile:foundup:layer_command', 'tile:foundup:hornet_hunter'
+    'tile:foundup:move2japan', 'tile:foundup:antifafm_001', 'tile:foundup:esingularity_001',
+    'tile:foundup:science_swarm_hub', 'tile:foundup:classaction', 'tile:foundup:hpc',
+    'tile:foundup:voteballots', 'tile:foundup:eduit', 'tile:foundup:trade',
+    'tile:foundup:gotjunk_001', 'tile:foundup:magadoom_001', 'tile:foundup:kids_episodes',
+    'tile:foundup:autopost', 'tile:foundup:kosei', 'tile:foundup:holoindex_prod_01'
   ]) {
-    assert.ok(renderedIds.includes(requiredId), 'Missing expected FoundUp tile: ' + requiredId);
+    assert.ok(renderedIds.includes(requiredId), 'Missing expected approved public FoundUp tile: ' + requiredId);
+  }
+  // Hidden & missing-row negatives must never appear in emitted public directory
+  for (const forbiddenId of [
+    'tile:foundup:detect_ai', 'tile:foundup:getk', 'tile:foundup:shield',
+    'tile:foundup:layer_command', 'tile:foundup:memory_horizon', 'tile:foundup:agent_market',
+    'tile:foundup:labs', 'tile:foundup:pfmall', 'tile:foundup:pqn_portal',
+    'tile:foundup:simulator', 'tile:foundup:social_twin', 'tile:foundup:the_affair',
+    'tile:foundup:shop', 'tile:foundup:voice', 'tile:foundup:polyvoice',
+    'tile:foundup:hornet_hunter', 'tile:foundup:identity_shield'
+  ]) {
+    assert.equal(renderedIds.includes(forbiddenId), false, 'Hidden or unapproved tile leaked into public directory: ' + forbiddenId);
   }
 
   // Search and sort across all 35+ tiles without leaving PLAY FOUNDUPS

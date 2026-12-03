@@ -69,7 +69,7 @@
   let scopedPhoneDock = null;
   const memberPaths = new Set(['/member', '/member/', '/member/index.html']);
   // Keep this display label aligned with the shell cache generation.
-  const mallBuild = 'v26';
+  const mallBuild = 'v27';
   const buildLabel = `<small class="mall-build-label">Build ${mallBuild} · Home &amp; Dock</small>`;
 
   function hostScope(location) {
@@ -628,7 +628,7 @@
       daemonPanel.hidden = !daemonToggle.checked;
       if (!daemonToggle.checked) { activityMonitor?.setEnabled(false); placeOptions(); return; }
       try {
-        const local = await import('/member/js/mall-local-activity.js?v=26');
+        const local = await import('/member/js/mall-local-activity.js?v=27');
         if (!daemonToggle.checked) return;
         activityMonitor ||= local.createLocalActivityMonitor(window);
         activityView ||= local.mountLocalActivityView(dialog.querySelector('[data-daemon-feed]'), activityMonitor);
@@ -797,7 +797,7 @@
       browseHost.hidden = false;
       button.disabled = true;
       try {
-        const { mountBrowseAiPilot } = await import('/member/js/mall-browser-ai-pilot.js?v=26');
+        const { mountBrowseAiPilot } = await import('/member/js/mall-browser-ai-pilot.js?v=27');
         if (!dialog.open) return;
         browsePilot?.destroy();
         browsePilot = mountBrowseAiPilot(browseHost, { returnFocusTo: button });

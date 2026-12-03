@@ -334,9 +334,11 @@ def run_viewport_suite(browser, engine_name: str, vp: dict) -> dict:
     )
     assert back_btn_state["url"] == "/member/"
 
-    # Tap ClassAction -> Browser Back (popstate) -> verify restoration
+    # Tap ClassAction -> Browser Back (popstate) -> verify exact focus & scroll restoration
     page.locator('#mallTileField .mall-tile[data-foundup-id="classaction"]').click()
     page.wait_for_selector('#mallTileField .mall-tile[data-foundup-id="classaction_synth_case_alpha"]', timeout=5000)
+    captured_hist_scroll = page.evaluate("() => window.history.state?.pfmallEntityRoot?.scrollTop")
+    assert captured_hist_scroll is not None and captured_hist_scroll > 0
     page.go_back()
     page.wait_for_selector('#mallTileField .mall-tile[data-foundup-id="classaction"]', timeout=5000)
     page.wait_for_timeout(80)
@@ -346,8 +348,8 @@ def run_viewport_suite(browser, engine_name: str, vp: dict) -> dict:
       url: window.location.pathname + window.location.search,
     })""")
     assert back_hist_state["focusedId"] == "classaction", f"go_back focus mismatch: {back_hist_state}"
-    assert abs(back_hist_state["scrollTop"] - saved_scroll_top) <= 2.0, (
-        f"Scroll drift after go_back ({engine_name} {vp['name']}): saved={saved_scroll_top}, got={back_hist_state['scrollTop']}, url={back_hist_state['url']}"
+    assert abs(back_hist_state["scrollTop"] - captured_hist_scroll) <= 2.0, (
+        f"Scroll drift after go_back ({engine_name} {vp['name']}): captured={captured_hist_scroll}, got={back_hist_state['scrollTop']}, url={back_hist_state['url']}"
     )
     assert back_hist_state["url"] == "/member/"
 
@@ -363,6 +365,7 @@ def run_viewport_suite(browser, engine_name: str, vp: dict) -> dict:
     # Tap ClassAction -> Header brand logo click -> verify in-place restoration (focus + scroll)
     page.locator('#mallTileField .mall-tile[data-foundup-id="classaction"]').click()
     page.wait_for_selector('#mallTileField .mall-tile[data-foundup-id="classaction_synth_case_alpha"]', timeout=5000)
+    captured_logo_scroll = page.evaluate("() => window.history.state?.pfmallEntityRoot?.scrollTop")
     page.locator('.mall-header .mall-brand-minimal').click()
     page.wait_for_selector('#mallTileField .mall-tile[data-foundup-id="classaction"]', timeout=5000)
     page.wait_for_timeout(80)
@@ -374,7 +377,7 @@ def run_viewport_suite(browser, engine_name: str, vp: dict) -> dict:
     })""")
     assert back_logo_state["sameFieldNode"] is True
     assert back_logo_state["focusedId"] == "classaction"
-    assert abs(back_logo_state["scrollTop"] - saved_scroll_top) <= 2.0
+    assert abs(back_logo_state["scrollTop"] - captured_logo_scroll) <= 2.0
     assert back_logo_state["url"] == "/member/"
 
     # Unaffected neighboring card (voteballots) -> tap flips its card back cleanly
@@ -471,6 +474,39 @@ def run_viewport_suite(browser, engine_name: str, vp: dict) -> dict:
     assert host_back["focusedId"] == "classaction", f"Dedicated host Back focus mismatch: {host_back}"
     assert host_back["url"] == "/member/?foundup=mall", f"Dedicated host Back URL mismatch: {host_back}"
     host_page.close()
+
+    # ---- Journey E: Direct /f/classaction -> same stage & dock, ZERO root-tile leak, Back restores ClassAction ----
+    f_page = context.new_page()
+    f_page.add_init_script(ROOT_LEAK_OBSERVER_SCRIPT)
+    f_page.on("console", lambda msg: _record_console_error(console_errors, msg))
+    f_page.on("pageerror", lambda err: page_errors.append(str(err)))
+    f_page.goto(f"{ORIGIN}/f/classaction", wait_until="domcontentloaded")
+    f_page.wait_for_selector('#mallTileField .mall-tile[data-foundup-id="classaction_synth_case_alpha"]', timeout=10000)
+    f_state = f_page.evaluate("""() => ({
+      leakedRootTiles: window.__rootTilesSeenBeforeBack.slice(),
+      url: window.location.pathname + window.location.search,
+      dockVisible: !!document.querySelector('#redDogAnchor .mall-member-search-dock'),
+      backVisible: !!document.querySelector('.mall-selected-controls [data-selected-back]'),
+      isPortraitGrid: document.getElementById('mallTileField')?.classList.contains('mall-entity-portrait-grid') === true,
+      hasFractalShell: !!document.getElementById('fractalTileGrid'),
+    })""")
+    assert f_state["leakedRootTiles"] == [], f"ROOT TILE FRAME LEAK on /f/classaction: {f_state['leakedRootTiles']}"
+    assert f_state["url"] == "/member/?foundup=classaction"
+    assert f_state["dockVisible"] is True
+    assert f_state["backVisible"] is True
+    assert f_state["isPortraitGrid"] is True
+    assert f_state["hasFractalShell"] is False
+    f_page.evaluate("() => { window.__allowRootAfterBack = true; }")
+    f_page.locator('.mall-selected-controls [data-selected-back]').click()
+    f_page.wait_for_selector('#mallTileField .mall-tile[data-foundup-id="classaction"]', timeout=5000)
+    f_page.wait_for_timeout(80)
+    f_back = f_page.evaluate("""() => ({
+      focusedId: document.activeElement?.getAttribute?.('data-foundup-id') || null,
+      url: window.location.pathname + window.location.search,
+    })""")
+    assert f_back["focusedId"] == "classaction", f"/f/classaction Back focus mismatch: {f_back}"
+    assert f_back["url"] == "/member/"
+    f_page.close()
 
     context.close()
     assert auth_requests == [], f"Auth SDK requests leaked: {auth_requests}"
