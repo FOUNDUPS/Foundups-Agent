@@ -2250,7 +2250,13 @@ def verify_public_navigation(browser_type, screenshot_dir=None):
                 for identifier, target in targets.items():
                     card = field.locator(f'.mall-tile[data-foundup-id="{identifier}"]')
                     expect(card).to_have_count(1)
-                    card.scroll_into_view_if_needed()
+                    # Catalog paging above uses real input. Center the caller for
+                    # this separate Back check even when its whole tile is already
+                    # visible at scrollTop 0 in a browser's desktop layout.
+                    card.evaluate("""async tile => {
+                      tile.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+                      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                    }""")
                     before = public_browse_position(page)
                     assert before['top'] > 0, before
                     if identifier == 'hpc' and screenshot_dir:
