@@ -530,7 +530,8 @@ class TestFloatingAndWikiTubeBuildV20:
     def test_projection_defines_play_open_mall_and_member_portal_handoff(self):
         """Play discovery retains registered, same-host admission helpers."""
         proj = (MEMBER_DIR / "js" / "mall-video-projection.js").read_text(encoding="utf-8")
-        assert "['play.foundups.com', 'mall']" in proj
+        assert "registerFoundUpScope" in proj
+        assert "id: 'mall'" in proj
         assert "const OPEN_MALL_ORIGIN = 'https://play.foundups.com';" in proj
         assert "function portalOrigin" in proj
         assert "return isOpenMallHost(location) && location.origin ? location.origin : OPEN_MALL_ORIGIN;" in proj

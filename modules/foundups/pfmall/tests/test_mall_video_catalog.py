@@ -478,8 +478,8 @@ class TestDiscoveryCardIdentity:
         by_id = {item["foundup_id"]: item for item in catalog}
         assert by_id["antifafm"]["canonical_foundup_id"] == "antifafm_001"
         assert by_id["science_swarm"]["canonical_foundup_id"] == "science_swarm_hub"
-        assert len(catalog) == 17
-        assert sum(item["canonical_foundup_id"] is not None for item in catalog) == 14
+        assert len(catalog) == 18
+        assert sum(item["canonical_foundup_id"] is not None for item in catalog) == 15
         assert by_id["kids_episodes"]["canonical_foundup_id"] == "kids_episodes"
         for identifier in ("undaodu", "foundups_main"):
             assert by_id[identifier]["canonical_foundup_id"] is None

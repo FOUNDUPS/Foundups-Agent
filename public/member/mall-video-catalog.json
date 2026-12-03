@@ -11583,5 +11583,50 @@
     "geo": "Not specified",
     "display_order": 105,
     "related_lanes": []
+  },
+  {
+    "foundup_id": "classaction",
+    "title": "ClassAction",
+    "name": "ClassAction",
+    "creator": "012",
+    "creator_id": "012",
+    "creator_display": "UnDaoDu (012)",
+    "entity": "ClassAction",
+    "source_type": "internal_app",
+    "external_url": "https://foundups.com/classaction/",
+    "entry_url": "/classaction/",
+    "routing_prefix": "/f/classaction",
+    "data_namespace": "idb_classaction",
+    "category": "civic",
+    "tags": [
+      "012-lane",
+      "civic",
+      "legal-research",
+      "classaction",
+      "poc"
+    ],
+    "topic_family": "resistance",
+    "geo": "United States",
+    "status": "active",
+    "display_order": 54,
+    "related_lanes": [
+      "voteballots",
+      "esingularity_001"
+    ],
+    "tagline": "Shared-Mall container UI proof (synthetic text)",
+    "description": "Synthetic ClassAction container UI proof inside the shared Play FoundUps Mall. Document-specific public clearance is pending; no real claimant intake or legal advice.",
+    "tier": "F0_DAE",
+    "lifecycle_stage": "incubating",
+    "launch_readiness": "conditional",
+    "token_symbol": "",
+    "hero_label": "CASES",
+    "theme": "classaction",
+    "video_count": 0,
+    "videos": [],
+    "outcome": "Affected people, researchers, and counsel navigate vetted public filings and separated access gates from the shared Play FoundUps Mall shell.",
+    "solution": "Slice 1 shared-Mall card and child-swap UI proof using synthetic text until document-specific public clearance is verified.",
+    "pain": "Fragmented research and unverified intake leave affected people and researchers without a clear, governed starting point.",
+    "canonical_foundup_id": "classaction",
+    "entry_copy": "Synthetic UI proof inside the shared Play FoundUps Mall. Public document clearance is pending; live claimant intake is disabled."
   }
 ]

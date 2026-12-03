@@ -917,3 +917,315 @@
 .video-player-member-hashtag strong { color: #ffdf61; font-weight: 900; }
 .video-player-member-card a { display: inline-block; margin-top: min(.2rem, 1.3cqi); color: #fff4dc; font-size: min(.875rem, 5.8cqi); }
 .member-card-player .video-player-title { white-space: normal; max-width: none; }
+
+/* Manifest-approved public GitHub documentation & read-only skills canvas (shared WikiTube shell). */
+.video-player-fullscreen.public-doc-player {
+  overflow: hidden;
+  background: #0b0d14;
+}
+.video-player-fullscreen.public-doc-player .video-player-top-bar {
+  position: relative;
+  flex-shrink: 0;
+  opacity: 1;
+  pointer-events: auto;
+  background: #121624;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.video-player-fullscreen.public-doc-player .video-player-title {
+  max-width: min(56vw, 420px);
+}
+.video-player-fullscreen.public-doc-player .video-player-source:not([hidden]) {
+  display: block;
+  margin: 0.15rem 0.75rem 0;
+  color: #93c5fd;
+  font-size: 0.75rem;
+  text-decoration: underline;
+}
+.video-player-fullscreen.public-doc-player .video-player-media-panel {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.video-player-fullscreen.public-doc-player .video-player-stage-frame {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+.video-player-fullscreen.public-doc-player .video-player-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  align-items: stretch;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+.video-player-fullscreen.public-doc-player.video-player-wikitube .video-player-queue-panel {
+  flex: 0 0 auto;
+  max-height: 148px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.video-player-fullscreen.public-doc-player.video-player-wikitube > .video-player-shared-dock-host {
+  position: relative;
+  inset-inline: auto;
+  bottom: auto;
+  flex: 0 0 auto;
+}
+.video-player-doc-canvas {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: #0d1018;
+  color: #eef2ff;
+  overflow: hidden;
+}
+.video-player-doc-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.85rem;
+  background: #141928;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+.video-player-doc-btn {
+  min-height: 36px;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.video-player-doc-btn:hover { background: rgba(255, 255, 255, 0.16); }
+.video-player-doc-btn[aria-pressed="true"],
+.video-player-doc-btn-primary {
+  background: #4f46e5;
+  border-color: #818cf8;
+  color: #ffffff;
+}
+.video-player-doc-btn-gate {
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+.video-player-doc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.85rem;
+  background: #101420;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.78rem;
+  flex-shrink: 0;
+}
+.video-player-doc-kind {
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  background: rgba(99, 102, 241, 0.25);
+  color: #c7d2fe;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.video-player-doc-kind.is-skill {
+  background: rgba(16, 185, 129, 0.22);
+  color: #a7f3d0;
+}
+.video-player-doc-notice {
+  color: #cbd5e1;
+}
+.video-player-doc-github {
+  color: #93c5fd;
+  text-decoration: underline;
+  word-break: break-all;
+}
+.video-player-doc-chapters {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding: 0.45rem 0.85rem;
+  background: #111625;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  scrollbar-width: thin;
+}
+.video-player-doc-chapters[hidden] { display: none; }
+.video-player-doc-chapter-btn {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.video-player-doc-chapter-btn.active {
+  background: rgba(124, 92, 252, 0.32);
+  border-color: #a78bfa;
+  color: #ffffff;
+}
+.video-player-doc-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 1rem max(1rem, env(safe-area-inset-left)) 2.5rem;
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.video-player-doc-scroll[hidden] { display: none; }
+.video-player-doc-overview,
+.video-player-doc-missing {
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.video-player-doc-overview h3,
+.video-player-doc-missing h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  color: #e2e8f0;
+}
+.video-player-doc-overview p,
+.video-player-doc-missing p {
+  margin: 0.35rem 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+.video-player-doc-section {
+  margin-bottom: 1.35rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.video-player-doc-section h3 {
+  margin: 0 0 0.55rem;
+  font-size: 1.05rem;
+  color: #ffffff;
+}
+.video-player-doc-body {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: #dbe3f3;
+}
+.video-player-doc-videos-pane {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.25rem 1rem;
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.video-player-doc-videos-pane[hidden] { display: none; }
+.video-player-doc-videos-pane h3 {
+  margin: 0 0 0.6rem;
+  font-size: 1.05rem;
+}
+.video-player-doc-return-anchor {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 8px;
+  background: rgba(79, 70, 229, 0.22);
+  border: 1px solid rgba(129, 140, 248, 0.45);
+  color: #e0e7ff;
+  font-size: 0.85rem;
+}
+.video-player-doc-videos-note {
+  margin: 0 0 1rem;
+  color: #cbd5e1;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.video-player-doc-videos-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.video-player-queue-doc-item {
+  width: 132px;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  text-align: left;
+}
+.video-player-queue-doc-item.active {
+  border-color: #818cf8;
+  background: rgba(79, 70, 229, 0.26);
+}
+.video-player-queue-doc-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 0.1rem 0.38rem;
+  border-radius: 4px;
+  background: rgba(99, 102, 241, 0.35);
+  color: #e0e7ff;
+}
+.video-player-queue-doc-badge.is-skill {
+  background: rgba(16, 185, 129, 0.32);
+  color: #a7f3d0;
+}
+.mall-contribution-review.mall-contextual-gate {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: min(82dvh, 36rem);
+  padding: 1.1rem 1.2rem;
+  overflow-y: auto;
+}
+.mall-contribution-review.mall-contextual-gate h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+.mall-contribution-review.mall-contextual-gate p {
+  margin: 0.45rem 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+.mall-contribution-review.mall-contextual-gate .mall-contextual-gate-context {
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.5rem;
+  background: rgba(99, 102, 241, 0.2);
+  color: #e0e7ff;
+  font-size: 0.82rem;
+}
+.mall-contribution-review.mall-contextual-gate button {
+  margin-top: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font: inherit;
+  justify-content: center;
+}

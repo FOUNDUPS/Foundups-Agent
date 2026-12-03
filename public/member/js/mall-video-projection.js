@@ -2,27 +2,84 @@
   'use strict';
 
   // Dedicated public hosts start guest discovery without member account reads.
-  // hpc.foundups.com mounts the single-FoundUp HPC Shorts projection;
-  // play.foundups.com mounts the open p.fMALL discovery landing for all FoundUps,
-  // Public cards/video stay readable. Account and contribution intents use the
-  // existing same-host sign-in/invite flow; this is not a graph ACL or writer.
+  // Scopes register declaratively in FOUNDUP_SCOPE_REGISTRY (hosts, preview patterns,
+  // public projection flags, and optional workspace paths) rather than switch branches.
   const OPEN_MALL_ORIGIN = 'https://play.foundups.com';
-  const dedicatedHosts = new Map([
-    ['hpc.foundups.com', 'hpc'],
-    ['play.foundups.com', 'mall']
-  ]);
-  if (/^foundupscom--(?:play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2))-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/.test(window.location.hostname)) {
-    dedicatedHosts.set(window.location.hostname, 'mall');
+  const FOUNDUP_SCOPE_REGISTRY = new Map();
+  const dedicatedHosts = new Map();
+  const previewHostMatchers = [];
+  const publicScopes = new Set();
+
+  function registerFoundUpScope(config) {
+    if (!config || typeof config !== 'object') return false;
+    const id = validFoundUpId(config.id);
+    if (!id) return false;
+    const hosts = Array.isArray(config.hosts)
+      ? config.hosts.filter(h => typeof h === 'string' && h.trim()).map(h => h.trim().toLowerCase())
+      : [];
+    const entry = {
+      id,
+      publicVideoScope: config.publicVideoScope === true,
+      workspacePath: typeof config.workspacePath === 'string' && config.workspacePath.startsWith('/')
+        ? config.workspacePath : null,
+      hosts,
+      previewPattern: typeof config.previewPattern?.test === 'function' ? config.previewPattern : null
+    };
+    FOUNDUP_SCOPE_REGISTRY.set(id, entry);
+    if (entry.publicVideoScope) publicScopes.add(id);
+    for (const host of hosts) dedicatedHosts.set(host, id);
+    if (entry.previewPattern) {
+      const existing = previewHostMatchers.findIndex(item => item.id === id);
+      const matcher = { id, pattern: entry.previewPattern };
+      if (existing >= 0) previewHostMatchers[existing] = matcher;
+      else previewHostMatchers.push(matcher);
+    }
+    return true;
   }
-  const publicScopes = new Set(['hpc', 'voteballots']);
+
+  function getRegisteredScope(scopeId) {
+    const clean = validFoundUpId(scopeId);
+    return clean ? (FOUNDUP_SCOPE_REGISTRY.get(clean) || null) : null;
+  }
+
+  registerFoundUpScope({
+    id: 'mall',
+    publicVideoScope: false,
+    hosts: ['play.foundups.com'],
+    previewPattern: /^foundupscom--(?:classaction-fractal-preview|play-fractal-directory|play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2))-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/
+  });
+  registerFoundUpScope({
+    id: 'hpc',
+    publicVideoScope: true,
+    hosts: ['hpc.foundups.com', 'hpc.foundups.org']
+  });
+  registerFoundUpScope({
+    id: 'voteballots',
+    publicVideoScope: true,
+    hosts: ['vote.foundups.com']
+  });
+  registerFoundUpScope({
+    id: 'classaction',
+    publicVideoScope: false,
+    workspacePath: '/f/classaction',
+    hosts: ['classaction.foundups.com'],
+    previewPattern: /^foundupscom--classaction-(?!fractal-preview-)[a-z0-9-]+\.(?:web\.app|firebaseapp\.com)$/
+  });
+
   let scopedPhoneDock = null;
   const memberPaths = new Set(['/member', '/member/', '/member/index.html']);
   // Keep this display label aligned with the shell cache generation.
-  const mallBuild = 'v26';
+  const mallBuild = 'v27';
   const buildLabel = `<small class="mall-build-label">Build ${mallBuild} · Home &amp; Dock</small>`;
 
   function hostScope(location) {
-    return dedicatedHosts.get(location?.hostname) || null;
+    const hostname = typeof location?.hostname === 'string' ? location.hostname.toLowerCase() : '';
+    if (!hostname) return null;
+    if (dedicatedHosts.has(hostname)) return dedicatedHosts.get(hostname);
+    for (const matcher of previewHostMatchers) {
+      if (matcher.pattern.test(hostname)) return matcher.id;
+    }
+    return null;
   }
 
   function isOpenMallHost(location) {
@@ -45,17 +102,24 @@
   }
 
   function shouldLoadMemberAuth(location) {
+    if (['classaction', 'mall', 'hpc', 'voteballots'].includes(resolve(location))) return false;
     return !hostScope(location) || isAdmissionRequest(location) ||
       (new URLSearchParams(location?.search || '').has('enter') && !publicEntryPath(location));
   }
 
   function dedicatedLandingPath(location) {
-    if (!hostScope(location) || !['/', '/index.html'].includes(location?.pathname) || isAdmissionRequest(location)) return null;
+    const scope = hostScope(location);
+    if (!scope || !['/', '/index.html'].includes(location?.pathname) || isAdmissionRequest(location)) return null;
     const query = new URLSearchParams(location.search || '');
     // An old entry link must resolve its intended read-only card, not disappear.
     if (query.has('enter')) {
       const entries = query.getAll('enter');
       return entries.length === 1 ? memberEntryPath(entries[0]) : null;
+    }
+    if (scope === 'classaction') return classActionReaderPath(location);
+    const registered = getRegisteredScope(scope);
+    if (registered?.workspacePath) {
+      return registered.workspacePath + (location.search || '') + (location.hash || '');
     }
     return '/member/' + (location.search || '') + (location.hash || '');
   }
@@ -72,6 +136,7 @@
   function portalOrigin(location = window.location) {
     // A preview remains isolated, including its auth callback. The production
     // HPC site uses Play's existing gate; no provider configuration is changed.
+    if (hostScope(location) === 'classaction' && location.origin) return location.origin;
     return isOpenMallHost(location) && location.origin ? location.origin : OPEN_MALL_ORIGIN;
   }
 
@@ -97,8 +162,11 @@
     if (!location || !memberPaths.has(location.pathname)) return null;
     if (isAdmissionRequest(location) || new URLSearchParams(location.search || '').has('enter')) return null;
     const scope = hostScope(location);
+    const requested = new URLSearchParams(location.search).getAll('foundup');
+    if (scope === 'classaction' && requested.length === 1 && requested[0] === 'mall') return 'mall';
+    if (requested.length === 1 && requested[0] === 'classaction' &&
+        (scope === 'mall' || location.hostname === 'foundups.com')) return 'classaction';
     if (scope === 'mall') {
-      const requested = new URLSearchParams(location.search).getAll('foundup');
       if (requested.length === 1 && requested[0] === 'move2japan') return null;
       if (requested.length === 1 && publicScopes.has(requested[0])) return requested[0];
       return 'mall';
@@ -121,6 +189,47 @@
 
   function memberPath(foundupId) {
     return publicScopes.has(foundupId) ? '/member/?foundup=' + foundupId : null;
+  }
+
+  const CLASSACTION_ACTION_ROUTE_MAP = {
+    '/classaction/attorney-gate': 'action.attorney_portal',
+    '/classaction/attorney-portal': 'action.attorney_portal',
+    '/classaction/propose': 'TILE-PLUS-PROPOSE',
+    '/classaction/add-documentation': 'action.add_documentation',
+    '/classaction/assign-compute': 'action.assign_compute',
+    '/classaction/claimant': 'action.harmed',
+    '/classaction/skills': 'action.skills_feedback',
+    '/classaction/feedback': 'action.skills_feedback'
+  };
+
+  function classActionReaderPath(location) {
+    const params = new URLSearchParams(location.search || '');
+    const target = new URLSearchParams({ foundup: 'classaction' });
+    const path = (location.pathname || '').replace(/\/+$/, '');
+    const bookmark = /^\/classaction\/(?:case\/(CUBE-CA-\d+)|doc\/(TILE-DOC-\d+))$/.exec(path);
+    const actionTile = CLASSACTION_ACTION_ROUTE_MAP[path] || null;
+    const hashTile = /^#tile:(?:tile:)?classaction:(TILE-DOC-\d+|CUBE-CA-\d+|TILE-PLUS-PROPOSE|action\.[a-z_]+)$/.exec(location.hash || '')?.[1];
+    const caseId = bookmark?.[1] || params.get('ca_case') || params.get('case') || (hashTile && /^CUBE-CA-\d+$/.test(hashTile) ? hashTile : null);
+    const docId = bookmark?.[2] || params.get('ca_doc') || params.get('doc') || (hashTile && /^TILE-DOC-\d+$/.test(hashTile) ? hashTile : null);
+    if (caseId && /^CUBE-CA-\d+$/.test(caseId)) target.set('ca_case', caseId);
+    if (docId && /^TILE-DOC-\d+$/.test(docId)) target.set('ca_doc', docId);
+    const tile = target.get('ca_doc') || target.get('ca_case') || actionTile || hashTile;
+    for (const [key, short, alias, pattern] of [
+      ['ca_sec', 'sec', 'section', /^[\w:-]{1,96}$/],
+      ['ca_rev', 'rev', 'revision', /^[\w:-]{1,96}$/],
+      ['ca_scroll', 'scroll', 'scroll', /^\d{1,8}$/]
+    ]) {
+      const value = params.get(key) || params.get(short) || params.get(alias);
+      if (tile && value && pattern.test(value)) target.set(key, value);
+    }
+    if ([params.get('ca_view'), params.get('mode')].includes('videos')) target.set('ca_view', 'videos');
+    return '/member/?' + target + (tile ? '#tile:tile:classaction:' + tile : '');
+  }
+
+  function openResearchApp(location) {
+    if (!/^\/(?:f\/classaction(?:\/app)?|classaction(?:\/(?:index\.html|case\/CUBE-CA-\d+|doc\/TILE-DOC-\d+|attorney-gate|attorney-portal|propose|add-documentation|assign-compute|claimant|skills|feedback))?)\/?$/.test(location.pathname || '')) return false;
+    location.replace(classActionReaderPath(location));
+    return true;
   }
 
   function memberEntryPath(foundupId) {
@@ -195,6 +304,95 @@
     return true;
   }
 
+  function showContextualGate(intent, admitted = false, returnFocusTo = document.activeElement) {
+    const allowedActions = {
+      participate: 'Participate',
+      add_document: 'Add Document',
+      edit: 'Edit Document',
+      open_team_surface: 'Team Workspace'
+    };
+    if (!intent || !Object.prototype.hasOwnProperty.call(allowedActions, intent.action)) return false;
+    const foundupId = validFoundUpId(intent.foundupId) || 'classaction';
+    const itemId = typeof intent.itemId === 'string' && intent.itemId.trim() ? intent.itemId.trim().slice(0, 80) : foundupId;
+    const itemTitle = typeof intent.itemTitle === 'string' && intent.itemTitle.trim() ? intent.itemTitle.trim().slice(0, 120) : itemId;
+    const isTeamSurface = intent.action === 'open_team_surface';
+
+    const old = document.getElementById('mallContributionReview');
+    if (old?.open) return false;
+    old?.remove();
+
+    const dialog = document.createElement('dialog');
+    dialog.id = 'mallContributionReview';
+    dialog.className = 'mall-member-search-options mall-contribution-review mall-contextual-gate';
+    dialog.setAttribute('aria-labelledby', 'mallContributionTitle');
+    dialog.dataset.gateFoundupId = foundupId;
+    dialog.dataset.gateItemId = itemId;
+    dialog.dataset.gateAction = intent.action;
+    dialog.dataset.autoSubmit = 'false';
+
+    const title = document.createElement('h2');
+    title.id = 'mallContributionTitle';
+    title.textContent = isTeamSurface ? 'Team Workspace — Team Role Required' : allowedActions[intent.action];
+
+    const contextLine = document.createElement('p');
+    contextLine.className = 'mall-contextual-gate-context';
+    contextLine.textContent = 'Preserved context: ' + itemTitle + ' · Action: ' + allowedActions[intent.action] + ' (no auto-submit)';
+
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = isTeamSurface
+      ? 'Private team reading requires a separately granted FoundUp or site team role verified server-side. Guests and ordinary members receive no private titles, snippets, URLs, attachments, or indexed content.'
+      : (admitted
+          ? 'Sign-in is present, but action-specific permission must be verified server-side before ' + allowedActions[intent.action].toLowerCase() + ' is unlocked. Nothing has been submitted.'
+          : 'Signed-in members need action-specific permission verified server-side to ' + allowedActions[intent.action].toLowerCase() + '. Returning from sign-in restores this exact item without auto-submitting.');
+
+    const detail = document.createElement('p');
+    detail.textContent = 'A tile, ordinary membership, payment, or BYO compute grants no team or editor access. Drive and GitHub permissions stay at origin.';
+
+    const signIn = document.createElement('button');
+    signIn.type = 'button';
+    signIn.className = 'mall-search-option';
+    const sameHostReturn = new URL(signInUrl(), window.location.href).origin === window.location.origin;
+    signIn.textContent = admitted
+      ? 'Server authority check required'
+      : (sameHostReturn ? 'Sign in and return to this item' : 'Sign-in gate not connected on this host');
+    signIn.disabled = admitted || !sameHostReturn;
+
+    const preservedIntent = {
+      action: intent.action,
+      foundupId: foundupId,
+      itemId: itemId,
+      sectionId: typeof intent.sectionId === 'string' ? intent.sectionId.slice(0, 80) : null,
+      autoSubmit: false
+    };
+
+    signIn.addEventListener('click', () => {
+      if (admitted || !sameHostReturn) return;
+      if (!window.mallStateRestore?.rememberAdmissionIntent?.(preservedIntent)) {
+        status.textContent = 'The safe return context could not be saved. No sign-in or submission was started.';
+        return;
+      }
+      window.mallStateRestore.save();
+      window.location.assign(signInUrl());
+    });
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = 'Back to browsing';
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
+    dialog.addEventListener('close', () => {
+      if (returnFocusTo?.isConnected && !returnFocusTo.closest('[inert]')) returnFocusTo.focus({ preventScroll: true });
+      dialog.remove();
+    }, { once: true });
+
+    dialog.append(title, contextLine, status, detail, signIn, close);
+    document.body.append(dialog);
+    dialog.showModal();
+    (signIn.disabled ? close : signIn).focus({ preventScroll: true });
+    return true;
+  }
+
   function canonicalEntryId(item) {
     if (!item || typeof item !== 'object') return null;
     // Explicit null marks a source/project card without a FoundUp doorway.
@@ -229,11 +427,19 @@
   }
 
   function discoveryPath(foundupId, pocUrl) {
-    for (const [host, scope] of dedicatedHosts) {
-      if (!publicScopes.has(scope) || foundupId !== scope) continue;
+    const entry = getRegisteredScope(foundupId);
+    if (!entry) return null;
+    if (foundupId === 'classaction' && ['https://classaction.foundups.com/',
+        'https://foundups.com/f/classaction', 'https://foundups.com/classaction/'].includes(pocUrl)) {
+      return '/member/?foundup=classaction';
+    }
+    for (const host of entry.hosts) {
       const url = 'https://' + host + '/';
       // Recognize a cached discovery card from before the host split.
-      if (pocUrl === url || pocUrl === 'https://foundups.com' + memberPath(scope)) return url;
+      if (pocUrl === url || (entry.publicVideoScope && pocUrl === 'https://foundups.com' + memberPath(foundupId)) ||
+          (entry.workspacePath && pocUrl === 'https://foundups.com' + entry.workspacePath)) {
+        return url;
+      }
     }
     return null;
   }
@@ -511,7 +717,7 @@
       daemonPanel.hidden = !daemonToggle.checked;
       if (!daemonToggle.checked) { activityMonitor?.setEnabled(false); placeOptions(); return; }
       try {
-        const local = await import('/member/js/mall-local-activity.js?v=26');
+        const local = await import('/member/js/mall-local-activity.js?v=27');
         if (!daemonToggle.checked) return;
         activityMonitor ||= local.createLocalActivityMonitor(window);
         activityView ||= local.mountLocalActivityView(dialog.querySelector('[data-daemon-feed]'), activityMonitor);
@@ -680,7 +886,7 @@
       browseHost.hidden = false;
       button.disabled = true;
       try {
-        const { mountBrowseAiPilot } = await import('/member/js/mall-browser-ai-pilot.js?v=26');
+        const { mountBrowseAiPilot } = await import('/member/js/mall-browser-ai-pilot.js?v=27');
         if (!dialog.open) return;
         browsePilot?.destroy();
         browsePilot = mountBrowseAiPilot(browseHost, { returnFocusTo: button });
@@ -860,20 +1066,31 @@
     };
   }
 
-  async function mountOpenMall() {
+  async function mountOpenMall(options) {
+    const initialEntityId = typeof options?.initialEntityId === 'string' && options.initialEntityId
+      ? options.initialEntityId : null;
     const element = (id) => document.getElementById(id);
     const field = element('mallTileField');
     document.documentElement.dataset.mallOpenLanding = 'play';
-    document.title = 'Play FoundUps Mall | FoundUPS';
+    document.title = initialEntityId === 'classaction'
+      ? 'ClassAction | Play FoundUps Mall'
+      : 'Play FoundUps Mall | FoundUPS';
     element('gestureHints')?.remove();
     element('loadingState').style.display = 'none';
     element('memberArea').style.display = 'block';
 
     const home = document.querySelector('.mall-header .mall-brand-minimal');
     if (home) {
-      home.href = '/member/';
+      home.href = isOpenMallHost(window.location) ? '/member/' : '/member/?foundup=mall';
       home.setAttribute('aria-label', 'Return to Play FoundUps Mall');
-      home.addEventListener('click', () => window.mallStateRestore?.save?.());
+      home.addEventListener('click', (event) => {
+        if (window.mallTileField?.isEntityContainerScope?.()) {
+          event.preventDefault();
+          window.mallTileField.returnEntityToMall?.();
+          return;
+        }
+        window.mallStateRestore?.save?.();
+      });
     }
 
     const handle = element('mallUserHandle');
@@ -929,12 +1146,19 @@
     try {
       const catalogPager = await window.mallDiscoveryPager.openCatalog();
       const catalog = catalogPager.items;
-      window.mallTileField?.initialize(catalog, { entityPortraitField: true, catalogPager });
-      window.mallStateRestore?.restore?.();
-
-      const creator = new URLSearchParams(window.location.search).getAll('creator');
-      if (creator.length === 1 && creator[0] === 'move2japan') {
-        await window.mallTileField?.openEntityById?.('move2japan');
+      window.mallTileField?.initialize(catalog, {
+        entityPortraitField: true,
+        catalogPager,
+        initialEntityId: initialEntityId
+      });
+      if (!initialEntityId) {
+        window.mallStateRestore?.restore?.();
+        const creator = new URLSearchParams(window.location.search).getAll('creator');
+        if (creator.length === 1 && creator[0] === 'move2japan') {
+          await window.mallTileField?.openEntityById?.('move2japan');
+        }
+      } else {
+        await window.mallTileField?.whenInitialEntityReady?.();
       }
 
       window.mallPlanesSync = function () {};
@@ -947,6 +1171,7 @@
       });
       document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
+        if (document.querySelector('dialog[open]') || window.mallVideoPlayer?.isOpen?.()) return;
         if (window.mallTileField?.isExpanded?.()) {
           window.mallTileField.collapseFoundUp();
           return;
@@ -964,6 +1189,10 @@
     const memberCards = scope === 'voteballots';
     if (scope === 'mall') {
       await mountOpenMall();
+      return;
+    }
+    if (scope === 'classaction') {
+      await mountOpenMall({ initialEntityId: 'classaction' });
       return;
     }
     const element = (id) => document.getElementById(id);
@@ -1139,16 +1368,20 @@
 
   window.mallVideoProjection = {
     mallBuild,
+    registerFoundUpScope,
+    getRegisteredScope,
     hostScope,
     isOpenMallHost,
     isAdmissionRequest,
     shouldLoadMemberAuth,
     publicEntryPath,
+    openResearchApp,
     dedicatedLandingPath,
     plannedApexLandingUrl,
     authCompletionPath,
     signInUrl,
     showContributionReview,
+    showContextualGate,
     resolve,
     resolveMember,
     resolveMemberEntry,

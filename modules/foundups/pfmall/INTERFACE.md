@@ -1,5 +1,11 @@
 # p.fMALL Interface
 
+## 2026-12-03 — ClassAction Fractal Integration, Scope Registry & Reaction/Workflow Routes
+
+- Added declarative `registerFoundUpScope` / `FOUNDUP_SCOPE_REGISTRY` in `public/member/js/mall-video-projection.js` registering `mall`, `hpc`, `voteballots`, and `classaction` (`classaction.foundups.com`, `foundupscom--classaction-*` preview aliases, `workspacePath: '/classaction/'`).
+- Merged 4-state Fractal Tile Graph UI onto `public/member/` with ClassAction Document <-> scoped Video toggle (no fallback to `fractalAllVideos`), 60s unlisted AutoPost handoff, `Read source` supersession warnings, and `Back` reading-anchor preservation.
+- Mounted `/pfmall/classaction/*` routes in `modules/foundups/pfmall/http_api.py` (`editions`, `reactions`, `reactions/intent`, `reactions/attach`, `reactions/{id}/moderate`, `reactions/{id}/withdraw`, `reactions/{id}/provider-sync`, `documentation`, `compute/assign`, `reddog/analyze`, `proposals`, `proposals/{id}/promote`, `attorney/interest`, `attorney/vetting`, `attorney/counsel-workspace`, `endorsements`) with Clerk RS256 auth and operator authorization (`_require_classaction_operator`).
+
 ## 2026-11-25 — Optional member-card projection
 
 VOTE's two reviewed records reuse the existing fixed field, HTML5 player branch,

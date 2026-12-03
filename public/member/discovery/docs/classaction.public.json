@@ -1,0 +1,212 @@
+{
+  "schema_version": "pfmall_public_docs_projection.v1",
+  "foundup_id": "classaction",
+  "display_name": "ClassAction",
+  "routing_prefix": "/f/classaction",
+  "entry_url": "/classaction/",
+  "approval_status": "MANIFEST_APPROVED_PUBLIC_GITHUB",
+  "repository": "FOUNDUPS/Foundups-Agent",
+  "main_baseline_revision": "d7ce4e974226651844945ece38270d609c30c0f0",
+  "source_branch": "feat/classaction-pfmall-poc-20261202",
+  "pinned_revision": "d7ce4e974226651844945ece38270d609c30c0f0",
+  "overview": {
+    "outcome": "Public guests read manifest-approved ClassAction engineering documentation and read-only governance skills inside the shared Play FoundUps Mall Canvas, while participation, document addition, editing, and team workspaces remain gated server-side.",
+    "solution": "Project manifest-approved public GitHub documentation and read-only skills into the existing shared WikiTube Canvas and chapter/document rail, backed by one contextual Gate and separately granted FoundUp/site team roles.",
+    "pain": "Unverified intake, parallel reader windows, and blurred public/team boundaries obscure what is approved for public reading versus what requires separate team authority."
+  },
+  "documents": [
+    {
+      "doc_id": "classaction-readme",
+      "foundup_id": "classaction",
+      "kind": "document",
+      "title": "ClassAction Overview & Namespace",
+      "subtitle": "Public GitHub module README and route/app contract",
+      "source_path": "modules/foundups/classaction/README.md",
+      "canonical_github_url": "https://github.com/FOUNDUPS/Foundups-Agent/blob/2de1db1a7fd899a80f1f1ce14670485f58f98ecd/modules/foundups/classaction/README.md",
+      "pinned_revision": "2de1db1a7fd899a80f1f1ce14670485f58f98ecd",
+      "content_sha256": "d0770bf107d1f3d9502af1b78257505dafc8a8268e2ca1808054843917cfabc9",
+      "read_only": true,
+      "executable_from_reader": false,
+      "execution_notice": "Manifest-approved public GitHub documentation (read-only).",
+      "sections": [
+        {
+          "section_id": "sec-1-classaction-foundup-classaction",
+          "heading": "ClassAction FoundUp (`classaction`)",
+          "body": "**Status**: Stage 1 POC implemented locally (`IMPLEMENTED_LOCAL`); Stage 2 contracts scaffolded; Stage 3 live operation specified only.  \n**Disclaimer**: Not a law firm. No legal advice. Submission creates no attorney-client relationship. No fee-sharing or referral bounty is offered."
+        },
+        {
+          "section_id": "sec-2-route-namespace",
+          "heading": "Route Namespace",
+          "body": "- Canonical discovery route (WSP 104): `/f/classaction`\n- Mall entry route: `/member/foundup.html?id=classaction`\n- Static mobile POC surface: `/classaction/` (plus `/classaction/case/CUBE-CA-001`, `/classaction/case/CUBE-CA-002`, `/classaction/doc/TILE-DOC-00`..`05` with `?mode=videos`, `/classaction/add-documentation`, `/classaction/assign-compute`, `/classaction/propose`, `/classaction/attorney-gate`, `/classaction/skills`, `/classaction/claimant`, `/classaction/feedback`) and unified Fractal Mall discovery (`/member/?foundup=classaction&fractal=1`)\n- Durable backend & `/pfmall/classaction/*` FastAPI endpoints (`modules/foundups/classaction/src/{public_editions,reaction_service,workflows_service}.py`): all 6 open editions (`TILE-DOC-00..05`) publicly accessible (`PUBLIC_APPROVED` / `PUBLIC_OPEN`), scoped 60-second single-segment unlisted YouTube reaction handoff to AutoPost, quarantined documentation/proposals, real FAM `ComputeAccessService` credit reserve/debit/release, Red Dog analysis, and revocable case-scoped Attorney vetting + non-binding endorsement ballot.\n- Target future hostname (NOT verified deployed until DNS/TLS observed): `classaction.foundups.com`"
+        },
+        {
+          "section_id": "sec-3-app-mount",
+          "heading": "App Mount",
+          "body": "- Mounted as an `internal_app` static PWA surface at `public/classaction/` and wired in `firebase.json` (`/classaction/** -> /classaction/index.html`).\n- Reuses the existing `foundups.com` Member Portal / `ClerkIntakePolicy` gate contracts for `GATE_MODE=ZERO_TRUST_ENFORCED`; Stage 1 static POC permits `PUBLIC_APPROVED` and `SYNTHETIC_DEMO` walkthroughs only without bypassing real `RESTRICTED_COUNSEL` assets."
+        },
+        {
+          "section_id": "sec-4-ai-capability-hooks",
+          "heading": "AI Capability Hooks",
+          "body": "- Public skill summaries exposed at `/classaction/skills` correspond to four separated skill contracts (`classaction-hub-architect`, `attorney-vetting-conflict-wall`, `case-proposal-validator`, `crypto-gate-watermark-and-opsec-guard`).\n- Stage 1 performs no live model inference, no autonomous legal advice, and no browser-to-agent mutation.\n- Reference surface contract: `FOUNDUP_AI_HOOKS_AND_DAEMON_SURFACE_CONTRACT.md`."
+        },
+        {
+          "section_id": "sec-5-daemon-outputs",
+          "heading": "DAEmon Outputs",
+          "body": "- Stage 1 produces zero autonomous background DAEmon writes and transmits or persists no arbitrary user-entered text.\n- Sanitized test/receipt artifacts reside under `modules/foundups/classaction/VERIFICATION_RECEIPT.md` and `wsp97_execution_receipt.json` per WSP 91 observability boundaries."
+        },
+        {
+          "section_id": "sec-6-data-telemetry-namespace",
+          "heading": "Data / Telemetry Namespace",
+          "body": "- Logical browser namespace (WSP 104): `idb_classaction` (unused for arbitrary text persistence in Stage 1; ephemeral memory only).\n- Storage segregation boundary: `logical_segregation` (not a physical air gap)."
+        },
+        {
+          "section_id": "sec-7-wsp-references",
+          "heading": "WSP References",
+          "body": "- WSP 15 (MPS Prioritization)\n- WSP 22 (ModLog / TestModLog)\n- WSP 49 (Module Structure)\n- WSP 50 (Pre-Action Verification)\n- WSP 71 (Secrets & Leak Prevention)\n- WSP 80 (Cube-Level Orchestration — visual Case Cubes carry zero WSP 80 orchestration authority)\n- WSP 91 (DAEMON Observability Protocol)\n- WSP 97 (System Execution & Truth Boundaries)\n- WSP 99 (M2M Prompting)\n- WSP 104 (FoundUp Namespace Isolation)\n- `FOUNDUP_AI_HOOKS_AND_DAEMON_SURFACE_CONTRACT.md`"
+        }
+      ]
+    },
+    {
+      "doc_id": "classaction-roadmap",
+      "foundup_id": "classaction",
+      "kind": "roadmap",
+      "title": "ClassAction Roadmap (Stage 1 -> Stage 3)",
+      "subtitle": "Public GitHub delivery stages and open production gates",
+      "source_path": "modules/foundups/classaction/ROADMAP.md",
+      "canonical_github_url": "https://github.com/FOUNDUPS/Foundups-Agent/blob/2de1db1a7fd899a80f1f1ce14670485f58f98ecd/modules/foundups/classaction/ROADMAP.md",
+      "pinned_revision": "2de1db1a7fd899a80f1f1ce14670485f58f98ecd",
+      "content_sha256": "4a417a0626be6b46eceff47b24f12c8a48a4d3288d07fef3884268182c820f17",
+      "read_only": true,
+      "executable_from_reader": false,
+      "execution_notice": "Manifest-approved public GitHub documentation (read-only).",
+      "sections": [
+        {
+          "section_id": "sec-1-stage-1-poc-implemented-local-preview-verificati",
+          "heading": "Stage 1 — POC (Implemented Local, Preview Verification In Progress)",
+          "body": "- Canonical Mall registration (`foundup_registry.json` incl. `classaction_ca_001`/`classaction_ca_002`, `foundup_manifest.json`, `mall-catalog.json`, `mall-video-catalog.json`, `public_catalog.json`, `fractal_tile_graph.public.json` with 6 open `TILE-DOC-00..05` editions and separated `principal_only` counsel tile).\n- Unified Fractal Mall UX (`public/member/js/mall-tile-field.js`, `public/member/js/mall-video-projection.js` `FOUNDUP_SCOPE_REGISTRY`) + ClassAction surface (`public/classaction/`): Document <-> scoped Video toggle (zero `fractalAllVideos` fallback), 60-second unlisted AutoPost reaction handoff with explicit YouTube unlisted link-reshare & guest viewing consent, superseded-edition warning + `Read source`, anchor-preserving `Back`, and synthetic workflow UI for Add Documentation, Assign Compute, Red Dog Analysis + Proposal, and Attorney Portal.\n- Durable SQLite WAL services & `/pfmall/classaction/*` RS256-authenticated FastAPI endpoints (`reaction_service.py`, `workflows_service.py`, `http_api.py`).\n- **Open Release Gates**: Live YouTube OAuth upload round-trip (`LIVE_YOUTUBE_OAUTH_ROUNDTRIP`), physical-phone walkthrough (`PHONE_NOT_VERIFIED`), live DNS/TLS cutover (`classaction.foundups.com`), and production merge to `main`."
+        },
+        {
+          "section_id": "sec-2-stage-2-prototype-contracts-scaffolded-fixture-v",
+          "heading": "Stage 2 — Prototype Contracts (Scaffolded + Fixture-Verified)",
+          "body": "- Versioned graph, `foundups.com` Clerk gate adapter, 4 distinct intake/feedback adapters, `CA-v1` proposal quarantine with dual-evidence + counsel promotion bound to content SHA-256, attorney vetting/conflict wall, and separated SHA-256/Ed25519/deterrence-watermark/OPSEC guard.\n- Four `.claude/skills` + `.agents/skills` definitions (`classaction-hub-architect`, `attorney-vetting-conflict-wall`, `case-proposal-validator`, `crypto-gate-watermark-and-opsec-guard`).\n- **Stage 2 Activation Gate**: Real endpoints remain disabled until destination permissions, data handling, accountable operator, and designated counsel review are verified."
+        },
+        {
+          "section_id": "sec-3-stage-3-mvp-production-specification-owned-gaps-",
+          "heading": "Stage 3 — MVP Production Specification (Owned Gaps Only)",
+          "body": "All production capabilities below remain unimplemented and require explicit authorization and verification before activation:\n\n| Production Gap | Accountable Owner | Required Exit Criteria |\n|---|---|---|\n| Hosted Mall discovery & TLS (`classaction.foundups.com`) | Platform Ops / 012 | Authorized merge, Firebase deploy/DNS/TLS observed, HTTP route + physical-phone walkthrough pass. |\n| Counsel-supervised live claimant intake (Forms / encrypted backend) | Designated Counsel + Platform Ops | Verified destination endpoint, field mapping, server-side validation/rate-limit, encrypted storage, retention/deletion SLA, and ethics review (ABA Model Rules 5.4, 5.5, 7.3). |\n| Server-side Clerk session revocation & counsel entitlement store | Auth / Gate Owner (`foundups.com`) | Live JWKS/session revocation check, durable per-case counsel ACL (`CUBE-CA-001` vs `CUBE-CA-002`), and independent pen/access-policy audit. |\n| Credential custody, rotation, and recovery | Security / Infrastructure Owner | KMS/HSM key custody for Ed25519/signing keys, documented rotation/revocation runbook, zero keys in repo/bundles. |\n| Authenticated Google Drive research ingestion | Research / Counsel Reviewer | Signed-in primary source verification of `TILE-DOC-00..05` source docs before promoting beyond current public-web-anchored summaries. |"
+        }
+      ]
+    },
+    {
+      "doc_id": "classaction-skill-hub-architect",
+      "foundup_id": "classaction",
+      "kind": "skill",
+      "title": "Skill: classaction-hub-architect",
+      "subtitle": "Read-only public GitHub skill specification (viewing never executes)",
+      "source_path": ".claude/skills/classaction-hub-architect/SKILL.md",
+      "canonical_github_url": "https://github.com/FOUNDUPS/Foundups-Agent/blob/aed9e079b45a3d4f332b6749538ee827f422e0de/.claude/skills/classaction-hub-architect/SKILL.md",
+      "pinned_revision": "aed9e079b45a3d4f332b6749538ee827f422e0de",
+      "content_sha256": "537cf21459d0734cd6adc9da3e1775609b49ee63c66ec9a3a43946273394dd8e",
+      "read_only": true,
+      "executable_from_reader": false,
+      "execution_notice": "Read-only skill view — reading a skill never executes it.",
+      "sections": [
+        {
+          "section_id": "sec-1-classaction-hub-architect",
+          "heading": "classaction-hub-architect",
+          "body": "Owns structural governance for the `classaction` FoundUp inside Play FoundUps Mall (`p.fMALL`)."
+        },
+        {
+          "section_id": "sec-2-contract-rules",
+          "heading": "Contract Rules",
+          "body": "1. Maintain strictly acyclic primary containment (`parent_tile_id` / `children_tile_ids`) under `sector.classaction.foundups` (`tile:foundup:classaction`).\n2. Express cross-case document reuse through lateral `A_rel` edges (`reads_from`, `cross_links`, `reuses`), keeping one logical document identity rather than duplicating entities.\n3. Visual Case Cubes (`CUBE-CA-001`, `CUBE-CA-002`) carry `wsp80_orchestration_authority = false` and grant no execution or DAEmon authority.\n4. Keep four truth dimensions strictly separate:\n   - Engineering: `PROPOSED_SPEC | IMPLEMENTED_LOCAL | TESTED_LOCAL | OBSERVED_PREVIEW | OBSERVED_DEPLOYED`\n   - Evidence: `court_record | attributed_allegation | party_response | legal_analysis | inference | unverified`\n   - Visibility: `PUBLIC_APPROVED | RESTRICTED_COUNSEL | QUARANTINED | SYNTHETIC_DEMO`\n   - Legal procedure: `researched | complaint_filed | certification_pending | certified | disposition_entered | no_filing_verified_in_scope`\n5. Never expose `RESTRICTED_COUNSEL` or `QUARANTINED` payloads through `project_public_graph()` or public Mall projections.\n6. Reference implementation: `modules/foundups/classaction/src/graph_contract.py`."
+        }
+      ]
+    },
+    {
+      "doc_id": "classaction-interface",
+      "foundup_id": "classaction",
+      "kind": "implementation",
+      "title": "ClassAction Public Interface",
+      "subtitle": "Public GitHub module contract and exported surfaces",
+      "source_path": "modules/foundups/classaction/INTERFACE.md",
+      "canonical_github_url": "https://github.com/FOUNDUPS/Foundups-Agent/blob/70a4c972eab6f28bea9a043d15a3800d10fe9878/modules/foundups/classaction/INTERFACE.md",
+      "pinned_revision": "70a4c972eab6f28bea9a043d15a3800d10fe9878",
+      "content_sha256": "fbd85c59863207d624a2d156ef8a5ae9c75d95f340ce922db1b3aae5955729a1",
+      "read_only": true,
+      "executable_from_reader": false,
+      "execution_notice": "Manifest-approved public GitHub documentation (read-only).",
+      "sections": [
+        {
+          "section_id": "sec-1-1-graph-contract-graph-contract-py",
+          "heading": "1. Graph Contract (`graph_contract.py`)",
+          "body": "- `build_classaction_graph() -> dict`: Builds canonical `classaction_graph.v1` reconciling `sector.classaction.foundups` (`tile:foundup:classaction`), `CUBE-CA-001`, `CUBE-CA-002`, `TILE-DOC-00..05`, `TILE-PLUS-PROPOSE`, and 4 skill summary tiles.\n- `project_public_graph(graph) -> dict`: Strips `restricted_body`, `counsel_notes`, `private_source_url`, `submitter_identity`, and `raw_quarantine_payload`, marking non-public tiles as `public_preview_only=True`.\n- `validate_classaction_graph(graph) -> list[str]`: Validates unique IDs, acyclic primary containment, valid `A_rel` targets, `wsp80_orchestration_authority == False`, and zero leak of restricted fields in `public_mall` scope."
+        },
+        {
+          "section_id": "sec-2-2-gate-adapter-gate-adapter-py",
+          "heading": "2. Gate Adapter (`gate_adapter.py`)",
+          "body": "- `ClassActionGateAdapter(mode, environment, clerk_policy=None, counsel_entitlements=None, revocation_store=None)`:\n  - Reuses `ClerkIntakePolicy` and `_verify_session` from `modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake`.\n  - Rejects `POC_TRANSPARENT` in `production`.\n  - Denies `RESTRICTED_COUNSEL` in `POC_TRANSPARENT` (no restricted asset bypass).\n  - Enforces RS256 Bearer + allowed `Origin`, revocation check, and per-case scope (`CUBE-CA-001` vs `CUBE-CA-002`) in `ZERO_TRUST_ENFORCED`, failing closed when `clerk_policy` is missing.\n- `validate_allowlisted_return_route(candidate) -> str | None`: Permits only same-origin relative paths under `/member/`, `/f/classaction`, or `/classaction/` without credentials or token/PII query parameters."
+        },
+        {
+          "section_id": "sec-3-3-intake-adapters-intake-adapters-py",
+          "heading": "3. Intake Adapters (`intake_adapters.py`)",
+          "body": "- Distinct versioned adapters: `ClaimantIntakeAdapter`, `AttorneyEntryAdapter`, `ProposalIntakeAdapter`, `FeedbackIntakeAdapter`.\n- `submit_stage1_synthetic(...)`: Accepts only registered synthetic fixture IDs; rejects arbitrary user-entered text and attachments with `Stage1SyntheticError`; supports deterministic idempotency keys and simulated retryable provider failure.\n- Google Forms endpoints and field entry IDs are unverified (`forms_endpoint_verified=False`) and disabled in Stage 1."
+        },
+        {
+          "section_id": "sec-4-4-proposal-quarantine-proposal-quarantine-py",
+          "heading": "4. Proposal Quarantine (`proposal_quarantine.py`)",
+          "body": "- `ProposalQuarantineStore`: Bounded `CA-v1` intake (`16 KiB` cap, per-submitter rate limit, SHA-256 content deduplication, private quarantine isolation).\n- `promote(proposal_id)` requires 2 distinct `EVIDENCED_PASS` assessments + designated counsel approval matching the current `content_sha256`.\n- `revise_proposal(...)` recomputes `content_sha256` and clears prior assessments and approvals."
+        },
+        {
+          "section_id": "sec-5-5-attorney-vetting-attorney-vetting-py",
+          "heading": "5. Attorney Vetting (`attorney_vetting.py`)",
+          "body": "- `evaluate_vetting_packet(packet) -> VettingDecision`: Requires active Bar record, non-free firm domain, verified identity (`domain_heuristic_only`/`unverified` rejected), conflict screening without unresolved findings or outage (`SCREENING_OUTAGE`/`UNAVAILABLE`/`NO_MATCH_FOUND` never auto-approve), designated counsel admission, and explicit `revalidate_after_utc`."
+        },
+        {
+          "section_id": "sec-6-6-crypto-watermark-opsec-crypto-watermark-opsec-",
+          "heading": "6. Crypto, Watermark & OPSEC (`crypto_watermark_opsec.py`)",
+          "body": "- `sha256_digest`, `sign_ed25519`, `verify_ed25519`: Separated integrity hashing and key-possession checks (neither grants access or proves licensure; zero embedded private keys).\n- `create_watermark_record`: Non-destructive deterrence metadata (`prevents_copying=False`, `proves_leaker_identity=False`, `survives_screenshots=False`, rejects claimant identifiers).\n- `screen_sensitive_patterns`: Supplemental OPSEC screening (`classification_certified=False`, `halt_flow=True` on match, `storage_model=\"logical_segregation\"`)."
+        },
+        {
+          "section_id": "sec-7-7-public-editions-registry-public-editions-py",
+          "heading": "7. Public Editions Registry (`public_editions.py`)",
+          "body": "- `PUBLIC_EDITIONS_BY_ID`, `list_public_editions(case_id=None)`, `get_public_edition(doc_id, case_id=None, edition_revision=None, section_anchor=None)`, `check_edition_supersession(doc_id, requested_revision)`: Serves all 6 open `PUBLIC_APPROVED`/`PUBLIC_OPEN` editions (`TILE-DOC-00..05`) with deterministic `sha256:...` revisions, explicit `CUBE-CA-001` vs `CUBE-CA-002` case isolation (no silent fallback), and supersession detection."
+        },
+        {
+          "section_id": "sec-8-8-scoped-unlisted-reaction-service",
+          "heading": "8. Scoped unlisted reaction service",
+          "body": "The ordinary `modules.foundups.pfmall.http_api:app` ASGI process opens the SQLite WAL ledger at startup when its operator supplies `PFMALL_CLASSACTION_CONFIG_FILE`. It closes the database on shutdown. The configuration file accepts an absolute private `data_directory`, lists of server-issued Clerk handles in `admitted_member_actors` and `operator_actors`, and an optional absolute `youtube_api_key_file`. Operators must also be admitted members. The existing `PFMALL_CLERK_POLICY_FILE` supplies the RS256 verification key, issuer and approved Mall origins. Keep both configuration files, the provider key and the persistent database outside the static hosting tree. Route `/pfmall/classaction/*` from the Mall origin to this process.\n\nAn admitted member calls `POST /pfmall/classaction/reactions/intent` for a document edition. The default lifetime is 15 minutes. The Mall keeps its Clerk credential and server-issued intent token. A successful `POST /pfmall/classaction/reactions/attach` requires that same actor and intent, a unique idempotency key, one unlisted segment of at most 60 seconds, and affirmative link-reshare consent. An explicit `PUBLIC_APPROVED` audience also requires `guest_viewing_consent: true`. A `MEMBER_ONLY` attachment uses `false`. An identical retry returns the original receipt. Attachments start in `pending_review`.\n\nAn admitted operator calls `POST /pfmall/classaction/reactions/{id}/moderate` with `decision: \"approve\"` and the result of their publishing-channel playlist review in `in_public_playlist`. The server reads the recorded video ID from YouTube and checks its privacy, processing, duration and embeddability. Approval requires a successful read and no public playlist placement. Operator `POST /pfmall/classaction/reactions/{id}/provider-sync` refreshes the observation and removes ineligible clips from discovery. Discovery requires a provider observation within 24 hours. The host's review process owns refresh and renewal. Missing verifier configuration closes new capture and approval with HTTP 503.\n\nVideo queries require a case, a document, or the explicit ClassAction root scope `foundup_id=classaction`. The root spans the established case/document pairs. The server applies review, audience, consent and provider eligibility before pagination. Media records omit actor handles, idempotency keys and capture intents. The guest query requires explicit viewer consent. A withdrawal remains effective across future provider checks. Legacy rows need current provider evidence and explicit author guest consent to appear to guests."
+        },
+        {
+          "section_id": "sec-9-9-workflows-fam-compute-attorney-service-workflo",
+          "heading": "9. Workflows, FAM Compute & Attorney Service (`workflows_service.py`)",
+          "body": "The configured ClassAction host also opens a private `workflows.sqlite3` database. A documentation contribution requires a citation URL, source revision, current edition revision, case, explicit private-review consent and an idempotency key. A matching retry retrieves its original receipt. Case proposals are private, bound to a content hash, and can be revised by their submitter.\n\nThe host can supply `app.state.classaction_workflow_owners` with a trusted proposal review reader, a governed child registry, and a vetting packet reader. Promotion checks two evidenced independent assessments and designated counsel approval against the current revision. It confirms an existing Genesis registration with immutable `parent_foundup_id`, `proposal_id` and `content_sha256`. Genesis owns child creation. An operator requesting attorney vetting triggers evaluation of the case-specific evidence packet. The roster requires a dated bar, identity and conflict review, designated counsel admission, unexpired revalidation and explicit candidate consent. A packet outage records `review_required`. Revocation removes the candidate from the ballot and tally.\n\nThe private host configuration can include `endorsement_electorates` mapping a case ID to its admitted member voter handles. Members in that electorate can read the case ballot, endorse a listed candidate by opaque candidate ID, replace their vote, and withdraw it. Changes are recorded in SQLite. Compute settlement, RedDog analysis and opening a protected workspace require their respective owners. Their routes return HTTP 503 while those integrations are unavailable.\n\nThe public, uncached `GET /pfmall/classaction/capabilities` returns `member_actions_available` for the exact request origin when the ClassAction identity, admission and workflow services are bound. Firebase preview channels additionally require a Clerk development issuer under `clerk.accounts.dev` for member actions."
+        },
+        {
+          "section_id": "sec-10-10-p-fmall-fastapi-classaction-endpoints-modules",
+          "heading": "10. p.fMALL FastAPI ClassAction Endpoints (`modules/foundups/pfmall/http_api.py`)",
+          "body": "- `GET /pfmall/classaction/editions`, `GET /pfmall/classaction/editions/{doc_id}`\n- `GET /pfmall/classaction/reactions` (`Private, no-store`; non-guest requires RS256 session; `counsel` requires vetted access for requested `case_id`)\n- `POST /pfmall/classaction/reactions/intent`, `POST /pfmall/classaction/reactions/attach`, `POST /pfmall/classaction/reactions/{reaction_id}/withdraw`\n- Operator-gated `POST` routes (`_require_classaction_operator` via `app.state.classaction_operator_handles` or `TileGraphAuthPolicy.is_architect`): `/reactions/{reaction_id}/moderate`, `/reactions/{reaction_id}/provider-sync`, `/proposals/{proposal_id}/promote`, `/attorney/vetting`\n- `POST /pfmall/classaction/documentation`, `POST /pfmall/classaction/compute/assign`, `POST /pfmall/classaction/reddog/analyze`, `POST /pfmall/classaction/proposals`, `POST /pfmall/classaction/proposals/{proposal_id}/revise`, `POST /pfmall/classaction/attorney/interest`, `GET /pfmall/classaction/attorney/counsel-workspace`, `GET|POST /pfmall/classaction/endorsements`"
+        }
+      ]
+    }
+  ],
+  "missing_sources": [
+    {
+      "source_kind": "intake_packet",
+      "status": "MISSING",
+      "reason": "No dedicated docs/foundups/intake/classaction/ packet exists; proposed intake injector, onboarding SKILLz, and AI Koban scout paths are absent on main d7ce4e974."
+    },
+    {
+      "source_kind": "public_case_dossiers",
+      "status": "HELD",
+      "reason": "Real case files, private Mosh Pits, internal GitHub/Drive material, and correspondence stay excluded from public preview pending document-specific clearance."
+    }
+  ],
+  "locked_team_surface": {
+    "tile_id": "classaction_team_surface",
+    "display_label": "Team Workspace",
+    "access_class": "team_role_required",
+    "action": "open_team_surface",
+    "policy_note": "Requires a separately granted FoundUp or site team role. A tile, membership, payment, or BYO compute grants no team access. Drive and GitHub permissions stay at origin."
+  }
+}

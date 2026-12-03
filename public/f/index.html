@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <script src="/member/js/mall-video-projection.js?v=26"></script>
+  <script src="/member/js/mall-video-projection.js?v=27"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>FoundUps Mall | Entry</title>
   <meta name="description" content="FoundUp landing in the FoundUps Mall shell.">
@@ -900,6 +900,11 @@
     // and reading it whole client-side would leak any future member-scoped
     // field. DISCOVERY is public; PARTICIPATION stays gated behind /member/.
     var PUBLIC_CATALOG_URL = '/f/public_catalog.json';
+    if (document.documentElement?.hidden) return;
+    if (window.mallVideoProjection?.openResearchApp(window.location)) {
+      if (document.documentElement) document.documentElement.hidden = true;
+      return;
+    }
     var MALL_HOME = '/member/';
     if (window.mallVideoProjection?.hostScope(window.location)) {
       MALL_HOME = 'https://foundups.com/member/';
@@ -1289,6 +1294,7 @@
     }
 
     function shellDiscoveryLabel(entity) {
+      if (entity.foundup_id === 'classaction') return 'Browse open cases';
       return entity.foundup_id === 'move2japan' ? 'Browse houses' : 'Browse Shorts';
     }
 

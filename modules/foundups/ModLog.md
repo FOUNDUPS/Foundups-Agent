@@ -1,3 +1,9 @@
+## 2026-12-02 - Integrate classaction FoundUp Stage 1 POC and Stage 2 contracts (`CA-HIVE-POC-20261202`)
+
+- Created `modules/foundups/classaction/` (`foundup_manifest.json`, WSP 49 docs, `src/` Stage 2 graph, `foundups.com` Clerk gate adapter, synthetic-bounded intake adapters, `CA-v1` proposal quarantine, attorney vetting, separated SHA-256/Ed25519/deterrence-watermark/OPSEC guard, and fixture-backed `tests/`).
+- Registered `classaction` (`tier: F0_DAE`, `stage: incubating`, `launch_readiness: conditional`, `routing_prefix: /f/classaction`, `data_namespace: idb_classaction`) in `modules/foundups/foundup_registry.json` (`27 -> 28` entities), regenerated `public/member/mall-catalog.json` (`12 -> 13` eligible cards) and `public/f/public_catalog.json` (`6 -> 7` portfolio-eligible cards), and wired `/classaction/**` in `firebase.json`.
+- Added mobile-first Stage 1 surface under `public/classaction/` and 4 skill contracts in `.claude/skills/` (+ `.agents/skills/` Codex projection). Hosted release and physical-phone walkthrough remain pending (`POC_ARTIFACT_VERIFIED`, `STAGE_1_RELEASE_VERIFIED: PENDING`). WSP 00/15/22/49/50/77/80/97/99/104.
+
 ## 2026-12-01 - Retire progressive_execution_agent standalone FoundUp (Option B)
 
 - Removed `progressive_execution_agent` from `modules/foundups/foundup_registry.json` (`27 -> 26` entities) and retired active `modules/foundups/progressive_execution_agent/` (`18 -> 17` discovered manifests) under shared execution capability (`PFMALL_OPPORTUNITY_INSTANCE_MODEL.md`).

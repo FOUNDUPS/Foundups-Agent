@@ -1,3 +1,42 @@
+## 2026-12-03 — Manifest-Approved Public Docs Projection, Shared WikiTube Canvas Doc Reader & Fail-Closed Team Auth (`PLAY-CA-PUBLIC-DOCS-TEAM-20261203`)
+
+- Added `build_public_docs_projection()`, `export_public_docs_projection()`, and `--public-docs <foundup_id>` in `modules/foundups/pfmall/member_catalog_export.py` (fail-closed: requires approved registry visibility AND explicit `foundup_manifest.json` `public_documentation.approval_status == "MANIFEST_APPROVED_PUBLIC_GITHUB"`, pins per-file GitHub commit SHAs + SHA-256 hashes, enforces `read_only: true` / `executable_from_reader: false` on skills, rejects private locators); generated `public/member/discovery/docs/classaction.public.json`.
+- Added `FoundUpTeamAuthPolicy` and 3 fail-closed endpoints in `modules/foundups/pfmall/http_api.py` (`GET /pfmall/public-docs/{foundup_id}`, `POST /pfmall/foundups/{foundup_id}/gate-check` with `auto_submit: false`, `GET /pfmall/foundups/{foundup_id}/team-resources/{resource_id}`).
+- Extended `public/member/js/mall-video-player.js` and `public/member/css/mall-video-player.css` (zero overlap with PR `#2483`'s line 967 / line 614 hunks) with manifest-approved public doc/skill rendering inside the shared `#videoPlayerFullscreen` WikiTube Canvas and `.video-player-queue-rail`, plus `Full-screen section -> Videos -> Read Source` exact state/scrollTop restoration.
+- Added `showContextualGate()` in `public/member/js/mall-video-projection.js` reusing `<dialog id="mallContributionReview">` and wired `public/member/js/mall-tile-field.js` to load `/member/discovery/docs/classaction.public.json`, render the approved generic locked `Team Workspace` tile, and render strictly one existing-style `.mall-grid-add-video` Plus button inside ClassAction.
+
+## 2026-12-03 — Fail-Closed Registry Visibility & `pfmall-member-v27` Cache-Warm Upgrade (`PLAY-CA-ROOT-ACCEPTANCE-20261203`)
+
+- Hardened `modules/foundups/pfmall/guest_directory.py` (`is_public_directory_eligible`) and regenerated `public/member/foundup-directory.json` (`35 -> 15` registry-approved public FoundUps; `0` hidden, `0` unregistered; discoverable non-portfolio FoundUps retained).
+- Advanced member shell cache generation from `pfmall-member-v26` (`?v=26`) to `pfmall-member-v27` (`?v=27`, `mallBuild = 'v27'`) across `public/member/member-sw.js`, `public/member/js/mall-video-projection.js`, and member/entry HTML shells (leaving PR `#2483`-owned `public/index.html` untouched) so cache-warm returning visitors from `#2483` (`pfmall-member-v26`) bypass stale v26 cache-first scripts on first return and cleanly retire `pfmall-member-v26`.
+- Added 1-frame `scrollSnapType='none'` guard during `returnEntityToMall()` in `public/member/js/mall-tile-field.js` to prevent WebKit `y proximity` scroll-snap drift on Back.
+
+## 2026-12-03 — Slice 1 Shared Public Mall ClassAction Card & CodeQL Fixes (`CA-2510-SHARED-CARD-20261203`)
+
+- Restored `mountOpenMall()` in `public/member/js/mall-video-projection.js` and `public/member/index.html` to mount the shared `mallDiscoveryPager` + `.mall-entity-portrait-grid` catalog (retiring the duplicate `#fractalTileGrid` public root override while preserving existing tests and provenance).
+- Updated `classaction` copy in `public/member/mall-video-catalog.json` to synthetic Slice-1 UI proof text and refreshed `public/member/discovery/` via `scripts/refresh_mall_catalog.py --public-pages-only --apply` (generation `4d0e5c31e60face2f30eb282baea3322c7cfd62fa348c1f5da851c7d0eabaf5c`, `total: 18`).
+- Added in-place container child-swap (`openEntityChildren`, `returnEntityToMall`, `pendingInitialEntityId` zero-leak direct entry, `popstate` history restoration) in `public/member/js/mall-tile-field.js` and `.theme-classaction` (`background-image` longhand) in `public/member/css/mall-tile-field.css`, preserving PR `#2483` boundaries.
+- Replaced all 20 `detail=str(exc)` exception responses on `/pfmall/classaction/*` routes in `modules/foundups/pfmall/http_api.py` with static error codes and allowlisted workflow-state codes to resolve CodeQL `py/stack-trace-exposure` alerts, plus resolved the 2 HIGH alerts in `mall_fractal_tile_graph_vm.mjs` and `test_mall_video_player.py`.
+
+## 2026-12-03 — `PLAY FOUNDUPS` 35-FoundUp Guest Directory & ClassAction Fractal Repair (`CA-FRACTAL-M2M-REPAIR-v4`)
+
+- Updated `modules/foundups/pfmall/guest_directory.py` and regenerated `public/member/foundup-directory.json` (`35` public FoundUps: keeping the featured 6 cards first and adding all remaining registry/codebase FoundUps).
+- Updated `modules/foundups/pfmall/fractal_tile_graph.py` (`CUBE-CA-003`, `CUBE-CA-004`, traction metadata, `TILE-PLUS-PROPOSE`, Level-2 action tiles) and regenerated `projections/fractal_tile_graph.public.json` (`682` public tiles) & `projections/fractal_source_files.public.json`.
+- Updated `public/member/js/mall-video-projection.js`, `public/member/index.html`, `public/f/index.html`, `public/member/js/mall-tile-field.js`, `public/member/js/mall-tile-graph-client.js`, `public/member/css/mall-tile-field.css`, and `public/member/member-sw.js` so `play.foundups.com` and `classaction-fractal-preview` open `PLAY FOUNDUPS` directly with live 35-tile search/sort and 100% pure Fractal ClassAction tiles.
+
+## 2026-12-03 — ClassAction Fractal UI merge, FOUNDUP_SCOPE_REGISTRY & `/pfmall/classaction/*` HTTP API
+
+- Reconciled 4-state Fractal Tile Graph (`7912e809`) onto current `main` (`#2508`/`#2459`) in `public/member/`.
+- Refactored `public/member/js/mall-video-projection.js` to data-driven `FOUNDUP_SCOPE_REGISTRY` + `registerFoundUpScope`.
+- Extended `modules/foundups/pfmall/fractal_tile_graph.py` with `_add_classaction_fractal()`, `member_catalog_export.py` with `fractal_source_files.public.json` revision sync on `--fractal-graph`, and `modules/foundups/pfmall/http_api.py` with fail-closed `/pfmall/classaction/*` endpoints and `_require_classaction_operator` gating.
+- Regenerated `modules/foundups/pfmall/projections/fractal_tile_graph.public.json` and `fractal_source_files.public.json`.
+
+## 2026-12-02 — Integrate classaction FoundUp into p.fMALL catalog and presentation
+
+- Added `"classaction"` presentation override (`theme: "classaction"`, `hero_label: "CASES"`) in `modules/foundups/pfmall/member_presentation.py`.
+- Regenerated `public/member/mall-catalog.json` via `python -m modules.foundups.pfmall.member_catalog_export` (`18` active discovered manifests, `13` legacy Mall cards) and added `classaction` (`internal_app`, `topic_family: "resistance"`, `external_url: "https://foundups.com/classaction/"`) to `public/member/mall-video-catalog.json` (`17 -> 18` catalog cards).
+- Preserved all existing Mall tiles, deep links, and member gate invariants; live hosted discovery and physical-phone walkthrough remain pending. WSP 15/22/97/104.
+
 ## 2026-12-01 — Regenerate legacy mall-catalog after progressive_execution_agent retirement
 
 - Reused `#2501`'s targeted `python -m modules.foundups.pfmall.member_catalog_export` export after retiring `progressive_execution_agent` as a standalone FoundUp (`27 -> 26` registry entities, `18 -> 17` active discovered manifests, `13 -> 12` legacy Mall cards).

@@ -1342,6 +1342,11 @@
   background-color: #101c38;
 }
 
+.mall-tile.theme-classaction {
+  background-image: linear-gradient(145deg, rgba(24, 22, 54, 0.96), rgba(58, 46, 120, 0.74) 60%, rgba(12, 12, 26, 0.98));
+  background-color: #181636;
+}
+
 .mall-tile.theme-trade,
 .mall-tile.theme-cat-trading {
   background: linear-gradient(145deg, rgba(12, 42, 36, 0.96), rgba(22, 92, 78, 0.72) 60%, rgba(6, 20, 18, 0.98));
@@ -2056,3 +2061,1991 @@
 .mall-member-card-hashtag strong { color: #ffdf61; font-weight: 900; }
 .mall-member-card .mall-member-card-scores { display: flex; flex-wrap: wrap; gap: .15rem .5rem; font-size: min(.75rem, 10cqi); line-height: 1.2; }
 .mall-member-card-scores b { font-weight: 400; }
+
+/* ========== Fractal Tile Graph Engine (§9.5 & §9.6) ========== */
+
+.mall-tile-field-wrapper.fractal-field-wrapper {
+  min-height: 0;
+  max-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  overflow-anchor: none;
+  max-width: 100%;
+  box-sizing: border-box;
+  scroll-padding-top: 0.5rem;
+  scroll-padding-bottom: calc(104px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+}
+
+.mall-tile-field.fractal-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  padding-bottom: calc(104px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+}
+
+.fractal-controls {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.mall-shell:has(#mallTileField.fractal-mode) .mall-desktop-block-nav,
+body:not([data-mall-video-scope]):has(#mallTileField.fractal-mode) .mall-desktop-block-nav {
+  display: none !important;
+}
+
+.fractal-lens-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.fractal-lens-chip,
+.fractal-exit-btn,
+.fractal-back-btn,
+.fractal-breadcrumb-btn,
+.fractal-search-btn,
+.fractal-dictate-btn,
+.fractal-sort-select,
+.fractal-editorial-chip,
+.fractal-wikitube-recover,
+.fractal-wikitube-next,
+.fractal-wikitube-start-btn,
+.fractal-leaf-close,
+.fractal-crosslink-pill,
+.fractal-leaf-primary-cta {
+  min-height: 44px;
+  min-width: 44px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f3f1f8;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.45rem 0.75rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.fractal-lens-chip.active,
+.fractal-editorial-chip.active {
+  border-color: rgba(141, 113, 255, 0.78);
+  background: rgba(141, 113, 255, 0.22);
+  color: #ffffff;
+}
+
+.fractal-back-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.fractal-nav-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.fractal-breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.8rem;
+  color: rgba(243, 241, 248, 0.82);
+}
+
+.fractal-breadcrumb-btn {
+  min-height: 44px;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.45rem;
+  font-size: 0.78rem;
+}
+
+.fractal-breadcrumb-current {
+  font-weight: 700;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.fractal-counts-badge {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: rgba(243, 241, 248, 0.7);
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.fractal-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.fractal-search-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 12, 20, 0.85);
+  color: #f3f1f8;
+  font-size: 0.85rem;
+  box-sizing: border-box;
+}
+
+.fractal-dictation-status {
+  flex-basis: 100%;
+  font-size: 0.74rem;
+  color: rgba(243, 241, 248, 0.72);
+}
+
+.fractal-editorial-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+/* HPC-matched responsive tile grid & aspect ratios (9:16 portrait on phone, 3:4 on desktop) */
+@media (max-width: 599px) {
+  .mall-shell:has(.fractal-mode) {
+    padding-inline: 0.65rem;
+  }
+}
+
+.fractal-tile-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--tile-gap, 0.2rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  align-content: start;
+}
+
+.mall-tile-field.fractal-mode .mall-tile.fractal-tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 9 / 16;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  border-radius: var(--tile-radius, 0.4rem);
+  background: linear-gradient(145deg, rgba(24, 22, 42, 0.96), rgba(34, 29, 58, 0.78) 60%, rgba(12, 12, 22, 0.98));
+  background-color: #18162a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.mall-tile-field.fractal-mode .mall-tile.fractal-tile[data-fractal-flipped="true"],
+.mall-tile-field.fractal-mode .mall-tile.fractal-tile[aria-current="true"] {
+  border-color: rgba(184, 164, 255, 0.9);
+  box-shadow: 0 0 0 2px rgba(124, 92, 252, 0.45), 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.mall-tile-field.fractal-mode .mall-tile.fractal-tile.fractal-tile-state-green {
+  background: linear-gradient(145deg, rgba(16, 46, 38, 0.96), rgba(26, 84, 68, 0.74) 60%, rgba(11, 17, 22, 0.98));
+  background-color: #102e26;
+}
+
+.mall-tile-field.fractal-mode .mall-tile.fractal-tile.fractal-tile-state-amber {
+  background: linear-gradient(145deg, rgba(42, 30, 18, 0.96), rgba(92, 62, 24, 0.74) 60%, rgba(16, 14, 20, 0.98));
+  background-color: #2a1e12;
+}
+
+.mall-tile-field.fractal-mode .mall-tile.fractal-tile.fractal-tile-state-gray {
+  background: linear-gradient(145deg, rgba(28, 30, 42, 0.96), rgba(50, 54, 72, 0.72) 60%, rgba(14, 15, 22, 0.98));
+  background-color: #1c1e2a;
+}
+
+.fractal-tile:focus-visible {
+  outline: 2px solid rgba(141, 113, 255, 0.85);
+  outline-offset: 2px;
+}
+
+.fractal-tile .mall-tile-badge.fractal-state-badge {
+  position: absolute;
+  top: 0.25rem;
+  left: 0.25rem;
+  right: auto;
+  z-index: 5;
+  max-width: calc(100% - 2.65rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fractal-front-pills {
+  position: absolute;
+  top: 1.75rem;
+  left: 0.25rem;
+  right: 0.25rem;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.18rem;
+  pointer-events: none;
+}
+
+.fractal-tile .mall-tile-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.18rem;
+  height: 100%;
+  padding: 2.6rem 0.42rem 3.25rem;
+  background: linear-gradient(180deg, rgba(10, 9, 18, 0.08) 0%, rgba(10, 9, 18, 0.48) 52%, rgba(10, 9, 18, 0.9) 100%);
+  box-sizing: border-box;
+  z-index: 1;
+}
+
+.fractal-tile .mall-tile-token {
+  font-family: var(--mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(236, 232, 252, 0.74);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fractal-tile .mall-tile-hero {
+  font-size: 0.66rem;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: normal;
+  color: rgba(243, 241, 248, 0.76);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fractal-tile .mall-tile-name.fractal-tile-title {
+  margin: 0;
+  white-space: normal;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.24;
+  color: #f6f4fc;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.fractal-tile .fractal-tile-arrow {
+  position: absolute;
+  right: 0.35rem;
+  bottom: 0.55rem;
+  z-index: 5;
+  font-size: 0.78rem;
+  color: rgba(243, 241, 248, 0.72);
+  pointer-events: none;
+}
+
+.fractal-tile .mall-card-flip {
+  left: 0.25rem;
+  bottom: 0.25rem;
+  font-size: 0.68rem;
+}
+
+.fractal-tile.is-card-flipped .fractal-card-back {
+  z-index: 8;
+}
+
+.fractal-tile-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem;
+}
+
+.fractal-state-badge,
+.fractal-crosslink-badge,
+.fractal-evidence-warning {
+  display: inline-block;
+  padding: 0.14rem 0.38rem;
+  border-radius: 0.35rem;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fractal-badge-green {
+  background: rgba(40, 180, 99, 0.25);
+  color: #81f0a3;
+  border: 1px solid rgba(40, 180, 99, 0.5);
+}
+
+.fractal-badge-amber {
+  background: rgba(218, 150, 44, 0.25);
+  color: #ffcf79;
+  border: 1px solid rgba(218, 150, 44, 0.5);
+}
+
+.fractal-badge-blue {
+  background: rgba(45, 128, 224, 0.2);
+  color: #88cbff;
+  border: 1.5px dashed rgba(96, 178, 255, 0.85);
+}
+
+.fractal-tile-state-blue {
+  border: 1.5px dashed rgba(96, 178, 255, 0.78);
+  background: rgba(24, 52, 92, 0.25);
+}
+
+.fractal-badge-gray {
+  background: rgba(130, 134, 148, 0.25);
+  color: #c2c6d4;
+  border: 1px solid rgba(130, 134, 148, 0.5);
+}
+
+.fractal-badge-red {
+  background: rgba(230, 68, 68, 0.28);
+  color: #ff8f8f;
+  border: 1px solid rgba(230, 68, 68, 0.6);
+}
+
+.fractal-tile-state-red {
+  border-color: rgba(230, 68, 68, 0.65);
+}
+
+.fractal-crosslink-badge {
+  background: rgba(77, 226, 212, 0.2);
+  color: #7bf4e8;
+  border: 1px solid rgba(77, 226, 212, 0.45);
+}
+
+.fractal-evidence-warning {
+  background: rgba(240, 191, 104, 0.22);
+  color: #ffd584;
+  border: 1px solid rgba(240, 191, 104, 0.55);
+}
+
+.fractal-tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.fractal-tile-title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #f3f1f8;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.fractal-tile-subtitle,
+.fractal-tile-schedule {
+  margin: 0;
+  font-size: 0.68rem;
+  color: rgba(243, 241, 248, 0.72);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fractal-tile-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: 0.65rem;
+  color: rgba(243, 241, 248, 0.62);
+}
+
+.fractal-tile-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .fractal-tile-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+
+  .mall-tile-field.fractal-mode .mall-tile.fractal-tile {
+    aspect-ratio: 9 / 16;
+    padding: 0;
+    border-radius: 0.45rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .fractal-tile-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+
+  .mall-tile-field.fractal-mode .mall-tile.fractal-tile {
+    aspect-ratio: 3 / 4;
+    padding: 0;
+    border-radius: 0.5rem;
+  }
+}
+
+@media (max-width: 599px) {
+  .fractal-tile .mall-tile-inner {
+    padding: 2.3rem 0.35rem 3.15rem;
+  }
+
+  .fractal-tile-title,
+  .fractal-tile .mall-tile-name.fractal-tile-title {
+    font-size: 0.72rem;
+    -webkit-line-clamp: 4;
+  }
+
+  .fractal-state-badge {
+    font-size: 0.54rem;
+    padding: 0.1rem 0.25rem;
+  }
+}
+
+/* Persistent WikiTube Autoplay Bar + Blocked-Playback Recovery */
+.fractal-wikitube-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(141, 113, 255, 0.35);
+  background: rgba(18, 18, 32, 0.94);
+}
+
+.fractal-wikitube-bar[hidden] {
+  display: none;
+}
+
+.fractal-wikitube-bar.is-blocked {
+  border-color: rgba(240, 191, 104, 0.75);
+}
+
+.fractal-wikitube-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.fractal-wikitube-eyebrow {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #4de2d4;
+}
+
+.fractal-wikitube-title {
+  font-size: 0.85rem;
+  color: #ffffff;
+}
+
+.fractal-wikitube-segment,
+.fractal-wikitube-status {
+  font-size: 0.75rem;
+  color: rgba(243, 241, 248, 0.78);
+}
+
+.fractal-wikitube-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.fractal-wikitube-recover {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(240, 191, 104, 0.85);
+  background: rgba(240, 191, 104, 0.24);
+  color: #fff2cc;
+  font-weight: 700;
+}
+
+.fractal-wikitube-media {
+  width: 100%;
+  max-height: 220px;
+  border-radius: 0.6rem;
+  background: #000;
+}
+
+/* Leaf Inspector Surface / Inline Video-Plane-Matched Stage Reveal */
+.fractal-leaf-surface {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.85rem 0.95rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(214, 189, 248, 0.36);
+  background: #0d0b14;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.fractal-tile-grid > .fractal-leaf-surface {
+  grid-column: 1 / -1;
+  height: clamp(220px, 58vw, min(380px, 52dvh));
+  min-height: 220px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scroll-snap-align: start;
+}
+
+@media (min-width: 900px) {
+  .fractal-tile-grid > .fractal-leaf-surface[data-inline-layout="desktop-slot"] {
+    grid-column: span var(--fractal-inline-columns, 3);
+    height: clamp(280px, 42dvh, 460px);
+  }
+
+  .fractal-tile-grid > .fractal-leaf-surface[data-inline-layout="container-top"] {
+    height: clamp(280px, 42dvh, 460px);
+  }
+}
+
+.fractal-tile-grid > .fractal-leaf-surface.is-expanded {
+  grid-column: 1 / -1;
+  height: auto;
+  max-height: 75dvh;
+}
+
+.fractal-leaf-surface[hidden] {
+  display: none;
+}
+
+.fractal-leaf-header {
+  position: sticky;
+  top: -0.85rem;
+  z-index: 2;
+  background: #171224;
+  margin: -0.85rem -0.95rem 0;
+  padding: 0.55rem 0.95rem;
+  border-bottom: 1px solid rgba(214, 189, 248, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.fractal-leaf-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.fractal-leaf-expand {
+  min-height: 36px;
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f1f8;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fractal-leaf-title {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.fractal-leaf-subtitle,
+.fractal-leaf-meta {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(243, 241, 248, 0.72);
+  overflow-wrap: anywhere;
+}
+
+.fractal-leaf-section {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 0.5rem;
+  font-size: 0.8rem;
+  color: rgba(243, 241, 248, 0.86);
+}
+
+.fractal-leaf-section h4 {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(243, 241, 248, 0.65);
+}
+
+.fractal-dest-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.fractal-crosslink-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.fractal-kv-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fractal-kv-grid code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.fractal-typed-edge-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.45rem;
+  min-width: 0;
+}
+
+.fractal-typed-edge-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: lowercase;
+  color: #7bf4e8;
+}
+
+.fractal-crosslink-pill {
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(77, 226, 212, 0.4);
+  background: rgba(24, 34, 52, 0.85);
+  color: #e9f6ff;
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.fractal-more-callers-btn {
+  border-style: dashed;
+  border-color: rgba(141, 113, 255, 0.55);
+  background: rgba(141, 113, 255, 0.14);
+  color: #dfd6ff;
+  font-weight: 700;
+}
+
+.fractal-tile.is-selected {
+  outline: 2px solid #7bf4e8;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(123, 244, 232, 0.25);
+}
+
+.fractal-verdict-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: rgba(124, 92, 252, 0.22);
+  border: 1px solid rgba(155, 130, 255, 0.45);
+  color: #e8e2ff;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.fractal-verdict-badge[data-verdict-badge="ACCEPTED"] {
+  background: rgba(0, 212, 170, 0.18);
+  border-color: rgba(0, 212, 170, 0.5);
+  color: #8bfce0;
+}
+
+.fractal-verdict-badge[data-verdict-badge="REJECTED"] {
+  background: rgba(255, 107, 107, 0.2);
+  border-color: rgba(255, 107, 107, 0.55);
+  color: #ffd0d0;
+}
+
+.fractal-verdict-badge[data-verdict-badge="UNAVAILABLE"],
+.fractal-verdict-badge[data-verdict-badge="PLANNED"] {
+  background: rgba(82, 168, 255, 0.18);
+  border-color: rgba(82, 168, 255, 0.5);
+  color: #bfe2ff;
+}
+
+/* Container Inspect Source CTA & Mapped Files Drawer Panel */
+.fractal-inspect-source-btn {
+  min-height: 36px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(123, 244, 232, 0.45);
+  background: rgba(20, 42, 54, 0.85);
+  color: #8bfce0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fractal-inspect-source-btn[hidden] {
+  display: none;
+}
+
+.fractal-source-files {
+  margin-top: 0.65rem;
+  padding: 0.6rem;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(10, 12, 22, 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.fractal-source-files-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+}
+
+.fractal-source-file-count {
+  font-size: 0.72rem;
+  color: rgba(243, 241, 248, 0.72);
+}
+
+.fractal-source-file-filter {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(18, 22, 36, 0.92);
+  color: #ffffff;
+  font-size: 0.8rem;
+}
+
+.fractal-source-selected {
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(123, 244, 232, 0.5);
+  background: rgba(22, 46, 58, 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.fractal-source-selected[hidden] {
+  display: none;
+}
+
+.fractal-source-selected-cta {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.45rem;
+  background: rgba(123, 244, 232, 0.16);
+  border: 1px solid rgba(123, 244, 232, 0.5);
+  color: #8bfce0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.fractal-source-file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.fractal-source-file-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 0.45rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.fractal-source-file-item.is-selected {
+  border-color: rgba(123, 244, 232, 0.75);
+  background: rgba(24, 52, 66, 0.65);
+}
+
+.fractal-source-file-select {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0.25rem 0.35rem;
+  border: none;
+  background: transparent;
+  color: #e9f6ff;
+  text-align: left;
+  cursor: pointer;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.fractal-source-file-open {
+  font-size: 0.72rem;
+  color: #7bf4e8;
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 0.25rem 0.4rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(123, 244, 232, 0.32);
+}
+
+.fractal-source-meta-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.15rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 191, 104, 0.55);
+  background: rgba(240, 191, 104, 0.16);
+  color: #ffe3a3;
+}
+
+.fractal-source-show-all {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.45rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f1f8;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.fractal-source-show-all[hidden] {
+  display: none;
+}
+
+.fractal-source-file-empty {
+  font-size: 0.75rem;
+  color: rgba(243, 241, 248, 0.65);
+  padding: 0.25rem 0;
+}
+
+/* Canonical Shared HPC/PlayFound Element Mode Bar, Kind Chips & Media Status */
+.fractal-element-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.fractal-element-chip {
+  min-height: 44px;
+  min-width: 44px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(243, 241, 248, 0.86);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fractal-element-chip.active {
+  border-color: rgba(123, 244, 232, 0.82);
+  background: rgba(77, 226, 212, 0.2);
+  color: #ffffff;
+}
+
+.fractal-kind-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.4rem;
+  border-radius: 0.35rem;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.fractal-kind-tool {
+  background: rgba(123, 244, 232, 0.18);
+  border: 1px solid rgba(123, 244, 232, 0.5);
+  color: #8bfce0;
+}
+
+.fractal-kind-application {
+  background: rgba(141, 113, 255, 0.24);
+  border: 1px solid rgba(184, 164, 255, 0.58);
+  color: #ebe4ff;
+}
+
+.fractal-media-status {
+  display: block;
+  font-size: 0.6rem;
+  line-height: 1.2;
+  color: rgba(243, 241, 248, 0.7);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fractal-media-status.fractal-media-unavailable,
+.fractal-media-status.fractal-media-snapshot_unavailable {
+  color: rgba(255, 207, 121, 0.85);
+}
+
+.fractal-leaf-media-status {
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.74rem;
+  color: rgba(243, 241, 248, 0.86);
+}
+
+.fractal-leaf-media-status.fractal-media-unavailable,
+.fractal-leaf-media-status.fractal-media-snapshot_unavailable {
+  border-color: rgba(240, 191, 104, 0.45);
+  background: rgba(240, 191, 104, 0.12);
+  color: #ffe2a8;
+}
+
+.fractal-tile-grid[data-element-mode="pictures"] .mall-tile.fractal-tile {
+  border-color: rgba(123, 244, 232, 0.28);
+}
+
+.fractal-tile-grid[data-element-mode="podcast"] .mall-tile.fractal-tile {
+  border-color: rgba(240, 191, 104, 0.32);
+}
+
+.fractal-tile-grid[data-element-mode="cards"] .mall-tile.fractal-tile {
+  border-color: rgba(184, 164, 255, 0.32);
+}
+
+/* In-Mall Document / Chapter / Report Reader & Embedded Blob Preview */
+.fractal-document-reader {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.fractal-reader-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.fractal-reader-header h4 {
+  margin: 0;
+}
+
+.fractal-reader-rev,
+.fractal-source-blob-rev {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid rgba(123, 244, 232, 0.45);
+  background: rgba(123, 244, 232, 0.14);
+  color: #8bfce0;
+}
+
+.fractal-reader-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.74rem;
+  color: rgba(243, 241, 248, 0.78);
+}
+
+.fractal-reader-path {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.fractal-reader-lines,
+.fractal-reader-chapter-pos {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  padding: 0.12rem 0.4rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.fractal-reader-nav,
+.fractal-reader-chapter-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.fractal-reader-nav-btn,
+.fractal-reader-chapter-link {
+  min-height: 44px;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(184, 164, 255, 0.4);
+  background: rgba(124, 92, 252, 0.16);
+  color: #f3f1f8;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.fractal-reader-chapter-link.is-current {
+  border-color: rgba(123, 244, 232, 0.78);
+  background: rgba(77, 226, 212, 0.22);
+  color: #ffffff;
+}
+
+.fractal-reader-body {
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(10, 12, 22, 0.82);
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+
+.fractal-md-h1,
+.fractal-md-h2,
+.fractal-md-h3,
+.fractal-md-h4 {
+  margin: 0.25rem 0 0.1rem;
+  color: #ffffff;
+  font-size: 0.86rem;
+}
+
+.fractal-md-p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: rgba(243, 241, 248, 0.9);
+}
+
+.fractal-md-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  font-size: 0.78rem;
+}
+
+.fractal-md-quote {
+  margin: 0;
+  padding-left: 0.65rem;
+  border-left: 2px solid rgba(123, 244, 232, 0.55);
+  color: rgba(243, 241, 248, 0.78);
+  font-size: 0.76rem;
+}
+
+.fractal-md-code,
+.fractal-source-blob-code {
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.45rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(6, 8, 16, 0.94);
+  color: #d8f8f0;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fractal-reader-unavailable,
+.fractal-source-blob-preview.is-unavailable {
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px dashed rgba(240, 191, 104, 0.5);
+  background: rgba(240, 191, 104, 0.1);
+  color: #ffe3a3;
+  font-size: 0.74rem;
+}
+
+.fractal-source-blob-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+}
+
+.fractal-source-blob-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(243, 241, 248, 0.85);
+}
+
+.fractal-source-blob-code {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.fractal-source-blob-note {
+  font-size: 0.7rem;
+  color: rgba(243, 241, 248, 0.72);
+}
+
+.fractal-kind-card {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.16);
+  color: #fde68a;
+}
+
+.fractal-card-excerpt {
+  margin: 0.2rem 0 0;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: rgba(243, 241, 248, 0.72);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ========== Clean-Front Desktop Floating Tile Canvas & Single Floating Dock (+) ========== */
+
+.fractal-dock-pill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.fractal-dock-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.fractal-dock-sheet[hidden] {
+  display: none;
+}
+
+.fractal-guided-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+}
+
+.fractal-guided-label {
+  color: rgba(243, 241, 248, 0.72);
+  font-weight: 600;
+}
+
+.fractal-guided-chip,
+.fractal-home-btn,
+.fractal-dock-plus,
+.fractal-canvas-mode-btn,
+.fractal-guided-toggle-btn,
+.fractal-leaf-canvas-toggle,
+.fractal-leaf-tuck,
+.fractal-leaf-fullscreen,
+.fractal-canvas-drag-handle {
+  min-height: 36px;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(26, 22, 42, 0.92);
+  color: #f3f1f8;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fractal-guided-chip.active,
+.fractal-dock-plus.active,
+.fractal-guided-toggle-btn.active,
+.fractal-canvas-mode-btn[aria-pressed="true"],
+.fractal-leaf-canvas-toggle[aria-pressed="true"],
+.fractal-leaf-tuck[aria-pressed="true"],
+.fractal-leaf-fullscreen[aria-pressed="true"] {
+  border-color: rgba(123, 244, 232, 0.78);
+  background: rgba(77, 226, 212, 0.2);
+  color: #ffffff;
+}
+
+.fractal-dock-plus {
+  min-width: 38px;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.fractal-canvas-drag-handle {
+  cursor: grab;
+  padding: 0.2rem 0.5rem;
+  letter-spacing: 0.08em;
+}
+
+.fractal-canvas-drag-handle:active {
+  cursor: grabbing;
+}
+
+.fractal-snapshot-info {
+  font-size: 0.72rem;
+  color: rgba(243, 241, 248, 0.72);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 0.35rem;
+}
+
+.fractal-snapshot-info summary {
+  cursor: pointer;
+  color: rgba(243, 241, 248, 0.85);
+  font-weight: 600;
+}
+
+.fractal-snapshot-info p {
+  margin: 0.3rem 0 0;
+}
+
+/* Clean-Front Mode: Full-screen tight clickable tile wall (exact HPC dimensions) + single floating bottom dock (+) */
+.fractal-clean-canvas {
+  position: relative;
+  min-height: 100vh;
+  overflow: visible;
+  padding: 0.6rem 0.75rem 7.8rem 0.75rem;
+  box-sizing: border-box;
+}
+
+.fractal-clean-canvas[data-pwa-standalone="true"] {
+  padding-top: calc(0.6rem + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(8.4rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Compact single-row HPC v26 Top Header (sticky at top of clean canvas, identical on Phone & PC) */
+.fractal-v26-header,
+.fractal-context-strip {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.55rem;
+  padding: 0.36rem 0.65rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  background: rgba(15, 13, 27, 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+
+.fractal-v26-header[hidden],
+.fractal-context-strip[hidden] {
+  display: none;
+}
+
+.fractal-v26-header-row,
+.fractal-context-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.fractal-live-breadcrumbs {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.22rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 0.72rem;
+  color: rgba(243, 241, 248, 0.85);
+}
+
+.fractal-exit-dimension-btn {
+  flex: 0 0 auto;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 140, 90, 0.55);
+  background: rgba(255, 140, 90, 0.18);
+  color: #ffd6c4;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fractal-dimension-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.fractal-dim-chip {
+  flex: 0 0 auto;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(28, 24, 46, 0.75);
+  color: rgba(243, 241, 248, 0.82);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fractal-dim-chip.active {
+  border-color: rgba(0, 229, 208, 0.72);
+  background: rgba(0, 229, 208, 0.2);
+  color: #d8fffb;
+}
+
+.fractal-code-block-kicker {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #00e5d0;
+  text-transform: uppercase;
+}
+
+.fractal-media-card-front {
+  justify-content: flex-end !important;
+}
+
+.fractal-media-lane-pill {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 0.14rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(12, 10, 24, 0.82);
+  border: 1px solid rgba(123, 244, 232, 0.45);
+  color: #7bf4e8;
+  font-size: 0.64rem;
+  font-weight: 700;
+}
+
+.fractal-video-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.65rem;
+  overflow: hidden;
+  background: #07060d;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.fractal-video-iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.fractal-video-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+  font-size: 0.74rem;
+  color: rgba(243, 241, 248, 0.82);
+}
+
+.fractal-video-caption a {
+  color: #7bf4e8;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.fractal-load-more-media {
+  grid-column: 1 / -1;
+  padding: 0.65rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  background: rgba(24, 20, 42, 0.9);
+  color: #f3f1f8;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fractal-sim-canvas-wrap {
+  width: 100%;
+  border-radius: 0.7rem;
+  overflow: hidden;
+  border: 1px solid rgba(123, 244, 232, 0.35);
+  background: #08080f;
+}
+
+.fractal-worker-sim-canvas {
+  display: block;
+  width: 100%;
+  height: 240px;
+}
+
+.fractal-sim-controls,
+.fractal-key-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.fractal-key-gate-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.fractal-key-gate-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.fractal-key-gate-form {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.fractal-key-gate-input {
+  flex: 1 1 auto;
+  min-width: 140px;
+  padding: 0.42rem 0.7rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  background: rgba(12, 10, 24, 0.92);
+  color: #f3f1f8;
+  font-size: 0.8rem;
+}
+
+.fractal-key-gate-submit {
+  padding: 0.42rem 0.85rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(0, 229, 208, 0.65);
+  background: rgba(0, 229, 208, 0.22);
+  color: #e4fffc;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fractal-clean-canvas #fractalTileGrid {
+  align-content: start;
+}
+
+.fractal-clean-canvas .mall-tile.fractal-tile {
+  border-radius: 0.5rem;
+}
+
+.fractal-clean-canvas .mall-tile.fractal-tile .mall-card-front {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 0.75rem;
+  box-sizing: border-box;
+}
+
+.fractal-clean-canvas .mall-tile.fractal-tile .mall-tile-inner {
+  position: static;
+  padding: 0;
+  gap: 0.38rem;
+  justify-content: flex-start;
+}
+
+.fractal-clean-canvas .fractal-state-badge,
+.fractal-clean-canvas .fractal-verdict-badge,
+.fractal-clean-canvas .fractal-evidence-warning,
+.fractal-clean-canvas .fractal-front-pills,
+.fractal-clean-canvas .mall-tile-token,
+.fractal-clean-canvas .mall-card-flip,
+.fractal-clean-canvas .mall-card-expand-detail,
+.fractal-clean-canvas .fractal-tile[data-foundup-kind="card"] .fractal-media-status,
+.fractal-clean-canvas .fractal-tile[data-foundup-kind="tool"] .fractal-media-status {
+  display: none;
+}
+
+.fractal-clean-canvas .fractal-tile-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #f6f4fb;
+}
+
+.fractal-clean-canvas .fractal-card-excerpt {
+  -webkit-line-clamp: 8;
+  font-size: 0.75rem;
+  line-height: 1.44;
+  color: rgba(243, 241, 248, 0.8);
+}
+
+.fractal-canvas-compact-header {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  flex: 0 0 auto;
+}
+
+.fractal-canvas-compact-header .fractal-leaf-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fractal-canvas-step-btn {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(26, 22, 42, 0.92);
+  color: #f3f1f8;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.fractal-canvas-primary-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.45rem 0;
+}
+
+.fractal-canvas-primary-body .fractal-reader-body {
+  max-height: none;
+  border: 0;
+  padding: 0.1rem 0.2rem;
+  background: transparent;
+}
+
+.fractal-canvas-details {
+  flex: 0 0 auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  padding-top: 0.35rem;
+  font-size: 0.74rem;
+}
+
+.fractal-canvas-details summary {
+  cursor: pointer;
+  color: rgba(243, 241, 248, 0.78);
+  font-weight: 600;
+}
+
+.fractal-clean-canvas #fractalControls {
+  position: fixed;
+  top: auto;
+  left: 50%;
+  bottom: 0.85rem;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: min(36.5rem, 584px, calc(100vw - 1rem));
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.fractal-clean-canvas .fractal-dock-pill {
+  pointer-events: auto;
+  flex-wrap: nowrap;
+  gap: 0.32rem;
+  padding: 0.35rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(34, 32, 43, 0.95);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.fractal-clean-canvas .fractal-dock-pill .fractal-search-row {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin: 0;
+}
+
+.fractal-clean-canvas .fractal-dock-pill .fractal-search-input {
+  flex: 1 1 auto;
+  min-width: 88px;
+  height: 36px;
+  border-radius: 999px;
+  padding: 0 0.72rem;
+  font-size: 0.8rem;
+}
+
+.fractal-clean-canvas .fractal-dock-pill .fractal-search-btn {
+  display: none;
+}
+
+.fractal-clean-canvas .fractal-dock-pill .fractal-dictate-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3f1f8;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fractal-clean-canvas .fractal-dock-pill .fractal-dictation-status:empty {
+  display: none;
+}
+
+.fractal-clean-canvas .fractal-dock-pill .fractal-dictation-status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 0.4rem);
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.75rem;
+  background: rgba(22, 20, 34, 0.96);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  font-size: 0.74rem;
+  color: #f3f1f8;
+}
+
+.fractal-clean-canvas .fractal-dock-sheet {
+  pointer-events: auto;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 0.55rem);
+  width: min(520px, calc(100vw - 1.5rem));
+  max-height: min(72vh, 520px);
+  overflow-y: auto;
+  padding: 0.85rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(167, 139, 250, 0.38);
+  background: rgba(17, 15, 30, 0.97);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+}
+
+/* Unified 4-State HPC v26 Stage: Docked (sticky WikiTube), Draggable Floating, Tucked Edge, & Fullscreen */
+.fractal-clean-canvas #fractalLeafSurface[data-canvas-mode="docked"] {
+  position: sticky;
+  top: 0.6rem;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 380px;
+  max-height: 46vh;
+  margin: 0 0 0.75rem 0;
+  padding: 0.85rem 1rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(123, 244, 232, 0.36);
+  background: linear-gradient(160deg, rgba(19, 16, 34, 0.97), rgba(11, 13, 24, 0.98));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+
+.fractal-clean-canvas #fractalLeafSurface[data-canvas-mode="floating"] {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: min(480px, calc(100vw - 2rem));
+  height: min(460px, calc(100vh - 7rem));
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 0.95rem;
+  border: 1px solid rgba(123, 244, 232, 0.55);
+  background: rgba(15, 13, 28, 0.97);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.68);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.fractal-clean-canvas #fractalLeafSurface[data-canvas-mode="tucked"] {
+  display: none;
+}
+
+.fractal-clean-canvas #fractalLeafSurface[data-canvas-mode="fullscreen"] {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 1rem calc(5.2rem + env(safe-area-inset-bottom, 0px)) 1rem;
+  border-radius: 0;
+  border: 0;
+  background: rgba(11, 10, 20, 0.99);
+  backdrop-filter: blur(16px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.fractal-clean-canvas #fractalLeafSurface[data-canvas-mode="floating"].is-dragging {
+  border-color: #00e5d0;
+}
+
+.fractal-tuck-handle {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 55;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 11.5rem;
+  min-height: 44px;
+  padding: 0.45rem 0.72rem 0.45rem 0.65rem;
+  border: 1px solid rgba(123, 244, 232, 0.58);
+  border-right: 0;
+  border-radius: 999px 0 0 999px;
+  background: rgba(16, 14, 28, 0.96);
+  color: #f6f4fb;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: -6px 8px 24px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+}
+
+.fractal-tuck-handle[hidden] {
+  display: none;
+}
+
+.fractal-tuck-handle:hover,
+.fractal-tuck-handle:focus-visible {
+  border-color: #00e5d0;
+  background: rgba(24, 22, 44, 0.98);
+  outline: 2px solid #7bf4e8;
+  outline-offset: -2px;
+}
+
+.fractal-tuck-pulse {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00e5d0;
+  box-shadow: 0 0 0 3px rgba(0, 229, 208, 0.28);
+  animation: fractal-tuck-beacon 1.8s ease-in-out infinite;
+}
+
+.fractal-tuck-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes fractal-tuck-beacon {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.85); }
+}
+
+.fractal-dock-group {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 0.45rem;
+}
+
+.fractal-dock-group summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 0.4rem;
+}
+
+.fractal-interface-canvas-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.4rem;
+}
+
+@media (max-width: 899px), (pointer: coarse) and (not (any-pointer: fine)) {
+  .fractal-clean-canvas {
+    padding-bottom: calc(5.8rem + env(safe-area-inset-bottom, 0px));
+  }
+  .fractal-clean-canvas #fractalControls {
+    bottom: calc(0.55rem + env(safe-area-inset-bottom, 0px));
+  }
+  .fractal-clean-canvas [data-canvas-drag-handle] {
+    display: none;
+  }
+  .fractal-v26-header-row {
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+}
+
+.fractal-clean-canvas #fractalLeafSurface[hidden] {
+  display: none;
+}
+
+.fractal-clean-canvas #fractalLeafSurface.is-expanded[data-canvas-mode="docked"] {
+  height: min(560px, 64vh);
+  max-height: 64vh;
+}
+
+.fractal-ca-reader-actions,
+.fractal-ca-video-actions,
+.fractal-ca-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.55rem 0;
+}
+
+.fractal-ca-reshare-note {
+  font-size: 0.78rem;
+  color: rgba(240, 238, 250, 0.78);
+  margin: 0.25rem 0 0;
+}
