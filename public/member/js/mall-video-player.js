@@ -2184,8 +2184,8 @@
     if (doc.read_only !== true || doc.executable_from_reader !== false) return false;
     if (typeof doc.doc_id !== 'string' || !doc.doc_id || !Array.isArray(doc.sections) || !doc.sections.length) return false;
     try {
-      var gh = new URL(doc.canonical_github_url);
-      if (gh.protocol !== 'https:' || gh.hostname !== 'github.com' || gh.username || gh.password || gh.port) return false;
+      var parsedUrl = new URL(doc.canonical_github_url);
+      if (parsedUrl.origin !== 'https://github.com' || !parsedUrl.href.startsWith('https://github.com/')) return false;
     } catch (e) {
       return false;
     }

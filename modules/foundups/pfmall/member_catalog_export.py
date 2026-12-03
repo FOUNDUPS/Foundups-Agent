@@ -649,8 +649,16 @@ def build_public_docs_projection(
     if not is_legacy_mall_eligible(foundup_id, registry_by_id):
         raise PermissionError(f"FoundUp {foundup_id!r} is not approved for public Mall discovery")
 
-    manifest_path = repo_root / "modules" / "foundups" / foundup_id / "foundup_manifest.json"
-    if not manifest_path.is_file():
+    foundups_root = (repo_root / "modules" / "foundups").resolve()
+    manifest_path: Optional[Path] = None
+    if foundups_root.is_dir():
+        for child in foundups_root.iterdir():
+            if child.is_dir() and child.name == foundup_id:
+                candidate = child / "foundup_manifest.json"
+                if candidate.is_file():
+                    manifest_path = candidate
+                break
+    if manifest_path is None:
         raise FileNotFoundError(f"Manifest missing for {foundup_id!r}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     pub_cfg = manifest.get("public_documentation")
