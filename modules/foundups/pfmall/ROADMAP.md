@@ -10,6 +10,14 @@ AutoPost handles one clip up to 60 seconds, lets the participant review it and o
 
 First proof uses a synthetic document passage, a synthetic video timestamp and a mocked save. Check the exact return position, one reply after a retry, and no published result after failure, expiry or loss of permission. Exercise the sortable rail with a harmless reading copy approved for public display. AI-assisted public research follows the same approval process as other public sources. Future attorney or team material requires the appropriate team grant and source permission. Keep private Drive originals and their URLs out of guest payloads, links and embeds.
 
+### Shared Search Dock and return from AutoPost
+
+Proposed for joint testing on HPC, Play and the AutoPost camera. Keep the floating Search Dock compact and translucent while idle. Give it a solid background when it receives focus, opens on an upward swipe or is actively used. Use the same placement and interactions on all three surfaces, with clearance for the camera shutter and recording controls.
+
+For a camera launched from the Mall, the recommended Return action is visible and labeled. A single tap, keyboard activation or VoiceOver activation should invoke the established caller-return contract and restore the FoundUp, selected tile, document passage and revision or clip position, view and scroll. Continue to support the documented Dock Camera-as-Return action while comparing the designs. A Red Dog long-press for Return is an optional prototype. Leave its default binding open for future hold-to-talk. [Existing camera-return contract](../docs/PFMALL_MALL_NAVIGATION_CONTRACT.md)
+
+Future voice interaction starts off. It would require deliberate activation and microphone permission, with release-to-stop or a visible Stop control and a bounded timeout. The choice between 10 and 30 seconds remains open. First assess HUD visibility and Return on the synthetic source journeys with keyboard and VoiceOver. Microphone use has a separate acceptance test.
+
 ## 2026-12-02 — Qualify one player across FoundUp entry points
 
 The [shared-player contract](../docs/FOUNDUPS_MASTER_ARCHITECTURE.md#one-fractal-mall-player)
