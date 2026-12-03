@@ -1129,8 +1129,8 @@ def classaction_list_editions(case_id: Optional[str] = Query(None)) -> JSONRespo
 
     try:
         items = list_public_editions(case_id=case_id)
-    except ValueError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers={"Cache-Control": "no-store"})
+    except ValueError:
+        return JSONResponse({"detail": "invalid_edition_query"}, status_code=422, headers={"Cache-Control": "no-store"})
     return JSONResponse({"items": items, "count": len(items)}, status_code=200, headers={"Cache-Control": "no-store"})
 
 
@@ -1151,10 +1151,10 @@ def classaction_get_edition(
             edition_revision=edition_revision,
             section_anchor=section_anchor,
         )
-    except KeyError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=404, headers={"Cache-Control": "no-store"})
-    except ValueError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers={"Cache-Control": "no-store"})
+    except KeyError:
+        return JSONResponse({"detail": "edition_not_found"}, status_code=404, headers={"Cache-Control": "no-store"})
+    except ValueError:
+        return JSONResponse({"detail": "invalid_edition_query"}, status_code=422, headers={"Cache-Control": "no-store"})
     return JSONResponse(edition, status_code=200, headers={"Cache-Control": "no-store"})
 
 
@@ -1217,8 +1217,8 @@ async def classaction_list_reactions(
             limit=limit,
             offset=offset,
         )
-    except ReactionValidationError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionValidationError:
+        return JSONResponse({"detail": "invalid_reaction_query"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
     return JSONResponse(res, status_code=200, headers=_MEMBER_PRIVATE_HEADERS)
 
 
@@ -1256,8 +1256,8 @@ async def classaction_create_reaction_intent(request: Request) -> JSONResponse:
             scroll_offset=int(payload.get("scroll_offset") or 0),
             return_to=return_to,
         )
-    except (ReactionValidationError, ValueError, TypeError) as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    except (ReactionValidationError, ValueError, TypeError):
+        return JSONResponse({"detail": "invalid_reaction_intent"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
     return JSONResponse(res, status_code=201, headers=_MEMBER_PRIVATE_HEADERS)
 
 
@@ -1294,10 +1294,10 @@ async def classaction_attach_reaction(request: Request) -> JSONResponse:
             audience=payload.get("audience"),
             guest_viewing_consent=payload.get("guest_viewing_consent", False),
         )
-    except ReactionConflictError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
-    except (ReactionValidationError, ValueError, TypeError) as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionConflictError:
+        return JSONResponse({"detail": "reaction_conflict"}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
+    except (ReactionValidationError, ValueError, TypeError):
+        return JSONResponse({"detail": "invalid_reaction_attachment"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
     receipt = {key: res[key] for key in ("reaction_id", "status", "idempotent_replay")}
     return JSONResponse(receipt, status_code=200 if res.get("idempotent_replay") else 201, headers=_MEMBER_PRIVATE_HEADERS)
 
@@ -1332,12 +1332,12 @@ async def classaction_moderate_reaction(reaction_id: str, request: Request) -> J
             decision=str(payload.get("decision") or ""),
             reason=str(payload.get("reason") or ""),
         )
-    except KeyError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
-    except ReactionConflictError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
-    except ReactionValidationError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    except KeyError:
+        return JSONResponse({"detail": "reaction_not_found"}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionConflictError:
+        return JSONResponse({"detail": "reaction_conflict"}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionValidationError:
+        return JSONResponse({"detail": "invalid_moderation_request"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
     return JSONResponse({"reaction_id": reaction_id, "status": res["status"]}, headers=_MEMBER_PRIVATE_HEADERS)
 
 
@@ -1358,10 +1358,10 @@ async def classaction_withdraw_reaction(reaction_id: str, request: Request) -> J
         return err
     try:
         res = await run_in_threadpool(svc.withdraw_reaction, actor_id=ctx.requester_handle, reaction_id=reaction_id)
-    except KeyError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
-    except ReactionConflictError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+    except KeyError:
+        return JSONResponse({"detail": "reaction_not_found"}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionConflictError:
+        return JSONResponse({"detail": "reaction_access_denied"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
     return JSONResponse({"reaction_id": reaction_id, "status": res["status"]}, headers=_MEMBER_PRIVATE_HEADERS)
 
 
@@ -1405,10 +1405,24 @@ async def _observe_classaction_provider(request, svc, reaction_id, payload):
         return await run_in_threadpool(svc.record_provider_observation, reaction_id, observation, payload["in_public_playlist"])
     except KeyError:
         return JSONResponse({"detail": "reaction_not_found"}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
-    except ReactionConflictError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionConflictError:
+        return JSONResponse({"detail": "reaction_conflict"}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
     except ReactionProviderUnavailable:
         return JSONResponse({"detail": "provider_verification_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+_WORKFLOW_STATE_CODES = (
+    "requires_two_independent_evidenced_assessments",
+    "requires_designated_counsel_approval",
+)
+
+
+def _safe_workflow_state_detail(exc: Exception) -> str:
+    msg = exc.args[0] if exc.args and isinstance(exc.args[0], str) else ""
+    for code in _WORKFLOW_STATE_CODES:
+        if msg == code:
+            return code
+    return "workflow_state_conflict"
 
 
 async def _classaction_workflow_write(request, operation, required, *, optional=(), operator=False,
@@ -1444,14 +1458,14 @@ async def _classaction_workflow_write(request, operation, required, *, optional=
         result = await run_in_threadpool(getattr(svc, operation), **values, **(route_args or {}))
     except KeyError:
         return JSONResponse({"detail": "record_unavailable"}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
-    except WorkflowOwnerUnavailable as exc:
-        return JSONResponse({"detail": str(exc), "retryable": True}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
-    except PermissionError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowOwnerUnavailable:
+        return JSONResponse({"detail": "workflow_owner_unavailable", "retryable": True}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    except PermissionError:
+        return JSONResponse({"detail": "workflow_access_denied"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
     except WorkflowStateError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
-    except WorkflowValidationError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+        return JSONResponse({"detail": _safe_workflow_state_detail(exc)}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowValidationError:
+        return JSONResponse({"detail": "invalid_workflow_request"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
     status = 201 if created and not result.get("idempotent_replay") else 200
     return JSONResponse(result, status_code=status, headers=_MEMBER_PRIVATE_HEADERS)
 
@@ -1539,12 +1553,12 @@ async def classaction_get_endorsement_ballot(request: Request, case_id: str) -> 
         return err
     try:
         ballot = await run_in_threadpool(svc.ballot, actor_id=actor, case_id=case_id)
-    except PermissionError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
-    except WorkflowOwnerUnavailable as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
-    except WorkflowValidationError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    except PermissionError:
+        return JSONResponse({"detail": "endorsement_access_denied"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowOwnerUnavailable:
+        return JSONResponse({"detail": "workflow_owner_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowValidationError:
+        return JSONResponse({"detail": "invalid_endorsement_query"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
     return JSONResponse(ballot, headers=_MEMBER_PRIVATE_HEADERS)
 
 

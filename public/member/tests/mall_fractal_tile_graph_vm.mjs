@@ -92,7 +92,17 @@ class DOMNode {
   get value() { return this._value; }
   set value(v) { this._value = String(v); }
   get textContent() {
-    if (this._rawInnerHtml != null) return decodeHtml(this._rawInnerHtml.replace(/<[^>]+>/g, ''));
+    if (this._rawInnerHtml != null) {
+      let out = '';
+      let inTag = false;
+      for (let i = 0; i < this._rawInnerHtml.length; i++) {
+        const ch = this._rawInnerHtml[i];
+        if (ch === '<') { inTag = true; continue; }
+        if (ch === '>') { inTag = false; continue; }
+        if (!inTag) out += ch;
+      }
+      return decodeHtml(out);
+    }
     if (!this.children.length) return decodeHtml(this._html);
     return decodeHtml(this._html) + this.children.map(c => c.textContent).join('');
   }

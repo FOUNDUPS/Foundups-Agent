@@ -204,7 +204,7 @@
 
   function classActionReaderPath(location) {
     const params = new URLSearchParams(location.search || '');
-    const target = new URLSearchParams({ foundup: 'classaction', fractal: '1' });
+    const target = new URLSearchParams({ foundup: 'classaction' });
     const path = (location.pathname || '').replace(/\/+$/, '');
     const bookmark = /^\/classaction\/(?:case\/(CUBE-CA-\d+)|doc\/(TILE-DOC-\d+))$/.exec(path);
     const actionTile = CLASSACTION_ACTION_ROUTE_MAP[path] || null;
@@ -342,7 +342,7 @@
     if (!entry) return null;
     if (foundupId === 'classaction' && ['https://classaction.foundups.com/',
         'https://foundups.com/f/classaction', 'https://foundups.com/classaction/'].includes(pocUrl)) {
-      return '/member/?foundup=classaction&fractal=1';
+      return '/member/?foundup=classaction';
     }
     for (const host of entry.hosts) {
       const url = 'https://' + host + '/';
@@ -977,11 +977,15 @@
     };
   }
 
-  async function mountOpenMall() {
+  async function mountOpenMall(options) {
+    const initialEntityId = typeof options?.initialEntityId === 'string' && options.initialEntityId
+      ? options.initialEntityId : null;
     const element = (id) => document.getElementById(id);
     const field = element('mallTileField');
     document.documentElement.dataset.mallOpenLanding = 'play';
-    document.title = 'PLAY FOUNDUPS | FoundUps Mall';
+    document.title = initialEntityId === 'classaction'
+      ? 'ClassAction | Play FoundUps Mall'
+      : 'Play FoundUps Mall | FoundUPS';
     element('gestureHints')?.remove();
     element('loadingState').style.display = 'none';
     element('memberArea').style.display = 'block';
@@ -989,8 +993,15 @@
     const home = document.querySelector('.mall-header .mall-brand-minimal');
     if (home) {
       home.href = isOpenMallHost(window.location) ? '/member/' : '/member/?foundup=mall';
-      home.setAttribute('aria-label', 'PLAY FOUNDUPS home');
-      home.addEventListener('click', () => window.mallStateRestore?.save?.());
+      home.setAttribute('aria-label', 'Return to Play FoundUps Mall');
+      home.addEventListener('click', (event) => {
+        if (window.mallTileField?.isEntityContainerScope?.()) {
+          event.preventDefault();
+          window.mallTileField.returnEntityToMall?.();
+          return;
+        }
+        window.mallStateRestore?.save?.();
+      });
     }
 
     const handle = element('mallUserHandle');
@@ -1044,18 +1055,26 @@
     }
 
     try {
-      const creator = new URLSearchParams(window.location.search).getAll('creator');
-      if (creator.length === 1 && creator[0] === 'move2japan') {
-        const catalogPager = await window.mallDiscoveryPager.openCatalog();
-        window.mallTileField.initialize(catalogPager.items, { entityPortraitField: true, catalogPager });
+      const catalogPager = await window.mallDiscoveryPager.openCatalog();
+      const catalog = catalogPager.items;
+      window.mallTileField?.initialize(catalog, {
+        entityPortraitField: true,
+        catalogPager,
+        initialEntityId: initialEntityId
+      });
+      if (!initialEntityId) {
         window.mallStateRestore?.restore?.();
-        await window.mallTileField?.openEntityById?.('move2japan');
-        window.mallPlanesSync = function () {};
-        window.mallPlanes?.setCatalog(window.mallTileField?.getLoadedCatalog?.() || catalogPager.items);
-        window.mallStateRestore?.bindAutoSave?.();
+        const creator = new URLSearchParams(window.location.search).getAll('creator');
+        if (creator.length === 1 && creator[0] === 'move2japan') {
+          await window.mallTileField?.openEntityById?.('move2japan');
+        }
       } else {
-        await window.mallTileField.mountGuestDirectory('mall');
+        await window.mallTileField?.whenInitialEntityReady?.();
       }
+
+      window.mallPlanesSync = function () {};
+      window.mallPlanes?.setCatalog(window.mallTileField?.getLoadedCatalog?.() || catalog);
+      window.mallStateRestore?.bindAutoSave?.();
 
       element('overlayScrim')?.addEventListener('click', () => {
         window.redDog?.close?.();
@@ -1071,7 +1090,7 @@
         window.mallPlanes?.closeView?.();
       });
     } catch (error) {
-      console.warn('[Mall] Open Mall directory unavailable:', error);
+      console.warn('[Mall] Open Mall catalog unavailable:', error);
       field.textContent = 'Play FoundUps Mall is unavailable right now. Reload the page to try again.';
     }
   }
@@ -1083,27 +1102,7 @@
       return;
     }
     if (scope === 'classaction') {
-      document.documentElement.dataset.mallProduct = 'classaction';
-      document.title = 'ClassAction | PLAY FOUNDUPS';
-      document.getElementById('gestureHints')?.remove();
-      document.getElementById('loadingState').style.display = 'none';
-      document.getElementById('memberArea').style.display = 'block';
-      const field = document.getElementById('mallTileField');
-      field.setAttribute('aria-label', 'ClassAction public research');
-      const home = document.querySelector('.mall-header .mall-brand-minimal');
-      if (home) {
-        home.href = hostScope(window.location) === 'classaction' ? '/member/?foundup=mall' :
-          (isOpenMallHost(window.location) ? '/member/' : OPEN_MALL_ORIGIN + '/');
-        home.setAttribute('aria-label', 'Return to Play FoundUps Mall');
-        home.classList.add('mall-back-to-play');
-        home.innerHTML = '<span aria-hidden="true">\u2190</span> <span>Play FoundUps</span>';
-      }
-      try {
-        await window.mallTileField.mountGuestDirectory('classaction');
-      } catch (error) {
-        console.warn('[Mall] ClassAction research unavailable:', error);
-        field.textContent = 'The case directory could not be loaded. Reload this page to try again.';
-      }
+      await mountOpenMall({ initialEntityId: 'classaction' });
       return;
     }
     const element = (id) => document.getElementById(id);

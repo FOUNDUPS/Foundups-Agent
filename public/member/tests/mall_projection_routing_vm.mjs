@@ -505,18 +505,20 @@ await check('data-driven FoundUp scope registry routes classaction, vote preview
   const caRoot = new URL('https://classaction.foundups.com/');
   const h = runtime(caRoot.href);
   assert.equal(h.api.hostScope(caRoot), 'classaction');
-  const reader = '/member/?foundup=classaction&fractal=1';
+  const reader = '/member/?foundup=classaction';
   assert.equal(h.api.dedicatedLandingPath(caRoot), reader);
   assert.equal(h.api.discoveryPath('classaction', 'https://classaction.foundups.com/'), reader);
   assert.equal(h.api.discoveryPath('classaction', 'https://foundups.com/f/classaction'), reader);
   assert.equal(h.api.hostScope(new URL('https://vote.foundups.com/')), 'voteballots');
   for (const origin of ['https://play.foundups.com', 'https://foundups.com', caRoot.origin]) {
-    const entry = new URL('/member/?foundup=classaction&fractal=1', origin);
-    assert.equal(h.api.resolve(entry), 'classaction');
-    assert.equal(h.api.shouldLoadMemberAuth(entry), false);
-    entry.searchParams.set('signin', 'required');
-    assert.equal(h.api.resolve(entry), null);
-    assert.equal(h.api.shouldLoadMemberAuth(entry), true);
+    for (const path of ['/member/?foundup=classaction', '/member/?foundup=classaction&fractal=1']) {
+      const entry = new URL(path, origin);
+      assert.equal(h.api.resolve(entry), 'classaction');
+      assert.equal(h.api.shouldLoadMemberAuth(entry), false);
+      entry.searchParams.set('signin', 'required');
+      assert.equal(h.api.resolve(entry), null);
+      assert.equal(h.api.shouldLoadMemberAuth(entry), true);
+    }
   }
   const caPreview = new URL('https://foundupscom--classaction-fractal-preview-abc123.web.app/member/');
   assert.equal(h.api.hostScope(caPreview), 'mall');
@@ -537,28 +539,35 @@ await check('data-driven FoundUp scope registry routes classaction, vote preview
   assert.equal(h.api.discoveryPath('fixture_foundup_z99', 'https://fixture-z99.foundups.example/'), 'https://fixture-z99.foundups.example/');
 });
 
-await check('Play and ClassAction mount the shared guest tile field without a catalog or member bootstrap', async () => {
+await check('Play and ClassAction mount the shared public Mall tile field through mallDiscoveryPager without member auth', async () => {
   const casePreview = 'https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app';
   const dedicatedCasePreview = 'https://foundupscom--classaction-stage-abc123.web.app';
-  for (const [href, scope, homePath] of [
-    [directoryPreview + '/member/', 'mall', '/member/'],
-    [directoryPreview + '/member/?foundup=classaction&fractal=1', 'classaction', '/member/'],
-    [casePreview + '/member/', 'mall', '/member/'],
-    [casePreview + '/member/?foundup=classaction&fractal=1', 'classaction', '/member/'],
-    [dedicatedCasePreview + '/member/?foundup=classaction&fractal=1', 'classaction', '/member/?foundup=mall'],
-    [dedicatedCasePreview + '/member/?foundup=mall', 'mall', '/member/?foundup=mall']
+  for (const [href, expectedInitialId, homePath] of [
+    [directoryPreview + '/member/', null, '/member/'],
+    [directoryPreview + '/member/?foundup=classaction', 'classaction', '/member/'],
+    [casePreview + '/member/', null, '/member/'],
+    [casePreview + '/member/?foundup=classaction', 'classaction', '/member/'],
+    [dedicatedCasePreview + '/member/?foundup=classaction', 'classaction', '/member/?foundup=mall'],
+    [dedicatedCasePreview + '/member/?foundup=mall', null, '/member/?foundup=mall']
   ]) {
     const h = runtime(href, { autoNodes: true });
     const brand = h.document.createElement('a');
     const select = h.document.querySelector;
     h.document.querySelector = selector => selector === '.mall-header .mall-brand-minimal' ? brand : select(selector);
-    const field = h.document.getElementById('mallTileField');
-    const mounts = [], pagers = [];
-    h.win.mallDiscoveryPager = { openCatalog() { pagers.push('legacy'); throw Error('Unexpected media catalog'); } };
-    h.win.mallTileField = { async mountGuestDirectory(scope) { mounts.push([scope, h.document.getElementById('mallTileField')]); } };
-    h.run(memberSdkBoot); h.run(productBoot); await Promise.resolve();
-    assert.deepEqual(mounts, [[scope, field]]);
-    assert.deepEqual([pagers, h.calls.fetches, h.calls.sdk, h.calls.replace, h.calls.assign], [[], [], [], [], []]);
+    const inits = [], pagers = [];
+    const fakePager = { items: [{ foundup_id: 'move2japan' }] };
+    h.win.mallDiscoveryPager = { async openCatalog() { pagers.push('shared'); return fakePager; } };
+    h.win.mallTileField = {
+      initialize(items, opts) { inits.push({ items, entityPortraitField: opts.entityPortraitField, initialEntityId: opts.initialEntityId }); },
+      async whenInitialEntityReady() { return true; },
+      mountGuestDirectory() { throw Error('Duplicate guest directory must not mount on public Play/ClassAction'); }
+    };
+    h.run(memberSdkBoot); h.run(productBoot); await new Promise(resolve => setTimeout(resolve, 0));
+    assert.deepEqual(pagers, ['shared']);
+    assert.equal(inits.length, 1);
+    assert.equal(inits[0].entityPortraitField, true);
+    assert.equal(inits[0].initialEntityId, expectedInitialId);
+    assert.deepEqual([h.calls.fetches, h.calls.sdk, h.calls.replace, h.calls.assign], [[], [], [], []]);
     assert.equal(brand.href, homePath);
     assert.equal(h.api.resolve(new URL(brand.href, href)), 'mall');
   }
@@ -572,7 +581,7 @@ await check('Play and ClassAction mount the shared guest tile field without a ca
 });
 
 await check('ClassAction aliases transfer directly into the same player and preserve only the reader bookmark', () => {
-  const reader = '/member/?foundup=classaction&fractal=1';
+  const reader = '/member/?foundup=classaction';
   for (const path of ['/f/classaction', '/f/classaction/', '/f/classaction/app', '/classaction/', '/classaction/index.html']) {
     const h = runtime(directoryPreview + path + '?return_to=https://elsewhere.invalid/', { autoNodes: true });
     h.run(path.startsWith('/f/') ? canonicalReaderHead : directReaderHead);
@@ -586,16 +595,16 @@ await check('ClassAction aliases transfer directly into the same player and pres
   bookmark.run(directReaderHead);
   const route = new URL(bookmark.calls.replace[0], directoryPreview);
   assert.equal(route.pathname, '/member/');
-  assert.deepEqual(Object.fromEntries(route.searchParams), { foundup: 'classaction', fractal: '1', ca_doc: 'TILE-DOC-02',
+  assert.deepEqual(Object.fromEntries(route.searchParams), { foundup: 'classaction', ca_doc: 'TILE-DOC-02',
     ca_case: 'CUBE-CA-002', ca_rev: 'sha256:abc', ca_sec: 'sec-2', ca_scroll: '120', ca_view: 'videos' });
   assert.equal(route.hash, '#tile:tile:classaction:TILE-DOC-02');
   const gate = runtime(directoryPreview + '/classaction/attorney-gate');
   gate.run(directReaderHead); gate.run(oldWorkflowBoot);
-  assert.deepEqual(gate.calls.replace, ['/member/?foundup=classaction&fractal=1#tile:tile:classaction:action.attorney_portal']);
+  assert.deepEqual(gate.calls.replace, ['/member/?foundup=classaction#tile:tile:classaction:action.attorney_portal']);
   assert.deepEqual(gate.calls.sdk, []);
   const feedback = runtime(directoryPreview + '/classaction/feedback');
   feedback.run(directReaderHead); feedback.run(oldWorkflowBoot);
-  assert.deepEqual(feedback.calls.replace, ['/member/?foundup=classaction&fractal=1#tile:tile:classaction:action.skills_feedback']);
+  assert.deepEqual(feedback.calls.replace, ['/member/?foundup=classaction#tile:tile:classaction:action.skills_feedback']);
   assert.deepEqual(feedback.calls.sdk, []);
 });
 

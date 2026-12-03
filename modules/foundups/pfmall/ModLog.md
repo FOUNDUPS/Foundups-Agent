@@ -1,3 +1,10 @@
+## 2026-12-03 — Slice 1 Shared Public Mall ClassAction Card & CodeQL Fixes (`CA-2510-SHARED-CARD-20261203`)
+
+- Restored `mountOpenMall()` in `public/member/js/mall-video-projection.js` and `public/member/index.html` to mount the shared `mallDiscoveryPager` + `.mall-entity-portrait-grid` catalog (retiring the duplicate `#fractalTileGrid` public root override while preserving existing tests and provenance).
+- Updated `classaction` copy in `public/member/mall-video-catalog.json` to synthetic Slice-1 UI proof text and refreshed `public/member/discovery/` via `scripts/refresh_mall_catalog.py --public-pages-only --apply` (generation `4d0e5c31e60face2f30eb282baea3322c7cfd62fa348c1f5da851c7d0eabaf5c`, `total: 18`).
+- Added in-place container child-swap (`openEntityChildren`, `returnEntityToMall`, `pendingInitialEntityId` zero-leak direct entry, `popstate` history restoration) in `public/member/js/mall-tile-field.js` and `.theme-classaction` (`background-image` longhand) in `public/member/css/mall-tile-field.css`, preserving PR `#2483` boundaries.
+- Replaced all 20 `detail=str(exc)` exception responses on `/pfmall/classaction/*` routes in `modules/foundups/pfmall/http_api.py` with static error codes and allowlisted workflow-state codes to resolve CodeQL `py/stack-trace-exposure` alerts, plus resolved the 2 HIGH alerts in `mall_fractal_tile_graph_vm.mjs` and `test_mall_video_player.py`.
+
 ## 2026-12-03 — `PLAY FOUNDUPS` 35-FoundUp Guest Directory & ClassAction Fractal Repair (`CA-FRACTAL-M2M-REPAIR-v4`)
 
 - Updated `modules/foundups/pfmall/guest_directory.py` and regenerated `public/member/foundup-directory.json` (`35` public FoundUps: keeping the featured 6 cards first and adding all remaining registry/codebase FoundUps).

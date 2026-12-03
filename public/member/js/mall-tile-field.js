@@ -103,6 +103,84 @@
   var playerCaller = null;
   var retainedLane = null;
   var catalogLifetimeBound = false;
+  var entityContainerChildren = null;
+  var entityContainerQuery = '';
+  var entityChildCaller = null;
+  var entityChildPushedHistory = false;
+  var pendingInitialEntityId = null;
+  var initialEntityReady = null;
+  var entityHistoryBound = false;
+
+  // Slice 1 synthetic UI proof cards for container FoundUps while document-specific
+  // PUBLIC_APPROVED clearance is disputed (no real claimant intake or private/attorney materials).
+  var SYNTHETIC_ENTITY_CHILDREN = {
+    classaction: [
+      {
+        foundup_id: 'classaction_synth_case_alpha',
+        parent_foundup_id: 'classaction',
+        name: 'Synthetic Case Alpha',
+        title: 'Synthetic Case Alpha',
+        category: 'civic',
+        theme: 'classaction',
+        hero_label: 'SYNTH-01',
+        launch_readiness: 'discoverable_only',
+        badge_label: 'Synthetic case',
+        tagline: 'Synthetic subject card for Slice 1 shared-Mall UI proof',
+        description: 'Synthetic UI proof text only. Public document clearance is pending; no real claimant intake or legal advice.',
+        outcome: 'Demonstrates shared-Mall child tile geometry inside ClassAction.',
+        solution: 'Uses the exact existing .mall-tile portrait grid, density, scrolling, and dock.',
+        pain: 'Verifies child swap and Back restoration without rebuilding the Mall.'
+      },
+      {
+        foundup_id: 'classaction_synth_case_beta',
+        parent_foundup_id: 'classaction',
+        name: 'Synthetic Case Beta',
+        title: 'Synthetic Case Beta',
+        category: 'civic',
+        theme: 'classaction',
+        hero_label: 'SYNTH-02',
+        launch_readiness: 'discoverable_only',
+        badge_label: 'Synthetic case',
+        tagline: 'Second synthetic subject card for grid parity verification',
+        description: 'Synthetic UI proof text only. Public document clearance is pending; no real claimant intake or legal advice.',
+        outcome: 'Confirms multiple child cards share exact root tile geometry.',
+        solution: 'Renders inside the unchanged #mallTileField container.',
+        pain: 'No duplicate renderer, custom card sizing, or separate directory.'
+      },
+      {
+        foundup_id: 'classaction_synth_doc_index',
+        parent_foundup_id: 'classaction',
+        name: 'Synthetic Document Index',
+        title: 'Synthetic Document Index',
+        category: 'civic',
+        theme: 'classaction',
+        hero_label: 'DOC-00',
+        launch_readiness: 'discoverable_only',
+        badge_label: 'Synthetic doc',
+        tagline: 'Slice 2 WikiTube canvas document placeholder (synthetic)',
+        description: 'Synthetic placeholder for the unified WikiTube canvas document rail (Slice 2).',
+        outcome: 'Vetted public documents open in the existing WikiTube canvas after Slice 1 passes.',
+        solution: 'No independent 480x460 document window.',
+        pain: 'Prevents parallel reader chrome.'
+      },
+      {
+        foundup_id: 'classaction_synth_doc_brief',
+        parent_foundup_id: 'classaction',
+        name: 'Synthetic Source Brief',
+        title: 'Synthetic Source Brief',
+        category: 'civic',
+        theme: 'classaction',
+        hero_label: 'DOC-01',
+        launch_readiness: 'discoverable_only',
+        badge_label: 'Synthetic doc',
+        tagline: 'Slice 2 section and Read Source round-trip placeholder (synthetic)',
+        description: 'Synthetic placeholder for full-screen section -> Videos -> Read Source restoration (Slice 2).',
+        outcome: 'Keeps reading anchor and video switching inside one shared canvas.',
+        solution: 'Synthetic text used until document-specific public clearance is verified.',
+        pain: 'No disputed PUBLIC_APPROVED claims in UI proof.'
+      }
+    ]
+  };
 
   var FIXED_VIDEO_COLUMNS = 3;
   var FIXED_VIDEO_BATCH = 6;
@@ -825,12 +903,51 @@
     // Bind page visibility handler for resource discipline
     bindVisibilityHandler();
 
+    pendingInitialEntityId = (entityPortraitField && typeof options?.initialEntityId === 'string' && options.initialEntityId)
+      ? options.initialEntityId : null;
+    initialEntityReady = null;
+
+    if (pendingInitialEntityId) {
+      // Direct entry into a child FoundUp must never paint a frame of root tiles.
+      tileField.classList.add('mall-entity-portrait-grid');
+      tileField.innerHTML = '<div class="mall-tile-field-loading" role="status">Loading…</div>';
+      bindProjectionChips();
+      if (groupDefinitions === null) {
+        window.mallVideoProjection?.mountMemberDock?.();
+        ensureDesktopBlockNav();
+        bindBlockSwipe();
+      }
+      syncDesktopBlockNav();
+      syncSelectedControls();
+      bindEntityChildHistory();
+      var targetInitialId = pendingInitialEntityId;
+      initialEntityReady = openEntityById(targetInitialId, { directEntry: true, pushHistory: false }).then(function(opened) {
+        if (!opened && pendingInitialEntityId === targetInitialId) {
+          pendingInitialEntityId = null;
+          pendingEntityId = null;
+          syncSelectedControls();
+          tileField.innerHTML = '<div class="mall-tile-field-empty" role="status">Requested FoundUp is unavailable right now.</div>';
+        }
+        return opened;
+      }).catch(function() {
+        if (pendingInitialEntityId === targetInitialId) {
+          pendingInitialEntityId = null;
+          pendingEntityId = null;
+          syncSelectedControls();
+          tileField.innerHTML = '<div class="mall-tile-field-empty" role="status">Requested FoundUp is unavailable right now.</div>';
+        }
+        return false;
+      });
+      return;
+    }
+
     renderTiles();
     bindInteractions();
     bindProjectionChips();
     if (fixedVideoField) bindScopedPlayerHistory(mallCatalog[0].foundup_id);
     else {
       initTileObserver();
+      if (entityPortraitField) bindEntityChildHistory();
       if (groupDefinitions === null) {
         window.mallVideoProjection?.mountMemberDock?.();
         ensureDesktopBlockNav();
@@ -1373,6 +1490,49 @@
       groupDefinitions === null && layoutMode === 'grid';
   }
 
+  function isEntityContainerScope() {
+    return entityPortraitField && !fixedVideoField && expandedFoundUp !== null &&
+      Array.isArray(entityContainerChildren);
+  }
+
+  function hasEntityChildren(item) {
+    return Boolean(entityPortraitField && item &&
+      Object.prototype.hasOwnProperty.call(SYNTHETIC_ENTITY_CHILDREN, item.foundup_id));
+  }
+
+  function getEntityContainerChildren(item) {
+    var list = item && SYNTHETIC_ENTITY_CHILDREN[item.foundup_id];
+    return Array.isArray(list) ? list.map(function(child) { return Object.assign({}, child); }) : [];
+  }
+
+  function getVisibleEntityContainerChildren() {
+    if (!Array.isArray(entityContainerChildren)) return [];
+    if (!entityContainerQuery) return entityContainerChildren;
+    return entityContainerChildren.filter(function(child) {
+      return matchesCatalogQuery(child, entityContainerQuery);
+    });
+  }
+
+  function getExpandedItems() {
+    return isEntityContainerScope() ? getVisibleEntityContainerChildren() : getExpandedVideos();
+  }
+
+  function bindEntityChildHistory() {
+    if (entityHistoryBound || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    entityHistoryBound = true;
+    window.addEventListener('popstate', function() {
+      if (!entityPortraitField) return;
+      var childState = window.history?.state?.pfmallEntityChild;
+      if (childState && typeof childState.foundupId === 'string') {
+        if (!isEntityContainerScope() || mallCatalog[expandedFoundUp]?.foundup_id !== childState.foundupId) {
+          openEntityById(childState.foundupId, { pushHistory: false, fromHistory: true });
+        }
+      } else if (isEntityContainerScope()) {
+        returnEntityToMall({ fromHistory: true });
+      }
+    });
+  }
+
   function isSelectedEntityScope() {
     return entityPortraitField && !fixedVideoField && expandedFoundUp !== null;
   }
@@ -1569,17 +1729,20 @@
       });
     }
     if (selectedControls) {
+      var containerScope = isEntityContainerScope();
       selectedControls.hidden = !visible;
       header.classList.toggle('mall-selected-header', visible);
       var item = selected ? mallCatalog[expandedFoundUp] : fullCatalog.find(function(record) {
-        return record.foundup_id === pendingEntityId;
+        return record.foundup_id === (pendingEntityId || pendingInitialEntityId);
       });
-      selectedControls.querySelector('.mall-selected-label').textContent = pendingEntityId
-        ? 'Loading ' + (item?.name || item?.title || 'videos') + '…'
-        : (item?.name || item?.title || 'Videos') + ' · Catalog order' + selectedNotice;
-      selectedControls.querySelector('[data-selected-watch]').hidden = !selected || pendingEntityId !== null;
+      selectedControls.querySelector('.mall-selected-label').textContent = (pendingEntityId || pendingInitialEntityId)
+        ? 'Loading ' + (item?.name || item?.title || (pendingInitialEntityId === 'classaction' ? 'ClassAction' : 'videos')) + '…'
+        : containerScope
+          ? (item?.name || item?.title || 'FoundUp') + ' · Synthetic preview'
+          : (item?.name || item?.title || 'Videos') + ' · Catalog order' + selectedNotice;
+      selectedControls.querySelector('[data-selected-watch]').hidden = !selected || containerScope || pendingEntityId !== null || pendingInitialEntityId !== null;
     }
-    tileFieldWrapper?.classList.toggle('mall-selected-video-wrapper', selected);
+    tileFieldWrapper?.classList.toggle('mall-selected-video-wrapper', selected && !isEntityContainerScope());
     if (collapseHint) collapseHint.hidden = true;
     window.mallVideoPlayer?.syncFloatingGeometry?.();
   }
@@ -1588,6 +1751,10 @@
     var owned = isSelectedEntityScope() || pendingEntityId !== null || retainedLane !== null;
     retainedLane = null;
     playerCaller = null;
+    entityContainerChildren = null;
+    entityContainerQuery = '';
+    entityChildCaller = null;
+    entityChildPushedHistory = false;
     selectionEpoch++;
     selectionController?.abort();
     selectionController = null;
@@ -1604,7 +1771,59 @@
     if (owned) window.mallVideoPlayer?.close?.({ restore: false });
   }
 
-  function returnEntityToMall() {
+  function returnEntityToMall(options) {
+    if (isEntityContainerScope()) {
+      var savedCaller = entityChildCaller;
+      var pushedHistory = entityChildPushedHistory;
+      var sourceId = mallCatalog[expandedFoundUp ?? expandSourceIndex]?.foundup_id;
+      entityContainerChildren = null;
+      entityContainerQuery = '';
+      entityChildCaller = null;
+      entityChildPushedHistory = false;
+      expandedFoundUp = null;
+      expandSourceIndex = null;
+      pendingEntityId = null;
+      pendingInitialEntityId = null;
+      if (catalogRefreshPending) {
+        mallCatalog = filterByScope(currentFieldScope);
+        originalOrder = mallCatalog.slice();
+        mallCatalog = sortByProjection(currentProjection);
+        catalogRefreshPending = false;
+      }
+      var sourceIdx = mallCatalog.findIndex(function(item) { return item.foundup_id === sourceId; });
+      var minCount = sourceIdx >= 0 ? Math.ceil((sourceIdx + 1) / FIXED_VIDEO_BATCH) * FIXED_VIDEO_BATCH : FIXED_VIDEO_BATCH;
+      var targetCount = Math.max(savedCaller?.renderedCount || 0, minCount);
+      renderTiles();
+      bindInteractions();
+      if (targetCount > entityRenderedCount) {
+        renderTiles(targetCount);
+      }
+      syncSelectedControls();
+      var restoredTile = null;
+      if (savedCaller && !savedCaller.directEntry) {
+        restoredTile = restorePlayerCaller(savedCaller);
+      } else {
+        restoredTile = sourceIdx < 0 ? null : getTileElement(sourceIdx);
+        if (restoredTile && typeof restoredTile.scrollIntoView === 'function') {
+          try { restoredTile.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (_e) { restoredTile.scrollIntoView({ block: 'center' }); }
+        }
+        (restoredTile || tileField.querySelector('.mall-tile'))?.focus({ preventScroll: true });
+      }
+      if (typeof document !== 'undefined') document.title = 'Play FoundUps Mall | FoundUPS';
+      if (!options?.fromHistory && typeof window !== 'undefined' && window.history) {
+        if (pushedHistory && typeof window.history.back === 'function') {
+          window.history.back();
+        } else if (typeof window.history.replaceState === 'function') {
+          var homePath = window.mallVideoProjection?.hostScope?.(window.location) === 'classaction'
+            ? '/member/?foundup=mall' : '/member/';
+          var cleanState = Object.assign({}, window.history.state || {});
+          delete cleanState.pfmallEntityChild;
+          window.history.replaceState(cleanState, '', homePath);
+        }
+      }
+      window.mallStateRestore?.save?.();
+      return restoredTile;
+    }
     if (window.mallVideoPlayer?.isOpen?.() && !window.mallVideoPlayer.isMallHidden?.()) {
       return window.mallVideoPlayer.returnToMall?.();
     }
@@ -1633,7 +1852,12 @@
         });
         window.mallPlanes?.setCatalog?.(fullCatalog);
         if (isSelectedEntityScope()) catalogRefreshPending = true;
-        else {
+        else if (pendingInitialEntityId !== null) {
+          catalogRefreshPending = false;
+          mallCatalog = filterByScope(currentFieldScope);
+          originalOrder = mallCatalog.slice();
+          mallCatalog = sortByProjection(currentProjection);
+        } else {
           catalogRefreshPending = false;
           var canAppend = currentFieldScope === null && currentProjection === 'default';
           mallCatalog = filterByScope(currentFieldScope);
@@ -1646,7 +1870,7 @@
       } catch (error) {
         if (session === catalogPager && error.name !== 'AbortError') {
           catalogError = 'Could not load the next cards. Use Load more cards to retry.';
-          if (!isSelectedEntityScope()) {
+          if (!isSelectedEntityScope() && pendingInitialEntityId === null) {
             tileField.querySelector('.mall-video-grid-tail')?.remove();
             renderFixedTail(mallCatalog.length, true, FIXED_VIDEO_BATCH);
           }
@@ -1767,6 +1991,64 @@
     return pendingSelection;
   }
 
+  function openEntityChildren(index, options) {
+    options = options || {};
+    var record = mallCatalog[index];
+    if (!entityPortraitField || !record || !hasEntityChildren(record)) return false;
+    var minRendered = Math.ceil((index + 1) / FIXED_VIDEO_BATCH) * FIXED_VIDEO_BATCH;
+    var caller = options.directEntry
+      ? {
+          foundupId: record.foundup_id,
+          directEntry: true,
+          scrollTop: 0,
+          scrollLeft: 0,
+          offset: null,
+          renderedCount: minRendered,
+          fieldScope: currentFieldScope,
+          projection: currentProjection,
+          catalogEpoch: catalogEpoch
+        }
+      : capturePlayerCaller(record, getTileElement(index));
+    caller.renderedCount = Math.max(entityRenderedCount || 0, minRendered);
+    pendingInitialEntityId = null;
+    pendingEntityId = null;
+    entityChildCaller = caller;
+    entityContainerChildren = getEntityContainerChildren(record);
+    entityContainerQuery = '';
+    expandedFoundUp = index;
+    expandSourceIndex = index;
+    browseScrollTop = caller.scrollTop || 0;
+    entityChildPushedHistory = false;
+
+    if (options.pushHistory !== false && !options.directEntry && !options.fromHistory &&
+        typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
+      var prior = window.history.state || {};
+      if (!prior.pfmallEntityChild && typeof window.history.replaceState === 'function') {
+        window.history.replaceState(Object.assign({}, prior, {
+          pfmallEntityRoot: { foundupId: record.foundup_id, scrollTop: caller.scrollTop || 0 }
+        }), '');
+      }
+      var nextState = Object.assign({}, window.history.state || {}, {
+        pfmallEntityChild: { foundupId: record.foundup_id }
+      });
+      window.history.pushState(nextState, '', '/member/?foundup=' + encodeURIComponent(record.foundup_id));
+      entityChildPushedHistory = true;
+    }
+
+    if (typeof document !== 'undefined') {
+      document.title = (record.name || record.title || 'FoundUp') + ' | Play FoundUps Mall';
+    }
+    renderTiles();
+    bindInteractions();
+    if (tileFieldWrapper) {
+      tileFieldWrapper.scrollTop = 0;
+      tileFieldWrapper.scrollLeft = 0;
+    }
+    syncSelectedControls();
+    tileField.querySelector('.mall-tile')?.focus({ preventScroll: true });
+    return true;
+  }
+
   async function openEntityById(foundupId, options) {
     if (!entityPortraitField || typeof foundupId !== 'string') return false;
     var missing = !fullCatalog.some(function(item) { return item.foundup_id === foundupId; });
@@ -1786,6 +2068,9 @@
     if (selectionEpoch !== intent || catalogEpoch !== catalogIntent) return false;
     var index = mallCatalog.findIndex(function(item) { return item.foundup_id === foundupId; });
     if (index < 0) { pendingEntityId = null; syncSelectedControls(); return false; }
+    if (hasEntityChildren(mallCatalog[index])) {
+      return openEntityChildren(index, options);
+    }
     return openEntityVideos(index, options);
   }
 
@@ -2124,7 +2409,8 @@
 
   function renderTiles(appendThrough, keepSlot) {
     var entityGrid = isEntityGrid();
-    var incremental = fixedVideoField || entityGrid || isSelectedEntityScope() || usesProgressivePatchGrid();
+    var containerScope = isEntityContainerScope();
+    var incremental = fixedVideoField || entityGrid || (isSelectedEntityScope() && !containerScope) || usesProgressivePatchGrid();
     var batchSize = activePatchBatchSize();
     var append = incremental && Number.isInteger(appendThrough);
     if (!append && desktopInlineTile && !window.mallVideoPlayer?.isTucked?.() && !window.mallVideoPlayer?.isMallHidden?.()) {
@@ -2133,7 +2419,7 @@
     syncSelectedControls();
     var groupedFocus = captureGroupState();
     captureRowOffsets();
-    var itemsToRender = expandedFoundUp !== null ? getExpandedVideos() : mallCatalog;
+    var itemsToRender = expandedFoundUp !== null ? getExpandedItems() : mallCatalog;
     if (!append) fixedTailObserver?.disconnect();
     if (fixedVideoField && !append) scopedRenderedIndices = scopedVisibleIndices();
     var indices = fixedVideoField ? scopedRenderedIndices : null;
@@ -2150,7 +2436,7 @@
     var desktopGrid = memberPlayer && desktopPosterBrowsing && layoutMode === 'grid';
     visibleGroups = grouped ? resolveGroups() : [];
     tileField.setAttribute('data-layout', grouped ? 'grouped' : layoutMode);
-    tileField.classList.toggle('mall-entity-portrait-grid', entityGrid);
+    tileField.classList.toggle('mall-entity-portrait-grid', entityGrid || containerScope);
     tileFieldWrapper.classList.toggle('mall-field-grouped-wrapper', grouped);
     tileFieldWrapper.classList.toggle('browse-rows', !grouped && layoutMode === 'rows');
     tileFieldWrapper.classList.toggle('desktop-poster-grid', desktopGrid);
@@ -2195,9 +2481,9 @@
       var tileType = isAvatarTile ? 'avatar' : 'video';
       var canonical = canonicalFoundUpId(item);
       var candidate = item.discovery_kind === 'candidate';
-      var cardBack = !fixedVideoField && expandedFoundUp === null;
+      var cardBack = !fixedVideoField && (expandedFoundUp === null || containerScope);
       var sourceLabel = item.source_type === 'linkedin_profile' ? 'Source profile' : 'Source channel';
-      if (entityGrid) tileType = canonical ? 'foundup' : candidate ? 'candidate' : 'source';
+      if (entityGrid || containerScope) tileType = canonical ? 'foundup' : candidate ? 'candidate' : (containerScope ? 'child' : 'source');
 
       // Determine if tile has videos (includes expanded video tiles with video_data)
       var hasVideos = item.videos?.length || item.video_data || (entityPortraitField && item.video_pages?.catalog && item.video_count) || (!memberPlayer && item.video_count);
@@ -2252,7 +2538,7 @@
         (cardBack ? '<div class="mall-card-front">' : '') +
         previewContainer +
         (fixedVideoField ? '' : '<span class="mall-tile-badge ' + badgeClass + '">' +
-          escapeHtml(entityGrid ? (canonical ? 'FoundUp' : candidate ? 'Project candidate' : sourceLabel) : readiness.replace('_', ' ')) + '</span>') +
+          escapeHtml(item.badge_label || (entityGrid ? (canonical ? 'FoundUp' : candidate ? 'Project candidate' : sourceLabel) : readiness.replace('_', ' '))) + '</span>') +
         detailExpandBtn +
         queueBadge +
         sourceActionBadge +
@@ -2328,8 +2614,8 @@
       tileField.innerHTML = tileMarkup.join('');
     }
 
-    // Update expanded mode class
-    tileField.classList.toggle('expanded-mode', expandedFoundUp !== null);
+    // Update expanded mode class (keep root portrait grid geometry unchanged during container child swap)
+    tileField.classList.toggle('expanded-mode', expandedFoundUp !== null && !containerScope);
 
     var tiles = tileField.querySelectorAll('.mall-tile');
     if (append) {
@@ -2787,9 +3073,13 @@
       targetTile.classList.add('tap-pulse');
     }
 
-    // Get item to check if it has videos (includes expanded video tiles with video_data)
-    var items = expandedFoundUp !== null ? getExpandedVideos() : mallCatalog;
+    // Get item to check if it has videos or container children (includes expanded video tiles with video_data)
+    var items = expandedFoundUp !== null ? getExpandedItems() : mallCatalog;
     var item = items[index];
+    if (entityPortraitField && expandedFoundUp === null && hasEntityChildren(item)) {
+      openEntityChildren(index, { pushHistory: true });
+      return;
+    }
     if (isPropertyListing(item)) {
       stopInlinePreview();
       if (window.mallPlanes && typeof window.mallPlanes.openListingById === 'function') {
@@ -3466,8 +3756,12 @@
    */
   function collapseFoundUp(options) {
     if (expandedFoundUp === null || fixedVideoField) return;
-    if (entityPortraitField && !options?.retainPlayback) cancelEntitySelection();
     stopInlinePreview();
+    if (isEntityContainerScope()) {
+      returnEntityToMall(options);
+      return;
+    }
+    if (entityPortraitField && !options?.retainPlayback) cancelEntitySelection();
 
     // Hide collapse hint first
     if (collapseHint) {
@@ -3623,6 +3917,12 @@
     if (groupDefinitions !== null) return false;
     if (typeof query !== 'string') return;
     query = query.trim().slice(0, 300);
+    if (isEntityContainerScope()) {
+      entityContainerQuery = query;
+      renderTiles();
+      bindInteractions();
+      return Promise.resolve();
+    }
     if (!query) { clearFieldScope(); return; }
     var scope = { type: 'query', query: query };
     setFieldScope(scope);
@@ -10443,6 +10743,9 @@
     restoreActiveVideo: restoreActiveVideo,
     expandFoundUp: expandFoundUp,
     collapseFoundUp: collapseFoundUp,
+    returnEntityToMall: returnEntityToMall,
+    isEntityContainerScope: isEntityContainerScope,
+    whenInitialEntityReady: function() { return initialEntityReady || Promise.resolve(false); },
     isExpanded: isExpanded,
     getExpandedIndex: getExpandedIndex,
 
