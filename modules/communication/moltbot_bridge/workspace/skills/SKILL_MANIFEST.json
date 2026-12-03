@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "foundups-wsp/SKILL.md",
-      "sha256": "0c56075a96be381fbee7265a42bc2a2f3dda18c176fdd66d45bf283846ffc7ac"
+      "sha256": "b999dac19728b0eb38663c7e40b6e182e0f4b322b8b0e5da56ee360ba804581b"
     },
     {
       "path": "holo-search/SKILL.md",
@@ -43,7 +43,7 @@
     },
     {
       "path": "organize-foundups-drive/SKILL.md",
-      "sha256": "0875b03f5d9b70eacc467971016afefc25155dcb162d84fafa3b88a488a5890f"
+      "sha256": "845ba2079f21459cb91d42a639902e6d88dbdccca82cd66e8aa50ec96bdd2a61"
     }
   ]
 }
