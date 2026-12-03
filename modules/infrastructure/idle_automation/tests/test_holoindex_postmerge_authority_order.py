@@ -439,6 +439,87 @@ def test_supersession_after_activation_advances_and_invalidates(
     assert git.switch_target == support.NEWER_HEAD
 
 
+def test_unchanged_authority_uses_remote_observation_without_mutating_fetch(
+    roots,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    workspace, authority = roots
+    git = support.FakeGit((support.HEAD, support.HEAD))
+    support._patch_state(monkeypatch, authority, git)
+
+    result = support.authority_transaction._advance_reddog_holoindex_authority_for_test(
+        workspace_root=workspace,
+        repo_root=authority,
+        target_repo_head_sha=support.HEAD,
+        expected_authority_root_digest=(
+            support.authority_transaction.repository_root_digest(authority)
+        ),
+        environ={"HOLOINDEX_SSD_PATH": str(tmp_path / "ssd")},
+        git_runner=git,
+        cleanup_owner=lambda: None,
+        ensure_current=lambda **_kwargs: support._transaction_result(),
+        activate_replica=support._activate_current,
+        lease_factory=lambda _path: support._Lease([]),
+    )
+
+    commands = [call for call, _cwd in git.calls]
+    assert result.ready is True
+    assert commands.count(("git", "fetch", "--quiet", "origin", "main")) == 0
+    assert commands.count(
+        ("git", "ls-remote", "--exit-code", "origin", "refs/heads/main")
+    ) == 2
+
+
+def test_final_remote_observation_failure_quarantines_without_invalidation(
+    roots,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    workspace, authority = roots
+
+    class FinalObservationFails(support.FakeGit):
+        observations = 0
+
+        def __call__(self, argv: Sequence[str], cwd: Path):
+            if tuple(argv)[:2] == ("git", "ls-remote"):
+                self.observations += 1
+                if self.observations == 2:
+                    return SimpleNamespace(returncode=1, stdout="", stderr="offline")
+            return super().__call__(argv, cwd)
+
+    git = FinalObservationFails((support.HEAD,))
+    support._patch_state(monkeypatch, authority, git)
+    monkeypatch.setattr(
+        support.authority_transaction,
+        "_invalidate_generation",
+        lambda **_kwargs: pytest.fail("a transient final observation must preserve it"),
+    )
+
+    result = support.authority_transaction._advance_reddog_holoindex_authority_for_test(
+        workspace_root=workspace,
+        repo_root=authority,
+        target_repo_head_sha=support.HEAD,
+        expected_authority_root_digest=(
+            support.authority_transaction.repository_root_digest(authority)
+        ),
+        environ={"HOLOINDEX_SSD_PATH": str(tmp_path / "ssd")},
+        git_runner=git,
+        cleanup_owner=lambda: None,
+        ensure_current=lambda **_kwargs: support._transaction_result(),
+        activate_replica=support._activate_current,
+        lease_factory=lambda _path: support._Lease([]),
+    )
+
+    assert result.ready is False
+    assert result.status == "REJECTED"
+    assert result.error == "origin_main_observation_failed"
+    assert result.observed_origin_main_sha == ""
+    assert (
+        authority / ".holoindex_authority_blocked"
+    ).read_text(encoding="ascii") == "holoindex_authority_blocked_v1\n"
+
+
 def test_supersession_invalidation_failure_leaves_durable_marker(
     roots,
     monkeypatch: pytest.MonkeyPatch,

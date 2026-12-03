@@ -1,3 +1,14 @@
+## 2026-12-01 - Retire progressive_execution_agent standalone FoundUp (Option B)
+
+- Removed `progressive_execution_agent` from `modules/foundups/foundup_registry.json` (`27 -> 26` entities) and retired active `modules/foundups/progressive_execution_agent/` (`18 -> 17` discovered manifests) under shared execution capability (`PFMALL_OPPORTUNITY_INSTANCE_MODEL.md`).
+- Preserved the full intake packet and archived verbatim copies of `foundup_manifest.json` (`ARCHIVED_FOUNDUP_MANIFEST_v0_0_1.json`) and `README.md` (`ARCHIVED_MODULE_README.md`) alongside `RETIREMENT_PRESERVATION_NOTE.md` inside `docs/foundups/intake/progressive_execution_agent/`.
+- Regenerated legacy `public/member/mall-catalog.json` via targeted `member_catalog_export` (`13 -> 12` cards). WSP 15/22/97/109.
+
+## 2026-11-30 - Wave 5 Batch 3A: register labs and recover 11 backup docs + 2 skills
+
+- Registered `labs` (`FoundUps Labs`, `skeleton_candidate`, `manifest_status: "missing"`) in `modules/foundups/foundup_registry.json` (`26 -> 27` entities); derived `public/member/mall-catalog.json` remains `18` cards (no new `foundup_manifest.json`). Deferred `identity_shield` registration per its `FOUNDUP_MANIFEST_DRAFT.md` WSP 109 boundary (`Registry entry: NOT CREATED`) and the `extensions/reddog/foundup_work_grounding.js` `shield` token-overlap disambiguation prerequisite (`IDENTITY_SHIELD_POC_PHASE1`).
+- Recovered 11 unique architecture/protocol/audit docs (`PFMALL_FOUNDUP_OPPORTUNITY_INSTANCE_MODEL.md`, RedDog MoshPit & Bounded Retrieval docs, MoshPit/WRE-Kanban/Docker-MCP/Worktree/Self-Healing audits, `OPENING_REVIEW_20260912.md`) and 2 unique skills (`.claude/skills/contact_memory/SKILL.md` projected to `.agents/skills/contact_memory/SKILL.md`, and `esingularity/skillz/yumori_recipient_preflight/SKILLz.md`) from `backup` commits. WSP 15/22/50/97/109.
+
 ## 2026-11-30 - Converge Layer Command FoundUp prototype and sync canonical registry
 
 - Converged `modules/foundups/layer_command/` (`236` files) and `.agents/skills/layer-command-microcycle/SKILL.md` from local coach branch (`agent/layer-command-coach` `1fb5c2714`) alongside `shared_utilities/local_llm_backends.py` metadata support.

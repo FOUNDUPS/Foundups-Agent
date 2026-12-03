@@ -1,5 +1,13 @@
 # p.fMALL Test ModLog
 
+## 2026-12-01 — Retire progressive_execution_agent expected catalog/manifest counts
+
+- Updated `TestLegacyMallEligibilityBoundary` in `test_member_catalog_export.py` to assert `17` internal discovered manifests, `get_foundup("progressive_execution_agent") is None`, and `12` eligible legacy `mall-catalog.json` entries.
+
+## 2026-12-01 — Legacy mall-catalog eligibility boundary regressions
+
+- Extended `modules/foundups/pfmall/tests/test_member_catalog_export.py` with `TestLegacyMallEligibilityBoundary` verifying internal `list_foundups()` discovery retains all `18` local manifests while `build_mall_catalog()` / committed `public/member/mall-catalog.json` match deterministically with only the `13` eligible IDs (`detect_ai`, `getk`, `layer_command`, `memory_horizon`, `shield` excluded) and fail-closed custom registry checks.
+
 ## 2026-11-26 — Fractal Tile Graph backend & API test port onto post-HPC main
 
 - Ported `test_fractal_tile_graph.py`, `test_tile_graph_patch_api.py`, `test_member_catalog_export.py` additions, and `test_http_api.py` routes onto post-`#2459` `main` while aligning `schumerout` child count dynamically with `modules/foundups/hpc/mall_projection.json` and post-census tracked paths cleanly.

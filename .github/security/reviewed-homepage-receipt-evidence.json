@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "review_date": "2026-11-30",
+  "scope": "P0a_LIMITED_THREE_HOMEPAGE_RECEIPT_DIGESTS",
+  "failed_run": {
+    "run_id": 46379148084,
+    "job_id": 141713774716,
+    "url": "https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084",
+    "head_sha": "7da2b899ae33293c98c93e1059819d0a2d6b5888",
+    "retained_history_unreviewed_before": 41
+  },
+  "historical_artifact": {
+    "commit": "326654ae104d7f8acf15c91c5347addb9baa86b0",
+    "file": "docs/architecture/receipts/FOUNDUPS_MALL_HOMEPAGE_20261025.json",
+    "blob_sha256": "5d61ec4df85f7d4079cc212795a91174c037f80519c4b9ca084d027f9439f00c"
+  },
+  "verified_bindings": [
+    {
+      "start_line": 494,
+      "rule": "generic-api-key",
+      "reviewed_fingerprint": "50fce0f4bfb2299515454ae7dad61bb8f08d5c829ddcf36a160b749e1382e522",
+      "cited_source_commit": "326654ae104d7f8acf15c91c5347addb9baa86b0",
+      "cited_source_path": "public/alpha-access.html",
+      "recorded_source_digest": "3f8200cb88f009c0cce341354a111c4b82b3e49133d58c0ae6be37b4788b4ae2",
+      "git_blob_lf_sha256": "b58fab4e14240ed5218ed9be168ee0db9723f903eff769f8cf91ee0fb28e1bfa",
+      "byte_match_encoding": "CRLF",
+      "verification": "Matches cited HTML Git blob after restoring Windows CRLF line endings.",
+      "classification": "CONFIRMED_NON_SECRET_SOURCE_DIGEST"
+    },
+    {
+      "start_line": 519,
+      "rule": "generic-api-key",
+      "reviewed_fingerprint": "8f50e3b3170e886fc885012af9765bef5857469d4e4ee72b78846d7796c94831",
+      "cited_source_commit": "326654ae104d7f8acf15c91c5347addb9baa86b0",
+      "cited_source_path": "public/legal/terms-of-access.html",
+      "recorded_source_digest": "c7941b456b8e6934d7089ea39066dad52a02ecf29f34ccba73fbebd0fc412290",
+      "git_blob_lf_sha256": "182bdb68cfa010022224e57b193e8f2c22e21b7524591d0c690e350a175c29c4",
+      "byte_match_encoding": "CRLF",
+      "verification": "Matches cited HTML Git blob after restoring Windows CRLF line endings.",
+      "classification": "CONFIRMED_NON_SECRET_SOURCE_DIGEST"
+    },
+    {
+      "start_line": 548,
+      "rule": "generic-api-key",
+      "reviewed_fingerprint": "4e8ad9ec1471cc7daf71c850d7174c8963f995720ff6e68d9c232aae9b0b8ddd",
+      "cited_source_commit": "326654ae104d7f8acf15c91c5347addb9baa86b0",
+      "cited_source_path": "public/kosei/app/js/kosei-app-auth.js",
+      "recorded_source_digest": "ffcbb153992f6824b2f054646caca8c360139410ec60fd34cdde18c0e48b27d2",
+      "git_blob_lf_sha256": "ffcbb153992f6824b2f054646caca8c360139410ec60fd34cdde18c0e48b27d2",
+      "byte_match_encoding": "LF",
+      "verification": "Matches stored JavaScript Git blob LF bytes directly.",
+      "classification": "CONFIRMED_NON_SECRET_SOURCE_DIGEST"
+    }
+  ],
+  "retained_review_records": 5437,
+  "added_review_records": 3,
+  "resulting_review_records": 5440,
+  "remaining_blocking_findings_in_run_46379148084": {
+    "total_remaining": 38,
+    "local_wheel_digests_awaiting_review": 5,
+    "metadata_findings_awaiting_original_artifacts": 10,
+    "credential_shaped_occurrences": 23,
+    "distinct_credential_candidate_values": 5,
+    "scheduled_refresh_status": "REMAINS_BLOCKED",
+    "p0b_status": "DEFERRED_PENDING_OWNER_RECORDS"
+  },
+  "scope_boundary": "Only these three exact historical receipt metadata bindings are recorded. No scanner rule, exclusion, fingerprint function, workflow policy, or other retained-history finding is changed or approved."
+}

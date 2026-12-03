@@ -1,5 +1,16 @@
 # holoindex_prod_01 ModLog
 
+## 2026-12-01 — Reconcile owner docs with 2026-11-16 Mall metadata contract
+
+Aligned [README.md](README.md) and [INTERFACE.md](INTERFACE.md) with the
+2026-11-16 manifest decision (`tier: F3_INFRA`, `launch_readiness: conditional`,
+`entry_url: ""` in [foundup_manifest.json](foundup_manifest.json)), while
+preserving `holo_index/foundup_manifest.json`'s separate adapter-stub role and
+explicitly noting that `conditional` describes catalog metadata only (public
+search readiness requires separate evidence). Reconciled together with
+`holo_index/foundup_adapter/tests/test_bridge_contract.py`; no manifest or
+runtime code changes. WSP 11/22/50/97.
+
 ## 2026-10-29 — Document the existing interface boundary
 
 Add a source-bound INTERFACE for the owner described by the existing README.

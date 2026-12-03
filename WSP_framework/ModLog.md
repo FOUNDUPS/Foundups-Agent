@@ -1,3 +1,21 @@
+## 2026-12-02 — One Fractal Mall player across FoundUps
+
+Extended the existing WSP 102 §8A presentation contract after the WSP 64
+overlap check. WSP 27 identifies the rule from the FoundUp creation lifecycle,
+WSP 104 applies it at scoped entry and WSP 109 carries it into intake.
+WSP 00 and the master index point to the owner. WSP 81 governs the matching
+knowledge copies. The vision, master architecture, shell, external routes and
+Mall roadmap carry the same requirement. Hosted player convergence remains a
+release gate.
+
+The operator directed this architecture update and the WSP 81 backup.
+Base `a709269257cf25c7c1780cad8fb5c965eb26f0a1` retains the preceding
+versions. The five changed protocols and the master index match their
+knowledge copies byte for byte. The repository mirror check also found an
+older copy of WSP 47's module violations log: its V019.4 entry predated the
+resolution in PR #437. Synchronized that existing backup from its canonical
+log. Recovery uses a reviewed revert of this change and its matching mirrors.
+
 ## 2026-11-27 — Public delivery evidence gate & same-outcome WSP 15/73/97/106 convergence
 
 Cherry-ported non-conflicting protocol sections from `feat/reddog-public-openrouter`

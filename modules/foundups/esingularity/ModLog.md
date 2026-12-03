@@ -1,3 +1,8 @@
+## 2026-11-30 — Recover YUMORI financial model engine, data, docs, skill, and tests
+
+- Recovered the deterministic YUMORI Python calculation engine (`src/yumori_{capacity_allocation,capacity_economics,facility_history,feasibility_export,feasibility_finance,financial_catalog,financial_export,financial_model,financial_service,financial_snapshot,price_reconciliation}.py` + `http_api.py`), reference data (`data/finance/{catalog_v1,facility_history_v1,global_market_benchmarks_v1}.json`), architecture/audit docs (`docs/YUMORI_*.md`), `.claude/skills/yumori-financial-model/SKILL.md` (projected to `.agents/skills/yumori-financial-model/SKILL.md`), `skillz/yumori_financial_model/SKILLz.md`, and `11` test modules (`tests/test_yumori_*.py`) from backup commit `c61c3398d`.
+- Guarded optional `fastapi`/`httpx` dependencies in `tests/test_yumori_finance_http_api.py` via `pytest.importorskip` so pytest-only validation runs cleanly without altering CI workflow dependencies. Allowed non-revenue PPP catalog treatments `PUBLIC_STUDY_SUPPORT_NOT_PROJECT_REVENUE` and `CONTRACTING_ROUTE_NOT_PROJECT_REVENUE` (still `counts_as_committed_project_funding = False`), and registered `yumori_financial_model` in `modules/infrastructure/wre_core/skillz/skills_registry_v2.json`. Preserved current `main` `yumori_contact_ledger` and `frontend/*` untouched. WSP 10/15/22/49/50/97.
+
 ## 2026-11-27 — Recover scoped correspondence receipt policy
 
 - Reconcile the `GMAIL_RECEIPT_REQUIRED` obligation retained by

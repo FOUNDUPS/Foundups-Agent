@@ -5,6 +5,14 @@ Status: `IMPLEMENTATION_WORK_ORDER` / `NOT_COMPLETION_EVIDENCE`
 Executing or reading this prompt does not prove that any listed runtime slice
 exists, passed its gates, or received authority.
 
+Current boundary: the existing `moshpit_projection.py`, `moshpit_render.py` and
+`query_moshpit()` seam provide a bounded read-only candidate, **unmounted and
+unregistered**. Extend [the existing module contract](../../../../modules/communication/moltbot_bridge/docs/interfaces/AUTH_AND_OPERATIONS.md#contract-133);
+do not duplicate it. [PR #1648](https://github.com/FOUNDUPS/Foundups-Agent/pull/1648)
+retains trusted-host reader, website and registration requirements. The broader
+emitter remains specified; authenticated integration and live runtime acceptance
+are not established by this candidate or the local unresolved-work report query.
+
 ## Mission
 
 Implement the first governed runtime slice of the **Memex Projection Emitter** described in:

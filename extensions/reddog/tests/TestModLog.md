@@ -1,3 +1,17 @@
+## 2026-12-01 — Retired progressive_execution_agent unresolved target regression
+
+- Added `work on Progressive Execution Agent FoundUp` and `work on progressive_execution_agent foundup` to `runLiveCompleteTargetTests()` in `foundup_target_resolver_regressions.js` verifying the retired ID no longer resolves as a registered RedDog target.
+
+## 2026-11-30 — Partial Markdown manifest draft grounding regressions
+
+- Added `runPartialMarkdownManifestTests()` to `foundup_target_resolver_regressions.js` verifying `The Huang Affair` / `the_affair` with real `FOUNDUP_MANIFEST_DRAFT.md` (`manifest_status: "partial"`) resolves read-only (`passed: true`, `manifest_path: null`, `safe_mutation_surfaces: []`, draft hashed in `evidence_targets`, `verifyFoundupWorkGroundingReceipt` passes), while dirty drafts (`foundup_manifest_evidence_dirty`) and `manifest_status: "exists"` non-JSON manifests still fail closed.
+
+## 2026-11-30 — Complete-target RedDog FoundUp resolver regression tests
+
+- Extracted brand-context and new complete-target regressions into `foundup_target_resolver_regressions.js` (keeping every function `<= 30` lines and every candidate JS file well within the WSP 62 400-line cap) invoked from `test_foundup_work_grounding.js`.
+- Verified `Identity Shield` / `identity_shield` / `identity-shield` / `Shield Pro` remain unresolved against the live registry (`applied: false`, `requires_wsp109_resolution: true`) instead of mis-resolving to `shield`, while `Shield`, `the Shield`, and `The Huang Affair` resolve cleanly.
+- Verified compound `shield` + `identity_shield` disambiguation, Tier 1 (`exact_id`) vs. Tier 2 (`declared_alias`) precedence, duplicate-alias/multi-target `foundup_reference_ambiguous` rejection, and `verifyFoundupWorkGroundingReceipt()` explicit/forged target validation.
+
 ## 2026-11-18 — Reconcile PR #1792 registered brand-context fixture copy and YUMORI.me grounding check
 
 - Updated `test_foundup_work_grounding.js::writeFixture()` so existing `entity.brand_context_path`

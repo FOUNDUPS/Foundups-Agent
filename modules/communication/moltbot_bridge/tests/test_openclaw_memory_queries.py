@@ -150,7 +150,108 @@ class TestUnresolvedWorkQuery:
         result = _try_memory_query(mock_dae, "what unresolved work is left?")
 
         assert result is not None
-        assert "No unresolved work found" in result
+        assert "No unresolved records in the available snapshot previews" in result
+        assert "native_queue: available-empty" in result
+        assert "self_research: available-empty" in result
+        assert "not a complete backlog" in result
+
+    def test_missing_sources_are_unknown(self, mock_dae):
+        result = query_unresolved_work(mock_dae)
+        assert "coverage is unknown" in result
+        assert "native_queue: missing; projected records: unknown" in result
+        assert "self_research: missing; projected records: unknown" in result
+        assert "No unresolved work found" not in result
+        assert "Either all work is complete" not in result
+
+    @pytest.mark.parametrize("source", ["native_queue", "self_research"])
+    @pytest.mark.parametrize("failure", ["missing", "unreadable", "invalid"])
+    def test_peer_failure_preserves_valid_results(self, mock_dae, tmp_path, monkeypatch,
+                                                caplog, source, failure):
+        reports = tmp_path / "modules/communication/moltbot_bridge/workspace/reports"
+        queue = reports / "openclaw_native_execution_queue_status.json"
+        research = reports / "openclaw_self_research_status.json"
+        queue.write_text(json.dumps({"next_ready": [{"title": "Queue work", "priority": "P0"}],
+                                     "next_audit": []}), encoding="utf-8")
+        research.write_text(json.dumps({"update_candidates": [
+            {"title": "Research work", "mps": {"priority": "P1"}}]}), encoding="utf-8")
+        failed = queue if source == "native_queue" else research
+        private = "PRIVATE_SENTINEL_C:/private/operator.json"
+        if failure == "missing":
+            failed.unlink()
+        elif failure == "invalid":
+            failed.write_text('{"private": "' + private, encoding="utf-8")
+        else:
+            import builtins
+            original_open = builtins.open
+
+            def fail_selected(path, *args, **kwargs):
+                if Path(path) == failed:
+                    raise PermissionError(private)
+                return original_open(path, *args, **kwargs)
+
+            monkeypatch.setattr(builtins, "open", fail_selected)
+        with caplog.at_level("DEBUG"):
+            result = query_unresolved_work(mock_dae)
+        assert f"{source}: {failure}; projected records: unknown" in result
+        assert ("Research work" if source == "native_queue" else "Queue work") in result
+        assert "freshness: unknown" in result
+        assert private not in result + caplog.text
+        assert str(tmp_path) not in result + caplog.text
+
+    @pytest.mark.parametrize("payload", [None, [], {}, {"next_ready": []},
+        {"next_ready": {}, "next_audit": []}, {"next_ready": [None], "next_audit": []},
+        {"next_ready": [{"title": {"private": "PRIVATE_SENTINEL"}}], "next_audit": []},
+        {"next_ready": [{"priority": ["PRIVATE_SENTINEL"]}], "next_audit": []}])
+    def test_invalid_queue_schema_is_not_empty(self, mock_dae, tmp_path, payload, caplog):
+        path = tmp_path / "modules/communication/moltbot_bridge/workspace/reports"
+        (path / "openclaw_native_execution_queue_status.json").write_text(
+            json.dumps(payload), encoding="utf-8")
+        result = query_unresolved_work(mock_dae)
+        assert "native_queue: invalid; projected records: unknown" in result
+        assert "coverage is unknown" in result
+        assert "PRIVATE_SENTINEL" not in result + caplog.text
+
+    @pytest.mark.parametrize("rows", [None, {}, [None], [{"mps": None}],
+        [{"mps": {"priority": {"private": "PRIVATE_SENTINEL"}}}],
+        [{"title": ["PRIVATE_SENTINEL"]}]])
+    def test_invalid_research_schema_is_not_empty(self, mock_dae, tmp_path, rows, caplog):
+        path = tmp_path / "modules/communication/moltbot_bridge/workspace/reports"
+        (path / "openclaw_self_research_status.json").write_text(
+            json.dumps({"update_candidates": rows}), encoding="utf-8")
+        result = query_unresolved_work(mock_dae)
+        assert "self_research: invalid; projected records: unknown" in result
+        assert "PRIVATE_SENTINEL" not in result + caplog.text
+
+    def test_invalid_utf8_is_not_empty(self, mock_dae, tmp_path):
+        path = tmp_path / "modules/communication/moltbot_bridge/workspace/reports"
+        (path / "openclaw_native_execution_queue_status.json").write_bytes(b"\xff")
+        assert "native_queue: invalid" in query_unresolved_work(mock_dae)
+
+    @pytest.mark.parametrize("timestamp,expected", [
+        (None, "unknown"), ("PRIVATE_SENTINEL_C:/private", "unknown"),
+        ({"private": "PRIVATE_SENTINEL"}, "unknown"), ("2026-11-15T12:00:00", "unknown"),
+        ("2026-11-15T12:00:00+09:00", "2026-11-15T03:00:00Z")])
+    def test_generation_time_is_bounded_metadata(self, mock_dae, tmp_path, timestamp, expected):
+        path = tmp_path / "modules/communication/moltbot_bridge/workspace/reports"
+        payload = {"next_ready": [], "next_audit": [], "generated_on": timestamp,
+                   "repo_root": "PRIVATE_SENTINEL", "diagnostics": "PRIVATE_SENTINEL"}
+        (path / "openclaw_native_execution_queue_status.json").write_text(
+            json.dumps(payload), encoding="utf-8")
+        result = query_unresolved_work(mock_dae)
+        assert f"generated_on: {expected}; freshness: unknown" in result
+        assert "PRIVATE_SENTINEL" not in result
+
+    def test_snapshot_counts_and_display_limits(self, mock_dae, tmp_path):
+        path = tmp_path / "modules/communication/moltbot_bridge/workspace/reports"
+        rows = [{"title": f"Audit {i}", "priority": "P2"} for i in range(5)]
+        (path / "openclaw_native_execution_queue_status.json").write_text(
+            json.dumps({"next_ready": [], "next_audit": rows}), encoding="utf-8")
+        (path / "openclaw_self_research_status.json").write_text(json.dumps({
+            "update_candidates": [{"title": f"Research {i}"} for i in range(5)]}), encoding="utf-8")
+        result = query_unresolved_work(mock_dae)
+        assert result.count("projected records: 5, 3 shown") == 2
+        assert "Audit 2" in result and "Audit 3" not in result
+        assert "Research 2" in result and "Research 3" not in result
 
 
 class TestRecentSessionsQuery:

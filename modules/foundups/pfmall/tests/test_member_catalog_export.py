@@ -12,7 +12,7 @@ import json
 import pytest
 from pathlib import Path
 
-from modules.foundups.pfmall.api import reset_default_shell
+from modules.foundups.pfmall.api import get_foundup, list_foundups, reset_default_shell
 from modules.foundups.pfmall.fractal_tile_graph import (
     ROOT_TILE_ID,
     build_graph_indices,
@@ -20,10 +20,13 @@ from modules.foundups.pfmall.fractal_tile_graph import (
     make_tile,
 )
 from modules.foundups.pfmall.member_catalog_export import (
+    DEFAULT_OUTPUT_PATH,
+    DEFAULT_REGISTRY_PATH,
     _OWNER_NODE_TILE_FALLBACKS,
     build_fractal_source_file_index,
     build_mall_catalog,
     export_mall_catalog,
+    is_legacy_mall_eligible,
     validate_source_file_index,
 )
 from modules.foundups.pfmall.member_presentation import (
@@ -261,3 +264,72 @@ class TestFractalSourceFileIndexProvenance:
         bad_git = dict(idx)
         bad_git["git_revision"] = ""
         assert any("git_revision" in err for err in validate_source_file_index(bad_git, pub_graph))
+
+
+EXCLUDED_HIDDEN_IDS = {"detect_ai", "getk", "layer_command", "memory_horizon", "shield"}
+EXPECTED_ELIGIBLE_IDS = {
+    "antifafm_001",
+    "eduit",
+    "esingularity_001",
+    "gotjunk_001",
+    "holoindex_prod_01",
+    "hpc",
+    "kids_episodes",
+    "kosei",
+    "magadoom_001",
+    "move2japan",
+    "trade",
+    "voteballots",
+}
+
+
+class TestLegacyMallEligibilityBoundary:
+    """Verify onboarding eligibility filter at the legacy mall-catalog export boundary."""
+
+    def test_excludes_not_listed_and_hidden_registry_entries(self):
+        internal_ids = {t["foundup_id"] for t in list_foundups()}
+        assert len(internal_ids) == 17
+        assert "progressive_execution_agent" not in internal_ids
+        assert get_foundup("progressive_execution_agent") is None
+        assert EXCLUDED_HIDDEN_IDS.issubset(internal_ids)
+
+        exported_ids = {e["foundup_id"] for e in build_mall_catalog()}
+        assert len(exported_ids) == 12
+        assert exported_ids == EXPECTED_ELIGIBLE_IDS
+        assert not (exported_ids & EXCLUDED_HIDDEN_IDS)
+        assert "progressive_execution_agent" not in exported_ids
+
+    def test_committed_legacy_catalog_matches_eligible_export(self, tmp_path):
+        committed_bytes = DEFAULT_OUTPUT_PATH.read_text(encoding="utf-8")
+        committed = json.loads(committed_bytes)
+        built = build_mall_catalog()
+        assert committed == built
+        assert {e["foundup_id"] for e in committed} == EXPECTED_ELIGIBLE_IDS
+
+        out_a = export_mall_catalog(output_path=tmp_path / "a.json")
+        out_b = export_mall_catalog(output_path=tmp_path / "b.json")
+        bytes_a = out_a.read_text(encoding="utf-8")
+        assert bytes_a == out_b.read_text(encoding="utf-8")
+        assert bytes_a == committed_bytes
+
+    def test_custom_registry_fail_closed_for_unregistered_and_hidden(self, tmp_path):
+        custom_registry = tmp_path / "foundup_registry.json"
+        custom_registry.write_text(
+            json.dumps(
+                {
+                    "schema_version": "1.0.0",
+                    "entities": [
+                        {"foundup_id": "antifafm_001", "mall_entry_status": "discoverable_only", "public_surface_status": "discoverable"},
+                        {"foundup_id": "gotjunk_001", "mall_entry_status": "listed", "public_surface_status": "listed"},
+                        {"foundup_id": "magadoom_001", "mall_entry_status": "not_listed", "public_surface_status": "discoverable"},
+                        {"foundup_id": "trade", "mall_entry_status": "discoverable_only", "public_surface_status": "hidden"},
+                        {"foundup_id": "kosei", "mall_entry_status": "not_applicable", "public_surface_status": "listed"},
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        filtered = build_mall_catalog(registry_path=custom_registry)
+        assert [e["foundup_id"] for e in filtered] == ["gotjunk_001", "antifafm_001"]
+        assert is_legacy_mall_eligible("missing_id", {}) is False
+        assert is_legacy_mall_eligible("trade", {"trade": {"public_surface_status": "discoverable"}}) is False

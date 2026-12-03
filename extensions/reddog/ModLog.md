@@ -1,3 +1,14 @@
+## 2026-11-30 — Handle partial Markdown manifest drafts explicitly in grounding
+
+- Updated `manifestState()` in `foundup_work_grounding.js` so entities with non-`exists` `manifest_status` (such as `the_affair` with `manifest_status: "partial"` and `FOUNDUP_MANIFEST_DRAFT.md`) keep hashing the declared Markdown draft into `evidence_targets` / `evidence_digests` and keep fail-closed dirty checks (`foundup_manifest_evidence_dirty`), while returning `manifest_path: null` and `safe_mutation_surfaces: []` instead of calling `JSON.parse()` on Markdown.
+- Preserved fail-closed JSON validation when `manifest_status === "exists"`. No registry or Python verifier changes required.
+
+## 2026-11-30 — Complete-target RedDog FoundUp resolver repair
+
+- Replaced substring/suffix fallback in `foundup_target_phrase.js` with exact punctuation-preserving tokenization (`exactKey`), normalized spacing (`normalizedReference`), clause-scoped explicit target extraction (`extractTargetPhrases`), and complete-target comparison.
+- Added Tier 1 (`exact_id`) precedence over Tier 2 (`declared_alias`, including `public_discovery_alias`), determiner-stripped fallback after unstripped matching (`The Huang Affair` vs. `the Shield`), and fail-closed ambiguity rejection in `foundup_brand_context.js`.
+- Recorded `matched_target_phrase` alongside `matched_reference` on `registered_foundup_target_receipt.v1` and updated `verifyFoundupWorkGroundingReceipt()` in `foundup_work_grounding.js` to verify against explicit `taskText` / `options.task_text` or `matched_target_phrase`.
+
 ## 2026-11-20 — Reuse the extension front in the Mall
 
 One extension-owned focus component now serves the panel and the public Mall

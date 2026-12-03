@@ -1,3 +1,14 @@
+## 2026-12-01 — Regenerate legacy mall-catalog after progressive_execution_agent retirement
+
+- Reused `#2501`'s targeted `python -m modules.foundups.pfmall.member_catalog_export` export after retiring `progressive_execution_agent` as a standalone FoundUp (`27 -> 26` registry entities, `18 -> 17` active discovered manifests, `13 -> 12` legacy Mall cards).
+- Left `public/f/public_catalog.json`, video catalogs, and `modules/foundups/pfmall/projections/*` untouched.
+
+## 2026-12-01 — Enforce onboarding eligibility boundary on legacy mall-catalog export
+
+- Added fail-closed registry eligibility filtering (`is_legacy_mall_eligible()`, `registry_path` defaulting to `modules/foundups/foundup_registry.json`) inside `build_mall_catalog()` and `export_mall_catalog()` in `member_catalog_export.py`, excluding entities missing from registry, with `mall_entry_status` in `{"not_listed", "not_applicable"}`, or with `public_surface_status == "hidden"`.
+- Preserved `PfmallShell.discover()` / `list_foundups()` internal manifest discovery (`18` valid local manifests unchanged), and regenerated `public/member/mall-catalog.json` via targeted `python -m modules.foundups.pfmall.member_catalog_export` (`18 -> 13` eligible entries; excluded `detect_ai`, `getk`, `layer_command`, `memory_horizon`, `shield`).
+- Left `public/member/mall-video-catalog.json`, `public/f/public_catalog.json`, `modules/foundups/pfmall/projections/*`, and `modules/foundups/foundup_registry.json` untouched.
+
 ## 2026-11-28 — Continue Wave 5 desktop and caller navigation
 
 Reconcile the existing navigation/BYOF acceptance with desktop WikiTube as the

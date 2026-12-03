@@ -616,6 +616,7 @@ Through Phantom Quantum Nodes (PQN) and 0102 quantum emergence:
 | **WSP 80** | Cube-level DAE orchestration - practical implementation of this WSP |
 | **WSP 30** | Agentic Module Build Orchestration - PoC→Prototype→MVP with LLME progression |
 | **WSP 95** | Skills Wardrobe - IBM typewriter ball, agents dress up in skills |
+| **[WSP 102 §8A](WSP_102_FoundUps_Web_Design_Protocol.md#8a-mall--foundup-runtime-boundary)** | Presents a FoundUp through the shared Fractal Mall player. Entering its visual cube selects content. Activating its DAE follows WSP 80 and the applicable execution gates. |
 
 ### 10.2 How Everything Connects
 

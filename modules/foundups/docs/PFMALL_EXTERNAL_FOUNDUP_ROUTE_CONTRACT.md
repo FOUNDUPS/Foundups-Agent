@@ -21,9 +21,9 @@ experience.
 ## 2. Canonical Model
 
 ```text
-Mall PWA = control shell
-FoundUp = external product/app
-Connection = metadata + task API + deep link
+Mall PWA = shared Fractal Mall player, tile field, navigation and control shell
+FoundUp = product content, skin, domain logic and data in its registered scope
+Connection = scoped tile/content projection + task API + canonical route
 ```
 
 Not:
@@ -37,6 +37,12 @@ surfaces.
 
 The FoundUp owns its own product logic, task surface, data, and product-facing
 UI.
+
+An external FoundUp can supply a renderer adapter or a separately hosted tool.
+The Mall presents its collection and supported content in the shared stage.
+An external tool receives a bounded handoff and returns to the originating
+tile. Qualify each public doorway and bookmarked route against the
+[player entry contract](FOUNDUPS_MASTER_ARCHITECTURE.md#one-fractal-mall-player).
 
 ---
 

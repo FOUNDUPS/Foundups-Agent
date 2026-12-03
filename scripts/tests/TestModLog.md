@@ -371,3 +371,7 @@ Existing suites inventoried before extending the security workflow contract (WSP
 Extend `test_ci_security_gate.py` to require a checksum-bound pip/certifi bootstrap before workflow dependency downloads, including the separately created Windows venv, and preserve Docker ordering. These configuration checks are distinct from a live TLS rejection test.
 
 Module-local Docker hash bootstrap parity and Node security-release pins are covered in the same security suite.
+
+## 2026-11-30 - Unresolved-work query manifest pin convergence
+
+Refreshed `scripts/reddog_backend_manifest.json` (`1,496` runtime files preserved) and backend manifest pin assertions in `test_generate_reddog_backend_manifest.py` / `extensions/reddog/backend_compatibility_constants.js` after porting `openclaw_memory_queries.py` onto `origin/main`.
