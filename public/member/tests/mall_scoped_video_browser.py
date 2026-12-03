@@ -2231,6 +2231,7 @@ def verify_public_navigation(browser_type, screenshot_dir=None):
                 route_local(route)
             try:
                 context.add_init_script(provider)
+                context.add_init_script("addEventListener('pageshow', event => { window.fixturePagePersisted = event.persisted; });")
                 context.route('**/*',routes)
                 page = context.new_page()
                 page.set_default_timeout(6000)
@@ -2261,6 +2262,19 @@ def verify_public_navigation(browser_type, screenshot_dir=None):
                     assert before['top'] > 0, before
                     if identifier == 'hpc' and screenshot_dir:
                         page.screenshot(path=screenshot_dir/f'{browser_type.name}-{label}-browse.png')
+                    # Record what native activation actually leaves behind.
+                    # Pointer focus and actionability scrolling can follow a screenshot.
+                    card.evaluate("""tile => {
+                      const key='public-navigation-fixture-click';
+                      sessionStorage.removeItem(key);
+                      tile.addEventListener('click', event => {
+                        const wrapper=tile.closest('.mall-tile-field-wrapper');
+                        sessionStorage.setItem(key, JSON.stringify({
+                          id:tile.dataset.foundupId,top:wrapper.scrollTop,trusted:event.isTrusted,
+                          box:tile.getBoundingClientRect().toJSON()
+                        }));
+                      }, {capture:true,once:true});
+                    }""")
                     start = len(documents)
                     action = card.tap if phone else card.click
                     action(position={'x':20,'y':60})
@@ -2273,13 +2287,34 @@ def verify_public_navigation(browser_type, screenshot_dir=None):
                     expect(page).to_have_url(play+'/member/')
                     expect(card).to_be_focused()
                     expect(page.get_by_role('textbox',name='Search the Mall',exact=True)).to_be_visible()
-                    expect_position(page,before['top'])
+                    departure = page.evaluate("JSON.parse(sessionStorage.getItem('public-navigation-fixture-click'))")
+                    assert departure and departure['id'] == identifier and departure['trusted'] and departure['top'] > 0, departure
+                    navigation = page.evaluate("""() => ({
+                      type:performance.getEntriesByType('navigation')[0]?.type,
+                      persisted:window.fixturePagePersisted ?? null,
+                      savedTop:history.state?.pfmallMallBrowse?.scrollTop ?? null
+                    })""")
+                    assert navigation['savedTop'] == departure['top'], {'departure':departure,'navigation':navigation}
+                    # The root uses native proximity snapping. WebKit can settle
+                    # a few CSS pixels away from the exact saved browser offset.
+                    tolerance = 8
+                    try:
+                        page.wait_for_function("""([expected,tolerance]) =>
+                            Math.abs(document.querySelector('#mallTileField').parentElement.scrollTop-expected) <= tolerance
+                        """,arg=[departure['top'],tolerance],timeout=4000)
+                    except Exception as error:
+                        raise AssertionError({'scope':identifier,'before':before,'departure':departure,
+                            'after':public_browse_position(page),'navigation':navigation}) from error
                     after = public_browse_position(page)
+                    caller_box = card.bounding_box()
+                    assert abs(caller_box['y']-departure['box']['y']) <= tolerance, {
+                        'departure':departure,'caller':caller_box,'after':after,'navigation':navigation}
                     assert after['dock'] == before['dock'], {'before':before,'after':after}
                     if identifier == 'hpc' and screenshot_dir:
                         page.screenshot(path=screenshot_dir/f'{browser_type.name}-{label}-back.png')
                     routes_seen[identifier] = {'first_request':target,'child':child,
-                        'before_top':before['top'],'after_top':after['top'],'selection':after['selection']}
+                        'before_top':before['top'],'departure':departure,'after_top':after['top'],
+                        'selection':after['selection'],'navigation':navigation,'caller_box':caller_box}
                 observed.append({'viewport':[width,height],'label':label,'browse':browse,
                     'input':'Chromium touch scroll' if touch else 'PageDown' if phone else 'browser wheel',
                     'routes':routes_seen,'root_catalog_requests':paths,'transport':transport})
