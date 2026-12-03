@@ -45,7 +45,7 @@ import re
 import subprocess
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Set, Tuple
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -1565,6 +1565,220 @@ async def classaction_get_endorsement_ballot(request: Request, case_id: str) -> 
 @app.post("/pfmall/classaction/endorsements")
 async def classaction_cast_endorsement(request: Request) -> JSONResponse:
     return await _classaction_workflow_write(request, "cast_coalition_endorsement", ("case_id",), optional=("candidate_id", "withdraw"))
+
+
+# ---------------------------------------------------------------------------
+# Manifest-Approved Public Docs & Fail-Closed FoundUp/Site Team Authorization
+# (PLAY-CA-PUBLIC-DOCS-TEAM-20261203)
+# ---------------------------------------------------------------------------
+
+_ALLOWED_GATE_ACTIONS = frozenset({"participate", "add_document", "edit", "open_team_surface"})
+_SAFE_RESOURCE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
+class FoundUpTeamAuthPolicy:
+    """Separately granted FoundUp/site team role and action-permission store.
+
+    A tile, ordinary membership, payment tier, or BYO compute never grants
+    team access or action-specific permission; authorization is checked only
+    against explicit server-side role grants bound to verified actor handles.
+    """
+
+    def __init__(
+        self,
+        *,
+        foundup_team_roles: Optional[Mapping[str, Mapping[str, FrozenSet[str]]]] = None,
+        site_team_roles: Optional[Mapping[str, Mapping[str, FrozenSet[str]]]] = None,
+        action_permissions: Optional[Mapping[str, Mapping[str, FrozenSet[str]]]] = None,
+        team_resources: Optional[Mapping[str, Mapping[str, Mapping[str, Any]]]] = None,
+    ) -> None:
+        self._foundup_team_roles: Dict[str, Dict[str, FrozenSet[str]]] = {
+            fid: {actor: frozenset(roles) for actor, roles in actors.items()}
+            for fid, actors in (foundup_team_roles or {}).items()
+        }
+        self._site_team_roles: Dict[str, Dict[str, FrozenSet[str]]] = {
+            site_id: {actor: frozenset(roles) for actor, roles in actors.items()}
+            for site_id, actors in (site_team_roles or {}).items()
+        }
+        self._action_permissions: Dict[str, Dict[str, FrozenSet[str]]] = {
+            fid: {actor: frozenset(actions) for actor, actions in actors.items()}
+            for fid, actors in (action_permissions or {}).items()
+        }
+        self._team_resources: Dict[str, Dict[str, Dict[str, Any]]] = {
+            fid: {rid: dict(res) for rid, res in resources.items()}
+            for fid, resources in (team_resources or {}).items()
+        }
+
+    def has_team_role(self, foundup_id: str, actor_handle: str, site_id: Optional[str] = None) -> bool:
+        if not actor_handle:
+            return False
+        if bool(self._foundup_team_roles.get(foundup_id, {}).get(actor_handle)):
+            return True
+        if site_id and bool(self._site_team_roles.get(site_id, {}).get(actor_handle)):
+            return True
+        return False
+
+    def has_action_permission(self, foundup_id: str, actor_handle: str, action: str, site_id: Optional[str] = None) -> bool:
+        if action not in _ALLOWED_GATE_ACTIONS or not actor_handle:
+            return False
+        if action == "open_team_surface":
+            return self.has_team_role(foundup_id, actor_handle, site_id=site_id)
+        granted = self._action_permissions.get(foundup_id, {}).get(actor_handle, frozenset())
+        return action in granted
+
+    def get_team_resource(self, foundup_id: str, resource_id: str) -> Optional[Dict[str, Any]]:
+        item = self._team_resources.get(foundup_id, {}).get(resource_id)
+        return dict(item) if item is not None else None
+
+
+@app.get("/pfmall/public-docs/{foundup_id}")
+def pfmall_get_public_docs(request: Request, foundup_id: str) -> JSONResponse:
+    """Serve manifest-approved public GitHub docs & read-only skills only (never private team data)."""
+    if not _SAFE_RESOURCE_ID_RE.fullmatch(foundup_id):
+        return JSONResponse({"detail": "invalid_foundup_id"}, status_code=422, headers={"Cache-Control": "no-store"})
+    from modules.foundups.pfmall.member_catalog_export import build_public_docs_projection
+
+    repo_root = Path(getattr(request.app.state, "public_docs_repo_root", None) or _REPO_ROOT)
+    try:
+        payload = build_public_docs_projection(foundup_id, repo_root=repo_root)
+    except PermissionError:
+        return JSONResponse({"detail": "public_docs_not_approved"}, status_code=403, headers={"Cache-Control": "no-store"})
+    except FileNotFoundError:
+        return JSONResponse({"detail": "public_docs_not_found"}, status_code=404, headers={"Cache-Control": "no-store"})
+    except ValueError:
+        return JSONResponse({"detail": "public_docs_invalid"}, status_code=422, headers={"Cache-Control": "no-store"})
+    return JSONResponse(payload, status_code=200, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/pfmall/foundups/{foundup_id}/gate-check")
+async def pfmall_contextual_gate_check(request: Request, foundup_id: str) -> JSONResponse:
+    """Contextual Gate server check preserving item/action without auto-submitting."""
+    if not _SAFE_RESOURCE_ID_RE.fullmatch(foundup_id):
+        return JSONResponse({"detail": "invalid_foundup_id"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+
+    team_policy = getattr(request.app.state, "foundup_team_auth_policy", None)
+    clerk_policy = _classaction_clerk_policy(request)
+    from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import (
+        ClerkIntakePolicy,
+        _verify_session,
+    )
+    if type(team_policy) is not FoundUpTeamAuthPolicy or type(clerk_policy) is not ClerkIntakePolicy:
+        return JSONResponse(
+            {"detail": "team_authorization_policy_unavailable", "auto_submit": False},
+            status_code=503,
+            headers=_MEMBER_PRIVATE_HEADERS,
+        )
+
+    headers = _proposal_wire_headers(request)
+    if headers is None:
+        return JSONResponse({"detail": "invalid_request", "auto_submit": False}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
+    try:
+        body = await asyncio.wait_for(_read_proposal_body(request), _PROPOSAL_READ_SECONDS)
+        payload = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_json_pairs)
+    except Exception:
+        return JSONResponse({"detail": "invalid_request", "auto_submit": False}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
+    if not isinstance(payload, dict):
+        return JSONResponse({"detail": "invalid_request", "auto_submit": False}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
+
+    action = payload.get("action")
+    item_id = payload.get("item_id")
+    site_id = payload.get("site_id")
+    if action not in _ALLOWED_GATE_ACTIONS or not isinstance(item_id, str) or not _SAFE_RESOURCE_ID_RE.fullmatch(item_id):
+        return JSONResponse({"detail": "invalid_gate_request", "auto_submit": False}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    if site_id is not None and (not isinstance(site_id, str) or not _SAFE_RESOURCE_ID_RE.fullmatch(site_id)):
+        return JSONResponse({"detail": "invalid_gate_request", "auto_submit": False}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+
+    ctx = await run_in_threadpool(_verify_session, headers, clerk_policy)
+    if not ctx.authenticated:
+        return JSONResponse(
+            {
+                "authorized": False,
+                "required_gate": "sign_in",
+                "detail": "not_authorized",
+                "foundup_id": foundup_id,
+                "item_id": item_id,
+                "action": action,
+                "auto_submit": False,
+            },
+            status_code=401,
+            headers=_MEMBER_PRIVATE_HEADERS,
+        )
+    admission_err = await _classaction_admission_error(request, ctx.requester_handle)
+    if admission_err is not None:
+        return admission_err
+
+    # Explicitly ignore any client-asserted payment/membership/BYO-compute/tile hints.
+    allowed = team_policy.has_action_permission(foundup_id, ctx.requester_handle, action, site_id=site_id)
+    if not allowed:
+        gate_kind = "team_role" if action == "open_team_surface" else "action_permission"
+        detail_code = "team_role_required" if action == "open_team_surface" else "action_permission_required"
+        return JSONResponse(
+            {
+                "authorized": False,
+                "required_gate": gate_kind,
+                "detail": detail_code,
+                "foundup_id": foundup_id,
+                "item_id": item_id,
+                "action": action,
+                "auto_submit": False,
+            },
+            status_code=403,
+            headers=_MEMBER_PRIVATE_HEADERS,
+        )
+
+    return JSONResponse(
+        {
+            "authorized": True,
+            "required_gate": "none",
+            "foundup_id": foundup_id,
+            "item_id": item_id,
+            "action": action,
+            "auto_submit": False,
+        },
+        status_code=200,
+        headers=_MEMBER_PRIVATE_HEADERS,
+    )
+
+
+@app.get("/pfmall/foundups/{foundup_id}/team-resources/{resource_id}")
+async def pfmall_get_team_resource(
+    request: Request,
+    foundup_id: str,
+    resource_id: str,
+    site_id: Optional[str] = Query(None),
+) -> JSONResponse:
+    """Direct-route private team read: requires Clerk auth, admission, and separate team role."""
+    if not _SAFE_RESOURCE_ID_RE.fullmatch(foundup_id) or not _SAFE_RESOURCE_ID_RE.fullmatch(resource_id):
+        return JSONResponse({"detail": "invalid_resource_identifier"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    if site_id is not None and not _SAFE_RESOURCE_ID_RE.fullmatch(site_id):
+        return JSONResponse({"detail": "invalid_resource_identifier"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+
+    team_policy = getattr(request.app.state, "foundup_team_auth_policy", None)
+    clerk_policy = _classaction_clerk_policy(request)
+    from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import ClerkIntakePolicy
+
+    if type(team_policy) is not FoundUpTeamAuthPolicy or type(clerk_policy) is not ClerkIntakePolicy:
+        return JSONResponse(
+            {"detail": "team_authorization_policy_unavailable"},
+            status_code=503,
+            headers=_MEMBER_PRIVATE_HEADERS,
+        )
+
+    ctx = await _verify_member_get_session(request, clerk_policy)
+    if ctx is None or not ctx.authenticated:
+        return JSONResponse({"detail": "not_authorized"}, status_code=401, headers=_MEMBER_PRIVATE_HEADERS)
+    admission_err = await _classaction_admission_error(request, ctx.requester_handle)
+    if admission_err is not None:
+        return admission_err
+
+    # Membership, payment, tile visibility, or BYO compute never grant team access.
+    if not team_policy.has_team_role(foundup_id, ctx.requester_handle, site_id=site_id):
+        return JSONResponse({"detail": "team_role_required"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+
+    resource = team_policy.get_team_resource(foundup_id, resource_id)
+    if resource is None:
+        return JSONResponse({"detail": "team_resource_not_found"}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
+    return JSONResponse(resource, status_code=200, headers=_MEMBER_PRIVATE_HEADERS)
 
 
 # ---------------------------------------------------------------------------

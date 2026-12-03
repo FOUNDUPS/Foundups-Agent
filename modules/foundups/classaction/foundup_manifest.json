@@ -113,5 +113,78 @@
     "job_contract_source": "modules/communication/moltbot_bridge/src/foundup_job_contract.py",
     "notes": "Declaration only; grants no deployment, live intake, counsel admission, or execution authority."
   },
+  "public_documentation": {
+    "schema_version": "pfmall_public_docs_manifest.v1",
+    "approval_status": "MANIFEST_APPROVED_PUBLIC_GITHUB",
+    "repository": "FOUNDUPS/Foundups-Agent",
+    "main_baseline_revision": "d7ce4e974226651844945ece38270d609c30c0f0",
+    "source_branch": "feat/classaction-pfmall-poc-20261202",
+    "overview": {
+      "outcome": "Public guests read manifest-approved ClassAction engineering documentation and read-only governance skills inside the shared Play FoundUps Mall Canvas, while participation, document addition, editing, and team workspaces remain gated server-side.",
+      "solution": "Project manifest-approved public GitHub documentation and read-only skills into the existing shared WikiTube Canvas and chapter/document rail, backed by one contextual Gate and separately granted FoundUp/site team roles.",
+      "pain": "Unverified intake, parallel reader windows, and blurred public/team boundaries obscure what is approved for public reading versus what requires separate team authority."
+    },
+    "sources": [
+      {
+        "doc_id": "classaction-readme",
+        "kind": "document",
+        "title": "ClassAction Overview & Namespace",
+        "subtitle": "Public GitHub module README and route/app contract",
+        "source_path": "modules/foundups/classaction/README.md",
+        "pinned_revision": "2de1db1a7fd899a80f1f1ce14670485f58f98ecd",
+        "read_only": true,
+        "executable_from_reader": false
+      },
+      {
+        "doc_id": "classaction-roadmap",
+        "kind": "roadmap",
+        "title": "ClassAction Roadmap (Stage 1 -> Stage 3)",
+        "subtitle": "Public GitHub delivery stages and open production gates",
+        "source_path": "modules/foundups/classaction/ROADMAP.md",
+        "pinned_revision": "2de1db1a7fd899a80f1f1ce14670485f58f98ecd",
+        "read_only": true,
+        "executable_from_reader": false
+      },
+      {
+        "doc_id": "classaction-skill-hub-architect",
+        "kind": "skill",
+        "title": "Skill: classaction-hub-architect",
+        "subtitle": "Read-only public GitHub skill specification (viewing never executes)",
+        "source_path": ".claude/skills/classaction-hub-architect/SKILL.md",
+        "pinned_revision": "aed9e079b45a3d4f332b6749538ee827f422e0de",
+        "read_only": true,
+        "executable_from_reader": false
+      },
+      {
+        "doc_id": "classaction-interface",
+        "kind": "implementation",
+        "title": "ClassAction Public Interface",
+        "subtitle": "Public GitHub module contract and exported surfaces",
+        "source_path": "modules/foundups/classaction/INTERFACE.md",
+        "pinned_revision": "70a4c972eab6f28bea9a043d15a3800d10fe9878",
+        "read_only": true,
+        "executable_from_reader": false
+      }
+    ],
+    "missing_sources": [
+      {
+        "source_kind": "intake_packet",
+        "status": "MISSING",
+        "reason": "No dedicated docs/foundups/intake/classaction/ packet exists; proposed intake injector, onboarding SKILLz, and AI Koban scout paths are absent on main d7ce4e974."
+      },
+      {
+        "source_kind": "public_case_dossiers",
+        "status": "HELD",
+        "reason": "Real case files, private Mosh Pits, internal GitHub/Drive material, and correspondence stay excluded from public preview pending document-specific clearance."
+      }
+    ],
+    "locked_team_surface": {
+      "tile_id": "classaction_team_surface",
+      "display_label": "Team Workspace",
+      "access_class": "team_role_required",
+      "action": "open_team_surface",
+      "policy_note": "Requires a separately granted FoundUp or site team role. A tile, membership, payment, or BYO compute grants no team access. Drive and GitHub permissions stay at origin."
+    }
+  },
   "signature": ""
 }

@@ -14,8 +14,11 @@ it just consumes a generated file instead of a hand-edited one.
 
 import argparse
 import copy
+import hashlib
 import json
 import logging
+import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
@@ -544,15 +547,259 @@ def export_architect_source_file_index(
     return resolved_out
 
 
+PUBLIC_DOCS_SCHEMA_VERSION = "pfmall_public_docs_projection.v1"
+_PUBLIC_DOCS_APPROVAL_STATUS = "MANIFEST_APPROVED_PUBLIC_GITHUB"
+_PUBLIC_DOCS_FORBIDDEN_RE = re.compile(
+    r"docs\.google\.com/document/d/|Sentinel_[0-9a-f]{16,}|open-research\.json",
+    re.IGNORECASE,
+)
+
+
+def _slugify_section_id(heading: str, idx: int) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", heading.lower()).strip("-")
+    return f"sec-{idx}-{slug[:48]}" if slug else f"sec-{idx}"
+
+
+def _parse_markdown_sections(raw_markdown: str, fallback_heading: str) -> List[Dict[str, str]]:
+    """Parse public GitHub markdown into deterministic read-only section anchors."""
+    text = raw_markdown.replace("\r\n", "\n").strip()
+    # Strip optional YAML frontmatter from SKILL.md without executing anything.
+    if text.startswith("---\n"):
+        end_fm = text.find("\n---\n", 4)
+        if end_fm != -1:
+            text = text[end_fm + 5 :].strip()
+    lines = text.split("\n")
+    sections: List[Dict[str, str]] = []
+    current_heading = fallback_heading
+    buf: List[str] = []
+
+    def _flush() -> None:
+        body = "\n".join(buf).strip()
+        if body:
+            idx = len(sections) + 1
+            sections.append(
+                {
+                    "section_id": _slugify_section_id(current_heading, idx),
+                    "heading": current_heading,
+                    "body": body,
+                }
+            )
+
+    for line in lines:
+        m = re.match(r"^#{1,3}\s+(.+?)\s*$", line)
+        if m:
+            _flush()
+            current_heading = m.group(1).strip()
+            buf = []
+        else:
+            buf.append(line)
+    _flush()
+    if not sections:
+        sections.append(
+            {
+                "section_id": "sec-1-overview",
+                "heading": fallback_heading,
+                "body": text or "(Empty public source document.)",
+            }
+        )
+    return sections
+
+
+def _safe_repo_relative_path(repo_root: Path, rel_path: str) -> Path:
+    if not isinstance(rel_path, str) or not rel_path.strip() or rel_path.startswith(("/", "\\")):
+        raise ValueError(f"Invalid manifest public doc path: {rel_path!r}")
+    norm = rel_path.replace("\\", "/")
+    if ".." in norm.split("/"):
+        raise ValueError(f"Path traversal forbidden in public doc path: {rel_path!r}")
+    resolved_root = repo_root.resolve()
+    candidate = (resolved_root / norm).resolve()
+    if resolved_root not in candidate.parents or not candidate.is_file():
+        raise FileNotFoundError(f"Manifest public doc source not found: {rel_path}")
+    return candidate
+
+
+def _resolve_pinned_git_revision(repo_root: Path, fallback_ref: str) -> str:
+    try:
+        sha = subprocess.check_output(
+            ["git", "-C", str(repo_root), "rev-parse", "HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        if re.fullmatch(r"[0-9a-f]{40}", sha):
+            return sha
+    except Exception:
+        pass
+    return fallback_ref
+
+
+def build_public_docs_projection(
+    foundup_id: str,
+    repo_root: Path = _REPO_ROOT,
+    registry_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Build manifest-approved public GitHub documentation & read-only skills projection.
+
+    Fail-closed: requires BOTH approved registry visibility (not hidden/not_listed)
+    AND explicit manifest ``public_documentation.approval_status == MANIFEST_APPROVED_PUBLIC_GITHUB``.
+    Raw registry rows alone never confer publication approval. Reading a skill never executes it.
+    """
+    if not isinstance(foundup_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", foundup_id):
+        raise ValueError("Invalid foundup_id")
+    registry_by_id = _load_registry_by_id(registry_path or (repo_root / "modules" / "foundups" / "foundup_registry.json"))
+    if not is_legacy_mall_eligible(foundup_id, registry_by_id):
+        raise PermissionError(f"FoundUp {foundup_id!r} is not approved for public Mall discovery")
+
+    manifest_path = repo_root / "modules" / "foundups" / foundup_id / "foundup_manifest.json"
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"Manifest missing for {foundup_id!r}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    pub_cfg = manifest.get("public_documentation")
+    if not isinstance(pub_cfg, Mapping) or pub_cfg.get("approval_status") != _PUBLIC_DOCS_APPROVAL_STATUS:
+        raise PermissionError(f"Manifest public_documentation approval missing for {foundup_id!r}")
+
+    repository = str(pub_cfg.get("repository") or "FOUNDUPS/Foundups-Agent")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise ValueError("Invalid repository identifier")
+    main_baseline = str(pub_cfg.get("main_baseline_revision") or "")
+    source_branch = str(pub_cfg.get("source_branch") or "main")
+    manifest_rev = str(pub_cfg.get("pinned_revision") or "").strip()
+    if re.fullmatch(r"[0-9a-f]{40}", manifest_rev):
+        pinned_rev = manifest_rev
+    elif re.fullmatch(r"[0-9a-f]{40}", main_baseline):
+        pinned_rev = main_baseline
+    else:
+        pinned_rev = _resolve_pinned_git_revision(repo_root, source_branch)
+
+    raw_sources = pub_cfg.get("sources")
+    if not isinstance(raw_sources, list) or not raw_sources:
+        raise ValueError("Manifest public_documentation.sources must be a non-empty list")
+
+    documents: List[Dict[str, Any]] = []
+    for entry in raw_sources:
+        if not isinstance(entry, Mapping):
+            continue
+        doc_id = str(entry.get("doc_id") or "").strip()
+        kind = str(entry.get("kind") or "document").strip()
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", doc_id):
+            raise ValueError(f"Invalid doc_id: {doc_id!r}")
+        if kind not in ("document", "roadmap", "skill", "intake", "implementation"):
+            raise ValueError(f"Invalid public doc kind: {kind!r}")
+        rel_path = str(entry.get("source_path") or "").strip()
+        disk_path = _safe_repo_relative_path(repo_root, rel_path)
+        raw_bytes = disk_path.read_bytes()
+        raw_text = raw_bytes.decode("utf-8")
+        if _PUBLIC_DOCS_FORBIDDEN_RE.search(raw_text):
+            raise ValueError(f"Forbidden private locator detected in public source: {rel_path}")
+        content_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+        norm_rel = rel_path.replace("\\", "/")
+        entry_rev = str(entry.get("pinned_revision") or "").strip()
+        doc_rev = entry_rev if re.fullmatch(r"[0-9a-f]{40}", entry_rev) else pinned_rev
+        sections = _parse_markdown_sections(raw_text, str(entry.get("title") or doc_id))
+        documents.append(
+            {
+                "doc_id": doc_id,
+                "foundup_id": foundup_id,
+                "kind": kind,
+                "title": str(entry.get("title") or doc_id),
+                "subtitle": str(entry.get("subtitle") or ""),
+                "source_path": norm_rel,
+                "canonical_github_url": f"https://github.com/{repository}/blob/{doc_rev}/{norm_rel}",
+                "pinned_revision": doc_rev,
+                "content_sha256": content_sha256,
+                "read_only": True,
+                "executable_from_reader": False,
+                "execution_notice": (
+                    "Read-only skill view — reading a skill never executes it."
+                    if kind == "skill"
+                    else "Manifest-approved public GitHub documentation (read-only)."
+                ),
+                "sections": sections,
+            }
+        )
+
+    overview_raw = pub_cfg.get("overview") if isinstance(pub_cfg.get("overview"), Mapping) else {}
+    overview = {
+        "outcome": str(overview_raw.get("outcome") or ""),
+        "solution": str(overview_raw.get("solution") or ""),
+        "pain": str(overview_raw.get("pain") or ""),
+    }
+
+    missing_sources = []
+    for miss in pub_cfg.get("missing_sources") or []:
+        if isinstance(miss, Mapping):
+            missing_sources.append(
+                {
+                    "source_kind": str(miss.get("source_kind") or "unknown"),
+                    "status": str(miss.get("status") or "MISSING"),
+                    "reason": str(miss.get("reason") or ""),
+                }
+            )
+
+    locked_raw = pub_cfg.get("locked_team_surface") if isinstance(pub_cfg.get("locked_team_surface"), Mapping) else None
+    locked_team_surface = None
+    if locked_raw:
+        locked_team_surface = {
+            "tile_id": str(locked_raw.get("tile_id") or f"{foundup_id}_team_surface"),
+            "display_label": str(locked_raw.get("display_label") or "Team Workspace"),
+            "access_class": "team_role_required",
+            "action": "open_team_surface",
+            "policy_note": str(
+                locked_raw.get("policy_note")
+                or "Requires a separately granted FoundUp or site team role. Membership, payment, or BYO compute grants no team access."
+            ),
+        }
+
+    payload: Dict[str, Any] = {
+        "schema_version": PUBLIC_DOCS_SCHEMA_VERSION,
+        "foundup_id": foundup_id,
+        "display_name": str(manifest.get("name") or foundup_id),
+        "routing_prefix": str(manifest.get("routing_prefix") or f"/f/{foundup_id}"),
+        "entry_url": str(manifest.get("entry_url") or f"/{foundup_id}/"),
+        "approval_status": _PUBLIC_DOCS_APPROVAL_STATUS,
+        "repository": repository,
+        "main_baseline_revision": main_baseline,
+        "source_branch": source_branch,
+        "pinned_revision": pinned_rev,
+        "overview": overview,
+        "documents": documents,
+        "missing_sources": missing_sources,
+        "locked_team_surface": locked_team_surface,
+    }
+    serialized = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+    if _PUBLIC_DOCS_FORBIDDEN_RE.search(serialized):
+        raise ValueError("Forbidden private reference detected in public docs projection output")
+    return payload
+
+
+def export_public_docs_projection(
+    foundup_id: str,
+    output_path: Optional[Path] = None,
+    repo_root: Path = _REPO_ROOT,
+) -> Path:
+    """Export manifest-approved public docs projection to public/member/discovery/docs/<id>.public.json."""
+    payload = build_public_docs_projection(foundup_id, repo_root=repo_root)
+    target = output_path or (repo_root / "public" / "member" / "discovery" / "docs" / f"{foundup_id}.public.json")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    logger.info("[PFMALL-EXPORT] Wrote %d public docs/skills for %s to %s", len(payload["documents"]), foundup_id, target)
+    return target
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     """CLI entry point."""
     parser = argparse.ArgumentParser(description="Export p.fMALL member catalogs.")
     parser.add_argument("--fractal-graph", action="store_true", help="Export modules/foundups/pfmall/projections/fractal_tile_graph.public.json")
     parser.add_argument("--architect-output", type=Path, default=None, help="Optional destination outside public/ for 012_architect graph")
+    parser.add_argument("--public-docs", type=str, default=None, help="Export manifest-approved public GitHub docs/skills for a foundup_id")
     parser.add_argument("--all", action="store_true", help="Export both mall-catalog.json and modules/foundups/pfmall/projections/fractal_tile_graph.public.json")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    if args.public_docs:
+        docs_path = export_public_docs_projection(args.public_docs)
+        print(f"Generated {docs_path} ({docs_path.stat().st_size} bytes)")
+        if not args.all and not args.fractal_graph and args.architect_output is None:
+            return
     if (not args.fractal_graph and args.architect_output is None) or args.all:
         path = export_mall_catalog()
         print(f"Generated {path} ({path.stat().st_size} bytes)")

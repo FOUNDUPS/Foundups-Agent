@@ -1521,9 +1521,11 @@
       'video-player-full-video',
       'video-player-mall',
       'video-player-queue-docked',
+      'public-doc-player',
       'chrome-hidden',
       'is-tucked'
     );
+    docCanvasState = null;
     inline = false;
     floating = false;
     theater = false;
@@ -2171,9 +2173,359 @@
     return { media: media, motion: motion, imageFallback: imageFallback };
   }
 
+  // Manifest-approved public GitHub documentation & read-only skills canvas.
+  // Reuses #videoPlayerFullscreen and .video-player-queue-rail; never executes skills.
+  var docCanvasState = null;
+
+  function isPublicDocItem(video) {
+    var doc = video?.public_doc;
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return false;
+    if (doc.approval_status !== 'MANIFEST_APPROVED_PUBLIC_GITHUB') return false;
+    if (doc.read_only !== true || doc.executable_from_reader !== false) return false;
+    if (typeof doc.doc_id !== 'string' || !doc.doc_id || !Array.isArray(doc.sections) || !doc.sections.length) return false;
+    try {
+      var gh = new URL(doc.canonical_github_url);
+      if (gh.protocol !== 'https:' || gh.hostname !== 'github.com' || gh.username || gh.password || gh.port) return false;
+    } catch (e) {
+      return false;
+    }
+    return true;
+  }
+
+  function createPublicDocCanvas(video) {
+    var doc = video.public_doc;
+    var generation = renderGeneration;
+    var foundupId = doc.foundup_id || currentFoundUpId || 'classaction';
+    var firstSectionId = doc.sections[0]?.section_id || 'sec-1';
+    docCanvasState = {
+      foundupId: foundupId,
+      docId: doc.doc_id,
+      kind: doc.kind || 'document',
+      title: doc.title || video.title || doc.doc_id,
+      mode: 'doc',
+      sectionId: firstSectionId,
+      scrollTop: 0,
+      savedReturn: null
+    };
+
+    var canvas = document.createElement('section');
+    canvas.className = 'video-player-doc-canvas';
+    canvas.setAttribute('aria-label', (doc.title || 'Public documentation') + ' — read-only canvas');
+    canvas.dataset.docId = doc.doc_id;
+    canvas.dataset.docKind = doc.kind || 'document';
+    canvas.dataset.readOnly = 'true';
+    canvas.dataset.executable = 'false';
+
+    // Mode bar: Full Screen / Split toggle, Videos switch, contextual member-gated actions.
+    var modeBar = document.createElement('div');
+    modeBar.className = 'video-player-doc-mode-bar';
+    modeBar.setAttribute('role', 'toolbar');
+    modeBar.setAttribute('aria-label', 'Canvas reading and video controls');
+
+    var fsBtn = document.createElement('button');
+    fsBtn.type = 'button';
+    fsBtn.className = 'video-player-doc-btn';
+    fsBtn.dataset.docAction = 'toggle-fullscreen';
+    function syncFsButton() {
+      var isFull = container.classList.contains('video-player-full-video');
+      fsBtn.textContent = isFull ? 'Split Canvas' : 'Full Screen';
+      fsBtn.setAttribute('aria-pressed', String(isFull));
+    }
+    syncFsButton();
+
+    var videosBtn = document.createElement('button');
+    videosBtn.type = 'button';
+    videosBtn.className = 'video-player-doc-btn';
+    videosBtn.dataset.docAction = 'videos';
+    videosBtn.textContent = 'Videos';
+    videosBtn.setAttribute('aria-pressed', 'false');
+
+    var gateActions = [
+      { action: 'participate', label: 'Participate' },
+      { action: 'add_document', label: '+ Add Doc' },
+      { action: 'edit', label: 'Edit' }
+    ];
+    modeBar.append(fsBtn, videosBtn);
+    gateActions.forEach(function (spec) {
+      var gBtn = document.createElement('button');
+      gBtn.type = 'button';
+      gBtn.className = 'video-player-doc-btn video-player-doc-btn-gate';
+      gBtn.dataset.docGateAction = spec.action;
+      gBtn.textContent = spec.label;
+      gBtn.addEventListener('click', function () {
+        window.mallVideoProjection?.showContextualGate?.({
+          foundupId: foundupId,
+          itemId: doc.doc_id,
+          itemTitle: doc.title || doc.doc_id,
+          action: spec.action,
+          sectionId: docCanvasState?.sectionId || firstSectionId
+        }, false, gBtn);
+      });
+      modeBar.append(gBtn);
+    });
+
+    // Provenance & read-only metadata bar.
+    var meta = document.createElement('div');
+    meta.className = 'video-player-doc-meta';
+    var kindBadge = document.createElement('span');
+    kindBadge.className = 'video-player-doc-kind' + (doc.kind === 'skill' ? ' is-skill' : '');
+    kindBadge.textContent = doc.kind === 'skill' ? 'SKILL · READ-ONLY' : String(doc.kind || 'document').toUpperCase();
+    var notice = document.createElement('span');
+    notice.className = 'video-player-doc-notice';
+    notice.textContent = doc.execution_notice || (doc.kind === 'skill'
+      ? 'Read-only skill view — reading a skill never executes it.'
+      : 'Manifest-approved public GitHub documentation (read-only).');
+    var revLink = document.createElement('a');
+    revLink.className = 'video-player-doc-github';
+    revLink.href = doc.canonical_github_url;
+    revLink.target = '_blank';
+    revLink.rel = 'noopener noreferrer';
+    revLink.textContent = 'GitHub ' + doc.source_path + ' @ ' + String(doc.pinned_revision || '').slice(0, 7);
+    meta.append(kindBadge, notice, revLink);
+
+    // Chapter / section anchor strip (stays usable in Full Screen when queue rail is hidden).
+    var chapters = document.createElement('nav');
+    chapters.className = 'video-player-doc-chapters';
+    chapters.setAttribute('aria-label', 'Document sections');
+    var chapterButtons = {};
+
+    // Scrollable read-only document body.
+    var scrollEl = document.createElement('div');
+    scrollEl.className = 'video-player-doc-scroll';
+    scrollEl.tabIndex = 0;
+    scrollEl.setAttribute('role', 'region');
+    scrollEl.setAttribute('aria-label', 'Document text');
+
+    var overview = doc.overview;
+    if (overview && (overview.outcome || overview.solution || overview.pain)) {
+      var overviewCard = document.createElement('aside');
+      overviewCard.className = 'video-player-doc-overview';
+      var ovTitle = document.createElement('h3');
+      ovTitle.textContent = 'FoundUp Overview';
+      overviewCard.append(ovTitle);
+      [['Outcome', overview.outcome], ['Solution', overview.solution], ['Pain', overview.pain]].forEach(function (pair) {
+        if (!pair[1]) return;
+        var row = document.createElement('p');
+        var label = document.createElement('strong');
+        label.textContent = pair[0] + ': ';
+        row.append(label, document.createTextNode(pair[1]));
+        overviewCard.append(row);
+      });
+      scrollEl.append(overviewCard);
+    }
+
+    var sectionEls = [];
+    doc.sections.forEach(function (sec, sIdx) {
+      var secId = sec.section_id || ('sec-' + (sIdx + 1));
+      var headingText = sec.heading || ('Section ' + (sIdx + 1));
+
+      var cBtn = document.createElement('button');
+      cBtn.type = 'button';
+      cBtn.className = 'video-player-doc-chapter-btn' + (sIdx === 0 ? ' active' : '');
+      cBtn.dataset.sectionJump = secId;
+      cBtn.textContent = headingText;
+      if (sIdx === 0) cBtn.setAttribute('aria-current', 'true');
+      chapters.append(cBtn);
+      chapterButtons[secId] = cBtn;
+
+      var secEl = document.createElement('section');
+      secEl.className = 'video-player-doc-section';
+      secEl.dataset.sectionId = secId;
+      var h3 = document.createElement('h3');
+      h3.textContent = headingText;
+      var body = document.createElement('pre');
+      body.className = 'video-player-doc-body';
+      body.textContent = sec.body || '';
+      secEl.append(h3, body);
+      scrollEl.append(secEl);
+      sectionEls.push({ id: secId, heading: headingText, el: secEl });
+
+      cBtn.addEventListener('click', function () {
+        var top = Math.max(0, secEl.offsetTop - 8);
+        scrollEl.scrollTop = top;
+        setActiveSection(secId);
+        if (docCanvasState) {
+          docCanvasState.scrollTop = scrollEl.scrollTop;
+        }
+      });
+    });
+
+    if (Array.isArray(doc.missing_sources) && doc.missing_sources.length) {
+      var missingBox = document.createElement('aside');
+      missingBox.className = 'video-player-doc-missing';
+      var mTitle = document.createElement('h3');
+      mTitle.textContent = 'Unavailable / Held Sources (Explicit)';
+      missingBox.append(mTitle);
+      doc.missing_sources.forEach(function (miss) {
+        var mp = document.createElement('p');
+        var tag = document.createElement('strong');
+        tag.textContent = String(miss.source_kind || 'source') + ' [' + String(miss.status || 'MISSING') + ']: ';
+        mp.append(tag, document.createTextNode(String(miss.reason || '')));
+        missingBox.append(mp);
+      });
+      scrollEl.append(missingBox);
+    }
+
+    function setActiveSection(secId) {
+      if (docCanvasState) docCanvasState.sectionId = secId;
+      Object.keys(chapterButtons).forEach(function (id) {
+        var active = id === secId;
+        chapterButtons[id].classList.toggle('active', active);
+        if (active) chapterButtons[id].setAttribute('aria-current', 'true');
+        else chapterButtons[id].removeAttribute('aria-current');
+      });
+    }
+
+    function computeVisibleSectionId() {
+      var currentTop = scrollEl.scrollTop + 24;
+      var matched = sectionEls[0]?.id || firstSectionId;
+      for (var i = 0; i < sectionEls.length; i++) {
+        if (sectionEls[i].el.offsetTop <= currentTop) {
+          matched = sectionEls[i].id;
+        } else {
+          break;
+        }
+      }
+      return matched;
+    }
+
+    scrollEl.addEventListener('scroll', function () {
+      if (!isOpen || generation !== renderGeneration || !docCanvasState || docCanvasState.mode !== 'doc') return;
+      docCanvasState.scrollTop = scrollEl.scrollTop;
+      setActiveSection(computeVisibleSectionId());
+    }, { passive: true });
+
+    // Videos sub-view inside the exact same WikiTube Canvas stage + Read Source return.
+    var videosPane = document.createElement('div');
+    videosPane.className = 'video-player-doc-videos-pane';
+    videosPane.hidden = true;
+    var vHead = document.createElement('h3');
+    vHead.textContent = 'Videos · ' + (doc.title || doc.doc_id);
+    var vAnchorNote = document.createElement('p');
+    vAnchorNote.className = 'video-player-doc-return-anchor';
+    var vBody = document.createElement('p');
+    vBody.className = 'video-player-doc-videos-note';
+    vBody.textContent = 'No public-approved video reactions are attached to this engineering document in this preview. Private team material stays closed behind separate FoundUp/site team roles.';
+    var vActions = document.createElement('div');
+    vActions.className = 'video-player-doc-videos-actions';
+
+    var readSourceBtn = document.createElement('button');
+    readSourceBtn.type = 'button';
+    readSourceBtn.className = 'video-player-doc-btn video-player-doc-btn-primary';
+    readSourceBtn.dataset.docAction = 'read-source';
+    readSourceBtn.textContent = 'Read Source';
+
+    var postVideoBtn = document.createElement('button');
+    postVideoBtn.type = 'button';
+    postVideoBtn.className = 'video-player-doc-btn';
+    postVideoBtn.dataset.docGateAction = 'participate';
+    postVideoBtn.textContent = 'Participate (Member Gate)';
+    postVideoBtn.addEventListener('click', function () {
+      window.mallVideoProjection?.showContextualGate?.({
+        foundupId: foundupId,
+        itemId: doc.doc_id,
+        itemTitle: doc.title || doc.doc_id,
+        action: 'participate',
+        sectionId: docCanvasState?.savedReturn?.sectionId || docCanvasState?.sectionId || firstSectionId
+      }, false, postVideoBtn);
+    });
+
+    vActions.append(readSourceBtn, postVideoBtn);
+    videosPane.append(vHead, vAnchorNote, vBody, vActions);
+
+    function enterVideosView() {
+      if (!docCanvasState) return;
+      var activeSecId = computeVisibleSectionId();
+      var activeSec = sectionEls.find(function (s) { return s.id === activeSecId; });
+      docCanvasState.savedReturn = {
+        docId: doc.doc_id,
+        sectionId: activeSecId,
+        scrollTop: scrollEl.scrollTop,
+        wasFullScreen: container.classList.contains('video-player-full-video')
+      };
+      docCanvasState.mode = 'videos';
+      canvas.classList.add('is-videos-view');
+      scrollEl.hidden = true;
+      chapters.hidden = true;
+      videosPane.hidden = false;
+      videosBtn.setAttribute('aria-pressed', 'true');
+      vAnchorNote.textContent = 'Saved reading position: ' + (activeSec ? activeSec.heading : activeSecId) +
+        ' (' + Math.round(docCanvasState.savedReturn.scrollTop) + 'px)' +
+        (docCanvasState.savedReturn.wasFullScreen ? ' · Full Screen' : ' · Split Canvas');
+      readSourceBtn.focus({ preventScroll: true });
+    }
+
+    function restoreReadSource() {
+      if (!docCanvasState) return;
+      var saved = docCanvasState.savedReturn;
+      docCanvasState.mode = 'doc';
+      canvas.classList.remove('is-videos-view');
+      videosPane.hidden = true;
+      chapters.hidden = false;
+      scrollEl.hidden = false;
+      videosBtn.setAttribute('aria-pressed', 'false');
+      if (saved) {
+        if (saved.wasFullScreen && !container.classList.contains('video-player-full-video')) {
+          applyWikiTubePresentation(false, true);
+        } else if (!saved.wasFullScreen && container.classList.contains('video-player-full-video')) {
+          applyWikiTubePresentation(false, false);
+        }
+        syncFsButton();
+        setActiveSection(saved.sectionId);
+        var targetTop = Math.max(0, Number(saved.scrollTop) || 0);
+        scrollEl.scrollTop = targetTop;
+        docCanvasState.scrollTop = scrollEl.scrollTop;
+        requestAnimationFrame(function () {
+          if (!isOpen || generation !== renderGeneration || !scrollEl.isConnected || docCanvasState?.mode !== 'doc') return;
+          scrollEl.scrollTop = targetTop;
+          docCanvasState.scrollTop = scrollEl.scrollTop;
+          setActiveSection(saved.sectionId);
+          scrollEl.focus({ preventScroll: true });
+        });
+      }
+    }
+
+    fsBtn.addEventListener('click', function () {
+      if (container.classList.contains('video-player-full-video')) {
+        openWikiTube();
+      } else {
+        openFullVideo();
+      }
+      syncFsButton();
+      fsBtn.focus({ preventScroll: true });
+    });
+
+    videosBtn.addEventListener('click', function () {
+      if (docCanvasState?.mode === 'videos') restoreReadSource();
+      else enterVideosView();
+    });
+
+    readSourceBtn.addEventListener('click', restoreReadSource);
+
+    canvas.append(modeBar, meta, chapters, scrollEl, videosPane);
+    stage.replaceChildren(canvas);
+    playbackStatus = {
+      provider: 'public-doc',
+      state: 'reading',
+      videoId: doc.doc_id,
+      mode: currentModeName(),
+      tucked: false
+    };
+    resetChromeTimer();
+  }
+
   // ─── Render Video ───
   function updateVideoCaption(video) {
     var sourceLink = topBar.querySelector('.video-player-source');
+    if (isPublicDocItem(video)) {
+      var doc = video.public_doc;
+      sourceLink.href = doc.canonical_github_url;
+      sourceLink.textContent = 'GitHub · ' + String(doc.pinned_revision || '').slice(0, 7);
+      sourceLink.setAttribute('aria-label', 'View canonical GitHub source at revision ' + String(doc.pinned_revision || '').slice(0, 7));
+      sourceLink.hidden = false;
+      titleEl.textContent = doc.title || video.title || '';
+      return doc.canonical_github_url;
+    }
     var originalUrl = scopedPlayer ? scopedSourceUrl(video) : '';
     sourceLink.hidden = !originalUrl;
     if (originalUrl) {
@@ -2191,6 +2543,17 @@
     if (!video) return;
     var originalUrl = updateVideoCaption(video);
     var sourceLink = topBar.querySelector('.video-player-source');
+
+    var publicDoc = isPublicDocItem(video);
+    container.classList.toggle('public-doc-player', publicDoc);
+    if (publicDoc) {
+      container.classList.remove('member-card-player', 'provider-youtube');
+      resetPlayback(false);
+      pendingResumeSeconds = null;
+      createPublicDocCanvas(video);
+      return;
+    }
+    docCanvasState = null;
 
     var embedUrl = video.embed_url || video.embedUrl;
     var sourceUrl = video.source_url || video.sourceUrl;
@@ -2358,9 +2721,21 @@
     queueEmpty.hidden = indices.length !== 0;
     queueTrack.innerHTML = indices.map(function (i) {
       var video = currentQueue[i];
+      var selected = i === currentIndex;
+      if (isPublicDocItem(video)) {
+        var doc = video.public_doc;
+        var kindLabel = doc.kind === 'skill' ? 'SKILL' : String(doc.kind || 'DOC').toUpperCase();
+        var docTitle = doc.title || video.title || 'Document ' + (i + 1);
+        return [
+          '<button type="button" class="video-player-queue-item video-player-queue-doc-item' + (selected ? ' active' : '') +
+            '" data-index="' + i + '" data-doc-id="' + esc(doc.doc_id) + '"' + (selected ? ' aria-current="true"' : '') + '>',
+          '  <span class="video-player-queue-doc-badge' + (doc.kind === 'skill' ? ' is-skill' : '') + '">' + esc(kindLabel) + '</span>',
+          '  <span class="video-player-queue-label">' + esc(docTitle) + '</span>',
+          '</button>'
+        ].join('');
+      }
       var thumb = video.thumbnail_url || video.thumbnailUrl || video.poster_url || video.posterUrl || '';
       var title = video.title || 'Video ' + (i + 1);
-      var selected = i === currentIndex;
       return [
         '<button type="button" class="video-player-queue-item' + (selected ? ' active' : '') +
           '" data-index="' + i + '"' + (selected ? ' aria-current="true"' : '') + '>',
@@ -3024,6 +3399,21 @@
     isMallHidden: function () { return mallHidden; },
     getMode: currentModeName,
     isMemberCardVideo: isMemberCardVideo,
+    isPublicDocItem: isPublicDocItem,
+    getDocCanvasState: function () {
+      if (!isOpen || !docCanvasState) return null;
+      var scrollEl = stage?.querySelector?.('.video-player-doc-scroll');
+      return {
+        foundupId: docCanvasState.foundupId,
+        docId: docCanvasState.docId,
+        kind: docCanvasState.kind,
+        mode: docCanvasState.mode,
+        sectionId: docCanvasState.sectionId,
+        scrollTop: scrollEl && !scrollEl.hidden ? scrollEl.scrollTop : docCanvasState.scrollTop,
+        fullScreen: container?.classList?.contains('video-player-full-video') === true,
+        savedReturn: docCanvasState.savedReturn ? Object.assign({}, docCanvasState.savedReturn) : null
+      };
+    },
     selectVideo: selectVideo,
     refreshQueue: refreshQueue,
     close: close,

@@ -1,3 +1,10 @@
+## 2026-12-03 — Manifest-Approved Public Docs Projection, Shared WikiTube Canvas Doc Reader & Fail-Closed Team Auth (`PLAY-CA-PUBLIC-DOCS-TEAM-20261203`)
+
+- Added `build_public_docs_projection()`, `export_public_docs_projection()`, and `--public-docs <foundup_id>` in `modules/foundups/pfmall/member_catalog_export.py` (fail-closed: requires approved registry visibility AND explicit `foundup_manifest.json` `public_documentation.approval_status == "MANIFEST_APPROVED_PUBLIC_GITHUB"`, pins per-file GitHub commit SHAs + SHA-256 hashes, enforces `read_only: true` / `executable_from_reader: false` on skills, rejects private locators); generated `public/member/discovery/docs/classaction.public.json`.
+- Added `FoundUpTeamAuthPolicy` and 3 fail-closed endpoints in `modules/foundups/pfmall/http_api.py` (`GET /pfmall/public-docs/{foundup_id}`, `POST /pfmall/foundups/{foundup_id}/gate-check` with `auto_submit: false`, `GET /pfmall/foundups/{foundup_id}/team-resources/{resource_id}`).
+- Extended `public/member/js/mall-video-player.js` and `public/member/css/mall-video-player.css` (zero overlap with PR `#2483`'s line 967 / line 614 hunks) with manifest-approved public doc/skill rendering inside the shared `#videoPlayerFullscreen` WikiTube Canvas and `.video-player-queue-rail`, plus `Full-screen section -> Videos -> Read Source` exact state/scrollTop restoration.
+- Added `showContextualGate()` in `public/member/js/mall-video-projection.js` reusing `<dialog id="mallContributionReview">` and wired `public/member/js/mall-tile-field.js` to load `/member/discovery/docs/classaction.public.json`, render the approved generic locked `Team Workspace` tile, and render strictly one existing-style `.mall-grid-add-video` Plus button inside ClassAction.
+
 ## 2026-12-03 — Fail-Closed Registry Visibility & `pfmall-member-v27` Cache-Warm Upgrade (`PLAY-CA-ROOT-ACCEPTANCE-20261203`)
 
 - Hardened `modules/foundups/pfmall/guest_directory.py` (`is_public_directory_eligible`) and regenerated `public/member/foundup-directory.json` (`35 -> 15` registry-approved public FoundUps; `0` hidden, `0` unregistered; discoverable non-portfolio FoundUps retained).

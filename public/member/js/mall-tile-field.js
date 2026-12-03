@@ -104,6 +104,9 @@
   var retainedLane = null;
   var catalogLifetimeBound = false;
   var entityContainerChildren = null;
+  var entityContainerSource = 'synthetic';
+  var entityPublicDocsReady = null;
+  var publicDocsCache = Object.create(null);
   var entityContainerQuery = '';
   var entityChildCaller = null;
   var entityChildPushedHistory = false;
@@ -1501,8 +1504,132 @@
   }
 
   function getEntityContainerChildren(item) {
-    var list = item && SYNTHETIC_ENTITY_CHILDREN[item.foundup_id];
+    var fid = item && item.foundup_id;
+    if (fid && Array.isArray(publicDocsCache[fid]) && publicDocsCache[fid].length) {
+      return publicDocsCache[fid].map(function(child) { return Object.assign({}, child); });
+    }
+    var list = fid && SYNTHETIC_ENTITY_CHILDREN[fid];
     return Array.isArray(list) ? list.map(function(child) { return Object.assign({}, child); }) : [];
+  }
+
+  function buildPublicDocChildTiles(payload) {
+    if (!payload || payload.approval_status !== 'MANIFEST_APPROVED_PUBLIC_GITHUB' || !Array.isArray(payload.documents) || !payload.documents.length) {
+      return null;
+    }
+    var fid = payload.foundup_id;
+    var overview = payload.overview && typeof payload.overview === 'object' ? payload.overview : {};
+    var missingSources = Array.isArray(payload.missing_sources) ? payload.missing_sources : [];
+    var tiles = payload.documents.map(function(doc) {
+      var kind = String(doc.kind || 'document');
+      var hero = kind === 'skill' ? 'SKILL' : kind === 'roadmap' ? 'ROADMAP' : kind === 'implementation' ? 'API' : 'DOC';
+      var badge = kind === 'skill' ? 'Read-only skill' : kind === 'roadmap' ? 'Public roadmap' : 'Public GitHub doc';
+      return {
+        foundup_id: doc.doc_id,
+        parent_foundup_id: fid,
+        name: doc.title || doc.doc_id,
+        title: doc.title || doc.doc_id,
+        category: 'civic',
+        theme: fid === 'classaction' ? 'classaction' : 'default',
+        hero_label: hero,
+        launch_readiness: 'discoverable_only',
+        badge_label: badge,
+        tagline: doc.subtitle || doc.source_path || '',
+        description: doc.execution_notice || 'Manifest-approved public GitHub documentation (read-only).',
+        outcome: overview.outcome || '',
+        solution: overview.solution || '',
+        pain: overview.pain || '',
+        public_doc: Object.assign({}, doc, {
+          foundup_id: fid,
+          approval_status: payload.approval_status,
+          overview: overview,
+          missing_sources: missingSources
+        })
+      };
+    });
+    if (payload.locked_team_surface && typeof payload.locked_team_surface === 'object') {
+      var locked = payload.locked_team_surface;
+      tiles.push({
+        foundup_id: locked.tile_id || (fid + '_team_surface'),
+        parent_foundup_id: fid,
+        name: locked.display_label || 'Team Workspace',
+        title: locked.display_label || 'Team Workspace',
+        category: 'civic',
+        theme: fid === 'classaction' ? 'classaction' : 'default',
+        hero_label: 'LOCKED',
+        launch_readiness: 'discoverable_only',
+        badge_label: 'Team role required',
+        tagline: 'Separately granted FoundUp or site team role required',
+        description: locked.policy_note || 'Private team material requires a separately granted FoundUp or site team role.',
+        outcome: 'Signals a separate team surface without exposing any private titles, snippets, URLs, attachments, or indexed content.',
+        solution: 'Routes through the single contextual Gate backed by fail-closed server-side role verification.',
+        pain: 'Prevents ordinary membership, payment, or BYO compute from granting team access.',
+        locked_team_surface: Object.assign({}, locked)
+      });
+    }
+    return tiles;
+  }
+
+  async function hydrateEntityPublicDocs(foundupId, epoch) {
+    if (typeof fetch !== 'function' || typeof foundupId !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(foundupId)) {
+      return false;
+    }
+    if (Array.isArray(publicDocsCache[foundupId]) && publicDocsCache[foundupId].length) {
+      return true;
+    }
+    try {
+      var resp = await fetch('/member/discovery/docs/' + encodeURIComponent(foundupId) + '.public.json', {
+        cache: 'no-store',
+        credentials: 'omit'
+      });
+      if (!resp.ok) return false;
+      var payload = await resp.json();
+      var built = buildPublicDocChildTiles(payload);
+      if (!built || !built.length) return false;
+      publicDocsCache[foundupId] = built;
+      if (epoch !== selectionEpoch || !isEntityContainerScope() || mallCatalog[expandedFoundUp]?.foundup_id !== foundupId) {
+        return true;
+      }
+      entityContainerChildren = built.map(function(child) { return Object.assign({}, child); });
+      entityContainerSource = 'public_docs';
+      renderTiles();
+      bindInteractions();
+      syncSelectedControls();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function openEntityChildItem(item, targetTile) {
+    if (!item) return false;
+    if (item.locked_team_surface) {
+      return Boolean(window.mallVideoProjection?.showContextualGate?.({
+        foundupId: item.parent_foundup_id || mallCatalog[expandedFoundUp]?.foundup_id || 'classaction',
+        itemId: item.locked_team_surface.tile_id || item.foundup_id,
+        itemTitle: item.title || item.name || 'Team Workspace',
+        action: 'open_team_surface'
+      }, false, targetTile || document.activeElement));
+    }
+    if (item.public_doc && typeof window.mallVideoPlayer?.open === 'function') {
+      var parentId = item.parent_foundup_id || mallCatalog[expandedFoundUp]?.foundup_id || 'classaction';
+      var docChildren = (entityContainerChildren || []).filter(function(child) { return Boolean(child && child.public_doc); });
+      var docQueue = docChildren.map(function(child) {
+        return {
+          id: child.public_doc.doc_id,
+          video_id: child.public_doc.doc_id,
+          title: child.public_doc.title || child.title || child.foundup_id,
+          public_doc: child.public_doc
+        };
+      });
+      var startIdx = docQueue.findIndex(function(entry) { return entry.id === item.public_doc.doc_id; });
+      if (startIdx < 0) startIdx = 0;
+      window.mallVideoPlayer.open(parentId, docQueue, startIdx, {
+        returnFocusTo: targetTile || null,
+        autoplay: false
+      });
+      return true;
+    }
+    return false;
   }
 
   function getVisibleEntityContainerChildren() {
@@ -1738,7 +1865,7 @@
       selectedControls.querySelector('.mall-selected-label').textContent = (pendingEntityId || pendingInitialEntityId)
         ? 'Loading ' + (item?.name || item?.title || (pendingInitialEntityId === 'classaction' ? 'ClassAction' : 'videos')) + '…'
         : containerScope
-          ? (item?.name || item?.title || 'FoundUp') + ' · Synthetic preview'
+          ? (item?.name || item?.title || 'FoundUp') + (entityContainerSource === 'public_docs' ? ' · Public GitHub docs' : ' · Synthetic preview')
           : (item?.name || item?.title || 'Videos') + ' · Catalog order' + selectedNotice;
       selectedControls.querySelector('[data-selected-watch]').hidden = !selected || containerScope || pendingEntityId !== null || pendingInitialEntityId !== null;
     }
@@ -1752,6 +1879,8 @@
     retainedLane = null;
     playerCaller = null;
     entityContainerChildren = null;
+    entityContainerSource = 'synthetic';
+    entityPublicDocsReady = null;
     entityContainerQuery = '';
     entityChildCaller = null;
     entityChildPushedHistory = false;
@@ -1773,10 +1902,13 @@
 
   function returnEntityToMall(options) {
     if (isEntityContainerScope()) {
+      window.mallVideoPlayer?.close?.({ restore: false });
       var savedCaller = entityChildCaller;
       var pushedHistory = entityChildPushedHistory;
       var sourceId = mallCatalog[expandedFoundUp ?? expandSourceIndex]?.foundup_id;
       entityContainerChildren = null;
+      entityContainerSource = 'synthetic';
+      entityPublicDocsReady = null;
       entityContainerQuery = '';
       entityChildCaller = null;
       entityChildPushedHistory = false;
@@ -2036,11 +2168,15 @@
     pendingEntityId = null;
     entityChildCaller = caller;
     entityContainerChildren = getEntityContainerChildren(record);
+    entityContainerSource = (record.foundup_id && Array.isArray(publicDocsCache[record.foundup_id]) && publicDocsCache[record.foundup_id].length)
+      ? 'public_docs' : 'synthetic';
     entityContainerQuery = '';
     expandedFoundUp = index;
     expandSourceIndex = index;
     browseScrollTop = caller.scrollTop || 0;
     entityChildPushedHistory = false;
+    var docsEpoch = selectionEpoch;
+    entityPublicDocsReady = hydrateEntityPublicDocs(record.foundup_id, docsEpoch);
 
     if (options.pushHistory !== false && !options.directEntry && !options.fromHistory &&
         typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
@@ -2091,7 +2227,11 @@
     var index = mallCatalog.findIndex(function(item) { return item.foundup_id === foundupId; });
     if (index < 0) { pendingEntityId = null; syncSelectedControls(); return false; }
     if (hasEntityChildren(mallCatalog[index])) {
-      return openEntityChildren(index, options);
+      var opened = openEntityChildren(index, options);
+      if (opened && entityPublicDocsReady) {
+        await entityPublicDocsReady;
+      }
+      return opened;
     }
     return openEntityVideos(index, options);
   }
@@ -2653,6 +2793,28 @@
       else fixedRenderedCount = end;
       renderFixedTail(itemsToRender.length, entityGrid, batchSize);
     }
+    if (containerScope) {
+      tileField.querySelector('.mall-grid-add-video')?.remove();
+      var activeParentId = mallCatalog[expandedFoundUp]?.foundup_id;
+      if (activeParentId === 'classaction') {
+        var addDocBtn = document.createElement('button');
+        addDocBtn.type = 'button';
+        addDocBtn.className = 'mall-grid-add-video';
+        addDocBtn.setAttribute('aria-label', 'Add Document to ClassAction');
+        addDocBtn.innerHTML = '<span aria-hidden="true">+</span><span>Add Document</span>';
+        addDocBtn.addEventListener('click', function () {
+          window.mallVideoProjection?.showContextualGate?.({
+            foundupId: 'classaction',
+            itemId: 'classaction',
+            itemTitle: 'ClassAction',
+            action: 'add_document'
+          }, false, addDocBtn);
+        });
+        var existingTail = tileField.querySelector('.mall-video-grid-tail');
+        if (existingTail) tileField.insertBefore(addDocBtn, existingTail);
+        else tileField.appendChild(addDocBtn);
+      }
+    }
     syncDesktopBlockNav();
   }
 
@@ -2954,7 +3116,12 @@
             e.stopPropagation();
             if (tapGuardActive) return;
             setCardFlipped(tile, false, { focus: false });
-            openNonVideoFoundUpDetail(Number(tile.dataset.index || 0));
+            var idx = Number(tile.dataset.index || 0);
+            if (isEntityContainerScope()) {
+              var childItem = getExpandedItems()[idx];
+              if (openEntityChildItem(childItem, tile)) return;
+            }
+            openNonVideoFoundUpDetail(idx);
           });
         });
       }
@@ -3058,10 +3225,11 @@
     if (escapeBound) return;
     escapeBound = true;
     document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape' && !fractalGraph && activeFlippedTile) {
         e.stopPropagation();
         setTileFlipped(activeFlippedTile, false);
-      } else if (e.key === 'Escape' && expandedFoundUp !== null && !fixedVideoField) {
+      } else if (e.key === 'Escape' && expandedFoundUp !== null && !fixedVideoField && !window.mallVideoPlayer?.isOpen?.()) {
         e.stopPropagation();
         collapseFoundUp();
       } else if (e.key === 'Escape' && playingIndex !== null) {
@@ -3098,6 +3266,9 @@
     // Get item to check if it has videos or container children (includes expanded video tiles with video_data)
     var items = expandedFoundUp !== null ? getExpandedItems() : mallCatalog;
     var item = items[index];
+    if (isEntityContainerScope() && openEntityChildItem(item, targetTile)) {
+      return;
+    }
     if (entityPortraitField && expandedFoundUp === null && hasEntityChildren(item)) {
       openEntityChildren(index, { pushHistory: true });
       return;

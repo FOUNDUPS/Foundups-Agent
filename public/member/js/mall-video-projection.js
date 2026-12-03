@@ -304,6 +304,95 @@
     return true;
   }
 
+  function showContextualGate(intent, admitted = false, returnFocusTo = document.activeElement) {
+    const allowedActions = {
+      participate: 'Participate',
+      add_document: 'Add Document',
+      edit: 'Edit Document',
+      open_team_surface: 'Team Workspace'
+    };
+    if (!intent || !Object.prototype.hasOwnProperty.call(allowedActions, intent.action)) return false;
+    const foundupId = validFoundUpId(intent.foundupId) || 'classaction';
+    const itemId = typeof intent.itemId === 'string' && intent.itemId.trim() ? intent.itemId.trim().slice(0, 80) : foundupId;
+    const itemTitle = typeof intent.itemTitle === 'string' && intent.itemTitle.trim() ? intent.itemTitle.trim().slice(0, 120) : itemId;
+    const isTeamSurface = intent.action === 'open_team_surface';
+
+    const old = document.getElementById('mallContributionReview');
+    if (old?.open) return false;
+    old?.remove();
+
+    const dialog = document.createElement('dialog');
+    dialog.id = 'mallContributionReview';
+    dialog.className = 'mall-member-search-options mall-contribution-review mall-contextual-gate';
+    dialog.setAttribute('aria-labelledby', 'mallContributionTitle');
+    dialog.dataset.gateFoundupId = foundupId;
+    dialog.dataset.gateItemId = itemId;
+    dialog.dataset.gateAction = intent.action;
+    dialog.dataset.autoSubmit = 'false';
+
+    const title = document.createElement('h2');
+    title.id = 'mallContributionTitle';
+    title.textContent = isTeamSurface ? 'Team Workspace — Team Role Required' : allowedActions[intent.action];
+
+    const contextLine = document.createElement('p');
+    contextLine.className = 'mall-contextual-gate-context';
+    contextLine.textContent = 'Preserved context: ' + itemTitle + ' · Action: ' + allowedActions[intent.action] + ' (no auto-submit)';
+
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = isTeamSurface
+      ? 'Private team reading requires a separately granted FoundUp or site team role verified server-side. Guests and ordinary members receive no private titles, snippets, URLs, attachments, or indexed content.'
+      : (admitted
+          ? 'Sign-in is present, but action-specific permission must be verified server-side before ' + allowedActions[intent.action].toLowerCase() + ' is unlocked. Nothing has been submitted.'
+          : 'Signed-in members need action-specific permission verified server-side to ' + allowedActions[intent.action].toLowerCase() + '. Returning from sign-in restores this exact item without auto-submitting.');
+
+    const detail = document.createElement('p');
+    detail.textContent = 'A tile, ordinary membership, payment, or BYO compute grants no team or editor access. Drive and GitHub permissions stay at origin.';
+
+    const signIn = document.createElement('button');
+    signIn.type = 'button';
+    signIn.className = 'mall-search-option';
+    const sameHostReturn = new URL(signInUrl(), window.location.href).origin === window.location.origin;
+    signIn.textContent = admitted
+      ? 'Server authority check required'
+      : (sameHostReturn ? 'Sign in and return to this item' : 'Sign-in gate not connected on this host');
+    signIn.disabled = admitted || !sameHostReturn;
+
+    const preservedIntent = {
+      action: intent.action,
+      foundupId: foundupId,
+      itemId: itemId,
+      sectionId: typeof intent.sectionId === 'string' ? intent.sectionId.slice(0, 80) : null,
+      autoSubmit: false
+    };
+
+    signIn.addEventListener('click', () => {
+      if (admitted || !sameHostReturn) return;
+      if (!window.mallStateRestore?.rememberAdmissionIntent?.(preservedIntent)) {
+        status.textContent = 'The safe return context could not be saved. No sign-in or submission was started.';
+        return;
+      }
+      window.mallStateRestore.save();
+      window.location.assign(signInUrl());
+    });
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = 'Back to browsing';
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
+    dialog.addEventListener('close', () => {
+      if (returnFocusTo?.isConnected && !returnFocusTo.closest('[inert]')) returnFocusTo.focus({ preventScroll: true });
+      dialog.remove();
+    }, { once: true });
+
+    dialog.append(title, contextLine, status, detail, signIn, close);
+    document.body.append(dialog);
+    dialog.showModal();
+    (signIn.disabled ? close : signIn).focus({ preventScroll: true });
+    return true;
+  }
+
   function canonicalEntryId(item) {
     if (!item || typeof item !== 'object') return null;
     // Explicit null marks a source/project card without a FoundUp doorway.
@@ -1082,6 +1171,7 @@
       });
       document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
+        if (document.querySelector('dialog[open]') || window.mallVideoPlayer?.isOpen?.()) return;
         if (window.mallTileField?.isExpanded?.()) {
           window.mallTileField.collapseFoundUp();
           return;
@@ -1291,6 +1381,7 @@
     authCompletionPath,
     signInUrl,
     showContributionReview,
+    showContextualGate,
     resolve,
     resolveMember,
     resolveMemberEntry,

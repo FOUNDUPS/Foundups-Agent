@@ -1,16 +1,16 @@
 {
-  "schema_version": "wsp97_execution_receipt.v1.4",
-  "execution_id": "PLAY-CA-ROOT-ACCEPTANCE-20261203",
-  "prior_execution_id": "CA-2510-SHARED-CARD-20261203:SLICE_1",
-  "outcome": "ROOT_ACCEPTANCE_VERIFIED_COMBINED_FRESH_AND_CACHE_WARM",
-  "release_gate_status": "SLICE_1_AND_ROOT_ACCEPTANCE_VERIFIED:PREVIEW_HELD_CONTENT_SAFETY",
+  "schema_version": "wsp97_execution_receipt.v1.5",
+  "execution_id": "PLAY-CA-PUBLIC-DOCS-TEAM-20261203",
+  "prior_execution_id": "PLAY-CA-ROOT-ACCEPTANCE-20261203",
+  "outcome": "PUBLIC_DOCS_WIKITUBE_CANVAS_AND_FAIL_CLOSED_TEAM_AUTH_VERIFIED",
+  "release_gate_status": "SLICE_1_AND_2_AND_PUBLIC_DOCS_TEAM_VERIFIED:PREVIEW_HELD_CONTENT_SAFETY",
   "physical_device_status": "PHONE_NOT_VERIFIED",
-  "contract_ref": "CA-2510-SHARED-CARD-20261203+PLAY-CA-ROOT-ACCEPTANCE-20261203",
+  "contract_ref": "PLAY-CA-PUBLIC-DOCS-TEAM-20261203+CA-2510-SHARED-CARD-20261203+PLAY-CA-ROOT-ACCEPTANCE-20261203",
   "identity": {
     "self": "0102",
     "role": "architect",
     "origin": "internal_handoff",
-    "task_id": "PLAY-CA-ROOT-ACCEPTANCE-20261203"
+    "task_id": "PLAY-CA-PUBLIC-DOCS-TEAM-20261203"
   },
   "repository_context": {
     "primary_repository": "FOUNDUPS/Foundups-Agent",
@@ -19,6 +19,7 @@
     "primary_branch": "feat/classaction-pfmall-poc-20261202",
     "intake_baseline_commit": "aaa4bf2ffbf1c82b935e42b407b2f8884c8a7901",
     "prior_slice_1_commit": "4187f51ad2903156fd22aa16f2f3ae82953f8b77",
+    "prior_root_acceptance_commit": "605b9f045d1d824d2775ef836eebfe7bdba43d80",
     "primary_pr_url": "https://github.com/FOUNDUPS/Foundups-Agent/pull/2510",
     "coordinated_peer_pr": {
       "pr_number": 2483,
@@ -26,17 +27,41 @@
       "observed_head": "4ca43468b9c05ca636f59ceb8d87f8e4366d1d1f",
       "untouched_owner_files": [
         "public/index.html",
-        "public/member/js/mall-video-player.js",
-        "public/member/css/mall-video-player.css",
         "public/member/js/mall-planes.js",
         "public/member/js/mall-state-restore.js",
         "public/member/tests/TestModLog.md",
         "public/member/tests/mall_scoped_video_browser.py"
+      ],
+      "zero_overlap_shared_player_files": [
+        "public/member/js/mall-video-player.js",
+        "public/member/css/mall-video-player.css"
       ]
     },
     "companion_repository": "FOUNDUPS/autopost",
     "companion_commit_reported_by_012": "e4f5ee9",
     "companion_pr_url": "https://github.com/FOUNDUPS/autopost/pull/16"
+  },
+  "public_docs_projection": {
+    "output_path": "public/member/discovery/docs/classaction.public.json",
+    "schema_version": "pfmall_public_docs_projection.v1",
+    "approval_status": "MANIFEST_APPROVED_PUBLIC_GITHUB",
+    "document_count": 4,
+    "skill_read_only_non_executable": true,
+    "missing_sources_explicit": [
+      "intake_packet:MISSING",
+      "public_case_dossiers:HELD"
+    ],
+    "locked_team_surface_generic_only": true,
+    "private_fixture_leaked_in_public_indexes": false
+  },
+  "team_authorization_proof": {
+    "unconfigured_policy_status": 503,
+    "guest_status": 401,
+    "ordinary_member_with_spoofed_hints_status": 403,
+    "action_editor_without_team_role_on_private_read_status": 403,
+    "explicit_foundup_team_member_status": 200,
+    "explicit_site_team_member_status": 200,
+    "contextual_gate_auto_submit": false
   },
   "public_visibility_audit": {
     "registry_path": "modules/foundups/foundup_registry.json",
@@ -69,23 +94,25 @@
     "prior_url": "https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app",
     "prior_served_sha": "aaa4bf2ffbf1c82b935e42b407b2f8884c8a7901",
     "prior_expires_jst": "2026-12-10 02:40:15",
-    "hold_reason": "Prior expiring preview serves pre-repair SHA aaa4bf2ff; public preview redeploy held while disputed PUBLIC_APPROVED artifacts remain preserved in public/classaction/* pending Slice 2 disposition."
+    "hold_reason": "Prior expiring preview serves pre-repair SHA aaa4bf2ff; public preview redeploy held while disputed PUBLIC_APPROVED artifacts remain preserved in public/classaction/* pending disposition."
   },
   "lifecycle_states": {
     "slice_1_and_root_acceptance_implemented": true,
+    "slice_2_wikitube_document_canvas_implemented": true,
+    "manifest_approved_public_docs_and_team_auth_verified": true,
     "combined_2483_2510_served_fresh_and_warm_verified": true,
     "two_engine_8_viewport_playwright_verified": true,
-    "slice_2_wikitube_document_canvas": false,
     "merged_to_main": false,
     "content_safe_preview_deployed": false,
+    "live_server_team_role_store_deployed": false,
     "live_youtube_oauth_verified": false,
     "physical_phone_verified": false,
     "live_dns_cutover": false
   },
   "open_external_gates": [
-    "GITHUB_CI_AND_CODEQL_ON_ADDENDUM_COMMIT",
+    "GITHUB_CI_AND_CODEQL_ON_PUBLIC_DOCS_TEAM_COMMIT",
+    "LIVE_SERVER_TEAM_AUTH_POLICY_DEPLOYMENT",
     "WSP71_SECURITY_SECRETS_BLOB_RENEWAL",
-    "SLICE_2_WIKITUBE_DOCUMENT_CANVAS",
     "CONTENT_SAFE_PREVIEW_DISPOSITION",
     "PHONE_NOT_VERIFIED",
     "LIVE_YOUTUBE_OAUTH_ROUNDTRIP",
