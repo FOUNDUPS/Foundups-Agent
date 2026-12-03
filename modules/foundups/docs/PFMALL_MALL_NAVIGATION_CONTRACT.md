@@ -588,6 +588,61 @@ voice and Simulator boundaries.
 
 ## 14. Shared Search Dock and video preferences
 
+### 14.0c Public FoundUp sources and team access — 2026-12-03
+
+**ACCEPTANCE SPECIFIED.** Play uses one public Mall over the canonical FoundUp
+registry. Include eligible FoundUps through their manifest-approved public
+projection, including discoverable FoundUps outside the portfolio. The existing
+[manifest contract](PFMALL_FOUNDUP_MANIFEST_SCHEMA.md),
+[onboarding intake](../../../WSP_framework/src/WSP_109_FoundUp_Onboarding_Intake_Protocol.md)
+and [catalog exporter](../pfmall/member_catalog_export.py) retain their roles.
+A registry row supplies identity and eligibility. Publication requires approval for
+each exposed source. Keep the default Play pager, selection and native Back
+behavior, shared stage and Search Dock, and the canonical HPC destination.
+
+In a FoundUp's existing WikiTube Canvas, show the approved outcome, solution
+and pain overview, roadmap, intake and implementation sources, and actual
+skills. Bind each approved GitHub item to its canonical repository, path and
+immutable commit. Keep the source link and revision with the rendered item.
+Show when a section has no approved public source. Opening a skill is a
+read-only operation and grants no execution authority. Versioned artifacts
+belong on GitHub. Keep Drive collaboration and mirrors private, with origin
+access controls. The existing gated-member source-file index serves a
+different audience and stays behind its current admission check.
+
+Use the existing contextual Gate for participation, adding a document and
+editing. Keep the FoundUp, item and requested action through sign-in and return.
+Check the specific action against server-side authority before it can proceed.
+On return, show the original context for an explicit action by the member.
+Sign-in and Gate return must never submit the action.
+
+Check private source reads against a separately granted team role for the
+specific FoundUp or site, including direct requests for the item and its files.
+Keep GitHub and Drive permission checks at origin. Guest and ordinary member
+responses omit private titles, snippets, URLs, attachments and search entries.
+Any indication of a team surface uses an approved generic locked tile.
+Membership, payment, tile visibility and BYO compute confer no team access.
+
+ClassAction is the first acceptance case. On one source-bound build, verify
+signed-out Mall entry, normal paging, shared Canvas and dock at
+`/f/classaction` and `/classaction/`, native Back, canonical HPC and one
+manifest-approved non-sensitive GitHub document or skill in the shared Canvas.
+For a harmless fixture, compare the emitted public index with direct reads
+from guest, admitted member and separately authorized FoundUp or site team
+contexts. Verify generic denial for private direct reads and absence of
+private metadata in guest and ordinary member projections. Check Gate return
+to the same action and item with no submission.
+
+The private combined route proof used synthetic ClassAction cards. The
+ClassAction manifest still needs an item-level public source approval and
+pinned Git revision for the document test. The team-read acceptance needs a
+server route that enforces FoundUp or site team authority. Keep existing
+case-document controls and production gates in force. The intake injector,
+onboarding skill, scout, adapter and BYO handshake remain proposals where
+their exact implementation is absent. This slice leaves eSingularity's
+network-to-site ownership, canonical site identity, typed crosslinks and
+caller-aware Back with their existing owners.
+
 ### 14.0b Wave 5 public Play and BYOF stage acceptance — 2026-11-27
 
 **CHANGES_POC_ACCEPTANCE / SPECIFIED_NOT_IMPLEMENTED.** HPC is the testbed for

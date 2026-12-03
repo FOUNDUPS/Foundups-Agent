@@ -1,5 +1,13 @@
 # Member Area Module Change Log
 
+## 2026-12-03 — Define public Canvas and team authorization acceptance
+
+Record the public GitHub source contract, contextual Gate and separate team
+read authority in [Mall navigation §14.0c](../../modules/foundups/docs/PFMALL_MALL_NAVIGATION_CONTRACT.md#140c-public-foundup-sources-and-team-access--2026-12-03).
+The ClassAction route proof remains a private synthetic result. The shared
+Canvas document test requires an approved pinned source from its manifest
+owner. The team-role test requires an enforcing FoundUp or site read route.
+
 ## 2026-12-03 — Restore ordinary public Play browsing and scoped entry
 
 The shared catalog tail fills a viewport that cannot yet scroll, then loads
