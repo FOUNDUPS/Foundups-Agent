@@ -1,5 +1,20 @@
 # Member Area Module Change Log
 
+## 2026-12-03 — Restore ordinary public Play browsing and scoped entry
+
+The shared catalog tail fills a viewport that cannot yet scroll, then loads
+the remaining catalog pages as guests scroll. The same grid keeps the manual
+retry and the floating Search Dock. The registered HPC tile opens
+`https://hpc.foundups.com/`, and VoteBallots opens its existing scoped field
+on Play. The About flip and member entry stay on their explicit controls.
+Native Back restores the invoking tile, dock query and browse position from
+the caller's history entry.
+
+ClassAction keeps its manifest ID `classaction`, route namespace
+`/f/classaction` and owner entry `/classaction/` in #2510. Its public reader
+requires the owner release before Play can qualify the link. This patch reuses
+the existing shared player and does not supply a new canvas or media mode.
+
 ## 2026-11-30 — Keep selected FoundUp paging above the Search Dock
 
 When a public Play tile opens its video collection, the field switches away

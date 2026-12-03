@@ -1,5 +1,18 @@
 # Member Area Interface
 
+## 2026-12-03 — Public Mall catalog and registered tile entry
+
+The signed-out Play grid loads its catalog in six-record pages. The tail
+fills an initially unscrollable field and follows normal scrolling once the
+field has a scroll range. The existing button remains available for retry
+and when IntersectionObserver is unavailable.
+
+Primary tile activation uses the canonical FoundUp ID and existing public
+projection routes. HPC opens `https://hpc.foundups.com/` and VoteBallots opens
+`/member/?foundup=voteballots` on Play. Native Back restores the source tile,
+scroll position and Search Dock in the Mall history entry. About, other
+in-Mall source queues and member admission keep their own controls.
+
 ## 2026-11-27 — Independent Wave 5 public-entry candidate
 
 The apex gateway has a prominent native **Play FoundUps** link directly after

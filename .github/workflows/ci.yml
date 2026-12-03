@@ -1431,6 +1431,15 @@ jobs:
             --out "$PUBLIC_PLAY_EVIDENCE_DIR/phone-402.json" \
             --case phone-default-floating --phone-size 402x874 \
             2>&1 | tee "$PUBLIC_PLAY_EVIDENCE_DIR/phone-402.log"
+      - name: Verify catalog scrolling and registered tile Back
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout --signal=TERM --kill-after=5s 120s env -u GITHUB_TOKEN -u GH_TOKEN \
+            python -B public/member/tests/mall_scoped_video_browser.py \
+            --public-navigation "$PUBLIC_PLAY_EVIDENCE_DIR/navigation" \
+            2>&1 | tee "$PUBLIC_PLAY_EVIDENCE_DIR/navigation.log"
       - name: Verify source remained unchanged
         if: always()
         shell: bash

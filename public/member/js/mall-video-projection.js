@@ -11,7 +11,7 @@
     ['hpc.foundups.com', 'hpc'],
     ['play.foundups.com', 'mall']
   ]);
-  if (/^foundupscom--(?:play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2)|play-wave5-20261127|play-wave5-phone-20261127|play-wave5-pc-20261128)-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/.test(window.location.hostname)) {
+  if (/^foundupscom--(?:play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2)|play-wave5-20261127|play-wave5-phone-20261127|play-wave5-pc-20261128|play-wave5-entry-20261203)-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/.test(window.location.hostname)) {
     dedicatedHosts.set(window.location.hostname, 'mall');
   }
   const publicScopes = new Set(['hpc', 'voteballots']);
@@ -228,14 +228,23 @@
     return target.href;
   }
 
-  function discoveryPath(foundupId, pocUrl) {
+  function dedicatedBrowseUrl(foundupId) {
+    if (!publicScopes.has(foundupId)) return null;
     for (const [host, scope] of dedicatedHosts) {
-      if (!publicScopes.has(scope) || foundupId !== scope) continue;
-      const url = 'https://' + host + '/';
-      // Recognize a cached discovery card from before the host split.
-      if (pocUrl === url || pocUrl === 'https://foundups.com' + memberPath(scope)) return url;
+      if (foundupId === scope) return 'https://' + host + '/';
     }
     return null;
+  }
+
+  function discoveryPath(foundupId, pocUrl) {
+    const url = dedicatedBrowseUrl(foundupId);
+    // Recognize a cached discovery card from before the host split.
+    return url && (pocUrl === url || pocUrl === 'https://foundups.com' + memberPath(foundupId)) ? url : null;
+  }
+
+  function publicBrowsePath(foundupId, location = window.location) {
+    if (!isOpenMallHost(location) || resolve(location) !== 'mall') return null;
+    return dedicatedBrowseUrl(foundupId) || memberPath(foundupId);
   }
 
   // Select install metadata in the head, before the public catalog loads.
@@ -1161,6 +1170,7 @@
     memberPortalUrl,
     canonicalEntryId,
     discoveryPath,
+    publicBrowsePath,
     mount,
     createMemberDock,
     cameraDestination,

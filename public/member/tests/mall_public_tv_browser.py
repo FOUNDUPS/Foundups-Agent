@@ -171,7 +171,10 @@ def verify_boot_and_selection(engine):
         boot(page)
         page.wait_for_timeout(180)
         meta=[x for x in ledger.rows if x.get('kind')=='catalog']
-        check(engine.name+' native IO boot metadata is bounded to six',sum(x['count'] for x in meta)<=6,meta)
+        # A fitted first page may fill once to give the grid a scroll range.
+        catalog_batches=[(x['page'],x['count']) for x in meta]
+        check(engine.name+' native IO boot loads six plus at most one scroll-enabling page',
+              catalog_batches in ([(0,6)],[(0,6),(1,6)]),meta)
         check(engine.name+' public boot avoids raw video catalogs',not any(x['kind']=='legacy_raw' for x in ledger.rows),ledger.rows)
         check(engine.name+' boot metadata has no video arrays',all(not x['video_arrays'] for x in meta),meta)
         first=local_json('/member/discovery/catalog.json')

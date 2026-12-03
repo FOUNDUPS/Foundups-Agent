@@ -113,6 +113,7 @@
   var desktopBlockNav = null;
   var fixedRenderedCount = 0;
   var fixedTailObserver = null;
+  var advanceCatalogTail = null;
   var fixedBrowsePosition = null;
   var scopedTheaterRequested = false;
   var scopedPlaybackDismissed = false;
@@ -1300,6 +1301,7 @@
       var canScrollDown = tileFieldWrapper.scrollTop < (tileFieldWrapper.scrollHeight - tileFieldWrapper.clientHeight - 10);
       tileFieldWrapper.classList.toggle('can-scroll-up', canScrollUp);
       tileFieldWrapper.classList.toggle('can-scroll-down', canScrollDown);
+      if (tileFieldWrapper.scrollTop > 0) advanceCatalogTail?.();
       if (groupDefinitions !== null) rememberGroupScroll();
       if (fixedVideoField && !scopedPlaybackPosition) fixedBrowsePosition = captureFixedPosition();
     }
@@ -2220,6 +2222,7 @@
     var step = batchSize || FIXED_VIDEO_BATCH;
     var fieldError = entityGrid ? (catalogError || discoveryError) : discoveryError;
     fixedTailObserver?.disconnect();
+    advanceCatalogTail = null;
     var tail = document.createElement('div');
     tail.className = 'mall-video-grid-tail';
     var rendered = entityGrid ? entityRenderedCount : fixedRenderedCount;
@@ -2243,10 +2246,18 @@
       more.addEventListener('click', load);
       tail.appendChild(more);
       if (typeof IntersectionObserver !== 'undefined') {
+        if (entityGrid && !fieldError) {
+          // The tail can start within the observer margin before any scrolling.
+          advanceCatalogTail = function() {
+            if (tail.isConnected && tail.getBoundingClientRect().top <= tileFieldWrapper.getBoundingClientRect().bottom + 120) load();
+          };
+        }
         fixedTailObserver = new IntersectionObserver(function(entries) {
-          // Paged startup stays at six; scrolling or the explicit button admits
-          // the next small page. Intersection alone never drains a collection.
-          if (!fieldError && (!session || tileFieldWrapper.scrollTop > 0) && entries.some(function(entry) { return entry.isIntersecting; })) load();
+          // Fill an unscrollable viewport in bounded pages, then follow scroll.
+          var viewportNeedsCards = entityGrid && tileFieldWrapper.clientHeight > 0 &&
+            tileFieldWrapper.scrollHeight - tileFieldWrapper.clientHeight <= 1;
+          if (!fieldError && (!session || viewportNeedsCards || tileFieldWrapper.scrollTop > 0) &&
+              entries.some(function(entry) { return entry.isIntersecting; })) load();
         }, { root: tileFieldWrapper, rootMargin: '120px 0px' });
         fixedTailObserver.observe(tail);
       }
@@ -2488,8 +2499,8 @@
         }, { passive: true });
       }
 
-      // Tap selects playback or quick view according to the active layout.
-      // FoundUp entry is explicit via fullscreen "Enter FoundUp" button
+      // Tap selects public browsing, playback or quick view. Member entry uses
+      // its own explicit control.
       tile.addEventListener('click', function(e) {
         clearTimeout(hoverTimer);
         if (tile.classList.contains('is-card-flipped')) return;
@@ -2723,6 +2734,14 @@
         window.mallPlanes.openListingById(item.foundup_id, item.listing_id);
       }
       return;
+    }
+    if (isEntityGrid() && item?.discovery_kind !== 'candidate') {
+      var publicDestination = window.mallVideoProjection?.publicBrowsePath?.(canonicalFoundUpId(item));
+      if (publicDestination) {
+        window.mallStateRestore?.rememberBrowseCaller?.(item.foundup_id);
+        window.location.assign(publicDestination);
+        return;
+      }
     }
     var memberPlayer = usesMemberVideoPlayer();
     var hasVideos = item && (item.videos?.length || item.video_data || (entityPortraitField && item.video_pages?.catalog && item.video_count) || (!memberPlayer && item.video_count));
@@ -3256,6 +3275,24 @@
     var scrollLeft = Number.isFinite(left) && left >= 0 ? left : tileFieldWrapper.scrollLeft;
     tileFieldWrapper.scrollTo({ top: top, left: scrollLeft, behavior: 'instant' });
     return true;
+  }
+
+  async function restoreBrowseCaller(foundupId, top, left) {
+    if (!isEntityGrid() || !tileFieldWrapper) return false;
+    var epoch = catalogEpoch;
+    var index = mallCatalog.findIndex(function(item) { return item.foundup_id === foundupId; });
+    restoreBrowsePosition(top, left);
+    while (catalogPager?.hasMore && (index < 0 || tileFieldWrapper.scrollHeight - tileFieldWrapper.clientHeight < top)) {
+      var batch = await loadCatalogPage();
+      if (epoch !== catalogEpoch || !isEntityGrid()) return false;
+      if (!batch.length) break;
+      index = mallCatalog.findIndex(function(item) { return item.foundup_id === foundupId; });
+      restoreBrowsePosition(top, left);
+    }
+    var tile = index < 0 ? null : getTileElement(index);
+    restoreBrowsePosition(top, left);
+    tile?.focus({ preventScroll: true });
+    return !!tile;
   }
 
   /**
@@ -4264,6 +4301,7 @@
     getRowOffsets: captureRowOffsets,
     restoreRowOffsets: restoreRowOffsets,
     restoreBrowsePosition: restoreBrowsePosition,
+    restoreBrowseCaller: restoreBrowseCaller,
     searchCatalog: searchCatalog,
 
     // Core

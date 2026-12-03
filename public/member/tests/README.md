@@ -88,6 +88,9 @@ fresh test run.
 ## Current v23 qualification
 
 The public Mall uses the existing six-item discovery pager and shared player.
+When the first page fits without scrolling, the grid appends a bounded page
+to create a scroll range. Further pages follow normal scrolling or the
+existing manual control.
 Selecting a video-backed card replaces the all-Mall field with that source's
 video grid. Portrait floats above the field; compact landscape retains the
 floating stage with a clear browsing region beside it. Back to Mall and the
@@ -108,6 +111,10 @@ Use the existing Python 3.12 Playwright runtime without installing dependencies:
 - `mall_scoped_video_browser.py --player-policy`, `--header-only`,
   `--discovery-cards`, `--entry-regressions`: retained HPC, header, cards,
   entry gates, controls and state. The default legacy runner remains separate.
+- `python -B public/member/tests/mall_scoped_video_browser.py --public-navigation [evidence-dir]`:
+  signed-out catalog scrolling, canonical HPC and VoteBallots tile activation,
+  and native Back with measured dock and scroll at desktop, iPhone 11, 12 and
+  16 Pro viewport sizes. Provider and browser network are controlled fixtures.
 
 Source hashes and final commit bindings belong in each run receipt; a command
 listed here is not a pass. Local routes, provider events and account state are

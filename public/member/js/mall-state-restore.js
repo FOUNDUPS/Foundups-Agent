@@ -34,7 +34,7 @@
   var FILTER_KEYS = ['q', 'country', 'prefecture', 'city', 'locality', 'max', 'land', 'sort', 'group', 'large', 'tour'];
   var SCROLL_DEBOUNCE_MS = 300;
   // Reuse the ordinary Mall history contract from the existing restoration
-  // owner. These entries reference a live page-local player, never resources.
+  // owner. These entries hold browse context and page-local player state.
   var BROWSE_HISTORY = 'pfmallMallBrowse';
   var VIEW_HISTORY = 'pfmallMallView';
   var restoringHistory = false;
@@ -506,8 +506,44 @@
     return true;
   }
 
+  function isPublicBrowseRoot() {
+    if (selectedProduct || selectedVideoScope || document.documentElement?.dataset?.mallOpenLanding !== 'play' ||
+        window.mallVideoProjection?.resolve?.(window.location) !== 'mall') return false;
+    var query = new URLSearchParams(window.location.search);
+    return !['foundup', 'creator', 'enter'].some(function(key) { return query.has(key); });
+  }
+
+  function validBrowseCaller(state) {
+    return isValidState(state) && typeof state.focusedFoundupId === 'string' &&
+      /^[a-z0-9][a-z0-9_-]{0,63}$/i.test(state.focusedFoundupId) &&
+      ['constructor', 'prototype'].indexOf(state.focusedFoundupId.toLowerCase()) === -1 &&
+      [state.scrollTop, state.scrollLeft].every(function(value) { return Number.isFinite(value) && value >= 0; });
+  }
+
+  function rememberBrowseCaller(foundupId) {
+    if (!isPublicBrowseRoot() || !window.history?.replaceState) return false;
+    try {
+      var entry = window.history.state || {};
+      if (entry[VIEW_HISTORY]) return false;
+      var state = { ...captureState(), focusedFoundupId: foundupId };
+      if (!validBrowseCaller(state)) return false;
+      delete state.activeVideo;
+      window.history.replaceState({ ...entry, [BROWSE_HISTORY]: state }, '');
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function browseHistoryCaller() {
+    if (!isPublicBrowseRoot()) return null;
+    var entry = window.history?.state;
+    var state = entry?.[BROWSE_HISTORY];
+    return !entry?.[VIEW_HISTORY] && validBrowseCaller(state) ? state : null;
+  }
+
   function restore() {
-    var state = loadState();
+    var navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
+    var caller = navigation?.type === 'back_forward' ? browseHistoryCaller() : null;
+    var state = caller || loadState();
     if (!state) return false;
 
     // Validate stored state shape — clear and bail if corrupt
@@ -559,11 +595,17 @@
       restored = true;
     }
 
+    if (caller) {
+      var dock = window.mallVideoProjection?.getScopedPhoneDock?.(null, { includeDesktop: true });
+      if (dock?.isDefaultContext()) dock.setValue(state.fieldScope?.query || '');
+    }
+
     // Restore scroll position (deferred to next frame for layout)
-    if (state.scrollTop || state.scrollLeft) {
+    if (caller || state.scrollTop || state.scrollLeft) {
       requestAnimationFrame(function() {
         // A product selection can occur before this deferred video restoration.
         if (selectedProduct) return;
+        if (caller && tf.restoreBrowseCaller?.(caller.focusedFoundupId, caller.scrollTop, caller.scrollLeft)) return;
         if (tf.restoreBrowsePosition?.(state.scrollTop || 0, state.scrollLeft || 0)) return;
         var wrapper = browseWrapper();
         if (wrapper) {
@@ -575,7 +617,7 @@
     }
 
     // Restore active video playback (ordinary Mall only; deferred to next frame)
-    if (state.activeVideo && typeof tf.restoreActiveVideo === 'function') {
+    if (!caller && state.activeVideo && typeof tf.restoreActiveVideo === 'function') {
       requestAnimationFrame(function() {
         if (selectedProduct || selectedVideoScope) return;
         tf.restoreActiveVideo(state.activeVideo);
@@ -628,6 +670,7 @@
     if (selectedProduct || selectedVideoScope) return;
     var entry = window.history.state || {};
     var view = entry[VIEW_HISTORY];
+    if (!view && browseHistoryCaller()) return;
     if (view && !view.retainedPlayer) return;
     if (!entry[BROWSE_HISTORY] && !view?.retainedPlayer) return;
     var player = window.mallVideoPlayer;
@@ -654,6 +697,15 @@
     if (initialized) return;
     initialized = true;
     window.addEventListener('popstate', restoreHistory);
+    if (isPublicBrowseRoot()) {
+      window.addEventListener('pageshow', function(event) {
+        if (!event.persisted) return;
+        var caller = browseHistoryCaller();
+        if (caller) requestAnimationFrame(function() {
+          window.mallTileField?.restoreBrowseCaller?.(caller.focusedFoundupId, caller.scrollTop, caller.scrollLeft);
+        });
+      });
+    }
     // A reload does not reconstruct a hidden live session.
     if (window.history?.state?.[VIEW_HISTORY]?.retainedPlayer) restoreHistory();
 
@@ -747,6 +799,7 @@
     subscribeVideoOptions: subscribeVideoOptions,
     openView: openView,
     closeView: closeView,
+    rememberBrowseCaller: rememberBrowseCaller,
 
     /** Consume a safe, short-lived product return after real member admission. */
     consumeProductReturn: consumeProductReturn,

@@ -509,7 +509,7 @@ await check('isolated v26 controls, gestures and home previews are read-only whi
 });
 
 await check('only the dated Wave 5 preview families receive public guest boot', () => {
- for (const family of ['play-wave5-20261127', 'play-wave5-phone-20261127', 'play-wave5-pc-20261128']) {
+ for (const family of ['play-wave5-20261127', 'play-wave5-phone-20261127', 'play-wave5-pc-20261128', 'play-wave5-entry-20261203']) {
   for (const domain of ['web.app', 'firebaseapp.com']) {
     const h = runtime('https://foundupscom--' + family + '-abc123.' + domain + '/');
     assert.equal(h.api.hostScope(h.win.location), 'mall');
@@ -527,16 +527,34 @@ await check('only the dated Wave 5 preview families receive public guest boot', 
  }
   for (const family of ['play-wave5-20261126', 'play-wave5-202611270', 'play-wave5-20261127-extra', 'play-wave5',
     'play-wave5-phone-20261126', 'play-wave5-phone-202611270', 'play-wave5-phone-20261127-extra', 'play-wave5-phone',
-    'play-wave5-pc-20261127', 'play-wave5-pc-202611280', 'play-wave5-pc-20261128-extra', 'play-wave5-pc']) {
+    'play-wave5-pc-20261127', 'play-wave5-pc-202611280', 'play-wave5-pc-20261128-extra', 'play-wave5-pc',
+    'play-wave5-entry-20261202', 'play-wave5-entry-202612030', 'play-wave5-entry-20261203-extra', 'play-wave5-entry']) {
     const h = runtime('https://foundupscom--' + family + '-abc123.web.app/member/');
     assert.equal(h.api.hostScope(h.win.location), null, family);
     assert.equal(h.api.shouldLoadMemberAuth(h.win.location), true, family);
   }
-  for (const family of ['play-wave5-phone-20261127', 'play-wave5-pc-20261128']) {
+  for (const family of ['play-wave5-phone-20261127', 'play-wave5-pc-20261128', 'play-wave5-entry-20261203']) {
    for (const suffix of ['abc_123.web.app', 'abc123.web.app.evil.example', '.web.app']) {
     const h = runtime('https://foundupscom--' + family + '-' + suffix + '/member/');
     assert.equal(h.api.hostScope(h.win.location), null, family + suffix);
    }
+  }
+});
+
+await check('ordinary Play tiles resolve only registered public destinations', () => {
+  const h = runtime('https://play.foundups.com/member/');
+  assert.equal(h.api.publicBrowsePath('hpc'), 'https://hpc.foundups.com/');
+  assert.equal(h.api.publicBrowsePath('voteballots'), '/member/?foundup=voteballots');
+  for (const id of ['classaction', 'autopost', '/member/foundup.html?id=hpc', 'https://hpc.foundups.com/', null]) {
+    assert.equal(h.api.publicBrowsePath(id), null);
+  }
+  for (const location of [
+    'https://foundups.com/member/', 'https://hpc.foundups.com/member/',
+    'https://play.foundups.com/member/?foundup=voteballots',
+    'https://play.foundups.com/member/?admission=resume',
+    'https://play.foundups.com/member/?enter=hpc'
+  ]) {
+    assert.equal(h.api.publicBrowsePath('hpc', new URL(location)), null, location);
   }
 });
 

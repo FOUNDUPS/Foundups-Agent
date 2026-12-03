@@ -9,6 +9,7 @@ fixtures. Real YouTube and physical iOS playback are separate gates.
 from copy import deepcopy
 from pathlib import Path
 from urllib.parse import urlsplit
+import hashlib
 import json
 import mimetypes
 import re
@@ -2116,6 +2117,179 @@ def verify_public_entry(browser_type):
         'editor_authority':'UNEXECUTED','physical_iPhone':'UNEXECUTED'},sort_keys=True))
 
 
+def public_navigation_catalog():
+    paths, cards = [], []
+    path = '/member/discovery/catalog.json'
+    while path:
+        assert path.startswith('/member/discovery/') and path not in paths, path
+        data = json.loads((public / path.lstrip('/')).read_text(encoding='utf-8'))
+        assert data['page'] == len(paths) and 0 < len(data['items']) <= 6, path
+        paths.append(path)
+        cards.extend(data['items'])
+        path = data['next']
+    assert len(cards) > 6 and len({card['foundup_id'] for card in cards}) == len(cards)
+    return paths, cards
+
+
+def public_browse_position(page):
+    return page.evaluate("""() => {
+      const field=document.querySelector('#mallTileField'), wrapper=field.parentElement;
+      const dock=document.querySelector('.mall-member-search-dock');
+      const overlay=dock.closest('.red-dog-anchor') || dock.querySelector('.mall-member-search-bar');
+      const rect=overlay.getBoundingClientRect(), fieldRect=wrapper.getBoundingClientRect();
+      const box=r=>({x:r.x,y:r.y,width:r.width,height:r.height});
+      return {top:wrapper.scrollTop,max:wrapper.scrollHeight-wrapper.clientHeight,field:box(fieldRect),
+        ids:[...field.querySelectorAll('.mall-tile')].map(tile=>tile.dataset.foundupId),
+        selection:document.activeElement?.dataset.foundupId ?? null,
+        dock:box(rect),dockPosition:getComputedStyle(overlay).position,
+        cardsUnderDock:[...field.querySelectorAll('.mall-tile')].filter(tile=>{
+          const card=tile.getBoundingClientRect();
+          return Math.min(card.right,rect.right)>Math.max(card.left,rect.left) &&
+            Math.min(card.bottom,rect.bottom,fieldRect.bottom)>Math.max(card.top,rect.top,fieldRect.top);
+        }).length};
+    }""")
+
+
+def scroll_public_catalog(page, phone, touch, expected_ids):
+    initial = public_browse_position(page)
+    wrapper = initial['field']
+    x = round(wrapper['x'] + wrapper['width'] * .5)
+    y = round(wrapper['y'] + wrapper['height'] * .5)
+    scrolls = []
+    if phone and not touch:
+        # Mobile WebKit exposes tap and keyboard input, but no wheel API.
+        page.locator('#mallTileField .mall-tile').first.focus()
+    else:
+        page.mouse.move(x,y)
+    for _ in range(len(expected_ids)):
+        if scrolls and public_browse_position(page)['ids'] == expected_ids:
+            break
+        if touch:
+            start = round(wrapper['y'] + wrapper['height'] * .72)
+            end = round(wrapper['y'] + wrapper['height'] * .22)
+            touch.send('Input.dispatchTouchEvent', {
+                'type':'touchStart','touchPoints':[{'x':x,'y':start}],
+            })
+            for point in range(start-32,end,-32):
+                touch.send('Input.dispatchTouchEvent', {
+                    'type':'touchMove','touchPoints':[{'x':x,'y':point}],
+                })
+                page.wait_for_timeout(20)
+            touch.send('Input.dispatchTouchEvent', {'type':'touchEnd','touchPoints':[]})
+        elif phone:
+            page.keyboard.press('PageDown')
+        else:
+            page.mouse.wheel(0,450)
+        # Let the browser apply the input and intersection notification.
+        page.wait_for_timeout(150)
+        after = public_browse_position(page)
+        scrolls.append({'top':after['top'],'range':after['max'],'cards':len(after['ids'])})
+    final = public_browse_position(page)
+    assert final['ids'] == expected_ids, {'initial':initial,'scrolls':scrolls,'final':final}
+    expect(page.locator('.mall-video-grid-tail')).to_have_text('End of catalog')
+    assert any(step['top'] > 0 for step in scrolls), scrolls
+    assert final['dockPosition'] == 'fixed' and final['dock']['height'] <= 80, final
+    assert abs(final['dock']['y'] - initial['dock']['y']) <= 1, {'initial':initial,'final':final}
+    assert max(initial['cardsUnderDock'],final['cardsUnderDock']) > 0, {'initial':initial,'final':final}
+    return {'first_cards':len(initial['ids']),'initial_scroll_range':initial['max'],
+        'scrolls':scrolls,'final_cards':len(final['ids']),'dock':final['dock'],
+        'cards_under_dock':[initial['cardsUnderDock'],final['cardsUnderDock']]}
+
+
+def verify_public_navigation(browser_type, screenshot_dir=None):
+    """Render current Play sources with a closed-network clean browser context."""
+    paths, items = public_navigation_catalog()
+    ids = [card['foundup_id'] for card in items]
+    assert ids.count('hpc') == 1 and ids.count('voteballots') == 1
+    poster_urls = {
+        card.get('channel_avatar_url') or card.get('poster_url') for card in items
+    }
+    art = (public / 'logo-dog.png').read_bytes()
+    play = 'https://play.foundups.com'
+    targets = {'hpc':'https://hpc.foundups.com/','voteballots':play+'/member/?foundup=voteballots'}
+    sizes = {'desktop':(1366,900),'iphone11':(414,896),'iphone12':(390,844),'iphone16pro':(402,874)}
+    observed = []
+    browser = browser_type.launch()
+    try:
+        for label, (width,height) in sizes.items():
+            phone = label != 'desktop'
+            context,transport = offline_fixture_context(browser,viewport={'width':width,'height':height},
+                is_mobile=phone,has_touch=phone,service_workers='block',reduced_motion='reduce')
+            documents, page_requests, auth_requests = [], [], []
+            def routes(route):
+                request = route.request
+                url = urlsplit(request.url)
+                if request.resource_type == 'document':
+                    documents.append(request.url)
+                if request.resource_type == 'image' and url.scheme == 'https' and request.url in poster_urls and url.hostname != 'play.foundups.com':
+                    route.fulfill(status=200,content_type='image/png',body=art)
+                    return
+                if url.path in paths and url.hostname == 'play.foundups.com':
+                    page_requests.append(url.path)
+                if url.hostname and ('clerk' in url.hostname or 'firebase' in url.hostname):
+                    auth_requests.append(request.url)
+                route_local(route)
+            try:
+                context.add_init_script(provider)
+                context.route('**/*',routes)
+                page = context.new_page()
+                page.set_default_timeout(6000)
+                touch = context.new_cdp_session(page) if phone and browser_type.name == 'chromium' else None
+                page.goto(play+'/',wait_until='domcontentloaded')
+                expect(page).to_have_url(play+'/member/')
+                field = page.locator('#mallTileField')
+                expect(field.locator('.mall-tile').first).to_be_visible()
+                expect(page.get_by_role('textbox',name='Search the Mall',exact=True)).to_be_visible()
+                expect(page.locator('.mall-search-add')).to_be_hidden()
+                expect(page.locator('.mall-search-add')).to_be_disabled()
+                expect(page.locator('.mall-grid-add-video')).to_have_count(0)
+                assert not auth_requests, auth_requests
+                browse = scroll_public_catalog(page,phone,touch,ids)
+                assert page_requests == paths, page_requests
+                routes_seen = {}
+                for identifier, target in targets.items():
+                    card = field.locator(f'.mall-tile[data-foundup-id="{identifier}"]')
+                    expect(card).to_have_count(1)
+                    card.scroll_into_view_if_needed()
+                    before = public_browse_position(page)
+                    assert before['top'] > 0, before
+                    if identifier == 'hpc' and screenshot_dir:
+                        page.screenshot(path=screenshot_dir/f'{browser_type.name}-{label}-browse.png')
+                    start = len(documents)
+                    action = card.tap if phone else card.click
+                    action(position={'x':20,'y':60})
+                    expect(page.locator('html')).to_have_attribute('data-mall-video-scope',identifier)
+                    expect(page.locator('#videoScopeHeader')).to_be_visible()
+                    expect(page.locator('#mallTileField .mall-tile').first).to_be_attached()
+                    assert documents[start] == target, documents[start:]
+                    child = page.url
+                    page.go_back(wait_until='domcontentloaded')
+                    expect(page).to_have_url(play+'/member/')
+                    expect(card).to_be_focused()
+                    expect(page.get_by_role('textbox',name='Search the Mall',exact=True)).to_be_visible()
+                    expect_position(page,before['top'])
+                    after = public_browse_position(page)
+                    assert after['dock'] == before['dock'], {'before':before,'after':after}
+                    if identifier == 'hpc' and screenshot_dir:
+                        page.screenshot(path=screenshot_dir/f'{browser_type.name}-{label}-back.png')
+                    routes_seen[identifier] = {'first_request':target,'child':child,
+                        'before_top':before['top'],'after_top':after['top'],'selection':after['selection']}
+                observed.append({'viewport':[width,height],'label':label,'browse':browse,
+                    'input':'Chromium touch scroll' if touch else 'PageDown' if phone else 'browser wheel',
+                    'routes':routes_seen,'root_catalog_requests':paths,'transport':transport})
+            finally:
+                context.close()
+    finally:
+        browser.close()
+    source_files = [*paths,'/index.html','/member/index.html','/member/js/mall-tile-field.js',
+        '/member/js/mall-video-projection.js','/member/js/mall-state-restore.js',
+        '/member/css/mall-tile-field.css','/member/css/mall-video-projection.css']
+    print(json.dumps({'engine':browser_type.name,'physical_iPhone':'UNEXECUTED','public_navigation':observed,
+        'network':'closed-network source fixtures, neutral external poster replacement',
+        'source_sha256':{path:hashlib.sha256((public/path.lstrip('/')).read_bytes()).hexdigest()
+            for path in source_files}},sort_keys=True),flush=True)
+
+
 def verify_public_discovery_cards(browser_type):
     """Card identity, accessible About, canonical entry and planning-only House.
 
@@ -2539,6 +2713,15 @@ def verify_public_entity_slice(browser_type):
 
 if __name__ == "__main__":
     import sys
+    if sys.argv[1:2] == ["--public-navigation"]:
+        assert len(sys.argv) in (2,3)
+        screenshot_dir = Path(sys.argv[2]) if len(sys.argv) == 3 else None
+        if screenshot_dir:
+            screenshot_dir.mkdir(parents=True,exist_ok=True)
+        with sync_playwright() as p:
+            for engine in (p.chromium,p.webkit):
+                verify_public_navigation(engine,screenshot_dir)
+        raise SystemExit(0)
     if sys.argv[1:] == ["--public-entry"]:
         with sync_playwright() as p:
             for engine in (p.chromium,p.webkit):
