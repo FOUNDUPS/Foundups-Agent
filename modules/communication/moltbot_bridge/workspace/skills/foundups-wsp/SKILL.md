@@ -117,6 +117,16 @@ checkout. Name the source actually retrieved.
 defines the scope for continuity across those surfaces. A native voice
 implementation requires its own verification.
 
+### Confirmed voice reconnect
+
+When the interface confirms a reconnect, replace the generic greeting with
+one status line: “One sec, I can see we’re reconnecting.” Do not infer a
+reconnect from clicking, a fallback message, or a pause alone. Do not repeat
+the line while waiting. Once connected, resume from the last verified step
+if the caller explicitly chooses to continue. Give one short recap and say
+what remains unverified. If it is unclear whether the caller wants to resume,
+ask the opening question once instead of replaying earlier context.
+
 ### Actionable intake
 
 Enter WSP_00 state before actionable intake. Under WSP_97, resolve the project
