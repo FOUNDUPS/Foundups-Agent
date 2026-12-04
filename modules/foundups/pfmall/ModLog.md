@@ -1,3 +1,9 @@
+## 2026-12-03 — FoundUp onboarding and machine-oriented Drive topology specifications
+
+- Added the module-local `pfmall_foundup_onboarder` prototype, reusable six-role Drive topology and sanitized Prima / RedDog handoff. New-root creation, repeat runs, identity, audiences, interrupted moves, descendant ACLs, safe rollback and private external bindings are explicit.
+- Kept cognitive intake separate from the proposed deterministic Python injector and from approved publication. Documented existing exporter side effects; no catalog, registry, API or UI code changes.
+- Added README discovery. Validated YAML/frontmatter, relative source links, source integrity and privacy boundaries; reviewed the instructions against an executed provider relocation and access-preserving rollback. Runtime admission and injector execution remain unverified. WSP 22/50/71/95/97/99/109.
+
 ## 2026-12-01 — Regenerate legacy mall-catalog after progressive_execution_agent retirement
 
 - Reused `#2501`'s targeted `python -m modules.foundups.pfmall.member_catalog_export` export after retiring `progressive_execution_agent` as a standalone FoundUp (`27 -> 26` registry entities, `18 -> 17` active discovered manifests, `13 -> 12` legacy Mall cards).

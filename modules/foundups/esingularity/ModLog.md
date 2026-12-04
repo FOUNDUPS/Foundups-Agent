@@ -1,3 +1,9 @@
+## 2026-12-03 — AI Koban scouting instruction prototype
+
+- Added `skillz/aikoban_site_scout/SKILLz.md` and README discovery under the existing `esingularity_001` owner. Site evidence, ownership research, economic-model handoff, bilingual views and proposed lifecycle retain one canonical site identity.
+- Reused the shared FoundUp onboarder/topology and existing financial, Work, contact and Mosh Pit owners. Live campaign state and provider bindings remain private; no compute, outreach, catalog publication or new FoundUp is created.
+- Validated prototype frontmatter and relative source links; independently reviewed evidence, authority and privacy boundaries. No executor, production registry entry or runtime qualification added. WSP 22/50/71/95/97/99/109.
+
 ## 2026-11-30 — Recover YUMORI financial model engine, data, docs, skill, and tests
 
 - Recovered the deterministic YUMORI Python calculation engine (`src/yumori_{capacity_allocation,capacity_economics,facility_history,feasibility_export,feasibility_finance,financial_catalog,financial_export,financial_model,financial_service,financial_snapshot,price_reconciliation}.py` + `http_api.py`), reference data (`data/finance/{catalog_v1,facility_history_v1,global_market_benchmarks_v1}.json`), architecture/audit docs (`docs/YUMORI_*.md`), `.claude/skills/yumori-financial-model/SKILL.md` (projected to `.agents/skills/yumori-financial-model/SKILL.md`), `skillz/yumori_financial_model/SKILLz.md`, and `11` test modules (`tests/test_yumori_*.py`) from backup commit `c61c3398d`.

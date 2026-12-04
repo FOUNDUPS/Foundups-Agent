@@ -82,6 +82,15 @@ receipt, security and authorization gates and user holds. **Start Operations
 remains read-only and grants no mutation authority.** This workspace skill is a
 prompt surface under the [skill boundary policy](../../../docs/SKILL_BOUNDARY_POLICY.md).
 
+## FoundUp Drive organization
+
+When a FoundUp intake or launch includes Drive setup, use the existing
+[Organize FoundUps Drive selector](../organize-foundups-drive/SKILL.md) and its
+shared topology reference. Resolve the current FoundUp, owner and private
+provider binding before creating folders. Preserve the source's audience and
+IDs, and keep public export approval separate from filing. This is prompt
+routing only; prototype instructions do not grant runtime admission.
+
 ## Named Work lanes and voice handoff
 
 This is operator guidance, not a new thread registry, executor or authority.
