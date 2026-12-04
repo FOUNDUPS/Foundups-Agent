@@ -399,3 +399,26 @@ reciprocal links and a mid-session source revocation; state the first falsified
 invariant and source revision. Review tap-first sequencing against the current
 combined build. Keep a pure-document/model critique distinct from physical
 phone and live authorization proof. No new dispatch is claimed.
+
+### Release qualification continuation — 5 December
+
+Expanded principal scope authorizes the necessary bounded CI compatibility
+prerequisite, independently reviewed in
+[#2516](https://github.com/FOUNDUPS/Foundups-Agent/pull/2516) at
+`e4e60780fd9c9b793a1fd46d9f40a2c11407d891`. Fresh installs select released
+OpenTelemetry API1.46.1 while retaining FastAPI minimum0.163.2. The actual native
+logging regression and both focused suites pass34/34 at the minimum/current
+FastAPI pair. Acoustic normal fixture shutdown targets its master; unchanged
+strict assertions and the native six-case profile pass with zero exit/survivors,
+no forced kill or outer rescue, and the expected parser negative-control failure.
+The original hosted artifact proves the race; three original local samples passed
+and are not presented as reproduction. No production telemetry suppression,
+workflow/scanner change, relaxed assertion, skip or unrelated runtime work.
+
+Exact prerequisite tree/history security passes with zero unreviewed findings
+(230 exact reviewed tree metadata/fixtures) and zero introduced-history findings.
+Hosted acceptance and main readback remain separate gates. Refresh this architecture
+candidate after that prerequisite's qualified squash; compare all FMA blocks and
+the actual resulting main. This continuation records work in progress, not a
+merge, deployment or physical-device pass. The existing Drive ledger/handoff
+retains the subsequent exact PR/squash/check receipt.

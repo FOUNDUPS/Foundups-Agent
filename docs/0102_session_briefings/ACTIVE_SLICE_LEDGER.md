@@ -37,6 +37,20 @@ owners. Existing baseline environment setup dirt and all unowned worktrees are
 EXTERNALLY_OWNED/EVIDENCE_UNAVAILABLE, never cleanup targets. Recovery is a scoped
 revert of this lane after review; no reset of another lane or broad rewrite.
 
+Expanded release continuation, 5 December: principal authorization now includes
+the necessary bounded CI compatibility repairs. The isolated prerequisite is
+[#2516](https://github.com/FOUNDUPS/Foundups-Agent/pull/2516), observed head
+`e4e60780fd9c9b793a1fd46d9f40a2c11407d891`, base `71225fdb`.
+It uses the released OpenTelemetry API1.46.1 fix and master-directed Acoustic
+fixture shutdown, preserving assertions, effect guards and production settings.
+Local 34-test version checks and native six-case Linux qualification pass;
+independent review and exact tree/history security pass. Hosted and resulting
+main gates remain pending. This docs lane stays separate; refresh it after
+the qualified prerequisite lands, then recheck full gates and Drive parity.
+The existing Little Dog and private native receipts retain current cleanup
+holds; automatic approval review blocked stopped telemetry-environment and wheel
+cache removal. These holds do not authorize a different deletion mechanism.
+
 
 ## RedDog extension front / first Mall adapter — 2026-11-20
 
