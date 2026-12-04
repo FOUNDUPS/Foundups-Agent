@@ -1,8 +1,8 @@
 # FoundUps Master Architecture
 
-**Version**: 1.6.0
+**Version**: 1.6.1
 
-**Updated**: 2026-12-05 (public root, shared state, WAVE and renderer decisions)
+**Updated**: 2026-12-05 (public root, shared state, WAVE, renderer and responsive-default decisions)
 
 **Status**: Canonical lifecycle and surface contract
 
@@ -32,8 +32,10 @@ FoundUps may connect through explicit, consented, versioned context and capabili
 **Shared interaction requirement, PFDOCK-20261121:** every FoundUp and fractal
 view consumes the same floating Search Dock and player-preference contract,
 including Play and HPC. The dock's `+` exposes the AI list first, then Video
-settings; deliberate video-tile tap defaults to Floating, with selectable
-WikiTube/Fullscreen destinations and configurable expansion/return gestures.
+settings. With no valid saved tile choice, deliberate video-tile tap uses
+WikiTube at width≥900px with hover and a fine pointer, Floating otherwise.
+Preserve valid saved Floating/WikiTube/Fullscreen destinations and the separate
+configurable expansion/return gestures.
 Rotation restores the originating Floating presentation; rotation lock is an
 open proposal. The [shared navigation contract, section 14](PFMALL_MALL_NAVIGATION_CONTRACT.md#14-shared-search-dock-and-video-preferences)
 owns the exact decisions, unresolved defaults, state/provider boundaries and
@@ -111,6 +113,7 @@ Scoped navigation and mutation events retain opaque IDs, source revision, caller
 
 #### FMA-04 — Shared HUD and Search Dock
 Keep the same look and feel from Play through every FoundUp and fractal depth: spacing, typography, tile geometry, Dock, rail, stage, focus and Back. App fullscreen keeps the HUD and exit reachable. Native provider fullscreen may own the screen; restore the same HUD on exit and record the actual fullscreen mechanism.
+For deliberate video-tile entry with no valid saved tile-tap choice, use WikiTube when (min-width: 900px), (hover: hover) and (pointer: fine) all match; use Floating otherwise. Preserve a valid saved Floating, WikiTube or Fullscreen choice. This is the existing Play responsive candidate default, separate from canonical FoundUp-host entry and from the frame-action preference. Do not change the active presentation or rebuild its provider merely because the viewport changes. Phone-only HPC qualification does not establish a desktop default override.
 The six content destinations are Video, Audio/Podcasts, Images, Canvas, Tools and Modules. Show all six on the grid, omit the active destination inside a mode, and label unavailable capabilities truthfully. Canvas in a selected HPC clip opens that clip’s About; Video returns to that clip. ClassAction Documents uses the shared Canvas reader and need not have its own video. Tools and Modules remain later capabilities.
 Search-field Up opens the content HUD; Red Dog Up opens WAVE. Gesture ownership locks to its starting control. Keep visible tap controls for HUD, WAVE, Back and settings as the dependable PoC route. Icons rise from the Dock’s top edge, give press feedback and retract when idle, with reduced-motion equivalents. The separate plus menu keeps its existing action/settings owner; opening either sheet sends nothing.
 On the resting Search Dock, an accepted right swipe selects the first eligible video if none is selected, then exactly one next permitted clip per accepted swipe. A canceled gesture advances nothing. This binding belongs to the Dock’s starting surface; it does not replace floating-player tuck, embedded-provider controls or rail scrolling.
