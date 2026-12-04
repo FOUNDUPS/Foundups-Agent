@@ -1,3 +1,5 @@
 # SSE Server dependencies
-fastapi>=0.100.0
+fastapi>=0.163.2  # GHSA-f56c-v883-vx8r request-parameter DoS fix
+# OTel 1.46.1 restores the positional get_logger API used by FastAPI telemetry.
+opentelemetry-api>=1.46.1
 uvicorn[standard]>=0.23.0

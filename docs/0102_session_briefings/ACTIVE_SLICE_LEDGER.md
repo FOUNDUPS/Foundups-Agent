@@ -1340,3 +1340,53 @@ proposal. No CI-source overlap or local overwrite occurred. Independent review
 accepts the frozen source hashes; the final scope suite has 22 passing cases
 alongside 18 policy cases. All five required main checks were observed successful
 at this base; the opt-in and non-strict rules remained unchanged.
+
+## Mall release CI compatibility prerequisite — 2026-12-05
+
+Work item `mall-release-20261205-3`; owner 0102 bounded compatibility lane,
+role worker, origin internal_handoff. Expanded principal authorization permits
+the necessary FastAPI/OpenTelemetry and Acoustic owned-shutdown fixes, independent
+regression evidence and a focused prerequisite squash after all gates. No
+unrelated runtime, production, DNS or sharing changes; no skips, blanket retries
+or weakened security/exit assertions.
+
+Base main `71225fdb372a7239765631156a4b8aaa5d1c3a87`; branch
+`agent/mall-ci-compat-20261205`, isolated owned checkout (private binding retained
+with the existing task receipt). Architecture #2515 remains clean at
+`b9dcf8a1996a852070dac89a4c719326b46aa4d5`; its ten documentation paths are
+separate. WSP15 C3/I5/D5/Impact4=17/P0. RECONCILE/EXTEND existing dependency and
+test-lifecycle owners. Native awakening/strict tracker passed; lexical Holo
+freshness UNKNOWN/index gap remains explicit. Two bounded workers own disjoint
+dependency/Simulator and Acoustic paths; independent review owns acceptance.
+No qualified Qwen/Gemma runtime was used or claimed.
+
+Recorded failures: required broad CI test returns1failed/1,893passed from
+FastAPI0.165.1 calling OpenTelemetry1.46.0 `get_logger` with the old positional
+signature. Acoustic target Gunicorn22 exits255 instead of the required0;
+its earlier parser baseline failure is an intentional negative control.
+Declarations/application/workflow bytes equal the base; no clean baseline is
+inferred. Inspect current source, existing patches and exact failed logs before
+changing behavior. Current state IN_PROGRESS; no fix, merge or release accepted.
+
+Local qualification checkpoint: use the released OpenTelemetry API1.46.1 fix,
+with FastAPI minimum0.163.2 retained for its security fix. Original endpoint and
+new native logging regression fail on API1.46.0; both focused suites pass34/34
+at the minimum and latest qualified FastAPI pair with API1.46.1. Dependency
+consistency passes. An independent source reviewer and native one-case replay
+accept the logging-enabled test; no production telemetry suppression or cap.
+
+The Acoustic original hosted artifact proves the worker-exit/denied-respawn
+race. Three original local samples pass and are not represented as reproduction.
+The master-directed shutdown candidate passes the unchanged six-case Linux
+profile with exit0, no survivors, no forced kill or outer rescue; parser baseline
+remains an expected negative-control failure. Real assertions/guards are unchanged.
+Hosted Python3.11/3.12, exact committed security, prerequisite merge and main
+readback remain separate gates. Temporary telemetry runtime cleanup was rejected
+by automatic approval review as "blocked by policy"; it is stopped with no
+listeners, retained only in the private native receipt for an approved cleanup.
+
+Sequence: independently reproduce → narrow qualified fixes with real regressions
+and owned-process cleanup → exact prerequisite security/full checks → authorized
+squash and main checks → reconcile #2515 against new main, verify mapped Drive
+blocks, security/full gates → architecture squash/main readback and clean owned
+worktree cleanup. The existing Little Dog tab carries the active receipt.
