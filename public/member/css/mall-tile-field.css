@@ -1974,6 +1974,15 @@
     padding-bottom: max(1rem, var(--safe-bottom, 0px));
   }
 
+  /* Scroll the final cards above the overlay without reserving a shell row. */
+  body:not([data-mall-video-scope]) .mall-shell:has(> .mall-desktop-block-nav:not([hidden])) .mall-tile-field-wrapper {
+    scroll-padding-bottom: calc(8.4rem + var(--safe-bottom, 0px));
+  }
+
+  body:not([data-mall-video-scope]) .mall-shell:has(> .mall-desktop-block-nav:not([hidden])) .mall-tile-field:not(.fractal-mode) {
+    padding-bottom: calc(8.4rem + var(--safe-bottom, 0px));
+  }
+
   body:not([data-mall-video-scope]) .mall-desktop-block-nav:not([hidden]) {
     position: fixed;
     left: 50%;

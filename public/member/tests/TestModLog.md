@@ -1,3 +1,30 @@
+## 2026-12-05 — Visible retained media and isolated public test boundary
+
+The source739c1ef7 desktop replay exercised all nine approved documents through
+ordinary tiles, scoped rails and the repaired HUD Back. It then stopped because
+the harness filled the Papers query without submitting the Dock form. The
+harness now submits both Papers queries and clearing through Enter.
+
+The existing HPC card-back queue action now provides Watch in Mall. A new
+ordinary-control replay covers that entrance, retained Return to tiles,
+ClassAction reading, three Video/Canvas/Chat loops and the visible alongside
+control. Execution remains pending. Stage17, collections14 and preferences25
+mechanism checks pass, including cached control labels and explicit Play after
+closing the HUD dialog.
+
+The broader CI run exposed a second canonical inline route script, stale
+worker-version assumptions, missing graph-cache cleanup and insufficient
+desktop scroll-tail clearance. The route dispatch now belongs to the sole
+canonical script. Protected cache cleanup passes the existing state30 suite.
+The route and catalog safety suites pass188 checks after the source repair.
+
+ClassAction graph cases31/32 originated only in #2510, not the original merge
+base or current main. Following the existing architecture disposition, their
+behavior coverage now uses clearly marked isolated synthetic fixtures. All32
+graph VM cases pass without skips; cases1–30 remain unchanged. Real editions,
+dossiers and backend authorization remain held with #2510. The production
+artifact must exclude all test files, those fixtures and held payloads.
+
 ## 2026-12-05 — Existing HUD Back and cached reading identity
 
 The sourcee35c2b7c desktop journey passed the four document-rail hit targets,

@@ -16,6 +16,19 @@ REPO_ROOT = Path(__file__).parent.parent.parent.parent
 SCRIPT_PATH = REPO_ROOT / "scripts" / "refresh_mall_catalog.py"
 
 
+def test_committed_public_catalog_local_poster_references_exist():
+    public_root = (REPO_ROOT / "public").resolve()
+    catalog = json.loads((public_root / "member/mall-video-catalog.json").read_text(encoding="utf-8"))
+    for item in catalog:
+        for field in ("poster_url", "channel_avatar_url"):
+            value = item.get(field)
+            if not value or not value.startswith("/"):
+                continue
+            local_path = value.split("?", 1)[0].split("#", 1)[0]
+            path = (public_root / local_path.lstrip("/")).resolve()
+            assert path.is_relative_to(public_root) and path.is_file(), (item["foundup_id"], field, value)
+
+
 @pytest.fixture
 def script_content():
     """Load the refresh script."""

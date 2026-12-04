@@ -1535,7 +1535,12 @@
       if (['expand', 'collapse', 'hide', 'enter', 'return', 'close'].includes(action)) optionsReturnFocus = null;
       dialog.close();
       const player = window.mallVideoPlayer;
-      if (action === 'play') { player?.untuck?.({ immediate: true }); player?.requestPlay?.(); }
+      if (action === 'play') {
+        // close fires later; make the explicit user gesture eligible now without
+        // first replaying the intent that was paused when this dialog opened.
+        player?.setHudOpen?.(false, { resume: false });
+        player?.untuck?.({ immediate: true }); player?.requestPlay?.();
+      }
       else if (action === 'next' || action === 'previous') {
         player?.untuck?.({ immediate: true });
         if (action === 'next') player?.next?.();
@@ -1867,6 +1872,20 @@
     }
   }
 
+  async function loadPublicVideoProjection(scope, options = {}) {
+    if (!getRegisteredScope(scope)?.publicVideoScope) throw new Error('Public video scope unavailable');
+    const memberCards = scope === 'voteballots';
+    const response = await fetch(memberCards ? '/member/vote/congressional-cards.json' : '/member/mall-public-video-catalog.json',
+      { cache: 'no-store', credentials: 'omit', signal: options.signal });
+    if (!response.ok) throw new Error('Public video catalog unavailable');
+    const projection = (await response.json())[scope];
+    if (projection?.lane?.foundup_id !== scope || !projection.lane.videos?.length) throw new Error('Public video projection missing');
+    if (memberCards && !projection.lane.videos.every(video => window.mallVideoPlayer.isMemberCardVideo(video))) throw new Error('Public member-card media is invalid');
+    const resource = new URL(projection.voice_resource_url);
+    if (resource.protocol !== 'https:' || resource.username || resource.password) throw new Error('Invalid civic resource destination');
+    return projection;
+  }
+
   async function mount(scope) {
     const memberCards = scope === 'voteballots';
     if (scope === 'mall') {
@@ -1896,19 +1915,8 @@
     }
 
     try {
-      const response = await fetch(memberCards ? '/member/vote/congressional-cards.json' : '/member/mall-public-video-catalog.json', { cache: 'no-store', credentials: 'omit' });
-      if (!response.ok) throw new Error('Public video catalog unavailable');
-      const projection = (await response.json())[scope];
-      if (projection?.lane?.foundup_id !== scope || !projection.lane.videos?.length) {
-        throw new Error('Public video projection missing');
-      }
-      if (memberCards && !projection.lane.videos.every(video => window.mallVideoPlayer.isMemberCardVideo(video))) {
-        throw new Error('Public member-card media is invalid');
-      }
+      const projection = await loadPublicVideoProjection(scope);
       const voiceResource = new URL(projection.voice_resource_url);
-      if (voiceResource.protocol !== 'https:' || voiceResource.username || voiceResource.password) {
-        throw new Error('Invalid civic resource destination');
-      }
 
       document.title = scope === 'hpc' ? hpcTitle : projection.lane.title;
       const title = element('videoScopeTitle');
@@ -2075,6 +2083,7 @@
     discoveryPath,
     publicBrowsePath,
     mount,
+    loadPublicVideoProjection,
     createMemberDock,
     cameraDestination,
     getScopedPhoneDock(scope, options) {

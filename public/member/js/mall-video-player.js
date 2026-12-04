@@ -732,6 +732,7 @@
       if (isOpen) {
         syncFloatingGeometry();
         syncSharedDockOverlay();
+        syncCanvasPresentationControls();
         pauseHiddenPlayback();
       }
     });
@@ -753,6 +754,7 @@
       var geometryObserver = new ResizeObserver(function () {
         if (isOpen && (floating || theater)) syncFloatingGeometry();
         if (isOpen) syncSharedDockOverlay();
+        if (isOpen) syncCanvasPresentationControls();
       });
       geometryObserver.observe(container);
       var floatingHeader = document.querySelector('.mall-header');
@@ -2365,6 +2367,22 @@
     else playNativeMedia()?.catch(function () { reportHTML5('autoplay-blocked', 'Use Play video to resume.'); });
   }
 
+  function canShowMediaAlongside() {
+    var box = viewerFrame?.getBoundingClientRect();
+    return !!stage?.querySelector('iframe, video') && !!box && box.width >= 620 && box.height >= 200;
+  }
+
+  function syncCanvasPresentationControls() {
+    if (!isOpen || contentView !== 'canvas' || !docCanvasState) return;
+    if (container.classList.contains('video-player-media-alongside') && !canShowMediaAlongside()) {
+      setContentView('canvas', { keepMediaVisible: false });
+      return;
+    }
+    for (var entry of documentCanvases.values()) {
+      if (entry.node === canvasPane.firstElementChild) { entry.syncControls?.(); break; }
+    }
+  }
+
   function setContentView(view, options) {
     if (view === 'chat') return openChat(options?.context || options);
     if (!['tv', 'canvas'].includes(view) || !isOpen || tucked) return false;
@@ -2377,7 +2395,7 @@
         retainedContent = captureSelectionOwner();
         restoreSelectionOwner(retainedMedia?.owner);
       }
-      var resume = canvasResumePlayback;
+      var resume = !container.classList.contains('video-player-media-alongside') && canvasResumePlayback;
       resetContentView(false);
       if (resume && hudControlsOpen) hudResumePlayback = true;
       else if (resume) resumeMountedMedia();
@@ -2411,8 +2429,9 @@
     }
     if (contentView === 'tv') canvasResumePlayback = hudControlsOpen ? hudResumePlayback :
       playbackStatus?.state === 'playing' && isPlaybackDisplayed();
-    var alongside = options?.keepMediaVisible === true && !!stage.querySelector('iframe, video') &&
-      Math.max(viewerFrame.getBoundingClientRect().width, contentGeometry?.width || 0) >= 620;
+    else if (container.classList.contains('video-player-media-alongside')) canvasResumePlayback =
+      hudControlsOpen ? hudResumePlayback : playbackStatus?.state === 'playing' && isPlaybackDisplayed();
+    var alongside = options?.keepMediaVisible === true && canShowMediaAlongside();
     if (!alongside) pausePlayback({ preserveCanvasResume: true });
     contentView = 'canvas';
     container.dataset.contentView = 'canvas';
@@ -2421,6 +2440,7 @@
     container.classList.toggle('video-player-media-alongside', alongside);
     stage.hidden = !alongside; stage.inert = !alongside;
     canvasPane.hidden = false; chatPane.hidden = true;
+    syncCanvasPresentationControls();
     canvasPane.focus({ preventScroll: true });
     if (alongside && canvasResumePlayback) resumeMountedMedia();
     window.dispatchEvent(new CustomEvent('mallContentViewChange', { detail: { view: contentView, alongside: alongside } }));
@@ -2519,15 +2539,16 @@
     var context = roomContext(explicit);
     if (!context) return false;
     var epoch = ++chatEpoch;
+    var wasAlongside = container.classList.contains('video-player-media-alongside');
+    if (contentView === 'tv' || wasAlongside) canvasResumePlayback = hudControlsOpen ? hudResumePlayback :
+      playbackStatus?.state === 'playing' && isPlaybackDisplayed();
     if (contentView !== 'chat') chatReturn = { view: contentView, wasOpen: isOpen, focus: document.activeElement,
-      doc: docCanvasState, canvasScroll: canvasPane.scrollTop, resume: canvasResumePlayback };
+      doc: docCanvasState, canvasScroll: canvasPane.scrollTop, resume: canvasResumePlayback, alongside: wasAlongside };
     if (!isOpen) {
       currentFoundUpId = context.foundupId; isOpen = true;
       container.classList.add('open'); applyWikiTubePresentation(false);
     }
     holdContentGeometry();
-    if (contentView === 'tv') canvasResumePlayback = hudControlsOpen ? hudResumePlayback :
-      playbackStatus?.state === 'playing' && isPlaybackDisplayed();
     pausePlayback({ preserveCanvasResume: true });
     contentView = 'chat'; chatContext = context;
     container.dataset.contentView = 'chat';
@@ -2567,6 +2588,8 @@
       stage.hidden = true; stage.inert = true; canvasPane.hidden = false;
       container.dataset.contentView = 'canvas'; canvasPane.scrollTop = previous.canvasScroll;
       canvasResumePlayback = previous.resume;
+      if (previous.alongside) setContentView('canvas', { keepMediaVisible: true });
+      syncCanvasPresentationControls();
     } else {
       var resume = canvasResumePlayback;
       resetContentView(false);
@@ -2633,6 +2656,7 @@
     if (cached) {
       docCanvasState = cached.state;
       canvasPane.replaceChildren(cached.node);
+      cached.syncControls?.();
       return;
     }
     var foundupId = doc.foundup_id || currentFoundUpId || 'classaction';
@@ -2667,10 +2691,16 @@
     fsBtn.type = 'button';
     fsBtn.className = 'video-player-doc-btn';
     fsBtn.dataset.docAction = 'toggle-fullscreen';
+    function supportsAlongside() {
+      return !!retainedMedia && canShowMediaAlongside();
+    }
     function syncFsButton() {
       var isFull = container.classList.contains('video-player-full-video');
-      fsBtn.textContent = isFull ? 'Split Canvas' : 'Full Screen';
-      fsBtn.setAttribute('aria-pressed', String(isFull));
+      var alongside = container.classList.contains('video-player-media-alongside');
+      fsBtn.textContent = supportsAlongside() ? (alongside ? 'Canvas only' : 'Video alongside') : (isFull ? 'Split Canvas' : 'Full Screen');
+      fsBtn.setAttribute('aria-pressed', String(supportsAlongside() ? alongside : isFull));
+      fsBtn.dataset.canvasControl = supportsAlongside() ? 'media-alongside' : 'presentation';
+      fsBtn.setAttribute('aria-label', fsBtn.textContent);
     }
     syncFsButton();
 
@@ -2895,7 +2925,9 @@
     }
 
     fsBtn.addEventListener('click', function () {
-      if (container.classList.contains('video-player-full-video')) {
+      if (supportsAlongside()) {
+        setContentView('canvas', { keepMediaVisible: !container.classList.contains('video-player-media-alongside') });
+      } else if (container.classList.contains('video-player-full-video')) {
         openWikiTube();
       } else {
         openFullVideo();
@@ -2914,7 +2946,7 @@
 
     canvas.append(modeBar, meta, chapters, scrollEl, videosPane);
     canvasPane.replaceChildren(canvas);
-    documentCanvases.set(cacheKey, { node: canvas, state: readingState });
+    documentCanvases.set(cacheKey, { node: canvas, state: readingState, syncControls: syncFsButton });
     if (documentCanvases.size > 16) documentCanvases.delete(documentCanvases.keys().next().value);
     resetChromeTimer();
   }

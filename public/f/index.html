@@ -3,11 +3,6 @@
 <head>
   <meta charset="UTF-8">
   <script src="/member/js/mall-video-projection.js?v=28"></script>
-  <script>
-    if (window.mallVideoProjection?.openResearchApp?.(window.location)) {
-      document.documentElement.hidden = true;
-    }
-  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>FoundUps Mall | Entry</title>
   <meta name="description" content="FoundUp landing in the FoundUps Mall shell.">
@@ -883,7 +878,10 @@
 
   <script>
   (function() {
-    if (document.documentElement.hidden) return;
+    if (window.mallVideoProjection?.openResearchApp?.(window.location)) {
+      document.documentElement.hidden = true;
+      return;
+    }
     /**
      * Canonical FoundUp Landing Page
      *

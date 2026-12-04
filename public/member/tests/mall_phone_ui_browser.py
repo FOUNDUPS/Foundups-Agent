@@ -160,58 +160,9 @@ def video_action(page, action):
     dialog.dispose()
 
 
-def app_touch(page, target, dx=0, dy=0, pinch=None, start_fraction=.5):
-    """Hit-tested app edge; Chromium native touch injection, WebKit DOM events.
-
-    No input is sent into the provider iframe. Neither engine proves physical
-    iPhone/Safari gesture behavior.
-    """
-    expect(target).to_be_visible()
-    box = target.bounding_box()
-    assert_true(box and box['width'] > 0 and box['height'] >= 44, box)
-    viewport = page.viewport_size
-    x, y = box['x'] + box['width'] * start_fraction, box['y'] + box['height'] / 2
-    assert_true(target.evaluate('(e,p)=>e===document.elementFromPoint(p.x,p.y)||e.contains(document.elementFromPoint(p.x,p.y))', {'x': x, 'y': y}),
-                {'app_surface_not_hit_testable': box})
-    if pinch is None:
-        start = [{'x': x, 'y': y}]
-        end = [{'x': x + dx, 'y': y + dy}]
-    else:
-        half = min(box['height'] / 2 - 8, y - 8, viewport['height'] - y - 8)
-        assert_true(half >= 70, {'insufficient_pinch_surface': box})
-        a, b = (half / 2, half) if pinch == 'out' else (half, half / 2)
-        start = [{'x': x, 'y': y - a}, {'x': x, 'y': y + a}]
-        end = [{'x': x, 'y': y - b}, {'x': x, 'y': y + b}]
-    for point in start + end:
-        assert_true(0 <= point['x'] < viewport['width'] and 0 <= point['y'] < viewport['height'],
-                    {'gesture_point_outside_viewport': point, 'box': box})
-    engine = page.context.browser.browser_type.name
-    if engine == 'chromium':
-        session = page.context.new_cdp_session(page)
-        try:
-            session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': start})
-            for step in range(1, 7):
-                points = [{'x': a['x'] + (b['x'] - a['x']) * step / 6,
-                           'y': a['y'] + (b['y'] - a['y']) * step / 6} for a, b in zip(start, end)]
-                session.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': points})
-            session.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-        finally:
-            session.detach()
-        mode = 'Chromium CDP touch on visible app edge'
-    else:
-        target.evaluate("""(e,p)=>{
-          const touches=points=>points.map(t=>({clientX:t.x,clientY:t.y}));
-          for(const [name,active,changed] of [['touchstart',p.start,p.start],['touchmove',p.end,p.end],['touchend',[],p.end]]){
-            const event=new Event(name,{bubbles:true,cancelable:true});
-            Object.defineProperties(event,{touches:{value:touches(active)},changedTouches:{value:touches(changed)}});
-            e.dispatchEvent(event);
-          }
-        }""", {'start': start, 'end': end})
-        mode = 'WebKit synthetic touch events on hit-tested visible app edge'
-    # Settle the pinch fence and the longer synthetic-click suppression. This
-    # also exposes an accidental second navigation from pointer/touch delivery.
-    page.wait_for_timeout(460)
-    return {'surface': box, 'start': start, 'end': end, 'delivery': mode}
+# One input helper owns both existing phone cases and workspace coverage.
+# Importing the phone suite executes argparse; the fixture remains importable.
+app_touch = fixture.app_touch
 
 
 def checkpoint(page, name):

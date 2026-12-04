@@ -2488,6 +2488,7 @@
   function renderCardBack(item, index, canonical, cardHasVideos) {
     var name = item.name || item.title || 'Untitled source';
     var candidate = item.discovery_kind === 'candidate';
+    var watchInMall = canonical === 'hpc' && isEntityGrid() && typeof window.mallVideoProjection?.loadPublicVideoProjection === 'function';
     var sourceLabel = item.source_type === 'linkedin_profile' ? 'Source profile' : 'Source channel';
     var kind = canonical ? 'FoundUp' : sourceLabel + ' · not a canonical FoundUp';
     var pitch = item.one_sentence_pitch || item.tagline || 'No public pitch provided.';
@@ -2522,7 +2523,7 @@
       (item.entry_copy ? '<p>' + escapeHtml(item.entry_copy) + '</p>' : '') +
       (candidate && item.public_plan_url === 'https://github.com/FOUNDUPS/Foundups-Agent/blob/72a3182c70974f0523be91d5ce4bd32808d824bc/modules/foundups/docs/PFMALL_OPPORTUNITY_INSTANCE_MODEL.md'
         ? '<a class="mall-card-plan" href="' + escapeAttr(item.public_plan_url) + '" target="_blank" rel="noopener noreferrer">Read public plan (new tab)</a>' : '') +
-      ((item.videos?.length || item.video_pages?.catalog) ? '<button type="button" class="mall-tile-osp-play">Play queue</button>' : '') +
+      ((watchInMall || item.videos?.length || item.video_pages?.catalog) ? '<button type="button" class="mall-tile-osp-play"' + (watchInMall ? ' data-watch-in-mall="hpc"' : '') + '>' + (watchInMall ? 'Watch in Mall' : 'Play queue') + '</button>' : '') +
       (publicUrl ? '<a class="mall-card-public-launch" data-public-launch-id="' + escapeAttr(item.foundup_id || '') +
         '" href="' + escapeAttr(publicUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(publicLaunchLabel(item)) + '</a>' : '') +
       (canonical ? '<button type="button" class="mall-card-enter" data-canonical-foundup-id="' +
@@ -3221,6 +3222,27 @@
           ospPlay.addEventListener('click', function(e) {
             e.stopPropagation();
             if (tapGuardActive) return;
+            if (ospPlay.dataset.watchInMall === 'hpc') {
+              // Explicit secondary playback stays in this shell. Primary tile
+              // activation continues through its verified canonical destination.
+              var record = mallCatalog[Number(tile.dataset.index || 0)];
+              if (canonicalFoundUpId(record) !== 'hpc' || !isEntityGrid()) return;
+              var epoch = selectionEpoch, generation = catalogEpoch;
+              ospPlay.disabled = true;
+              window.mallVideoProjection.loadPublicVideoProjection('hpc').then(function(projection) {
+                if (epoch !== selectionEpoch || generation !== catalogEpoch || !isEntityGrid()) return false;
+                var index = mallCatalog.findIndex(function(item) { return item.foundup_id === record.foundup_id; });
+                if (index < 0 || projection.lane.canonical_foundup_id !== 'hpc') return false;
+                record.videos = projection.lane.videos.slice();
+                // The already approved lane joins the existing ephemeral queue;
+                // no published catalog, route or registry is changed.
+                setCardFlipped(tile, false);
+                return openEntityVideos(index, { tileActivation: true, autoplay: true });
+              }).catch(function() {
+                if (ospPlay.isConnected) ospPlay.textContent = 'Retry Watch in Mall';
+              }).finally(function() { if (ospPlay.isConnected) ospPlay.disabled = false; });
+              return;
+            }
             setCardFlipped(tile, false);
             togglePlay(Number(tile.dataset.index || 0));
           });

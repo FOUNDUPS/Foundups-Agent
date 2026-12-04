@@ -33,6 +33,69 @@ for i in range(fixture_total):
     videos.append(video)
 lane.update(videos=videos, video_count=len(videos))
 
+
+def app_touch(page, target, dx=0, dy=0, pinch=None, start_fraction=.5, *, cancel=False):
+    """Hit-tested app surface; shared phone/workspace input owner.
+
+    Chromium uses CDP touch; WebKit dispatches synthetic DOM events. No input
+    enters a provider iframe. Neither proves physical iPhone/Safari behavior.
+    The existing defaults are unchanged; cancel ends with touchcancel instead
+    of a completed contact and must never count as a navigation success.
+    """
+    def assert_true(condition, detail):
+        if not condition:
+            raise AssertionError(detail)
+
+    expect(target).to_be_visible()
+    box = target.bounding_box()
+    assert_true(box and box['width'] > 0 and box['height'] >= 44, box)
+    viewport = page.viewport_size
+    x, y = box['x'] + box['width'] * start_fraction, box['y'] + box['height'] / 2
+    assert_true(target.evaluate('(e,p)=>e===document.elementFromPoint(p.x,p.y)||e.contains(document.elementFromPoint(p.x,p.y))', {'x': x, 'y': y}),
+                {'app_surface_not_hit_testable': box})
+    if pinch is None:
+        start = [{'x': x, 'y': y}]
+        end = [{'x': x + dx, 'y': y + dy}]
+    else:
+        assert_true(pinch in {'in', 'out'}, {'unknown_pinch': pinch})
+        half = min(box['height'] / 2 - 8, y - 8, viewport['height'] - y - 8)
+        assert_true(half >= 70, {'insufficient_pinch_surface': box})
+        a, b = (half / 2, half) if pinch == 'out' else (half, half / 2)
+        start = [{'x': x, 'y': y - a}, {'x': x, 'y': y + a}]
+        end = [{'x': x, 'y': y - b}, {'x': x, 'y': y + b}]
+    for point in start + end:
+        assert_true(0 <= point['x'] < viewport['width'] and 0 <= point['y'] < viewport['height'],
+                    {'gesture_point_outside_viewport': point, 'box': box})
+    engine = page.context.browser.browser_type.name
+    if engine == 'chromium':
+        session = page.context.new_cdp_session(page)
+        try:
+            session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': start})
+            for step in range(1, 7):
+                points = [{'x': a['x'] + (b['x'] - a['x']) * step / 6,
+                           'y': a['y'] + (b['y'] - a['y']) * step / 6} for a, b in zip(start, end)]
+                session.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': points})
+            session.send('Input.dispatchTouchEvent', {'type': 'touchCancel' if cancel else 'touchEnd', 'touchPoints': []})
+        finally:
+            session.detach()
+        mode = 'Chromium CDP touch on hit-tested visible app surface'
+    else:
+        target.evaluate("""(e,p)=>{
+          const touches=points=>points.map((t,i)=>({identifier:i,clientX:t.x,clientY:t.y}));
+          for(const [name,active,changed] of [['touchstart',p.start,p.start],['touchmove',p.end,p.end],
+              [p.cancel?'touchcancel':'touchend',[],p.end]]){
+            const event=new Event(name,{bubbles:true,cancelable:true});
+            Object.defineProperties(event,{touches:{value:touches(active)},changedTouches:{value:touches(changed)}});
+            e.dispatchEvent(event);
+          }
+        }""", {'start': start, 'end': end, 'cancel': cancel})
+        mode = 'WebKit synthetic touch events on hit-tested visible app surface'
+    # Settle the pinch fence and synthetic-click suppression, exposing any
+    # accidental second navigation from pointer/touch delivery.
+    page.wait_for_timeout(460)
+    return {'surface': box, 'start': start, 'end': end, 'delivery': mode, 'cancelled': cancel}
+
+
 provider = """(() => {
   if (window.top !== window) return;
   const trace = window.fixturePlayback = {

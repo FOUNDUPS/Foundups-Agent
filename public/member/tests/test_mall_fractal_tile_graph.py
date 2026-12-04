@@ -27,14 +27,16 @@ def _resolve_node() -> str | None:
 
 
 def test_index_html_preserves_shell_contracts_and_client_order():
-    """index.html loads mall-tile-graph-client.js before mall-tile-field.js?v=27 and guards preserved invariants."""
+    """The graph and field share the current worker version and preserve their load order."""
     html = (MEMBER_DIR / "index.html").read_text(encoding="utf-8")
     reddog = (JS_DIR / "red-dog-concierge.js").read_text(encoding="utf-8")
+    version = re.search(r"const CACHE_NAME = 'pfmall-member-v(\d+)';", (MEMBER_DIR / "member-sw.js").read_text(encoding="utf-8")).group(1)
+    assert int(version) >= 28
 
-    assert 'href="css/mall-tile-field.css?v=27"' in html
-    assert 'src="js/mall-tile-field.js?v=27"' in html
-    assert 'src="js/mall-tile-graph-client.js"' in html
-    assert html.index('src="js/mall-tile-graph-client.js"') < html.index('src="js/mall-tile-field.js?v=27"')
+    assert f'href="css/mall-tile-field.css?v={version}"' in html
+    assert f'src="js/mall-tile-field.js?v={version}"' in html
+    assert f'src="js/mall-tile-graph-client.js?v={version}"' in html
+    assert html.index(f'src="js/mall-tile-graph-client.js?v={version}"') < html.index(f'src="js/mall-tile-field.js?v={version}"')
 
     assert "mall-copy" not in html
     assert "mall-carousel-shell" not in html
@@ -44,11 +46,12 @@ def test_index_html_preserves_shell_contracts_and_client_order():
 
 
 def test_member_sw_fractal_assets_and_patch_isolation():
-    """member-sw.js precaches client module, advances to v27 cache name, and NEVER_CACHE excludes gated member APIs."""
+    """The current worker precaches the versioned client and excludes gated member APIs."""
     sw_text = (MEMBER_DIR / "member-sw.js").read_text(encoding="utf-8")
 
-    assert "const CACHE_NAME = 'pfmall-member-v27';" in sw_text
-    assert "'/member/js/mall-tile-graph-client.js'" in sw_text
+    version = re.search(r"const CACHE_NAME = 'pfmall-member-v(\d+)';", sw_text).group(1)
+    assert int(version) >= 28
+    assert f"'/member/js/mall-tile-graph-client.js?v={version}'" in sw_text
     assert "'/pfmall/tile-graph/patches'" in sw_text
     assert "'/pfmall/tile-graph'" in sw_text
     assert "'/pfmall/source-files'" in sw_text

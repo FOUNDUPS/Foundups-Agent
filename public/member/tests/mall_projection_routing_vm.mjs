@@ -64,7 +64,8 @@ const memberSdkBoot = inlineScript(memberHtml, 'const dedicatedVideoHost');
 const productBoot = inlineScript(memberHtml, 'const publicVideoScope');
 const ssoBoot = inlineScript(callbackHtml, "window.addEventListener('load'");
 const canonicalBoot = inlineScript(canonicalHtml, 'var PUBLIC_CATALOG_URL');
-const canonicalReaderHead = inlineScript(canonicalHtml, 'document.documentElement.hidden = true');
+assert.equal(inlineScript(canonicalHtml, 'document.documentElement.hidden = true'), canonicalBoot,
+  'the registered reader dispatch must remain inside the single canonical route owner');
 const directReaderHead = inlineScript(classActionHtml, 'document.documentElement.hidden = true');
 // The combined reader deliberately ships no legacy case/workflow bootstrap.
 assert.ok(!classActionHtml.includes('classaction-data.js'));
@@ -649,8 +650,8 @@ await check('ClassAction aliases transfer directly into the same player and pres
   const reader = '/member/?foundup=classaction';
   for (const path of ['/f/classaction', '/f/classaction/', '/f/classaction/app', '/classaction/', '/classaction/index.html']) {
     const h = runtime(directoryPreview + path + '?return_to=https://elsewhere.invalid/', { autoNodes: true });
-    h.run(path.startsWith('/f/') ? canonicalReaderHead : directReaderHead);
-    h.run(path.startsWith('/f/') ? canonicalBoot : oldWorkflowBoot);
+    if (path.startsWith('/f/')) h.run(canonicalBoot);
+    else { h.run(directReaderHead); h.run(oldWorkflowBoot); }
     assert.equal(h.document.documentElement.hidden, true);
     assert.deepEqual(h.calls.replace, [reader]);
     assert.deepEqual([h.calls.fetches, h.calls.sdk], [[], []]);

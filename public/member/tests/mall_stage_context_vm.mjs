@@ -192,4 +192,104 @@ check('cached document leaves the retained provider status object, identity and 
   assert.equal(h.context.docCanvasState, h.cached.state);
   assert.deepEqual(h.mounted, [h.cached.node]); assert.equal(h.factoryCalls(), 0);
 });
+
+function cachedPresentationRuntime() {
+  const h = cachedCanvasRuntime(true), box = { width: 700, height: 500 }, classes = new Set();
+  const attributes = {}, transitions = [];
+  let providerPresent = true;
+  h.context.viewerFrame = { getBoundingClientRect: () => box };
+  h.context.contentGeometry = { width: 1366, height: 800 };
+  h.context.stage.querySelector = () => providerPresent ? h.provider : null;
+  h.context.container.classList.contains = name => classes.has(name);
+  h.context.isOpen = true;
+  h.context.fsBtn = { dataset: {}, textContent: 'Full Screen', setAttribute(name, value) { attributes[name] = value; } };
+  const replace = h.context.canvasPane.replaceChildren;
+  h.context.canvasPane.replaceChildren = node => { replace(node); h.context.canvasPane.firstElementChild = node; };
+  function actualReaderControl(name) {
+    const marker = '    function ' + name + '(';
+    const start = playerSource.indexOf(marker), end = playerSource.indexOf('\n    }', start);
+    assert.ok(start >= 0 && end > start && start === playerSource.lastIndexOf(marker), name + ' has one reader owner');
+    return playerSource.slice(start, end + '\n    }'.length);
+  }
+  runInContext(actualFunction(playerSource, 'canShowMediaAlongside') + '\n' +
+    actualReaderControl('supportsAlongside') + '\n' + actualReaderControl('syncFsButton') + '\n' +
+    actualFunction(playerSource, 'syncCanvasPresentationControls'), h.context, { timeout: 1000 });
+  h.cached.syncControls = runInContext('syncFsButton', h.context, { timeout: 1000 });
+  h.context.setContentView = (view, options) => {
+    transitions.push({ view, options: copy(options) });
+    classes.delete('video-player-media-alongside');
+    runInContext('syncCanvasPresentationControls()', h.context, { timeout: 1000 });
+    return true;
+  };
+  return { ...h, box, classes, attributes, transitions,
+    setProviderPresent(value) { providerPresent = value; },
+    eligible: () => runInContext('canShowMediaAlongside()', h.context, { timeout: 1000 }),
+    refresh: () => runInContext('syncCanvasPresentationControls()', h.context, { timeout: 1000 }) };
+}
+
+check('alongside eligibility uses the current frame and mounted provider, never a stale wide measurement', () => {
+  const h = cachedPresentationRuntime();
+  h.box.width = 400;
+  assert.equal(h.eligible(), false, 'A cached desktop width must not qualify the current phone frame');
+  h.box.width = 620; h.box.height = 200; assert.equal(h.eligible(), true);
+  h.box.width = 619; assert.equal(h.eligible(), false);
+  h.box.width = 700; h.box.height = 199; assert.equal(h.eligible(), false);
+  h.box.height = 500; h.setProviderPresent(false); assert.equal(h.eligible(), false);
+});
+
+check('cached reader controls refresh for current media and narrowing delegates to the existing Canvas owner', () => {
+  const h = cachedPresentationRuntime(), status = h.context.playbackStatus;
+  h.read();
+  assert.equal(h.context.fsBtn.textContent, 'Video alongside');
+  assert.equal(h.context.fsBtn.dataset.canvasControl, 'media-alongside');
+  assert.equal(h.attributes['aria-pressed'], 'false');
+  h.classes.add('video-player-media-alongside'); h.refresh();
+  assert.equal(h.context.fsBtn.textContent, 'Canvas only');
+  assert.equal(h.attributes['aria-pressed'], 'true');
+  h.box.width = 400; h.refresh();
+  assert.deepEqual(h.transitions, [{ view: 'canvas', options: { keepMediaVisible: false } }]);
+  assert.equal(h.context.fsBtn.textContent, 'Full Screen');
+  assert.equal(h.context.fsBtn.dataset.canvasControl, 'presentation');
+  assert.equal(h.context.playbackStatus, status); assert.equal(h.context.ytPlayer, h.provider);
+  assert.equal(h.context.docCanvasState, h.cached.state); assert.equal(h.context.docCanvasState.scrollTop, 120);
+  assert.deepEqual(h.mounted, [h.cached.node]); assert.equal(h.factoryCalls(), 0);
+});
+
+check('returning from visible alongside media cannot undo an existing manual pause', () => {
+  const h = cachedCanvasRuntime(true), events = [], classes = new Set(['video-player-media-alongside']);
+  let resumes = 0;
+  Object.assign(h.context, { isOpen: true, hudControlsOpen: false, hudResumePlayback: false,
+    canvasResumePlayback: true, isPublicDocItem: () => false,
+    resumeMountedMedia() { resumes++; },
+    resetContentView() { h.context.contentView = 'tv'; classes.clear(); },
+    CustomEvent: function(name, options) { this.type = name; this.detail = options.detail; },
+    window: { dispatchEvent(event) { events.push(event.type); } } });
+  h.context.stage.querySelector = () => h.provider;
+  h.context.container.classList.contains = name => classes.has(name);
+  runInContext(actualFunction(playerSource, 'setContentView'), h.context, { timeout: 1000 });
+  assert.equal(runInContext('setContentView("tv")', h.context, { timeout: 1000 }), true);
+  assert.equal(resumes, 0); assert.equal(h.context.playbackStatus.state, 'paused');
+  assert.equal(h.context.ytPlayer, h.provider); assert.deepEqual(events, ['mallContentViewChange']);
+});
+
+check('explicit UI Play clears the closed dialog guard without resuming an old intent first', () => {
+  const actionsSource = projectionSource.replace(/\r\n/g, '\n');
+  const marker = "dialog.querySelector('.mall-video-actions').addEventListener('click', event => {";
+  const start = actionsSource.indexOf(marker), end = actionsSource.indexOf("\n    });\n    dialog.addEventListener('close', syncHudMedia);", start);
+  assert.ok(start >= 0 && end > start && start === actionsSource.lastIndexOf(marker), 'One actual playback-action owner exists');
+  let guarded = true, played = 0;
+  const sequence = [], player = {
+    setHudOpen(open, options) { assert.equal(open, false); assert.equal(options.resume, false); guarded = false; sequence.push('clear-without-resume'); },
+    untuck() { sequence.push('reveal'); },
+    requestPlay() { if (!guarded) played++; sequence.push('explicit-play'); }
+  };
+  const context = createContext({ window: { mallVideoPlayer: player },
+    dialog: { close() { sequence.push('queue-close-event'); } },
+    event: { target: { closest() { return { dataset: { playerAction: 'play' } }; } } } });
+  // Native dialog.close queues its close event. The explicit action cannot
+  // depend on that later event to make the already-visible provider eligible.
+  runInContext('(function(event){' + actionsSource.slice(start + marker.length, end) + '\n})(event)', context, { timeout: 1000 });
+  assert.equal(played, 1);
+  assert.deepEqual(sequence, ['queue-close-event', 'clear-without-resume', 'reveal', 'explicit-play']);
+});
 console.log(JSON.stringify({ checks, mode: 'ACTUAL_PURE_FUNCTIONS_AND_HUD_GETTER', media_ui_cycles: 'NOT_EXECUTED', live_backend: 'NOT_USED', network: false }));

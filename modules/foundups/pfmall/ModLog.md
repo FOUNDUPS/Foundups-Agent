@@ -1,3 +1,31 @@
+## 2026-12-05 — Public shared workspace release candidate in Wave 5
+
+PR #2483 reuses the default Play pager, canonical registry, shared tile field,
+player/Canvas and Dock. ClassAction exposes four pinned, approved public GitHub
+documents. The root Canvas exposes five explicitly allowed public documents;
+its Papers collection contains the inventory and one approved architecture
+paper, not every linked repository source. Private editions remain held with
+#2510. Reading a skill never executes it.
+
+The existing HPC card back adds an explicit Watch in Mall action using the
+approved public video projection. The primary tile retains its canonical HPC
+destination. The same viewer can retain paused media while reading, with a
+visible alongside control only when the current frame can accommodate it.
+Scoped Chat is unavailable by default: no live WAVE connection or send path
+is activated. A loopback-only adapter supports isolated permission tests.
+
+The candidate also repairs Canvas HUD Back, cached reading identity, real Dock
+hit targets, desktop scroll-tail clearance and protected graph-cache cleanup.
+Four nonexistent local poster references are removed in favor of the existing
+theme fallback; the complete 206-asset public generation is regenerated. Only
+the previous task-owned, unhosted generation is retired after exact-ref and
+replacement verification, recoverable at739c1ef7.
+
+Classification: IMPLEMENTED_NOT_VALIDATED as a combined browser release.
+Focused mechanisms pass; fresh source-bound security, rendered desktop/phone,
+artifact boundary and hosted readback remain release gates. No production
+release or main merge is implied. WSP 00, 71, 91, 97, 99.
+
 ## 2026-12-01 — Regenerate legacy mall-catalog after progressive_execution_agent retirement
 
 - Reused `#2501`'s targeted `python -m modules.foundups.pfmall.member_catalog_export` export after retiring `progressive_execution_agent` as a standalone FoundUp (`27 -> 26` registry entities, `18 -> 17` active discovered manifests, `13 -> 12` legacy Mall cards).
