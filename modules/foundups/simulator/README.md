@@ -354,6 +354,14 @@ python -m modules.foundups.simulator.run --cube
 
 Streams simulator events to the web frontend cube animation at foundups.com:
 
+Install `requirements-sse.txt` in a dedicated environment. Its FastAPI and
+OpenTelemetry API bounds match the root requirements. FastAPI calls `get_logger`
+with positional arguments; [OpenTelemetry 1.46.1](https://github.com/open-telemetry/opentelemetry-python/releases/tag/v1.46.1)
+restores that API after the incompatible 1.46.0 release. The API dependency floor
+is 1.46.1; logging remains enabled. The lower bounds also retain the
+[FastAPI request-parameter fix](https://github.com/fastapi/fastapi/security/advisories/GHSA-f56c-v883-vx8r)
+and [OpenTelemetry traceparent parsing fix](https://github.com/open-telemetry/opentelemetry-python/security/advisories/GHSA-mf5v-w3w3-f6cg).
+
 ```bash
 # Run SSE server with simulated events (no FAMDaemon)
 python -m modules.foundups.simulator.sse_server --port 8080 --simulate

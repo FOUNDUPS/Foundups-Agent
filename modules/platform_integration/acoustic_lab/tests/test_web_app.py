@@ -705,7 +705,9 @@ class TestGunicorn(unittest.TestCase):
         observed = self._owned_pids(child.pid)
         forced_kill = False
         try:
-            os.killpg(child.pid, signal.SIGTERM)
+            # Let the master stop/reap its worker before group-wide rescue.
+            # Signalling both races worker exit against the one-fork guard.
+            child.terminate()
         except ProcessLookupError:
             pass
         try:
