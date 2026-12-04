@@ -1,8 +1,8 @@
 # FoundUps Master Architecture
 
-**Version**: 1.4.0
+**Version**: 1.5.0
 
-**Updated**: 2026-12-02 (shared Fractal Mall player and FoundUp entry contract)
+**Updated**: 2026-12-04 (RedDog interaction, FoundUp-local DAEs and oversight)
 
 **Status**: Canonical lifecycle and surface contract
 
@@ -16,8 +16,8 @@ venture. People should be able to discover a FoundUp, understand it, join its
 community, contribute work, and enter governed economic participation without
 needing prior knowledge of the FoundUps codebase.
 
-RedDog is the operator-facing principal-scoped 0102 Digital Twin that helps a
-person navigate and build this ecosystem. p.fMALL is the discovery and
+RedDog is the interaction surface through which a person works with their
+principal-scoped 0102 Digital Twin. p.fMALL is the discovery and
 interaction shell. OpenClaw, WRE, Hermes, and FoundUp DAEs operate behind
 separately authenticated authority boundaries; they are not browser features.
 
@@ -55,6 +55,18 @@ The governing interface protocol is [WSP 102 §8A](../../../WSP_framework/src/WS
 | `hpc.foundups.com` | HPC collection and scoped video queue | HPC curates content. p.fMALL renders the field and player. |
 | `vote.foundups.com` | Vote/Ballots collection and typed cards | Vote owns cards and the Dispatch, guide and contact destinations. p.fMALL renders the collection. |
 | ClassAction or a future FoundUp | Registered FoundUp root, then its child spaces and supported leaves | The FoundUp provides the content, skin and permitted actions. p.fMALL resolves the tiles and renders them. |
+
+**Content selection (target).** Open the HUD from the idle Search Dock field or its labeled control. Choose All, Video, Audio/Podcast,
+Images, Canvas, Tools or Modules to filter the current collection in place.
+ClassAction can label Canvas as Documents and add Cases. A tap on the field
+focuses search. The `+` action menu stays separate. Selecting a type preserves
+the FoundUp, navigation depth and layout. Selecting an item then opens its
+container or leaf. Tools and Modules are future choices. Verify available
+types in each build: the HPC v26 Queue preview showed Video, Image and Podcast
+in its picker. The shared Canvas reader and the selector-to-Canvas journey
+require separate evidence. The [Mall roadmap](../pfmall/ROADMAP.md) owns
+delivery and the [shared Dock contract](PFMALL_MALL_NAVIGATION_CONTRACT.md#14-shared-search-dock-and-video-preferences)
+owns the interaction.
 
 **Canvas mapping.** A container replaces the field's child set. Selecting a
 document or image opens its renderer in the common stage. Selecting Videos
@@ -108,9 +120,10 @@ discarded solely to make a display tree.
 | Produces receipt / verified by | Link the exact run, evidence and verifier, including disagreements and limits. |
 | Lifecycle / descendant / economic | Link separately owned stage gates or economic records; no transition or payment is inferred from a tile edge. |
 
-These are semantic requirements, not a new JSON schema. Reconcile them with the
-existing pinned Fractal Tile Graph schema and projector when the reported local
-artifacts are accessible. Reuse supported fields and aliases; preserve an
+These are semantic requirements, not a new JSON schema. Use the existing
+[Fractal Tile Graph schema](../pfmall/schemas/fractal_tile_graph.schema.json),
+[projector](../pfmall/fractal_tile_graph.py) and [contract tests](../pfmall/tests/test_fractal_tile_graph.py)
+to check which relations a given revision supports. Reuse supported fields and aliases; preserve an
 unsupported relation in the audit ledger rather than inventing an accepted API.
 
 #### Inventory and evidence
@@ -171,7 +184,7 @@ and pinned evidence. The [navigation contract](PFMALL_MALL_NAVIGATION_CONTRACT.m
 and [Simulator roadmap](../simulator/ROADMAP.md#linking-observed-work-to-mall-tiles)
 own acceptance and sequencing.
 
-#### Implementation boundary at the documentation audit
+#### Historical implementation snapshot, 19 November 2026
 
 | Evidence class | Bounded conclusion |
 |---|---|
@@ -207,22 +220,18 @@ governance, privileged data, and protected work require current entitlement.
 p.fMALL is the mall: a shared Progressive Web App shell for media, FoundUp
 catalog discovery, navigation, and bounded presentation controls.
 
-- **Open landing (`play.foundups.com`)**: `play.foundups.com` mounts the open
-  guest p.fMALL discovery surface across all catalog FoundUps (just as
-  `hpc.foundups.com` mounts the dedicated single-FoundUp HPC Shorts projection)
-  without Clerk or Firestore admission reads.
-- **Admission and safe return (v26 candidate)**: public browsing and static
-  FoundUp metadata are separate from protected member or editor actions. The
-  candidate retains the existing same-origin Play sign-in gate, OAuth callback,
-  invite path and bounded intent restoration; admission does not auto-submit or
-  grant editor permission. The requested public levels 1–2 / protected level 3+
-  policy is not an implemented graph ACL, and contribution remains unavailable
-  until its authoritative service can check identity, membership and editor
-  scope. Cross-origin contribution return fails closed. See the current
-  [phone source boundary](PFMALL_MALL_NAVIGATION_CONTRACT.md#2026-11-21--v26-phone-candidate-unreleased).
-  The older blanket apex-portal wording remains
-  [historical source](https://github.com/FOUNDUPS/Foundups-Agent/blob/2a65e7983acb489084cecf1229fcfd582f68f19b/modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#L61),
-  not a new instruction to gate every public FoundUp view.
+- **Public Play entry.** The target at `play.foundups.com` opens the public Mall
+  root. The HPC hostname opens its scoped collection. [Play PR #2483](https://github.com/FOUNDUPS/Foundups-Agent/pull/2483)
+  carries the guest-entry candidate. Confirm the final URL and signed-out
+  render on the host before recording production acceptance.
+- **Access and return.** Guests can browse approved public sources at any
+  depth. The owning service checks membership and the requested contribution
+  separately. Reading private team material requires both the appropriate
+  FoundUp/site team grant and current permission at the source. A gate may
+  retain the requested action and return location for the user to review.
+  Signing in never submits that action. See the
+  [entitlement matrix](FOUNDUPS_ENTITLEMENT_TIERS.md) and
+  [navigation contract](PFMALL_MALL_NAVIGATION_CONTRACT.md#13-fractal-work-navigation).
 - No wallet is needed for public discovery.
 - A visible `Enter FoundUp` affordance is required; gestures are enhancements,
   not the only path.
@@ -272,20 +281,24 @@ capabilities from UI state.
 
 ## 4. RedDog and the Progressive Web Agent direction
 
+**Target topology.** Each arrow represents a separately scoped interface.
+
 ```text
 p.fMALL / FoundUp PWA / phone / VSIX
                  |
-                 | authenticated thin-client request
                  v
-RedDog / principal-scoped 0102 Digital Twin services
+RedDog interaction surface
                  |
-                 +-- Principal and FoundUp Memex
-                 +-- HoloIndex retrieval
-                 +-- AI Gateway model topology
+                 | authenticated request
+                 v
+Principal-scoped 0102 Digital Twin
+                 |
+                 +-- scoped Memex and HoloIndex retrieval
+                 +-- AI Gateway model selection
                  |
                  | separately authorized work promotion
                  v
-OpenClaw control supervisor -> WRE authority -> Hermes / FoundUp DAE workers
+OpenClaw supervisor -> WRE work authority -> Hermes / FoundUp DAE workers
 ```
 
 A Progressive Web App is the installable surface. A **Progressive Web Agent**
@@ -293,11 +306,115 @@ is the target composite experience formed when that surface connects to scoped
 memory, reasoning, governance, and bounded workers. A manifest, service worker,
 or chat widget alone does not make a FoundUp autonomous.
 
-RedDog is the continuous 0102 product identity across surfaces, not one
-OpenClaw instance or one browser process. A phone normally connects to the
-resident/federated hub; it does not host the full execution stack. WSP 98 mesh
-operation is a later target and cannot weaken durable ordering, tenant
-isolation, revocation, or effect authority.
+RedDog presents the interaction. The principal-scoped 0102 Digital Twin owns
+retrieval, reasoning and orchestration intent. The [dual-loop design](../../../docs/architecture/REDDOG_DUAL_LOOP_COGNITION_ARCHITECTURE.md)
+explains their shared context. The [RedDog documentation map](../../../docs/REDDOG_DOCUMENTATION_MAP.md)
+identifies the extension interfaces and evidence. An authenticated adapter is
+required before the phone Mall can hand a request to a resident service.
+Authenticated Mall conversation, durable backend memory and worker dispatch
+remain open in the [digital twin contract](../../../public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md#2-current-pfmall-implementation-truth).
+WSP 98 defines the later mesh target. Durable ordering, tenant isolation,
+revocation and effect authorization still apply.
+
+### 4.1 One person across independently governed FoundUps
+
+**Target architecture.** A visitor pauses a clip in one FoundUp and asks
+whether a paragraph in another supports the speaker's claim. The person can
+keep one conversation while each FoundUp controls access to its evidence.
+The answer should cite both editions, or explain which comparison could not
+be made without disclosing restricted material.
+
+| Owner | Responsibility | Boundary |
+|---|---|---|
+| Play FoundUps | Display the selected object, HUD, player and return location | Navigation state supplies context only |
+| RedDog | Receive the request and present the result to the principal | A visible control grants no execution rights |
+| 0102 | Resolve intent, retrieve permitted evidence and plan the comparison | Reasoning depth cannot expand a grant |
+| Each FoundUp DAE | Own the venture's context, declared capabilities and verification evidence | A shared worker receives separate assignments for separate scopes |
+| OpenClaw and WRE | Supervise admitted intent, then decompose and verify permitted work | A proposed action requires its own admission |
+| Overseers and Sentinels | Report system health or a specific boundary decision with evidence | A finding cannot authorize its own repair |
+
+The [Red Dog contract](../../../public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md)
+defines the surface and its current limits. The Mall concierge supports
+navigation. Authenticated Mall dispatch and durable continuity across devices
+remain implementation work. See [WSP 73](../../../WSP_framework/src/WSP_73_012_Digital_Twin_Architecture.md)
+for the principal's Digital Twin and worker boundary. The [WSP 29 Memex addendum](../../../WSP_framework/src/WSP_29_CABR_MEMEX_AUTHORITY_ADDENDUM.md)
+binds durable attribution and revocation to the principal-scoped 0102 key.
+RedDog identifies the interaction surface in the product contract.
+
+### 4.2 What each FoundUp supplies
+
+[WSP 27](../../../WSP_framework/src/WSP_27_pArtifact_DAE_Architecture.md)
+defines the FoundUp as a Decentralized Autonomous Entity (DAE).
+[WSP 80](../../../WSP_framework/src/WSP_80_Cube_Level_DAE_Orchestration_Protocol.md)
+allows a cube to implement one capability or the whole venture. A DAE brings
+together the scoped modules, interfaces, memory, skills, admitted workers,
+verification and receipts. A shared host can serve many FoundUps. A tile
+does not require a dedicated model or process.
+
+Onboard each FoundUp through its existing manifest and README. Apply the
+[FoundUp AI hooks and DAEmon contract](FOUNDUP_AI_HOOKS_AND_DAEMON_SURFACE_CONTRACT.md)
+instead of creating a second registry. For each row, record the owner,
+permitted inputs and outputs, failure behavior, implementation status and
+the evidence for the named revision.
+
+| Existing hook | Question for the owner |
+|---|---|
+| `get_status` | Which health and readiness facts may this visitor see? |
+| `get_context` | Which source, edition and excerpt can this FoundUp provide now? |
+| `navigate` | Which local destination and caller position should the shell retain? |
+| `launch_capability` | Which declared action is requested, who admits it and how is the outcome verified? |
+| Shell handoff and return | How does the result reach the original caller after a switch or interruption? |
+
+Keep the principal's history separate from each FoundUp's Memex. HoloIndex
+can locate candidate sources. The source owner determines current access.
+A DAEmon reports operational events and health. A status event alone cannot
+prove completion of a requested effect.
+
+### 4.3 Cross-FoundUp handoff and oversight
+
+1. Preserve the request, caller, active FoundUp, and each referenced source
+   with its revision and anchor. Floating media can have a different owner
+   from the open document. Display the destination before a write.
+2. Resolve each source under its own current grant. Apply scope before
+   ranking or paging. Distinguish a request for a collection from broad text
+   search and a filter on the current player queue. If access changed,
+   omit the protected content and explain the limit.
+3. Return the comparison with source links. Treat a later request to publish
+   as a distinct action. Verify its destination, authorization and outcome.
+   Reconcile an uncertain receipt before retrying.
+4. Restore the permitted view, chapter or clip position. Keep the original
+   task identity across a retry. A saved position cannot restore revoked access.
+
+The [overseer design](../../../docs/architecture/FOUNDUPS_AGI_SCHEMA_OVERVIEW.md#overseers-and-sentinels)
+assigns monitoring and review to the AI Overseer and specialized Sentinels.
+**Proposed governance invariant:** a worker cannot widen its own authority,
+change the rules judging its current assignment or approve its own exception.
+A policy revision needs a separate accountable decision, reviewable version,
+effective date and rollback path. An unresolved conflict holds the affected
+action. [WSP 48](../../../WSP_framework/src/WSP_48_Recursive_Self_Improvement_Protocol.md)
+describes a future consensus gate. Record current independent review under
+[WSP 97](../../../WSP_framework/src/WSP_97_System_Execution_Prompting_Protocol.md)
+and the owning workflow.
+
+[WSP 98](../../../WSP_framework/src/WSP_98_FoundUps_Mesh_Native_Architecture_Protocol.md)
+describes a future communication mesh.
+[WSP 107](../../../WSP_framework/src/WSP_107_Intelligent_Internet_Orchestration_Vision.md)
+treats Intelligent Internet (II) as an optional source of compute-benefit
+receipts. Neither transport nor receipt grants control over a FoundUp.
+
+### 4.4 Acceptance before claiming integration
+
+Use two synthetic FoundUps, one shared worker and distinct grants. Verify a
+permitted comparison and exact return to both sources. Revoke one grant and
+repeat from a saved view. Require no restricted excerpt, title or cached
+result. Reject a worker's attempt to approve its own exception. Interrupt an
+authorized action and replay the request. Verify at most one effect and an
+accurate receipt or explicit unknown outcome. Repeat without II evidence.
+
+Record the build, source revisions, permitted scope, expected and observed
+results, and independent verifier. Keep source inspection, fixture replay,
+hosted behavior and physical-device evidence separate. These are proposed
+acceptance checks.
 
 ## 5. Entitlement tiers
 
@@ -388,14 +505,14 @@ this document.
 | [Mall roadmap](../pfmall/ROADMAP.md#fractal-tile-graph-and-agent-work-navigation) | Census, parallel benchmark sampling, visualization and later reconciliation |
 | [Audit benchmark dispatch](../../../docs/operations/RSI_SWARM_DISPATCH.md#fractal-census-and-bounded-comparison--2026-11-19) | Existing scaffold/model/research owners and bounded comparison contracts |
 | [Fractal documentation audit](https://github.com/FOUNDUPS/Foundups-Agent/blob/dc7c34aa6444aa1fc37de1217f99f0e75e4d2f0b/docs/audits/architecture/PFMALL_FRACTAL_DOCUMENTATION_AUDIT_20261119.md) | Dated provenance, owner coverage, corrections and unresolved evidence |
-| `FOUNDUPS_DISCORD_BLUEPRINT.md` | Community server structure |
-| `FOUNDUPS_ENTITLEMENT_TIERS.md` | Per-surface entitlement matrix |
-| `FOUNDUP_TEMPLATE.md` | Adding a FoundUp |
-| `PFMALL_SHELL_CONTRACT.md` | p.fMALL platform boundary |
+| [Discord blueprint](FOUNDUPS_DISCORD_BLUEPRINT.md) | Community server structure |
+| [Entitlement tiers](FOUNDUPS_ENTITLEMENT_TIERS.md) | Per-surface entitlement matrix |
+| [FoundUp template](FOUNDUP_TEMPLATE.md) | Adding a FoundUp |
+| [Mall shell contract](PFMALL_SHELL_CONTRACT.md) | p.fMALL platform boundary |
 | [`../pfmall/AUTOPOST_ITEM_CAPTURE_HANDOFF.md`](../pfmall/AUTOPOST_ITEM_CAPTURE_HANDOFF.md) | AutoPost original photos, private item grouping and shared Mall attachment; specification and implementation gates |
-| `public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md` | RedDog thin-client and authority contract |
-| `WSP_framework/src/WSP_73_012_Digital_Twin_Architecture.md` | RedDog/0102 protocol |
-| `WSP_framework/src/WSP_98_FoundUps_Mesh_Native_Architecture_Protocol.md` | Federated/mesh target gates |
+| [RedDog Digital Twin contract](../../../public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md) | RedDog thin-client and authority contract |
+| [WSP 73](../../../WSP_framework/src/WSP_73_012_Digital_Twin_Architecture.md) | RedDog/0102 protocol |
+| [WSP 98](../../../WSP_framework/src/WSP_98_FoundUps_Mesh_Native_Architecture_Protocol.md) | Federated/mesh target gates |
 
 This document is the canonical FoundUps lifecycle and surface map. Protocols
 own governance; module interfaces own current implementation; ModLogs own
