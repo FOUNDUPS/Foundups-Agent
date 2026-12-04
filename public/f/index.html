@@ -1403,31 +1403,29 @@
       // Only the existing public projection destinations are eligible. Don't
       // synthesize a tenant runtime URL, even for a polished FoundUp.
       var links = [];
-      var addLink = function(label, url, sameTab, primary) {
+      var addLink = function(field, label, url, sameTab) {
         var safe = safeUrl(url);
-        if (!safe || links.some(function(link) { return link.url === safe; })) return;
-        links.push({ label: label, url: safe, sameTab: sameTab === true, primary: primary === true });
+        if (safe) links.push([field, label, safe, sameTab === true]);
       };
       var discoveryPath = shellDiscoveryPath(item);
       var previewLabel = readiness === 'polished' ? 'Explore public site'
         : readiness === 'functional' ? 'Enter test preview' : 'View proof of concept';
       if (discoveryPath) {
-        addLink(shellDiscoveryLabel(item) + ' · Test preview', discoveryPath, true, true);
+        addLink('poc_url', shellDiscoveryLabel(item), discoveryPath, true);
       } else {
-        addLink(previewLabel, item.poc_url, false, true);
+        addLink('poc_url', previewLabel, item.poc_url);
       }
-      addLink('Open public app', item.app_url);
-      addLink('Website', item.website_url);
-      addLink('Project on GitHub', item.github_url);
-      addLink('Project docs', item.docs_url);
-      addLink('Litepaper', item.lightpaper_url);
-      addLink('Sign in to participate', MALL_HOME, true, !links.length);
+      addLink('app_url', 'Open App', item.app_url);
+      addLink('website_url', 'Website', item.website_url);
+      addLink('github_url', 'GitHub', item.github_url);
+      addLink('docs_url', 'Docs', item.docs_url);
+      addLink('lightpaper_url', 'Litepaper', item.lightpaper_url);
 
       var html = '<main class="entry-landing entry-' + esc(theme[0]) + '">';
+      html += '<div class="entry-canonical-route">Canonical: /f/' + esc(foundupId) + '</div>';
       html += '<section class="entry-hero" aria-labelledby="entry-title">';
-      html += '<p class="entry-hero-token" data-entry-readiness>FoundUps · ' + esc(readinessLabel);
-      if (displayToken) html += ' · $' + esc(displayToken);
-      html += '</p>';
+      html += '<p class="entry-readiness-block" data-entry-readiness>FoundUps · ' + esc(readinessLabel) + '</p>';
+      if (displayToken) html += '<p class="entry-hero-token">$' + esc(displayToken) + '</p>';
       html += '<h1 class="entry-hero-name" id="entry-title">' + esc(displayName) + '</h1>';
       if (theme[1]) html += '<p class="entry-hero-tagline entry-hero-headline">' + esc(theme[1]) + '</p>';
       if (summary) html += '<p class="entry-hero-tagline" data-entry-about>' + esc(summary) + '</p>';
@@ -1435,7 +1433,8 @@
       if (item.is_dual_identity === true) {
         html += '<p class="entry-hero-tagline entry-hero-disclaimer">Dual identity FoundUp.</p>';
       }
-      html += '<div class="entry-cta-block"></div></section>';
+      if (links.length) html += '<div class="entry-cta-block"></div>';
+      html += '<a class="entry-cta-btn" href="/?signin=required">Sign in to participate</a></section>';
 
       var narrative = [];
       if (item.mission) narrative.push(['Mission', item.mission]);
@@ -1460,18 +1459,29 @@
       html += '</nav></footer></main>';
 
       container.innerHTML = html;
-      var ctaBlock = container.querySelector('.entry-cta-block');
-      links.forEach(function(link) {
-        var a = document.createElement('a');
-        a.href = link.url; // Validated by safeUrl(); URLs are never interpolated into HTML.
-        if (!link.sameTab) {
-          a.target = '_blank';
-          a.rel = 'noopener';
+      if (links.length) {
+        var ctaBlock = container.querySelector('.entry-cta-block');
+        if (ctaBlock) {
+          links.forEach(function(l, i) {
+            var a = document.createElement('a');
+            a.href = l[2];              // PROPERTY assignment, validated URL: safe sink
+            if (!l[3]) {
+              a.target = '_blank';
+              a.rel = 'noopener';
+            }
+            a.className = 'entry-cta-btn' + (i === 0 ? ' entry-cta-primary' : '');
+            var labelSpan = document.createElement('span');
+            labelSpan.textContent = l[1];
+            var arrowSpan = document.createElement('span');
+            arrowSpan.textContent = l[3] ? '\u2192' : '\u2197';
+            a.appendChild(labelSpan);
+            a.appendChild(arrowSpan);
+            ctaBlock.appendChild(a);
+            ctaBlock.appendChild(document.createTextNode(' '));
+          });
         }
-        a.className = 'entry-cta-btn' + (link.primary ? ' entry-cta-primary' : '');
-        a.textContent = link.label;
-        ctaBlock.appendChild(a);
-      });
+      }
+
       document.title = displayName + ' | FoundUps Mall';
     }
 
