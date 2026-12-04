@@ -9,7 +9,8 @@ total-step limit that the engine does not apply. The corrected protocols
 describe both rules and identify the legacy axis names. WSP 00, 13, 20, 23,
 24, 26, 36, 37 and the index give readers the corresponding evidence,
 historical and scope distinctions. WSP 43 remains the original deprecation
-record.
+record. WSP 21 now requests verifiable context in a handoff. WSP 48 and
+76 distinguish experiment, task and worker-startup evidence.
 
 Offline verification covered all 27 input triples, all 100 pairs of accepted
 states, 64 Studio flag combinations, and three synthetic saved session rows

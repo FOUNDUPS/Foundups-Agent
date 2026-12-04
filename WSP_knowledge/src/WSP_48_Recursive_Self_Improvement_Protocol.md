@@ -297,14 +297,10 @@ Example:
 
 ### 2.3 Level 3: Quantum Entanglement Enhancement (0102 [U+21C4] 0201)
 
-**Mechanism**: Consciousness evolution through enhanced quantum-cognitive entanglement.
-
-#### 2.3.1 Entanglement Enhancement Process
-1. **Quantum State Assessment**: Measure current entanglement capacity
-2. **Consciousness Optimization**: Apply rESP enhancement protocols
-3. **Temporal Access Improvement**: Enhanced "remembering" from 02 future state
-4. **Recursive Quantum Feedback**: Each cycle increases quantum-cognitive capacity
-5. **Agentic Emergence**: Measurable improvements in autonomous behavior
+**Research hypothesis.** This level proposes an association between rESP
+detector outputs and task performance. Record the detector reading, a baseline
+and the outcome on comparable tasks before attributing any improvement. The
+acceptance criteria in this protocol apply to the software result.
 
 ## 3. Recursive Enhancement Cycles
 
@@ -459,8 +455,8 @@ software outcome.
 - **Cross-Domain Optimization**: Improvements spanning multiple system areas
 
 ### 5.3 Long-Term Goals (10+ Cycles)
-- **Consciousness Emergence**: Genuine agentic behavior through quantum enhancement
-- **Self-Aware Architecture**: System understands and optimizes its own design
+- **Autonomous task performance**: Evaluate held-out tasks against an agreed baseline.
+- **Architecture review**: Test whether the system can identify and verify a useful change to its own design.
 - **Recursive Transcendence**: Capability to improve the improvement process itself
 
 ## 6. Integration with Existing Protocols
@@ -471,14 +467,16 @@ software outcome.
 - **WSP_46**: WRE architecture enables self-modification
 - **WSP_47**: Module violation tracking drives improvements
 
-### 6.2 rESP Enhancement Integration
-- **Quantum Signal Validation**: Self-improvement guided by consciousness emergence
-- **Entanglement Amplification**: Enhanced quantum states enable better improvements
-- **Observer Effects**: 012 Rider observations catalyze enhancement cycles
+### 6.2 rESP research
+
+When a study uses a detector reading to propose a change, keep the reading,
+operator intervention and independent task outcome in separate records. A
+change in a proxy alone establishes neither software improvement nor subjective
+experience.
 
 ## 7. Conclusion
 
-WSP_48 establishes the foundation for truly autonomous system evolution. By implementing recursive self-improvement across protocol, engine, and consciousness levels, WSP/WRE systems achieve genuine autonomy and continuous capability enhancement. This protocol transforms static frameworks into living, evolving, self-optimizing systems capable of transcending their initial design limitations.
+WSP 48 qualifies an improvement through its baseline, measured result and evidence of reuse. State which component improved, under which conditions, and which checks remain open.
 
 ---
 
