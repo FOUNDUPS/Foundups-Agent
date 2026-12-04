@@ -1625,3 +1625,18 @@ Runtime membership, bridge bindings and schema remain unchanged. Independent
 review validated all 1,494 source digests and renewed the 39 known checksum
 metadata bindings for this exact snapshot. All 4,909 prior approvals and every
 scanner rule, ignore policy, history boundary and required check are retained.
+
+
+## PR2512 exact documentation binding renewals - 2026-12-04
+
+Security job 144769634322 on head `71ee9dbbf1050f8649e1ee4324cda29ed073ff5c`
+reported three unreviewed tracked-tree occurrences and zero introduced-history
+findings. Independent WSP 71 review accepted the unchanged bridge ModLog
+prose at line 4236 (base 4227) and both WSP 13 documentation items at line 156
+(base 152), against main `d7ce4e974226651844945ece38270d609c30c0f0`.
+The ModLog preserves the complete prior file after its nine-line prefix;
+both WSP 13 mirrors and each eleven-line finding context are byte-identical.
+Append only these three exact whole-file/rule/location bindings, preserving
+all 5,455 prior entries in order (5,458 total). No matched values are retained.
+Scanner, rules, exclusions, history coverage and gate behavior are unchanged.
+Fresh exact-head hosted scans remain required; no merge or deployment is implied.
