@@ -63,6 +63,20 @@ requiring visible in-shell controls for same-provider loops. At Play `58f8a0df`,
 script-seeded continuity does not qualify ordinary public Loop C. The existing
 runtime writer owns that gap. Refresh exact-head checks after this docs change.
 
+
+Responsive-default follow-up, 5 December: related documentation correction on
+`agent/mall-responsive-contract-20261205`, base `dddbb874`. The older §14.2
+Floating-only wording predates the existing Play responsive candidate4045b042
+and the shared desktop-theater contract. Preserve WikiTube only at width≥900px
+with hover/fine input, Floating otherwise, and all valid saved choices. Phone-only
+HPC evidence does not authorize a desktop override. The existing runtime writer
+owns implementation/combined acceptance; no app writer is added. FMA-04/T3 and
+Drive parity are being updated before exact candidate/security/hosted gates.
+Source-bound lexical retrieval remains UNKNOWN/index-gap, with complete tier0
+contracts but noisy path-only hits; direct blame, source and dated receipts
+repair the relevant evidence. No semantic acceptance, reindex or model dispatch
+is claimed. Manual design reconciliation uses the existing architect authority.
+
 ## RedDog extension front / first Mall adapter — 2026-11-20
 
 012 redirected development to the existing RedDog extension as the owner of
