@@ -165,7 +165,9 @@ cross-FoundUp dock scope and fixed video-gesture assumptions where they conflict
 The `+` menu orders the **AI list first**, **Video** next, then existing
 functional scope actions. Video is a visible top-level choice within thumb
 reach. Deliberate tile tap offers Floating / WikiTube / Fullscreen, with
-**Floating the confirmed default**. Separate preferences control pinch-out
+the responsive default reconciled2026-12-05: WikiTube at width≥900px with
+hover and a fine pointer, Floating otherwise; valid saved tile choices win.
+Separate preferences control pinch-out
 (WikiTube or direct Fullscreen), pinch-in from Fullscreen (WikiTube or Mall
 tiles), and swipe-up on the video (WikiTube or Mall tiles). No forced WikiTube
 intermediate is required when Fullscreen is selected. Pinch/collapse defaults

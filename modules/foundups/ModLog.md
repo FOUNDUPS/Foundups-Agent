@@ -1,3 +1,12 @@
+## 2026-12-05 - Reconcile responsive video-entry contract
+
+- Preserve the existing Play responsive candidate default and valid saved
+  choices; correct older Floating-only desktop wording in navigation§14.2.
+- Mirror FMA-04/T3 in the Drive authority and master1.6.1; add capability,
+  breakpoint, legacy-choice and resize acceptance without changing runtime.
+- Keep phone-only HPC evidence separate from desktop/combined qualification.
+- WSP10/15/22/50/71/97/99/102. Documentation correction only.
+
 ## 2026-12-05 - Reconcile Fractal Mall design, source scope and continuity
 
 - Extended the master and navigation contracts with public root resources,

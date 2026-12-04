@@ -463,3 +463,42 @@ require upstream compatibility and remain an explicit maintenance/release hold.
 Architecture `b911f8cd` completed full CI run 47435962606 successfully.
 Two superseded same-input runs 47435960105 and 47435960277 were canceled;
 this final boundary clarification requires fresh exact-head checks.
+
+### Responsive video-entry default reconciliation — 5 December
+
+The older navigation §14.2 Floating-only text comes from #2440 / `f71dc2477`
+(21 November). It was not introduced by #2515. The existing Play candidate
+`4045b0427bd10c4d2eb5b21bb8fe2789c6976992` (28 November) defines
+[defaultVideoOptions](https://github.com/FOUNDUPS/Foundups-Agent/blob/4045b0427bd10c4d2eb5b21bb8fe2789c6976992/public/member/js/mall-state-restore.js)
+with WikiTube only at width≥900px with hover and a fine pointer, and Floating
+otherwise. Its legacy decoder uses that capability default
+only for a missing/invalid tile choice, preserving valid saved choices and the
+separate frame-action preference. The dated Wave5 controlled-browser receipt
+records desktop WikiTube and phone Floating on its original candidate; it does
+not qualify today's combined source. The existing [HPC interface](../../../modules/foundups/hpc/INTERFACE.md#2026-11-25--home-bottom-dock-and-tucked-selection)
+and [HPC roadmap](../../../modules/foundups/hpc/ROADMAP.md#default-entry-and-canvas-presentation-only-pass--012-2026-11-21)
+also retain desktop theater and phone grid as separate acceptance.
+
+The reviewed28November operator receipt requests PC detection and WikiTube;
+no reviewed later decision authorizes a phone-only desktop override.
+
+Disposition: preserve the existing Play responsive candidate default and every
+valid saved preference. Correct §14.2 and the master/roadmap summaries; do not migrate everyone to Floating from
+a phone-only HPC source receipt. The R4/CEC phone matrix at320/390/402/414px
+provides no desktop override evidence. Current main `dddbb874` still contains
+the older Floating implementation; the existing Play/shared-file writer owns
+combined runtime adoption and replay. This is a documentation correction,
+not an application patch or current combined/device acceptance claim.
+FMA-04 and FMA-T3 carry the same decision and boundary/saved-choice tests in
+both Drive and GitHub. Master version is1.6.1. The caller-aware one-shell loops,
+canonical HPC host link, renderer and access boundaries are unchanged.
+
+Current normalized decision SHA-256:
+`310ec5dedec16155392ab90b273d8c91b57c952bfe34a321dc69fed9f8bf9774`.
+Current normalized acceptance SHA-256:
+`75133b87264f0eba75d41492dbd03ad15d7ab4f185447200c09b1104b850babb`.
+These supersede the preceding dated hash pair. Compare unique FMA markers by
+the existing mapping/check procedure; keep historical observations intact.
+The root Canvas architecture projection pinned to1d5e0415 remains that edition;
+the existing runtime owner should deliberately refresh its approved projection
+when consuming this correction, preserving provenance and access checks.

@@ -1,7 +1,7 @@
 # p.fMALL Navigation Contract
 
-**Version**: 2.3.0
-**Date**: 2026-11-21
+**Version**: 2.3.1
+**Date**: 2026-12-05
 **Status**: Runtime baseline with explicitly pending shared dock, player and fractal acceptance changes
 
 ## 2026-11-21 — v26 phone candidate (unreleased)
@@ -818,7 +818,7 @@ requested immersive destination, subject to the mechanism boundary in 14.4.
 
 | Interaction / Video setting | Required choices and behavior | Decision boundary |
 | --- | --- | --- |
-| Deliberate video-tile activation from the Mall/FoundUp field (tap or Enter/Space) | **Floating / WikiTube / Fullscreen**. Selection loads/plays the chosen clip in that presentation without a compulsory WikiTube stop. | Fresh desktop at >=900px with hover and a fine pointer defaults to **WikiTube** under the 2026-11-28 clarification; phone/touch defaults to **Floating**. Preserve explicit valid saved choices. Field selection is distinct from queue thumbnails, an app-frame action and taps inside provider controls. |
+| Deliberate video-tile activation from the Mall/FoundUp field (tap or Enter/Space) | **Floating / WikiTube / Fullscreen**. Selection loads/plays the chosen clip in that presentation without a compulsory WikiTube stop. | **Responsive default:** WikiTube at ≥900px with hover/fine input; Floating otherwise. A valid saved tile choice wins. Field selection is distinct from queue thumbnails, an app-frame action and taps inside provider controls. |
 | Pinch outward to expand the active video | WikiTube or direct Fullscreen, allowing Floating to skip WikiTube. WikiTube can expand to Fullscreen. | WikiTube is the default confirmed by 012 on 2026-11-22; direct Fullscreen remains selectable. |
 | Pinch inward from Fullscreen | Return to **WikiTube / Mall tiles** according to its own preference. | Do not bind this to the swipe-up preference; initial return default is unresolved. |
 | Swipe up on the active video | Return to **WikiTube / Mall tiles** according to a separate preference. | This changes the older video swipe-up-to-next acceptance. It must not also advance the queue or trigger grid/type navigation. Initial return default is unresolved. |
@@ -835,9 +835,12 @@ Floating. Preserve the separately selected parked-player reveal behavior.
 
 Use one validated preference owner and schema across consumers. Reuse the
 existing `mall-state-restore.js` path, extending/migrating its v26
-`pfmall_video_options_v1` data. A missing **tile-tap** preference uses the current
-desktop WikiTube / phone Floating default above; the old
-`frameDestination: 'wikitube'` describes a frame action and
+`pfmall_video_options_v1` data. A missing or invalid **tile-tap** choice uses the existing Play
+responsive default: WikiTube only when the viewport is at least 900px wide, with hover and a fine
+pointer; Floating otherwise. This corrects the older Floating-only
+default for desktop. Preserve every valid saved tile choice and the active
+presentation through resize. Phone-only HPC source qualification does not
+establish a desktop override. The old `frameDestination: 'wikitube'` describes a frame action and
 must not silently become a tile preference. Validate independent choices,
 ignore invalid values, and preserve valid existing preferences. Do not turn
 unresolved return defaults or the rotation-lock idea into approved decisions.
@@ -948,6 +951,7 @@ Compare approved/emitted/visible public IDs at root and inside each FoundUp. Tes
 Open WAVE at root, FoundUp, nested container and leaf. Check room labels, guest public read/denial, explicit authorized send, no send on open, interrupted retry with one idempotent result, draft isolation and source-linked reply. Revoke a team/source grant during a read and subscription; direct GET-by-ID, Back, reconnect, search, counts, cache, export and agent retrieval must deny the inaccessible source without revealing its metadata. A simulated policy fixture proves only that fixture.
 
 ### FMA-T3 — Interaction and device gates
+Check the responsive tile-entry default at 899px with hover/fine, at 900px and 1280px with hover/fine, and at wide coarse/no-hover input. Missing or invalid tile choices select Floating outside the desktop condition and WikiTube inside it. Repeat all three valid saved choices on both capability classes, including legacy records; reading preferences writes no migration and preserves unrelated valid choices. Queue selection and resize preserve the active presentation, provider and manual pause. Phone-only source receipts do not close desktop or hybrid-input acceptance.
 Tap HUD, WAVE, Back and settings before qualifying optional gestures. Then repeat start-zone crossing, cancellation, three accepted swipes, mirrored controls, keyboard, text zoom, VoiceOver and reduced motion. Test the first plus tap after both a paced and an unpaced rail swipe; record the first observed divergence without assigning an unproved cause. Check safe areas and the open keyboard, independent rail/Dock input and the same clip’s About return.
 Qualify resting-Dock Right with no clip selected, then three accepted swipes and a canceled swipe: first eligible clip, one next clip per accepted action and no advance on cancellation. Keep frame tuck and rail scrolling independent.
 App fullscreen, browser DOM fullscreen and native provider fullscreen are separate results. Do not overlay provider controls. Fully hidden video pauses; restoration does not undo manual pause. Camera open/Return and pending/failed save recovery must preserve state and avoid duplicate capture or submission.
