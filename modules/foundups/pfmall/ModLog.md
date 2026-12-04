@@ -847,3 +847,30 @@ quarantined). Backend manifest check passes for 1487 runtime files.
 These corrections preserve the current source checkpoint before scoped TV/network
 paging, rather than asserting that pending work is complete. No merge or production
 deployment is authorized. See PFMALL_V22_REGRESSION_MATRIX.md and coordinator receipts.
+## 2026-12-05 — Combine existing public Play, shared HUD and document owners
+
+Status: IMPLEMENTED_NOT_VALIDATED pending exact-source security and rendered
+acceptance. Existing Play #2483 owns the integration; the separate HPC and
+ClassAction branches and dirty worktrees are preserved. Adopted the qualified
+CEC/R4 HUD and Canvas interfaces selectively, ClassAction's manifest-approved
+public GitHub projection and strict pinned-blob exporter, and the existing
+shared tile/state/graph-client owners. Default Play still starts its paged Mall
+catalog. No held research editions, private source index or live reaction
+adapter is included.
+
+The player retains separate media and workspace state inside one viewer.
+Scoped collections preserve approved documents and synthetic cases; root
+Canvas uses a narrow shell source allowlist without creating a Mall FoundUp.
+The WAVE fork investigation found the retired Apache Wave lineage; no server
+is imported. A local read-only room adapter proves scope/revocation behavior
+while production honestly reports unavailable. Native HTML/text Canvas is the
+minimal compatible renderer; Mermaid and another Canvas library are deferred.
+
+WSP 00 bootstrap and tracker were executed. WSP 97 retrieval used the governed
+lexical fallback (UNKNOWN freshness, index gap reported), then exact source and
+owner receipts; no semantic acceptance or reindex is claimed. WSP 15 chose the
+bounded existing owners because actual browser state and source reconciliation
+require execution evidence. WSP 71/91 gates precede browser/hosting launch;
+WSP 99 receipt remains in the existing Wave 5 record. Paper and architecture
+release dependencies, CI, hosted readback and physical-device scope remain
+separate gates. No merge or deployment is claimed here.

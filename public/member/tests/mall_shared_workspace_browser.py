@@ -1,0 +1,635 @@
+"""Source-bound shared Video/Canvas/WAVE acceptance; no hosting or server launch.
+
+Run under the repository's bounded child runner after its exact-source security
+gate. --origin must name an already owned, finite loopback static server rooted
+at this candidate's public/. Real public documents are never replaced. Only the
+YT provider API and read-only WAVE adapter are models. The loopback presentation
+alias uses the existing host registry; it does not use devMall or grant admission.
+
+The separate Play-origin check intercepts candidate files with workers blocked.
+Loopback fresh/warm checks use the real worker and actual served bytes. Neither
+mode is hosted, native-provider, physical Safari or Home Screen certification.
+"""
+from __future__ import annotations
+
+import argparse
+from copy import deepcopy
+from datetime import datetime, timezone
+import hashlib
+import json
+import mimetypes
+import os
+from pathlib import Path
+import re
+import socket
+import subprocess
+import sys
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+sys.dont_write_bytecode = True
+
+VIEWPORTS = {
+    "desktop": (1366, 900), "iphone11": (414, 896),
+    "iphone12": (390, 844), "iphone16pro": (402, 874),
+}
+SOURCE_PATHS = [
+    "public/index.html", "public/member/index.html",
+    "public/member/member-sw.js", "public/member/manifest.json",
+    "public/member/js/mall-video-projection.js",
+    "public/member/js/mall-tile-field.js", "public/member/js/mall-video-player.js",
+    "public/member/js/mall-state-restore.js", "public/member/js/mall-wave-rooms.js",
+    "public/member/css/mall-video-player.css",
+    "public/member/discovery/catalog.json",
+    "public/member/discovery/docs/classaction.public.json",
+]
+LOOPBACK_ALIAS = """(() => {
+  let api;
+  Object.defineProperty(window, 'mallVideoProjection', {
+    configurable: true, get: () => api, set: value => {
+      api = value;
+      if (!value.registerFoundUpScope({id:'mall', hosts:['127.0.0.1','localhost'], publicVideoScope:false}))
+        throw Error('Loopback public-host alias registration failed');
+    }
+  });
+})();"""
+PROVIDER_ACCESS = """(() => {
+  if (!window.YT || !window.fixturePlayback) return;
+  const Original = window.YT.Player;
+  window.YT.Player = function(...args) {
+    const api = new Original(...args);
+    window.workspaceProvider = api;
+    return api;
+  };
+})();"""
+WAVE_ADAPTER = """() => {
+  const fixture = window.workspaceWave = {mode:'ready', reads:[], listeners:[], grants:new Map()};
+  const key = c => JSON.stringify(c);
+  const grant = c => {
+    if (fixture.mode === 'denied') return {available:false};
+    if (!fixture.grants.has(key(c))) fixture.grants.set(key(c), {
+      available:true, policyRevision:'local-fixture-v1', expiresAt:Date.now()+240000
+    });
+    return fixture.grants.get(key(c));
+  };
+  return window.mallWaveRooms.registerLocalAdapter({
+    getAvailability: grant,
+    subscribe(c, notify) {
+      const entry = {context:c, notify}; fixture.listeners.push(entry);
+      return () => {fixture.listeners = fixture.listeners.filter(x => x !== entry)};
+    },
+    async readRoom(c) {
+      fixture.reads.push(c);
+      const g = grant(c);
+      return {status:'ready', context:fixture.mode === 'wrong-tenant' ? {...c,foundupId:'other-fixture'} : c,
+        policyRevision:g.policyRevision, expiresAt:g.expiresAt,
+        room:{id:'synthetic-room', title:'Synthetic scoped WAVE room',
+          messages:[{id:'synthetic-message', author:'Local fixture', text:'Harmless local room fixture.'}]}};
+    }
+  });
+}"""
+
+
+def check(condition, detail):
+    if not condition:
+        raise AssertionError(detail)
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def runtime_source_paths(root):
+    """Bind all public runtime/source payload, including immutable discovery pages."""
+    extensions = {".html", ".js", ".mjs", ".css", ".json", ".webmanifest", ".svg"}
+    return sorted(set(SOURCE_PATHS) | {
+        path.relative_to(root).as_posix() for path in (root / "public").rglob("*")
+        if path.is_file() and path.suffix.lower() in extensions and
+        "tests" not in path.relative_to(root / "public").parts and
+        "node_modules" not in path.parts and "__pycache__" not in path.parts
+    })
+
+
+def source_state(root):
+    sys.path.insert(0, str(root))
+    from modules.infrastructure.foundups_mcp_bridge.src.reddog_bounded_child_process import bounded_child_runner
+    result = bounded_child_runner(
+        ["git", "-c", "core.commitGraph=false", "rev-parse", "HEAD"],
+        cwd=str(root), env=dict(os.environ), stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, shell=False, timeout=10,
+    )
+    check(result.returncode == 0 and not result.output_oversized and not result.output_read_failed,
+          "Exact source HEAD unavailable")
+    return {"head": result.stdout.decode().strip(),
+            "files": {name: digest(root / name) for name in runtime_source_paths(root)}}
+
+
+def approved_sources(root):
+    projection = json.loads((root / SOURCE_PATHS[-1]).read_text(encoding="utf-8"))
+    check(projection["approval_status"] == "MANIFEST_APPROVED_PUBLIC_GITHUB", "Public projection approval missing")
+    docs = projection["documents"]
+    check(docs and docs[0]["doc_id"] == "classaction-readme", "Overview must be first")
+    for doc in docs:
+        check(doc["read_only"] is True and doc["executable_from_reader"] is False, doc["doc_id"])
+        revision = doc["pinned_revision"]
+        check(re.fullmatch(r"[a-f0-9]{40}", revision), "Unpinned document")
+        check(doc["canonical_github_url"] ==
+              f'https://github.com/{projection["repository"]}/blob/{revision}/{doc["source_path"]}',
+              "Canonical document URL/revision mismatch")
+    catalog = json.loads((root / "public/member/mall-public-video-catalog.json").read_text(encoding="utf-8"))
+    video = deepcopy(catalog["hpc"]["lane"]["videos"][0])
+    check(re.fullmatch(r"[A-Za-z0-9_-]{11}", video["video_id"]), "No approved public video available")
+    return docs, video
+
+
+def verify_server(origin, root):
+    class NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, request, response, code, message, headers, target):
+            raise AssertionError("Candidate source redirected; request stopped")
+
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    result = []
+    for relative in runtime_source_paths(root):
+        path = "/" + relative.removeprefix("public/")
+        request = Request(origin + path, headers={"Cache-Control": "no-cache"})
+        with opener.open(request, timeout=10) as response:
+            check(response.geturl() == origin + path, "Candidate source redirected")
+            body = response.read(4 * 1024 * 1024 + 1)
+        check(len(body) <= 4 * 1024 * 1024, "Served source exceeded limit")
+        received = hashlib.sha256(body).hexdigest()
+        check(received == digest(root / relative), "Server source mismatch: " + relative)
+        result.append({"path": path, "sha256": received})
+    return result
+
+
+def install_routes(context, root, origin, fixture, events, routed_public=False):
+    public = root / "public"
+
+    def route(request):
+        parsed = urlsplit(request.request.url)
+        request_origin = f"{parsed.scheme}://{parsed.netloc}"
+        if request_origin == origin or (routed_public and request_origin in {
+                "https://play.foundups.com", "https://foundups.com", "https://hpc.foundups.com"}):
+            if not routed_public:
+                request.continue_()
+                return
+            relative = parsed.path.lstrip("/")
+            if relative.startswith("f/") and "." not in relative:
+                relative = "f/index.html"
+            if not relative or relative.endswith("/"):
+                relative += "index.html"
+            filename = (public / relative).resolve()
+            if filename.is_relative_to(public) and filename.is_file():
+                content_type = "text/javascript" if filename.suffix in {".js", ".mjs"} else mimetypes.guess_type(filename.name)[0]
+                request.fulfill(status=200, content_type=content_type or "application/octet-stream", body=filename.read_bytes())
+            else:
+                events["missing_public_assets"].append(parsed.path)
+                request.fulfill(status=404, content_type="text/plain", body="Missing candidate asset")
+            return
+        if parsed.hostname in {"www.youtube.com", "www.youtube-nocookie.com"} and parsed.path.startswith("/embed/"):
+            request.fulfill(status=200, content_type="text/html", body="<button>Controlled provider fixture</button>")
+            return
+        events["blocked_external_hosts"].add(parsed.hostname)
+        if ("clerk" in (parsed.hostname or "") or
+                any(x in request.request.url for x in ("identitytoolkit", "securetoken", "/firebasejs/"))):
+            events["auth_requests"].append(parsed.hostname)
+        request.abort()
+
+    context.route("**/*", route)
+    context.route_web_socket("**/*", lambda socket: socket.close())
+    context.add_init_script(fixture.provider + PROVIDER_ACCESS)
+    if not routed_public:
+        context.add_init_script(LOOPBACK_ALIAS)
+
+
+def wait_grid(page):
+    page.wait_for_selector('#mallTileField .mall-tile', timeout=12000)
+    check("signin=required" not in page.url, "Guest admission bounce")
+    check(page.locator('#mallTileField').count() == 1, "More than one tile field")
+    check(page.locator('.mall-member-search-dock:visible').count() == 1, "Expected exactly one shared dock")
+
+
+def normal_scroll_to(page, tile_id):
+    locator = page.locator(f'#mallTileField .mall-tile[data-foundup-id="{tile_id}"]')
+    for _ in range(12):
+        if locator.count():
+            locator.scroll_into_view_if_needed()
+            return locator
+        before = page.locator('#mallTileField .mall-tile').count()
+        page.locator('.mall-tile-field-wrapper').evaluate("e=>e.scrollBy({top:e.clientHeight*.85,behavior:'instant'})")
+        try:
+            page.wait_for_function("n=>document.querySelectorAll('#mallTileField .mall-tile').length>n", arg=before, timeout=650)
+        except Exception:
+            pass
+    raise AssertionError("Normal scrolling did not discover " + tile_id)
+
+
+def root_metrics(page):
+    return page.evaluate("""() => ({
+      scroll:document.querySelector('.mall-tile-field-wrapper').scrollTop,
+      focus:document.activeElement?.dataset?.foundupId || null,
+      ids:[...document.querySelectorAll('#mallTileField .mall-tile')].map(e=>e.dataset.foundupId),
+      dock:[...document.querySelectorAll('.mall-member-search-dock')].filter(e=>e.getBoundingClientRect().height>0&&!e.hidden).length
+    })""")
+
+
+def document_journey(page, docs, screenshot):
+    tile = normal_scroll_to(page, "classaction")
+    page.wait_for_timeout(100)
+    baseline = root_metrics(page)
+    page.evaluate("window.workspaceRootField=document.getElementById('mallTileField')")
+    tile.click()
+    first_id = docs[0]["doc_id"]
+    first = page.locator(f'#mallTileField .mall-tile[data-foundup-id="{first_id}"]')
+    first.wait_for(state="visible")
+    ids = page.locator('#mallTileField .mall-tile').evaluate_all("es=>es.map(e=>e.dataset.foundupId)")
+    for doc in docs:
+        check(ids.count(doc["doc_id"]) == 1, "Approved document missing or duplicated: " + doc["doc_id"])
+    check(page.evaluate("document.getElementById('mallTileField')===window.workspaceRootField"), "Child entered another renderer")
+    first.click()
+    page.locator('.video-player-doc-canvas').wait_for(state="visible")
+    check(page.evaluate("window.mallVideoPlayer.getDocCanvasState().docId") == first_id, "Wrong Canvas document")
+    for doc in docs:
+        rail = page.locator(f'.video-player-queue-doc-item[data-doc-id="{doc["doc_id"]}"]')
+        check(rail.count() == 1, "Approved document absent from scoped rail: " + doc["doc_id"])
+        rail.click()
+        page.wait_for_function("id=>window.mallVideoPlayer.getDocCanvasState()?.docId===id", arg=doc["doc_id"])
+        source = page.locator('#videoPlayerFullscreen a[href="' + doc["canonical_github_url"] + '"]')
+        check(source.count() >= 1, "Canvas lacks exact pinned source link")
+    page.locator(f'.video-player-queue-doc-item[data-doc-id="{first_id}"]').click()
+    page.screenshot(path=str(screenshot), full_page=False)
+    page.evaluate("window.mallVideoPlayer.performAction('back')")
+    first.wait_for(state="visible")
+    check(page.evaluate("document.activeElement?.dataset?.foundupId") == first_id, "Document Back lost origin focus")
+    page.go_back()
+    page.locator('#mallTileField .mall-tile[data-foundup-id="classaction"]').wait_for(state="visible")
+    page.wait_for_timeout(100)
+    after = root_metrics(page)
+    check(after["focus"] == "classaction", "Native Back lost root selection")
+    check(abs(after["scroll"] - baseline["scroll"]) <= 8, {"root_scroll_before": baseline, "after": after})
+    return {"approved_document_ids": [d["doc_id"] for d in docs], "child_ids": ids,
+            "root_before": baseline, "root_after": after, "screenshot": str(screenshot)}
+
+
+def public_origin_journey(browser, engine, viewport, root, docs, fixture, out):
+    """Real candidate routing at named hosts; no host alias or auth substitution."""
+    width, height = VIEWPORTS[viewport]
+    options = {"viewport": {"width": width, "height": height}, "has_touch": viewport != "desktop",
+               "service_workers": "block", "reduced_motion": "reduce"}
+    if engine == "chromium":
+        options["is_mobile"] = viewport != "desktop"
+    context, transport = fixture.offline_fixture_context(browser, **options)
+    events = {"blocked_external_hosts": set(), "missing_public_assets": [], "auth_requests": []}
+    install_routes(context, root, "https://play.foundups.com", fixture, events, routed_public=True)
+    page = context.new_page()
+    page.set_default_timeout(6000)
+    page.set_default_navigation_timeout(12000)
+    try:
+        page.goto("https://foundups.com/", wait_until="domcontentloaded")
+        cta = page.locator('#playFoundupsCta')
+        check(cta.count() == 1 and cta.get_attribute("href") == "https://play.foundups.com/", "Homepage Play CTA changed")
+        check(cta.inner_text() == "Play FoundUps", "Homepage CTA text changed")
+        geometry = page.evaluate("""() => {
+          const r=e=>{const b=e.getBoundingClientRect();return {top:b.top+scrollY,bottom:b.bottom+scrollY,x:b.x,width:b.width,height:b.height}};
+          const c=document.getElementById('playFoundupsCta');
+          return {cta:r(c),hero:r(document.querySelector('.hero')),how:r(document.getElementById('how')),
+            fontSize:parseFloat(getComputedStyle(c).fontSize),domOrder:c.closest('section').previousElementSibling?.className};
+        }""")
+        check(geometry["cta"]["top"] >= geometry["hero"]["bottom"] and
+              geometry["cta"]["bottom"] < geometry["how"]["top"], "CTA no longer follows hero")
+        check(geometry["cta"]["height"] >= 44 and geometry["cta"]["width"] >= 150 and
+              geometry["fontSize"] >= 14 and geometry["cta"]["x"] >= 0 and
+              geometry["cta"]["x"] + geometry["cta"]["width"] <= width, "CTA geometry is not prominent/usable")
+        cta.scroll_into_view_if_needed()
+        page.screenshot(path=str(out / "homepage-play-cta.png"))
+        cta.click()
+        wait_grid(page)
+        check(urlsplit(page.url).hostname == "play.foundups.com", "CTA entered wrong host")
+        # Corporate admission SDK requests, if any, are outside the guest boot.
+        events["auth_requests"].clear()
+        page.goto("https://play.foundups.com/", wait_until="domcontentloaded")
+        wait_grid(page)
+        guest = document_journey(page, docs, out / "public-origin-document.png")
+        hpc = normal_scroll_to(page, "hpc")
+        check(hpc.count() == 1, "Canonical HPC tile duplicated")
+        hpc.click(position={"x": 20, "y": 60})
+        page.wait_for_url("https://hpc.foundups.com/**")
+        page.wait_for_selector('html[data-mall-video-scope="hpc"]')
+        hpc_url = page.url
+        page.go_back()
+        wait_grid(page)
+        for path in ("/f/classaction", "/classaction/"):
+            page.goto("https://play.foundups.com" + path, wait_until="domcontentloaded")
+            page.locator('#mallTileField .mall-tile[data-foundup-id="classaction-readme"]').wait_for(state="visible")
+            check(page.locator('.mall-member-search-dock:visible').count() == 1, "Direct route lost shared dock")
+        check(not events["auth_requests"], "Signed-out public boot attempted an account SDK")
+        return {"classification": "CLOSED_NETWORK_CANDIDATE_PLAY_ORIGIN_BROWSER",
+                "status": "PASS", "transport": transport, "cta_geometry": geometry,
+                "guest": guest, "canonical_hpc_url": hpc_url,
+                "direct_routes": ["/f/classaction", "/classaction/"],
+                "missing_public_assets": events["missing_public_assets"]}
+    finally:
+        context.close()
+
+
+def workspace_snapshot(page):
+    return page.evaluate("""() => {
+      const player=window.mallVideoPlayer, rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}};
+      const frame=document.querySelector('.video-player-stage-frame');
+      const scroll=document.querySelector('.video-player-doc-scroll');
+      return {view:player.getContentView(), foundup:player.getFoundUpId(), context:player.getContentContext(),
+        doc:player.getDocCanvasState(), playback:player.getPlaybackSnapshot(), query:player.getQueueQuery(),
+        geometry:{viewer:rect(document.getElementById('videoPlayerFullscreen')),stage:rect(frame)},
+        documentScroll:scroll?.scrollTop??null, documentMax:scroll?scroll.scrollHeight-scroll.clientHeight:null,
+        identity:{viewer:document.getElementById('videoPlayerFullscreen')===window.workspaceNodes.viewer,
+          stage:frame===window.workspaceNodes.stage,iframe:document.querySelector('.video-player-stage iframe')===window.workspaceNodes.iframe,
+          dock:[...document.querySelectorAll('.mall-member-search-dock')].find(e=>e.getBoundingClientRect().height>0&&!e.hidden)===window.workspaceNodes.dock},
+        provider:{created:window.fixturePlayback.created,destroyed:window.fixturePlayback.destroyed}};
+    }""")
+
+
+def stable_geometry(before, after):
+    for surface in ("viewer", "stage"):
+        for axis in ("x", "y", "width", "height"):
+            check(abs(before["geometry"][surface][axis] - after["geometry"][surface][axis]) <= 1,
+                  {"layout_jump": surface + "." + axis, "before": before["geometry"], "after": after["geometry"]})
+
+
+def repeated_workspace(page, docs, video, out):
+    normal_scroll_to(page, "classaction").click()
+    first_id = docs[0]["doc_id"]
+    caller = page.locator(f'#mallTileField .mall-tile[data-foundup-id="{first_id}"]')
+    caller.wait_for(state="visible")
+    # This is a labeled public mixed-source workspace setup, not a claim that
+    # ClassAction owns an HPC video. The document still opens through its tile.
+    page.evaluate("v=>window.mallVideoPlayer.open('hpc',[v],0,{autoplay:false,theater:true})", video)
+    page.wait_for_selector('.video-player-stage iframe')
+    page.wait_for_function("!!window.workspaceProvider")
+    page.evaluate("window.workspaceProvider.seekTo(37)")
+    page.evaluate("window.workspaceSeedIframe=document.querySelector('.video-player-stage iframe')")
+    check(page.evaluate("window.mallVideoPlayer.returnToMall()"), "Cannot retain media while browsing")
+    caller.click()
+    page.locator('.video-player-doc-scroll').wait_for(state="visible")
+    check(page.evaluate("document.querySelector('.video-player-stage iframe')===window.workspaceSeedIframe"),
+          "Ordinary approved document entrance replaced provider")
+    page.evaluate("""() => {window.workspaceNodes={viewer:document.getElementById('videoPlayerFullscreen'),
+      stage:document.querySelector('.video-player-stage-frame'),iframe:window.workspaceSeedIframe,
+      dock:[...document.querySelectorAll('.mall-member-search-dock')].find(e=>e.getBoundingClientRect().height>0&&!e.hidden)};}""")
+    query = page.locator('.mall-member-search-dock:visible textarea')
+    check(query.count() == 1, "Scoped search lost compact shared dock")
+    query.fill("ClassAction")
+    page.wait_for_function("window.mallVideoPlayer.getQueueQuery()==='ClassAction'")
+    check(page.evaluate(WAVE_ADAPTER), "Loopback adapter registration rejected")
+    results = []
+    for iteration in range(3):
+        check(page.evaluate("window.mallVideoPlayer.setContentView('tv')"), "No retained Video surface")
+        page.evaluate("window.workspaceProvider.pauseVideo();window.workspaceProvider.seekTo(37)")
+        playing = iteration == 1
+        page.evaluate("playing=>playing?window.mallVideoPlayer.requestPlay():window.workspaceProvider.pauseVideo()", playing)
+        before = workspace_snapshot(page)
+        check(before["playback"]["mediaVideoId"] == video["video_id"], "Mixed-source video identity lost")
+        check(page.evaluate("window.mallVideoPlayer.setContentView('canvas')"), "Canvas unavailable")
+        scroll = page.locator('.video-player-doc-scroll')
+        scroll.evaluate("e=>e.scrollTop=Math.min(180,e.scrollHeight-e.clientHeight)")
+        page.wait_for_timeout(50)
+        canvas = workspace_snapshot(page)
+        check(canvas["documentMax"] > 0 and canvas["documentScroll"] > 0, "Document did not exercise a reading position")
+        context = canvas["context"]
+        check(context["foundupId"] == "classaction" and context["tileId"] == first_id, "Chat scope differs from active document")
+        check(context.get("sourceRevision") == docs[0]["pinned_revision"], "Chat lost source revision")
+        check(page.evaluate("c=>window.mallVideoPlayer.openChat(c)", context), "Synthetic room unavailable")
+        page.locator('.video-player-chat[data-status="ready"]').wait_for(state="visible")
+        chat = workspace_snapshot(page)
+        page.screenshot(path=str(out / f"cycle-{iteration + 1}-chat.png"))
+        page.locator('[data-action="chat-back"]').click()
+        page.locator('.video-player-doc-scroll').wait_for(state="visible")
+        restored = workspace_snapshot(page)
+        check(restored["doc"]["docId"] == canvas["doc"]["docId"] and
+              restored["doc"]["sectionId"] == canvas["doc"]["sectionId"], "Chat Back lost paragraph")
+        check(abs(restored["documentScroll"] - canvas["documentScroll"]) <= 2, "Chat Back lost reading scroll")
+        check(restored["context"] == context and restored["query"] == canvas["query"], "Chat Back lost scope/query")
+        check(restored["query"] == "ClassAction", "Search scope/query was not preserved")
+        check(page.evaluate("window.mallVideoPlayer.setContentView('tv')"), "Video return unavailable")
+        video_return = workspace_snapshot(page)
+        for state in (canvas, chat, restored, video_return):
+            stable_geometry(before, state)
+            check(all(state["identity"].values()), "Shared shell/dock/provider node replaced")
+            check(state["provider"] == before["provider"], "Provider recreated during content swap")
+        check(abs(video_return["playback"]["positionSeconds"] - 37) <= 3, "Video position reset")
+        check((video_return["playback"]["state"] == "playing") == playing, "Play/pause intent changed")
+        results.append({"iteration": iteration + 1, "playing_intent": playing,
+                        "video": before, "canvas": canvas, "chat": chat,
+                        "back": restored, "video_return": video_return})
+    check(page.evaluate("window.performance.getEntriesByType('navigation').length") == 1, "Unexpected refresh")
+    return results
+
+
+def room_negatives(page):
+    player_context = page.evaluate("window.mallVideoPlayer.getContentContext()")
+    results = []
+    for mode, expected in (("unavailable", "unavailable"), ("denied", "denied"), ("wrong-tenant", "denied"), ("revoked", "revoked")):
+        page.evaluate("window.mallWaveRooms.clearLocalAdapter()")
+        if mode != "unavailable":
+            check(page.evaluate(WAVE_ADAPTER), "Cannot register local negative fixture")
+            if mode in {"denied", "wrong-tenant"}:
+                page.evaluate("m=>window.workspaceWave.mode=m", mode)
+        page.evaluate("c=>window.mallVideoPlayer.openChat(c)", player_context)
+        if mode == "revoked":
+            page.locator('.video-player-chat[data-status="ready"]').wait_for()
+            page.evaluate("window.workspaceWave.listeners.forEach(x=>x.notify({status:'revoked',context:x.context}))")
+        pane = page.locator('.video-player-chat')
+        check(pane.get_attribute("data-status") == expected, {"mode": mode, "status": pane.get_attribute("data-status")})
+        check("Harmless local room fixture." not in pane.inner_text(), "Denied/revoked room text leaked")
+        check(pane.locator('input,textarea,[contenteditable="true"]').count() == 0, "Live-message input exposed")
+        page.locator('[data-action="chat-back"]').click()
+        check(page.evaluate("window.mallVideoPlayer.getContentView()") != "chat", "Denied Chat Back trapped context")
+        results.append({"fixture": mode, "status": expected})
+    return results
+
+
+def root_chat_invariants(page):
+    check(not page.evaluate("window.mallVideoPlayer.isOpen()"), "Root Chat invariant requires empty viewer")
+    context = {"foundupId": "mall", "tileId": "mall", "level": 0}
+    page.evaluate("c=>window.mallVideoPlayer.openChat(c)", context)
+    page.locator('.video-player-chat[data-status="unavailable"]').wait_for(state="visible")
+    for view in ("tv", "canvas"):
+        check(page.evaluate("v=>window.mallVideoPlayer.setContentView(v)", view) is False,
+              "Unavailable root destination incorrectly succeeded: " + view)
+        check(page.evaluate("window.mallVideoPlayer.getContentView()") == "chat" and
+              page.evaluate("window.mallVideoPlayer.getChatContext()") == context,
+              "Unavailable destination discarded root Chat/context")
+    page.locator('[data-action="chat-back"]').click()
+    check(not page.evaluate("window.mallVideoPlayer.isOpen()"), "Root Chat Back left a stray viewer")
+    return {"status": "PASS", "context": context, "unavailable_destinations": ["tv", "canvas"]}
+
+
+def hud_chat_playing_return(page):
+    check(page.evaluate("window.mallVideoPlayer.setContentView('tv')"), "HUD setup lacks retained media")
+    page.evaluate("window.mallVideoPlayer.requestPlay()")
+    page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
+    before = workspace_snapshot(page)
+    page.locator('.mall-member-search-dock:visible .mall-search-plus').click()
+    page.locator('.mall-member-search-options[open] [data-hud="views"]').click()
+    page.locator('.mall-tile-type-picker[open] [data-hud-view="chat"]').click()
+    page.locator('.video-player-chat[data-status="ready"]').wait_for(state="visible")
+    check(page.locator('.mall-tile-type-picker[open]').count() == 0, "Chat did not close the HUD picker")
+    page.locator('[data-action="chat-back"]').click()
+    page.wait_for_function("window.mallVideoPlayer.getContentView()==='tv'&&window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
+    after = workspace_snapshot(page)
+    check(all(after["identity"].values()) and after["playback"]["mediaVideoId"] == before["playback"]["mediaVideoId"],
+          "HUD Chat Back lost retained clip/provider")
+    return {"status": "PASS", "input": "Actual shared Dock plus → HUD views → Chat → Back buttons",
+            "before": before, "after": after}
+
+
+def alongside_media(page, out):
+    check(page.evaluate("window.mallVideoPlayer.setContentView('tv')"), "Alongside setup lacks retained video")
+    page.evaluate("window.mallVideoPlayer.requestPlay()")
+    page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
+    width = page.locator('.video-player-stage-frame').bounding_box()["width"]
+    check(page.evaluate("window.mallVideoPlayer.setContentView('canvas',{keepMediaVisible:true})"), "Alongside Canvas unavailable")
+    state = workspace_snapshot(page)
+    provider_visible = page.locator('.video-player-stage').is_visible()
+    if width >= 620:
+        check(provider_visible and state["playback"]["state"] == "playing", "Wide Canvas did not retain visible active media")
+        provider_box = page.locator('.video-player-stage iframe').bounding_box()
+        check(provider_box and provider_box["width"] >= 200 and provider_box["height"] >= 200,
+              {"provider_minimum_viewport": provider_box})
+        start = state["playback"]["positionSeconds"]
+        page.wait_for_function("n=>window.mallVideoPlayer.getPlaybackSnapshot()?.positionSeconds>n+.2", arg=start)
+        check(page.locator('.video-player-doc-scroll').is_visible(), "Visible media displaced reading Canvas")
+        advanced = page.evaluate("window.mallVideoPlayer.getPlaybackSnapshot().positionSeconds")
+    else:
+        check(not provider_visible and state["playback"]["state"] != "playing", "Narrow Canvas hid active playback")
+        provider_box, start, advanced = None, None, None
+    check(all(state["identity"].values()), "Alongside mode replaced shared owner")
+    page.screenshot(path=str(out / "canvas-media-policy.png"))
+    return {"slot_width": width, "visible_media": provider_visible, "state": state,
+            "provider_rect": provider_box, "time_start": start, "time_advanced": advanced,
+            "policy": "visible active media at >=620px; retained paused provider on narrower surfaces"}
+
+
+def run_row(browser, engine, viewport, args, root, docs, video, fixture, out):
+    width, height = VIEWPORTS[viewport]
+    events = {"blocked_external_hosts": set(), "missing_public_assets": [], "auth_requests": []}
+    kwargs = {"viewport": {"width": width, "height": height}, "has_touch": viewport != "desktop",
+              "service_workers": "allow", "reduced_motion": "reduce"}
+    # Worker-owned fetches can bypass Playwright routing. A negatively probed
+    # closed proxy also denies those external requests; only loopback bypasses it.
+    with socket.socket() as connection:
+        connection.settimeout(.5)
+        check(connection.connect_ex(("127.0.0.1", 9)) != 0, "Closed proxy port is unexpectedly listening")
+    kwargs["proxy"] = {"server": "http://127.0.0.1:9", "bypass": "127.0.0.1,localhost"}
+    if engine == "chromium":
+        kwargs["is_mobile"] = viewport != "desktop"
+    context = browser.new_context(**kwargs)
+    probe = context.new_page()
+    refused = False
+    try:
+        probe.goto("https://offline-escape.invalid/", timeout=2500)
+    except Exception as error:
+        check(type(error).__name__ != "TimeoutError", "Closed proxy refusal was not observed")
+        refused = True
+    finally:
+        probe.close()
+    check(refused, "Closed proxy allowed an unmatched external navigation")
+    install_routes(context, root, args.origin, fixture, events)
+    page = context.new_page()
+    page.set_default_timeout(6000)
+    page.set_default_navigation_timeout(15000)
+    result = {"engine": engine, "viewport": viewport, "dimensions": [width, height], "steps": []}
+    worker_responses = []
+    page.on("response", lambda response: worker_responses.append(response.url) if response.from_service_worker else None)
+    try:
+        result["public_origin"] = public_origin_journey(browser, engine, viewport, root, docs, fixture, out)
+        for cache in ("fresh", "worker-warm"):
+            if cache == "worker-warm":
+                worker_responses.clear()
+            page.goto(args.origin + "/", wait_until="domcontentloaded")
+            wait_grid(page)
+            if cache == "fresh":
+                result["root_chat_invariants"] = root_chat_invariants(page)
+            if cache == "worker-warm":
+                page.wait_for_function("!!navigator.serviceWorker.controller", timeout=10000)
+                check(worker_responses, "Warm visitor has no service-worker-served response")
+            evidence = document_journey(page, docs, out / f"{cache}-document.png")
+            result["steps"].append({"name": cache + "-root-document-native-back", "status": "PASS", **evidence})
+            if cache == "fresh":
+                page.wait_for_function("!!navigator.serviceWorker.controller", timeout=10000)
+        result["cycles"] = repeated_workspace(page, docs, video, out)
+        result["hud_chat_playing_return"] = hud_chat_playing_return(page)
+        result["alongside"] = alongside_media(page, out)
+        result["room_negatives"] = room_negatives(page)
+        check(not events["auth_requests"], "Public guest attempted an account SDK")
+        result["worker"] = page.evaluate("async()=>({controller:navigator.serviceWorker.controller?.scriptURL,caches:await caches.keys()})")
+        result["worker"]["served_responses"] = worker_responses
+        result["status"] = "PASS"
+    except Exception as error:
+        result.update(status="FAIL", first_failure=str(error), exception=type(error).__name__)
+        page.screenshot(path=str(out / "first-failure.png"))
+    finally:
+        result["network"] = {**events, "blocked_external_hosts": sorted(x for x in events["blocked_external_hosts"] if x)}
+        context.close()
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[3])
+    parser.add_argument("--origin", required=True, help="Already owned finite loopback server; this harness launches none")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--engine", action="append", choices=["chromium", "webkit"])
+    parser.add_argument("--viewport", action="append", choices=list(VIEWPORTS))
+    args = parser.parse_args()
+    parts = urlsplit(args.origin)
+    check(parts.scheme == "http" and parts.hostname in {"127.0.0.1", "localhost"} and parts.port and
+          parts.path in {"", "/"} and not parts.query and not parts.fragment and
+          parts.username is None and parts.password is None,
+          "Only an explicit existing loopback HTTP server is admitted")
+    args.origin = args.origin.rstrip("/")
+    root = args.root.resolve()
+    check(root == Path(__file__).resolve().parents[3], "This harness is bound to its owning checkout")
+    args.out = args.out.resolve()
+    args.out.mkdir(parents=True, exist_ok=True)
+    os.chdir(root)
+    sys.path.insert(0, str(root / "public/member/tests"))
+    import mall_scoped_video_browser as fixture
+    from playwright.sync_api import sync_playwright
+    report = {"schema": "mall_shared_workspace_browser.v1", "observed_at": datetime.now(timezone.utc).isoformat(),
+              "root": str(root), "origin": args.origin, "source_before": source_state(root),
+              "classification": "LOCAL_BROWSER_WITH_TEST_ONLY_PUBLIC_HOST_ALIAS",
+              "provider": "Existing controlled YT API model; actual public HPC video identity; no native decode proof",
+              "documents": "Actual candidate manifest-approved pinned public GitHub projection; no document replacements",
+              "wave": "Loopback-only synthetic read-only adapter; no live service or messages",
+              "holds": ["physical devices UNEXECUTED", "Home Screen cold relaunch UNEXECUTED",
+                        "hosted candidate UNEXECUTED", "production release HELD"], "rows": []}
+    try:
+        docs, video = approved_sources(root)
+        report["served_source"] = verify_server(args.origin, root)
+        with sync_playwright() as playwright:
+            for engine in args.engine or ["chromium", "webkit"]:
+                browser = getattr(playwright, engine).launch(headless=True)
+                try:
+                    for viewport in args.viewport or VIEWPORTS:
+                        row_out = args.out / (engine + "-" + viewport)
+                        row_out.mkdir(exist_ok=True)
+                        result = run_row(browser, engine, viewport, args, root, docs, video, fixture, row_out)
+                        report["rows"].append(result)
+                        (args.out / "receipt.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+                        print(engine, viewport, result["status"], flush=True)
+                finally:
+                    browser.close()
+    except Exception as error:
+        report.update(status="BLOCKED", blocker=str(error), exception=type(error).__name__)
+    report["source_after"] = source_state(root)
+    if report["source_before"] != report["source_after"]:
+        report.update(status="INVALIDATED_SOURCE_CHANGED", blocker="Candidate changed during acceptance")
+    elif "status" not in report:
+        report["status"] = "PASS" if report["rows"] and all(r["status"] == "PASS" for r in report["rows"]) else "FAIL"
+    (args.out / "receipt.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"status": report["status"], "rows": len(report["rows"]), "receipt": str(args.out / "receipt.json")}))
+    return 0 if report["status"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

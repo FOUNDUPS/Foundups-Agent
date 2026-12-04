@@ -1,5 +1,33 @@
 # Member Area Interface
 
+## 2026-12-05 — Shared media, Canvas and scoped room candidate
+
+`mallVideoPlayer` retains the existing provider in the media slot while the
+same viewer displays a public document or an app-owned Canvas. Video restores
+the media queue, clip and playback intent; Canvas restores its own scope,
+document, revision, passage and reading position. Back follows the caller.
+Optional visible media alongside reading is available on a sufficiently wide
+stage; narrow stages retain the paused provider. Native embed input keeps its
+provider boundary. This is same-session continuity, not cold-start persistence.
+
+The existing Search Dock opens the contextual HUD by tap or Dock-origin swipe
+up. All, Documents and Cases apply only to the active Mall or FoundUp scope.
+Root Canvas reads the shell's explicit public GitHub allowlist through the
+same tile field and document stage. ClassAction's manifest approval remains
+separate. Missing or excluded sources are explicit; reading a skill never runs
+it. No real case edition or private team document is included in this slice.
+
+HUD Chat uses `mallWaveRooms` (`getAvailability`, `syncContext`, `open`, `close`,
+`subscribe`) with FoundUp, tile, level and optional source revision. The live
+service is unavailable. A loopback-only adapter supports synthetic read-only
+tests; no room inventory, private metadata, messages or access grants ship in
+production. A connected backend must enforce current tenant and room grants
+and revocation independently of membership before that limitation changes.
+
+Build v28 and its member worker retire only older member shell generations.
+Manifest id/start URL/scope stay `/member/`; browser navigation, installed Home
+Screen cold relaunch and durable clip resume require separate evidence.
+
 ## 2026-12-03 — Public Mall catalog and registered tile entry
 
 The signed-out Play grid loads its catalog in six-record pages. The tail

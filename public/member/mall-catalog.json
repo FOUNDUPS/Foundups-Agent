@@ -1,5 +1,21 @@
 [
   {
+    "foundup_id": "classaction",
+    "name": "ClassAction",
+    "tagline": "Public legal research, governed proposals, and counsel entry",
+    "description": "Public legal research, governed case proposals, and counsel entry POC inside p.fMALL. Stage 1 uses public-approved sources and synthetic demo flows only; not a law firm and provides no legal advice.",
+    "category": "civic",
+    "tier": "F0_DAE",
+    "lifecycle_stage": "incubating",
+    "launch_readiness": "conditional",
+    "token_symbol": "",
+    "routing_prefix": "/f/classaction",
+    "theme": "classaction",
+    "hero_label": "CASES",
+    "hero_mood": "Public research POC and synthetic intake; live intake gated.",
+    "entry_copy": "Stage 1 POC in p.fMALL: public-approved case research, synthetic claimant/proposal/feedback walkthroughs, and foundups.com gate preview. Not a law firm; no legal advice."
+  },
+  {
     "foundup_id": "eduit",
     "name": "EDUIT",
     "tagline": "",

@@ -1,5 +1,20 @@
 # Member Mall tests
 
+## Shared workspace candidate — 2026-12-05
+
+`mall_shared_workspace_browser.py` accepts an already owned finite loopback
+server. It verifies served file hashes and separates actual public-origin
+routing with closed transport from fresh and worker-warm loopback tests. Its
+provider model and synthetic read-only room adapter do not qualify live media,
+physical Safari or Home Screen startup. Run only after source-bound security
+review through the existing bounded child-process owner.
+
+`mall_wave_rooms_vm.mjs` covers room context, denial, expiry, revocation and late
+results. `mall_scoped_collections_vm.mjs` covers the existing field's scoped
+collections and root Canvas return. The exporter tests in
+`modules/foundups/pfmall/tests/test_public_docs_projection.py` bind approved
+sources to exact Git blobs and keep excluded sources out of emitted payloads.
+
 ## VOTE typed media qualification — 2026-11-25
 
 The existing `mall_phone_ui_browser.py` adds `vote-native-cards`,
