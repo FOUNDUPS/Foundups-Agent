@@ -1,8 +1,8 @@
 # FoundUps Master Architecture
 
-**Version**: 1.4.0
+**Version**: 1.5.0
 
-**Updated**: 2026-12-02 (shared Fractal Mall player and FoundUp entry contract)
+**Updated**: 2026-12-04 (RedDog interaction, FoundUp-local DAEs and oversight)
 
 **Status**: Canonical lifecycle and surface contract
 
@@ -16,8 +16,8 @@ venture. People should be able to discover a FoundUp, understand it, join its
 community, contribute work, and enter governed economic participation without
 needing prior knowledge of the FoundUps codebase.
 
-RedDog is the operator-facing principal-scoped 0102 Digital Twin that helps a
-person navigate and build this ecosystem. p.fMALL is the discovery and
+RedDog is the interaction surface through which a person works with their
+principal-scoped 0102 Digital Twin. p.fMALL is the discovery and
 interaction shell. OpenClaw, WRE, Hermes, and FoundUp DAEs operate behind
 separately authenticated authority boundaries; they are not browser features.
 
@@ -298,6 +298,101 @@ OpenClaw instance or one browser process. A phone normally connects to the
 resident/federated hub; it does not host the full execution stack. WSP 98 mesh
 operation is a later target and cannot weaken durable ordering, tenant
 isolation, revocation, or effect authority.
+
+### 4.1 One person across independently governed FoundUps
+
+**Target architecture.** A visitor pauses a clip in one FoundUp and asks
+whether a paragraph in another supports the speaker's claim. The person can
+keep one conversation while each FoundUp controls access to its evidence.
+The answer should cite both editions, or explain which comparison could not
+be made without disclosing restricted material.
+
+| Owner | Responsibility | Boundary |
+|---|---|---|
+| Play FoundUps | Display the selected object, HUD, player and return location | Navigation state supplies context only |
+| RedDog | Receive the request and present the result to the principal | A visible control grants no execution rights |
+| 0102 | Resolve intent, retrieve permitted evidence and plan the comparison | Reasoning depth cannot expand a grant |
+| Each FoundUp DAE | Own the venture's context, declared capabilities and verification evidence | A shared worker receives separate assignments for separate scopes |
+| OpenClaw and WRE | Supervise admitted intent, then decompose and verify permitted work | A proposed action requires its own admission |
+| Overseers and Sentinels | Report system health or a specific boundary decision with evidence | A finding cannot authorize its own repair |
+
+The [Red Dog contract](../../../public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md)
+defines the surface and its current limits. The Mall concierge supports
+navigation. Authenticated Mall dispatch and durable continuity across devices
+remain implementation work. See [WSP 73](../../../WSP_framework/src/WSP_73_012_Digital_Twin_Architecture.md)
+for the principal's Digital Twin and worker boundary.
+
+### 4.2 What each FoundUp supplies
+
+[WSP 27](../../../WSP_framework/src/WSP_27_pArtifact_DAE_Architecture.md)
+defines the FoundUp as a Decentralized Autonomous Entity (DAE).
+[WSP 80](../../../WSP_framework/src/WSP_80_Cube_Level_DAE_Orchestration_Protocol.md)
+allows a cube to implement one capability or the whole venture. A DAE brings
+together the scoped modules, interfaces, memory, skills, admitted workers,
+verification and receipts. A shared host can serve many FoundUps. A tile
+does not require a dedicated model or process.
+
+Onboard each FoundUp through its existing manifest and README. Apply the
+[FoundUp AI hooks and DAEmon contract](FOUNDUP_AI_HOOKS_AND_DAEMON_SURFACE_CONTRACT.md)
+instead of creating a second registry. For each row, record the owner,
+permitted inputs and outputs, failure behavior, implementation status and
+the evidence for the named revision.
+
+| Existing hook | Question for the owner |
+|---|---|
+| `get_status` | Which health and readiness facts may this visitor see? |
+| `get_context` | Which source, edition and excerpt can this FoundUp provide now? |
+| `navigate` | Which local destination and caller position should the shell retain? |
+| `launch_capability` | Which declared action is requested, who admits it and how is the outcome verified? |
+| Shell handoff and return | How does the result reach the original caller after a switch or interruption? |
+
+Keep the principal's history separate from each FoundUp's Memex. HoloIndex
+can locate candidate sources. The source owner determines current access.
+A DAEmon reports operational events and health. A status event alone cannot
+prove completion of a requested effect.
+
+### 4.3 Cross-FoundUp handoff and oversight
+
+1. Preserve the request, caller, active FoundUp, and each referenced source
+   with its revision and anchor. Floating media can have a different owner
+   from the open document. Display the destination before a write.
+2. Resolve each source under its own current grant. Apply scope before
+   ranking or paging. Distinguish a request for a collection from broad text
+   search and a filter on the current player queue. If access changed,
+   omit the protected content and explain the limit.
+3. Return the comparison with source links. Treat a later request to publish
+   as a distinct action. Verify its destination, authorization and outcome.
+   Reconcile an uncertain receipt before retrying.
+4. Restore the permitted view, chapter or clip position. Keep the original
+   task identity across a retry. A saved position cannot restore revoked access.
+
+The [overseer design](../../../docs/architecture/FOUNDUPS_AGI_SCHEMA_OVERVIEW.md#overseers-and-sentinels)
+assigns monitoring and review to the AI Overseer and specialized Sentinels.
+**Proposed governance invariant:** a worker cannot widen its own authority,
+change the rules judging its current assignment or approve its own exception.
+A policy revision needs a separate accountable decision, reviewable version,
+effective date and rollback path. An unresolved conflict holds the affected
+action. No claim of a universally immutable agent follows from that design.
+
+[WSP 98](../../../WSP_framework/src/WSP_98_FoundUps_Mesh_Native_Architecture_Protocol.md)
+describes a future communication mesh.
+[WSP 107](../../../WSP_framework/src/WSP_107_Intelligent_Internet_Orchestration_Vision.md)
+treats Intelligent Internet (II) as an optional source of compute-benefit
+receipts. Neither transport nor receipt grants control over a FoundUp.
+
+### 4.4 Acceptance before claiming integration
+
+Use two synthetic FoundUps, one shared worker and distinct grants. Verify a
+permitted comparison and exact return to both sources. Revoke one grant and
+repeat from a saved view. Require no restricted excerpt, title or cached
+result. Reject a worker's attempt to approve its own exception. Interrupt an
+authorized action and replay the request. Verify at most one effect and an
+accurate receipt or explicit unknown outcome. Repeat without II evidence.
+
+Record the build, source revisions, permitted scope, expected and observed
+results, and independent verifier. Keep source inspection, fixture replay,
+hosted behavior and physical-device evidence separate. These are proposed
+acceptance checks.
 
 ## 5. Entitlement tiers
 
