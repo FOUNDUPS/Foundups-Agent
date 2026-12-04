@@ -1971,7 +1971,7 @@
   }
 
   body:not([data-mall-video-scope]) .mall-shell:has(> .mall-desktop-block-nav:not([hidden])) {
-    padding-bottom: calc(8.25rem + var(--safe-bottom, 0px));
+    padding-bottom: max(1rem, var(--safe-bottom, 0px));
   }
 
   body:not([data-mall-video-scope]) .mall-desktop-block-nav:not([hidden]) {

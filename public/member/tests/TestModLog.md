@@ -1,3 +1,24 @@
+## 2026-12-05 — Public workspace qualification in the existing Wave 5 lane
+
+Source `74341d8343080ab6841137dc0cc308bdf495d856` passed301 focused Python
+checks and canonical tree/history secret scans after three exact, independently
+reviewed public SDK binding renewals. Node routing25, state/worker30,
+preferences25, room14 and collection14 checks passed separately.
+
+The first actual Chromium desktop journey reached the ClassAction document
+Canvas, then an ordinary document-rail click was blocked by the transparent
+shared Dock host. The patch narrows input capture to the visible bar/dialogs
+and makes its host an overlay at every breakpoint. Independent CI also found
+132px of reserved root shell space from the adopted desktop navigation rule;
+the patch removes that reservation while retaining grid tail clearance.
+Rendered replay is required; no passing phone, hosted or physical result is
+claimed. The test now captures the actual inner page before closing it.
+
+CI Python assertions passed but its tracked test registry was stale. The
+canonical producer adds exactly two tests (1945 total,263 quarantined unchanged).
+The existing desktop menu test follows HUD Options to the playback command
+menu. No geometry, queue, admission or protected-check assertions are waived.
+
 ## 2026-11-30 — Selected collection paging above the Dock
 
 At the end of the selected EDUIT field, the center of Load more videos

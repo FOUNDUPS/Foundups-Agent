@@ -601,9 +601,14 @@
 
 .video-player-queue-panel .mall-member-search-bar { max-width: 100%; }
 
-/* Last flex child of the fixed player: same phone dock, below the queue. */
+/* Loan the same compact Dock as an overlay. Its wide positioning host must
+   neither reserve a content row nor intercept the rail outside the controls. */
 .video-player-shared-dock-host {
-  flex: 0 0 auto;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 9011;
+  pointer-events: none;
   margin: .25rem max(.65rem, var(--safe-right)) calc(.5rem + var(--safe-bottom)) max(.65rem, var(--safe-left));
 }
 
@@ -611,7 +616,9 @@
 .video-player-shared-dock-host .mall-member-search-dock {
   width: min(36.5rem, 100%);
   margin-inline: auto;
+  pointer-events: none;
 }
+.video-player-shared-dock-host :is(.mall-member-search-bar, dialog) { pointer-events: auto; }
 
 /* A portrait video's intrinsic height must not push the desktop WikiTube
    queue and its controls below the window. Size the media from the available

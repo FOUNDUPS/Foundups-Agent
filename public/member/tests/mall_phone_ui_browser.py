@@ -111,7 +111,13 @@ def open_video_menu(page, settings=False):
         page.locator('.mall-member-search-dock:visible .mall-search-plus').click()
     else:
         page.locator('#videoPlayerFullscreen .video-player-gesture-grip').click()
-    menu = page.locator('.mall-member-search-options[open]')
+    opened = page.locator('.mall-member-search-options[open]')
+    expect(opened).to_be_visible()
+    # The shared HUD may open its view picker first. Follow its visible Options
+    # control to the existing playback/preferences dialog as a person would.
+    if opened.locator('[data-hud-options]').count():
+        opened.get_by_role('button', name='Options', exact=True).click()
+    menu = page.locator('.mall-member-search-options[open]').filter(has=page.locator('[data-video-commands]'))
     expect(menu).to_be_visible()
     details = menu.locator('[data-video-settings]' if settings else '[data-video-commands]')
     if details.get_attribute('open') is None:

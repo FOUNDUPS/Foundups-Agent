@@ -328,6 +328,70 @@ def public_origin_journey(browser, engine, viewport, root, docs, fixture, out):
                 "guest": guest, "canonical_hpc_url": hpc_url,
                 "direct_routes": ["/f/classaction", "/classaction/"],
                 "missing_public_assets": events["missing_public_assets"]}
+    except Exception as error:
+        # Preserve the actual failing public page before its context closes.
+        # Capture only geometry/element identity, never page HTML, inputs,
+        # storage, SDK attributes or provider URL parameters.
+        evidence = {"classification": "PUBLIC_ORIGIN_FAILURE_BEFORE_CONTEXT_CLOSE",
+                    "engine": engine, "viewport": viewport,
+                    "exception": type(error).__name__, "url": page.url}
+        try:
+            target = out / "public-origin-first-failure.png"
+            page.screenshot(path=str(target), full_page=False, timeout=5000)
+            evidence["screenshot"] = str(target)
+        except Exception as capture_error:
+            evidence["screenshot_error"] = type(capture_error).__name__
+        try:
+            evidence["rendered"] = page.evaluate("""() => {
+              const rect = e => {
+                const r=e.getBoundingClientRect();
+                return {x:r.x,y:r.y,width:r.width,height:r.height,top:r.top,bottom:r.bottom};
+              };
+              const node = e => {
+                const s=getComputedStyle(e);
+                return {tag:e.tagName,id:e.id,classes:[...e.classList],rect:rect(e),
+                  position:s.position,zIndex:s.zIndex,pointerEvents:s.pointerEvents,
+                  display:s.display,visibility:s.visibility,overflow:s.overflow,
+                  hidden:e.hidden,inert:e.inert,insideInert:!!e.closest('[inert]'),
+                  action:e.dataset.action||null,docId:e.dataset.docId||null};
+              };
+              const selectors=['.video-player-queue-doc-item','.video-player-queue-rail',
+                '.video-player-queue-track','.video-player-queue-dock-host',
+                '.video-player-dock-host','.mall-member-search-dock','.red-dog-anchor',
+                '#videoPlayerFullscreen','.video-player-stage-frame','.video-player-stage',
+                '.video-player-canvas','.video-player-chat'];
+              const selected=[...new Set(selectors.flatMap(s=>[...document.querySelectorAll(s)]))];
+              const surfaces=selected.slice(0,50).map(e=>{
+                const result=node(e), r=e.getBoundingClientRect();
+                const x=r.left+r.width/2, y=r.top+r.height/2;
+                result.center={x,y,inViewport:x>=0&&y>=0&&x<innerWidth&&y<innerHeight};
+                result.hitStack=result.center.inViewport
+                  ? document.elementsFromPoint(x,y).slice(0,10).map(node) : [];
+                result.ancestors=[];
+                for(let p=e.parentElement;p&&result.ancestors.length<5;p=p.parentElement)
+                  result.ancestors.push(node(p));
+                return result;
+              });
+              const p=window.mallVideoPlayer, doc=p?.getDocCanvasState?.(), playback=p?.getPlaybackSnapshot?.();
+              const iframe=document.querySelector('.video-player-stage iframe');
+              let provider=null;
+              if(iframe){const u=new URL(iframe.src,location.href);provider={origin:u.origin,path:u.pathname,rect:rect(iframe)};}
+              return {viewport:{width:innerWidth,height:innerHeight},
+                activeElement:document.activeElement?node(document.activeElement):null,
+                view:p?.getContentView?.(),foundup:p?.getFoundUpId?.(),
+                document:doc?{docId:doc.docId,sectionId:doc.sectionId,scrollTop:doc.scrollTop}:null,
+                playback:playback?{state:playback.state,provider:playback.provider,videoId:playback.videoId,
+                  mediaVideoId:playback.mediaVideoId,positionSeconds:playback.positionSeconds}:null,
+                provider:provider,surfaces:surfaces};
+            }""")
+        except Exception as capture_error:
+            evidence["geometry_error"] = type(capture_error).__name__
+        try:
+            (out / "public-origin-first-failure.json").write_text(
+                json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
+        except OSError:
+            pass  # Preserve the original acceptance failure if evidence storage fails.
+        raise
     finally:
         context.close()
 
