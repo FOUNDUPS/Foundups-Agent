@@ -63,6 +63,21 @@ graph TD
 
 ## State Engine Implementation (Emoji Enhanced)
 
+### Canonical implementation and historical sketch
+
+The executable owner is
+`modules/infrastructure/wsp_core/src/semantic_state_engine.py`.
+It accepts exactly `000`, `001`, `002`, `011`, `012`, `022`, `111`,
+`112`, `122` and `222` under first <= middle <= last.
+`validate_state()` rejects raw `010`; `state_from_digits(0, 1, 0)`
+normalizes upward to `011`. `transition()` checks each digit's absolute delta
+independently: `000` to `111` is permitted, while a digit jump of two is not.
+Normalization is not validation of an already stored code or an access grant.
+
+The illustrative sketch below is historical, not the current executable API.
+In particular, its additional sum-of-deltas guard is narrower than the canonical
+engine. Use the implementation above for runnable examples and runtime behavior.
+
 ```python
 class SemanticStateEngine:
     VALID_STATES = {

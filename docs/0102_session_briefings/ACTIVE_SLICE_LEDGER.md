@@ -1,3 +1,68 @@
+## Fractal Mall architecture consolidation — 2026-12-05
+
+Owner: 0102 architecture documentation; role architect at intake, worker for
+bounded edits; origin internal_handoff; work item mall-release-20261205-3.
+RECONCILE/EXTEND at base `71225fdb372a7239765631156a4b8aaa5d1c3a87`.
+Branch `agent/mall-architecture-consolidation-20261205`; isolated worktree
+`C:/Users/user/.codex/worktrees/mall-architecture-20261205/Foundups-Agent`.
+WSP15 C3/I5/D4/Impact4=16/P0. Native awakening and strict tracker passed in the
+source checkout; Holo lexical bundle freshness UNKNOWN/index gap remains explicit.
+
+Authorized scope: Drive architecture/acceptance and existing Little Dog handoff,
+Foundups-Agent architecture/navigation/roadmap/evidence docs, minimal safe
+WSP25/44 grammar salvage from #2512, and exact candidate/security verification.
+Expanded scope authorizes a squash merge after checks and paper readiness;
+production, DNS, sharing, app code and unrelated PR merges remain held.
+Do not claim delivery into Dot. Retain earlier entries and concurrent lanes.
+
+The [existing audit continuation](../audits/architecture/PFMALL_FRACTAL_DOCUMENTATION_AUDIT_20261119.md#5-december-2026--drivegithub-consolidation)
+owns section mapping, primary renderer sources, Tertia dispositions and security
+evidence. Current state IN_PROGRESS: canonical blocks FMA-01–08 and FMA-T1–T4
+prepared; guarded Drive edit/readback, independent review and candidate checks
+remain. Paper #2 is draft at `2704fc0ed7333dcf7e6551d3292a4ebd839198fa`;
+readiness is not proved by its sole GitGuardian check. Prepare independently,
+refresh the paper gate before merge, otherwise retain a draft with exact blocker.
+
+Subsequent paper readback: #2 merged into research main
+`64c5983eb66c8c0197d979802ebf4cda1be1ed40`. Paper-completion dependency met;
+empty research-main CI is UNKNOWN, not PASS. Guarded Drive edit/readback and
+two independent design reviews passed; local whitespace/projection, both mirror
+pairs, 27 semantic inputs and 100 transitions passed. Exact candidate security
+and hosted checks remain pending before the authorized documentation squash.
+
+Three active work owners: this documentation/review lane; Resume Wave 5 convergence
+(shared runtime writer plus ClassAction/Antigravity integration); Fractal Mall
+LinkedIn Launch (separate research manuscript and fractal-mall repo). Reuse those
+owners. Existing baseline environment setup dirt and all unowned worktrees are
+EXTERNALLY_OWNED/EVIDENCE_UNAVAILABLE, never cleanup targets. Recovery is a scoped
+revert of this lane after review; no reset of another lane or broad rewrite.
+
+Expanded release continuation, 5 December: principal authorization now includes
+the necessary bounded CI compatibility repairs. The isolated prerequisite is
+[#2516](https://github.com/FOUNDUPS/Foundups-Agent/pull/2516), observed head
+`e4e60780fd9c9b793a1fd46d9f40a2c11407d891`, base `71225fdb`.
+It uses the released OpenTelemetry API1.46.1 fix and master-directed Acoustic
+fixture shutdown, preserving assertions, effect guards and production settings.
+Local 34-test version checks and native six-case Linux qualification pass;
+independent review and exact tree/history security pass. Hosted and resulting
+main gates remain pending. This docs lane stays separate; refresh it after
+the qualified prerequisite lands, then recheck full gates and Drive parity.
+The existing Little Dog and private native receipts retain current cleanup
+holds; automatic approval review blocked stopped telemetry-environment and wheel
+cache removal. These holds do not authorize a different deletion mechanism.
+
+
+
+Final boundary continuation, 5 December: #2516 merged at `c4869914`; 29 PR
+checks and 28 resulting-main release checks passed. Separate managed npm security
+updates exposed one compatible cross-spawn leaf under focused qualification and
+three upstream compatibility blockers; do not infer all security maintenance is
+green or promote production. Architecture `b911f8cd` passed full run47435962606;
+the final FMA-03/T1 clarification preserves HPC's canonical host link while
+requiring visible in-shell controls for same-provider loops. At Play `58f8a0df`,
+script-seeded continuity does not qualify ordinary public Loop C. The existing
+runtime writer owns that gap. Refresh exact-head checks after this docs change.
+
 ## RedDog extension front / first Mall adapter — 2026-11-20
 
 012 redirected development to the existing RedDog extension as the owner of
