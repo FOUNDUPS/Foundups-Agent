@@ -1,3 +1,18 @@
+## 2026-12-05 — Exact-source public and phone replay checkpoint
+
+Source7d9b26d5 passed469 focused Python checks and canonical tree/history
+security scans. Its controlled public-origin desktop journey passed the root
+and ClassAction document/rail/Back paths and both Papers queries, then found
+that canonical HPC startup playback already hides the grid. The harness now
+uses the existing visible Return to tiles before ordinary clip selection.
+
+Independent Chromium/WebKit regression at414×896 passed14/14 selected cases.
+At402×874,12 cases passed before the finite job deadline; WebKit clean-video
+gestures and theater controls remain incomplete, with no app assertion failure.
+All955 source hashes stayed unchanged and owned processes closed. These are
+controlled browser results, not physical iPhone or native-provider evidence.
+The combined ordinary-control loop and phone Canvas gesture replay remain open.
+
 ## 2026-12-05 — Visible retained media and isolated public test boundary
 
 The source739c1ef7 desktop replay exercised all nine approved documents through

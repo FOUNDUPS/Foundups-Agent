@@ -437,6 +437,10 @@ def remember_workspace_nodes(page):
 
 def hpc_ui_journey(page, viewport, out):
     """Actual canonical HPC tiles and qualified About; only provider is a model."""
+    startup_playback = page.evaluate("window.mallVideoPlayer?.isOpen?.()")
+    if startup_playback:
+        wait_provider_ready(page)
+        playback_action(page, "return")
     page.locator('#mallTileField .mall-tile[data-video-id]').first.wait_for(state="visible")
     clip = page.locator('#mallTileField .mall-tile[data-video-id]').first
     clip_id = clip.get_attribute("data-video-id")
@@ -491,7 +495,8 @@ def hpc_ui_journey(page, viewport, out):
           abs(after["playback"]["positionSeconds"] - 19) <= 2, "Unavailable Chat Back jumped source/place")
     for state in (canvas, returned, chat, after):
         check(state["provider"] == before["provider"], "HPC view controls recreated the modeled provider")
-    return {"status": "PASS", "input": "Canonical HPC → ordinary first clip → Dock Canvas/About → Dock Video → Dock Chat → Back",
+    return {"status": "PASS", "startup_playback_returned_through_visible_controls": bool(startup_playback),
+            "input": "Canonical HPC → Return to tiles when startup playback is active → ordinary first clip → Dock Canvas/About → Dock Video → Dock Chat → Back",
             "about_owner": "Existing admitted HPC Canvas leaf and mallPlanes.createAboutContent",
             "provider_pause_seek": "Controlled native-provider API model; not a physical/native playback result",
             "desktop_default_assertion": "WikiTube" if viewport == "desktop" else "Not applied to phone preferences",
