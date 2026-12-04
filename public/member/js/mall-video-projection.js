@@ -1193,6 +1193,8 @@
     }
     function syncHud() {
       const player = activeHudPlayer(), state = player?.getPlaybackSnapshot?.();
+      hudControls.hidden = !player;
+      for (const button of hudControls.querySelectorAll('button:not([data-hud-player])')) button.hidden = false;
       const compact = player?.isWikiTube?.() && document.documentElement.dataset.mallVideoLayout === 'phone';
       const noticeParent = compact ? hudControls : element;
       if (playbackNotice.parentElement !== noticeParent) noticeParent.appendChild(playbackNotice);
@@ -1252,6 +1254,20 @@
       const blocked = state && ['manual-play', 'autoplay-blocked', 'provider-unknown', 'playback-error', 'embedding-disabled', 'unavailable', 'invalid-video'].includes(state.state);
       playbackNotice.hidden = !blocked || player?.isTucked?.();
       playbackNotice.textContent = blocked ? (state.message || 'Playback did not start. Use the video controls or open its source in HUD.') : '';
+      // The same Back/Views owner serves app content at every public scope.
+      // Video commands must not masquerade as document actions or room grants.
+      const appContent = player && (player.getContentView?.() !== 'tv' || state?.provider === 'public-doc');
+      hudControls.querySelector('details').hidden = !!appContent;
+      dialog.querySelector('[data-video-commands]').hidden = !!appContent;
+      if (appContent) {
+        for (const button of hudControls.querySelectorAll('button')) {
+          button.hidden = button.dataset.hudPlayer !== 'back' && button.dataset.hud !== 'views';
+        }
+        link.hidden = true;
+        dialog.querySelector('[data-player-source]').hidden = true;
+      } else {
+        for (const button of hudControls.querySelectorAll('[data-hud]')) button.hidden = false;
+      }
     }
     function showHudViews(fromKeyboard = false) {
       if (element.hidden || typePicker.open) return false;
@@ -1411,6 +1427,7 @@
       const player = activeHudPlayer();
       if (playerAction) {
         if (!player) return;
+        if (playerAction === 'back') optionsReturnFocus = null;
         dialog.close();
         const autoplay = window.mallStateRestore?.getVideoOptions?.().autoplayNext !== false;
         try { player.performAction?.(playerAction, { autoplay }); } finally { syncHudMedia(); }
@@ -1504,6 +1521,7 @@
         daemonToggle.checked = activityMonitor.getSnapshot().enabled;
         daemonPanel.hidden = !daemonToggle.checked;
       }
+      syncHud();
       dialog.showModal();
       activityView?.refresh();
       syncHudMedia();

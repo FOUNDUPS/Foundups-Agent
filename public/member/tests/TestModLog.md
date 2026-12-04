@@ -1,3 +1,20 @@
+## 2026-12-05 — Existing HUD Back and cached reading identity
+
+The sourcee35c2b7c desktop journey passed the four document-rail hit targets,
+then found that the shared viewer top-bar Back was hidden in clean HUD mode.
+Canvas now exposes the existing HUD Back/Views controls and hides video-only
+commands. The test follows that visible control instead of a hidden top bar.
+
+A cached document also retained the prior document's playback label. The
+reader now refreshes standalone document status before the cache-hit return;
+retained video status, provider and time remain separate. The actual cached
+branch passes13 context checks. Four existing workspace VM suites are now run
+by the Python gate. Rendered replay remains required.
+
+Mainc4869914 was merged normally after CI detected that its event base and
+synthetic merge base differed. No protection was bypassed. Network evidence
+now distinguishes blocked public font requests from authentication requests.
+
 ## 2026-12-05 — Rail clearance, approved Canvas and stage context follow-up
 
 The second source58f8a0df Chromium desktop journey passed README, roadmap and

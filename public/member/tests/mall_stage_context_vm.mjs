@@ -140,4 +140,56 @@ check('context values are isolated and malformed authority or getters fail close
   h.context.invalid = invalid;
   assert.equal(runInContext('roomContext(invalid)', h.context, { timeout: 1000 }), null); assert.equal(invoked, false);
 });
+
+function cachedCanvasRuntime(retained) {
+  const item = publicDocument('classaction', 'cached-readme');
+  const cached = { state: { foundupId: 'classaction', docId: 'cached-readme', sectionId: 'fixture', scrollTop: 120 }, node: { cached: true } };
+  const status = retained
+    ? { provider: 'youtube', state: 'paused', videoId: 'retained-hpc-clip', mode: 'floating', tucked: false }
+    : { provider: 'public-doc', state: 'reading', videoId: 'stale-document', mode: 'floating', tucked: false };
+  const media = retained ? { video: { video_id: 'retained-hpc-clip' } } : null;
+  const provider = retained ? { getCurrentTime: () => 47.125 } : null;
+  const mounted = [];
+  let factoryCalls = 0;
+  const context = createContext({ currentFoundUpId: 'classaction', currentQueue: [item], currentIndex: 0,
+    playbackStatus: status, retainedMedia: media, ytPlayer: provider,
+    contentView: 'canvas', tucked: false, queueHalted: false, failedQueueIndices: new Set(),
+    renderGeneration: 2, docCanvasState: { docId: 'stale-document' },
+    documentCanvases: new Map([['classaction|cached-readme|' + revision, cached]]),
+    canvasPane: { replaceChildren: node => mounted.push(node) },
+    document: { createElement() { factoryCalls++; throw Error('A cached read must not enter the DOM factory'); } },
+    stage: { querySelector: () => null }, container: { classList: { contains: () => false } },
+    currentModeName: () => 'wikitube' });
+  runInContext(actualFunction(playerSource, 'createPublicDocCanvas') + '\n' +
+    actualFunction(playerSource, 'getPlaybackSnapshot'), context, { timeout: 1000 });
+  return { context, status, media, provider, cached, mounted, factoryCalls: () => factoryCalls,
+    read() { context.item = item; runInContext('createPublicDocCanvas(item)', context, { timeout: 1000 }); },
+    snapshot: () => copy(runInContext('getPlaybackSnapshot()', context, { timeout: 1000 })) };
+}
+
+check('cached standalone document refreshes legacy identity without reporting a media video', () => {
+  const h = cachedCanvasRuntime(false);
+  assert.equal(h.snapshot().videoId, 'stale-document');
+  h.read();
+  const after = h.snapshot();
+  assert.equal(after.provider, 'public-doc'); assert.equal(after.state, 'reading');
+  assert.equal(after.videoId, 'cached-readme'); assert.equal(after.mediaVideoId, null);
+  assert.equal(after.positionSeconds, null);
+  assert.notEqual(h.context.playbackStatus, h.status);
+  assert.equal(h.context.docCanvasState, h.cached.state);
+  assert.deepEqual(h.mounted, [h.cached.node]); assert.equal(h.factoryCalls(), 0);
+});
+
+check('cached document leaves the retained provider status object, identity and time untouched', () => {
+  const h = cachedCanvasRuntime(true), before = h.snapshot(), originalStatus = copy(h.status);
+  h.read();
+  assert.equal(h.context.playbackStatus, h.status);
+  assert.deepEqual(copy(h.status), originalStatus);
+  assert.equal(h.context.retainedMedia, h.media); assert.equal(h.context.ytPlayer, h.provider);
+  assert.deepEqual(h.snapshot(), before);
+  assert.equal(before.provider, 'youtube'); assert.equal(before.videoId, 'retained-hpc-clip');
+  assert.equal(before.mediaVideoId, 'retained-hpc-clip'); assert.equal(before.positionSeconds, 47.125);
+  assert.equal(h.context.docCanvasState, h.cached.state);
+  assert.deepEqual(h.mounted, [h.cached.node]); assert.equal(h.factoryCalls(), 0);
+});
 console.log(JSON.stringify({ checks, mode: 'ACTUAL_PURE_FUNCTIONS_AND_HUD_GETTER', media_ui_cycles: 'NOT_EXECUTED', live_backend: 'NOT_USED', network: false }));

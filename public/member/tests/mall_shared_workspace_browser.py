@@ -200,7 +200,14 @@ def install_routes(context, root, origin, fixture, events, routed_public=False):
             request.fulfill(status=200, content_type="text/html", body="<button>Controlled provider fixture</button>")
             return
         events["blocked_external_hosts"].add(parsed.hostname)
+        # Fonts remain blocked external fixtures; they are not account SDKs.
+        # Classify only these specific public font endpoints, without queries.
+        if ((parsed.hostname == "fonts.googleapis.com" and parsed.path in {"/css", "/css2"}) or
+                (parsed.hostname == "fonts.gstatic.com" and parsed.path.startswith("/s/"))):
+            events.setdefault("public_font_requests", []).append({"host": parsed.hostname, "path": parsed.path})
         if ("clerk" in (parsed.hostname or "") or
+                "/@clerk/clerk-js" in parsed.path or
+                (parsed.hostname or "").endswith((".firebaseapp.com", ".firebaseio.com")) or
                 any(x in request.request.url for x in ("identitytoolkit", "securetoken", "/firebasejs/"))):
             events["auth_requests"].append(parsed.hostname)
         request.abort()
@@ -256,6 +263,20 @@ def select_hud_view(page, view):
     picker.wait_for(state="hidden")
 
 
+def shared_hud_back(page):
+    """R4 keeps the native video topbar clean; use its existing visible HUD Back."""
+    plus = page.locator('.mall-member-search-dock:visible .mall-search-plus')
+    check(plus.count() == 1, "Expected one visible shared Dock for Back")
+    plus.click()
+    picker = page.locator('.mall-tile-type-picker[open]')
+    picker.wait_for(state="visible")
+    picker.locator('[data-hud-options]').click()
+    back = page.locator('.mall-member-search-options[open] [data-hud-player="back"]:visible')
+    check(back.count() == 1, "Existing shared HUD Back is unavailable in this content scope")
+    back.click()
+    page.locator('.mall-member-search-options[open]').wait_for(state="hidden")
+
+
 def wait_provider_ready(page):
     page.wait_for_function("""() => {
       const state=window.mallVideoPlayer?.getPlaybackSnapshot?.();
@@ -272,6 +293,13 @@ def assert_read_only_document(page, doc, scope, level):
                       "sourceRevision": doc["pinned_revision"]}, {"document_context": context})
     source = page.locator('#videoPlayerFullscreen a[href="' + doc["canonical_github_url"] + '"]')
     check(source.count() >= 1, "Canvas lacks exact pinned source link")
+    playback = page.evaluate("window.mallVideoPlayer.getPlaybackSnapshot()")
+    has_media = page.locator('.video-player-stage iframe, .video-player-stage video, .video-player-stage .member-card-animation').count() > 0
+    if playback and playback.get("provider") == "public-doc":
+        check(playback.get("videoId") == doc["doc_id"] and playback.get("mediaVideoId", "__missing__") is None,
+              {"public_document_status_stale": playback, "selected_document": doc["doc_id"]})
+    elif not has_media:
+        check(False, "Document without retained media lacks its public-doc reading status")
     check(page.locator('#videoPlayerFullscreen [data-doc-gate], #videoPlayerFullscreen [data-doc-gate-action], '
                        '#videoPlayerFullscreen [data-doc-action="participate"], '
                        '#videoPlayerFullscreen [data-doc-action="add_document"], '
@@ -309,7 +337,7 @@ def root_canvas_journey(page, root, out):
         page.locator(f'.video-player-queue-doc-item[data-doc-id="{doc["doc_id"]}"]').click()
         if doc is docs[0]:
             page.screenshot(path=str(out / "root-mall-approved-canvas.png"))
-        page.locator('#videoPlayerFullscreen [data-action="back"]').click()
+        shared_hud_back(page)
         caller.wait_for(state="visible")
         check(page.evaluate("document.activeElement?.dataset?.foundupId") == doc["doc_id"], "Root document Back lost its ordinary tile")
         visits.append({"ordinary_tile": ordinary, "scoped_rail": rail_visits})
@@ -363,7 +391,7 @@ def document_journey(page, docs, screenshot):
         page.locator(f'.video-player-queue-doc-item[data-doc-id="{doc["doc_id"]}"]').click()
         if doc is docs[0]:
             page.screenshot(path=str(screenshot), full_page=False)
-        page.locator('#videoPlayerFullscreen [data-action="back"]').click()
+        shared_hud_back(page)
         caller.wait_for(state="visible")
         check(page.evaluate("document.activeElement?.dataset?.foundupId") == doc["doc_id"], "Document Back lost ordinary tile focus")
         ordinary_visits.append(doc["doc_id"])
@@ -499,7 +527,7 @@ def public_origin_journey(browser, engine, viewport, root, docs, fixture, out):
         hpc_url = page.url
         phase = "canonical-hpc-ordinary-video-about-chat-back"
         hpc_journey = hpc_ui_journey(page, viewport, out)
-        page.locator('#videoPlayerFullscreen [data-action="back"]').click()
+        shared_hud_back(page)
         page.wait_for_function("!window.mallVideoPlayer.isOpen()&&window.history.state?.pfmallScopedPlayer!=='hpc'")
         phase = "canonical-hpc-native-back"
         page.go_back()
@@ -522,7 +550,8 @@ def public_origin_journey(browser, engine, viewport, root, docs, fixture, out):
         # storage, SDK attributes or provider URL parameters.
         evidence = {"classification": "PUBLIC_ORIGIN_FAILURE_BEFORE_CONTEXT_CLOSE",
                     "engine": engine, "viewport": viewport,
-                    "exception": type(error).__name__, "url": page.url, "phase": phase}
+                    "exception": type(error).__name__, "url": page.url, "phase": phase,
+                    "network": {**events, "blocked_external_hosts": sorted(x for x in events["blocked_external_hosts"] if x)}}
         try:
             target = out / "public-origin-first-failure.png"
             page.screenshot(path=str(target), full_page=False, timeout=5000)

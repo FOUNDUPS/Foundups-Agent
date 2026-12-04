@@ -364,7 +364,8 @@
       ...playbackStatus,
       mode: currentModeName(),
       contentView: contentView,
-      mediaVideoId: retainedMedia?.video?.video_id || retainedMedia?.video?.id || playbackStatus.videoId,
+      mediaVideoId: retainedMedia?.video?.video_id || retainedMedia?.video?.id ||
+        (playbackStatus.provider === 'public-doc' ? null : playbackStatus.videoId),
       mediaAlongside: container?.classList.contains('video-player-media-alongside') === true,
       tucked: tucked,
       queueIndex: currentIndex,
@@ -2618,6 +2619,15 @@
   function createPublicDocCanvas(video) {
     var doc = video.public_doc;
     var generation = renderGeneration;
+    // A cache hit restores the current document's status too. A retained media
+    // session owns its own playback status and must remain untouched.
+    if (!retainedMedia) playbackStatus = {
+      provider: 'public-doc',
+      state: 'reading',
+      videoId: doc.doc_id,
+      mode: currentModeName(),
+      tucked: false
+    };
     var cacheKey = [doc.foundup_id || currentFoundUpId, doc.doc_id, doc.pinned_revision].join('|');
     var cached = documentCanvases.get(cacheKey);
     if (cached) {
@@ -2906,13 +2916,6 @@
     canvasPane.replaceChildren(canvas);
     documentCanvases.set(cacheKey, { node: canvas, state: readingState });
     if (documentCanvases.size > 16) documentCanvases.delete(documentCanvases.keys().next().value);
-    if (!retainedMedia) playbackStatus = {
-      provider: 'public-doc',
-      state: 'reading',
-      videoId: doc.doc_id,
-      mode: currentModeName(),
-      tucked: false
-    };
     resetChromeTimer();
   }
 
