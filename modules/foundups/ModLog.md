@@ -2,6 +2,9 @@
 
 - Updated the master architecture to distinguish the RedDog surface, 0102,
   FoundUp-local DAE responsibilities, DAEmon reporting and independent review.
+- Separated the shared HUD selector, navigation depth and stage layout. Corrected
+  the phone adapter and public Play delivery status, and linked the existing
+  graph owners and RedDog documentation map in both directions.
 - Linked the existing hook contract and added a two-FoundUp acceptance scenario
   for scoped retrieval, revocation, exact return and interrupted work.
 - WSP 27, 73, 80, 91, 97, 98, 104 and 107. Documentation only. No runtime,
