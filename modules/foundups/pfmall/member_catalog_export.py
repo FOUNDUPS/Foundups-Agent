@@ -567,7 +567,7 @@ _ROOT_SHELL_PUBLIC_DOCUMENTATION = {
         {"doc_id": "mall-readme", "kind": "document", "title": "FoundUps Overview", "source_path": "README.md",
          "pinned_revision": "908b47b369bb5c1f20478a751875617a51585108", "git_blob_sha": "56c6080f4edf8417b22b44b06e9e58ce4df84c2f"},
         {"doc_id": "mall-vision", "kind": "document", "title": "FoundUps Vision and Master Architecture", "source_path": "modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md",
-         "pinned_revision": "71225fdb372a7239765631156a4b8aaa5d1c3a87", "git_blob_sha": "ef32b6f7bc1a1234443996e3d0dfe30865a7b03d"},
+         "pinned_revision": "1d5e0415e5c15a35b32ea9930209409b26cf1b4d", "git_blob_sha": "310e10f4a52b4db71f4e265ccc1207d70215e065"},
         {"doc_id": "mall-roadmap", "kind": "roadmap", "title": "FoundUps System Roadmap", "source_path": "ROADMAP.md",
          "pinned_revision": "f71dc2477e7d55f65600b87ebde1489f78adf98a", "git_blob_sha": "5b66257ba7e05cac89304f8ffcd8aea93d10c704"},
         {"doc_id": "mall-papers-index", "kind": "document", "collection": "papers", "title": "Public Research Papers Inventory", "source_path": "WSP_knowledge/docs/Papers/README.md",
