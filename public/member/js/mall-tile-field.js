@@ -110,6 +110,7 @@
   var entityContainerQuery = '';
   var entityContentCollection = 'all';
   var rootCanvasActive = false;
+  var rootCanvasReturnFocus = null;
   var contentCollectionEpoch = 0;
   var entityChildCaller = null;
   var entityChildPushedHistory = false;
@@ -1513,6 +1514,7 @@
       if (!ready || rootIntent !== contentCollectionEpoch || scopeIntent !== selectionEpoch || isSelectedEntityScope()) return false;
       entityChildCaller = capturePlayerCaller({ foundup_id: 'mall' }, null);
       entityChildCaller.renderedCount = entityRenderedCount;
+      rootCanvasReturnFocus = options.returnFocusTo?.isConnected ? options.returnFocusTo : null;
       rootCanvasActive = true;
       entityContainerChildren = getEntityContainerChildren({ foundup_id: 'mall' });
       entityContainerSource = 'public_docs';
@@ -1633,6 +1635,7 @@
         public_doc: Object.assign({}, doc, {
           foundup_id: fid,
           approval_status: payload.approval_status,
+          scope_kind: payload.scope_kind,
           overview: overview,
           missing_sources: missingSources
         })
@@ -2004,6 +2007,8 @@
 
   function returnEntityToMall(options) {
     if (isEntityContainerScope()) {
+      var returnControl = rootCanvasActive ? rootCanvasReturnFocus : null;
+      rootCanvasReturnFocus = null;
       window.mallVideoPlayer?.close?.({ restore: false });
       var savedCaller = entityChildCaller;
       var pushedHistory = entityChildPushedHistory;
@@ -2067,6 +2072,8 @@
         }
         (restoredTile || tileField.querySelector('.mall-tile'))?.focus({ preventScroll: true });
       }
+      if (returnControl?.isConnected && !returnControl.closest?.('[hidden],[inert]') &&
+          typeof returnControl.focus === 'function') returnControl.focus({ preventScroll: true });
       if (typeof document !== 'undefined') document.title = 'Play FoundUps Mall | FoundUPS';
       if (!options?.fromHistory && typeof window !== 'undefined' && window.history) {
         if (pushedHistory && typeof window.history.back === 'function') {

@@ -125,10 +125,23 @@ def source_state(root):
 
 
 def approved_sources(root):
-    projection = json.loads((root / SOURCE_PATHS[-1]).read_text(encoding="utf-8"))
-    check(projection["approval_status"] == "MANIFEST_APPROVED_PUBLIC_GITHUB", "Public projection approval missing")
-    docs = projection["documents"]
+    docs = approved_documents(root, "classaction")
     check(docs and docs[0]["doc_id"] == "classaction-readme", "Overview must be first")
+    catalog = json.loads((root / "public/member/mall-public-video-catalog.json").read_text(encoding="utf-8"))
+    video = deepcopy(catalog["hpc"]["lane"]["videos"][0])
+    check(re.fullmatch(r"[A-Za-z0-9_-]{11}", video["video_id"]), "No approved public video available")
+    return docs, video
+
+
+def approved_documents(root, scope):
+    check(scope in {"mall", "classaction"}, "Unknown public projection scope")
+    projection = json.loads((root / f"public/member/discovery/docs/{scope}.public.json").read_text(encoding="utf-8"))
+    expected = "SHELL_ALLOWLIST_APPROVED_PUBLIC_GITHUB" if scope == "mall" else "MANIFEST_APPROVED_PUBLIC_GITHUB"
+    check(projection["approval_status"] == expected and projection["foundup_id"] == scope, "Public projection approval/scope missing")
+    if scope == "mall":
+        check(projection.get("scope_kind") == "mall_shell", "Mall shell projection marker missing")
+    docs = projection["documents"]
+    check(docs and len({d["doc_id"] for d in docs}) == len(docs), "Empty or duplicate approved document IDs")
     for doc in docs:
         check(doc["read_only"] is True and doc["executable_from_reader"] is False, doc["doc_id"])
         revision = doc["pinned_revision"]
@@ -136,10 +149,7 @@ def approved_sources(root):
         check(doc["canonical_github_url"] ==
               f'https://github.com/{projection["repository"]}/blob/{revision}/{doc["source_path"]}',
               "Canonical document URL/revision mismatch")
-    catalog = json.loads((root / "public/member/mall-public-video-catalog.json").read_text(encoding="utf-8"))
-    video = deepcopy(catalog["hpc"]["lane"]["videos"][0])
-    check(re.fullmatch(r"[A-Za-z0-9_-]{11}", video["video_id"]), "No approved public video available")
-    return docs, video
+    return docs
 
 
 def verify_server(origin, root):
@@ -229,8 +239,100 @@ def root_metrics(page):
       scroll:document.querySelector('.mall-tile-field-wrapper').scrollTop,
       focus:document.activeElement?.dataset?.foundupId || null,
       ids:[...document.querySelectorAll('#mallTileField .mall-tile')].map(e=>e.dataset.foundupId),
+      selection:[...document.querySelectorAll('#mallTileField .mall-tile[aria-current="true"]')].map(e=>e.dataset.foundupId),
+      context:window.mallTileField?.getContentScopeContext?.(),
       dock:[...document.querySelectorAll('.mall-member-search-dock')].filter(e=>e.getBoundingClientRect().height>0&&!e.hidden).length
     })""")
+
+
+def select_hud_view(page, view):
+    """Use the current shared Dock's normal plus and visible destination button."""
+    plus = page.locator('.mall-member-search-dock:visible .mall-search-plus')
+    check(plus.count() == 1, "Expected one visible shared Dock plus control")
+    plus.click()
+    picker = page.locator('.mall-tile-type-picker[open]')
+    picker.wait_for(state="visible")
+    picker.locator(f'[data-hud-view="{view}"]').click()
+    picker.wait_for(state="hidden")
+
+
+def wait_provider_ready(page):
+    page.wait_for_function("""() => {
+      const state=window.mallVideoPlayer?.getPlaybackSnapshot?.();
+      return !!window.workspaceProvider && state?.provider==='youtube' &&
+        ['paused','manual-play','playing'].includes(state.state);
+    }""")
+
+
+def assert_read_only_document(page, doc, scope, level):
+    state = page.evaluate("window.mallVideoPlayer.getDocCanvasState()")
+    context = page.evaluate("window.mallVideoPlayer.getContentContext()")
+    check(state and state["docId"] == doc["doc_id"], "Wrong Canvas document")
+    check(context == {"foundupId": scope, "tileId": doc["doc_id"], "level": level,
+                      "sourceRevision": doc["pinned_revision"]}, {"document_context": context})
+    source = page.locator('#videoPlayerFullscreen a[href="' + doc["canonical_github_url"] + '"]')
+    check(source.count() >= 1, "Canvas lacks exact pinned source link")
+    check(page.locator('#videoPlayerFullscreen [data-doc-gate], #videoPlayerFullscreen [data-doc-gate-action], '
+                       '#videoPlayerFullscreen [data-doc-action="participate"], '
+                       '#videoPlayerFullscreen [data-doc-action="add_document"], '
+                       '#videoPlayerFullscreen [data-doc-action="edit"]').count() == 0,
+          "Public document exposed contribution/editor controls")
+    return {"doc_id": doc["doc_id"], "context": context, "canonical_source": doc["canonical_github_url"]}
+
+
+def root_canvas_journey(page, root, out):
+    docs = approved_documents(root, "mall")
+    check(len(docs) == 5, "Expected the existing five approved shell documents")
+    normal_scroll_to(page, "classaction")
+    page.wait_for_timeout(100)
+    before = root_metrics(page)
+    check(before["context"]["foundupId"] == "mall" and before["context"]["level"] == 0, "Root must be Mall level zero")
+    page.evaluate("window.workspaceRootCanvasField=document.getElementById('mallTileField')")
+    page.evaluate("window.workspaceRootCanvasPlus=[...document.querySelectorAll('.mall-member-search-dock')].find(e=>e.getBoundingClientRect().height>0&&!e.hidden).querySelector('.mall-search-plus')")
+    select_hud_view(page, "canvas")
+    first_id = docs[0]["doc_id"]
+    page.locator(f'#mallTileField .mall-tile[data-foundup-id="{first_id}"]').wait_for(state="visible")
+    actual = page.locator('#mallTileField .mall-tile').evaluate_all("es=>es.map(e=>e.dataset.foundupId)")
+    check(actual == [d["doc_id"] for d in docs], {"approved_root_documents": actual})
+    visits = []
+    for doc in docs:
+        caller = page.locator(f'#mallTileField .mall-tile[data-foundup-id="{doc["doc_id"]}"]')
+        caller.click()
+        page.locator('.video-player-doc-canvas').wait_for(state="visible")
+        ordinary = assert_read_only_document(page, doc, "mall", 1)
+        rail_visits = []
+        for rail_doc in docs:
+            page.locator(f'.video-player-queue-doc-item[data-doc-id="{rail_doc["doc_id"]}"]').click()
+            page.wait_for_function("id=>window.mallVideoPlayer.getDocCanvasState()?.docId===id", arg=rail_doc["doc_id"])
+            rail_visits.append(assert_read_only_document(page, rail_doc, "mall", 1))
+        # Restore the ordinary origin before its normal Back action.
+        page.locator(f'.video-player-queue-doc-item[data-doc-id="{doc["doc_id"]}"]').click()
+        if doc is docs[0]:
+            page.screenshot(path=str(out / "root-mall-approved-canvas.png"))
+        page.locator('#videoPlayerFullscreen [data-action="back"]').click()
+        caller.wait_for(state="visible")
+        check(page.evaluate("document.activeElement?.dataset?.foundupId") == doc["doc_id"], "Root document Back lost its ordinary tile")
+        visits.append({"ordinary_tile": ordinary, "scoped_rail": rail_visits})
+    expected_papers = [d["doc_id"] for d in docs if d.get("collection") == "papers"]
+    check(expected_papers, "Approved shell papers collection missing")
+    for query in ("papers", "all papers"):
+        page.locator('.mall-member-search-dock:visible textarea').fill(query)
+        page.wait_for_function("ids=>JSON.stringify([...document.querySelectorAll('#mallTileField .mall-tile')].map(e=>e.dataset.foundupId))===JSON.stringify(ids)", arg=expected_papers)
+    page.locator('.mall-member-search-dock:visible textarea').fill("")
+    page.wait_for_function("ids=>JSON.stringify([...document.querySelectorAll('#mallTileField .mall-tile')].map(e=>e.dataset.foundupId))===JSON.stringify(ids)", arg=[d["doc_id"] for d in docs])
+    page.locator('.mall-selected-controls [data-selected-back]').click()
+    page.locator('#mallTileField .mall-tile[data-foundup-id="classaction"]').wait_for(state="visible")
+    page.wait_for_timeout(100)
+    after = root_metrics(page)
+    check(page.evaluate("document.getElementById('mallTileField')===window.workspaceRootCanvasField"), "Root Canvas replaced shared field")
+    check(after["ids"] == before["ids"] and after["selection"] == before["selection"] and
+          after["context"] == before["context"], "Root Canvas Back lost root cards/selection/scope")
+    check(abs(after["scroll"] - before["scroll"]) <= 8, {"root_canvas_back_before": before, "after": after})
+    check(page.evaluate("window.workspaceRootCanvasPlus?.isConnected&&document.activeElement===window.workspaceRootCanvasPlus"),
+          "Root Canvas Back did not restore its same Dock plus control")
+    return {"status": "PASS", "input": "Dock plus → Canvas; five ordinary tiles and each scoped rail; normal Back",
+            "visits": visits, "papers_ids": expected_papers, "root_before": before, "root_after": after,
+            "root_focus_restored_to_same_dock_plus": True}
 
 
 def document_journey(page, docs, screenshot):
@@ -246,21 +348,25 @@ def document_journey(page, docs, screenshot):
     for doc in docs:
         check(ids.count(doc["doc_id"]) == 1, "Approved document missing or duplicated: " + doc["doc_id"])
     check(page.evaluate("document.getElementById('mallTileField')===window.workspaceRootField"), "Child entered another renderer")
-    first.click()
-    page.locator('.video-player-doc-canvas').wait_for(state="visible")
-    check(page.evaluate("window.mallVideoPlayer.getDocCanvasState().docId") == first_id, "Wrong Canvas document")
+    ordinary_visits = []
     for doc in docs:
-        rail = page.locator(f'.video-player-queue-doc-item[data-doc-id="{doc["doc_id"]}"]')
-        check(rail.count() == 1, "Approved document absent from scoped rail: " + doc["doc_id"])
-        rail.click()
-        page.wait_for_function("id=>window.mallVideoPlayer.getDocCanvasState()?.docId===id", arg=doc["doc_id"])
-        source = page.locator('#videoPlayerFullscreen a[href="' + doc["canonical_github_url"] + '"]')
-        check(source.count() >= 1, "Canvas lacks exact pinned source link")
-    page.locator(f'.video-player-queue-doc-item[data-doc-id="{first_id}"]').click()
-    page.screenshot(path=str(screenshot), full_page=False)
-    page.evaluate("window.mallVideoPlayer.performAction('back')")
-    first.wait_for(state="visible")
-    check(page.evaluate("document.activeElement?.dataset?.foundupId") == first_id, "Document Back lost origin focus")
+        caller = page.locator(f'#mallTileField .mall-tile[data-foundup-id="{doc["doc_id"]}"]')
+        caller.click()
+        page.locator('.video-player-doc-canvas').wait_for(state="visible")
+        assert_read_only_document(page, doc, "classaction", 2)
+        for rail_doc in docs:
+            rail = page.locator(f'.video-player-queue-doc-item[data-doc-id="{rail_doc["doc_id"]}"]')
+            check(rail.count() == 1, "Approved document absent from scoped rail: " + rail_doc["doc_id"])
+            rail.click()
+            page.wait_for_function("id=>window.mallVideoPlayer.getDocCanvasState()?.docId===id", arg=rail_doc["doc_id"])
+            assert_read_only_document(page, rail_doc, "classaction", 2)
+        page.locator(f'.video-player-queue-doc-item[data-doc-id="{doc["doc_id"]}"]').click()
+        if doc is docs[0]:
+            page.screenshot(path=str(screenshot), full_page=False)
+        page.locator('#videoPlayerFullscreen [data-action="back"]').click()
+        caller.wait_for(state="visible")
+        check(page.evaluate("document.activeElement?.dataset?.foundupId") == doc["doc_id"], "Document Back lost ordinary tile focus")
+        ordinary_visits.append(doc["doc_id"])
     page.go_back()
     page.locator('#mallTileField .mall-tile[data-foundup-id="classaction"]').wait_for(state="visible")
     page.wait_for_timeout(100)
@@ -268,7 +374,78 @@ def document_journey(page, docs, screenshot):
     check(after["focus"] == "classaction", "Native Back lost root selection")
     check(abs(after["scroll"] - baseline["scroll"]) <= 8, {"root_scroll_before": baseline, "after": after})
     return {"approved_document_ids": [d["doc_id"] for d in docs], "child_ids": ids,
+            "ordinary_tile_and_scoped_rail_document_ids": ordinary_visits,
             "root_before": baseline, "root_after": after, "screenshot": str(screenshot)}
+
+
+def remember_workspace_nodes(page):
+    page.evaluate("""() => {window.workspaceNodes={viewer:document.getElementById('videoPlayerFullscreen'),
+      stage:document.querySelector('.video-player-stage-frame'),iframe:document.querySelector('.video-player-stage iframe'),
+      dock:[...document.querySelectorAll('.mall-member-search-dock')].find(e=>e.getBoundingClientRect().height>0&&!e.hidden)};}""")
+    check(page.evaluate("Object.values(window.workspaceNodes).every(Boolean)"), "Shared viewer/stage/provider/Dock node missing")
+
+
+def hpc_ui_journey(page, viewport, out):
+    """Actual canonical HPC tiles and qualified About; only provider is a model."""
+    page.locator('#mallTileField .mall-tile[data-video-id]').first.wait_for(state="visible")
+    clip = page.locator('#mallTileField .mall-tile[data-video-id]').first
+    clip_id = clip.get_attribute("data-video-id")
+    check(clip_id and re.fullmatch(r"[A-Za-z0-9_-]{11}", clip_id), "HPC first clip has no valid source identity")
+    clip.click()
+    page.wait_for_function("window.mallVideoPlayer?.isOpen?.()")
+    wait_provider_ready(page)
+    check(page.evaluate("window.mallVideoPlayer.getFoundUpId()") == "hpc", "Canonical HPC tile opened another scope")
+    if viewport == "desktop":
+        check(page.evaluate("window.mallVideoPlayer.isWikiTube()"), "Fresh wide desktop clip did not default to WikiTube")
+    # Simulate a native provider pause/seek; all app view changes below use UI.
+    page.evaluate("window.workspaceProvider.pauseVideo();window.workspaceProvider.seekTo(19)")
+    remember_workspace_nodes(page)
+    before = workspace_snapshot(page)
+    check(before["provider"]["created"] - before["provider"]["destroyed"] == 1 and
+          page.locator('.video-player-stage iframe').count() == 1, "HPC did not have exactly one active modeled provider")
+    check(before["context"] == {"foundupId": "hpc", "tileId": clip_id, "level": 2}, {"hpc_video_context": before["context"]})
+    page.screenshot(path=str(out / "hpc-ordinary-video.png"))
+    select_hud_view(page, "canvas")
+    about = page.locator('.video-player-canvas .fv-about-content')
+    about.wait_for(state="visible")
+    check(about.locator('h2').inner_text().strip(), "Qualified About renderer produced no heading")
+    check(page.locator('.video-player-canvas').get_attribute('data-foundup-id') == "hpc" and
+          page.locator('.video-player-canvas').get_attribute('data-tile-id') == clip_id,
+          "About did not retain its admitted HPC leaf")
+    check(page.evaluate("window.mallVideoPlayer.getDocCanvasState()") is None, "HPC About retained another FoundUp document")
+    canvas = workspace_snapshot(page)
+    stable_geometry(before, canvas)
+    check(canvas["context"] == before["context"] and all(canvas["identity"].values()), "About replaced source/context/shared owner")
+    page.screenshot(path=str(out / "hpc-qualified-about.png"))
+    select_hud_view(page, "tv")
+    page.wait_for_function("window.mallVideoPlayer.getContentView()==='tv'")
+    returned = workspace_snapshot(page)
+    stable_geometry(before, returned)
+    check(returned["context"] == before["context"] and all(returned["identity"].values()) and
+          returned["playback"]["mediaVideoId"] == clip_id and
+          abs(returned["playback"]["positionSeconds"] - 19) <= 2, "Actual Video return lost clip/place")
+    select_hud_view(page, "chat")
+    room = page.locator('.video-player-chat[data-status="unavailable"]')
+    room.wait_for(state="visible")
+    check(page.evaluate("window.mallVideoPlayer.getChatContext()") == before["context"], "Unavailable Chat changed HPC source")
+    check(room.locator('input,textarea,[contenteditable="true"]').count() == 0, "Unavailable Chat exposed sending")
+    chat = workspace_snapshot(page)
+    stable_geometry(before, chat)
+    page.screenshot(path=str(out / "hpc-chat-unavailable.png"))
+    room.locator('[data-action="chat-back"]').click()
+    page.wait_for_function("window.mallVideoPlayer.getContentView()==='tv'")
+    after = workspace_snapshot(page)
+    stable_geometry(before, after)
+    check(after["context"] == before["context"] and all(after["identity"].values()) and
+          after["playback"]["mediaVideoId"] == clip_id and
+          abs(after["playback"]["positionSeconds"] - 19) <= 2, "Unavailable Chat Back jumped source/place")
+    for state in (canvas, returned, chat, after):
+        check(state["provider"] == before["provider"], "HPC view controls recreated the modeled provider")
+    return {"status": "PASS", "input": "Canonical HPC → ordinary first clip → Dock Canvas/About → Dock Video → Dock Chat → Back",
+            "about_owner": "Existing admitted HPC Canvas leaf and mallPlanes.createAboutContent",
+            "provider_pause_seek": "Controlled native-provider API model; not a physical/native playback result",
+            "desktop_default_assertion": "WikiTube" if viewport == "desktop" else "Not applied to phone preferences",
+            "video": before, "about": canvas, "video_return": returned, "chat": chat, "chat_back": after}
 
 
 def public_origin_journey(browser, engine, viewport, root, docs, fixture, out):
@@ -284,6 +461,7 @@ def public_origin_journey(browser, engine, viewport, root, docs, fixture, out):
     page = context.new_page()
     page.set_default_timeout(6000)
     page.set_default_navigation_timeout(12000)
+    phase = "homepage-cta"
     try:
         page.goto("https://foundups.com/", wait_until="domcontentloaded")
         cta = page.locator('#playFoundupsCta')
@@ -309,6 +487,9 @@ def public_origin_journey(browser, engine, viewport, root, docs, fixture, out):
         events["auth_requests"].clear()
         page.goto("https://play.foundups.com/", wait_until="domcontentloaded")
         wait_grid(page)
+        phase = "root-dock-canvas-approved-documents"
+        root_canvas = root_canvas_journey(page, root, out)
+        phase = "classaction-ordinary-document-rail-back"
         guest = document_journey(page, docs, out / "public-origin-document.png")
         hpc = normal_scroll_to(page, "hpc")
         check(hpc.count() == 1, "Canonical HPC tile duplicated")
@@ -316,16 +497,23 @@ def public_origin_journey(browser, engine, viewport, root, docs, fixture, out):
         page.wait_for_url("https://hpc.foundups.com/**")
         page.wait_for_selector('html[data-mall-video-scope="hpc"]')
         hpc_url = page.url
+        phase = "canonical-hpc-ordinary-video-about-chat-back"
+        hpc_journey = hpc_ui_journey(page, viewport, out)
+        page.locator('#videoPlayerFullscreen [data-action="back"]').click()
+        page.wait_for_function("!window.mallVideoPlayer.isOpen()&&window.history.state?.pfmallScopedPlayer!=='hpc'")
+        phase = "canonical-hpc-native-back"
         page.go_back()
         wait_grid(page)
         for path in ("/f/classaction", "/classaction/"):
+            phase = "direct-classaction-" + path
             page.goto("https://play.foundups.com" + path, wait_until="domcontentloaded")
             page.locator('#mallTileField .mall-tile[data-foundup-id="classaction-readme"]').wait_for(state="visible")
             check(page.locator('.mall-member-search-dock:visible').count() == 1, "Direct route lost shared dock")
         check(not events["auth_requests"], "Signed-out public boot attempted an account SDK")
         return {"classification": "CLOSED_NETWORK_CANDIDATE_PLAY_ORIGIN_BROWSER",
                 "status": "PASS", "transport": transport, "cta_geometry": geometry,
-                "guest": guest, "canonical_hpc_url": hpc_url,
+                "root_canvas": root_canvas, "guest": guest, "canonical_hpc_url": hpc_url,
+                "hpc_shared_ui": hpc_journey,
                 "direct_routes": ["/f/classaction", "/classaction/"],
                 "missing_public_assets": events["missing_public_assets"]}
     except Exception as error:
@@ -334,7 +522,7 @@ def public_origin_journey(browser, engine, viewport, root, docs, fixture, out):
         # storage, SDK attributes or provider URL parameters.
         evidence = {"classification": "PUBLIC_ORIGIN_FAILURE_BEFORE_CONTEXT_CLOSE",
                     "engine": engine, "viewport": viewport,
-                    "exception": type(error).__name__, "url": page.url}
+                    "exception": type(error).__name__, "url": page.url, "phase": phase}
         try:
             target = out / "public-origin-first-failure.png"
             page.screenshot(path=str(target), full_page=False, timeout=5000)
@@ -356,7 +544,7 @@ def public_origin_journey(browser, engine, viewport, root, docs, fixture, out):
                   action:e.dataset.action||null,docId:e.dataset.docId||null};
               };
               const selectors=['.video-player-queue-doc-item','.video-player-queue-rail',
-                '.video-player-queue-track','.video-player-queue-dock-host',
+                '.video-player-queue-track','.video-player-shared-dock-host','.video-player-queue-dock-host',
                 '.video-player-dock-host','.mall-member-search-dock','.red-dog-anchor',
                 '#videoPlayerFullscreen','.video-player-stage-frame','.video-player-stage',
                 '.video-player-canvas','.video-player-chat'];
@@ -428,17 +616,43 @@ def repeated_workspace(page, docs, video, out):
     # ClassAction owns an HPC video. The document still opens through its tile.
     page.evaluate("v=>window.mallVideoPlayer.open('hpc',[v],0,{autoplay:false,theater:true})", video)
     page.wait_for_selector('.video-player-stage iframe')
-    page.wait_for_function("!!window.workspaceProvider")
+    wait_provider_ready(page)
     page.evaluate("window.workspaceProvider.seekTo(37)")
-    page.evaluate("window.workspaceSeedIframe=document.querySelector('.video-player-stage iframe')")
+    remember_workspace_nodes(page)
+    initial_video = workspace_snapshot(page)
+    check(initial_video["context"] == {"foundupId": "hpc", "tileId": video["video_id"], "level": 2},
+          {"mixed_video_context": initial_video["context"]})
+    page.evaluate("window.workspaceSeedIframe=window.workspaceNodes.iframe")
     check(page.evaluate("window.mallVideoPlayer.returnToMall()"), "Cannot retain media while browsing")
     caller.click()
     page.locator('.video-player-doc-scroll').wait_for(state="visible")
     check(page.evaluate("document.querySelector('.video-player-stage iframe')===window.workspaceSeedIframe"),
           "Ordinary approved document entrance replaced provider")
-    page.evaluate("""() => {window.workspaceNodes={viewer:document.getElementById('videoPlayerFullscreen'),
-      stage:document.querySelector('.video-player-stage-frame'),iframe:window.workspaceSeedIframe,
-      dock:[...document.querySelectorAll('.mall-member-search-dock')].find(e=>e.getBoundingClientRect().height>0&&!e.hidden)};}""")
+    initial_document = workspace_snapshot(page)
+    stable_geometry(initial_video, initial_document)
+    check(all(initial_document["identity"].values()), "First Video→document entrance replaced a shared node")
+    assert_read_only_document(page, docs[0], "classaction", 2)
+    page.locator('.video-player-doc-scroll').evaluate("e=>e.scrollTop=Math.min(180,e.scrollHeight-e.clientHeight)")
+    page.wait_for_timeout(50)
+    ui_document = workspace_snapshot(page)
+    check(ui_document["documentMax"] > 0 and ui_document["documentScroll"] > 0, "Actual UI cycle did not exercise reading place")
+    page.locator('.video-player-doc-btn[data-doc-action="videos"]:visible').click()
+    page.wait_for_function("window.mallVideoPlayer.getContentView()==='tv'&&window.mallVideoPlayer.getFoundUpId()==='hpc'")
+    ui_video = workspace_snapshot(page)
+    check(ui_video["context"] == initial_video["context"], "Document Videos button did not restore HPC video owner/depth")
+    select_hud_view(page, "canvas")
+    page.locator('.video-player-doc-scroll').wait_for(state="visible")
+    ui_restored = workspace_snapshot(page)
+    assert_read_only_document(page, docs[0], "classaction", 2)
+    check(ui_restored["context"] == ui_document["context"] and
+          ui_restored["doc"]["sectionId"] == ui_document["doc"]["sectionId"] and
+          abs(ui_restored["documentScroll"] - ui_document["documentScroll"]) <= 2,
+          "Actual Videos→Dock Canvas cycle lost document revision/paragraph/place")
+    for state in (ui_document, ui_video, ui_restored):
+        stable_geometry(initial_video, state)
+        check(all(state["identity"].values()) and state["provider"] == initial_video["provider"],
+              "Actual Video/Canvas controls replaced provider/shared owners")
+    page.screenshot(path=str(out / "classaction-actual-ui-video-canvas-return.png"))
     query = page.locator('.mall-member-search-dock:visible textarea')
     check(query.count() == 1, "Scoped search lost compact shared dock")
     query.fill("ClassAction")
@@ -452,6 +666,7 @@ def repeated_workspace(page, docs, video, out):
         page.evaluate("playing=>playing?window.mallVideoPlayer.requestPlay():window.workspaceProvider.pauseVideo()", playing)
         before = workspace_snapshot(page)
         check(before["playback"]["mediaVideoId"] == video["video_id"], "Mixed-source video identity lost")
+        check(before["context"] == initial_video["context"], "API Video cycle lost actual HPC owner/depth")
         check(page.evaluate("window.mallVideoPlayer.setContentView('canvas')"), "Canvas unavailable")
         scroll = page.locator('.video-player-doc-scroll')
         scroll.evaluate("e=>e.scrollTop=Math.min(180,e.scrollHeight-e.clientHeight)")
@@ -459,7 +674,8 @@ def repeated_workspace(page, docs, video, out):
         canvas = workspace_snapshot(page)
         check(canvas["documentMax"] > 0 and canvas["documentScroll"] > 0, "Document did not exercise a reading position")
         context = canvas["context"]
-        check(context["foundupId"] == "classaction" and context["tileId"] == first_id, "Chat scope differs from active document")
+        check(context["foundupId"] == "classaction" and context["tileId"] == first_id and context["level"] == 2,
+              "Chat scope/depth differs from active document")
         check(context.get("sourceRevision") == docs[0]["pinned_revision"], "Chat lost source revision")
         check(page.evaluate("c=>window.mallVideoPlayer.openChat(c)", context), "Synthetic room unavailable")
         page.locator('.video-player-chat[data-status="ready"]').wait_for(state="visible")
@@ -485,7 +701,11 @@ def repeated_workspace(page, docs, video, out):
                         "video": before, "canvas": canvas, "chat": chat,
                         "back": restored, "video_return": video_return})
     check(page.evaluate("window.performance.getEntriesByType('navigation').length") == 1, "Unexpected refresh")
-    return results
+    return {"setup": {"classification": "Labeled public mixed-source workspace; API HPC seed, ordinary approved CA tile",
+                      "video_before_first_document": initial_video, "first_document": initial_document},
+            "actual_ui_cycle": {"input": "Ordinary CA tile → document Videos button → shared Dock plus/Canvas",
+                                "document": ui_document, "video": ui_video, "restored": ui_restored},
+            "api_cycles": results}
 
 
 def room_negatives(page):
@@ -513,8 +733,9 @@ def room_negatives(page):
 
 def root_chat_invariants(page):
     check(not page.evaluate("window.mallVideoPlayer.isOpen()"), "Root Chat invariant requires empty viewer")
-    context = {"foundupId": "mall", "tileId": "mall", "level": 0}
-    page.evaluate("c=>window.mallVideoPlayer.openChat(c)", context)
+    context = page.evaluate("window.mallTileField.getContentScopeContext()")
+    check(context["foundupId"] == "mall" and context["level"] == 0, "Root Chat must consume actual Mall level zero")
+    select_hud_view(page, "chat")
     page.locator('.video-player-chat[data-status="unavailable"]').wait_for(state="visible")
     for view in ("tv", "canvas"):
         check(page.evaluate("v=>window.mallVideoPlayer.setContentView(v)", view) is False,
@@ -532,9 +753,7 @@ def hud_chat_playing_return(page):
     page.evaluate("window.mallVideoPlayer.requestPlay()")
     page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     before = workspace_snapshot(page)
-    page.locator('.mall-member-search-dock:visible .mall-search-plus').click()
-    page.locator('.mall-member-search-options[open] [data-hud="views"]').click()
-    page.locator('.mall-tile-type-picker[open] [data-hud-view="chat"]').click()
+    select_hud_view(page, "chat")
     page.locator('.video-player-chat[data-status="ready"]').wait_for(state="visible")
     check(page.locator('.mall-tile-type-picker[open]').count() == 0, "Chat did not close the HUD picker")
     page.locator('[data-action="chat-back"]').click()
@@ -542,7 +761,7 @@ def hud_chat_playing_return(page):
     after = workspace_snapshot(page)
     check(all(after["identity"].values()) and after["playback"]["mediaVideoId"] == before["playback"]["mediaVideoId"],
           "HUD Chat Back lost retained clip/provider")
-    return {"status": "PASS", "input": "Actual shared Dock plus → HUD views → Chat → Back buttons",
+    return {"status": "PASS", "input": "Actual shared Dock plus → Chat → Back buttons",
             "before": before, "after": after}
 
 
@@ -620,7 +839,10 @@ def run_row(browser, engine, viewport, args, root, docs, video, fixture, out):
             result["steps"].append({"name": cache + "-root-document-native-back", "status": "PASS", **evidence})
             if cache == "fresh":
                 page.wait_for_function("!!navigator.serviceWorker.controller", timeout=10000)
-        result["cycles"] = repeated_workspace(page, docs, video, out)
+        workspace = repeated_workspace(page, docs, video, out)
+        result["initial_video_document_geometry"] = workspace["setup"]
+        result["actual_document_video_canvas_ui_cycle"] = workspace["actual_ui_cycle"]
+        result["cycles"] = workspace["api_cycles"]
         result["hud_chat_playing_return"] = hud_chat_playing_return(page)
         result["alongside"] = alongside_media(page, out)
         result["room_negatives"] = room_negatives(page)

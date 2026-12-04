@@ -1286,7 +1286,7 @@
         return;
       }
       if (view === 'canvas' && (!player || !player.canOpenCanvas?.())) {
-        Promise.resolve(window.mallTileField?.setContentCollection?.('canvas')).then(opened => {
+        Promise.resolve(window.mallTileField?.setContentCollection?.('canvas', { returnFocusTo: options })).then(opened => {
           if (opened) typePicker.close();
           else {
             const note = typePicker.querySelector('[data-hud-status],[data-hud-explanation]');
@@ -1316,7 +1316,7 @@
       if (event.target.closest('[data-hud-close],[data-hud-return]')) typePicker.close();
       if (event.target.closest('[data-hud-options]')) { typePicker.close(); showOptions(true); }
       const collection = event.target.closest('[data-hud-collection]')?.dataset.hudCollection;
-      if (collection) Promise.resolve(window.mallTileField?.setContentCollection?.(collection)).then(() => typePicker.close());
+      if (collection) Promise.resolve(window.mallTileField?.setContentCollection?.(collection, { returnFocusTo: options })).then(() => typePicker.close());
     });
     typePicker.addEventListener('keydown', event => {
       if (event.defaultPrevented || event.isComposing) return;

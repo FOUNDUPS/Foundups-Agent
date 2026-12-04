@@ -68,6 +68,7 @@
   var retainedMedia = null, retainedContent = null, chatReturn = null, chatContext = null, chatEpoch = 0;
   var roomUnsubscribe = null, contentGeometry = null;
   var documentCanvases = new Map();
+  var sharedDockGeometryObserver = null;
 
   var inline = false;
   var floating = false;
@@ -103,6 +104,7 @@
   var currentQueue = [];
   var currentFoundUpId = null;
   var currentEntryIdentity;
+  var selectionScopeContext = null;
   var currentIndex = -1;
   var chromeTimer = null;
   var railTimer = null;
@@ -728,6 +730,7 @@
     window.addEventListener('resize', function () {
       if (isOpen) {
         syncFloatingGeometry();
+        syncSharedDockOverlay();
         pauseHiddenPlayback();
       }
     });
@@ -748,6 +751,7 @@
     if (typeof ResizeObserver !== 'undefined') {
       var geometryObserver = new ResizeObserver(function () {
         if (isOpen && (floating || theater)) syncFloatingGeometry();
+        if (isOpen) syncSharedDockOverlay();
       });
       geometryObserver.observe(container);
       var floatingHeader = document.querySelector('.mall-header');
@@ -810,6 +814,19 @@
     var keyboard = viewport && memberQueueDock?.element.contains(document.activeElement) && viewport.scale === 1
       ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
     container.style.setProperty('--video-player-keyboard', keyboard + 'px');
+    syncSharedDockOverlay();
+  }
+
+  function syncSharedDockOverlay() {
+    if (!container) return;
+    var bar = scopedDockLoan?.dock.element.querySelector('.mall-member-search-bar');
+    var box = bar?.getBoundingClientRect();
+    if (!box?.height || scopedDockLoan.dock.element.hidden) {
+      container.style.removeProperty('--shared-dock-rail-bottom');
+      return;
+    }
+    var clearance = Math.max(0, container.getBoundingClientRect().bottom - box.top + 8);
+    container.style.setProperty('--shared-dock-rail-bottom', Math.ceil(clearance) + 'px');
   }
 
   // Loan the existing shared dock on phone and desktop, including scoped TV. The
@@ -838,12 +855,19 @@
     host.append(dock.element);
     container.append(host);
     dock.element.hidden = false;
+    var dockBar = dock.element.querySelector('.mall-member-search-bar');
+    if (dockBar && typeof ResizeObserver !== 'undefined') {
+      sharedDockGeometryObserver = new ResizeObserver(syncSharedDockOverlay);
+      sharedDockGeometryObserver.observe(dockBar);
+    }
     alignQueueKeyboard();
   }
 
   function restoreScopedPhoneDock() {
     if (!scopedDockLoan) return;
     var loan = scopedDockLoan;
+    sharedDockGeometryObserver?.disconnect(); sharedDockGeometryObserver = null;
+    container.style.removeProperty('--shared-dock-rail-bottom');
     scopedQueueQuery = loan.dock.input.value.trim().slice(0, 300);
     loan.dock.hide();
     loan.dock.input.removeEventListener('input', filterRail);
@@ -1325,6 +1349,7 @@
     ensureDOM();
     var targetIndex = Math.max(0, Math.min(startIndex || 0, queue.length - 1));
     var openingDocument = isPublicDocItem(queue[targetIndex]);
+    var nextScopeContext = selectionContextForOpen(foundupId, queue[targetIndex]);
     if (openingDocument) rememberMountedMedia();
     getCanvasLeaf = resumeOpts?.getCanvasLeaf || getCanvasLeaf;
     if (contentView === 'chat') closeChat({ restore: false });
@@ -1392,6 +1417,7 @@
       }
       currentFoundUpId = foundupId;
       currentQueue = queue;
+      selectionScopeContext = nextScopeContext;
       if (sameTileMedia) currentIndex = targetIndex;
       filteredIndices = null;
       if (!resumedHiddenSession) railQuery = null;
@@ -1499,6 +1525,7 @@
 
     currentFoundUpId = foundupId;
     currentQueue = queue;
+    selectionScopeContext = nextScopeContext;
     currentIndex = targetIndex;
     isOpen = true;
     container.classList.add('open');
@@ -1615,6 +1642,7 @@
 
     currentQueue = [];
     currentFoundUpId = null;
+    selectionScopeContext = null;
     currentEntryIdentity = undefined;
     currentIndex = -1;
 
@@ -2256,7 +2284,7 @@
   }
 
   function captureSelectionOwner() {
-    return { queue: currentQueue, index: currentIndex, foundupId: currentFoundUpId, entryIdentity: currentEntryIdentity,
+    return { queue: currentQueue, index: currentIndex, foundupId: currentFoundUpId, entryIdentity: currentEntryIdentity, contentContext: roomContext(),
       scoped: scopedPlayer, returnTile: returnTile, returnScroll: returnScroll, onClose: onClose,
       onSelectChange: onSelectChange, onQueueEnd: onQueueEnd, onPinchReturn: onPinchReturn,
       onReturnToMall: onReturnToMall, onResumeFromMall: onResumeFromMall, getCanvasLeaf: getCanvasLeaf,
@@ -2267,6 +2295,7 @@
     if (!owner) return;
     currentQueue = owner.queue; currentIndex = owner.index; currentFoundUpId = owner.foundupId;
     currentEntryIdentity = owner.entryIdentity; scopedPlayer = owner.scoped;
+    selectionScopeContext = normalizeSelectionContext(owner.contentContext);
     returnTile = owner.returnTile; returnScroll = owner.returnScroll;
     onClose = owner.onClose; onSelectChange = owner.onSelectChange; onQueueEnd = owner.onQueueEnd;
     onPinchReturn = owner.onPinchReturn; onReturnToMall = owner.onReturnToMall; onResumeFromMall = owner.onResumeFromMall;
@@ -2397,14 +2426,64 @@
     return true;
   }
 
+  function normalizeSelectionContext(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getOwnPropertySymbols(value).length) return null;
+    var proto = Object.getPrototypeOf(value);
+    if (proto !== null && Object.getPrototypeOf(proto) !== null) return null;
+    if (!Object.getOwnPropertyNames(value).every(function(key) {
+      var descriptor = Object.getOwnPropertyDescriptor(value, key);
+      return ['foundupId', 'tileId', 'level', 'sourceRevision'].includes(key) && descriptor && 'value' in descriptor;
+    })) return null;
+    if (typeof value.foundupId !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(value.foundupId) ||
+        ['constructor', 'prototype', '__proto__'].includes(value.foundupId) ||
+        typeof value.tileId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9:._/-]{0,159}$/.test(value.tileId) ||
+        value.tileId.includes('//') || value.tileId.split('/').includes('..') ||
+        !Number.isSafeInteger(value.level) || value.level < 0 || value.level > 64 ||
+        (value.sourceRevision !== undefined && (typeof value.sourceRevision !== 'string' || !/^[a-f0-9]{40}$/.test(value.sourceRevision)))) return null;
+    var result = { foundupId: value.foundupId, tileId: value.tileId, level: value.level };
+    if (value.sourceRevision !== undefined) result.sourceRevision = value.sourceRevision;
+    return Object.freeze(result);
+  }
+
+  function selectionContextForOpen(foundupId, item) {
+    var records = [], field = null;
+    try {
+      records = window.mallTileField?.getLoadedCatalog?.() || [];
+      field = normalizeSelectionContext(window.mallTileField?.getContentScopeContext?.());
+    } catch (_) { /* Missing caller context cannot confer a tenant identity. */ }
+    var record = Array.isArray(records) ? records.find(function(entry) { return entry.foundup_id === foundupId; }) : null;
+    var registered = window.mallVideoProjection?.getRegisteredScope?.(foundupId);
+    var owner = record && Object.prototype.hasOwnProperty.call(record, 'canonical_foundup_id') ?
+      (record.canonical_foundup_id || 'mall') :
+      (registered?.canonicalDestination === true ? foundupId : 'mall');
+    var doc = isPublicDocItem(item) ? item.public_doc : null;
+    var tileId = doc?.doc_id || item?.entity_id || item?.video_id || item?.id || owner;
+    var level = owner === 'mall' ? 1 : 2;
+    var fieldBelongsToCaller = field && (field.foundupId === owner ||
+      (field.foundupId === foundupId && !!record));
+    if (fieldBelongsToCaller) level = field.tileId === tileId ? field.level : field.level + 1;
+    var context = { foundupId: owner, tileId: tileId, level: level };
+    if (doc) {
+      if (doc.foundup_id !== owner) return null;
+      context.sourceRevision = doc.pinned_revision;
+    } else if (fieldBelongsToCaller && field.tileId === tileId && field.sourceRevision) context.sourceRevision = field.sourceRevision;
+    return normalizeSelectionContext(context);
+  }
+
   function roomContext(explicit) {
-    if (explicit && typeof explicit === 'object' && typeof explicit.foundupId === 'string') return explicit;
-    var item = currentQueue[currentIndex], doc = item?.public_doc;
-    var foundupId = doc?.foundup_id || currentFoundUpId || 'mall';
-    var context = { foundupId: foundupId, tileId: doc?.doc_id || item?.entity_id || item?.video_id || item?.id || foundupId,
-      level: foundupId === 'mall' ? 0 : 1 };
-    if (/^[a-f0-9]{40}$/i.test(doc?.pinned_revision || '')) context.sourceRevision = doc.pinned_revision;
-    return context;
+    if (explicit !== undefined) return normalizeSelectionContext(explicit);
+    if (contentView === 'chat' && chatContext) return normalizeSelectionContext(chatContext);
+    if (!selectionScopeContext) return null;
+    var item = currentQueue[currentIndex], doc = isPublicDocItem(item) ? item.public_doc : null;
+    var context = Object.assign({}, selectionScopeContext);
+    var tileId = doc?.doc_id || item?.entity_id || item?.video_id || item?.id || context.tileId;
+    if (tileId !== context.tileId) delete context.sourceRevision;
+    context.tileId = tileId;
+    if (doc) {
+      if (doc.foundup_id !== context.foundupId) return null;
+      context.sourceRevision = doc.pinned_revision;
+    }
+    return normalizeSelectionContext(context);
   }
 
   function renderRoom(result) {
@@ -2436,7 +2515,9 @@
 
   async function openChat(explicit) {
     ensureDOM();
-    var context = roomContext(explicit), epoch = ++chatEpoch;
+    var context = roomContext(explicit);
+    if (!context) return false;
+    var epoch = ++chatEpoch;
     if (contentView !== 'chat') chatReturn = { view: contentView, wasOpen: isOpen, focus: document.activeElement,
       doc: docCanvasState, canvasScroll: canvasPane.scrollTop, resume: canvasResumePlayback };
     if (!isOpen) {
@@ -2566,7 +2647,7 @@
     canvas.dataset.readOnly = 'true';
     canvas.dataset.executable = 'false';
 
-    // Mode bar: Full Screen / Split toggle, Videos switch, contextual member-gated actions.
+    // Public read-only projection: presentation and media controls only.
     var modeBar = document.createElement('div');
     modeBar.className = 'video-player-doc-mode-bar';
     modeBar.setAttribute('role', 'toolbar');
@@ -2590,29 +2671,7 @@
     videosBtn.textContent = 'Videos';
     videosBtn.setAttribute('aria-pressed', 'false');
 
-    var gateActions = [
-      { action: 'participate', label: 'Participate' },
-      { action: 'add_document', label: '+ Add Doc' },
-      { action: 'edit', label: 'Edit' }
-    ];
     modeBar.append(fsBtn, videosBtn);
-    gateActions.forEach(function (spec) {
-      var gBtn = document.createElement('button');
-      gBtn.type = 'button';
-      gBtn.className = 'video-player-doc-btn video-player-doc-btn-gate';
-      gBtn.dataset.docGateAction = spec.action;
-      gBtn.textContent = spec.label;
-      gBtn.addEventListener('click', function () {
-        window.mallVideoProjection?.showContextualGate?.({
-          foundupId: foundupId,
-          itemId: doc.doc_id,
-          itemTitle: doc.title || doc.doc_id,
-          action: spec.action,
-          sectionId: docCanvasState?.sectionId || firstSectionId
-        }, false, gBtn);
-      });
-      modeBar.append(gBtn);
-    });
 
     // Provenance & read-only metadata bar.
     var meta = document.createElement('div');
@@ -2765,22 +2824,7 @@
     readSourceBtn.dataset.docAction = 'read-source';
     readSourceBtn.textContent = 'Read Source';
 
-    var postVideoBtn = document.createElement('button');
-    postVideoBtn.type = 'button';
-    postVideoBtn.className = 'video-player-doc-btn';
-    postVideoBtn.dataset.docGateAction = 'participate';
-    postVideoBtn.textContent = 'Participate (Member Gate)';
-    postVideoBtn.addEventListener('click', function () {
-      window.mallVideoProjection?.showContextualGate?.({
-        foundupId: foundupId,
-        itemId: doc.doc_id,
-        itemTitle: doc.title || doc.doc_id,
-        action: 'participate',
-        sectionId: docCanvasState?.savedReturn?.sectionId || docCanvasState?.sectionId || firstSectionId
-      }, false, postVideoBtn);
-    });
-
-    vActions.append(readSourceBtn, postVideoBtn);
+    vActions.append(readSourceBtn);
     videosPane.append(vHead, vAnchorNote, vBody, vActions);
 
     function enterVideosView() {
@@ -2851,7 +2895,8 @@
     });
 
     videosBtn.addEventListener('click', function () {
-      if (docCanvasState?.mode === 'videos') restoreReadSource();
+      if (retainedMedia && stage.querySelector('iframe, video, .member-card-animation')) enterVideosView();
+      else if (docCanvasState?.mode === 'videos') restoreReadSource();
       else enterVideosView();
     });
 

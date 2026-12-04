@@ -620,6 +620,15 @@
 }
 .video-player-shared-dock-host :is(.mall-member-search-bar, dialog) { pointer-events: auto; }
 
+/* Offset the existing rail over Canvas using the actual floating bar bounds.
+   Relative positioning preserves the viewer's measured stage and flow sizes. */
+.video-player-fullscreen.video-player-queue-docked:has(> .video-player-shared-dock-host) .video-player-queue-panel {
+  overflow: visible;
+}
+.video-player-fullscreen.video-player-queue-docked:has(> .video-player-shared-dock-host) .video-player-queue-rail {
+  bottom: var(--shared-dock-rail-bottom, 0px);
+}
+
 /* A portrait video's intrinsic height must not push the desktop WikiTube
    queue and its controls below the window. Size the media from the available
    stage, retaining the same provider and the existing queue. */

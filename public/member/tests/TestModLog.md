@@ -1,3 +1,24 @@
+## 2026-12-05 — Rail clearance, approved Canvas and stage context follow-up
+
+The second source58f8a0df Chromium desktop journey passed README, roadmap and
+skill rail clicks, then the actual Dock bar covered the fourth document. The
+follow-up moves the existing rail above the measured bar without changing the
+stage footprint. Public document participation/editor controls are removed.
+
+Actual pure-function checks also found a missing qualified About renderer,
+missing root shell-kind metadata on document children, and three incorrect
+stage Chat levels/revisions. The existing CEC About helper is reused; stage
+context is now captured independently with each media/document owner. Root
+Canvas retains its real Dock caller for Back. About/root-binding VM6 and
+stage-context VM11 pass; ordinary rendered journeys remain required.
+
+The browser harness now covers real root5 and ClassAction4 document tile/rail
+paths, canonical HPC Video/About/Chat controls, an actual retained Videos/HUD
+Canvas switch, context depths, public action absence and provider readiness.
+Fresh source-bound scans and browser execution are still gates. A fresh
+production HTTP read of the served member worker identified v18 at Hosting
+version67515264566929ee; older previewv26 evidence is not live upgrade proof.
+
 ## 2026-12-05 — Public workspace qualification in the existing Wave 5 lane
 
 Source `74341d8343080ab6841137dc0cc308bdf495d856` passed301 focused Python
