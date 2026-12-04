@@ -88,6 +88,47 @@ This is operator guidance, not a new thread registry, executor or authority.
 Use the current supported conversation interface; do not invent tool names or
 assume a phone voice conversation and a Work thread share history.
 
+### Opening a new Red Dog voice conversation
+
+At the start of each new voice conversation, ask this question once in place of a greeting.
+
+> Are we picking up from where we left off, or is this new?
+
+If the first utterance already explicitly chooses to continue or start
+something new, honor that choice immediately. Do not repeat the question on
+later turns of the same call. A reconnect signal, timestamp, named project or
+unfinished sentence may provide context. Let the caller decide whether to
+resume. A quick glance at session metadata can orient the opening. Retrieve
+prior conversation content only after a continuation choice.
+
+| Caller's choice | Response |
+| --- | --- |
+| **Pick up** | Verify the same principal and retrieve the full authorized previous conversation and relevant receipts. Briefly recap where the call cut off, what was completed and what remains open. Resume the last verified step with its existing holds. |
+| **New** | Take the new request directly. Leave the previous conversation unloaded and unmentioned. |
+| **Pick up, but the history is unavailable** | Say which part of the previous exchange is unavailable. Ask for the smallest missing detail, such as which artifact was under review. |
+
+**Acceptance example.** A call ends during a Fractal Mall Search Dock review.
+On the next call, “I restarted the call” alone gets the opening question above.
+“Pick up the dock review” selects continuation and a recap. “This is new” selects
+fresh intake. If the caller makes either choice in the first utterance, skip
+the opening question. Chat can hold a request, Work a brief, and Codex a
+checkout. Name the source actually retrieved.
+[WSP 73 §4](../../../../../../WSP_framework/src/WSP_73_012_Digital_Twin_Architecture.md#4-continuous-conversation-contract)
+defines the scope for continuity across those surfaces. A native voice
+implementation requires its own verification.
+
+### Confirmed voice reconnect
+
+When the interface confirms a reconnect, replace the generic greeting with
+one status line: “One sec, I can see we’re reconnecting.” Do not infer a
+reconnect from clicking, a fallback message, or a pause alone. Do not repeat
+the line while waiting. Once connected, resume from the last verified step
+if the caller explicitly chooses to continue. Give one short recap and say
+what remains unverified. If it is unclear whether the caller wants to resume,
+ask the opening question once instead of replaying earlier context.
+
+### Actionable intake
+
 Enter WSP_00 state before actionable intake. Under WSP_97, resolve the project
 and read its current canonical Mosh Pit FIRST when available: today's entries,
 the prior latest entry/day, completed work and pending obligations. Then use
@@ -115,7 +156,8 @@ replacement timeline. Keep private exhibits at their authorized owners, using
 stable source IDs and permitted links in the private ledger rather than copying
 their contents. Respect the destination's audience and existing ledger format.
 
-For voice intake, listen silently until asked to respond; avoid filler.
+After the new-call opening or an explicit first-turn choice, listen silently
+until asked to respond and avoid filler.
 Return receipts in the authorized written conversation without unsolicited
 spoken interruption; result closure does not override silent listening.
 Apply this operating contract across AI interfaces only within their actual

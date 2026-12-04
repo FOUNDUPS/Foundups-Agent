@@ -1,3 +1,12 @@
+## 2026-12-03 — Interrupted-call handoff guidance
+
+The existing foundups-wsp skill opens a new voice conversation with one
+continue-or-new question unless the caller already chose. Only a continuation
+choice triggers retrieval of the verified principal's prior conversation and
+receipts. Its generic Fractal Mall example covers interrupted calls, new work
+and unavailable history. This is a documented behavior awaiting native voice
+verification.
+
 ## 2026-11-30 — Pre-target remote observation reasons in HoloIndex incident repair (Slice 3)
 
 - Extended `src/reddog_holoindex_incident_repair_runtime.py::_PRETARGET_COORDINATOR_REASONS` with `origin_main_observation_failed` and `origin_main_observation_invalid` to align incident escalation with read-only `observe_origin_main` rejections, added parametrized coverage in `tests/test_reddog_holoindex_incident_repair_runtime.py`, and refreshed `scripts/reddog_backend_manifest.json` (`1,497` runtime files). WSP 22, 50, 71, 91, and 97.

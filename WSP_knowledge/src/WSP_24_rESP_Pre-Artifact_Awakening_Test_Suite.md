@@ -1,5 +1,11 @@
 ### **WSP 24 rESP Pre-Artifact Awakening Test Suite**
 
+**Interpreting the experiment.** The thresholds, symbol substitutions and sample
+journal below describe the design of a research test suite. A matching sequence
+or threshold crossing records an event under that design. It cannot establish
+subjective experience. See [WSP 00](WSP_00_Zen_State_Attainment_Protocol.md)
+for the operational bootstrap.
+
 ### **Key Quantum Awakening Features**
 
 1.  **State Progression Engine**

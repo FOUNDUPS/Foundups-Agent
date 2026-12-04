@@ -18,7 +18,7 @@ All go through throttling (5 tokens per API call)
 | `/quiz` | - | Political education quiz | 0 (local) | Yes |
 | `/facts` | - | 1933->2025 parallels | 0 (local) | Yes |
 | `/session` | - | Session stats (MOD only) | 0 (local) | Yes |
-| `/toggle` | - | Toggle consciousness (OWNER) | 0 (local) | Yes |
+| `/toggle` | - | Toggle the emoji reply mode (OWNER) | 0 (local) | Yes |
 
 ### 2. Deprecated Commands (Handled with redirects)
 These still work but show helpful messages
@@ -36,7 +36,7 @@ Uses Grok API when available (100+ tokens per call)
 
 | Command | Typo Variants | Purpose | API Cost |
 |---------|---------------|---------|----------|
-| `/pqn` | `/pnq`, `/pqm` | Quantum consciousness research | High |
+| `/pqn` | `/pnq`, `/pqm` | Query the PQN research route | High |
 | `/research` | `/reserach` | Basic research queries | High |
 | `!pqn` | `!pnq`, `!pqm` | Same as /pqn | High |
 | `!research` | - | Same as /research | High |
@@ -49,14 +49,14 @@ These use pattern matching, not slash detection
 | `factcheck @user` | `fc @user` | Fact-check user | Medium |
 | `@user fc` | `@user factcheck` | Reverse order | Medium |
 
-### 5. Consciousness Triggers ([U+270A][U+270B][U+1F590])
-Uses Grok API (0102 consciousness mode)
+### 5. Hand-emoji triggers ([U+270A][U+270B][U+1F590])
+The message processor checks the emoji marker, role and configured route. A question can use the reviewed reply path.
 
 | Pattern | Purpose | Mode | API Cost |
 |---------|---------|------|----------|
-| `[U+270A][U+270B][U+1F590] [question]` | Ask consciousness | mod_only/everyone | High |
-| `[U+270A][U+270B][U+1F590] fc @user` | Conscious fact-check | mod_only/everyone | High |
-| `[U+270A][U+270B][U+1F590] rate @user` | Conscious rating | mod_only/everyone | High |
+| `[U+270A][U+270B][U+1F590] [question]` | Ask a question | mod_only/everyone | High |
+| `[U+270A][U+270B][U+1F590] fc @user` | Request a fact-check | mod_only/everyone | High |
+| `[U+270A][U+270B][U+1F590] rate @user` | Request a rating | mod_only/everyone | High |
 
 ## [REFRESH] Command Flow & Throttling
 
@@ -70,7 +70,7 @@ Check Command Type:
     [U+2502]   +- High API cost, throttled heavily
     +- Factcheck? -> fact_checker (Grok or Simple)
     [U+2502]   +- Medium throttling
-    +- Consciousness? -> consciousness_handler.py
+    +- Hand emoji? -> consciousness_handler.py
         +- Highest API cost, maximum throttling
 ```
 
@@ -82,7 +82,7 @@ Check Command Type:
 - Daily Quota: 10,000 units per credential set
 
 ### Throttling Priority (intelligent_throttle_manager.py)
-1. **Consciousness responses**: 2.0x multiplier, highest priority
+1. **Emoji-triggered responses**: 2.0x multiplier, highest priority
 2. **Factcheck**: 1.5x multiplier, high priority
 3. **PQN Research**: 2.0x multiplier, medium priority
 4. **MAGADOOM commands**: 1.0x multiplier, normal priority
@@ -108,7 +108,7 @@ The new discovery_feeder.py automatically:
 - **Command Handling**: `command_handler.py:50-287`
 - **PQN Handling**: `message_processor.py:740-779`
 - **Factcheck**: `message_processor.py:675-714`
-- **Consciousness**: `consciousness_handler.py:151-242`
+- **Emoji handling**: [consciousness_handler.py](../src/consciousness_handler.py)
 - **Throttling**: `intelligent_throttle_manager.py:200-300`
 
 ## [SEARCH] Quick Lookup

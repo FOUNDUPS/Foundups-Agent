@@ -1,3 +1,10 @@
+## 2026-12-03 — Document hand-emoji routing
+
+The README and command reference identify the matched marker, the reply
+route and its role control. The existing `YT_CONSCIOUSNESS_MODE` setting and
+legacy message flag retain their spelling. The offline
+`tests/test_emoji_question_routing.py` suite exercises the reviewed reply path.
+
 ## 2026-11-10 — Explicit recorded source and exact-request intake
 
 Extend the existing stream action with paired closed recorded-source/first-test
