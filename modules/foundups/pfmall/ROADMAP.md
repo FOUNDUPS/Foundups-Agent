@@ -1,5 +1,24 @@
 # p.fMALL Roadmap
 
+## 2026-12-05 — Consolidated public root, state and WAVE acceptance
+
+**SPECIFIED_NOT_IMPLEMENTED / runtime acceptance open.** The
+[master decisions FMA-01–08](../docs/FOUNDUPS_MASTER_ARCHITECTURE.md#fractal-mall-consolidation--5-december-2026)
+and [acceptance FMA-T1–T4](../docs/PFMALL_MALL_NAVIGATION_CONTRACT.md#15-fractal-mall-consolidation-acceptance--5-december-2026)
+control overlapping older defaults. Specify foundups.com → Play, all approved
+public FoundUps by default, root public-document collections, separate workspace
+and floating-media state, typed reciprocal relationships and WAVE at every depth.
+Public browsing and approved documentation do not require economic entitlement.
+
+Sequence the existing owners: architecture/security documents and paper-readiness
+review; one Wave 5 shared-file integration with ClassAction/Antigravity; then
+independent exact-build replay and physical-device gates before any separately
+authorized release. Keep P1–P4 open. Do not duplicate the research manuscript,
+fractal-mall repository or active application lanes. Tap controls qualify first;
+six-icon HUD, optional gestures, smaller rail and About continuity follow the
+same shared ownership. Existing HTML/Markdown Canvas stays; Mirador remains a
+later bounded scan-viewer trial. Documentation merge does not deploy any target.
+
 ## 2026-12-03 — Read documents and reply at the source
 
 Planned for the shared Play experience. Enter a FoundUp through its ordinary tile. In Class Action, All shows cases alongside approved document tiles with Overview as the first document. Swipe up on the shared Search Dock to choose Documents or Cases in the same grid. Each approved document also appears in the sortable rail beneath the existing WikiTube Canvas. Returning from a reply restores the selected document, revision, passage and reading position, or the source video and playback position.

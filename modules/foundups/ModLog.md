@@ -1,3 +1,21 @@
+## 2026-12-05 - Reconcile Fractal Mall design, source scope and continuity
+
+- Extended the master and navigation contracts with public root resources,
+  acyclic containment plus typed reciprocal links, independent workspace/media
+  state, scoped event history, every-level WAVE and three repeated return loops.
+- Retained the existing HTML/Markdown Canvas; documented the prior Mirador
+  deferral and primary-source renderer/license comparisons. Kept gestures as
+  enhancements after tap-first acceptance and preserved the latest small rail.
+- Recorded Tertia review dispositions, Drive/GitHub section mapping, source and
+  current-versus-historical evidence boundaries in the existing audit and ledger.
+- Salvaged only WSP 25/44 grammar/API clarifications from documentation review
+  #2512; preserved framework/knowledge mirrors and unrelated owner work.
+- Clarified canonical HPC host entry versus mounted in-shell playback loops;
+  retained the ordinary public Loop C gap and exact-source evidence.
+- WSP 00/10/15/22/50/71/97/99/102/104/109; WSP 110 draft guidance.
+  Documentation scope only; no app behavior, dependency, access or deployment change.
+
+
 ## 2026-12-04 - RedDog and FoundUp-local operating boundaries
 
 - Updated the master architecture to distinguish the RedDog surface, 0102,

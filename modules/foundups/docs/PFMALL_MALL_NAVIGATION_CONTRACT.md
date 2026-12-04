@@ -762,6 +762,10 @@ runtime tables remain historical implementation evidence until the shared
 owner is changed and qualified. Preserve field navigation, non-video actions,
 modal/account recovery and the existing fractal caller/identity rules.
 
+The [5 December consolidation](FOUNDUPS_MASTER_ARCHITECTURE.md#fractal-mall-consolidation--5-december-2026)
+updates the content-HUD/WAVE defaults while preserving the separate plus menu,
+provider controls and preference migration. Section 15 freezes its acceptance.
+
 ### 14.1 One shell-owned dock and menu order
 
 Keep one compact floating dock over the visible app viewport bottom, with
@@ -925,3 +929,30 @@ or the WASM fixture alone cannot qualify these provider/device behaviors.
 The [Mall roadmap](../pfmall/ROADMAP.md) and [HPC roadmap](../hpc/ROADMAP.md)
 own sequencing. Documentation, source merge, preview qualification and
 production release retain separate receipts.
+
+## 15. Fractal Mall consolidation acceptance — 5 December 2026
+
+Target contract, not evidence that the combined implementation passes. Reuse
+the existing Play/shared-file writer and ClassAction owner; no new runtime lane.
+
+### FMA-T1 — Three same-state loops
+Repeat each loop three consecutive times on one exact combined candidate, without refreshing the page. Record workspace FoundUp/path, source resource/revision, collection/query/order/page, reader anchor/scroll/focus/rail, media source/provider/clip/queue/time/manual pause and Back stack before and after. Use a monotonic navigation/session trace and provider-instance identity to detect accidental remounts. When playback is paused, restore the measured time within the provider’s reported seek precision; when playing, account for elapsed playback and document any interruption rather than inventing exact timing.
+Qualify these loops through ordinary visible controls on the public candidate. A script-seeded provider, hidden API call or local mixed-source fixture proves only its bounded mechanism. Record canonical-host handoff and any serialized clip/time restoration separately; neither substitutes for an in-shell loop.
+Loop A: Play root → explicit in-shell HPC collection → clip at a measured time → HUD Canvas/About at full app canvas → HUD Video → same clip, queue and time → Back to the same HPC tile. No duplicate viewer, Dock or audible stream.
+Loop B: Play → ClassAction → approved document and later chapter → related authorized video, or a clearly labeled mixed-source fixture → Read Source/Back → the same document edition, chapter, paragraph, scroll and focus → Back to the same document rail and filtered grid. A fixture cannot establish that ClassAction has video.
+Loop C: Keep HPC media floating → use an explicit in-shell transition to ClassAction and read a chapter → open WAVE in that document context → type an unsent draft → dismiss and reopen WAVE → expand Canvas → return to floating media and then Back. Preserve the distinct workspace and media sources, same clip/time and document position, room-specific draft, effective scope and actual caller.
+
+### FMA-T2 — Scope, shared links and revocation
+Use two harmless FoundUps and one shared resource reachable by two caller paths, including reciprocal typed links. Confirm one resource ID with independent return frames; reject a containment cycle without rejecting valid reciprocal relations. Exercise nested L0–L3+ entry, direct entry and expired state.
+Compare approved/emitted/visible public IDs at root and inside each FoundUp. Test README, vision, roadmap, Papers, empty collections, pagination beyond six, exact source editions and stale content. Scoped Papers must return zero out-of-scope IDs. Search limits apply after scope and membership.
+Open WAVE at root, FoundUp, nested container and leaf. Check room labels, guest public read/denial, explicit authorized send, no send on open, interrupted retry with one idempotent result, draft isolation and source-linked reply. Revoke a team/source grant during a read and subscription; direct GET-by-ID, Back, reconnect, search, counts, cache, export and agent retrieval must deny the inaccessible source without revealing its metadata. A simulated policy fixture proves only that fixture.
+
+### FMA-T3 — Interaction and device gates
+Tap HUD, WAVE, Back and settings before qualifying optional gestures. Then repeat start-zone crossing, cancellation, three accepted swipes, mirrored controls, keyboard, text zoom, VoiceOver and reduced motion. Test the first plus tap after both a paced and an unpaced rail swipe; record the first observed divergence without assigning an unproved cause. Check safe areas and the open keyboard, independent rail/Dock input and the same clip’s About return.
+Qualify resting-Dock Right with no clip selected, then three accepted swipes and a canceled swipe: first eligible clip, one next clip per accepted action and no advance on cancellation. Keep frame tuck and rail scrolling independent.
+App fullscreen, browser DOM fullscreen and native provider fullscreen are separate results. Do not overlay provider controls. Fully hidden video pauses; restoration does not undo manual pause. Camera open/Return and pending/failed save recovery must preserve state and avoid duplicate capture or submission.
+Run desktop and phone-width Chromium/WebKit against the same source/overlay manifest, then separately test physical iPhone 11 and iPhone 16 Pro in Safari and installed Home Screen app where available. Distinguish warm navigation from cold icon launch, service-worker upgrade, lost connectivity and durable resume. Missing device evidence stays UNTESTED. Browser simulation and an existing manifest alone do not prove device behavior.
+
+### FMA-T4 — Receipt and release gates
+Freeze build SHA, overlay and approved-manifest digests, entry route, browser/device, fullscreen mechanism, expected/observed state, first failure, evidence and accountable owner. Historical controlled-browser reports remain attributed to their original candidate. A passing documentation/security check is not a runtime or phone pass.
+Architecture documentation may complete its separately authorized review and merge only after current repository/security gates and the requested paper-readiness gate pass. Application merge, preview publication, production, DNS, sharing and live WAVE activation remain separate owner decisions. Keep the three active owners and next action in the existing Little Dog handoff; no direct phone/Dot delivery is implied.

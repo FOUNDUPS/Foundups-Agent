@@ -1,8 +1,8 @@
 # FoundUps Master Architecture
 
-**Version**: 1.5.0
+**Version**: 1.6.0
 
-**Updated**: 2026-12-04 (RedDog interaction, FoundUp-local DAEs and oversight)
+**Updated**: 2026-12-05 (public root, shared state, WAVE and renderer decisions)
 
 **Status**: Canonical lifecycle and surface contract
 
@@ -85,6 +85,56 @@ tile selection, view changes and return. Repeat the checks with an additional
 manifest-driven FoundUp to prove reuse. Existing public sites can retain
 bookmarked resources during migration. Verify the shell handoff before
 recording that site's integration. [Fractal Tile Elements architecture](../../../WSP_knowledge/docs/Papers/PFMALL_Fractal_Tile_Elements_Architecture.md) · [Mall navigation](PFMALL_MALL_NAVIGATION_CONTRACT.md#13-fractal-work-navigation)
+
+### Fractal Mall consolidation — 5 December 2026
+
+Design contract; this dated section supersedes overlapping earlier interface defaults.
+The [navigation acceptance](PFMALL_MALL_NAVIGATION_CONTRACT.md#15-fractal-mall-consolidation-acceptance--5-december-2026)
+and [dated source/drift record](../../../docs/audits/architecture/PFMALL_FRACTAL_DOCUMENTATION_AUDIT_20261119.md#5-december-2026--drivegithub-consolidation)
+retain verification, primary renderer sources and open gates.
+
+#### FMA-01 — Authority and public entry
+The live Mall architecture and PoC acceptance tabs are the readable FoundUps design authority. GitHub owns executable contracts, schemas and reviewed documentation; a Drive decision becomes repository truth only at its verified commit. Record disagreements rather than silently treating either copy as synchronized.
+Specify a visible Play FoundUps tile on foundups.com linking to play.foundups.com. Play opens all eligible public FoundUps by default, without an invitation or wallet for browsing. “All” means the full approved inventory through pagination, not a six-card cap and not private, hidden, unlisted or draft entities. The landing tile and root behavior require separate implementation and hosted verification.
+At the Mall root, the same HUD switches among approved public FoundUps, README/Overview, vision, roadmap, papers and other explicitly approved top-level resources. These are scoped collections or filters in the same field, not new apps or navigation depth. Keep source repository/path or approved canonical URL, exact edition, publication disposition and provenance reachable. Public GitHub documentation stays readable; a private original, team record or action retains its own authorization.
+
+#### FMA-02 — Containment and shared relationships
+Use one canonical resource identity and an acyclic primary containment tree for browse ancestry. Add typed shared relationships across that tree. A shared tool, document or component retains one identity and source revision when reached from multiple callers.
+The complete shared relationship graph need not be acyclic. Reciprocal links, citations and real dependency cycles are valid evidence; assess them by type and owner. Only a specifically governed projection, such as schedulable prerequisites or causal revision ancestry, may require a DAG. Reuse accepted graph fields; an unsupported relation remains an explicit design or audit item until its schema and validator are extended. Traversal records the actual caller rather than inventing a second containment parent.
+
+#### FMA-03 — One session, separate workspace and media
+One shell owns one stage, tile field, Dock and navigation stack. It maintains independent workspace/reader state and media state within the same session. These are state domains, not two viewers, backends or playback sessions.
+Keep HPC’s canonical host entry at https://hpc.foundups.com/. Opening that host creates a new document/provider; host handoff and serialized restoration require separate acceptance and do not promise uninterrupted playback or the same provider instance. The continuous-media contract applies to an explicit in-shell collection transition that keeps the current document and provider mounted. Preserve the canonical host action and distinguish the in-shell action visibly; even a same-origin URL reload is not an in-shell transition.
+Workspace state binds FoundUp, actual traversal path, collection, effective audience, filter/query/order/page, selected resource and revision, rail/focus and reading chapter/paragraph/scroll. Media state separately binds source FoundUp, resource/revision, provider instance, queue and index, playback time, playing-or-manually-paused state, presentation, captions and any timed text/image cue.
+Float an HPC clip while reading ClassAction without changing the media source or claiming the document belongs to HPC. Expand Canvas across the app canvas; return to the same clip and observed time without refresh or provider reconstruction. Returning from media restores the same permitted document edition and reading anchor. Show workspace scope and media source independently; choose the destination explicitly before replying.
+Scoped navigation and mutation events retain opaque IDs, source revision, caller, outcome and required idempotency key. Reuse the existing history and canonical event/memory owners. Playback ticks, typing and scroll update the current frame; they do not create a Back step per event. An event log is evidence, not permission or a new all-purpose database. A stale or revoked anchor returns to the nearest permitted location with an explanation and no cached disclosure.
+
+#### FMA-04 — Shared HUD and Search Dock
+Keep the same look and feel from Play through every FoundUp and fractal depth: spacing, typography, tile geometry, Dock, rail, stage, focus and Back. App fullscreen keeps the HUD and exit reachable. Native provider fullscreen may own the screen; restore the same HUD on exit and record the actual fullscreen mechanism.
+The six content destinations are Video, Audio/Podcasts, Images, Canvas, Tools and Modules. Show all six on the grid, omit the active destination inside a mode, and label unavailable capabilities truthfully. Canvas in a selected HPC clip opens that clip’s About; Video returns to that clip. ClassAction Documents uses the shared Canvas reader and need not have its own video. Tools and Modules remain later capabilities.
+Search-field Up opens the content HUD; Red Dog Up opens WAVE. Gesture ownership locks to its starting control. Keep visible tap controls for HUD, WAVE, Back and settings as the dependable PoC route. Icons rise from the Dock’s top edge, give press feedback and retract when idle, with reduced-motion equivalents. The separate plus menu keeps its existing action/settings owner; opening either sheet sends nothing.
+On the resting Search Dock, an accepted right swipe selects the first eligible video if none is selected, then exactly one next permitted clip per accepted swipe. A canceled gesture advances nothing. This binding belongs to the Dock’s starting surface; it does not replace floating-player tuck, embedded-provider controls or rail scrolling.
+Use the latest WikiTube direction: remove redundant app toolbar above the clip, move app Back/Share to the HUD and title/metadata to About, and use smaller bottom thumbnails behind the floating Dock with an exposed swipe strip. Preserve provider controls. Camera toggles AutoPost and consumes one saved return destination; the capture orb stays separate. Preserve unsaved-take and pending-upload recovery. Swipe customization and mirroring follow only after the basic tap and continuity gates pass.
+
+#### FMA-05 — One effective search scope
+Apply audience and action authorization, then effective Mall/FoundUp/path scope, collection membership, ranking and finally result limits. Root searches eligible public resources across FoundUps; inside ClassAction searches ClassAction unless a deliberate, visible scope change is selected. “Papers” and “all papers” resolve approved paper membership in that same scope, including approved non-Markdown editions, rather than broad title matching.
+Deduplicate canonical editions and retain provenance. A zero is correct when no approved paper belongs in scope. Compare approved, emitted and visible ID sets at the exact build; stored graph counts and successful function calls do not prove hosted coverage. Direct reads, search, counts, exports, caches and agent retrieval must apply the same audience boundary. Clearing search and Back restore the previous collection, query, rail and focus.
+
+#### FMA-06 — WAVE at every fractal level
+The HUD exposes WAVE at L0, each FoundUp, nested case/module/cube and leaf. Use a logical room identity bound to tenant/FoundUp (or the public Mall root), canonical context resource, audience/policy namespace and explicit thread. Display the context and reply target; navigation depth or a display name alone is not room identity.
+Preserve a room-specific unsent draft and the reader/media positions when WAVE closes. Moving FoundUps must never carry a draft, private history or capability into the new room. Shared resources can link rooms by authorized reference; they do not merge room membership. Opening a room is a read request; sending requires a separate explicit action.
+Guests see only approved public discussion or a clear unavailable/join explanation. Membership, payment, participation scores, provider credentials and compute supply do not grant a write or private read. The server verifies principal, room membership, source grant, requested action and current revocation for direct reads, writes, search, exports and subscriptions. Recheck on return/reconnect. Revocation closes affected streams, removes inaccessible cached content/drafts from view and falls back to public context without leaking titles, counts or text.
+Reuse the authorized AgentDB/Breadcrumb/Mosh Pit projection and existing source/write owners. The Wave-style reader is LOCAL_GATED_READER / HOST_NOT_WIRED; the browser concierge and a local read-only adapter do not prove a live WAVE backend. The retired Apache Wave fork is an interaction/provenance reference, not a mandate to revive its server or create another history database.
+
+#### FMA-07 — Renderer decision
+Reuse the existing shared HTML/Markdown/About Canvas in the common stage for this delivery. Preserve source links, edition, headings, normal scrolling, text zoom and keyboard/assistive navigation. No graph editor dependency is required to store containment, crosslinks or the two state domains.
+Mermaid is the MIT diagram option for reviewed architecture illustrations, not the runtime viewer, media owner or permission system. Mirador remains a later, bounded adapter trial for an approved scanned multipage/deep-zoom source; FoundUps must still own HUD, page/zoom return and media switching. No renderer fork is required by this decision.
+React Flow’s MIT core is a possible future graph-authoring option; Excalidraw’s MIT editor is a possible sketching option. JSON Canvas is an MIT interchange specification, not a license for Obsidian’s renderer. Current tldraw SDK terms require an active production license; historical MIT assumptions do not establish current rights. No package adoption, license clearance of the combined application or production qualification is claimed.
+
+#### FMA-08 — Review disposition and implementation truth
+Accept TERTIA-F03’s separation of containment, shared relations, workspace/media state and scoped event history, with the relationship-cycle correction above. Accept F02’s five primitives as a useful explanatory grouping, not a replacement schema. Accept F04’s tap-first PoC sequencing while retaining the requested gesture target design. Accept F05’s direct-read tenant checks, F08’s unified scope pipeline and F07’s requirement to distinguish execution guards from demonstrated RSI.
+Use plain public labels Venture, Capability and Artifact, and named access roles. Historical UN/DAO/DU, participant activity and semantic triplets need their own rubric and evidence; no score grants permission. Broader VSIX, provider routing and RSI claims in F01/F07/F09/F10 remain with their existing owners and require independent current evidence.
+These are SPECIFIED_NOT_IMPLEMENTED contracts except where an exact source or bounded observation is separately cited. PR #2513’s documentation merge, historical CleanHUD browser counts and earlier ClassAction source/return trials do not qualify the current combined build, live WAVE, physical phone, cold launch or production. Keep P1–P4 open until the existing implementation and independent QA owners provide the required evidence.
 
 ### Fractal views of the same work
 
