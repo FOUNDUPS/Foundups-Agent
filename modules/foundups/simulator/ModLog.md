@@ -1,3 +1,30 @@
+## 2026-12-05 - FastAPI native telemetry dependency compatibility
+
+- Reproduced the fresh-install failure with FastAPI 0.165.1 and OpenTelemetry
+  API 1.46.0: the upstream middleware calls `get_logger` positionally after
+  OpenTelemetry made its optional arguments keyword-only. The provider module
+  also moved, invalidating FastAPI's recognition of an unconfigured provider.
+- Matched root and SSE requirements to `fastapi>=0.163.2` and
+  `opentelemetry-api>=1.46.1`. The released upstream patch restores the positional
+  logger API and retains the published request-parameter and traceparent parsing
+  security fixes. No dependency upper cap, Starlette cap,
+  production telemetry setting, provider monkeypatch or test skip was added.
+- Added a native logging regression to the existing observable telemetry suite:
+  an in-memory logger receives the validation warning while invalid/valid
+  requests return 422/200. Its logging-only fixture disables unrelated tracing
+  and metrics and automatic exporter setup; the production app is unchanged.
+- Separate wheel-only Python 3.12 environment: original endpoint RED and new
+  regression RED with 0.165.1/1.46.0; both complete focused suites pass (34/34,
+  zero skips) with 0.163.2/1.46.1 and separately with 0.165.1/1.46.1. `pip check`
+  passes in each compatible environment. Starlette 1.10.0 was retained.
+- The [SSE dependency notes](README.md#sse-server-web-frontend-integration) link
+  primary upstream evidence. FastAPI's old unconfigured-provider module check
+  and deprecated `_logs` import remain upstream compatibility debt; this patch
+  fixes the observed request failure, not those upstream implementation details.
+  Full repository CI, deployment and external telemetry delivery remain separate.
+  WSP 12/22/50/71/91/97; source-bound lexical retrieval had complete required
+  module contracts but UNKNOWN semantic freshness. No shared-runtime installs.
+
 ## 2026-11-21 - Nested attribution reporting fixture
 
 - Added an opt-in, stdout-only scenario-runner diagnostic using the existing
