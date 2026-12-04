@@ -52,6 +52,17 @@ holds; automatic approval review blocked stopped telemetry-environment and wheel
 cache removal. These holds do not authorize a different deletion mechanism.
 
 
+
+Final boundary continuation, 5 December: #2516 merged at `c4869914`; 29 PR
+checks and 28 resulting-main release checks passed. Separate managed npm security
+updates exposed one compatible cross-spawn leaf under focused qualification and
+three upstream compatibility blockers; do not infer all security maintenance is
+green or promote production. Architecture `b911f8cd` passed full run47435962606;
+the final FMA-03/T1 clarification preserves HPC's canonical host link while
+requiring visible in-shell controls for same-provider loops. At Play `58f8a0df`,
+script-seeded continuity does not qualify ordinary public Loop C. The existing
+runtime writer owns that gap. Refresh exact-head checks after this docs change.
+
 ## RedDog extension front / first Mall adapter — 2026-11-20
 
 012 redirected development to the existing RedDog extension as the owner of

@@ -422,3 +422,44 @@ candidate after that prerequisite's qualified squash; compare all FMA blocks and
 the actual resulting main. This continuation records work in progress, not a
 merge, deployment or physical-device pass. The existing Drive ledger/handoff
 retains the subsequent exact PR/squash/check receipt.
+
+### Canonical host and mounted-session clarification — 5 December
+
+Play source `58f8a0dfab587a88a9e772c59b1a7852350cc48d` distinguishes
+[canonical routing](https://github.com/FOUNDUPS/Foundups-Agent/blob/58f8a0dfab587a88a9e772c59b1a7852350cc48d/public/member/js/mall-video-projection.js#L441)
+from the existing [in-shell entry](https://github.com/FOUNDUPS/Foundups-Agent/blob/58f8a0dfab587a88a9e772c59b1a7852350cc48d/public/member/js/mall-tile-field.js#L2318).
+Keep the primary HPC destination at `https://hpc.foundups.com/`.
+Its `location.assign` host handoff replaces the document; it cannot retain a
+live provider in Play. `openEntityById` resolves an approved collection into
+`openEntityVideos` or `openEntityChildren` in the mounted shell. The existing
+HPC secondary expand control also enters `openEntityVideos`; public reachability
+and the entire cross-scope journey still require ordinary-control replay.
+`collapseFoundUp({retainPlayback:true})` is the existing browse-return seam,
+not proof that every caller keeps playback visibly floating.
+
+The [state owner](https://github.com/FOUNDUPS/Foundups-Agent/blob/58f8a0dfab587a88a9e772c59b1a7852350cc48d/public/member/js/mall-state-restore.js#L644)
+remembers grid return and removes `activeVideo`; origin-local storage does not
+establish cross-host clip/time restoration. The [workspace test](https://github.com/FOUNDUPS/Foundups-Agent/blob/58f8a0dfab587a88a9e772c59b1a7852350cc48d/public/member/tests/mall_shared_workspace_browser.py#L422)
+seeds HPC through script and requests `keepMediaVisible:true`. The HUD path
+uses `setContentView(view)` without that option, and player return pauses/hides
+media. Thus ordinary public Loop C remains OPEN at this source; a same-origin
+URL reload or successful component fixture does not close it. The existing
+runtime owner must qualify a visibly distinguished in-shell action and retained
+Back path without changing the canonical host action. No app edits are included.
+
+FMA-03 and FMA-T1 now state this distinction in both native tabs and repository
+contracts. Current normalized decision SHA-256:
+`7a96028cf3237d444c6584b567f2586b41c32e1fe192de0bcb3c3917ec668901`.
+Current normalized acceptance SHA-256:
+`0db85b977367b9e7cfd953de12a77339b33f27742ededf1ec33b53e50822ab3f`.
+The earlier hashes above remain dated observations, superseded by this pair.
+
+Prerequisite #2516 is merged at `c4869914225a0721c30d0e24ffc30554708d2b35`;
+all 29 exact-head checks and all 28 resulting-main release checks passed.
+Four separate managed Dependabot update jobs failed with
+`security_update_not_possible` on previously unchanged npm locks. A compatible
+cross-spawn leaf is being qualified independently; glob/tar/minimatch repairs
+require upstream compatibility and remain an explicit maintenance/release hold.
+Architecture `b911f8cd` completed full CI run 47435962606 successfully.
+Two superseded same-input runs 47435960105 and 47435960277 were canceled;
+this final boundary clarification requires fresh exact-head checks.

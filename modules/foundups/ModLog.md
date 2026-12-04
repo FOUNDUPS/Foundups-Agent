@@ -10,6 +10,8 @@
   current-versus-historical evidence boundaries in the existing audit and ledger.
 - Salvaged only WSP 25/44 grammar/API clarifications from documentation review
   #2512; preserved framework/knowledge mirrors and unrelated owner work.
+- Clarified canonical HPC host entry versus mounted in-shell playback loops;
+  retained the ordinary public Loop C gap and exact-source evidence.
 - WSP 00/10/15/22/50/71/97/99/102/104/109; WSP 110 draft guidance.
   Documentation scope only; no app behavior, dependency, access or deployment change.
 
