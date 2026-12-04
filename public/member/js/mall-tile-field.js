@@ -104,7 +104,7 @@
   var retainedLane = null;
   var catalogLifetimeBound = false;
   var entityContainerChildren = null;
-  var entityContainerSource = 'synthetic';
+  var entityContainerSource = 'unavailable';
   var entityPublicDocsReady = null;
   var publicDocsCache = Object.create(null);
   var entityContainerQuery = '';
@@ -117,76 +117,8 @@
   var initialEntityReady = null;
   var entityHistoryBound = false;
 
-  // Slice 1 synthetic UI proof cards for container FoundUps while document-specific
-  // PUBLIC_APPROVED clearance is disputed (no real claimant intake or private/attorney materials).
-  var SYNTHETIC_ENTITY_CHILDREN = {
-    classaction: [
-      {
-        foundup_id: 'classaction_synth_case_alpha',
-        parent_foundup_id: 'classaction',
-        name: 'Synthetic Case Alpha',
-        title: 'Synthetic Case Alpha',
-        category: 'civic',
-        theme: 'classaction',
-        hero_label: 'SYNTH-01',
-        launch_readiness: 'discoverable_only',
-        badge_label: 'Synthetic case',
-        tagline: 'Synthetic subject card for Slice 1 shared-Mall UI proof',
-        description: 'Synthetic UI proof text only. Public document clearance is pending; no real claimant intake or legal advice.',
-        outcome: 'Demonstrates shared-Mall child tile geometry inside ClassAction.',
-        solution: 'Uses the exact existing .mall-tile portrait grid, density, scrolling, and dock.',
-        pain: 'Verifies child swap and Back restoration without rebuilding the Mall.'
-      },
-      {
-        foundup_id: 'classaction_synth_case_beta',
-        parent_foundup_id: 'classaction',
-        name: 'Synthetic Case Beta',
-        title: 'Synthetic Case Beta',
-        category: 'civic',
-        theme: 'classaction',
-        hero_label: 'SYNTH-02',
-        launch_readiness: 'discoverable_only',
-        badge_label: 'Synthetic case',
-        tagline: 'Second synthetic subject card for grid parity verification',
-        description: 'Synthetic UI proof text only. Public document clearance is pending; no real claimant intake or legal advice.',
-        outcome: 'Confirms multiple child cards share exact root tile geometry.',
-        solution: 'Renders inside the unchanged #mallTileField container.',
-        pain: 'No duplicate renderer, custom card sizing, or separate directory.'
-      },
-      {
-        foundup_id: 'classaction_synth_doc_index',
-        parent_foundup_id: 'classaction',
-        name: 'Synthetic Document Index',
-        title: 'Synthetic Document Index',
-        category: 'civic',
-        theme: 'classaction',
-        hero_label: 'DOC-00',
-        launch_readiness: 'discoverable_only',
-        badge_label: 'Synthetic doc',
-        tagline: 'Slice 2 WikiTube canvas document placeholder (synthetic)',
-        description: 'Synthetic placeholder for the unified WikiTube canvas document rail (Slice 2).',
-        outcome: 'Vetted public documents open in the existing WikiTube canvas after Slice 1 passes.',
-        solution: 'No independent 480x460 document window.',
-        pain: 'Prevents parallel reader chrome.'
-      },
-      {
-        foundup_id: 'classaction_synth_doc_brief',
-        parent_foundup_id: 'classaction',
-        name: 'Synthetic Source Brief',
-        title: 'Synthetic Source Brief',
-        category: 'civic',
-        theme: 'classaction',
-        hero_label: 'DOC-01',
-        launch_readiness: 'discoverable_only',
-        badge_label: 'Synthetic doc',
-        tagline: 'Slice 2 section and Read Source round-trip placeholder (synthetic)',
-        description: 'Synthetic placeholder for full-screen section -> Videos -> Read Source restoration (Slice 2).',
-        outcome: 'Keeps reading anchor and video switching inside one shared canvas.',
-        solution: 'Synthetic text used until document-specific public clearance is verified.',
-        pain: 'No disputed PUBLIC_APPROVED claims in UI proof.'
-      }
-    ]
-  };
+  // Empty by default. Harmless child fixtures can be injected only on loopback.
+  var localChildFixtures = Object.create(null);
 
   var FIXED_VIDEO_COLUMNS = 3;
   var FIXED_VIDEO_BATCH = 6;
@@ -1518,10 +1450,48 @@
     if (fractalGraph) {
       var currentId = activeLeafTileId || currentFocusTileId || fractalRootTileId;
       var node = fractalTiles[currentId];
-      return { foundupId: node?.foundup_id || 'mall', tileId: currentId, level: navigationStack.length };
+      var owner = containmentContentOwner(currentId);
+      // A shared, unowned component keeps its caller's containment scope. DAG
+      // cross-links/imports never grant the target's room or team authority.
+      if (!owner && currentId !== currentFocusTileId) owner = containmentContentOwner(currentFocusTileId);
+      if (!owner) {
+        for (var i = navigationStack.length - 1; i >= 0 && !owner; i--) {
+          owner = containmentContentOwner(navigationStack[i].tileId);
+        }
+      }
+      var context = { foundupId: owner || 'mall', tileId: currentId, level: navigationStack.length };
+      var revision = node?.metadata?.source_inspection?.source_revision;
+      if (typeof revision === 'string' && /^[a-f0-9]{40}$/.test(revision)) context.sourceRevision = revision;
+      return context;
     }
     var fid = fixedVideoField ? mallCatalog[0]?.foundup_id : activeContentFoundUpId();
     return { foundupId: fid || 'mall', tileId: fid || 'mall', level: fid && fid !== 'mall' ? 1 : 0 };
+  }
+
+  function containmentContentOwner(tileId) {
+    function canonical(id) {
+      if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) ||
+          ['mall', 'constructor', 'prototype', '__proto__'].includes(id)) return null;
+      return fullCatalog.some(function(item) { return canonicalFoundUpId(item) === id; }) ||
+        window.mallVideoProjection?.getRegisteredScope?.(id)?.canonicalDestination === true ? id : null;
+    }
+    var visited = new Set();
+    for (var depth = 0; tileId && depth < 64 && !visited.has(tileId); depth++) {
+      visited.add(tileId);
+      var node = fractalTiles[tileId];
+      if (!node) return null;
+      var meta = node.metadata || {}, verified = meta.registry_verification || {};
+      var candidates = [node.canonical_foundup_id, node.foundup_id, meta.canonical_foundup_id, meta.foundup_id,
+        verified.canonical_foundup_id, verified.foundup_id];
+      if (verified.owner_provenance === 'manifest_verified' && typeof verified.registry_id === 'string') {
+        var moduleId = /^modules\/foundups\/([a-z0-9][a-z0-9_-]{0,63})$/.exec(verified.registry_id);
+        if (moduleId) candidates.push(moduleId[1]);
+      }
+      var owners = Array.from(new Set(candidates.map(canonical).filter(Boolean)));
+      if (owners.length) return owners.length === 1 ? owners[0] : null;
+      tileId = typeof node.parent_tile_id === 'string' ? node.parent_tile_id : null;
+    }
+    return null;
   }
 
   // A collection is a view of this scope's approved children, never a second
@@ -1567,17 +1537,69 @@
   }
 
   function hasEntityChildren(item) {
-    return Boolean(entityPortraitField && item &&
-      Object.prototype.hasOwnProperty.call(SYNTHETIC_ENTITY_CHILDREN, item.foundup_id));
+    var fid = item && item.foundup_id;
+    var registered = fid && window.mallVideoProjection?.getRegisteredScope?.(fid);
+    return Boolean(entityPortraitField && fid && canonicalFoundUpId(item) === fid &&
+      registered && registered.publicVideoScope === false &&
+      registered.workspacePath === '/f/' + fid && item.routing_prefix === registered.workspacePath);
+  }
+
+  function localFixtureScope(context) {
+    var location = window.location;
+    if (!location || !['http:', 'https:'].includes(location.protocol) ||
+        !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return null;
+    function ownRecord(value, keys) {
+      if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getOwnPropertySymbols(value).length) return false;
+      var proto = Object.getPrototypeOf(value);
+      if (proto !== null && Object.getPrototypeOf(proto) !== null) return false;
+      return Object.getOwnPropertyNames(value).every(function(key) {
+        var descriptor = Object.getOwnPropertyDescriptor(value, key);
+        return keys.includes(key) && descriptor && 'value' in descriptor;
+      });
+    }
+    if (!ownRecord(context, ['foundupId', 'tileId', 'level']) ||
+        typeof context.foundupId !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(context.foundupId) ||
+        ['constructor', 'prototype', '__proto__'].includes(context.foundupId) ||
+        context.tileId !== context.foundupId || context.level !== 1) return null;
+    var record = fullCatalog.find(function(item) { return item.foundup_id === context.foundupId; });
+    if (!hasEntityChildren(record)) return null;
+    return { context: { foundupId: context.foundupId, tileId: context.tileId, level: 1 }, ownRecord: ownRecord };
+  }
+
+  // This local test seam supplies no membership, source-read or action grant.
+  // It accepts text-only synthetic cases; documents still require projection approval.
+  function registerLocalChildFixtures(context, children) {
+    var scope = localFixtureScope(context);
+    if (!scope || !Array.isArray(children) || children.length > 20) return false;
+    var ids = new Set(), built = [];
+    for (var child of children) {
+      if (!scope.ownRecord(child, ['id', 'title', 'description']) ||
+          typeof child.id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(child.id) || ids.has(child.id) ||
+          typeof child.title !== 'string' || !child.title.trim() || child.title.length > 120 ||
+          (child.description !== undefined && (typeof child.description !== 'string' || child.description.length > 1000)) ||
+          /https?:\/\/|docs\.google|drive\.google|Sentinel_/i.test(child.title + ' ' + (child.description || ''))) return false;
+      ids.add(child.id);
+      built.push({ foundup_id: context.foundupId + '_synth_case_' + child.id, parent_foundup_id: context.foundupId,
+        name: child.title, title: child.title, description: child.description || '',
+        category: 'civic', theme: context.foundupId, hero_label: 'TEST',
+        launch_readiness: 'discoverable_only', badge_label: 'Synthetic test case', tagline: 'Local test fixture' });
+    }
+    localChildFixtures[context.foundupId] = { context: scope.context, children: built };
+    if (isEntityContainerScope() && activeContentFoundUpId() === context.foundupId) {
+      entityContainerChildren = getEntityContainerChildren({ foundup_id: context.foundupId });
+      renderTiles(); bindInteractions();
+    }
+    return true;
   }
 
   function getEntityContainerChildren(item) {
     var fid = item && item.foundup_id;
-    if (fid && Array.isArray(publicDocsCache[fid]) && publicDocsCache[fid].length) {
-      return publicDocsCache[fid].concat((SYNTHETIC_ENTITY_CHILDREN[fid] || []).filter(function(child) { return /_synth_case_/.test(child.foundup_id); })).map(function(child) { return Object.assign({}, child); });
-    }
-    var list = fid && SYNTHETIC_ENTITY_CHILDREN[fid];
-    return Array.isArray(list) ? list.map(function(child) { return Object.assign({}, child); }) : [];
+    var docs = fid && Array.isArray(publicDocsCache[fid]) ? publicDocsCache[fid] : [];
+    var fixture = fid && localChildFixtures[fid];
+    var scope = fixture && localFixtureScope(fixture.context);
+    var fixtures = scope && fixture.context.foundupId === fid && fixture.context.tileId === fid && fixture.context.level === 1
+      ? fixture.children : [];
+    return docs.concat(fixtures).map(function(child) { return Object.assign({}, child); });
   }
 
   function buildPublicDocChildTiles(payload) {
@@ -1959,7 +1981,7 @@
     retainedLane = null;
     playerCaller = null;
     entityContainerChildren = null;
-    entityContainerSource = 'synthetic';
+    entityContainerSource = 'unavailable';
     entityPublicDocsReady = null;
     entityContainerQuery = '';
     entityChildCaller = null;
@@ -1989,7 +2011,7 @@
       rootCanvasActive = false;
       resetContentCollection();
       entityContainerChildren = null;
-      entityContainerSource = 'synthetic';
+      entityContainerSource = 'unavailable';
       entityPublicDocsReady = null;
       entityContainerQuery = '';
       entityChildCaller = null;
@@ -2255,7 +2277,7 @@
     entityChildCaller = caller;
     entityContainerChildren = getEntityContainerChildren(record);
     entityContainerSource = (record.foundup_id && Array.isArray(publicDocsCache[record.foundup_id]) && publicDocsCache[record.foundup_id].length)
-      ? 'public_docs' : 'synthetic';
+      ? 'public_docs' : 'unavailable';
     entityContainerQuery = '';
     expandedFoundUp = index;
     expandSourceIndex = index;
@@ -2698,6 +2720,12 @@
       tileField.classList.remove('expanded-mode');
       if (indices) {
         tileField.innerHTML = '<p class="mall-video-grid-empty" role="status">No videos match your search.</p>';
+        syncDesktopBlockNav();
+        return;
+      }
+      if (containerScope) {
+        tileField.innerHTML = '<p class="mall-video-grid-empty" role="status">' +
+          (entityContentCollection === 'cases' ? 'No public cases are available in this scope.' : 'Public documents are loading or unavailable in this scope.') + '</p>';
         syncDesktopBlockNav();
         return;
       }
@@ -11095,6 +11123,7 @@
     setContentCollection: setContentCollection,
     getContentCollection: function() { return entityContentCollection; },
     getContentScopeContext: getContentScopeContext,
+    registerLocalChildFixtures: registerLocalChildFixtures,
 
     // Core
     initialize: initialize,

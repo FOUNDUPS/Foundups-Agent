@@ -15,7 +15,11 @@ const copy = value => JSON.parse(JSON.stringify(value));
 let checks = 0;
 async function check(name, fn) { await fn(); console.log('PASS ' + name); checks++; }
 
-function runtime(fetcher = async path => ({ ok: true, json: async () => path.includes('classaction') ? caDocs : rootDocs })) {
+const localCases = [{ id: 'alpha', title: 'Synthetic Case Alpha', description: 'Harmless local test only.' },
+  { id: 'beta', title: 'Synthetic Case Beta', description: 'Second harmless local test only.' }];
+const caScope = { foundupId: 'classaction', tileId: 'classaction', level: 1 };
+
+function runtime(fetcher = async path => ({ ok: true, json: async () => path.includes('classaction') ? caDocs : rootDocs }), origin = 'https://play.foundups.com') {
   const renders = [], history = [], opens = [], restored = [];
   const wrapper = { scrollTop: 240, scrollLeft: 0, style: {}, isConnected: true,
     classList: { contains: () => false }, getBoundingClientRect: () => ({ top: 0 }),
@@ -25,7 +29,8 @@ function runtime(fetcher = async path => ({ ok: true, json: async () => path.inc
     replaceState(state) { this.state = state; }, back() { history.push('back'); } },
     mallVideoPlayer: { open: (...args) => opens.push(args), close() {} },
     mallStateRestore: { save() {} }, mallWaveRooms: { close() {} },
-    location: new URL('https://play.foundups.com/member/'), addEventListener() {} };
+    mallVideoProjection: { getRegisteredScope: id => id === 'classaction' ? { id, publicVideoScope: false, workspacePath: '/f/classaction' } : null },
+    location: new URL(origin + '/member/'), addEventListener() {} };
   const context = { window: win, document: { activeElement: null }, fetch: fetcher,
     console: { log() {}, warn() {} }, URL, URLSearchParams, setTimeout, clearTimeout };
   // Only test hooks are injected. The production collection, hydration, queue,
@@ -34,7 +39,7 @@ function runtime(fetcher = async path => ({ ok: true, json: async () => path.inc
     window.collectionTest = {
       setup: function(wrapper, renders, restored) {
         entityPortraitField = true; layoutMode = 'grid';
-        mallCatalog = [{foundup_id:'classaction',name:'ClassAction'}, {foundup_id:'hpc', name:'HPC'}];
+        mallCatalog = [{foundup_id:'classaction',canonical_foundup_id:'classaction',routing_prefix:'/f/classaction',name:'ClassAction'}, {foundup_id:'hpc',canonical_foundup_id:'hpc',name:'HPC'}];
         fullCatalog = mallCatalog.slice(); entityRenderedCount = 12;
         tileFieldWrapper = wrapper; tileField = {querySelector:function(){return null;}};
         renderTiles = function(){ renders.push(getExpandedItems().map(function(x){return x.foundup_id;})); };
@@ -51,6 +56,7 @@ function runtime(fetcher = async path => ({ ok: true, json: async () => path.inc
       provider: canvasLeafProvider,
       setCatalog: function(records){mallCatalog=records;},
       invalidate: function(){selectionEpoch++;},
+      graph: function(tiles, focus, leaf, stack){fractalGraph={tiles:tiles};fractalTiles=tiles;currentFocusTileId=focus;activeLeafTileId=leaf;navigationStack=stack||[];},
       root: function(){return {foundupId:'mall',tileId:'mall',level:0};}
     };
   `;
@@ -59,17 +65,22 @@ function runtime(fetcher = async path => ({ ok: true, json: async () => path.inc
   return { api: win.mallTileField, t: win.collectionTest, wrapper, renders, history, opens, restored };
 }
 
-await check('ClassAction All has four approved documents and two synthetic cases', async () => {
+await check('production ClassAction All has approved documents and generic lock but no demo cases', async () => {
   const h = runtime(); assert.equal(h.t.enter(), true); await h.t.ready();
   const children = copy(h.t.visible());
   assert.deepEqual(children.filter(x => x.public_doc).map(x => x.public_doc.doc_id), caDocs.documents.map(x => x.doc_id));
-  assert.equal(children.filter(x => /_synth_case_/.test(x.foundup_id)).length, 2);
+  assert.equal(children.filter(x => /_synth_case_/.test(x.foundup_id)).length, 0);
   assert.equal(children.some(x => /_synth_doc_/.test(x.foundup_id)), false);
   assert.equal(children.filter(x => x.locked_team_surface).length, 1);
+  await h.api.setContentCollection('cases'); assert.equal(h.t.visible().length, 0);
+  assert.equal(source.includes('classaction_synth_case_alpha'), false);
+  assert.equal(source.includes('Synthetic Document Index'), false);
 });
 
 await check('Documents and Cases stay inside the active child scope and clear queries', async () => {
-  const h = runtime(); h.t.enter(); await h.t.ready();
+  const h = runtime(undefined, 'http://127.0.0.1');
+  assert.equal(h.api.registerLocalChildFixtures(caScope, localCases), true);
+  h.t.enter(); await h.t.ready();
   await h.api.searchCatalog('Overview');
   assert.ok(h.t.visible().length < 7);
   assert.equal(await h.api.setContentCollection('documents'), true);
@@ -79,6 +90,33 @@ await check('Documents and Cases stay inside the active child scope and clear qu
   assert.equal(h.t.visible().length, 2); assert.ok(h.t.visible().every(x => /_synth_case_/.test(x.foundup_id)));
   assert.deepEqual(copy(h.api.getContentScopeContext()), { foundupId: 'classaction', tileId: 'classaction', level: 1 });
   assert.equal(await h.api.setContentCollection('all'), true); assert.equal(h.t.visible().length, 7);
+});
+
+await check('fixture injection is loopback-only and cannot assert another scope or authority', async () => {
+  for (const origin of ['https://play.foundups.com', 'https://foundupscom--play-wave5-release-20261205-safe.web.app', 'http://localhost.example.invalid']) {
+    const h = runtime(undefined, origin);
+    assert.equal(h.api.registerLocalChildFixtures(caScope, localCases), false);
+    h.t.enter(); await h.t.ready(); assert.equal(h.t.visible().length, 5);
+  }
+  const h = runtime(undefined, 'http://localhost');
+  for (const context of [{ ...caScope, tileId: 'hpc' }, { ...caScope, level: 0 }, { ...caScope, role: 'team' },
+    { foundupId: 'hpc', tileId: 'hpc', level: 1 }, Object.create(caScope)]) {
+    assert.equal(h.api.registerLocalChildFixtures(context, localCases), false);
+  }
+  for (const children of [[{ ...localCases[0], public_doc: {} }], [{ ...localCases[0], title: 'https://example.invalid' }],
+    [{ ...localCases[0], locked_team_surface: {} }], [localCases[0], localCases[0]]]) {
+    assert.equal(h.api.registerLocalChildFixtures(caScope, children), false);
+  }
+  let accessed = false;
+  const context = { ...caScope }; Object.defineProperty(context, 'level', { get() { accessed = true; return 1; } });
+  assert.equal(h.api.registerLocalChildFixtures(context, localCases), false); assert.equal(accessed, false);
+});
+
+await check('local fixtures never replace documents and are cleared by an empty injection', async () => {
+  const h = runtime(undefined, 'http://localhost'); h.t.enter(); await h.t.ready();
+  assert.equal(h.api.registerLocalChildFixtures(caScope, localCases), true); assert.equal(h.t.visible().length, 7);
+  assert.equal(h.api.registerLocalChildFixtures(caScope, []), true); assert.equal(h.t.visible().length, 5);
+  await h.api.setContentCollection('documents'); assert.equal(h.t.visible().length, 4);
 });
 
 await check('normal document activation uses the shared scoped document queue', async () => {
@@ -146,6 +184,37 @@ await check('adopted HPC canvas provider rejects stale, duplicate and wrong vide
   lane.videos.push(video); assert.equal(provider('safe-clip', video), null); lane.videos.pop();
   h.t.setCatalog([lane, lane]); assert.equal(provider('safe-clip', video), null); h.t.setCatalog([lane]);
   h.t.invalidate(); assert.equal(provider('safe-clip', video), null);
+});
+
+await check('graph room identity follows canonical metadata and containment, preserving actual focus and depth', () => {
+  const h = runtime();
+  const tiles = {
+    root: {}, hpc: { metadata: { foundup_id: 'hpc' }, parent_tile_id: 'root' },
+    module: { parent_tile_id: 'hpc' }, passage: { parent_tile_id: 'module', metadata: { source_inspection: { source_revision: 'a'.repeat(40) } } },
+    ca: { canonical_foundup_id: 'classaction', parent_tile_id: 'root' },
+    caDoc: { parent_tile_id: 'ca' },
+    verified: { metadata: { registry_verification: { registry_id: 'modules/foundups/hpc', owner_provenance: 'manifest_verified' } } }
+  };
+  h.t.graph(tiles, 'module', 'passage', [{ tileId: 'root' }, { tileId: 'hpc' }]);
+  assert.deepEqual(copy(h.api.getContentScopeContext()), { foundupId: 'hpc', tileId: 'passage', level: 2, sourceRevision: 'a'.repeat(40) });
+  h.t.graph(tiles, 'ca', 'caDoc', [{ tileId: 'root' }]);
+  assert.deepEqual(copy(h.api.getContentScopeContext()), { foundupId: 'classaction', tileId: 'caDoc', level: 1 });
+  h.t.graph(tiles, 'verified', null, []);
+  assert.equal(h.api.getContentScopeContext().foundupId, 'hpc');
+});
+
+await check('shared links do not transfer room authority, and cyclic or unknown containment stays bounded', () => {
+  const h = runtime();
+  const tiles = { root: {}, hpc: { metadata: { foundup_id: 'hpc' } },
+    shared: { parent_tile_id: 'root', dag_edges: { cross_links: ['ca'] }, display_name: 'ClassAction' },
+    ca: { metadata: { foundup_id: 'classaction' } },
+    a: { parent_tile_id: 'b' }, b: { parent_tile_id: 'a' },
+    unknown: { metadata: { foundup_id: 'not_registered', registry_verification: { registry_id: 'modules/foundups/classaction', owner_provenance: 'title_guess' } } } };
+  h.t.graph(tiles, 'shared', null, [{ tileId: 'hpc' }]);
+  assert.deepEqual(copy(h.api.getContentScopeContext()), { foundupId: 'hpc', tileId: 'shared', level: 1 });
+  h.t.graph(tiles, 'shared', null, []); assert.equal(h.api.getContentScopeContext().foundupId, 'mall');
+  h.t.graph(tiles, 'a', null, []); assert.equal(h.api.getContentScopeContext().foundupId, 'mall');
+  h.t.graph(tiles, 'unknown', null, []); assert.equal(h.api.getContentScopeContext().foundupId, 'mall');
 });
 
 console.log(JSON.stringify({ checks, browser_layout: 'NOT_TESTED', server_authorization: 'UNCHANGED_NOT_TESTED', live_network: false }));

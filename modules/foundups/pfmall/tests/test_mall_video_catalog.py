@@ -470,7 +470,8 @@ class TestDiscoveryCardIdentity:
 
     def test_canonical_identity_maps_registered_foundups_only(self, catalog):
         registry_path = CATALOG_PATH.parents[2] / "modules/foundups/foundup_registry.json"
-        registered = {item["foundup_id"] for item in json.loads(registry_path.read_text(encoding="utf-8"))["entities"]}
+        registry = json.loads(registry_path.read_text(encoding="utf-8"))["entities"]
+        registered = {item["foundup_id"] for item in registry}
         for item in catalog:
             assert "canonical_foundup_id" in item
             canonical = item["canonical_foundup_id"]
@@ -478,8 +479,16 @@ class TestDiscoveryCardIdentity:
         by_id = {item["foundup_id"]: item for item in catalog}
         assert by_id["antifafm"]["canonical_foundup_id"] == "antifafm_001"
         assert by_id["science_swarm"]["canonical_foundup_id"] == "science_swarm_hub"
-        assert len(catalog) == 17
-        assert sum(item["canonical_foundup_id"] is not None for item in catalog) == 14
+        assert len(catalog) == 18
+        assert sum(item["canonical_foundup_id"] is not None for item in catalog) == 15
+        assert len(by_id) == len(catalog), "Root cards must have unique identities"
+        assert sum(item["foundup_id"] == "classaction" for item in catalog) == 1
+        assert sum(item["foundup_id"] == "classaction" for item in registry) == 1
+        assert by_id["classaction"]["canonical_foundup_id"] == "classaction"
+        assert by_id["classaction"]["routing_prefix"] == "/f/classaction"
+        assert not any(identifier.startswith("classaction_") for identifier in by_id)
+        hidden = {item["foundup_id"] for item in registry if item.get("public_surface_status") == "hidden"}
+        assert not hidden.intersection(item["canonical_foundup_id"] for item in catalog)
         assert by_id["kids_episodes"]["canonical_foundup_id"] == "kids_episodes"
         for identifier in ("undaodu", "foundups_main"):
             assert by_id[identifier]["canonical_foundup_id"] is None

@@ -142,6 +142,36 @@ def follow_pages(exporter, assets, start):
 
 
 class TestPublicDiscoveryPages:
+    def test_emitted_public_generation_is_complete_and_reproduces_canonical_source(self, page_exporter):
+        """A clean checkout must contain every page linked from the active root."""
+        catalog = json.loads((REPO_ROOT / "public/member/mall-video-catalog.json").read_text(encoding="utf-8"))
+        expected = page_exporter.build_public_discovery_pages(catalog)
+        disk = {}
+        for relative, payload in expected.items():
+            path = REPO_ROOT / "public/member/discovery" / relative
+            assert path.is_file(), f"Missing reachable public discovery page: {relative}"
+            assert path.read_bytes() == page_exporter._discovery_json_bytes(payload), relative
+            disk[relative] = json.loads(path.read_text(encoding="utf-8"))
+        pages = follow_pages(page_exporter, disk, "/member/discovery/catalog.json")
+        cards = [item for page in pages for item in page["items"]]
+        assert [item["foundup_id"] for item in cards] == [item["foundup_id"] for item in catalog]
+        assert len({item["foundup_id"] for item in cards}) == len(catalog)
+        by_id = {item["foundup_id"]: item for item in catalog}
+        reachable = {"catalog.json"}
+        reachable.update(page["next"].removeprefix("/member/discovery/") for page in pages if page["next"])
+        for card in cards:
+            source = by_id[card["foundup_id"]]
+            url = card["video_pages"]["catalog"]
+            assert bool(url) == bool(source["videos"])
+            if not url:
+                continue
+            video_pages = follow_pages(page_exporter, disk, url)
+            assert all(page["record_id"] == card["foundup_id"] and page["kind"] == "videos" for page in video_pages)
+            assert [video["video_id"] for page in video_pages for video in page["items"]] == [video["video_id"] for video in source["videos"]]
+            reachable.add(url.removeprefix("/member/discovery/"))
+            reachable.update(page["next"].removeprefix("/member/discovery/") for page in video_pages if page["next"])
+        assert reachable == set(expected), "Produced pages must belong to the active reachable generation"
+
     def test_metadata_is_bounded_and_cannot_publish_runtime_or_nested_video_data(self, page_exporter):
         source = discovery_records()
         before = copy.deepcopy(source)

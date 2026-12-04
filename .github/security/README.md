@@ -1642,3 +1642,17 @@ Runtime membership, bridge bindings and schema remain unchanged. Independent
 review validated all 1,494 source digests and renewed the 39 known checksum
 metadata bindings for this exact snapshot. All 4,909 prior approvals and every
 scanner rule, ignore policy, history boundary and required check are retained.
+## 2026-12-05 — Shared Mall public frontend SDK binding renewal
+
+The Wave 5 shared-workspace candidate `9251bd8d236510a2cb026290830023b9d643b60e`
+changed shell versions and public boot wiring. Its blocking scan reported three
+whole-file-bound matches at `public/index.html:81`,
+`public/sso-callback/index.html:57` and `public/member/index.html:28`.
+Independent read-only review verified each complete public frontend SDK element
+and flagged line against `ed07cee9495f18bc8a0fa03d9002918d351b596e` and main
+`71225fdb372a7239765631156a4b8aaa5d1c3a87`, with exact predecessor approvals.
+Append only the three new file/rule/location fingerprints; preserve all 5,458
+earlier records. Evidence is appended to
+`reviewed-hpc-phone-evidence.json`. No values, provider tests, scanner rules,
+path exceptions or workflow waivers are added. Fresh canonical tree/history
+scans remain required; this is not authorization or hosted acceptance evidence.
