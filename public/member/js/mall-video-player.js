@@ -990,7 +990,7 @@
     container.classList.toggle('video-player-full-video', fullVideo === true);
     queuePanel.hidden = false;
     container.setAttribute('role', 'dialog');
-    container.setAttribute('aria-label', fullVideo === true ? 'Full Video in app' : 'WikiTube video player');
+    container.setAttribute('aria-label', fullVideo === true ? 'Full screen content viewer' : 'WikiTube viewer');
     queueSearchForm.hidden = true;
 
     if (previousOverflow === null) previousOverflow = document.body.style.overflow;
@@ -1388,14 +1388,18 @@
     var preferences = videoOptions();
     var tileDestination = ['floating', 'wikitube', 'full-video'].indexOf(preferences.tileTapDestination) !== -1
       ? preferences.tileTapDestination : 'floating';
-    var wantTheater = !tileActivation && resumeOpts?.theater === true;
+    var entryDestination = ['floating', 'wikitube', 'full-video'].includes(resumeOpts?.entryPresentation)
+      ? resumeOpts.entryPresentation : null;
+    var wantTheater = !tileActivation && !entryDestination && resumeOpts?.theater === true;
     // Field activation is distinct from queue selection, automatic startup and
     // frame actions. Keep a deliberately parked player parked before applying it.
     var keepParked = tucked && preferences.revealSelectedPlayer === false &&
       (tileActivation || (!wantTheater && (resumeOpts?.floating === true || !!resumeOpts?.inlineMount)));
     var wantFloating = keepParked || (!wantTheater && (tileActivation
-      ? tileDestination === 'floating' : (resumeOpts?.floating === true || !!resumeOpts?.inlineMount)));
-    var wantFullVideo = tileActivation && !keepParked && tileDestination === 'full-video';
+      ? tileDestination === 'floating' : entryDestination ? entryDestination === 'floating'
+        : (resumeOpts?.floating === true || !!resumeOpts?.inlineMount)));
+    var wantFullVideo = !keepParked && (tileActivation
+      ? tileDestination === 'full-video' : entryDestination === 'full-video');
     var canReuseOpenPlayer = isOpen && (openingDocument || matchesRetainedMedia(queue[targetIndex]) || (currentFoundUpId === foundupId &&
       (ytReady || (resumedHiddenSession && !stage.querySelector('iframe'))))) &&
       (resumeOpts?.preserveInstance !== false);
@@ -3563,18 +3567,24 @@
   }
 
   function performAction(action, options) {
-    if (!isOpen || !['back', 'expand', 'float', 'tuck', 'prev', 'next', 'enter', 'save', 'share', 'more'].includes(action)) return false;
+    if (!isOpen || !['back', 'expand', 'fullscreen', 'float', 'tuck', 'prev', 'next', 'enter', 'save', 'share', 'more'].includes(action)) return false;
     resetChromeTimer();
 
     switch (action) {
       case 'back':
-        if (contentView === 'chat') closeChat();
+        if (container.classList.contains('video-player-full-video')) applyWikiTubePresentation(false);
+        else if (contentView === 'chat') closeChat();
         else if (contentView === 'canvas' && !isPublicDocItem(currentQueue[currentIndex])) setContentView('tv');
         else if (contentView === 'tv' && retainedContent) setContentView('canvas');
         else close();
         break;
       case 'expand':
         openFrameDestination();
+        break;
+      case 'fullscreen':
+        if (mallHidden) return false;
+        // Size the active content without changing its view or playback intent.
+        applyWikiTubePresentation(false, !container.classList.contains('video-player-full-video'));
         break;
       case 'float':
         collapseAppVideo();

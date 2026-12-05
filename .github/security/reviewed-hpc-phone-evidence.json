@@ -2212,5 +2212,22 @@
     "values_or_snippets_retained": false,
     "scanner_rules_or_workflow_changed": false,
     "fresh_canonical_scan_required": true
+  },
+  "wave5_three_views_v29_20261205": {
+    "baseline": "8f7dbb210a7c912461b59b94626e44eb84859974",
+    "candidate_source": "Exact member HTML digest below; shell references advance v28 to v29 only",
+    "verdict": "ACCEPT_ONE_EXACT_PUBLIC_SDK_RENEWAL_ONLY",
+    "independent_review_sha256": "c0a296168eb23d4816650b01434ef5b3af66facf519f7c7806da8d046243c0d0",
+    "file": "public/member/index.html",
+    "rule": "generic-api-key",
+    "line": 28,
+    "file_sha256": "3ef4c0aeab9164428bd94f95b51a8390af15007be757021cb51766c721720d04",
+    "fingerprint": "019554286a39ca4bb9c42057a67f9f77742f16d12239ae04b1c0876520625692",
+    "complete_sdk_sha256": "3a6a4376ce75609ee13168f405fa9a825e4db536e6170cce049287fdf6846fe4",
+    "predecessor_fingerprint": "d907e8b340814c43b7707888701ce726fd317413956ab552a70d419bc4885262",
+    "complete_public_element_and_attribute_unchanged": true,
+    "values_or_snippets_retained": false,
+    "scanner_rules_or_workflow_changed": false,
+    "fresh_canonical_tree_and_history_scan_required": true
   }
 }

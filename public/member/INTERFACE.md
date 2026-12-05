@@ -1,5 +1,32 @@
 # Member Area Interface
 
+## 2026-12-05 — Three shared views candidate
+
+Mall, WikiTube and Full screen use the existing field, player/Canvas, queue,
+Dock and Back owners. Full screen sizes the active content; it is not restricted
+to video. The existing HUD exposes a generic Full screen/Exit full screen action
+for Video, About, approved documents and Chat. Presentation changes request no
+playback. Fullscreen Back returns to WikiTube with the same active content first.
+The Images destination remains unavailable; this change adds no image catalog
+or generic image Canvas renderer and does not intercept native embed fullscreen.
+
+Fresh canonical HPC entry on a wide hovering/fine-pointer desktop opens the
+existing shared presentation, defaulting to WikiTube. Valid saved Floating,
+WikiTube or Fullscreen choices win. Saved Mall/grid state stays in Mall; phone
+entry retains its existing grid and deliberate tile behavior. Startup is separate
+from a tile gesture: it neither requests autoplay nor inserts an extra Back step.
+`mallTileField.openScopedEntry()` uses the eligible restored anchor and existing
+scoped queue bookmark; an empty result opens nothing. An active, parked or
+dismissed player is not reselected by startup or viewport changes.
+
+`mallVideoPlayer.open()` accepts validated `entryPresentation` independently of
+`tileActivation`; `performAction('fullscreen')` reuses the shared presentation
+owner. The existing Voice your opinion anchor remains beside the scoped banner.
+Add Video/Document uses the field's effective density ratio without acquiring
+tile behavior or changing its existing permission gate. Build v29 and its member
+worker are a source candidate until source, rendered, preview and release gates
+pass. Physical-device, cold Home Screen and durable resume remain separate.
+
 ## 2026-12-05 — Shared media, Canvas and scoped room candidate
 
 `mallVideoPlayer` retains the existing provider in the media slot while the

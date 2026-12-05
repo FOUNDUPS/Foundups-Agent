@@ -461,7 +461,7 @@ def main():
         assert frame_clear, "Floating player controls are covered"
         observed["floating"] = {**state["stage"], "nine_unobstructed_points": frame_clear}
         player_menu_action(page, "expand")
-        expect(player).to_have_attribute("aria-label", "WikiTube video player")
+        expect(player).to_have_attribute("aria-label", "WikiTube viewer")
         assert page.evaluate("window.originalFixtureIframe === document.querySelector('#videoPlayerFullscreen iframe')")
         assert page.evaluate("window.fixturePlayback.created") == 1
         immersive_query = player.get_by_role("textbox", name="Search this queue")
@@ -584,7 +584,7 @@ def main():
         expect(page.locator(".mall-video-grid-empty")).to_have_text("No videos match your search.")
         more.tap()
         menu = page.get_by_role("dialog", name="More options")
-        expect(menu.get_by_text("Build v26", exact=True)).to_be_visible()
+        expect(menu.get_by_text("Build v29", exact=True)).to_be_visible()
         assert menu.bounding_box()["x"] <= more.bounding_box()["x"] + 1
         assert menu.bounding_box()["y"] + menu.bounding_box()["height"] < dock.bounding_box()["y"]
         expect(menu.get_by_role("combobox", name="Browser AI")).to_be_disabled()
@@ -721,7 +721,7 @@ def verify_member_poster_grid(page):
     assert inline_box and min(inline_box["width"], inline_box["height"]) >= 200
     inline_frame.evaluate("el => { window.originalPlayerFrame = el; }")
     inline.get_by_role("button", name="Open WikiTube").click()
-    player = page.get_by_role("dialog", name="WikiTube video player")
+    player = page.get_by_role("dialog", name="WikiTube viewer")
     expect(player).to_have_attribute("aria-modal", "true")
     expect(player.get_by_role("button", name="Enter FoundUp")).to_be_visible()
     expect_playing_id(page, clips[0]["video_id"])
@@ -883,7 +883,7 @@ def verify_member_phone(page, context, supports_cdp):
     stage.evaluate("frame => { window.phoneFrame = frame; window.phoneFrameContext = frame.contentWindow; }")
 
     inline.get_by_role("button", name="Open WikiTube").tap()
-    player = page.get_by_role("dialog", name="WikiTube video player")
+    player = page.get_by_role("dialog", name="WikiTube viewer")
     query = player.get_by_role("textbox", name="Search this queue")
     rail = player.locator(".video-player-queue-track")
     frame = player.locator("iframe")
@@ -1178,7 +1178,9 @@ def verify_member_entry(browser_type):
     requested.clear()
     page.goto("https://foundups.com/member/", wait_until="domcontentloaded")
     page.wait_for_url(scoped)
-    expect(page.get_by_role("region", name="Video theater")).to_be_visible()
+    expect(page.get_by_role("dialog", name="WikiTube viewer")).to_be_visible()
+    page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='manual-play'")
+    player_menu_action(page, 'play')
     expect_playing(page, 0)
     assert page.evaluate("sessionStorage.getItem('pfmall_product_return_v1')") is None
     assert requested.count("/member/mall-public-video-catalog.json") == 1
@@ -1201,11 +1203,12 @@ def verify_member_entry(browser_type):
     verify_member_phone(phone.new_page(), phone, browser_type.name == "chromium")
     browser.close()
     print(json.dumps({"member_sign_in_return": True, "uninvited_blocked": True,
-                      "admitted_desktop_theater": True, "public_discovery_destination": True,
+                      "admitted_desktop_wikitube": True, "public_discovery_destination": True,
                       "member_wide_touch_rows": True}))
 
 
 def verify_desktop(browser_type):
+    """Current canonical three-view behavior, with the existing controlled provider."""
     browser = browser_type.launch()
     context = browser.new_context(viewport={"width":1440,"height":900}, service_workers="block")
     context.add_init_script(provider)
@@ -1213,160 +1216,125 @@ def verify_desktop(browser_type):
     page = context.new_page()
     page.set_default_timeout(8000)
     page.goto("https://hpc.foundups.com/member/", wait_until="domcontentloaded")
-    expect(page.locator("#videoScopeHeader .mall-build-label")).to_be_visible()
-    expect_hpc_banner_header(page)
-    player = page.get_by_role("region", name="Video theater")
-    search = player.get_by_role("searchbox", name="Search videos")
-    search_form = player.get_by_role("search")
-    submit = search_form.get_by_role("button", name="Play search result")
-    stage = player.locator(".video-player-stage")
-    rail = player.locator(".video-player-queue-rail")
-    cards = rail.get_by_role("button")
+    player = page.get_by_role("dialog", name="WikiTube viewer")
+    expect(player).to_be_visible()
+    page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='manual-play'")
+    assert page.evaluate("!mallVideoPlayer.isTheater()&&!history.state?.pfmallScopedPlayer")
+    player_menu_action(page, 'play')
     expect_playing(page, 0)
+    rail = player.locator('.video-player-queue-rail')
+    cards = rail.get_by_role('button')
+    search = page.locator('.mall-member-search-dock:visible textarea')
     expect(cards).to_have_count(fixture_total)
-    expect(page.locator(".mall-tile").first).to_be_hidden()
-    stage_box, search_box, rail_box = stage.bounding_box(), search_form.bounding_box(), rail.bounding_box()
-    assert stage_box["width"] >= 200 and stage_box["height"] >= 200
-    assert abs(search_box["width"] - 584) <= 1 and abs(search_box["height"] - 52) <= 1
-    assert abs(search_box["x"] + search_box["width"]/2 - stage_box["x"] - stage_box["width"]/2) <= 1
-    assert stage_box["y"] + stage_box["height"] <= search_box["y"]
-    assert search_box["y"] + search_box["height"] <= rail_box["y"]
-    assert rail_box["y"] + rail_box["height"] <= 900
-    assert page.evaluate("!history.state?.pfmallScopedPlayer && document.activeElement === document.body")
-    assert page.evaluate("window.fixturePlayback.mutes") == 1
-
-    page.evaluate("""window.originalFrame = document.querySelector('.video-player-stage iframe');
-        window.originalContext = window.originalFrame.contentWindow""")
-    search.fill("theater topic")
+    page.evaluate("window.originalFrame=document.querySelector('.video-player-stage iframe')")
+    search.fill('theater topic')
     expect(cards).to_have_count(2)
-    assert page.evaluate("window.originalFrame === document.querySelector('.video-player-stage iframe')")
     expect_playing(page, 0)
-    search.press("Enter")
+    search.press('Enter')
     expect_playing(page, 2)
-    page.evaluate("window.fixturePlayback.finishCurrent()")
+    page.evaluate('window.fixturePlayback.finishCurrent()')
     expect_playing(page, 20)
-    submit.click()
+    cards.first.press('Enter')
     expect_playing(page, 2)
-    cards.nth(1).press("Enter")
-    expect_playing(page, 20)
-
-    search.fill("no matching clip")
-    search.press("Enter")
-    expect(rail.get_by_role("status")).to_have_text("No videos match your search.")
-    expect(cards).to_have_count(0)
-    expect_playing(page, 20)
-    search.fill("theater selection")
-    submit.click()
-    expect_playing(page, 24)
-    expect(cards).to_have_attribute("aria-current", "true")
-    expect(player.locator("iframe")).to_have_count(1)
-    assert page.evaluate("window.fixturePlayback.created - window.fixturePlayback.destroyed") == 1
-
-    page.evaluate("""window.selectedFrame = document.querySelector('.video-player-stage iframe');
-        window.selectedContext = window.selectedFrame.contentWindow""")
-    start_time = page.evaluate("window.mallVideoPlayer.getPlaybackSnapshot().positionSeconds")
-    page.set_viewport_size({"width":899,"height":844})
-    inline = page.get_by_role("region", name="Floating video player")
-    expect(inline).to_be_visible()
-    expect(video(page, 24)).to_have_attribute("aria-current", "true")
-    expect(video(page, 24)).to_be_visible()
-    assert page.evaluate("window.selectedContext === document.querySelector('.video-player-stage iframe').contentWindow")
-    page.wait_for_function("start => window.mallVideoPlayer.getPlaybackSnapshot().positionSeconds > start + 0.1", arg=start_time)
-    page.set_viewport_size({"width":900,"height":844})
-    expect(search).to_have_value("theater selection")
-    expect(cards).to_have_count(1)
-    expect(cards).to_have_attribute("aria-current", "true")
-    assert page.evaluate("window.selectedFrame === document.querySelector('.video-player-stage iframe') && window.selectedContext === window.selectedFrame.contentWindow")
-    expect_playing(page, 24)
-
-    # A fresh load after the civic resource recovers the same tab-local query and video.
-    with page.expect_navigation(wait_until="domcontentloaded"):
-        page.locator("#videoScopeVoice").click()
-    expect(page.get_by_role("heading", name="Contact Congress fixture")).to_be_visible()
-    page.go_back(wait_until="domcontentloaded")
-    expect(search).to_have_value("theater selection")
-    expect_playing(page, 24)
-
-    page.set_viewport_size({"width":390,"height":844})
-    expect(inline).to_be_visible()
-    inline.locator(".video-player-top-bar").evaluate("""bar => {
-      for (const [type, distance] of [['touchstart', 40], ['touchmove', 90]]) {
-        const event = new Event(type, { bubbles: true, cancelable: true });
-        Object.defineProperty(event, 'touches', { value: [{clientX: 0, clientY: 0}, {clientX: distance, clientY: 0}] });
-        bar.dispatchEvent(event);
-      }
-    }""")
-    expect(page.get_by_role("dialog", name="WikiTube video player")).to_be_visible()
-    page.evaluate("history.back()")
-    expect(page.locator("#videoPlayerFullscreen")).to_be_hidden()
-    expect(video(page, 24)).to_be_focused()
-    expect(video(page, 24)).to_be_in_viewport()
-    assert page.evaluate("document.querySelector('.mall-tile-field-wrapper').scrollTop") > 0
-    assert page.url == "https://hpc.foundups.com/member/"
-
-    phone_search = page.locator("#videoScopePhoneDock").get_by_role("textbox", name="Search videos")
-    phone_search.fill("fixture clip 25")
-    phone_search.press("Enter")
-    expect(page.locator(".mall-tile")).to_have_count(1)
-    video(page, 25).click(position={"x":25,"y":90})
-    expect_playing(page, 25)
-    page.evaluate("window.phoneContext = document.querySelector('.video-player-stage iframe').contentWindow")
-    page.set_viewport_size({"width":1440,"height":900})
-    expect(search).to_have_value("theater selection")
-    expect(cards).to_have_count(1)
-    assert page.evaluate("window.phoneContext === document.querySelector('.video-player-stage iframe').contentWindow")
-    expect_playing(page, 25)
-    page.set_viewport_size({"width":899,"height":844})
-    expect(phone_search).to_have_value("fixture clip 25")
-    expect(video(page, 25)).to_have_attribute("aria-current", "true")
-    assert page.evaluate("window.phoneContext === document.querySelector('.video-player-stage iframe').contentWindow")
-    inline.get_by_role("button", name="Open WikiTube", exact=True).click()
-    expect(page.get_by_role("dialog", name="WikiTube video player")).to_be_visible()
-    page.set_viewport_size({"width":900,"height":844})
-    expect(page.locator(".mall-tile")).to_have_count(1)
-    assert page.evaluate("document.querySelector('.mall-tile').closest('[inert]') !== null")
-    assert page.evaluate("window.phoneContext === document.querySelector('.video-player-stage iframe').contentWindow")
-    page.get_by_role("dialog", name="WikiTube video player").get_by_role("button", name="Back", exact=True).click()
-    expect(search).to_be_visible()
-    expect_playing(page, 25)
-    search.fill("theater topic")
-    search.press("Enter")
+    search.fill('no matching clip')
+    search.press('Enter')
+    expect(rail.get_by_role('status')).to_have_text('No videos match your search.')
     expect_playing(page, 2)
-    page.evaluate("window.outOfFilterContext = document.querySelector('.video-player-stage iframe').contentWindow")
-    page.set_viewport_size({"width":899,"height":844})
-    expect(phone_search).to_have_value("fixture clip 25")
-    expect(video(page, 2)).to_have_attribute("aria-current", "true")
-    expect(page.locator(".mall-tile")).to_have_count(2)
-    assert page.evaluate("window.outOfFilterContext === document.querySelector('.video-player-stage iframe').contentWindow")
-    inline.get_by_role("button", name="Close player").click()
-    expect(page.locator(".mall-tile")).to_have_count(1)
-    expect(video(page, 25)).to_be_visible()
+    search.fill('theater selection')
+    search.press('Enter')
+    expect_playing(page, 24)
+    assert page.evaluate("originalFrame===document.querySelector('.video-player-stage iframe')")
+    # Resize preserves the selected presentation and provider; it does not choose
+    # a different product view. Explicit legacy Theater APIs are tested elsewhere.
+    for size in [{'width':899,'height':844}, {'width':1440,'height':900}]:
+        page.set_viewport_size(size)
+        assert page.evaluate("mallVideoPlayer.isWikiTube()&&originalFrame===document.querySelector('.video-player-stage iframe')")
+        expect_playing(page, 24)
+    def content_view(view):
+        page.locator('.mall-member-search-dock:visible .mall-search-plus').click()
+        picker = page.locator('.mall-tile-type-picker[open]')
+        picker.locator('[data-hud-view="' + view + '"]').click()
+        expect(picker).not_to_be_visible()
+    for _ in range(3):
+        content_view('canvas')
+        expect(page.locator('.video-player-canvas .fv-about-content')).to_be_visible()
+        page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='paused'")
+        identity = page.evaluate("({context:mallVideoPlayer.getContentContext(),time:mallVideoPlayer.getPlaybackSnapshot().positionSeconds})")
+        player_menu_action(page, 'fullscreen')
+        assert page.evaluate("document.getElementById('videoPlayerFullscreen').classList.contains('video-player-full-video')&&mallVideoPlayer.getContentView()==='canvas'")
+        player_menu_action(page, 'back')
+        assert page.evaluate("mallVideoPlayer.isWikiTube()&&mallVideoPlayer.getContentView()==='canvas'")
+        after = page.evaluate("({context:mallVideoPlayer.getContentContext(),time:mallVideoPlayer.getPlaybackSnapshot().positionSeconds})")
+        assert after['context'] == identity['context'] and abs(after['time']-identity['time']) <= .2
+        assert page.evaluate("originalFrame===document.querySelector('.video-player-stage iframe')")
+        content_view('tv')
+        expect_playing(page, 24)
+    player_menu_action(page, 'return')
+    expect(video(page, 0)).to_be_visible()
+    assert page.evaluate("mallVideoPlayer.getCurrentIndex()===24&&mallVideoPlayer.getPlaybackSnapshot()?.state==='paused'")
+    assert page.evaluate("mallStateRestore.getScopedPresentation()==='grid'")
+    expect_hpc_banner_header(page)
+    expect(page.locator('#videoScopeVoice')).to_have_attribute('href', 'https://vote.mtrout.com/contact')
+    page.reload(wait_until='domcontentloaded')
+    page.wait_for_function("document.documentElement.dataset.mallVideoLayout==='grid'")
+    assert page.evaluate('!mallVideoPlayer.isOpen()')
+    for size in [{'width':899,'height':844}, {'width':1440,'height':900}]:
+        page.set_viewport_size(size)
+        assert page.evaluate('!mallVideoPlayer.isOpen()')
     context.close()
-
-    blocked = browser.new_context(viewport={"width":1280,"height":720}, service_workers="block")
-    blocked.add_init_script(provider.replace("block: false", "block: true", 1))
-    blocked.route("**/*", route_local)
-    page = blocked.new_page()
-    page.goto("https://hpc.foundups.com/member/", wait_until="domcontentloaded")
-    page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state === 'autoplay-blocked'")
-    page.evaluate("window.fixturePlayback.block = false")
-    page.get_by_role("button", name="Play video", exact=True).click()
-    expect_playing(page, 0)
-    blocked.close()
-
+    verify_explicit_legacy_scoped_filter(browser_type, browser)
     touch = browser.new_context(viewport={"width":1024,"height":768}, is_mobile=True, has_touch=True, service_workers="block")
     touch.add_init_script(provider)
     touch.route("**/*", route_local)
-    page = touch.new_page()
-    page.goto("https://hpc.foundups.com/member/", wait_until="domcontentloaded")
-    expect(video(page, 0)).to_be_visible()
-    assert len({t["x"] for t in info(page)["tiles"][:3]}) == 3
-    expect(page.get_by_role("region", name="Video theater")).to_have_count(0)
+    phone = touch.new_page()
+    phone.goto("https://hpc.foundups.com/member/", wait_until="domcontentloaded")
+    expect(video(phone, 0)).to_be_visible()
+    assert phone.evaluate('!mallVideoPlayer.isOpen()')
     browser.close()
-    print(json.dumps({"desktop_theater": True, "startup_mute_and_block_recovery": True,
-                      "filtered_queue_advance": True, "search_submit_playback": True,
-                      "breakpoint_kept_provider_context": True,
-                      "coarse_pointer_stays_grid": True}, sort_keys=True))
+    print(json.dumps({"canonical_desktop_wikitube": True, "explicit_play": True,
+                      "filtered_queue_advance": True, "canvas_fullscreen_back_three_cycles": True,
+                      "resize_kept_provider_and_presentation": True,
+                      "persisted_mall_and_coarse_pointer_grid": True,
+                      "provider": "CONTROLLED_MODEL", "physical_device": "UNEXECUTED"}, sort_keys=True))
+
+
+def verify_explicit_legacy_scoped_filter(browser_type, browser):
+    """Preserve scoped active-tile injection coverage, using explicit legacy APIs.
+
+    Automatic viewport switching into Theater is no longer the product contract.
+    This compatibility check keeps the distinct Mall and player query owners.
+    """
+    context = browser.new_context(viewport={"width":899,"height":844}, service_workers="block")
+    context.add_init_script(provider)
+    context.route("**/*", route_local)
+    page = context.new_page()
+    page.set_default_timeout(8000)
+    try:
+        page.goto("https://hpc.foundups.com/member/", wait_until="domcontentloaded")
+        dock = page.locator('#videoScopePhoneDock')
+        search = dock.locator('textarea')
+        search.fill('fixture clip 25')
+        search.press('Enter')
+        expect(page.locator('.mall-tile[data-video-id]')).to_have_count(1)
+        video(page, 25).click(position={"x":25,"y":90})
+        expect_playing(page, 25)
+        page.evaluate("window.legacyScopedFrame=document.querySelector('.video-player-stage iframe');mallTileField.setScopedTheater(true)")
+        page.wait_for_function('mallVideoPlayer.isTheater()')
+        search.fill('theater topic')
+        search.press('Enter')
+        expect_playing(page, 2)
+        assert page.evaluate("mallTileField.getScopedPhoneQuery()==='fixture clip 25'&&mallVideoPlayer.getQueueQuery()==='theater topic'")
+        page.evaluate('mallTileField.setScopedTheater(false)')
+        page.wait_for_function('mallVideoPlayer.isFloating()')
+        expect(video(page, 2)).to_have_attribute('aria-current', 'true')
+        expect(page.locator('.mall-tile[data-video-id]')).to_have_count(2)
+        assert page.evaluate("legacyScopedFrame===document.querySelector('.video-player-stage iframe')")
+        page.locator('#videoPlayerFullscreen').get_by_role('button', name='Close player', exact=True).click()
+        expect(page.locator('.mall-tile[data-video-id]')).to_have_count(1)
+        expect(video(page, 25)).to_be_visible()
+        assert page.evaluate("mallTileField.getScopedPhoneQuery()==='fixture clip 25'")
+    finally:
+        context.close()
 
 
 def player_menu_action(page, action):
@@ -1375,9 +1343,15 @@ def player_menu_action(page, action):
         page.locator('#videoPlayerFullscreen .video-player-gesture-grip').click()
     else:
         page.locator('.mall-member-search-dock:visible .mall-search-plus').click()
-    dialog = page.locator('.mall-member-search-options[open]')
+    picker = page.locator('.mall-tile-type-picker[open]')
+    if picker.count():
+        picker.locator('[data-hud-options]').click()
+    dialog = page.locator('.mall-member-search-options[open]').filter(has=page.locator('[data-video-commands]'))
     commands = dialog.locator('[data-video-commands]')
-    if not commands.evaluate('el=>el.open'):
+    if action in ('fullscreen', 'back'):
+        dialog.locator('[data-hud-player="' + action + '"]').click()
+        return
+    if commands.is_visible() and not commands.evaluate('el=>el.open'):
         commands.locator('summary').click()
     dialog.locator('[data-player-action="' + action + '"]').click()
 
@@ -1623,7 +1597,7 @@ def verify_floating_and_wikitube_gestures(browser_type):
         expect(player.get_by_role("button", name="Play video", exact=True)).not_to_be_visible()
         page.evaluate("window.fixturePlayback.block = false")
         dispatch_pinch(app_gesture_target(page), 40, 105)
-        expect(player).to_have_attribute("aria-label", "WikiTube video player")
+        expect(player).to_have_attribute("aria-label", "WikiTube viewer")
         expect_playing(page, 1)
         assert page.evaluate("window.mallVideoPlayer.getCurrentIndex()") == 1
         assert page.evaluate("window.mallVideoPlayer.getQueueLength()") == fixture_total
@@ -1650,7 +1624,7 @@ def verify_floating_and_wikitube_gestures(browser_type):
 
         # Pinch-out back to WikiTube, then Pinch-in on WikiTube returns directly to grid
         dispatch_pinch(app_gesture_target(page), 40, 105)
-        expect(player).to_have_attribute("aria-label", "WikiTube video player")
+        expect(player).to_have_attribute("aria-label", "WikiTube viewer")
         page.wait_for_timeout(100)
         dispatch_pinch(app_gesture_target(page), 120, 48)
         expect(player).to_be_hidden()
@@ -1669,7 +1643,7 @@ def verify_floating_and_wikitube_gestures(browser_type):
         video(page, 0).tap(position={"x": 30, "y": 80})
         expect_playing(page, 0)
         player_menu_action(page, "expand")
-        expect(player).to_have_attribute("aria-label", "WikiTube video player")
+        expect(player).to_have_attribute("aria-label", "WikiTube viewer")
         page.evaluate("window.wikitubeFrameRef = document.querySelector('#videoPlayerFullscreen iframe')")
         page.evaluate("window.fixturePlayback.finishCurrent()")
         expect_playing(page, 1)
@@ -1797,7 +1771,7 @@ def verify_filtered_player_and_admitted_entry(browser_type):
             assert page.evaluate("id=>!window.mallTileField.getCatalog().some(x=>(x.foundup_id||x.id)===id)",identifier)
             assert page.evaluate('window.mallVideoPlayer.isOpen()&&window.mallVideoPlayer.isTucked()')
             page.evaluate('window.mallVideoPlayer.openWikiTube()')
-            expect(player).to_have_attribute('aria-label','WikiTube video player')
+            expect(player).to_have_attribute('aria-label','WikiTube viewer')
             enter=player.locator('[data-action="enter"]')
             if canonical is None: expect(enter).to_be_hidden()
             else: expect(enter).to_be_visible()

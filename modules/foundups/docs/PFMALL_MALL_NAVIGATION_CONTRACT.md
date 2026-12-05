@@ -672,6 +672,18 @@ FoundUp's bottom queue remains scoped to that FoundUp; the root Mall retains its
 own permitted scope. A type choice does not change scope or create missing
 Podcast or canvas functionality.
 
+**2026-12-05 three-view clarification:** Mall, WikiTube and Full screen reuse
+the existing shared stage. Full screen is a presentation of the active video or
+Canvas, including available approved documents; an unavailable Images destination
+must stay explicit until its content capability qualifies. Provide an accessible
+fullscreen action for app-owned content as well as video. Exit/Back retains the
+active content, source/revision, reading place and playback intent. Canonical
+desktop HPC should use the same shared presentation rather than introduce a
+fourth product-facing Theater choice; preserve saved Mall state and valid saved
+destinations. Its host handoff still creates a new document/provider. Keep the
+scoped action anchor stable across views, and size Add Video/Document with its
+neighboring field tiles without changing contribution authority.
+
 Full-surface canvas acceptance does not transfer to a cross-origin video embed.
 When YouTube is active, retain its native input/controls and the existing
 app-owned gesture sidebar/surround outside the embed, with no intercepting

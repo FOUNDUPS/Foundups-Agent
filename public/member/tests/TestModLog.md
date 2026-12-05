@@ -1,3 +1,22 @@
+## 2026-12-05 — Qualify the three-view follow-up separately from the live release
+
+The existing stage VM now executes the actual scoped startup, eligible tile
+lookup, presentation decision and HUD/Fullscreen dispatcher. It checks saved
+destinations, restored filtered anchors, empty results, preserved active media,
+no manufactured tile gesture/autoplay/history step and content-aware controls.
+The worker fixture advances with v29 and includes v28 in retired owned caches.
+Legacy Theater API tests remain separate from the new canonical HPC entry.
+
+Initial source-bound overlays passed36/25/25 and39/25/25 stage/routing/preference
+checks respectively. The combined17-file overlay then passed42 stage,25 routing,
+25 preference and30 product/worker cases (122 total), including selected-anchor
+restore and persistent Mall return. The final18-file overlay passed42/26/25/30
+(123 total), including the exact dated v29 preview family, existing public HPC
+dispatch and admission/SSO/lookalike-host negatives.
+The distinct legacy filtered-tile injection/close test remains explicit. No
+actual browser, image Canvas, physical phone or new deployment is certified by
+these VM results. WSP00/71/91/97/99.
+
 ## 2026-12-05 — Reconcile the exact current base and approved inventory edition
 
 At12bafe88 all eight uninstrumented Chromium/WebKit core rows passed; failed

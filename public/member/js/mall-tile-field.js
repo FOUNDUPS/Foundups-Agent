@@ -1836,6 +1836,11 @@
     return {
       onReturnToMall: function(options) {
         if (caller.catalogEpoch !== catalogEpoch) return false;
+        if (fixedVideoField) {
+          scopedTheaterRequested = false;
+          window.mallStateRestore?.setScopedPresentation?.('grid');
+          syncScopedTiles();
+        }
         if (isSelectedEntityScope()) {
           retainedLane = {
             record: mallCatalog[expandedFoundUp], epoch: selectionEpoch, catalogEpoch: catalogEpoch,
@@ -3045,9 +3050,13 @@
   function rememberTheater() {
     var player = window.mallVideoPlayer;
     if (player?.isMallHidden?.()) return;
-    if (!player?.isTheater?.()) return;
+    var lane = mallCatalog[0];
+    if (!player?.isOpen?.() || player.getFoundUpId?.() !== lane?.foundup_id) return;
+    var video = lane?.videos?.[player.getCurrentIndex()];
+    if (!video?.video_id) return;
+    // Retain the existing bookmark key across all three shared presentations.
     scopedTheaterState = {
-      videoId: mallCatalog[0].videos[player.getCurrentIndex()].video_id,
+      videoId: video.video_id,
       query: player.getQueueQuery()
     };
   }
@@ -3085,7 +3094,7 @@
     }
     tileFieldWrapper.scrollTop = targetTop;
     tileFieldWrapper.scrollLeft = 0;
-    fixedBrowsePosition = captureFixedPosition();
+    fixedBrowsePosition = captureFixedPosition(tile);
     return true;
   }
 
@@ -3538,6 +3547,27 @@
     tile.setAttribute('data-video-replaced', '');
   }
 
+  function openScopedEntry() {
+    var player = window.mallVideoPlayer;
+    var lane = mallCatalog[0];
+    if (!fixedVideoField || scopedPlaybackDismissed || !player || !lane?.videos?.length ||
+        player.isOpen?.() || player.isMallHidden?.()) return false;
+    var sequence = scopedVisibleIndices() || lane.videos.map(function (_, index) { return index; });
+    var eligible = sequence.filter(function (index) {
+      return !!lane.videos[index] && matchesScopedVideo(lane.videos[index], scopedPhoneQuery);
+    });
+    if (!eligible.length) return false;
+    var anchorId = fixedBrowsePosition?.anchorVideoId || scopedTheaterState?.videoId;
+    var restoredIndex = eligible.find(function (index) { return lane.videos[index].video_id === anchorId; });
+    var presentation = window.mallStateRestore?.getVideoOptions?.()?.tileTapDestination;
+    if (!['floating', 'wikitube', 'full-video'].includes(presentation)) {
+      presentation = selectedDesktop() ? 'wikitube' : 'floating';
+    }
+    // Host startup is not a deliberate tile activation or an extra Back step.
+    openScopedVideo(restoredIndex === undefined ? eligible[0] : restoredIndex, false, { entryPresentation: presentation });
+    return player.isOpen?.() && player.getFoundUpId?.() === lane.foundup_id;
+  }
+
   function setScopedTheater(enabled) {
     if (!fixedVideoField) return;
     scopedTheaterRequested = enabled;
@@ -3615,8 +3645,10 @@
     if (!tile) return;
     var tileActivation = options?.tileActivation === true;
     if (tileActivation) scopedPlaybackDismissed = false;
-    var theater = !tileActivation && scopedTheaterRequested && !immersive;
-    var autoplay = theater || canAutoplayFromTile(tile);
+    var entryPresentation = ['floating', 'wikitube', 'full-video'].includes(options?.entryPresentation)
+      ? options.entryPresentation : null;
+    var theater = !tileActivation && !entryPresentation && scopedTheaterRequested && !immersive;
+    var autoplay = !entryPresentation && (theater || canAutoplayFromTile(tile));
 
     var samePlayer = player.isOpen() && player.getFoundUpId() === lane.foundup_id;
     if (samePlayer && player.isMallHidden?.() && player.getCurrentIndex() === index) {
@@ -3645,7 +3677,7 @@
         return;
       }
       syncScopedActiveTile(index);
-      if (!theater) pushScopedPlayerHistory(lane.foundup_id);
+      if (!theater && !entryPresentation) pushScopedPlayerHistory(lane.foundup_id);
       if (immersive && !player.isWikiTube?.()) {
         player.selectVideo?.(index, { autoplay: autoplay, returnTile: tile });
         player.openWikiTube?.();
@@ -3662,19 +3694,20 @@
     tile = getScopedTile(index);
     if (!tile) return;
     scopedPlaybackPosition = captureFixedPosition(theater ? null : tile);
-    if (!theater) pushScopedPlayerHistory(lane.foundup_id);
+    if (!theater && !entryPresentation) pushScopedPlayerHistory(lane.foundup_id);
     syncScopedActiveTile(index);
 
     player.open(lane.foundup_id, lane.videos, index, {
       getCanvasLeaf: canvasLeafProvider(lane),
       ...preparePlayerReturn(lane, tile, activationCaller),
       tileActivation: tileActivation,
-      floating: !immersive && !theater,
+      ...(entryPresentation ? { entryPresentation: entryPresentation } : {}),
+      floating: entryPresentation ? entryPresentation === 'floating' : !immersive && !theater,
       scoped: true,
       returnTile: tile,
       theater: theater,
       query: scopedTheaterState?.query,
-      queueQuery: scopedPhoneQuery,
+      queueQuery: entryPresentation ? (scopedTheaterState?.query ?? scopedPhoneQuery) : scopedPhoneQuery,
       matchesQuery: matchesScopedVideo,
       autoplay: autoplay,
       onSelectChange: function(nextIdx) {
@@ -3684,6 +3717,11 @@
       },
       onClose: function(restore, lifecycle) {
         if ((restore || lifecycle?.dismissPlayback) && !lifecycle?.preserveQueueOwner) scopedPlaybackDismissed = true;
+        if (restore && !lifecycle?.preserveQueueOwner && fixedVideoField &&
+            mallCatalog[0]?.foundup_id === lane.foundup_id) {
+          scopedTheaterRequested = false;
+          window.mallStateRestore?.setScopedPresentation?.('grid');
+        }
         tileField.querySelector('[data-video-replaced]')?.removeAttribute('data-video-replaced');
         tileField.querySelector('.mall-tile[aria-current]')?.removeAttribute('aria-current');
         var hadFilterInjection = !!scopedPhonePlaybackIndices;
@@ -11169,6 +11207,7 @@
     getGeographicState: getGeographicState,
     restoreGeographicState: restoreGeographicState,
     getVideoGridState: getVideoGridState,
+    openScopedEntry: openScopedEntry,
     setScopedTheater: setScopedTheater,
     getScopedPhoneQuery: function() { return scopedPhoneQuery; },
     setScopedPhoneQuery: setScopedPhoneQuery,

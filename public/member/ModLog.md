@@ -1,5 +1,28 @@
 # Member Area Module Change Log
 
+## 2026-12-05 — Align the existing three views and scoped action geometry
+
+Canonical desktop HPC entered a legacy Theater wrapper before the existing
+presentation preferences could apply. Route fresh desktop startup through the
+same eligible queue and shared player, preserving saved Mall state, explicit
+destinations, source/query bookmarks and active/parked media. Startup does not
+pretend to be a tile gesture, autoplay or add an extra browser Back step.
+
+Expose the existing fullscreen presentation through the shared HUD for active
+Canvas/documents/About as well as video. Keep media-only commands hidden for
+app content, preserve playback intent, and make fullscreen Back return to the
+same WikiTube content. Generic image Canvas remains unimplemented.
+
+The same Voice your opinion anchor now stays beside the banner. Add Video's
+fixed9:16 rule missed desktop density rules; include that action in the existing
+ratio selectors, retaining portrait overrides and the existing admission gate.
+Versioned shell assets and the member cache advance together to v29.
+
+Initial entry and fullscreen overlays passed separate focused VM checks; the
+latest combined candidate still requires source-bound tests, actual rendered
+geometry, preview/CI and release readback. Earlier8f7dbb21/fc8 production evidence
+does not validate this follow-up. WSP00/15/71/91/97/99/102.
+
 ## 2026-12-03 — Define public Canvas and team authorization acceptance
 
 Record the public GitHub source contract, contextual Gate and separate team

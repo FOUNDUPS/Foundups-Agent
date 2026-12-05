@@ -518,7 +518,7 @@ await check('isolated v26 controls, gestures and home previews are read-only whi
 });
 
 await check('only the dated Wave 5 preview families receive public guest boot', () => {
- for (const family of ['play-wave5-20261127', 'play-wave5-phone-20261127', 'play-wave5-pc-20261128', 'play-wave5-entry-20261203', 'play-wave5-release-20261205']) {
+ for (const family of ['play-wave5-20261127', 'play-wave5-phone-20261127', 'play-wave5-pc-20261128', 'play-wave5-entry-20261203', 'play-wave5-release-20261205', 'play-wave5-v29-20261205']) {
   for (const domain of ['web.app', 'firebaseapp.com']) {
     const h = runtime('https://foundupscom--' + family + '-abc123.' + domain + '/');
     assert.equal(h.api.hostScope(h.win.location), 'mall');
@@ -537,16 +537,38 @@ await check('only the dated Wave 5 preview families receive public guest boot', 
   for (const family of ['play-wave5-20261126', 'play-wave5-202611270', 'play-wave5-20261127-extra', 'play-wave5',
     'play-wave5-phone-20261126', 'play-wave5-phone-202611270', 'play-wave5-phone-20261127-extra', 'play-wave5-phone',
     'play-wave5-pc-20261127', 'play-wave5-pc-202611280', 'play-wave5-pc-20261128-extra', 'play-wave5-pc',
-    'play-wave5-entry-20261202', 'play-wave5-entry-202612030', 'play-wave5-entry-20261203-extra', 'play-wave5-entry']) {
+    'play-wave5-entry-20261202', 'play-wave5-entry-202612030', 'play-wave5-entry-20261203-extra', 'play-wave5-entry',
+    'play-wave5-v28-20261205', 'play-wave5-v29-20261204', 'play-wave5-v29-202612050', 'play-wave5-v29-20261205-extra']) {
     const h = runtime('https://foundupscom--' + family + '-abc123.web.app/member/');
     assert.equal(h.api.hostScope(h.win.location), null, family);
     assert.equal(h.api.shouldLoadMemberAuth(h.win.location), true, family);
   }
-  for (const family of ['play-wave5-phone-20261127', 'play-wave5-pc-20261128', 'play-wave5-entry-20261203']) {
+  for (const family of ['play-wave5-phone-20261127', 'play-wave5-pc-20261128', 'play-wave5-entry-20261203', 'play-wave5-v29-20261205']) {
    for (const suffix of ['abc_123.web.app', 'abc123.web.app.evil.example', '.web.app']) {
     const h = runtime('https://foundupscom--' + family + '-' + suffix + '/member/');
     assert.equal(h.api.hostScope(h.win.location), null, family + suffix);
    }
+  }
+});
+
+await check('v29 preview reuses public HPC dispatch and keeps every admission intent gated', () => {
+  for (const domain of ['web.app', 'firebaseapp.com']) {
+    const origin = 'https://foundupscom--play-wave5-v29-20261205-abc123.' + domain;
+    const hpc = runtime(origin + '/member/?foundup=hpc');
+    hpc.api.mount = scope => hpc.calls.mounts.push(scope);
+    hpc.run(memberSdkBoot, 'member.html#sdk');
+    hpc.run(productBoot, 'member.html#productDiscoveryBoot');
+    assert.deepEqual(hpc.calls.mounts, ['hpc']);
+    assert.deepEqual(hpc.calls.sdk, []); assert.deepEqual(hpc.calls.fetches, []);
+    for (const query of ['signin=required', 'auth=failed', 'admission=resume', 'invite=x',
+      'invitation=x', 'code=x', 'state=x', 'error=x', '__clerk_status=x']) {
+      const gated = runtime(origin + '/member/?foundup=hpc&' + query);
+      assert.equal(gated.api.resolve(gated.win.location), null, query);
+      assert.equal(gated.api.shouldLoadMemberAuth(gated.win.location), true, query);
+    }
+    const callback = runtime(origin + '/sso-callback/');
+    assert.equal(callback.api.shouldLoadMemberAuth(callback.win.location), true);
+    assert.equal(callback.api.resolve(callback.win.location), null);
   }
 });
 

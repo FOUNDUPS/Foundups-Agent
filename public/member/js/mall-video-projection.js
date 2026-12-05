@@ -47,7 +47,7 @@
     id: 'mall',
     publicVideoScope: false,
     hosts: ['play.foundups.com'],
-    previewPattern: /^foundupscom--(?:classaction-fractal-preview|play-fractal-directory|play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2)|play-wave5-20261127|play-wave5-phone-20261127|play-wave5-pc-20261128|play-wave5-entry-20261203|play-wave5-release-20261205)-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/
+    previewPattern: /^foundupscom--(?:classaction-fractal-preview|play-fractal-directory|play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2)|play-wave5-20261127|play-wave5-phone-20261127|play-wave5-pc-20261128|play-wave5-entry-20261203|play-wave5-release-20261205|play-wave5-v29-20261205)-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/
   });
   registerFoundUpScope({
     id: 'hpc',
@@ -71,7 +71,7 @@
   let scopedPhoneDock = null;
   const memberPaths = new Set(['/member', '/member/', '/member/index.html']);
   // Keep this display label aligned with the shell cache generation.
-  const mallBuild = 'v28';
+  const mallBuild = 'v29';
   const buildLabel = `<small class="mall-build-label">Build ${mallBuild} · Home &amp; Dock</small>`;
 
   // Explicit, HPC-phone-only preview trial. No persisted/global access rule.
@@ -1015,7 +1015,7 @@
       daemonPanel.hidden = !daemonToggle.checked;
       if (!daemonToggle.checked) { activityMonitor?.setEnabled(false); placeOptions(); return; }
       try {
-        const local = await import('/member/js/mall-local-activity.js?v=28');
+        const local = await import('/member/js/mall-local-activity.js?v=29');
         if (!daemonToggle.checked) return;
         activityMonitor ||= local.createLocalActivityMonitor(window);
         activityView ||= local.mountLocalActivityView(dialog.querySelector('[data-daemon-feed]'), activityMonitor);
@@ -1103,6 +1103,7 @@
       '<button type="button" data-hud-player="prev" hidden>Previous video</button>' +
       '<button type="button" data-hud-player="float" hidden>Return to floating player</button>' +
       '<button type="button" data-hud-player="expand" hidden>Open WikiTube TV</button>' +
+      '<button type="button" data-hud-player="fullscreen" aria-pressed="false" hidden>Full screen</button>' +
       '<button type="button" data-hud="views">HUD · Video / Canvas</button>' +
       '<button type="button" data-hud="next">Next video</button>' +
       '<button type="button" data-hud="visibility">Hide video</button>' +
@@ -1217,6 +1218,12 @@
         if (button.dataset.hudPlayer === 'prev') button.disabled = !player || !player.canPrevious?.();
         if (button.dataset.hudPlayer === 'float') button.hidden = !player || !player.isWikiTube?.();
         if (button.dataset.hudPlayer === 'expand') button.hidden = !player || player.isWikiTube?.();
+        if (button.dataset.hudPlayer === 'fullscreen') {
+          button.hidden = !player;
+          const full = state?.mode === 'full-video';
+          button.textContent = full ? 'Exit full screen' : 'Full screen';
+          button.setAttribute('aria-pressed', String(full));
+        }
         if (button.dataset.hudPlayer === 'save') button.setAttribute('aria-pressed', String(!!player?.isCurrentSaved?.()));
       }
       for (const button of hudControls.querySelectorAll('[data-hud="move"], [data-hud-move]')) {
@@ -1261,13 +1268,16 @@
       dialog.querySelector('[data-video-commands]').hidden = !!appContent;
       if (appContent) {
         for (const button of hudControls.querySelectorAll('button')) {
-          button.hidden = button.dataset.hudPlayer !== 'back' && button.dataset.hud !== 'views';
+          button.hidden = !['back', 'fullscreen'].includes(button.dataset.hudPlayer) && button.dataset.hud !== 'views';
         }
         link.hidden = true;
         dialog.querySelector('[data-player-source]').hidden = true;
       } else {
         for (const button of hudControls.querySelectorAll('[data-hud]')) button.hidden = false;
       }
+      options.setAttribute('aria-label', appContent ? 'View options, Back and Full screen' : compact ? 'Video options, Back and Share' : optionsLabel);
+      dialog.setAttribute('aria-label', appContent ? 'View options' : compact ? 'Video options' : optionsLabel);
+      if (optionsHeading) optionsHeading.textContent = appContent ? 'View options' : optionsLabel;
     }
     function showHudViews(fromKeyboard = false) {
       if (element.hidden || typePicker.open) return false;
@@ -1573,7 +1583,7 @@
       browseHost.hidden = false;
       button.disabled = true;
       try {
-        const { mountBrowseAiPilot } = await import('/member/js/mall-browser-ai-pilot.js?v=28');
+        const { mountBrowseAiPilot } = await import('/member/js/mall-browser-ai-pilot.js?v=29');
         if (!dialog.open) return;
         browsePilot?.destroy();
         browsePilot = mountBrowseAiPilot(browseHost, { returnFocusTo: button });
@@ -2032,13 +2042,23 @@
 
       const dock = createPhoneDock(actions, scope, disclosure, showScopedGrid, memberCards ? 'Search VOTE cards' : 'Search HPC Mall');
       const desktop = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
+      header.append(voice);
+      let initialPresentationPending = true;
       function applyPresentation() {
-        const theater = desktop.matches && !memberCards && window.mallStateRestore.getScopedPresentation() !== 'grid';
+        const theater = scope !== 'hpc' && desktop.matches && !memberCards && window.mallStateRestore.getScopedPresentation() !== 'grid';
         document.documentElement.dataset.mallVideoLayout = theater ? 'theater' : desktop.matches ? 'grid' : 'phone';
         info.hidden = !theater;
-        (theater ? actions : header).append(voice);
-        window.mallTileField.setScopedTheater(theater);
+        if (scope !== 'hpc' || !window.mallVideoPlayer?.isOpen?.()) {
+          window.mallTileField.setScopedTheater(theater);
+        }
         dock.show(!theater);
+        if (initialPresentationPending) {
+          initialPresentationPending = false;
+          if (scope === 'hpc' && desktop.matches && !memberCards &&
+              window.mallStateRestore.getScopedPresentation() !== 'grid') {
+            window.mallTileField.openScopedEntry?.();
+          }
+        }
       }
       function showScopedGrid() {
         window.mallStateRestore.save();

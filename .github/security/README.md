@@ -1666,3 +1666,13 @@ The prior public identifier binding is `7f57fd6d7a557430de387e3f5b8d17037c2583e8
 Renew only `public/index.html` at line 81 for `generic-api-key` with
 file SHA-256 `f02fb970e87b59a9e4d48baf78bcb960d7dbf6fcc617199e9e572b32193c0ea4` and fingerprint
 `d4d7eade803a3dca3219e601fdf2f78c72244456c1a2d82b25f11438ad74cf32`. Run the full tree and change scans on the combined revision.
+
+## 2026-12-05 — Three shared views v29 SDK renewal
+
+The member shell advances only versioned asset references from v28 to v29.
+Independent read-only review verified the complete public frontend SDK element,
+its public attribute and line 28 byte for byte against main `8f7dbb21`. Renew
+only the exact `public/member/index.html` / `generic-api-key` / line 28 binding
+recorded in `reviewed-hpc-phone-evidence.json`. Preserve all earlier approvals,
+scanner rules, history coverage and required checks. Fresh canonical tree and
+introduced-history scans remain required; this is no general security clearance.
