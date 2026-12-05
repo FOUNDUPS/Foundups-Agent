@@ -9,7 +9,7 @@
 // Auth flows (Clerk, Firebase) are NEVER cached.
 // Catalog is network-first with cache fallback.
 
-const CACHE_NAME = 'pfmall-member-v26';
+const CACHE_NAME = 'pfmall-member-v28';
 const POSTER_CACHE_NAME = 'pfmall-posters-v1';
 const PROPERTY_CACHE_NAME = 'pfmall-properties-v1';
 const MAX_POSTER_ENTRIES = 60;
@@ -28,22 +28,24 @@ const SHELL_ASSETS = [
   '/member/css/member.css',
   '/member/css/account-concierge.css',
   '/member/css/mall-planes.css',
-  '/member/css/mall-tile-field.css?v=26',
-  '/member/css/mall-video-player.css?v=26',
-  '/member/css/mall-video-projection.css?v=26',
-  '/member/js/gesture-engine.js?v=26',
+  '/member/css/mall-tile-field.css?v=28',
+  '/member/css/mall-video-player.css?v=28',
+  '/member/css/mall-video-projection.css?v=28',
+  '/member/js/gesture-engine.js?v=28',
   '/member/js/shell-bridge-interceptor.js',
-  '/member/js/mall-planes.js?v=26',
-  '/member/js/mall-discovery-pager.js?v=26',
-  '/member/js/mall-tile-field.js?v=26',
-  '/member/js/mall-video-player.js?v=26',
-  '/member/js/mall-video-projection.js?v=26',
-  '/member/js/mall-local-activity.js?v=26',
+  '/member/js/mall-planes.js?v=28',
+  '/member/js/mall-discovery-pager.js?v=28',
+  '/member/js/mall-tile-graph-client.js?v=28',
+  '/member/js/mall-wave-rooms.js?v=28',
+  '/member/js/mall-tile-field.js?v=28',
+  '/member/js/mall-video-player.js?v=28',
+  '/member/js/mall-video-projection.js?v=28',
+  '/member/js/mall-local-activity.js?v=28',
   '/member/js/account-concierge.js',
   '/js/reddog-fractal-focus.js',
   '/js/reddog-public-client.js',
   '/member/js/red-dog-concierge.js',
-  '/member/js/mall-state-restore.js?v=26',
+  '/member/js/mall-state-restore.js?v=28',
   '/move2japan/property-search.js',
   '/move2japan/move2japan.css',
   '/logo-dog.png',
@@ -65,10 +67,30 @@ const NEVER_CACHE = [
   'cloudfunctions.net',
   'gstatic.com/firebasejs',
   '/sso-callback/',
+  '/pfmall/tile-graph/patches',
+  '/pfmall/tile-graph',
+  '/pfmall/source-files',
+  '/member/fractal_tile_graph.public.json',
+  '/member/fractal_source_files.public.json',
 ];
 
 function shouldNeverCache(url) {
   return NEVER_CACHE.some(function(pattern) { return url.indexOf(pattern) !== -1; });
+}
+
+function clearMemberCacheData(cacheName, includeCatalogs) {
+  return caches.open(cacheName).then(function(cache) {
+    return cache.keys().then(function(keys) {
+      return Promise.all(keys.filter(function(request) {
+        var path = new URL(typeof request === 'string' ? request : request.url, self.location.origin).pathname;
+        var protectedData = path === '/pfmall/tile-graph' || path.indexOf('/pfmall/tile-graph/') === 0 ||
+          path === '/pfmall/source-files' || path.indexOf('/pfmall/source-files/') === 0 ||
+          path === '/member/fractal_tile_graph.public.json' || path === '/member/fractal_source_files.public.json';
+        return protectedData || (includeCatalogs && (path === CATALOG_URL || path === PUBLIC_VIDEO_CATALOG_URL ||
+          path === '/member/mall-catalog.json' || path.indexOf('/member/discovery/') === 0));
+      }).map(function(request) { return cache.delete(request); }));
+    });
+  });
 }
 
 // Install: pre-cache shell assets
@@ -97,6 +119,10 @@ self.addEventListener('activate', function(event) {
         })
           .map(function(key) { return caches.delete(key); })
       );
+    }).then(function() {
+      // The current bucket may contain entries written by an earlier worker.
+      // Activation must scrub them even when its shell generation is retained.
+      return clearMemberCacheData(CACHE_NAME, false);
     })
   );
   self.clients.claim();
@@ -242,4 +268,17 @@ self.addEventListener('fetch', function(event) {
   }
 
   // Everything else: network only (fonts, external CDN, etc.)
+});
+
+self.addEventListener('message', function(event) {
+  if (!event.data || event.data.type !== 'CLEAR_MEMBER_DATA') return;
+  event.waitUntil(caches.keys().then(function(keys) {
+    return Promise.all(keys.filter(function(key) {
+      return /^pfmall-member-v\d+$/.test(key);
+    }).map(function(key) { return clearMemberCacheData(key, true); }));
+  }).then(function() {
+    if (event.ports && event.ports[0] && typeof event.ports[0].postMessage === 'function') {
+      event.ports[0].postMessage({ cleared: true });
+    }
+  }));
 });

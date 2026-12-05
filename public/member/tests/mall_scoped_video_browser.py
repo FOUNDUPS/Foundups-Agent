@@ -9,9 +9,11 @@ fixtures. Real YouTube and physical iOS playback are separate gates.
 from copy import deepcopy
 from pathlib import Path
 from urllib.parse import urlsplit
+import hashlib
 import json
 import mimetypes
 import re
+import socket
 from playwright.sync_api import expect, sync_playwright
 
 public = Path("public").resolve()
@@ -30,6 +32,69 @@ for i in range(fixture_total):
                  thumbnail_url="/logo-dog.png", poster_url="/logo-dog.png")
     videos.append(video)
 lane.update(videos=videos, video_count=len(videos))
+
+
+def app_touch(page, target, dx=0, dy=0, pinch=None, start_fraction=.5, *, cancel=False):
+    """Hit-tested app surface; shared phone/workspace input owner.
+
+    Chromium uses CDP touch; WebKit dispatches synthetic DOM events. No input
+    enters a provider iframe. Neither proves physical iPhone/Safari behavior.
+    The existing defaults are unchanged; cancel ends with touchcancel instead
+    of a completed contact and must never count as a navigation success.
+    """
+    def assert_true(condition, detail):
+        if not condition:
+            raise AssertionError(detail)
+
+    expect(target).to_be_visible()
+    box = target.bounding_box()
+    assert_true(box and box['width'] > 0 and box['height'] >= 44, box)
+    viewport = page.viewport_size
+    x, y = box['x'] + box['width'] * start_fraction, box['y'] + box['height'] / 2
+    assert_true(target.evaluate('(e,p)=>e===document.elementFromPoint(p.x,p.y)||e.contains(document.elementFromPoint(p.x,p.y))', {'x': x, 'y': y}),
+                {'app_surface_not_hit_testable': box})
+    if pinch is None:
+        start = [{'x': x, 'y': y}]
+        end = [{'x': x + dx, 'y': y + dy}]
+    else:
+        assert_true(pinch in {'in', 'out'}, {'unknown_pinch': pinch})
+        half = min(box['height'] / 2 - 8, y - 8, viewport['height'] - y - 8)
+        assert_true(half >= 70, {'insufficient_pinch_surface': box})
+        a, b = (half / 2, half) if pinch == 'out' else (half, half / 2)
+        start = [{'x': x, 'y': y - a}, {'x': x, 'y': y + a}]
+        end = [{'x': x, 'y': y - b}, {'x': x, 'y': y + b}]
+    for point in start + end:
+        assert_true(0 <= point['x'] < viewport['width'] and 0 <= point['y'] < viewport['height'],
+                    {'gesture_point_outside_viewport': point, 'box': box})
+    engine = page.context.browser.browser_type.name
+    if engine == 'chromium':
+        session = page.context.new_cdp_session(page)
+        try:
+            session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': start})
+            for step in range(1, 7):
+                points = [{'x': a['x'] + (b['x'] - a['x']) * step / 6,
+                           'y': a['y'] + (b['y'] - a['y']) * step / 6} for a, b in zip(start, end)]
+                session.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': points})
+            session.send('Input.dispatchTouchEvent', {'type': 'touchCancel' if cancel else 'touchEnd', 'touchPoints': []})
+        finally:
+            session.detach()
+        mode = 'Chromium CDP touch on hit-tested visible app surface'
+    else:
+        target.evaluate("""(e,p)=>{
+          const touches=points=>points.map((t,i)=>({identifier:i,clientX:t.x,clientY:t.y}));
+          for(const [name,active,changed] of [['touchstart',p.start,p.start],['touchmove',p.end,p.end],
+              [p.cancel?'touchcancel':'touchend',[],p.end]]){
+            const event=new Event(name,{bubbles:true,cancelable:true});
+            Object.defineProperties(event,{touches:{value:touches(active)},changedTouches:{value:touches(changed)}});
+            e.dispatchEvent(event);
+          }
+        }""", {'start': start, 'end': end, 'cancel': cancel})
+        mode = 'WebKit synthetic touch events on hit-tested visible app surface'
+    # Settle the pinch fence and synthetic-click suppression, exposing any
+    # accidental second navigation from pointer/touch delivery.
+    page.wait_for_timeout(460)
+    return {'surface': box, 'start': start, 'end': end, 'delivery': mode, 'cancelled': cancel}
+
 
 provider = """(() => {
   if (window.top !== window) return;
@@ -142,10 +207,48 @@ provider = """(() => {
   };
 })();"""
 
+
+def offline_fixture_context(browser, **options):
+    """No internet delivery, including Windows WebKit's broken offline flag.
+
+    WebKit1.57 fails before route interception when offline=True. Its closed
+    loopback proxy is negatively probed before any application fixture loads.
+    Callers still abort every unmatched request; WebSockets are closed here.
+    """
+    assert 'offline' not in options and 'proxy' not in options
+    if browser.browser_type.name == 'webkit':
+        with socket.socket() as connection:
+            connection.settimeout(.5)
+            assert connection.connect_ex(('127.0.0.1', 9)) != 0, 'Required closed proxy port is listening'
+        context=browser.new_context(**options,proxy={'server':'http://127.0.0.1:9','bypass':''})
+        probe=context.new_page();failure=None
+        try:
+            probe.goto('https://offline-escape.invalid/',timeout=2500)
+        except Exception as error:
+            assert type(error).__name__!='TimeoutError', 'Proxy probe timed out without refusal'
+            failure=str(error)[:500]
+        finally:
+            probe.close()
+        if failure is None:
+            context.close()
+            raise AssertionError('Closed proxy allowed unfulfilled navigation')
+        transport={'mode':'closed-loopback-proxy','context_offline_flag':False,'negative_escape':failure}
+    else:
+        context=browser.new_context(**options,offline=True)
+        transport={'mode':'context-offline','context_offline_flag':True}
+    transport['websockets_blocked']=0
+    def close_socket(socket):
+        transport['websockets_blocked']+=1
+        socket.close()
+    context.route_web_socket('**/*',close_socket)
+    return context,transport
+
 def route_local(route):
     u = urlsplit(route.request.url)
     if u.hostname in {"hpc.foundups.com", "foundups.com", "play.foundups.com",
-                      "foundupscom--play-v26-iphone-jxbn78ue.web.app"}:
+                      "foundupscom--play-v26-iphone-jxbn78ue.web.app",
+                      "foundupscom--play-wave5-20261127-fixture.web.app",
+                      "foundupscom--play-wave5-phone-20261127-fixture.web.app"}:
         if u.path == "/member/mall-public-video-catalog.json":
             route.fulfill(status=200, json=catalog)
             return
@@ -1981,6 +2084,316 @@ def verify_hidden_playback_policy(browser_type):
         "provider":"controlled YT API fixture","physical_iPhone":"UNEXECUTED"},sort_keys=True))
 
 
+def verify_public_entry(browser_type):
+    """Current public guest/CTA boundary; no live auth or provider requests."""
+    browser=browser_type.launch()
+    observed=[]
+    try:
+        for width,height in [(390,844),(414,896),(402,874),(1366,900)]:
+            context,transport=offline_fixture_context(browser,viewport={'width':width,'height':height},
+                is_mobile=width<760,has_touch=width<760,
+                service_workers='block',reduced_motion='reduce')
+            requested=[]
+            def routes(route):
+                requested.append(route.request.url)
+                route_local(route)
+            def private_requests(start):
+                return [url for url in requested[start:] if 'clerk' in url or 'firebase' in url]
+            try:
+                context.add_init_script(provider)
+                context.add_init_script('window.IntersectionObserver=undefined')
+                context.route('**/*',routes)
+                page=context.new_page();page.set_default_timeout(6000)
+                page.goto('https://foundups.com/',wait_until='domcontentloaded')
+                cta=page.locator('#playFoundupsCta')
+                cta.scroll_into_view_if_needed()
+                expect(cta).to_be_visible()
+                expect(cta).to_have_attribute('href','https://play.foundups.com/')
+                box=cta.bounding_box()
+                assert box and box['width']>=44 and box['height']>=44,box
+                assert 0<=box['x'] and box['x']+box['width']<=width,box
+                expect(page.locator('#enterBtn')).to_have_count(1)
+                guest_start=len(requested)
+                cta.press('Enter')
+                expect(page).to_have_url('https://play.foundups.com/member/')
+                expect(page.locator('#mallTileField .mall-tile').first).to_be_visible()
+                expect(page.get_by_role('textbox',name='Search the Mall',exact=True)).to_be_visible()
+                add=page.locator('.mall-search-add')
+                expect(add).to_be_hidden();expect(add).to_be_disabled()
+                expect(page.locator('.mall-grid-add-video')).to_have_count(0)
+                assert private_requests(guest_start)==[],private_requests(guest_start)
+                before=list(requested)
+                add.evaluate("el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true}))")
+                expect(page.locator('#mallContributionReview')).to_have_count(0)
+                assert page.evaluate('window.mallStateRestore.peekAdmissionIntent()') is None
+                assert requested==before,requested
+                assert page.url=='https://play.foundups.com/member/'
+                if width<760:
+                    guest_start=len(requested)
+                    page.goto('https://play.foundups.com/member/?foundup=hpc',wait_until='domcontentloaded')
+                    expect(page.locator('#mallTileField .mall-tile').first).to_be_visible()
+                    expect(page.locator('.mall-search-add')).to_be_hidden()
+                    expect(page.locator('.mall-search-add')).to_be_disabled()
+                    expect(page.locator('.mall-grid-add-video')).to_have_count(0)
+                    before=list(requested)
+                    page.locator('.mall-search-add').evaluate("el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true}))")
+                    expect(page.locator('#mallContributionReview')).to_have_count(0)
+                    assert page.evaluate('window.mallStateRestore.peekAdmissionIntent()') is None
+                    assert requested==before,requested
+                    assert private_requests(guest_start)==[],private_requests(guest_start)
+                    page.goto('https://hpc.foundups.com/member/',wait_until='domcontentloaded')
+                    expect(page.locator('#mallTileField .mall-tile').first).to_be_visible()
+                    expect(page.locator('.mall-search-add')).to_be_enabled()
+                    expect(page.get_by_role('button',name='Add Video to HPC',exact=True)).to_be_visible()
+                    guest_start=len(requested)
+                    page.goto('https://play.foundups.com/member/?enter=gotjunk_001',wait_until='domcontentloaded')
+                    expect(page).to_have_url('https://play.foundups.com/member/foundup.html?id=gotjunk_001')
+                    expect(page.locator('.entry-hero-name')).to_be_visible()
+                    assert private_requests(guest_start)==[],private_requests(guest_start)
+                    page.goto('https://play.foundups.com/member/?admission=resume',wait_until='domcontentloaded')
+                    expect(page.locator('#inviteGate')).to_be_visible()
+                    expect(page.locator('#mallTileField .mall-tile')).to_have_count(0)
+                    assert page.url=='https://play.foundups.com/member/?admission=resume'
+                    guest_start=len(requested)
+                    preview='https://foundupscom--play-wave5-phone-20261127-fixture.web.app'
+                    # A fulfilled redirect can bypass route interception. Stay hard
+                    # offline and render the exact member document directly.
+                    page.goto(preview+'/member/',wait_until='domcontentloaded')
+                    expect(page).to_have_url(preview+'/member/')
+                    expect(page.locator('#mallTileField .mall-tile').first).to_be_visible()
+                    expect(page.locator('.mall-search-add')).to_be_hidden()
+                    expect(page.locator('.mall-search-add')).to_be_disabled()
+                    assert private_requests(guest_start)==[],private_requests(guest_start)
+                observed.append({'viewport':[width,height],'cta_box':box,
+                    'mobile_touch':width<760,'hard_offline':True,
+                    'transport':transport,
+                    'keyboard_to_public_guest':True,'guest_auth_requests':0,
+                    'guest_add_hidden_disabled_no_synthetic_effect':True,
+                    'scoped_hpc_dedicated_hpc_detail_admission_preview':width<760})
+                assert transport['websockets_blocked']==0,transport
+            finally:
+                context.close()
+    finally:
+        browser.close()
+    print(json.dumps({'engine':browser_type.name,'public_entry':observed,
+        'network':'local route fixtures; unmatched requests aborted','real_auth':'UNEXECUTED',
+        'editor_authority':'UNEXECUTED','physical_iPhone':'UNEXECUTED'},sort_keys=True))
+
+
+def public_navigation_catalog():
+    paths, cards = [], []
+    path = '/member/discovery/catalog.json'
+    while path:
+        assert path.startswith('/member/discovery/') and path not in paths, path
+        data = json.loads((public / path.lstrip('/')).read_text(encoding='utf-8'))
+        assert data['page'] == len(paths) and 0 < len(data['items']) <= 6, path
+        paths.append(path)
+        cards.extend(data['items'])
+        path = data['next']
+    assert len(cards) > 6 and len({card['foundup_id'] for card in cards}) == len(cards)
+    return paths, cards
+
+
+def public_browse_position(page):
+    return page.evaluate("""() => {
+      const field=document.querySelector('#mallTileField'), wrapper=field.parentElement;
+      const dock=document.querySelector('.mall-member-search-dock');
+      const overlay=dock.closest('.red-dog-anchor') || dock.querySelector('.mall-member-search-bar');
+      const rect=overlay.getBoundingClientRect(), fieldRect=wrapper.getBoundingClientRect();
+      const box=r=>({x:r.x,y:r.y,width:r.width,height:r.height});
+      return {top:wrapper.scrollTop,max:wrapper.scrollHeight-wrapper.clientHeight,field:box(fieldRect),
+        ids:[...field.querySelectorAll('.mall-tile')].map(tile=>tile.dataset.foundupId),
+        selection:document.activeElement?.dataset.foundupId ?? null,
+        dock:box(rect),dockPosition:getComputedStyle(overlay).position,
+        cardsUnderDock:[...field.querySelectorAll('.mall-tile')].filter(tile=>{
+          const card=tile.getBoundingClientRect();
+          return Math.min(card.right,rect.right)>Math.max(card.left,rect.left) &&
+            Math.min(card.bottom,rect.bottom,fieldRect.bottom)>Math.max(card.top,rect.top,fieldRect.top);
+        }).length};
+    }""")
+
+
+def scroll_public_catalog(page, phone, touch, expected_ids):
+    initial = public_browse_position(page)
+    wrapper = initial['field']
+    x = round(wrapper['x'] + wrapper['width'] * .5)
+    y = round(wrapper['y'] + wrapper['height'] * .5)
+    scrolls = []
+    if phone and not touch:
+        # Mobile WebKit exposes tap and keyboard input, but no wheel API.
+        page.locator('#mallTileField .mall-tile').first.focus()
+    else:
+        page.mouse.move(x,y)
+    for _ in range(len(expected_ids)):
+        if scrolls and public_browse_position(page)['ids'] == expected_ids:
+            break
+        if touch:
+            start = round(wrapper['y'] + wrapper['height'] * .72)
+            end = round(wrapper['y'] + wrapper['height'] * .22)
+            touch.send('Input.dispatchTouchEvent', {
+                'type':'touchStart','touchPoints':[{'x':x,'y':start}],
+            })
+            for point in range(start-32,end,-32):
+                touch.send('Input.dispatchTouchEvent', {
+                    'type':'touchMove','touchPoints':[{'x':x,'y':point}],
+                })
+                page.wait_for_timeout(20)
+            touch.send('Input.dispatchTouchEvent', {'type':'touchEnd','touchPoints':[]})
+        elif phone:
+            page.keyboard.press('PageDown')
+        else:
+            page.mouse.wheel(0,450)
+        # Let the browser apply the input and intersection notification.
+        page.wait_for_timeout(150)
+        after = public_browse_position(page)
+        scrolls.append({'top':after['top'],'range':after['max'],'cards':len(after['ids'])})
+    final = public_browse_position(page)
+    assert final['ids'] == expected_ids, {'initial':initial,'scrolls':scrolls,'final':final}
+    expect(page.locator('.mall-video-grid-tail')).to_have_text('End of catalog')
+    assert any(step['top'] > 0 for step in scrolls), scrolls
+    assert final['dockPosition'] == 'fixed' and final['dock']['height'] <= 80, final
+    assert abs(final['dock']['y'] - initial['dock']['y']) <= 1, {'initial':initial,'final':final}
+    assert max(initial['cardsUnderDock'],final['cardsUnderDock']) > 0, {'initial':initial,'final':final}
+    return {'first_cards':len(initial['ids']),'initial_scroll_range':initial['max'],
+        'scrolls':scrolls,'final_cards':len(final['ids']),'dock':final['dock'],
+        'cards_under_dock':[initial['cardsUnderDock'],final['cardsUnderDock']]}
+
+
+def verify_public_navigation(browser_type, screenshot_dir=None):
+    """Render current Play sources with a closed-network clean browser context."""
+    paths, items = public_navigation_catalog()
+    ids = [card['foundup_id'] for card in items]
+    assert ids.count('hpc') == 1 and ids.count('voteballots') == 1
+    poster_urls = {
+        card.get('channel_avatar_url') or card.get('poster_url') for card in items
+    }
+    art = (public / 'logo-dog.png').read_bytes()
+    play = 'https://play.foundups.com'
+    targets = {'hpc':'https://hpc.foundups.com/','voteballots':play+'/member/?foundup=voteballots'}
+    sizes = {'desktop':(1366,900),'iphone11':(414,896),'iphone12':(390,844),'iphone16pro':(402,874)}
+    observed = []
+    browser = browser_type.launch()
+    try:
+        for label, (width,height) in sizes.items():
+            phone = label != 'desktop'
+            context,transport = offline_fixture_context(browser,viewport={'width':width,'height':height},
+                is_mobile=phone,has_touch=phone,service_workers='block',reduced_motion='reduce')
+            documents, page_requests, auth_requests = [], [], []
+            def routes(route):
+                request = route.request
+                url = urlsplit(request.url)
+                if request.resource_type == 'document':
+                    documents.append(request.url)
+                if request.resource_type == 'image' and url.scheme == 'https' and request.url in poster_urls and url.hostname != 'play.foundups.com':
+                    route.fulfill(status=200,content_type='image/png',body=art)
+                    return
+                if url.path in paths and url.hostname == 'play.foundups.com':
+                    page_requests.append(url.path)
+                if url.hostname and ('clerk' in url.hostname or 'firebase' in url.hostname):
+                    auth_requests.append(request.url)
+                route_local(route)
+            try:
+                context.add_init_script(provider)
+                context.add_init_script("addEventListener('pageshow', event => { window.fixturePagePersisted = event.persisted; });")
+                context.route('**/*',routes)
+                page = context.new_page()
+                page.set_default_timeout(6000)
+                touch = context.new_cdp_session(page) if phone and browser_type.name == 'chromium' else None
+                page.goto(play+'/',wait_until='domcontentloaded')
+                expect(page).to_have_url(play+'/member/')
+                field = page.locator('#mallTileField')
+                expect(field.locator('.mall-tile').first).to_be_visible()
+                expect(page.get_by_role('textbox',name='Search the Mall',exact=True)).to_be_visible()
+                expect(page.locator('.mall-search-add')).to_be_hidden()
+                expect(page.locator('.mall-search-add')).to_be_disabled()
+                expect(page.locator('.mall-grid-add-video')).to_have_count(0)
+                assert not auth_requests, auth_requests
+                browse = scroll_public_catalog(page,phone,touch,ids)
+                assert page_requests == paths, page_requests
+                routes_seen = {}
+                for identifier, target in targets.items():
+                    card = field.locator(f'.mall-tile[data-foundup-id="{identifier}"]')
+                    expect(card).to_have_count(1)
+                    # Catalog paging above uses real input. Center the caller for
+                    # this separate Back check even when its whole tile is already
+                    # visible at scrollTop 0 in a browser's desktop layout.
+                    card.evaluate("""async tile => {
+                      tile.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+                      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                    }""")
+                    before = public_browse_position(page)
+                    assert before['top'] > 0, before
+                    if identifier == 'hpc' and screenshot_dir:
+                        page.screenshot(path=screenshot_dir/f'{browser_type.name}-{label}-browse.png')
+                    # Record what native activation actually leaves behind.
+                    # Pointer focus and actionability scrolling can follow a screenshot.
+                    card.evaluate("""tile => {
+                      const key='public-navigation-fixture-click';
+                      sessionStorage.removeItem(key);
+                      tile.addEventListener('click', event => {
+                        const wrapper=tile.closest('.mall-tile-field-wrapper');
+                        sessionStorage.setItem(key, JSON.stringify({
+                          id:tile.dataset.foundupId,top:wrapper.scrollTop,trusted:event.isTrusted,
+                          box:tile.getBoundingClientRect().toJSON()
+                        }));
+                      }, {capture:true,once:true});
+                    }""")
+                    start = len(documents)
+                    action = card.tap if phone else card.click
+                    action(position={'x':20,'y':60})
+                    expect(page.locator('html')).to_have_attribute('data-mall-video-scope',identifier)
+                    expect(page.locator('#videoScopeHeader')).to_be_visible()
+                    expect(page.locator('#mallTileField .mall-tile').first).to_be_attached()
+                    assert documents[start] == target, documents[start:]
+                    child = page.url
+                    page.go_back(wait_until='domcontentloaded')
+                    expect(page).to_have_url(play+'/member/')
+                    expect(card).to_be_focused()
+                    expect(page.get_by_role('textbox',name='Search the Mall',exact=True)).to_be_visible()
+                    departure = page.evaluate("JSON.parse(sessionStorage.getItem('public-navigation-fixture-click'))")
+                    assert departure and departure['id'] == identifier and departure['trusted'] and departure['top'] > 0, departure
+                    navigation = page.evaluate("""() => ({
+                      type:performance.getEntriesByType('navigation')[0]?.type,
+                      persisted:window.fixturePagePersisted ?? null,
+                      savedTop:history.state?.pfmallMallBrowse?.scrollTop ?? null
+                    })""")
+                    assert navigation['savedTop'] == departure['top'], {'departure':departure,'navigation':navigation}
+                    # The root uses native proximity snapping. WebKit can settle
+                    # a few CSS pixels away from the exact saved browser offset.
+                    tolerance = 8
+                    try:
+                        page.wait_for_function("""([expected,tolerance]) =>
+                            Math.abs(document.querySelector('#mallTileField').parentElement.scrollTop-expected) <= tolerance
+                        """,arg=[departure['top'],tolerance],timeout=4000)
+                    except Exception as error:
+                        raise AssertionError({'scope':identifier,'before':before,'departure':departure,
+                            'after':public_browse_position(page),'navigation':navigation}) from error
+                    after = public_browse_position(page)
+                    caller_box = card.bounding_box()
+                    assert abs(caller_box['y']-departure['box']['y']) <= tolerance, {
+                        'departure':departure,'caller':caller_box,'after':after,'navigation':navigation}
+                    assert after['dock'] == before['dock'], {'before':before,'after':after}
+                    if identifier == 'hpc' and screenshot_dir:
+                        page.screenshot(path=screenshot_dir/f'{browser_type.name}-{label}-back.png')
+                    routes_seen[identifier] = {'first_request':target,'child':child,
+                        'before_top':before['top'],'departure':departure,'after_top':after['top'],
+                        'selection':after['selection'],'navigation':navigation,'caller_box':caller_box}
+                observed.append({'viewport':[width,height],'label':label,'browse':browse,
+                    'input':'Chromium touch scroll' if touch else 'PageDown' if phone else 'browser wheel',
+                    'routes':routes_seen,'root_catalog_requests':paths,'transport':transport})
+            finally:
+                context.close()
+    finally:
+        browser.close()
+    source_files = [*paths,'/index.html','/member/index.html','/member/js/mall-tile-field.js',
+        '/member/js/mall-video-projection.js','/member/js/mall-state-restore.js',
+        '/member/css/mall-tile-field.css','/member/css/mall-video-projection.css']
+    print(json.dumps({'engine':browser_type.name,'physical_iPhone':'UNEXECUTED','public_navigation':observed,
+        'network':'closed-network source fixtures, neutral external poster replacement',
+        'source_sha256':{path:hashlib.sha256((public/path.lstrip('/')).read_bytes()).hexdigest()
+            for path in source_files}},sort_keys=True),flush=True)
+
+
 def verify_public_discovery_cards(browser_type):
     """Card identity, accessible About, canonical entry and planning-only House.
 
@@ -2404,6 +2817,20 @@ def verify_public_entity_slice(browser_type):
 
 if __name__ == "__main__":
     import sys
+    if sys.argv[1:2] == ["--public-navigation"]:
+        assert len(sys.argv) in (2,3)
+        screenshot_dir = Path(sys.argv[2]) if len(sys.argv) == 3 else None
+        if screenshot_dir:
+            screenshot_dir.mkdir(parents=True,exist_ok=True)
+        with sync_playwright() as p:
+            for engine in (p.chromium,p.webkit):
+                verify_public_navigation(engine,screenshot_dir)
+        raise SystemExit(0)
+    if sys.argv[1:] == ["--public-entry"]:
+        with sync_playwright() as p:
+            for engine in (p.chromium,p.webkit):
+                verify_public_entry(engine)
+        raise SystemExit(0)
     if sys.argv[1:] == ["--header-entities"]:
         with sync_playwright() as p:
             for engine in (p.chromium,p.webkit):

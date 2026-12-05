@@ -171,7 +171,10 @@ def verify_boot_and_selection(engine):
         boot(page)
         page.wait_for_timeout(180)
         meta=[x for x in ledger.rows if x.get('kind')=='catalog']
-        check(engine.name+' native IO boot metadata is bounded to six',sum(x['count'] for x in meta)<=6,meta)
+        # A fitted first page may fill once to give the grid a scroll range.
+        catalog_batches=[(x['page'],x['count']) for x in meta]
+        check(engine.name+' native IO boot loads six plus at most one scroll-enabling page',
+              catalog_batches in ([(0,6)],[(0,6),(1,6)]),meta)
         check(engine.name+' public boot avoids raw video catalogs',not any(x['kind']=='legacy_raw' for x in ledger.rows),ledger.rows)
         check(engine.name+' boot metadata has no video arrays',all(not x['video_arrays'] for x in meta),meta)
         first=local_json('/member/discovery/catalog.json')
@@ -409,11 +412,14 @@ def verify_desktop_selected_theater(engine):
     context,page,ledger=context_for(browser,1366,900,disable_io=True)
     try:
         boot(page)
+        # The explicit theater transition starts from Floating. Fresh desktop
+        # defaults are checked separately in mall_phone_ui_browser.py.
+        page.evaluate("window.mallStateRestore.setVideoOptions({tileTapDestination:'floating'})")
         record=metadata_record('move2japan')
         expected=[x['video_id'] for x in local_json(record['video_pages']['catalog'])['items']]
         page.locator('#mallTileField [data-foundup-id="move2japan"]').click(position={'x':30,'y':50})
         base.expect_playing_id(page,expected[0])
-        check(engine.name+' desktop tile uses confirmed Floating default',page.evaluate('window.mallVideoPlayer.isFloating()&&!window.mallVideoPlayer.isTheater()'))
+        check(engine.name+' desktop tile honors saved Floating choice',page.evaluate('window.mallVideoPlayer.isFloating()&&!window.mallVideoPlayer.isTheater()'))
         # Exercise the existing public mode owner explicitly. This is API-level
         # theater coverage, not evidence that a Watch button selects this mode.
         page.evaluate('window.mallVideoPlayer.setTheater(true)')

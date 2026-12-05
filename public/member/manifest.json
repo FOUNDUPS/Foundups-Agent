@@ -2,7 +2,7 @@
   "id": "/member/",
   "name": "p.fMALL | FoundUPS",
   "short_name": "p.fMALL",
-  "description": "Invite-only FoundUPS Mall. Swipe through FoundUps, discover ventures, and enter shell handoff surfaces.",
+  "description": "Browse public FoundUps, videos and approved documentation. Participation requires admission and action-specific permission.",
   "start_url": "/member/",
   "scope": "/member/",
   "display": "standalone",

@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1943,
+  "total_tests": 1945,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -17136,6 +17136,21 @@
       "description": "Tests for Red Dog concierge phase 1.\n\nVerifies that the concierge surface exists on both Mall and FoundUp\nentry pages, contains readiness explanations, and is context-aware."
     },
     {
+      "id": "test::modules::foundups::pfmall::tests::test_public_docs_projection",
+      "path": "modules/foundups/pfmall/tests/test_public_docs_projection.py",
+      "owner": "modules/foundups/pfmall",
+      "suite_class": "unit",
+      "shard_id": "modules-foundups-pfmall-unit",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Pinned public-document export boundaries; synthetic Git worktrees only."
+    },
+    {
       "id": "test::modules::foundups::pfmall::tests::test_shell_core",
       "path": "modules/foundups/pfmall/tests/test_shell_core.py",
       "owner": "modules/foundups/pfmall",
@@ -26184,6 +26199,21 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Localhost Dev Harness Tests\n\nTests for the localhost-only Mall dev harness that bypasses\nClerk/Firestore auth for local development.\n\nGating rules:\n  - MUST be localhost or 127.0.0.1\n  - MUST have ?devMall=1 query parameter\n  - Production domains NEVER bypass auth\n\nHarness provides:\n  - Mock member identity\n  - Mock invite codes\n  - Real catalog from mall-catalog.json\n  - Full Mall shell access"
+    },
+    {
+      "id": "test::public::member::tests::test_mall_fractal_tile_graph",
+      "path": "public/member/tests/test_mall_fractal_tile_graph.py",
+      "owner": "public",
+      "suite_class": "unit",
+      "shard_id": "public-unit",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Contract and Node VM E2E tests for PlayFoundups Mall Fractal Tile Graph (section 9.5 & 9.6)."
     },
     {
       "id": "test::public::member::tests::test_mall_product_state",

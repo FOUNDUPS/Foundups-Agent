@@ -39,6 +39,23 @@ Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Fou
 
 Append only these 3 exact historical `generic-api-key` bindings to `reviewed-findings.json` while preserving all 5,437 existing records (`5,440` total). The other `38` retained-history findings from run `46379148084` remain unreviewed and blocking (`5` local wheel digests awaiting policy review, `10` metadata findings awaiting original artifact recovery, and `23` credential-shaped findings grouped into `5` candidate values). Scheduled HPC WikiTube refresh remains blocked, and P0b decisions (credential revocation verification, history rewrite, or workflow policy separation) remain deferred pending credential-owner records. No scanner rules, exclusions, fingerprint logic, or workflow gating changed.
 
+## Wave 5 representative preview SDK binding — 2026-11-27
+
+Independent exact-stage review of the 48-file representative sample found one
+`generic-api-key` match at `member/index.html:27`. The complete public frontend
+SDK element is byte-identical to the approved neutral preview and source;
+its SHA-256 is `3a6a4376ce75609ee13168f405fa9a825e4db536e6170cce049287fdf6846fe4`.
+The normal-flow sample notice changes only the enclosing document digest to
+`0c492e084109d3e273d643a7877fadde1c88f9a82a88c19594c0018dc3a1352b`.
+
+Append only fingerprint
+`0bb40ed6104e028ec9031c96e074aee8914ca61001e38c8a8aede828ca18cad0`, retaining
+all 5,274 prior approvals. Scanner rules, ignores, history coverage and admission
+remain unchanged. The generated payload and exact candidate still require their
+canonical scans; this metadata renewal does not qualify browser, phone or release
+behavior. The existing Wave 5 record retains source, manifest and independent
+review receipts. No HPC branch or production change is included.
+
 ## HPC v26 main reconciliation metadata renewal - 2026-11-22
 
 The normal main-into-feature reconciliation preserves all 4,822 main and
@@ -1625,3 +1642,17 @@ Runtime membership, bridge bindings and schema remain unchanged. Independent
 review validated all 1,494 source digests and renewed the 39 known checksum
 metadata bindings for this exact snapshot. All 4,909 prior approvals and every
 scanner rule, ignore policy, history boundary and required check are retained.
+## 2026-12-05 — Shared Mall public frontend SDK binding renewal
+
+The Wave 5 shared-workspace candidate `9251bd8d236510a2cb026290830023b9d643b60e`
+changed shell versions and public boot wiring. Its blocking scan reported three
+whole-file-bound matches at `public/index.html:81`,
+`public/sso-callback/index.html:57` and `public/member/index.html:28`.
+Independent read-only review verified each complete public frontend SDK element
+and flagged line against `ed07cee9495f18bc8a0fa03d9002918d351b596e` and main
+`71225fdb372a7239765631156a4b8aaa5d1c3a87`, with exact predecessor approvals.
+Append only the three new file/rule/location fingerprints; preserve all 5,458
+earlier records. Evidence is appended to
+`reviewed-hpc-phone-evidence.json`. No values, provider tests, scanner rules,
+path exceptions or workflow waivers are added. Fresh canonical tree/history
+scans remain required; this is not authorization or hosted acceptance evidence.

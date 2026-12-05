@@ -1,5 +1,69 @@
 # Member Area Interface
 
+## 2026-12-05 — Shared media, Canvas and scoped room candidate
+
+`mallVideoPlayer` retains the existing provider in the media slot while the
+same viewer displays a public document or an app-owned Canvas. Video restores
+the media queue, clip and playback intent; Canvas restores its own scope,
+document, revision, passage and reading position. Back follows the caller.
+Optional visible media alongside reading is available on a sufficiently wide
+stage; narrow stages retain the paused provider. Native embed input keeps its
+provider boundary. This is same-session continuity, not cold-start persistence.
+
+The existing Search Dock opens the contextual HUD by tap or Dock-origin swipe
+up. All, Documents and Cases apply only to the active Mall or FoundUp scope.
+Root Canvas reads the shell's explicit public GitHub allowlist through the
+same tile field and document stage. ClassAction's manifest approval remains
+separate. Missing or excluded sources are explicit; reading a skill never runs
+it. No real case edition or private team document is included in this slice.
+
+HUD Chat uses `mallWaveRooms` (`getAvailability`, `syncContext`, `open`, `close`,
+`subscribe`) with FoundUp, tile, level and optional source revision. The live
+service is unavailable. A loopback-only adapter supports synthetic read-only
+tests; no room inventory, private metadata, messages or access grants ship in
+production. A connected backend must enforce current tenant and room grants
+and revocation independently of membership before that limitation changes.
+
+Build v28 and its member worker retire only older member shell generations.
+Manifest id/start URL/scope stay `/member/`; browser navigation, installed Home
+Screen cold relaunch and durable clip resume require separate evidence.
+
+## 2026-12-03 — Public Mall catalog and registered tile entry
+
+The signed-out Play grid loads its catalog in six-record pages. The tail
+fills an initially unscrollable field and follows normal scrolling once the
+field has a scroll range. The existing button remains available for retry
+and when IntersectionObserver is unavailable.
+
+Primary tile activation uses the canonical FoundUp ID and existing public
+projection routes. HPC opens `https://hpc.foundups.com/` and VoteBallots opens
+`/member/?foundup=voteballots` on Play. Native Back restores the source tile,
+scroll position and Search Dock in the Mall history entry. About, other
+in-Mall source queues and member admission keep their own controls.
+
+## 2026-11-27 — Independent Wave 5 public-entry candidate
+
+The apex gateway has a prominent native **Play FoundUps** link directly after
+its hero, pointing to `https://play.foundups.com/`. Public Play reuses the
+existing dedicated-host guest boot, catalogue pager, tiles, player and Search
+Dock. Production's older sign-in redirect is served-source drift; this source
+change does not introduce a second guest runtime or relax member admission.
+
+On public Play and its exact dated `play-wave5-20261127` preview family, the
+contribution Add control is hidden, disabled and inert to synthetic clicks.
+Scoped HPC browsing on Play also omits Add Video. The settings `+`, dedicated
+HPC behavior and explicit sign-in/callback/invite/member flows are preserved.
+Public detail cards remain metadata, not admission to an application interior.
+The newer apex-admission direction and universal-stage acceptance in
+[navigation §14](../../modules/foundups/docs/PFMALL_MALL_NAVIGATION_CONTRACT.md#14-shared-search-dock-and-video-preferences)
+remain distinct from unchanged origin-local account/return handling.
+
+This candidate is independent of unmerged HPC #2439. A fresh preview origin is
+not evidence that installed service workers migrate correctly. Any isolated
+neutral-sample preview must identify its source, data/build transformations,
+expiry and omitted functionality. Canvas/video parity, the dock content picker,
+Podcast and physical-phone acceptance are not delivered by this entry patch.
+
 ## 2026-11-25 — Optional VOTE member cards
 
 The public Play selector `?foundup=voteballots` mounts exactly two reviewed

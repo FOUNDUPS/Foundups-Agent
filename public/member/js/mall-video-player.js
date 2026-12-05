@@ -60,6 +60,15 @@
   var requestYouTubePlay = null;
   var memberMotionCleanup = null;
   var memberAnimation = null;
+  // Two retained slots share the existing viewer. Only stage owns a provider;
+  // the app-owned Canvas and room never replace or reparent its media node.
+  var canvasPane = null, chatPane = null, viewerFrame = null;
+  var contentView = 'tv', getCanvasLeaf = null, canvasLeafKey = null;
+  var canvasResumePlayback = false, hudControlsOpen = false, hudResumePlayback = false;
+  var retainedMedia = null, retainedContent = null, chatReturn = null, chatContext = null, chatEpoch = 0;
+  var roomUnsubscribe = null, contentGeometry = null;
+  var documentCanvases = new Map();
+  var sharedDockGeometryObserver = null;
 
   var inline = false;
   var floating = false;
@@ -95,6 +104,7 @@
   var currentQueue = [];
   var currentFoundUpId = null;
   var currentEntryIdentity;
+  var selectionScopeContext = null;
   var currentIndex = -1;
   var chromeTimer = null;
   var railTimer = null;
@@ -353,6 +363,10 @@
     return {
       ...playbackStatus,
       mode: currentModeName(),
+      contentView: contentView,
+      mediaVideoId: retainedMedia?.video?.video_id || retainedMedia?.video?.id ||
+        (playbackStatus.provider === 'public-doc' ? null : playbackStatus.videoId),
+      mediaAlongside: container?.classList.contains('video-player-media-alongside') === true,
       tucked: tucked,
       queueIndex: currentIndex,
       queueLength: currentQueue.length,
@@ -362,7 +376,8 @@
     };
   }
 
-  function pausePlayback() {
+  function pausePlayback(options) {
+    if (options?.preserveCanvasResume !== true) canvasResumePlayback = false;
     playbackIntentEpoch++;
     autoplayRequested = false;
     clearPlaybackTimers();
@@ -391,11 +406,15 @@
   }
 
   function isPlaybackDisplayed() {
+    if (hudControlsOpen || stage?.hidden) return false;
     var view = displayedMediaArea();
     return !!view && view.rect.width >= 200 && view.rect.height >= 200 && view.area > 0;
   }
 
   function pauseHiddenPlayback() {
+    if (contentView !== 'tv' && !container?.classList.contains('video-player-media-alongside')) {
+      pausePlayback({ preserveCanvasResume: true }); return;
+    }
     if (!isOpen || isPlaybackDisplayed()) return;
     // Repeated geometry observations are not fresh Pause intent. Keep a
     // catalog-only hidden Next request valid once its provider is stopped.
@@ -442,7 +461,8 @@
 
   function flushCurrentPlaybackPosition() {
     if (!isOpen || currentIndex < 0 || !currentFoundUpId || !stage) return;
-    var video = currentQueue[currentIndex];
+    var mediaOwner = isPublicDocItem(currentQueue[currentIndex]) ? retainedMedia?.owner : null;
+    var video = mediaOwner ? mediaOwner.queue[mediaOwner.index] : currentQueue[currentIndex];
     if (!video) return;
     if (video.embed_url || video.embedUrl) return;
     var vid = stage.querySelector('video');
@@ -451,7 +471,7 @@
     var d = vid.duration;
     if (!isFinite(t)) t = 0;
     if (!isFinite(d)) d = 0;
-    mergeHistoryResume(currentFoundUpId, video, t, d);
+    mergeHistoryResume(mediaOwner?.foundupId || currentFoundUpId, video, t, d);
   }
 
   // ─── Layout & Floating Clearance Sync ───
@@ -632,6 +652,17 @@
     gestureGrip.title = 'Video controls · drag to move · swipe right to hide';
     var stageFrame = document.createElement('div');
     stageFrame.className = 'video-player-stage-frame';
+    viewerFrame = stageFrame;
+    canvasPane = document.createElement('section');
+    canvasPane.className = 'video-player-canvas';
+    canvasPane.setAttribute('aria-label', 'WikiTube Canvas');
+    canvasPane.tabIndex = -1;
+    canvasPane.hidden = true;
+    chatPane = document.createElement('section');
+    chatPane.className = 'video-player-chat';
+    chatPane.setAttribute('aria-label', 'Scoped WAVE room');
+    chatPane.tabIndex = -1;
+    chatPane.hidden = true;
     var dragSides = ['right'].map(function (side) {
       var rail = document.createElement('div');
       rail.className = 'video-player-gesture-side';
@@ -641,7 +672,7 @@
     });
     // The visible grip is on the left so a right-swipe has usable travel inside
     // the viewport. The tucked restore rail remains at the right screen edge.
-    stageFrame.append(gestureGrip, stage, dragSides[0]);
+    stageFrame.append(gestureGrip, stage, canvasPane, chatPane, dragSides[0]);
     mediaPanel.append(topBar, stageFrame, statusEl, playBtn);
     gestureGrip.addEventListener('click', function () {
       if (!suppressNextClick && performance.now() >= gestureClickBlockedUntil) { gestureGrip.focus({ preventScroll: true }); openVideoControls(); }
@@ -700,6 +731,8 @@
     window.addEventListener('resize', function () {
       if (isOpen) {
         syncFloatingGeometry();
+        syncSharedDockOverlay();
+        syncCanvasPresentationControls();
         pauseHiddenPlayback();
       }
     });
@@ -720,6 +753,8 @@
     if (typeof ResizeObserver !== 'undefined') {
       var geometryObserver = new ResizeObserver(function () {
         if (isOpen && (floating || theater)) syncFloatingGeometry();
+        if (isOpen) syncSharedDockOverlay();
+        if (isOpen) syncCanvasPresentationControls();
       });
       geometryObserver.observe(container);
       var floatingHeader = document.querySelector('.mall-header');
@@ -782,6 +817,19 @@
     var keyboard = viewport && memberQueueDock?.element.contains(document.activeElement) && viewport.scale === 1
       ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
     container.style.setProperty('--video-player-keyboard', keyboard + 'px');
+    syncSharedDockOverlay();
+  }
+
+  function syncSharedDockOverlay() {
+    if (!container) return;
+    var bar = scopedDockLoan?.dock.element.querySelector('.mall-member-search-bar');
+    var box = bar?.getBoundingClientRect();
+    if (!box?.height || scopedDockLoan.dock.element.hidden) {
+      container.style.removeProperty('--shared-dock-rail-bottom');
+      return;
+    }
+    var clearance = Math.max(0, container.getBoundingClientRect().bottom - box.top + 8);
+    container.style.setProperty('--shared-dock-rail-bottom', Math.ceil(clearance) + 'px');
   }
 
   // Loan the existing shared dock on phone and desktop, including scoped TV. The
@@ -810,12 +858,19 @@
     host.append(dock.element);
     container.append(host);
     dock.element.hidden = false;
+    var dockBar = dock.element.querySelector('.mall-member-search-bar');
+    if (dockBar && typeof ResizeObserver !== 'undefined') {
+      sharedDockGeometryObserver = new ResizeObserver(syncSharedDockOverlay);
+      sharedDockGeometryObserver.observe(dockBar);
+    }
     alignQueueKeyboard();
   }
 
   function restoreScopedPhoneDock() {
     if (!scopedDockLoan) return;
     var loan = scopedDockLoan;
+    sharedDockGeometryObserver?.disconnect(); sharedDockGeometryObserver = null;
+    container.style.removeProperty('--shared-dock-rail-bottom');
     scopedQueueQuery = loan.dock.input.value.trim().slice(0, 300);
     loan.dock.hide();
     loan.dock.input.removeEventListener('input', filterRail);
@@ -966,10 +1021,17 @@
 
     syncTopBarButtons();
     syncFloatingGeometry();
+    syncCanvasPresentationControls();
+    // Open may filter/render the rail again before the first frame. Reveal its
+    // selected clip after that work, using the existing navigation owner.
+    if (wikitube) requestAnimationFrame(function () {
+      if (isOpen && wikitube && !mallHidden) updateRailSelection();
+    });
     resetChromeTimer();
     playerFocusTarget()?.focus({ preventScroll: true });
 
-    if (attemptImmediatePlay && playbackStatus?.state !== 'playing' && playbackStatus?.state !== 'starting') {
+    if (attemptImmediatePlay && contentView === 'tv' && isPlaybackDisplayed() &&
+        playbackStatus?.state !== 'playing' && playbackStatus?.state !== 'starting') {
       autoplayRequested = true;
       queueHalted = false;
       failedQueueIndices.delete(currentIndex);
@@ -991,6 +1053,13 @@
     window.dispatchEvent(new CustomEvent('videoPlayerModeChange', {
       detail: { mode: currentModeName(), foundupId: currentFoundUpId, videoIndex: currentIndex }
     }));
+  }
+
+  function restoreContentPresentation() {
+    if (theater) return setTheater(true, returnTile);
+    if (floating) return false;
+    applyWikiTubePresentation(false, container.classList.contains('video-player-full-video'));
+    return true;
   }
 
   function setTheater(enabled, tile) {
@@ -1290,19 +1359,31 @@
   function open(foundupId, queue, startIndex, resumeOpts) {
     if (!queue || !queue.length) return;
     ensureDOM();
+    var targetIndex = Math.max(0, Math.min(startIndex || 0, queue.length - 1));
+    var openingDocument = isPublicDocItem(queue[targetIndex]);
+    var nextScopeContext = selectionContextForOpen(foundupId, queue[targetIndex]);
+    if (openingDocument) rememberMountedMedia();
+    getCanvasLeaf = resumeOpts?.getCanvasLeaf || getCanvasLeaf;
+    if (contentView === 'chat') closeChat({ restore: false });
     // Account/history callers use this public entry directly, without field
     // activation options. Validate and restore a hidden caller before changing
     // callbacks or presentation; failed continuity becomes a fresh visible open.
     var resumedHiddenSession = false;
     if (mallHidden) {
-      if (currentFoundUpId === foundupId && resumeOpts?.preserveInstance !== false) {
+      if (openingDocument && retainedMedia) {
+        // A new document caller has its own return snapshot; restoring the old
+        // media caller here would overwrite that new FoundUp's grid.
+        mallHidden = false; mallReturnMode = null;
+        container.classList.remove('video-player-mall');
+        container.hidden = false; container.inert = false; container.removeAttribute('aria-hidden');
+        resumedHiddenSession = true;
+      } else if (currentFoundUpId === foundupId && resumeOpts?.preserveInstance !== false) {
         resumedHiddenSession = resumeFromMall({ autoplay: false });
       }
       if (!resumedHiddenSession) close({ restore: false });
     }
     if (foundupId !== currentFoundUpId) currentEntryIdentity = undefined;
 
-    var targetIndex = Math.max(0, Math.min(startIndex || 0, queue.length - 1));
     var tileActivation = resumeOpts?.tileActivation === true;
     var preferences = videoOptions();
     var tileDestination = ['floating', 'wikitube', 'full-video'].indexOf(preferences.tileTapDestination) !== -1
@@ -1315,8 +1396,8 @@
     var wantFloating = keepParked || (!wantTheater && (tileActivation
       ? tileDestination === 'floating' : (resumeOpts?.floating === true || !!resumeOpts?.inlineMount)));
     var wantFullVideo = tileActivation && !keepParked && tileDestination === 'full-video';
-    var canReuseOpenPlayer = isOpen && currentFoundUpId === foundupId &&
-      (ytReady || (resumedHiddenSession && !stage.querySelector('iframe'))) &&
+    var canReuseOpenPlayer = isOpen && (openingDocument || matchesRetainedMedia(queue[targetIndex]) || (currentFoundUpId === foundupId &&
+      (ytReady || (resumedHiddenSession && !stage.querySelector('iframe'))))) &&
       (resumeOpts?.preserveInstance !== false);
     // Compare actual provider identity while the old queue still names the
     // playing clip. A reordered/refreshed queue can move it to another index.
@@ -1328,18 +1409,37 @@
     var sameRetainedFile = resumedHiddenSession && !stage.querySelector('iframe') &&
       ((previousVideo?.source_url || previousVideo?.sourceUrl) &&
        (previousVideo.source_url || previousVideo.sourceUrl) === (nextVideo?.source_url || nextVideo?.sourceUrl));
-    var sameTileMedia = (tileActivation || resumedHiddenSession) && canReuseOpenPlayer &&
-      ((previousVideoId && previousVideoId === nextVideoId && ytActiveVideoId === nextVideoId && ytHost === nextEmbed?.origin) || sameRetainedFile);
+    var sameTileMedia = canReuseOpenPlayer && !openingDocument &&
+      (matchesRetainedMedia(queue[targetIndex]) || ((tileActivation || resumedHiddenSession) &&
+      ((previousVideoId && previousVideoId === nextVideoId && ytActiveVideoId === nextVideoId && ytHost === nextEmbed?.origin) || sameRetainedFile)));
 
     // If switching videos within an already-open player for the same FoundUp, keep live <iframe>!
     if (canReuseOpenPlayer) {
+      if (openingDocument) holdContentGeometry();
+      var changedContentScope = currentFoundUpId !== foundupId;
+      if (openingDocument || changedContentScope) {
+        onClose = resumeOpts?.onClose || null;
+        onSelectChange = resumeOpts?.onSelectChange || null;
+        onQueueEnd = resumeOpts?.onQueueEnd || null;
+        onPinchReturn = resumeOpts?.onPinchReturn || null;
+        onReturnToMall = resumeOpts?.onReturnToMall || null;
+        onResumeFromMall = resumeOpts?.onResumeFromMall || null;
+        scopedPlayer = !!resumeOpts?.returnTile || resumeOpts?.scoped === true;
+        container.classList.toggle('scoped-player', scopedPlayer);
+      }
+      currentFoundUpId = foundupId;
       currentQueue = queue;
+      selectionScopeContext = nextScopeContext;
       if (sameTileMedia) currentIndex = targetIndex;
       filteredIndices = null;
       if (!resumedHiddenSession) railQuery = null;
       matchesQuery = resumeOpts?.matchesQuery || matchesQuery;
       if (resumeOpts?.returnTile || resumeOpts?.returnFocusTo) {
         returnTile = resumeOpts.returnTile || resumeOpts.returnFocusTo;
+        var callerField = returnTile.closest?.('.mall-tile-field-wrapper');
+        var callerRow = returnTile.closest?.('.mall-category-track');
+        returnScroll = callerField ? { field: callerField, top: callerField.scrollTop, left: callerField.scrollLeft,
+          height: callerField.clientHeight, tileTop: returnTile.offsetTop, rowTrack: callerRow, rowLeft: callerRow?.scrollLeft } : null;
       }
       if (resumeOpts?.onClose) onClose = resumeOpts.onClose;
       if (resumeOpts?.onSelectChange) onSelectChange = resumeOpts.onSelectChange;
@@ -1352,13 +1452,19 @@
       failedQueueIndices.clear();
       consecutiveAutoSkips = 0;
       queueHalted = false;
+      renderRail();
       if (tucked && !keepParked) untuck({ silent: true });
-      if (wantFullVideo) {
+      // Return to tiles releases the Dock loan and modal boundary. Re-enter the
+      // existing presentation when its retained provider receives a document.
+      if (openingDocument) restoreContentPresentation();
+      else if (wantFullVideo) {
         if (!container.classList.contains('video-player-full-video')) applyWikiTubePresentation(false, true);
-      } else if (wantTheater && !theater) setTheater(true, returnTile);
-      else if (wantFloating && !floating) applyFloatingPresentation();
-      else if (!wantTheater && !wantFloating && !wikitube) applyWikiTubePresentation(false);
+      } else if (!openingDocument && wantTheater && !theater) setTheater(true, returnTile);
+      else if (!openingDocument && wantFloating && !floating) applyFloatingPresentation();
+      else if (!openingDocument && !wantTheater && !wantFloating && !wikitube) applyWikiTubePresentation(false);
       if (sameTileMedia) {
+        setContentView('tv');
+        rememberMountedMedia();
         titleEl.textContent = nextVideo.title || '';
         var sameFrame = stage.querySelector('iframe');
         if (sameFrame) sameFrame.title = 'YouTube video \u2014 ' + titleEl.textContent;
@@ -1434,6 +1540,7 @@
 
     currentFoundUpId = foundupId;
     currentQueue = queue;
+    selectionScopeContext = nextScopeContext;
     currentIndex = targetIndex;
     isOpen = true;
     container.classList.add('open');
@@ -1499,8 +1606,16 @@
     if (!isOpen) return;
     var restore = options?.restore !== false;
     var wasMallHidden = mallHidden;
-
     flushCurrentPlaybackPosition();
+    closeChat({ restore: false });
+    hudControlsOpen = false;
+    container.removeAttribute('data-hud-open');
+    resetContentView(true);
+    documentCanvases.clear();
+    docCanvasState = null;
+    retainedMedia = null;
+    retainedContent = null;
+
     pausePlayback();
     pendingResumeSeconds = null;
 
@@ -1542,6 +1657,7 @@
 
     currentQueue = [];
     currentFoundUpId = null;
+    selectionScopeContext = null;
     currentEntryIdentity = undefined;
     currentIndex = -1;
 
@@ -1604,6 +1720,7 @@
       try { muteOnStart = ytPlayer?.isMuted?.() ?? muteOnStart; } catch (e) { /* provider not ready */ }
     }
     flushCurrentPlaybackPosition();
+    rememberMountedMedia();
     pendingResumeSeconds = null;
     if (navOpts?.selectionOnly && tucked) {
       pausePlayback();
@@ -1715,6 +1832,8 @@
   }
 
   function handleVideoEnded() {
+    // A reading/room scope never advances its document queue from media events.
+    if (contentView !== 'tv' || isPublicDocItem(currentQueue[currentIndex])) return;
     if (!isPlaybackDisplayed()) { pausePlayback(); return; }
     if (!videoOptions().autoplayNext) {
       autoplayRequested = false;
@@ -2172,8 +2291,689 @@
   }
 
   // ─── Render Video ───
+  // The qualified HPC R4 Canvas/HUD controller is reused on Play's newer
+  // presentation and caller-return owner. Content changes never tear down stage.
+  function mediaIdentity(video) {
+    return JSON.stringify([video?.video_id || video?.videoId || video?.id || null,
+      video?.embed_url || video?.embedUrl || null, video?.source_url || video?.sourceUrl || null]);
+  }
+
+  function captureSelectionOwner() {
+    return { queue: currentQueue, index: currentIndex, foundupId: currentFoundUpId, entryIdentity: currentEntryIdentity, contentContext: roomContext(),
+      scoped: scopedPlayer, returnTile: returnTile, returnScroll: returnScroll, onClose: onClose,
+      onSelectChange: onSelectChange, onQueueEnd: onQueueEnd, onPinchReturn: onPinchReturn,
+      onReturnToMall: onReturnToMall, onResumeFromMall: onResumeFromMall, getCanvasLeaf: getCanvasLeaf,
+      query: scopedQueueQuery, railQuery: railQuery, filteredIndices: filteredIndices, matchesQuery: matchesQuery };
+  }
+
+  function restoreSelectionOwner(owner) {
+    if (!owner) return;
+    currentQueue = owner.queue; currentIndex = owner.index; currentFoundUpId = owner.foundupId;
+    currentEntryIdentity = owner.entryIdentity; scopedPlayer = owner.scoped;
+    selectionScopeContext = normalizeSelectionContext(owner.contentContext);
+    returnTile = owner.returnTile; returnScroll = owner.returnScroll;
+    onClose = owner.onClose; onSelectChange = owner.onSelectChange; onQueueEnd = owner.onQueueEnd;
+    onPinchReturn = owner.onPinchReturn; onReturnToMall = owner.onReturnToMall; onResumeFromMall = owner.onResumeFromMall;
+    getCanvasLeaf = owner.getCanvasLeaf; scopedQueueQuery = owner.query; railQuery = owner.railQuery;
+    filteredIndices = owner.filteredIndices; matchesQuery = owner.matchesQuery;
+    if (memberQueueDock) memberQueueDock.input.value = owner.query;
+    queueSearch.value = owner.query;
+    container.classList.toggle('scoped-player', scopedPlayer);
+    updateVideoCaption(currentQueue[currentIndex]); renderRail(); updateRailSelection(); syncTopBarButtons();
+  }
+
+  function rememberMountedMedia() {
+    var video = currentQueue[currentIndex];
+    if (!video || isPublicDocItem(video) || !stage?.querySelector('iframe, video, .member-card-animation')) return;
+    retainedMedia = { video: video, foundupId: currentFoundUpId, identity: mediaIdentity(video), owner: captureSelectionOwner() };
+  }
+
+  function matchesRetainedMedia(video) {
+    return !!retainedMedia && retainedMedia.identity === mediaIdentity(video) &&
+      !!stage?.querySelector('iframe, video, .member-card-animation');
+  }
+
+  function admittedCanvasLeaf() {
+    if (!isOpen || tucked || typeof getCanvasLeaf !== 'function') return null;
+    var video = currentQueue[currentIndex];
+    var id = video && (video.video_id || video.videoId || video.id);
+    if (typeof id !== 'string' || !id || typeof currentFoundUpId !== 'string') return null;
+    try {
+      var leaf = getCanvasLeaf(id, video);
+      return leaf?.kind === 'about' && leaf.foundupId === currentFoundUpId && leaf.tileId === id &&
+        typeof leaf.rootScope === 'string' && leaf.content && typeof leaf.content === 'object' &&
+        !Array.isArray(leaf.content) ? leaf : null;
+    } catch (error) { return null; }
+  }
+
+  function holdContentGeometry() {
+    if (!contentGeometry && viewerFrame) {
+      var box = viewerFrame.getBoundingClientRect();
+      if (box.height < 1) box = stage.getBoundingClientRect();
+      contentGeometry = { width: box.width, height: box.height };
+      viewerFrame.style.setProperty('--viewer-slot-height', Math.max(200, box.height) + 'px');
+      container.classList.add('video-player-slots-retained');
+    }
+  }
+
+  function resetContentView(clear) {
+    contentView = 'tv';
+    canvasResumePlayback = false;
+    if (!canvasPane) return;
+    stage.hidden = false; stage.inert = false;
+    canvasPane.hidden = true; chatPane.hidden = true;
+    container.dataset.contentView = 'tv';
+    container.classList.remove('video-player-content-active', 'video-player-media-alongside', 'public-doc-player');
+    if (clear) {
+      canvasPane.replaceChildren(); chatPane.replaceChildren();
+      canvasLeafKey = null; contentGeometry = null;
+      container.classList.remove('video-player-slots-retained');
+      viewerFrame.style.removeProperty('--viewer-slot-height');
+    }
+  }
+
+  function resumeMountedMedia() {
+    if (hudControlsOpen || !isPlaybackDisplayed()) return;
+    autoplayRequested = true;
+    if (requestYouTubePlay) requestYouTubePlay({ preserveAudio: true });
+    else playNativeMedia()?.catch(function () { reportHTML5('autoplay-blocked', 'Use Play video to resume.'); });
+  }
+
+  function canShowMediaAlongside() {
+    var box = viewerFrame?.getBoundingClientRect();
+    return !!stage?.querySelector('iframe, video') && !!box && box.width >= 620 && box.height >= 200;
+  }
+
+  function syncCanvasPresentationControls() {
+    if (!isOpen || contentView !== 'canvas' || !docCanvasState) return;
+    if (container.classList.contains('video-player-media-alongside') && !canShowMediaAlongside()) {
+      setContentView('canvas', { keepMediaVisible: false });
+      return;
+    }
+    for (var entry of documentCanvases.values()) {
+      if (entry.node === canvasPane.firstElementChild) { entry.syncControls?.(); break; }
+    }
+  }
+
+  function setContentView(view, options) {
+    if (view === 'chat') return openChat(options?.context || options);
+    if (!['tv', 'canvas'].includes(view) || !isOpen || tucked) return false;
+    if (view === 'tv' && !stage.querySelector('iframe, video, .member-card-animation')) return false;
+    if (view === 'canvas' && !isPublicDocItem(currentQueue[currentIndex]) && !retainedContent && !admittedCanvasLeaf()) return false;
+    if (contentView === 'chat') closeChat({ restore: false });
+    if (view === 'tv') {
+      if (!stage.querySelector('iframe, video, .member-card-animation')) return false;
+      if (isPublicDocItem(currentQueue[currentIndex])) {
+        retainedContent = captureSelectionOwner();
+        restoreSelectionOwner(retainedMedia?.owner);
+      }
+      var resume = !container.classList.contains('video-player-media-alongside') && canvasResumePlayback;
+      resetContentView(false);
+      if (resume && hudControlsOpen) hudResumePlayback = true;
+      else if (resume) resumeMountedMedia();
+      window.dispatchEvent(new CustomEvent('mallContentViewChange', { detail: { view: contentView } }));
+      return true;
+    }
+    if (!isPublicDocItem(currentQueue[currentIndex]) && retainedContent) { rememberMountedMedia(); restoreSelectionOwner(retainedContent); }
+    var selected = currentQueue[currentIndex];
+    var leaf = null;
+    if (isPublicDocItem(selected)) {
+      holdContentGeometry();
+      if (docCanvasState?.docId !== selected.public_doc.doc_id ||
+          docCanvasState?.foundupId !== selected.public_doc.foundup_id || !canvasPane.firstChild) createPublicDocCanvas(selected);
+      canvasPane.dataset.foundupId = selected.public_doc.foundup_id || currentFoundUpId;
+      canvasPane.dataset.tileId = selected.public_doc.doc_id;
+    } else {
+      leaf = admittedCanvasLeaf();
+      if (!leaf || !window.mallPlanes?.createAboutContent) return false;
+      var key = [leaf.rootScope, leaf.foundupId, leaf.tileId].join('|');
+      if (canvasLeafKey !== key || docCanvasState || !canvasPane.firstChild) {
+        var article;
+        try { article = window.mallPlanes.createAboutContent(leaf.content); } catch (error) { return false; }
+        if (!article) return false;
+        holdContentGeometry();
+        canvasPane.replaceChildren(article); canvasPane.scrollTop = 0;
+        canvasLeafKey = key; docCanvasState = null;
+      }
+      canvasPane.dataset.rootScope = leaf.rootScope;
+      canvasPane.dataset.foundupId = leaf.foundupId;
+      canvasPane.dataset.tileId = leaf.tileId;
+    }
+    if (contentView === 'tv') canvasResumePlayback = hudControlsOpen ? hudResumePlayback :
+      playbackStatus?.state === 'playing' && isPlaybackDisplayed();
+    else if (container.classList.contains('video-player-media-alongside')) canvasResumePlayback =
+      hudControlsOpen ? hudResumePlayback : playbackStatus?.state === 'playing' && isPlaybackDisplayed();
+    var alongside = options?.keepMediaVisible === true && canShowMediaAlongside();
+    if (!alongside) pausePlayback({ preserveCanvasResume: true });
+    contentView = 'canvas';
+    container.dataset.contentView = 'canvas';
+    container.classList.add('video-player-content-active');
+    container.classList.toggle('public-doc-player', isPublicDocItem(selected));
+    container.classList.toggle('video-player-media-alongside', alongside);
+    stage.hidden = !alongside; stage.inert = !alongside;
+    canvasPane.hidden = false; chatPane.hidden = true;
+    syncCanvasPresentationControls();
+    canvasPane.focus({ preventScroll: true });
+    if (alongside && canvasResumePlayback) resumeMountedMedia();
+    window.dispatchEvent(new CustomEvent('mallContentViewChange', { detail: { view: contentView, alongside: alongside } }));
+    return true;
+  }
+
+  function normalizeSelectionContext(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getOwnPropertySymbols(value).length) return null;
+    var proto = Object.getPrototypeOf(value);
+    if (proto !== null && Object.getPrototypeOf(proto) !== null) return null;
+    if (!Object.getOwnPropertyNames(value).every(function(key) {
+      var descriptor = Object.getOwnPropertyDescriptor(value, key);
+      return ['foundupId', 'tileId', 'level', 'sourceRevision'].includes(key) && descriptor && 'value' in descriptor;
+    })) return null;
+    if (typeof value.foundupId !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(value.foundupId) ||
+        ['constructor', 'prototype', '__proto__'].includes(value.foundupId) ||
+        typeof value.tileId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9:._/-]{0,159}$/.test(value.tileId) ||
+        value.tileId.includes('//') || value.tileId.split('/').includes('..') ||
+        !Number.isSafeInteger(value.level) || value.level < 0 || value.level > 64 ||
+        (value.sourceRevision !== undefined && (typeof value.sourceRevision !== 'string' || !/^[a-f0-9]{40}$/.test(value.sourceRevision)))) return null;
+    var result = { foundupId: value.foundupId, tileId: value.tileId, level: value.level };
+    if (value.sourceRevision !== undefined) result.sourceRevision = value.sourceRevision;
+    return Object.freeze(result);
+  }
+
+  function selectionContextForOpen(foundupId, item) {
+    var records = [], field = null;
+    try {
+      records = window.mallTileField?.getLoadedCatalog?.() || [];
+      field = normalizeSelectionContext(window.mallTileField?.getContentScopeContext?.());
+    } catch (_) { /* Missing caller context cannot confer a tenant identity. */ }
+    var record = Array.isArray(records) ? records.find(function(entry) { return entry.foundup_id === foundupId; }) : null;
+    var registered = window.mallVideoProjection?.getRegisteredScope?.(foundupId);
+    var owner = record && Object.prototype.hasOwnProperty.call(record, 'canonical_foundup_id') ?
+      (record.canonical_foundup_id || 'mall') :
+      (registered?.canonicalDestination === true ? foundupId : 'mall');
+    var doc = isPublicDocItem(item) ? item.public_doc : null;
+    var tileId = doc?.doc_id || item?.entity_id || item?.video_id || item?.id || owner;
+    var level = owner === 'mall' ? 1 : 2;
+    var fieldBelongsToCaller = field && (field.foundupId === owner ||
+      (field.foundupId === foundupId && !!record));
+    if (fieldBelongsToCaller) level = field.tileId === tileId ? field.level : field.level + 1;
+    var context = { foundupId: owner, tileId: tileId, level: level };
+    if (doc) {
+      if (doc.foundup_id !== owner) return null;
+      context.sourceRevision = doc.pinned_revision;
+    } else if (fieldBelongsToCaller && field.tileId === tileId && field.sourceRevision) context.sourceRevision = field.sourceRevision;
+    return normalizeSelectionContext(context);
+  }
+
+  function roomContext(explicit) {
+    if (explicit !== undefined) return normalizeSelectionContext(explicit);
+    if (contentView === 'chat' && chatContext) return normalizeSelectionContext(chatContext);
+    if (!selectionScopeContext) return null;
+    var item = currentQueue[currentIndex], doc = isPublicDocItem(item) ? item.public_doc : null;
+    var context = Object.assign({}, selectionScopeContext);
+    var tileId = doc?.doc_id || item?.entity_id || item?.video_id || item?.id || context.tileId;
+    if (tileId !== context.tileId) delete context.sourceRevision;
+    context.tileId = tileId;
+    if (doc) {
+      if (doc.foundup_id !== context.foundupId) return null;
+      context.sourceRevision = doc.pinned_revision;
+    }
+    return normalizeSelectionContext(context);
+  }
+
+  function renderRoom(result) {
+    chatPane.replaceChildren();
+    chatPane.dataset.status = result.status;
+    var heading = document.createElement('h2');
+    heading.textContent = result.status === 'ready' ? result.room.title : 'WAVE Chat';
+    var note = document.createElement('p');
+    note.setAttribute('role', 'status');
+    note.textContent = result.status === 'ready' ? 'Local read-only test room. Sending is unavailable.' :
+      result.status === 'loading' ? 'Checking this room…' :
+      ['denied', 'revoked', 'stale'].includes(result.status) ? 'This room is unavailable for this context.' :
+      'WAVE rooms are not connected in this build.';
+    var back = document.createElement('button');
+    back.type = 'button'; back.className = 'video-player-doc-btn';
+    back.dataset.action = 'chat-back'; back.textContent = 'Back to content';
+    back.addEventListener('click', function () { closeChat(); });
+    chatPane.append(heading, note, back);
+    if (result.status === 'ready') {
+      var list = document.createElement('ol'); list.className = 'video-player-chat-messages';
+      result.room.messages.forEach(function (message) {
+        var row = document.createElement('li'), author = document.createElement('strong'), body = document.createElement('p');
+        author.textContent = message.author; body.textContent = message.text;
+        row.append(author, body); list.append(row);
+      });
+      chatPane.append(list);
+    }
+  }
+
+  async function openChat(explicit) {
+    ensureDOM();
+    var context = roomContext(explicit);
+    if (!context) return false;
+    var epoch = ++chatEpoch;
+    var wasAlongside = container.classList.contains('video-player-media-alongside');
+    if (contentView === 'tv' || wasAlongside) canvasResumePlayback = hudControlsOpen ? hudResumePlayback :
+      playbackStatus?.state === 'playing' && isPlaybackDisplayed();
+    if (contentView !== 'chat') chatReturn = { view: contentView, wasOpen: isOpen, focus: document.activeElement,
+      doc: docCanvasState, canvasScroll: canvasPane.scrollTop, resume: canvasResumePlayback, alongside: wasAlongside };
+    if (!isOpen) {
+      currentFoundUpId = context.foundupId; isOpen = true;
+      container.classList.add('open'); applyWikiTubePresentation(false);
+    }
+    holdContentGeometry();
+    pausePlayback({ preserveCanvasResume: true });
+    contentView = 'chat'; chatContext = context;
+    container.dataset.contentView = 'chat';
+    container.classList.add('video-player-content-active');
+    container.classList.remove('video-player-media-alongside');
+    stage.hidden = true; stage.inert = true; canvasPane.hidden = true; chatPane.hidden = false;
+    renderRoom({ status: 'loading' }); chatPane.focus({ preventScroll: true });
+    roomUnsubscribe?.();
+    roomUnsubscribe = window.mallWaveRooms?.subscribe?.(function (event) {
+      if (epoch !== chatEpoch || contentView !== 'chat') return;
+      if (['revoked', 'denied', 'stale', 'context-changed'].includes(event.status)) {
+        // Purge inaccessible room text immediately; return controls remain usable.
+        renderRoom({ status: event.status });
+      }
+    }) || null;
+    var result;
+    try { result = await window.mallWaveRooms?.open?.(context) || { status: 'unavailable' }; }
+    catch (error) { result = { status: 'unavailable' }; }
+    if (epoch !== chatEpoch || contentView !== 'chat') return false;
+    renderRoom(result);
+    window.dispatchEvent(new CustomEvent('mallContentViewChange', { detail: { view: 'chat', status: result.status } }));
+    return result.status === 'ready';
+  }
+
+  function closeChat(options) {
+    if (contentView !== 'chat' && !chatReturn) return false;
+    ++chatEpoch; roomUnsubscribe?.(); roomUnsubscribe = null;
+    window.mallWaveRooms?.close?.(); chatContext = null;
+    chatPane?.replaceChildren();
+    var previous = chatReturn; chatReturn = null;
+    if (options?.restore === false) { contentView = previous?.view || 'tv'; return true; }
+    if (!previous?.wasOpen) { contentView = 'tv'; close(); return true; }
+    contentView = previous.view;
+    chatPane.hidden = true;
+    if (previous.view === 'canvas') {
+      docCanvasState = previous.doc;
+      stage.hidden = true; stage.inert = true; canvasPane.hidden = false;
+      container.dataset.contentView = 'canvas'; canvasPane.scrollTop = previous.canvasScroll;
+      canvasResumePlayback = previous.resume;
+      if (previous.alongside) setContentView('canvas', { keepMediaVisible: true });
+      syncCanvasPresentationControls();
+    } else {
+      var resume = canvasResumePlayback;
+      resetContentView(false);
+      if (resume) resumeMountedMedia();
+    }
+    previous.focus?.isConnected && previous.focus.focus({ preventScroll: true });
+    window.dispatchEvent(new CustomEvent('mallContentViewChange', { detail: { view: contentView } }));
+    return true;
+  }
+
+  function setHudOpen(open, options) {
+    if (!isOpen) return false;
+    if (open) {
+      if (hudControlsOpen) return true;
+      hudResumePlayback = playbackStatus?.state === 'playing' && isPlaybackDisplayed();
+      hudControlsOpen = true;
+      pausePlayback({ preserveCanvasResume: true }); container.dataset.hudOpen = 'true';
+    } else {
+      var resume = options?.resume !== false && hudResumePlayback;
+      hudControlsOpen = false; hudResumePlayback = false; container.removeAttribute('data-hud-open');
+      if (resume) resumeMountedMedia();
+    }
+    return true;
+  }
+
+  // Manifest-approved public GitHub documentation & read-only skills canvas.
+  // Reuses #videoPlayerFullscreen and .video-player-queue-rail; never executes skills.
+  var docCanvasState = null;
+
+  function isPublicDocItem(video) {
+    var doc = video?.public_doc;
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return false;
+    if (doc.approval_status !== 'MANIFEST_APPROVED_PUBLIC_GITHUB' &&
+        !(doc.approval_status === 'SHELL_ALLOWLIST_APPROVED_PUBLIC_GITHUB' &&
+          doc.foundup_id === 'mall' && doc.scope_kind === 'mall_shell')) return false;
+    if (doc.read_only !== true || doc.executable_from_reader !== false) return false;
+    if (typeof doc.doc_id !== 'string' || !doc.doc_id || !Array.isArray(doc.sections) || !doc.sections.length) return false;
+    try {
+      var parsedUrl = new URL(doc.canonical_github_url);
+      if (parsedUrl.origin !== 'https://github.com' || !/^[a-f0-9]{40}$/i.test(doc.pinned_revision || '')) return false;
+      var pinnedPath = '/blob/' + doc.pinned_revision + '/';
+      var at = parsedUrl.pathname.indexOf(pinnedPath);
+      if (at < 0 || decodeURIComponent(parsedUrl.pathname.slice(at + pinnedPath.length)) !== doc.source_path) return false;
+    } catch (e) {
+      return false;
+    }
+    return true;
+  }
+
+  function createPublicDocCanvas(video) {
+    var doc = video.public_doc;
+    var generation = renderGeneration;
+    // A cache hit restores the current document's status too. A retained media
+    // session owns its own playback status and must remain untouched.
+    if (!retainedMedia) playbackStatus = {
+      provider: 'public-doc',
+      state: 'reading',
+      videoId: doc.doc_id,
+      mode: currentModeName(),
+      tucked: false
+    };
+    var cacheKey = [doc.foundup_id || currentFoundUpId, doc.doc_id, doc.pinned_revision].join('|');
+    var cached = documentCanvases.get(cacheKey);
+    if (cached) {
+      docCanvasState = cached.state;
+      canvasPane.replaceChildren(cached.node);
+      cached.syncControls?.();
+      return;
+    }
+    var foundupId = doc.foundup_id || currentFoundUpId || 'classaction';
+    var firstSectionId = doc.sections[0]?.section_id || 'sec-1';
+    docCanvasState = {
+      foundupId: foundupId,
+      docId: doc.doc_id,
+      kind: doc.kind || 'document',
+      title: doc.title || video.title || doc.doc_id,
+      mode: 'doc',
+      sectionId: firstSectionId,
+      scrollTop: 0,
+      savedReturn: null
+    };
+
+    var readingState = docCanvasState;
+    var canvas = document.createElement('section');
+    canvas.className = 'video-player-doc-canvas';
+    canvas.setAttribute('aria-label', (doc.title || 'Public documentation') + ' — read-only canvas');
+    canvas.dataset.docId = doc.doc_id;
+    canvas.dataset.docKind = doc.kind || 'document';
+    canvas.dataset.readOnly = 'true';
+    canvas.dataset.executable = 'false';
+
+    // Public read-only projection: presentation and media controls only.
+    var modeBar = document.createElement('div');
+    modeBar.className = 'video-player-doc-mode-bar';
+    modeBar.setAttribute('role', 'toolbar');
+    modeBar.setAttribute('aria-label', 'Canvas reading and video controls');
+
+    var fsBtn = document.createElement('button');
+    fsBtn.type = 'button';
+    fsBtn.className = 'video-player-doc-btn';
+    fsBtn.dataset.docAction = 'toggle-fullscreen';
+    function supportsAlongside() {
+      return !!retainedMedia && canShowMediaAlongside();
+    }
+    function syncFsButton() {
+      var isFull = container.classList.contains('video-player-full-video');
+      var alongside = container.classList.contains('video-player-media-alongside');
+      fsBtn.textContent = supportsAlongside() ? (alongside ? 'Canvas only' : 'Video alongside') : (isFull ? 'Split Canvas' : 'Full Screen');
+      fsBtn.setAttribute('aria-pressed', String(supportsAlongside() ? alongside : isFull));
+      fsBtn.dataset.canvasControl = supportsAlongside() ? 'media-alongside' : 'presentation';
+      fsBtn.setAttribute('aria-label', fsBtn.textContent);
+    }
+    syncFsButton();
+
+    var videosBtn = document.createElement('button');
+    videosBtn.type = 'button';
+    videosBtn.className = 'video-player-doc-btn';
+    videosBtn.dataset.docAction = 'videos';
+    videosBtn.textContent = 'Videos';
+    videosBtn.setAttribute('aria-pressed', 'false');
+
+    modeBar.append(fsBtn, videosBtn);
+
+    // Provenance & read-only metadata bar.
+    var meta = document.createElement('div');
+    meta.className = 'video-player-doc-meta';
+    var kindBadge = document.createElement('span');
+    kindBadge.className = 'video-player-doc-kind' + (doc.kind === 'skill' ? ' is-skill' : '');
+    kindBadge.textContent = doc.kind === 'skill' ? 'SKILL · READ-ONLY' : String(doc.kind || 'document').toUpperCase();
+    var notice = document.createElement('span');
+    notice.className = 'video-player-doc-notice';
+    notice.textContent = doc.execution_notice || (doc.kind === 'skill'
+      ? 'Read-only skill view — reading a skill never executes it.'
+      : 'Manifest-approved public GitHub documentation (read-only).');
+    var revLink = document.createElement('a');
+    revLink.className = 'video-player-doc-github';
+    revLink.href = doc.canonical_github_url;
+    revLink.target = '_blank';
+    revLink.rel = 'noopener noreferrer';
+    revLink.textContent = 'GitHub ' + doc.source_path + ' @ ' + String(doc.pinned_revision || '').slice(0, 7);
+    meta.append(kindBadge, notice, revLink);
+
+    // Chapter / section anchor strip (stays usable in Full Screen when queue rail is hidden).
+    var chapters = document.createElement('nav');
+    chapters.className = 'video-player-doc-chapters';
+    chapters.setAttribute('aria-label', 'Document sections');
+    var chapterButtons = {};
+
+    // Scrollable read-only document body.
+    var scrollEl = document.createElement('div');
+    scrollEl.className = 'video-player-doc-scroll';
+    scrollEl.tabIndex = 0;
+    scrollEl.setAttribute('role', 'region');
+    scrollEl.setAttribute('aria-label', 'Document text');
+
+    var overview = doc.overview;
+    if (overview && (overview.outcome || overview.solution || overview.pain)) {
+      var overviewCard = document.createElement('aside');
+      overviewCard.className = 'video-player-doc-overview';
+      var ovTitle = document.createElement('h3');
+      ovTitle.textContent = 'FoundUp Overview';
+      overviewCard.append(ovTitle);
+      [['Outcome', overview.outcome], ['Solution', overview.solution], ['Pain', overview.pain]].forEach(function (pair) {
+        if (!pair[1]) return;
+        var row = document.createElement('p');
+        var label = document.createElement('strong');
+        label.textContent = pair[0] + ': ';
+        row.append(label, document.createTextNode(pair[1]));
+        overviewCard.append(row);
+      });
+      scrollEl.append(overviewCard);
+    }
+
+    var sectionEls = [];
+    doc.sections.forEach(function (sec, sIdx) {
+      var secId = sec.section_id || ('sec-' + (sIdx + 1));
+      var headingText = sec.heading || ('Section ' + (sIdx + 1));
+
+      var cBtn = document.createElement('button');
+      cBtn.type = 'button';
+      cBtn.className = 'video-player-doc-chapter-btn' + (sIdx === 0 ? ' active' : '');
+      cBtn.dataset.sectionJump = secId;
+      cBtn.textContent = headingText;
+      if (sIdx === 0) cBtn.setAttribute('aria-current', 'true');
+      chapters.append(cBtn);
+      chapterButtons[secId] = cBtn;
+
+      var secEl = document.createElement('section');
+      secEl.className = 'video-player-doc-section';
+      secEl.dataset.sectionId = secId;
+      var h3 = document.createElement('h3');
+      h3.textContent = headingText;
+      var body = document.createElement('pre');
+      body.className = 'video-player-doc-body';
+      body.textContent = sec.body || '';
+      secEl.append(h3, body);
+      scrollEl.append(secEl);
+      sectionEls.push({ id: secId, heading: headingText, el: secEl });
+
+      cBtn.addEventListener('click', function () {
+        var top = Math.max(0, secEl.offsetTop - 8);
+        scrollEl.scrollTop = top;
+        setActiveSection(secId);
+        if (docCanvasState) {
+          docCanvasState.scrollTop = scrollEl.scrollTop;
+        }
+      });
+    });
+
+    if (Array.isArray(doc.missing_sources) && doc.missing_sources.length) {
+      var missingBox = document.createElement('aside');
+      missingBox.className = 'video-player-doc-missing';
+      var mTitle = document.createElement('h3');
+      mTitle.textContent = 'Unavailable / Held Sources (Explicit)';
+      missingBox.append(mTitle);
+      doc.missing_sources.forEach(function (miss) {
+        var mp = document.createElement('p');
+        var tag = document.createElement('strong');
+        tag.textContent = String(miss.source_kind || 'source') + ' [' + String(miss.status || 'MISSING') + ']: ';
+        mp.append(tag, document.createTextNode(String(miss.reason || '')));
+        missingBox.append(mp);
+      });
+      scrollEl.append(missingBox);
+    }
+
+    function setActiveSection(secId) {
+      if (docCanvasState) docCanvasState.sectionId = secId;
+      Object.keys(chapterButtons).forEach(function (id) {
+        var active = id === secId;
+        chapterButtons[id].classList.toggle('active', active);
+        if (active) chapterButtons[id].setAttribute('aria-current', 'true');
+        else chapterButtons[id].removeAttribute('aria-current');
+      });
+    }
+
+    function computeVisibleSectionId() {
+      var currentTop = scrollEl.scrollTop + 24;
+      var matched = sectionEls[0]?.id || firstSectionId;
+      for (var i = 0; i < sectionEls.length; i++) {
+        if (sectionEls[i].el.offsetTop <= currentTop) {
+          matched = sectionEls[i].id;
+        } else {
+          break;
+        }
+      }
+      return matched;
+    }
+
+    scrollEl.addEventListener('scroll', function () {
+      if (!isOpen || docCanvasState !== readingState || !docCanvasState || docCanvasState.mode !== 'doc') return;
+      docCanvasState.scrollTop = scrollEl.scrollTop;
+      setActiveSection(computeVisibleSectionId());
+    }, { passive: true });
+
+    // Videos sub-view inside the exact same WikiTube Canvas stage + Read Source return.
+    var videosPane = document.createElement('div');
+    videosPane.className = 'video-player-doc-videos-pane';
+    videosPane.hidden = true;
+    var vHead = document.createElement('h3');
+    vHead.textContent = 'Videos · ' + (doc.title || doc.doc_id);
+    var vAnchorNote = document.createElement('p');
+    vAnchorNote.className = 'video-player-doc-return-anchor';
+    var vBody = document.createElement('p');
+    vBody.className = 'video-player-doc-videos-note';
+    vBody.textContent = 'No public-approved video reactions are attached to this engineering document in this preview. Private team material stays closed behind separate FoundUp/site team roles.';
+    var vActions = document.createElement('div');
+    vActions.className = 'video-player-doc-videos-actions';
+
+    var readSourceBtn = document.createElement('button');
+    readSourceBtn.type = 'button';
+    readSourceBtn.className = 'video-player-doc-btn video-player-doc-btn-primary';
+    readSourceBtn.dataset.docAction = 'read-source';
+    readSourceBtn.textContent = 'Read Source';
+
+    vActions.append(readSourceBtn);
+    videosPane.append(vHead, vAnchorNote, vBody, vActions);
+
+    function enterVideosView() {
+      if (!docCanvasState) return;
+      if (retainedMedia && stage.querySelector('iframe, video, .member-card-animation')) {
+        docCanvasState.savedReturn = { docId: doc.doc_id, sectionId: computeVisibleSectionId(), scrollTop: scrollEl.scrollTop, wasFullScreen: container.classList.contains('video-player-full-video') };
+        setContentView('tv');
+        return;
+      }
+      var activeSecId = computeVisibleSectionId();
+      var activeSec = sectionEls.find(function (s) { return s.id === activeSecId; });
+      docCanvasState.savedReturn = {
+        docId: doc.doc_id,
+        sectionId: activeSecId,
+        scrollTop: scrollEl.scrollTop,
+        wasFullScreen: container.classList.contains('video-player-full-video')
+      };
+      docCanvasState.mode = 'videos';
+      canvas.classList.add('is-videos-view');
+      scrollEl.hidden = true;
+      chapters.hidden = true;
+      videosPane.hidden = false;
+      videosBtn.setAttribute('aria-pressed', 'true');
+      vAnchorNote.textContent = 'Saved reading position: ' + (activeSec ? activeSec.heading : activeSecId) +
+        ' (' + Math.round(docCanvasState.savedReturn.scrollTop) + 'px)' +
+        (docCanvasState.savedReturn.wasFullScreen ? ' · Full Screen' : ' · Split Canvas');
+      readSourceBtn.focus({ preventScroll: true });
+    }
+
+    function restoreReadSource() {
+      if (!docCanvasState) return;
+      var saved = docCanvasState.savedReturn;
+      docCanvasState.mode = 'doc';
+      canvas.classList.remove('is-videos-view');
+      videosPane.hidden = true;
+      chapters.hidden = false;
+      scrollEl.hidden = false;
+      videosBtn.setAttribute('aria-pressed', 'false');
+      if (saved) {
+        if (saved.wasFullScreen && !container.classList.contains('video-player-full-video')) {
+          applyWikiTubePresentation(false, true);
+        } else if (!saved.wasFullScreen && container.classList.contains('video-player-full-video')) {
+          applyWikiTubePresentation(false, false);
+        }
+        syncFsButton();
+        setActiveSection(saved.sectionId);
+        var targetTop = Math.max(0, Number(saved.scrollTop) || 0);
+        scrollEl.scrollTop = targetTop;
+        docCanvasState.scrollTop = scrollEl.scrollTop;
+        requestAnimationFrame(function () {
+          if (!isOpen || docCanvasState !== readingState || !scrollEl.isConnected || docCanvasState?.mode !== 'doc') return;
+          scrollEl.scrollTop = targetTop;
+          docCanvasState.scrollTop = scrollEl.scrollTop;
+          setActiveSection(saved.sectionId);
+          scrollEl.focus({ preventScroll: true });
+        });
+      }
+    }
+
+    fsBtn.addEventListener('click', function () {
+      if (supportsAlongside()) {
+        setContentView('canvas', { keepMediaVisible: !container.classList.contains('video-player-media-alongside') });
+      } else if (container.classList.contains('video-player-full-video')) {
+        openWikiTube();
+      } else {
+        openFullVideo();
+      }
+      syncFsButton();
+      fsBtn.focus({ preventScroll: true });
+    });
+
+    videosBtn.addEventListener('click', function () {
+      if (retainedMedia && stage.querySelector('iframe, video, .member-card-animation')) enterVideosView();
+      else if (docCanvasState?.mode === 'videos') restoreReadSource();
+      else enterVideosView();
+    });
+
+    readSourceBtn.addEventListener('click', restoreReadSource);
+
+    canvas.append(modeBar, meta, chapters, scrollEl, videosPane);
+    canvasPane.replaceChildren(canvas);
+    documentCanvases.set(cacheKey, { node: canvas, state: readingState, syncControls: syncFsButton });
+    if (documentCanvases.size > 16) documentCanvases.delete(documentCanvases.keys().next().value);
+    resetChromeTimer();
+  }
+
   function updateVideoCaption(video) {
     var sourceLink = topBar.querySelector('.video-player-source');
+    if (isPublicDocItem(video)) {
+      var doc = video.public_doc;
+      sourceLink.href = doc.canonical_github_url;
+      sourceLink.textContent = 'GitHub · ' + doc.pinned_revision.slice(0, 7);
+      sourceLink.setAttribute('aria-label', 'View canonical GitHub source at revision ' + doc.pinned_revision);
+      sourceLink.hidden = false;
+      titleEl.textContent = doc.title || video.title || '';
+      return doc.canonical_github_url;
+    }
     var originalUrl = scopedPlayer ? scopedSourceUrl(video) : '';
     sourceLink.hidden = !originalUrl;
     if (originalUrl) {
@@ -2191,6 +2991,20 @@
     if (!video) return;
     var originalUrl = updateVideoCaption(video);
     var sourceLink = topBar.querySelector('.video-player-source');
+    if (isPublicDocItem(video)) {
+      pendingResumeSeconds = null;
+      createPublicDocCanvas(video);
+      retainedContent = captureSelectionOwner();
+      setContentView('canvas');
+      return;
+    }
+    if (matchesRetainedMedia(video)) {
+      setContentView('tv');
+      if (autoplayRequested && isPlaybackDisplayed()) resumeMountedMedia();
+      return;
+    }
+    resetContentView(false);
+    retainedMedia = { video: video, foundupId: currentFoundUpId, identity: mediaIdentity(video), owner: captureSelectionOwner() };
 
     var embedUrl = video.embed_url || video.embedUrl;
     var sourceUrl = video.source_url || video.sourceUrl;
@@ -2358,13 +3172,21 @@
     queueEmpty.hidden = indices.length !== 0;
     queueTrack.innerHTML = indices.map(function (i) {
       var video = currentQueue[i];
+      if (isPublicDocItem(video)) {
+        var doc = video.public_doc, docSelected = i === currentIndex;
+        return '<button type="button" class="video-player-queue-item video-player-queue-doc-item' + (docSelected ? ' active' : '') +
+          '" data-index="' + i + '" data-doc-id="' + esc(doc.doc_id) + '"' + (docSelected ? ' aria-current="true"' : '') + '>' +
+          '<span class="video-player-queue-doc-badge' + (doc.kind === 'skill' ? ' is-skill' : '') + '">' +
+          esc(doc.kind === 'skill' ? 'SKILL' : String(doc.kind || 'DOC').toUpperCase()) + '</span>' +
+          '<span class="video-player-queue-label">' + esc(doc.title || video.title || doc.doc_id) + '</span></button>';
+      }
       var thumb = video.thumbnail_url || video.thumbnailUrl || video.poster_url || video.posterUrl || '';
       var title = video.title || 'Video ' + (i + 1);
       var selected = i === currentIndex;
       return [
         '<button type="button" class="video-player-queue-item' + (selected ? ' active' : '') +
           '" data-index="' + i + '"' + (selected ? ' aria-current="true"' : '') + '>',
-        '  <img class="video-player-queue-thumb" src="' + esc(thumb) + '" alt="" loading="lazy">',
+        '  <span class="video-player-queue-thumb-box"><img class="video-player-queue-thumb" src="' + esc(thumb) + '" alt="" loading="lazy"></span>',
         '  <span class="video-player-queue-label">' + esc(title) + '</span>',
         '</button>'
       ].join('');
@@ -2465,7 +3287,7 @@
     }, true);
 
     container.addEventListener('touchstart', function (e) {
-      if (!isOpen || theater || tucked) return;
+      if (!isOpen || (theater && contentView === 'tv') || tucked) return;
       if (isInteractiveInputTarget(e.target)) return;
 
       if (e.touches.length === 2) {
@@ -2489,7 +3311,7 @@
     }, { passive: true });
 
     container.addEventListener('touchmove', function (e) {
-      if (!isOpen || theater || tucked) return;
+      if (!isOpen || (theater && contentView === 'tv') || tucked) return;
       if (isInteractiveInputTarget(e.target)) return;
 
       if (e.touches.length === 2) {
@@ -2554,7 +3376,7 @@
 
     // iOS Safari GestureEvent fallback (fires when WebKit synthesizes pinch scale)
     container.addEventListener('gesturechange', function (e) {
-      if (!isOpen || theater || tucked || pinchConsumed || typeof e.scale !== 'number') return;
+      if (!isOpen || (theater && contentView === 'tv') || tucked || pinchConsumed || typeof e.scale !== 'number') return;
       if (isInteractiveInputTarget(e.target)) return;
       e.preventDefault();
       if ((floating || wikitube) && e.scale >= PINCH_OUT_RATIO) {
@@ -2588,11 +3410,11 @@
 
     // Desktop pinch parity: Ctrl/Cmd + wheel
     container.addEventListener('wheel', function (e) {
-      if (!isOpen || theater || tucked) return;
+      if (!isOpen || (theater && contentView === 'tv') || tucked) return;
       if (!e.ctrlKey && !e.metaKey) return;
       // App navigation is confined to noninteractive player chrome. Leave
       // provider controls and ordinary browser zoom gestures alone.
-      if (isInteractiveInputTarget(e.target) || !e.target?.closest?.('.video-player-top-bar, .video-player-gesture-grip')) return;
+      if (isInteractiveInputTarget(e.target) || !e.target?.closest?.('.video-player-top-bar, .video-player-gesture-grip, .video-player-canvas, .video-player-chat')) return;
       e.preventDefault();
       if (e.deltaY < 0 && floating) {
         openPinchDestination();
@@ -2611,6 +3433,14 @@
   function handlePlayerSwipeEnd(dx, dy, target) {
     var absDx = Math.abs(dx);
     var absDy = Math.abs(dy);
+    if (target?.closest?.('.video-player-canvas, .video-player-chat')) {
+      var selection = window.getSelection?.();
+      if (selection && !selection.isCollapsed) return;
+      var scroller = target.closest('.video-player-doc-scroll, .video-player-canvas, .video-player-chat');
+      // Vertical reading remains native. Horizontal and two-finger gestures
+      // retain the same app navigation grammar over the entire Canvas surface.
+      if (absDy >= absDx && scroller && scroller.scrollHeight > scroller.clientHeight + 1) return;
+    }
 
     if (absDx < 15 && absDy < 15) {
       if (wikitube && !target?.closest?.('button, a, input, textarea, select, .video-player-queue-panel')) {
@@ -2729,13 +3559,19 @@
   function handleTopBarClick(e) {
     var btn = e.target.closest('[data-action]');
     if (!btn) return;
+    performAction(btn.dataset.action);
+  }
 
-    var action = btn.dataset.action;
+  function performAction(action, options) {
+    if (!isOpen || !['back', 'expand', 'float', 'tuck', 'prev', 'next', 'enter', 'save', 'share', 'more'].includes(action)) return false;
     resetChromeTimer();
 
     switch (action) {
       case 'back':
-        close();
+        if (contentView === 'chat') closeChat();
+        else if (contentView === 'canvas' && !isPublicDocItem(currentQueue[currentIndex])) setContentView('tv');
+        else if (contentView === 'tv' && retainedContent) setContentView('canvas');
+        else close();
         break;
       case 'expand':
         openFrameDestination();
@@ -2786,6 +3622,7 @@
         showHint('More options');
         break;
     }
+    return true;
   }
 
   function handleRailClick(e) {
@@ -2816,7 +3653,7 @@
 
     switch (e.key) {
       case 'Escape':
-        close();
+        performAction('back');
         break;
       case 'ArrowUp':
       case 'ArrowLeft':
@@ -3008,6 +3845,23 @@
   });
 
   window.mallVideoPlayer = {
+    performAction: performAction,
+    setHudOpen: setHudOpen,
+    setContentView: setContentView,
+    getContentView: function () { return contentView; },
+    canOpenCanvas: function () { return !!retainedContent || isPublicDocItem(currentQueue[currentIndex]) ||
+      (!!admittedCanvasLeaf() && !!window.mallPlanes?.createAboutContent); },
+    openChat: openChat,
+    closeChat: closeChat,
+    getChatContext: function () { return chatContext && { ...chatContext }; },
+    getContentContext: function () { return roomContext(); },
+    getDocCanvasState: function () { return docCanvasState ? { ...docCanvasState,
+      savedReturn: docCanvasState.savedReturn ? { ...docCanvasState.savedReturn } : null } : null; },
+    moveBy: function (dx, dy) {
+      if (!isOpen || !floating || tucked || !Number.isFinite(dx) || !Number.isFinite(dy)) return false;
+      var box = container.getBoundingClientRect();
+      floatingPosition = { x: box.left + dx, y: box.top + dy }; syncFloatingGeometry(); return true;
+    },
     openDesktopVideo: open,
     open: open,
     openFullVideo: openFullVideo,
@@ -3070,6 +3924,7 @@
     isOpen: function () { return isOpen; },
     getFoundUpId: function () { return currentFoundUpId; },
     getCurrentIndex: function () { return currentIndex; },
+    canPrevious: function () { return isOpen && activeSequence().indexOf(currentIndex) > 0; },
     getQueueLength: function () { return currentQueue.length; },
     isCurrentSaved: function () {
       if (!currentFoundUpId || currentIndex < 0) return false;
