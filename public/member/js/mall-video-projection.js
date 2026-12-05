@@ -1263,7 +1263,11 @@
       link.hidden = !player || !permitted;
       if (!link.hidden) link.href = url; else link.removeAttribute('href');
       const blocked = state && ['manual-play', 'autoplay-blocked', 'provider-unknown', 'playback-error', 'embedding-disabled', 'unavailable', 'invalid-video'].includes(state.state);
-      playbackNotice.hidden = !blocked || player?.isTucked?.();
+      // The player owns the provider's current message. The Dock is a fallback,
+      // so the same playback state never puts two notices over the Canvas.
+      const playerNotice = player && document.querySelector('#videoPlayerFullscreen .video-player-status');
+      const playerOwnsNotice = !!(playerNotice && !playerNotice.hidden && playerNotice.textContent?.trim());
+      playbackNotice.hidden = !blocked || player?.isTucked?.() || playerOwnsNotice;
       playbackNotice.textContent = blocked ? (state.message || 'Playback did not start. Use the video controls or open its source in HUD.') : '';
       // The same Back/Views owner serves app content at every public scope.
       // Video commands must not masquerade as document actions or room grants.

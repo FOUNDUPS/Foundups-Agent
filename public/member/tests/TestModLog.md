@@ -26,6 +26,20 @@ These are controlled-provider results, with remote thumbnails blocked and no
 SW/native playback, generic image Canvas, physical phone, hosted or new
 production acceptance. WSP00/71/91/97/99.
 
+After the review-dialog correction, exact597a483f passed519 selected source
+checks,28 CI checks and both11-case controlled local runs. Its isolated build
+passed eight actual HTTPS functional rows across Chromium/WebKit and desktop,
+414x896,390x844 and402x874 CSS viewports. Each matched-state Video/Canvas
+comparison, approved document Full screen/Back and same-preview worker delivery
+passed. These worker responses do not establish offline cache hits, older-worker
+upgrade or Home Screen persistence; native playback was a separate observation.
+
+Independent pixel review still held release: all three Chromium manual-play
+phone views showed overlapping player-ready and Dock-fallback notices in About
+Full screen. Paused WebKit phone views did not reproduce it. The new repair
+deduplicates those notices through the existing player owner. Its rendered
+acceptance remains pending; prior functional PASS does not clear that visual gate.
+
 ## 2026-12-05 — Reconcile the exact current base and approved inventory edition
 
 At12bafe88 all eight uninstrumented Chromium/WebKit core rows passed; failed

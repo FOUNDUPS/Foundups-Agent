@@ -25,10 +25,19 @@ variants explicit viewport coordinates so their close action stays reachable.
 Permissions, admission intent and submission ownership are unchanged. New-head
 checks and rendered reruns are required; no production result is inferred.
 
-Initial entry and fullscreen overlays passed separate focused VM checks; the
-latest combined candidate still requires source-bound tests, actual rendered
-geometry, preview/CI and release readback. Earlier8f7dbb21/fc8 production evidence
-does not validate this follow-up. WSP00/15/71/91/97/99/102.
+At597a483f, 519 selected source checks, all28 GitHub checks and both11-case local
+browser runs passed. The isolated preview then passed eight actual HTTPS
+desktop/phone-size functional rows, including matched Video/Canvas geometry,
+approved documents, Full screen/Back and same-preview worker-controlled reloads.
+Pixel review still held release: manual-play state displayed both the player's
+ready message and a generic Dock warning, overlapping on all three Chrome phone
+sizes. Paused WebKit phone views did not reproduce that state-dependent overlap.
+
+Keep the provider message with its existing player owner and use the Dock notice
+only when that owner has no visible message. This preserves playback failures
+and manual-play guidance without displaying two notices over app content. The
+repair requires new source/rendered validation; the published preview remains
+the immutable counterexample. Production remains8f7dbb21/fc8. WSP00/15/71/91/97/99/102.
 
 ## 2026-12-03 — Define public Canvas and team authorization acceptance
 

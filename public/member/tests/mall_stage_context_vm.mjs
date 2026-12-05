@@ -640,4 +640,35 @@ for (const view of ['canvas', 'chat']) {
     assert.equal(heading.textContent, 'View options'); assert.equal(attributes['dialog-aria-label'], 'View options');
   });
 }
+check('manual-play keeps one provider-owned notice without rewriting its state', () => {
+  const start = projectionSource.indexOf('      const blocked = state &&');
+  const end = projectionSource.indexOf('      // The same Back/Views owner', start);
+  assert.ok(start > 0 && end > start);
+  const primary = { hidden: false, textContent: 'The video is ready to play.' };
+  const notice = {};
+  const state = { state: 'manual-play', provider: 'youtube' };
+  const context = createContext({ state, player: { isTucked: () => false }, playbackNotice: notice,
+    document: { querySelector: selector => {
+      assert.equal(selector, '#videoPlayerFullscreen .video-player-status'); return primary;
+    } } });
+  runInContext(projectionSource.slice(start, end), context, { timeout: 1000 });
+  assert.equal(notice.hidden, true, 'A ready message and generic Dock warning must not overlap.');
+  assert.equal(primary.hidden, false); assert.equal(primary.textContent, 'The video is ready to play.');
+  assert.equal(state.state, 'manual-play', 'Presentation must not invent playback success.');
+});
+check('Dock retains failed-playback fallback when the player has no visible message', () => {
+  const start = projectionSource.indexOf('      const blocked = state &&');
+  const end = projectionSource.indexOf('      // The same Back/Views owner', start);
+  for (const primary of [null, { hidden: true, textContent: 'Hidden prior message' },
+    { hidden: false, textContent: '  ' }]) {
+    const notice = {}, state = { state: 'playback-error', message: 'Provider unavailable.' };
+    const context = createContext({ state, player: { isTucked: () => false }, playbackNotice: notice,
+      document: { querySelector: () => primary } });
+    runInContext(projectionSource.slice(start, end), context, { timeout: 1000 });
+    assert.equal(notice.hidden, false); assert.equal(notice.textContent, 'Provider unavailable.');
+    state.state = 'playing';
+    runInContext('(function(){' + projectionSource.slice(start, end) + '})()', context, { timeout: 1000 });
+    assert.equal(notice.hidden, true);
+  }
+});
 console.log(JSON.stringify({ checks, mode: 'ACTUAL_PURE_FUNCTIONS_AND_HUD_GETTER', media_ui_cycles: 'NOT_EXECUTED', live_backend: 'NOT_USED', network: false }));
