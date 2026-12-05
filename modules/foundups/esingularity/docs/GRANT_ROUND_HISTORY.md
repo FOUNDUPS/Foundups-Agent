@@ -62,6 +62,8 @@ Dates are ISO calendar dates. Times are JST. A dash means not established in thi
 | F-18-2025S-R3 | MOE/RCESPA public-facility PV study and renewable zoning | FY2025 supplementary / 3 | 2026-05-19 | Track 1 then required at least ten facilities; earlier terms not fully inventoried | 2026-07-10; time not checked | CLOSED; 2026-08-24 track 1 selection AOI Energy Solution, Sakai City | VERIFIED PROGRAM only; no YUMORI association | 2026-12-01 | S21c |
 | F-18-2025S-R4 | MOE/RCESPA public-facility PV planning and renewable zoning | FY2025 supplementary / 4 | 2026-07-13 | 09-01 and 10-13 17:00 receipt; inquiry 11-17 noon JST | 2026-11-20 17:00 JST receipt | CLOSED by published deadline; 2026-11-25 second-period results, two track 1 selections elsewhere; final-period outcome unverified | VERIFIED PROGRAM only | 2026-12-01 | S21 |
 | F-18-2026-R1 | MOE/RCESPA public-facility PV planning; track 2 onshore wind zoning only | FY2026 / parallel annual call | 2026-07-13 | 09-01 and 10-13 17:00 receipt; inquiry 11-17 noon JST | 2026-11-20 17:00 JST receipt | CLOSED by published deadline; Oct16 first-period result Oga City track 2 only; later results unverified | VERIFIED PROGRAM only | 2026-12-01 | S21b |
+| F-19-2026-R1 | FISC local-resource product/service development and marketing | FY2026 / first | 2026-08-10 | Qualifying Fukui operator and local resource; historic detailed terms to reverify | 2026-09-30 17:00 JST receipt | CLOSED; outcome not verified | VERIFIED PROGRAM only | 2026-12-07 (internal) | S22a |
+| F-19-2026-R2 | FISC local-resource product/service development and marketing | FY2026 / second | 2026-12-01 | Qualifying Fukui operator, local resource, distinct project, rights, exclusions; committee 2027-02-25 | 2027-01-29 17:00 JST receipt | OPEN; decision planned early April 2027 | VERIFIED PROGRAM only; no YUMORI eligibility/application/selection/award | 2026-12-07 (internal) | S22 |
 
 F-18: internal preparation by 2027-01-15; City joint applicant, qualified PV study partner, 20-year remaining useful life, structural/grid and retention/closure conditions, departmental agreement, prior-study duplication and progress reporting. Earlier supplementary rounds 1/2 require separate term/date inventory. Future calls unannounced; no financing assumption.
 
@@ -91,6 +93,9 @@ No FY2027 call date or continuation is asserted by this queue.
 | P-01 procurement intelligence | 2026-11-05 | Qualification closed 10/23; qualified-bidder proposals 11/04 | Check official procurement outcome/policy implications; never treat the study budget as a subsidy or assume annual recurrence. |
 
 ## Official sources
+
+- S22: https://www.fisc.jp/subsidy/ippin/ ; https://www.fisc.jp/offering/consult/2026/12/173674/ ; https://www.pref.fukui.lg.jp/shigoto/news2026.html (FY2026 second call, Dec1–Jan29 17:00 receipt).
+- S22a: https://www.fisc.jp/offering/consult/2026/08/173674/ (historical first call).
 
 - S20: https://www.env.go.jp/press/press_04394.html ; https://www.env.go.jp/content/000397410.pdf ; https://www.env.go.jp/press/press_05461.html (historical May 11–June 11 call, August 28 selection; catch-up verified 2026-11-25, not a new official change).
 
@@ -138,6 +143,10 @@ No FY2027 call date or continuation is asserted by this queue.
 - Synchronize the existing FIN `Grants & Subsidies` summary and `Grant Calendar` after registry changes; verify formulas and preserve the AWARDED-only financial gate.
 
 ## Change log
+
+### 2026-12-02 — F-19 FY2026 second call and historical first round
+
+Retain both rounds, with the new 2027-01-29 deadline identified as FY2026 second call. Internal review 2026-12-07 for distinct service scope and applicant/rights; no FY2027 call inferred. No project eligibility or funding promoted.
 
 ### 2026-11-27 — F-18 November 25 results and historical round coverage
 
