@@ -292,6 +292,57 @@ check('explicit UI Play clears the closed dialog guard without resuming an old i
   assert.equal(played, 1);
   assert.deepEqual(sequence, ['queue-close-event', 'clear-without-resume', 'reveal', 'explicit-play']);
 });
+function presentationTransitionRuntime() {
+  const h = cachedPresentationRuntime(), calls = { play: 0 }, attributes = {};
+  let displayed = false;
+  h.box.width = 414; h.box.height = 754;
+  Object.assign(h.context.container.classList, {
+    add(...names) { names.forEach(name => h.classes.add(name)); },
+    remove(...names) { names.forEach(name => h.classes.delete(name)); },
+    toggle(name, enabled) { if (enabled) h.classes.add(name); else h.classes.delete(name); }
+  });
+  h.context.container.setAttribute = (name, value) => { attributes[name] = value; };
+  Object.assign(h.context.document, { body: { style: { overflow: '' } }, getElementById: () => null });
+  Object.assign(h.context, { inline: false, floating: false, theater: false, wikitube: true, mallHidden: false,
+    queuePanel: {}, queueSearchForm: {}, previousOverflow: null, returnTile: null, matchesQuery: null,
+    memberQueueDock: null, queueRail: { classList: { add() {} } },
+    untuck() {}, borrowScopedPhoneDock() {}, renderRail() {}, syncTopBarButtons() {}, syncFloatingGeometry() {},
+    resetChromeTimer() {}, playerFocusTarget: () => null, updateRailSelection() {}, requestAnimationFrame: fn => fn(),
+    isPlaybackDisplayed: () => displayed, requestYouTubePlay() { calls.play++; }, autoplayRequested: false,
+    currentModeName: () => h.classes.has('video-player-full-video') ? 'full-video' : 'wikitube',
+    CustomEvent: function (type, options) { this.type = type; this.detail = options.detail; },
+    window: { dispatchEvent() {} } });
+  runInContext(actualFunction(playerSource, 'applyWikiTubePresentation'), h.context, { timeout: 1000 });
+  h.read();
+  return { ...h, calls, setDisplayed(value) { displayed = value; },
+    present(full, attempt = true) { h.context.full = full; h.context.attempt = attempt;
+      runInContext('applyWikiTubePresentation(attempt,full)', h.context, { timeout: 1000 }); } };
+}
+
+check('Canvas presentation changes refresh cached labels without starting its manually paused provider', () => {
+  const h = presentationTransitionRuntime(), geometry = h.context.contentGeometry, provider = h.context.ytPlayer;
+  assert.equal(h.context.fsBtn.textContent, 'Full Screen');
+  h.present(true);
+  assert.equal(h.context.fsBtn.textContent, 'Split Canvas'); assert.equal(h.attributes['aria-pressed'], 'true');
+  assert.equal(h.context.playbackStatus.mode, 'full-video'); assert.equal(h.calls.play, 0);
+  h.present(false);
+  assert.equal(h.context.fsBtn.textContent, 'Full Screen'); assert.equal(h.attributes['aria-pressed'], 'false');
+  assert.equal(h.context.playbackStatus.state, 'paused'); assert.equal(h.context.playbackStatus.mode, 'wikitube');
+  assert.equal(h.context.playbackStatus.videoId, 'retained-hpc-clip'); assert.equal(h.context.autoplayRequested, false);
+  assert.equal(h.context.ytPlayer, provider); assert.equal(provider.getCurrentTime(), 47.125);
+  assert.equal(h.context.contentGeometry, geometry, 'Explicit presentation must retain the WikiTube return footprint');
+  assert.equal(h.context.docCanvasState, h.cached.state); assert.equal(h.context.docCanvasState.scrollTop, 120);
+  assert.equal(h.calls.play, 0);
+});
+
+check('presentation autoplay remains available only to displayed TV and never Canvas or Chat', () => {
+  const h = presentationTransitionRuntime(); h.setDisplayed(true);
+  h.present(true); assert.equal(h.calls.play, 0, 'Visible alongside media still preserves Canvas pause intent');
+  h.context.contentView = 'chat'; h.present(false); assert.equal(h.calls.play, 0);
+  h.context.contentView = 'tv'; h.setDisplayed(false); h.present(true); assert.equal(h.calls.play, 0);
+  h.setDisplayed(true); h.present(false); assert.equal(h.calls.play, 1);
+});
+
 check('retained document re-entry dispatches to the existing presentation without changing its mode', () => {
   const calls = [], caller = {}, classes = new Set();
   const context = createContext({ theater: false, floating: false, returnTile: caller,

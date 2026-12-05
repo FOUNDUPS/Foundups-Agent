@@ -1,3 +1,30 @@
+## 2026-12-05 — Canvas Full Screen and cross-engine replay correction
+
+Sourcea7213562 passed the complete Chromium desktop workspace journey:
+three visible Video/Canvas/Chat/Back loops, stable1366×758 stage, one provider
+and Dock, paused/playing intent, document place, warm worker and wide alongside.
+At414×896,390×844 and402×874 the same repeated loops also completed before
+the gesture probe tried to click a rail intentionally hidden in Full Screen.
+The probe now returns through its actual pinch-in before using that rail.
+
+The phone image separately exposed a real unused full-screen band and stale
+Canvas label. Full Video now fills its existing media panel; returning to
+WikiTube restores the saved frame. Presentation changes refresh controls and
+leave hidden paused media paused without generating a playback warning.
+Actual-function stage checks pass21/21. The gesture probe measures real
+available geometry, label/aria and playback counters on both selected documents.
+
+A harmless two-context probe reproduced a Windows WebKit proxy interaction:
+opening/closing the routed public context invalidated an earlier local context.
+The public journey now finishes before the worker-enabled context is created;
+closed-network denial and proxy settings are unchanged. The qualified finite
+server helper is unchanged. Fresh exact-source/rendered qualification remains
+required, including the previously blocked WebKit worker-warm path.
+
+CI's remaining projection check identified the approved ClassAction skill's
+missing generated Codex mirror. The canonical tooling producer regenerated it
+without changing its source skill or main-required check.
+
 ## 2026-12-05 — Reborrow the shared Dock after retained document entry
 
 Sourcecacb5547 passed519 focused checks and canonical security. Independent

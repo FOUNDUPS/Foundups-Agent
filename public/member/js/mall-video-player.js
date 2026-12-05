@@ -1021,6 +1021,7 @@
 
     syncTopBarButtons();
     syncFloatingGeometry();
+    syncCanvasPresentationControls();
     // Open may filter/render the rail again before the first frame. Reveal its
     // selected clip after that work, using the existing navigation owner.
     if (wikitube) requestAnimationFrame(function () {
@@ -1029,7 +1030,8 @@
     resetChromeTimer();
     playerFocusTarget()?.focus({ preventScroll: true });
 
-    if (attemptImmediatePlay && playbackStatus?.state !== 'playing' && playbackStatus?.state !== 'starting') {
+    if (attemptImmediatePlay && contentView === 'tv' && isPlaybackDisplayed() &&
+        playbackStatus?.state !== 'playing' && playbackStatus?.state !== 'starting') {
       autoplayRequested = true;
       queueHalted = false;
       failedQueueIndices.delete(currentIndex);

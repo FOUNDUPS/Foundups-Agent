@@ -908,6 +908,62 @@ def alongside_media(page, out):
             "policy": "visible active media at >=620px; retained paused provider on narrower surfaces"}
 
 
+def canvas_presentation_probe(page, paused_baseline=None, full=False):
+    """Measure actual available flow space; the floating Dock reserves none."""
+    state = page.evaluate("""() => {
+      const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}};
+      const visible=e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();
+        return !e.hidden&&s.display!=='none'&&s.visibility!=='hidden'&&r.width>0&&r.height>0};
+      const number=(s,k)=>parseFloat(s[k])||0;
+      const viewer=document.getElementById('videoPlayerFullscreen'),panel=viewer.querySelector('.video-player-media-panel'),
+        frame=viewer.querySelector('.video-player-stage-frame');
+      function slot(parent,child){
+        const s=getComputedStyle(parent),c=getComputedStyle(child),r=parent.getBoundingClientRect();
+        const flow=[...parent.children].filter(e=>{const t=getComputedStyle(e),b=e.getBoundingClientRect();
+          return !e.hidden&&t.display!=='none'&&!['absolute','fixed'].includes(t.position)&&b.height>0});
+        const siblings=flow.filter(e=>e!==child),before=flow.slice(0,flow.indexOf(child)),gap=number(s,'rowGap');
+        const outer=e=>{const t=getComputedStyle(e);return e.getBoundingClientRect().height+number(t,'marginTop')+number(t,'marginBottom')};
+        const left=number(s,'borderLeftWidth')+number(s,'paddingLeft'),right=number(s,'borderRightWidth')+number(s,'paddingRight'),
+          top=number(s,'borderTopWidth')+number(s,'paddingTop'),bottom=number(s,'borderBottomWidth')+number(s,'paddingBottom');
+        return {parent:rect(parent),actual:rect(child),flowDirection:s.flexDirection,
+          expected:{x:r.x+left+number(c,'marginLeft'),
+            y:r.y+top+before.reduce((n,e)=>n+outer(e),0)+gap*before.length+number(c,'marginTop'),
+            width:r.width-left-right-number(c,'marginLeft')-number(c,'marginRight'),
+            height:r.height-top-bottom-siblings.reduce((n,e)=>n+outer(e),0)-gap*Math.max(0,flow.length-1)-number(c,'marginTop')-number(c,'marginBottom')},
+          siblings:siblings.map(e=>({classes:e.className,rect:rect(e)})),
+          measuredInsets:{left,right,top,bottom},gap};
+      }
+      const button=viewer.querySelector('[data-canvas-control="presentation"]'),status=viewer.querySelector('.video-player-status'),
+        manual=viewer.querySelector('.video-player-manual-play'),p=window.mallVideoPlayer;
+      return {view:p.getContentView(),playback:p.getPlaybackSnapshot(),
+        model:{plays:window.fixturePlayback.plays,attempts:window.fixturePlayback.playAttempts},
+        full:viewer.classList.contains('video-player-full-video'),
+        control:button?{text:button.textContent,pressed:button.getAttribute('aria-pressed'),visible:visible(button)}:null,
+        statusVisible:visible(status),manualPlayVisible:visible(manual),
+        panelSlot:slot(viewer,panel),frameSlot:slot(panel,frame),
+        dock:[...viewer.querySelectorAll('.mall-member-search-dock')].filter(visible).map(e=>({rect:rect(e),hostPosition:getComputedStyle(e.parentElement).position}))};
+    }""")
+    check(state["view"] == "canvas" and state["full"] == full, "Unexpected Canvas presentation")
+    check(state["control"] and state["control"]["visible"] and
+          state["control"]["text"] == ("Split Canvas" if full else "Full Screen") and
+          state["control"]["pressed"] == ("true" if full else "false"),
+          {"stale_canvas_presentation_control": state["control"], "full": full})
+    check(state["playback"]["state"] == "paused" and not state["statusVisible"] and not state["manualPlayVisible"],
+          {"paused_canvas_playback_or_error_regression": state})
+    if paused_baseline:
+        check(state["model"] == paused_baseline["model"] and
+              state["playback"]["mediaVideoId"] == paused_baseline["playback"]["mediaVideoId"] and
+              abs(state["playback"]["positionSeconds"] - paused_baseline["playback"]["positionSeconds"]) <= 1,
+              {"canvas_presentation_implicitly_played_or_lost_media": {"before": paused_baseline, "after": state}})
+    if full:
+        for slot in ("panelSlot", "frameSlot"):
+            check(state[slot]["flowDirection"] == "column", {"unexpected_full_canvas_flow": state[slot]})
+            for axis in ("x", "y", "width", "height"):
+                check(abs(state[slot]["actual"][axis] - state[slot]["expected"][axis]) <= 1,
+                      {"full_canvas_unused_available_space": slot + "." + axis, "measurement": state[slot]})
+    return state
+
+
 def canvas_phone_gestures(page, engine, viewport, docs, fixture, out):
     """Shared app_touch input on the ordinary reader, never provider gestures."""
     if viewport == "desktop":
@@ -944,7 +1000,9 @@ def canvas_phone_gestures(page, engine, viewport, docs, fixture, out):
     page.locator(f'.video-player-queue-doc-item[data-doc-id="{docs[0]["doc_id"]}"]').click()
     page.wait_for_function("id=>window.mallVideoPlayer.getDocCanvasState()?.docId===id", arg=docs[0]["doc_id"])
     page.evaluate("window.workspaceProvider.pauseVideo()")
+    page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='paused'")
     initial = workspace_snapshot(page)
+    paused_presentation = canvas_presentation_probe(page)
     assert_read_only_document(page, docs[0], "classaction", 2)
     check(initial["documentMax"] > 150, "Reader lacks enough actual content to exercise vertical reading")
     # Use the full app-owned reading surface rather than the player edge grip.
@@ -955,18 +1013,21 @@ def canvas_phone_gestures(page, engine, viewport, docs, fixture, out):
     pinch_out = fixture.app_touch(page, scroll, pinch="out", start_fraction=.35)
     page.wait_for_function("document.getElementById('videoPlayerFullscreen').classList.contains('video-player-full-video')")
     full = workspace_snapshot(page)
+    full_presentation = canvas_presentation_probe(page, paused_presentation, full=True)
     check(full["context"] == initial["context"] and all(full["identity"].values()) and
           full["provider"] == initial["provider"], "Canvas pinch out changed its source or provider")
     page.screenshot(path=str(out / "canvas-phone-pinch-full.png"))
     pinch_in = fixture.app_touch(page, scroll, pinch="in", start_fraction=.35)
     page.wait_for_function("window.mallVideoPlayer.isWikiTube()&&!document.getElementById('videoPlayerFullscreen').classList.contains('video-player-full-video')")
     restored = workspace_snapshot(page)
+    restored_presentation = canvas_presentation_probe(page, paused_presentation)
     stable_geometry(initial, restored)
     check(restored["context"] == initial["context"] and all(restored["identity"].values()) and
           restored["provider"] == initial["provider"], "Canvas pinch in lost its same-size/source return")
     # A deliberate cancelled full-surface contact must never select a document.
     fixture.app_touch(page, scroll, pinch="out", start_fraction=.35)
     page.wait_for_function("document.getElementById('videoPlayerFullscreen').classList.contains('video-player-full-video')")
+    canvas_presentation_probe(page, paused_presentation, full=True)
     before_cancel = workspace_snapshot(page)
     cancelled = fixture.app_touch(page, scroll, dx=100, start_fraction=.25, cancel=True)
     after_cancel = workspace_snapshot(page)
@@ -979,16 +1040,20 @@ def canvas_phone_gestures(page, engine, viewport, docs, fixture, out):
     page.wait_for_function("id=>window.mallVideoPlayer.getDocCanvasState()?.docId===id", arg=docs[1]["doc_id"])
     assert_read_only_document(page, docs[1], "classaction", 2)
     next_doc = workspace_snapshot(page)
+    canvas_presentation_probe(page, paused_presentation, full=True)
     check(next_doc["provider"] == initial["provider"] and all(next_doc["identity"].values()),
           "Scoped Canvas swipe replaced the retained video/provider")
     check(next_doc["playback"]["mediaVideoId"] == initial["playback"]["mediaVideoId"],
           "ClassAction document swipe acquired another media owner")
+    # Full Screen intentionally hides the rail. Return through the app-owned
+    # Canvas pinch before choosing the normal visible source tile.
+    fixture.app_touch(page, scroll, pinch="in", start_fraction=.35)
+    page.wait_for_function("window.mallVideoPlayer.isWikiTube()&&!document.getElementById('videoPlayerFullscreen').classList.contains('video-player-full-video')")
+    canvas_presentation_probe(page, paused_presentation)
     # Restore the first source through its normal rail, then test a vertical
     # reading contact while swipe-up navigation is explicitly set to Mall.
     page.locator(f'.video-player-queue-doc-item[data-doc-id="{docs[0]["doc_id"]}"]').click()
     page.wait_for_function("id=>window.mallVideoPlayer.getDocCanvasState()?.docId===id", arg=docs[0]["doc_id"])
-    fixture.app_touch(page, scroll, pinch="in", start_fraction=.35)
-    page.wait_for_function("window.mallVideoPlayer.isWikiTube()&&!document.getElementById('videoPlayerFullscreen').classList.contains('video-player-full-video')")
     scroll.evaluate("e=>e.scrollTop=0")
     page.wait_for_timeout(60)
     reading_before = workspace_snapshot(page)
@@ -1046,6 +1111,9 @@ def canvas_phone_gestures(page, engine, viewport, docs, fixture, out):
     return {"status": "PASS", "delivery": pinch_out["delivery"], "surface": "Ordinary app-owned public document Canvas",
             "preferences": choices, "preferences_restored": True,
             "pinch_out": pinch_out, "pinch_in": pinch_in, "same_size_return": restored,
+            "presentation": {"paused_before": paused_presentation, "full": full_presentation,
+                             "restored": restored_presentation,
+                             "qualification": "Measured CSS flow/insets; no physical safe-area or native provider proof"},
             "cancelled_horizontal": cancelled, "scoped_next_document": {"input": horizontal, "doc_id": docs[1]["doc_id"]},
             "vertical": {"input": vertical, "before_scroll": reading_before["documentScroll"],
                          "after_scroll": reading_after["documentScroll"],
@@ -1059,6 +1127,17 @@ def canvas_phone_gestures(page, engine, viewport, docs, fixture, out):
 
 def run_row(browser, engine, viewport, args, root, docs, video, fixture, out):
     width, height = VIEWPORTS[viewport]
+    result = {"engine": engine, "viewport": viewport, "dimensions": [width, height], "steps": []}
+    # Windows WebKit changes existing contexts' proxy transport when another
+    # context selects a different proxy. Finish the closed-network public owner
+    # before creating the local worker-enabled context; keep both deny policies.
+    try:
+        result["public_origin"] = public_origin_journey(browser, engine, viewport, root, docs, fixture, out)
+    except Exception as error:
+        result.update(status="FAIL", first_failure=str(error), exception=type(error).__name__,
+                      public_origin={"status": "FAIL", "evidence": str(out / "public-origin-first-failure.json")})
+        result["failure_traceback"] = traceback.format_exc(limit=5)
+        return result
     events = {"blocked_external_hosts": set(), "missing_public_assets": [], "auth_requests": []}
     kwargs = {"viewport": {"width": width, "height": height}, "has_touch": viewport != "desktop",
               "service_workers": "allow", "reduced_motion": "reduce"}
@@ -1085,11 +1164,9 @@ def run_row(browser, engine, viewport, args, root, docs, video, fixture, out):
     page = context.new_page()
     page.set_default_timeout(6000)
     page.set_default_navigation_timeout(15000)
-    result = {"engine": engine, "viewport": viewport, "dimensions": [width, height], "steps": []}
     worker_responses = []
     page.on("response", lambda response: worker_responses.append(response.url) if response.from_service_worker else None)
     try:
-        result["public_origin"] = public_origin_journey(browser, engine, viewport, root, docs, fixture, out)
         for cache in ("fresh", "worker-warm"):
             if cache == "worker-warm":
                 worker_responses.clear()
