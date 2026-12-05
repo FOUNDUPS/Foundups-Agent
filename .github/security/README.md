@@ -1,3 +1,14 @@
+## Shared status layout v30 public SDK binding — 2026-12-05
+
+The member shell's twelve cache-query references advance from v29 to v30.
+Independent source review confirms its complete public Clerk SDK element and
+flagged publishable attribute are byte-identical to 481e6ad6 and 8f7dbb21.
+Renew one exact whole-file/rule/line fingerprint, retaining all 5,463 earlier
+records. The digest-only evidence is in
+`wave5_status_row_v30_20261205` in `reviewed-hpc-phone-evidence.json`.
+No values, scanner rules, exclusions, workflow checks or history coverage change.
+Fresh exact-head tracked-tree and introduced-history scans remain required.
+
 ## Historical audit-artifact checksum bindings - 2026-12-01
 
 Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084) (41 unreviewed retained-history findings) and run [46556961137](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46556961137) (38 unreviewed after `#2498`, before `#2504`'s 5 wheel bindings) left ten `generic-api-key` findings from historical observations awaiting original audit artifacts. All three referenced audit files were located in their recorded local audit directories under `O:/Foundups-Agent-audits/` and raw-byte hashed without retaining payloads or matched digest values ([reviewed-audit-artifact-evidence.json](reviewed-audit-artifact-evidence.json)):

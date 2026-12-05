@@ -2229,5 +2229,22 @@
     "values_or_snippets_retained": false,
     "scanner_rules_or_workflow_changed": false,
     "fresh_canonical_tree_and_history_scan_required": true
+  },
+  "wave5_status_row_v30_20261205": {
+    "file": "public/member/index.html",
+    "rule": "generic-api-key",
+    "independent_review_sha256": "d3cf3ef1b7d0e989929830751eb35ac5c23d96ae39edfe3bc84fc9a42ce61dde",
+    "complete_public_element_and_attribute_unchanged": true,
+    "baseline": "8f7dbb210a7c912461b59b94626e44eb84859974",
+    "file_sha256": "eb6e240391a43caa7b81ada33b01687bc7f2a3d47528e4391706bdc8a4cb682a",
+    "scanner_rules_or_workflow_changed": false,
+    "fingerprint": "76a7675f7d97711026d84af388ad76cf13e0a238bd3aec87c60f2a2eaba831ae",
+    "verdict": "ACCEPT_ONE_EXACT_PUBLIC_SDK_RENEWAL_ONLY",
+    "complete_sdk_sha256": "3a6a4376ce75609ee13168f405fa9a825e4db536e6170cce049287fdf6846fe4",
+    "line": 28,
+    "values_or_snippets_retained": false,
+    "predecessor_fingerprint": "019554286a39ca4bb9c42057a67f9f77742f16d12239ae04b1c0876520625692",
+    "candidate_source": "Exact member HTML digest below; twelve cache-query references advance v29 to v30 only",
+    "fresh_canonical_tree_and_history_scan_required": true
   }
 }
