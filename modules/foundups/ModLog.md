@@ -1,3 +1,42 @@
+## 2026-12-05 - Reconcile responsive video-entry contract
+
+- Preserve the existing Play responsive candidate default and valid saved
+  choices; correct older Floating-only desktop wording in navigation§14.2.
+- Mirror FMA-04/T3 in the Drive authority and master1.6.1; add capability,
+  breakpoint, legacy-choice and resize acceptance without changing runtime.
+- Keep phone-only HPC evidence separate from desktop/combined qualification.
+- WSP10/15/22/50/71/97/99/102. Documentation correction only.
+
+## 2026-12-05 - Reconcile Fractal Mall design, source scope and continuity
+
+- Extended the master and navigation contracts with public root resources,
+  acyclic containment plus typed reciprocal links, independent workspace/media
+  state, scoped event history, every-level WAVE and three repeated return loops.
+- Retained the existing HTML/Markdown Canvas; documented the prior Mirador
+  deferral and primary-source renderer/license comparisons. Kept gestures as
+  enhancements after tap-first acceptance and preserved the latest small rail.
+- Recorded Tertia review dispositions, Drive/GitHub section mapping, source and
+  current-versus-historical evidence boundaries in the existing audit and ledger.
+- Salvaged only WSP 25/44 grammar/API clarifications from documentation review
+  #2512; preserved framework/knowledge mirrors and unrelated owner work.
+- Clarified canonical HPC host entry versus mounted in-shell playback loops;
+  retained the ordinary public Loop C gap and exact-source evidence.
+- WSP 00/10/15/22/50/71/97/99/102/104/109; WSP 110 draft guidance.
+  Documentation scope only; no app behavior, dependency, access or deployment change.
+
+
+## 2026-12-04 - RedDog and FoundUp-local operating boundaries
+
+- Updated the master architecture to distinguish the RedDog surface, 0102,
+  FoundUp-local DAE responsibilities, DAEmon reporting and independent review.
+- Separated the shared HUD selector, navigation depth and stage layout. Corrected
+  the phone adapter and public Play delivery status, and linked the existing
+  graph owners and RedDog documentation map in both directions.
+- Linked the existing hook contract and added a two-FoundUp acceptance scenario
+  for scoped retrieval, revocation, exact return and interrupted work.
+- WSP 27, 73, 80, 91, 97, 98, 104 and 107. Documentation only. No runtime,
+  permissions, catalog or deployment changes.
+
 ## 2026-12-01 - Retire progressive_execution_agent standalone FoundUp (Option B)
 
 - Removed `progressive_execution_agent` from `modules/foundups/foundup_registry.json` (`27 -> 26` entities) and retired active `modules/foundups/progressive_execution_agent/` (`18 -> 17` discovered manifests) under shared execution capability (`PFMALL_OPPORTUNITY_INSTANCE_MODEL.md`).

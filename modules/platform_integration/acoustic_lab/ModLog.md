@@ -1,5 +1,27 @@
 # Acoustic Lab Module - Change Log (WSP 22)
 
+## 2026-12-05: Let the Gunicorn master own normal fixture shutdown
+
+- Send normal termination to the owned master through `Popen.terminate()` so
+  Gunicorn stops and reaps its worker. Retain process-group SIGKILL as bounded
+  rescue, strict exit-zero, no-survivor/no-forced-kill checks and all effect guards.
+- The Python 3.12 artifact from run 47428183266 at `b9dcf8a1` shows the old
+  group-wide SIGTERM letting the worker exit before the master handles shutdown.
+  The master attempts a replacement fork, the one-fork guard correctly refuses,
+  and the master exits 255. This is fixture shutdown ordering, not permission
+  to widen the guard or accept nonzero exits.
+- The unchanged six-case native CI profile passes once with the repaired helper
+  in a disposable Ubuntu 24.04/WSL Python 3.12.3 environment: one master/worker,
+  three loopback requests, exit zero, no survivors, forced kill or outer rescue.
+  The isolated Gunicorn 21.2.0 parser control retains its expected negative-control failure.
+  Three original-helper local samples passed; they do not reproduce or refute
+  the intermittent failure captured by the hosted artifact.
+- Reused the CI install report's 74 wheel versions/hashes and the repository's
+  trust bootstrap; dependency consistency passes. No dependency, application,
+  production configuration, test identity/assertion or CI workflow changes.
+  Fresh hosted Python 3.11/3.12 acceptance remains required.
+- WSP 00, 15, 22, 34, 50, 71, 91 and 97. No service or deployment activation.
+
 ## 2026-10-26: Couple the pytest security update with report compatibility
 
 - Qualify PR1348's pytest 9.0.3 security floor with pytest-asyncio 1.3.0,

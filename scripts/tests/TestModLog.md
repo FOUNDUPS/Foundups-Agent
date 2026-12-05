@@ -1,3 +1,20 @@
+## 2026-12-05 - Root cross-spawn native Windows qualification
+
+Retain a manual, focused qualification of the compatible root lock leaf
+7.0.6 -> 7.1.2. The final identical 38-case fixture passed 38/38 on the candidate
+and 8/38 on the baseline (30 regression failures), using official SRI-verified
+artifacts and the same five locked dependencies on Windows/Node 24.11.1.
+Both sync/async batch/shim/PATH/argument/error contracts are exercised through
+the existing bounded child owner, with no lifecycle scripts, credentials,
+listeners or repository installation. Native timeout and cancellation probes
+terminated the exact parent and descendant. The script is not wired into CI.
+
+Both exact root locks passed script-disabled npm ci dry-runs. Preserve failed
+initial syntax/oracle attempts and the three independent upstream dependency
+blockers in the existing security remediation document. All unrelated lock
+records and the root manifest remain unchanged. Hosted/main release gates are
+separate. WSP 5/12/22/50/71/91/97.
+
 ## 2026-11-20 - HPC guest model registry binding
 
 The hosted independent regeneration in PR #2435 agreed with the extension's

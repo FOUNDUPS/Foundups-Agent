@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <script src="/member/js/mall-video-projection.js?v=26"></script>
+  <script src="/member/js/mall-video-projection.js?v=28"></script>
   <script>
     const publicLanding = window.mallVideoProjection?.dedicatedLandingPath(window.location);
     if (publicLanding) window.location.replace(publicLanding);
@@ -1211,7 +1211,7 @@
       min-height: 44px;
     }
 
-    .mall-actions .btn-primary { text-decoration: none; }
+    .mall-actions .btn-primary { min-width: 150px; justify-content: center; text-decoration: none; }
     .mall-paper { color: var(--cyan); text-underline-offset: .2em; }
     :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
     @media (prefers-reduced-motion: reduce) {
@@ -1514,7 +1514,7 @@
         <p>In Play FoundUps Mall, a project starts as a tile. Open it to explore the parts inside.
           Two projects can share a video player. The paper shows how to follow that player to its source and find your way back to either project.</p>
         <div class="mall-actions">
-          <a class="btn-primary" href="https://play.foundups.com/">Enter Play FoundUps Mall</a>
+          <a id="playFoundupsCta" class="btn-primary" href="https://play.foundups.com/">Play FoundUps</a>
           <a class="mall-paper" href="https://github.com/FOUNDUPS/fractal-mall/blob/main/paper/fractal-mall.md">Read the Fractal Mall paper</a>
         </div>
       </div>

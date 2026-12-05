@@ -93,7 +93,7 @@
         } else {
           tile = tileField.querySelector('.mall-tile[data-foundup-id="' + returnFocusId + '"]');
         }
-        if (tile && typeof tile.focus === 'function') tile.focus();
+        if (tile && typeof tile.focus === 'function') tile.focus({ preventScroll: true });
       }
       returnFocusId = null;
       returnFocusListingId = null;
@@ -252,6 +252,29 @@
   }
 
   /** HTTPS source navigation only. Text and dataset fields confer no authority. */
+  function outcomeSolutionPainHtml(item) {
+    var ospHtml = '';
+    if (item.outcome || item.solution || item.pain) {
+      ospHtml = '<div class="fv-osp">' +
+        (item.outcome ? '<div class="fv-osp-item"><span class="fv-osp-label fv-osp-outcome">Outcome</span><p>' + esc(item.outcome) + '</p></div>' : '') +
+        (item.solution ? '<div class="fv-osp-item"><span class="fv-osp-label fv-osp-solution">Solution</span><p>' + esc(item.solution) + '</p></div>' : '') +
+        (item.pain ? '<div class="fv-osp-item"><span class="fv-osp-label fv-osp-pain">Pain</span><p>' + esc(item.pain) + '</p></div>' : '') +
+      '</div>';
+    }
+
+    return ospHtml;
+  }
+
+  function createAboutContent(item) {
+    if (!item || typeof item.name !== 'string' || !item.name.trim()) return null;
+    var article = document.createElement('article');
+    article.className = 'fv-about-content';
+    article.innerHTML = '<h2>' + esc(item.name) + '</h2>' +
+      (item.tagline ? '<p>' + esc(item.tagline) + '</p>' : '') +
+      outcomeSolutionPainHtml(item);
+    return article;
+  }
+
   function propertySourceUrl(value) {
     if (typeof value !== 'string' || value.length > 2048 || /[\u0000-\u0020\\]/.test(value)) return '';
     try {
@@ -427,6 +450,7 @@
     openFoundUp: openFoundUp,
     openFoundUpById: openFoundUpById,
     openListingById: openListingById,
+    createAboutContent: createAboutContent,
     closeView: closeView,
     isOpen: function () { return isOpen; },
     getActiveIndex: function () { return activeIndex; }

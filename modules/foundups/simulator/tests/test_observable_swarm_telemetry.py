@@ -652,6 +652,60 @@ def test_sse_server_work_telemetry_endpoint_and_auth(
     assert allowed_body["member_role"] == "observer_012"
 
 
+def test_fastapi_native_validation_logging_remains_enabled() -> None:
+    """Exercise the real FastAPI/OTel call boundary without an exporter or socket."""
+    import fastapi
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+    emitted = []
+    requested = []
+
+    class RecordingLogger(Logger):
+        def emit(self, record=None, **fields):
+            assert record is None
+            emitted.append(fields)
+
+        def enabled(self, **kwargs):
+            return True
+
+    class RecordingProvider(LoggerProvider):
+        def get_logger(self, name, version=None, schema_url=None, attributes=None):
+            requested.append((name, version))
+            return RecordingLogger(name, version, schema_url, attributes)
+
+    app = fastapi.FastAPI(
+        telemetry={
+            "logger_provider": RecordingProvider(),
+            "logs": True,
+            "tracing": False,
+            "metrics": False,
+            "auto_configure": False,
+        }
+    )
+
+    @app.get("/telemetry-compat")
+    async def query_count(count: int):
+        return {"count": count}
+
+    status, _ = asyncio.run(
+        _asgi_request(app, "GET", "/telemetry-compat", query_string=b"count=invalid")
+    )
+    assert status == 422
+    assert requested == [("fastapi", fastapi.__version__)]
+    assert len(emitted) == 1
+    assert emitted[0]["event_name"] == "fastapi.validation.failed"
+    assert emitted[0]["severity_number"] == SeverityNumber.WARN
+    assert emitted[0]["attributes"]["fastapi.validation.error_count"] == 1
+    assert emitted[0]["attributes"]["http.route"] == "/telemetry-compat"
+
+    status, body = asyncio.run(
+        _asgi_request(app, "GET", "/telemetry-compat", query_string=b"count=7")
+    )
+    assert status == 200
+    assert body == {"count": 7}
+    assert len(emitted) == 1
+
+
 def test_frame_schema_work_telemetry_dataclass() -> None:
     snap = WorkTelemetrySnapshot(
         source_mode="live_readonly",

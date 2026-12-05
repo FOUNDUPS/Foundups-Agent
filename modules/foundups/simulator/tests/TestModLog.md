@@ -1,3 +1,27 @@
+## 2026-12-05 - FastAPI and OpenTelemetry compatibility regression
+
+- Baseline Python 3.12.10, FastAPI 0.165.1, OpenTelemetry API 1.46.0:
+  `test_sse_server_work_telemetry_endpoint_and_auth` fails with `TypeError` in
+  upstream `NativeTelemetry.__call__`. The separately run new
+  `test_fastapi_native_validation_logging_remains_enabled` fails at the same
+  `get_logger` boundary before the dependency correction.
+- After the correction, the existing observable telemetry and SSE server suites
+  each run together as one 34-test selection. Final fixture results:
+  FastAPI 0.163.2 / API 1.46.1: 34 passed in 3.27s;
+  FastAPI 0.165.1 / API 1.46.1: 34 passed in 3.79s; zero skips in either run.
+  These are overlapping version checks, not 68 distinct tests or proof of every
+  version admitted by the ranges. Starlette 1.10.0 and Pydantic 2.14.4 were held.
+- Windows command: isolated runtime `python -B -m pytest -q -c NUL --noconftest
+  --import-mode=importlib -o pythonpath=. -p no:cacheprovider --tb=short
+  modules/foundups/simulator/tests/test_observable_swarm_telemetry.py
+  modules/foundups/simulator/tests/test_sse_server.py` with plugin autoload,
+  dotenv loading and bytecode writes disabled. `pip check` passes. Retained the
+  OpenTelemetry `_logs` alias and Starlette HTTPX TestClient deprecation warnings;
+  no suppression added.
+- Requests ran in process with synthetic SQLite data and a test-owned in-memory
+  logger. No listener, remote exporter, shared environment install or production
+  setting was used. Full hosted CI and deployment were not exercised here.
+
 ## 2026-11-21 - Nested attribution fixture and default-path regression
 
 - Windows focused baseline: 45 passed. Candidate: 58 passed, including 13
