@@ -1415,8 +1415,6 @@
 
     // If switching videos within an already-open player for the same FoundUp, keep live <iframe>!
     if (canReuseOpenPlayer) {
-      // Restore the modal Dock before measuring its visible retained media slot.
-      if (openingDocument && resumedHiddenSession && !floating && !theater) restoreContentPresentation();
       if (openingDocument) holdContentGeometry();
       var changedContentScope = currentFoundUpId !== foundupId;
       if (openingDocument || changedContentScope) {
@@ -3188,7 +3186,7 @@
       return [
         '<button type="button" class="video-player-queue-item' + (selected ? ' active' : '') +
           '" data-index="' + i + '"' + (selected ? ' aria-current="true"' : '') + '>',
-        '  <img class="video-player-queue-thumb" src="' + esc(thumb) + '" alt="" loading="lazy">',
+        '  <span class="video-player-queue-thumb-box"><img class="video-player-queue-thumb" src="' + esc(thumb) + '" alt="" loading="lazy"></span>',
         '  <span class="video-player-queue-label">' + esc(title) + '</span>',
         '</button>'
       ].join('');

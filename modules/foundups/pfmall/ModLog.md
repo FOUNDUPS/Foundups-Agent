@@ -21,6 +21,14 @@ theme fallback; the complete 206-asset public generation is regenerated. Only
 the previous task-owned, unhosted generation is retired after exact-ref and
 replacement verification, recoverable at739c1ef7.
 
+Native WebKit tracing isolated a52px handoff regression to a failed queue
+thumbnail: its pending128x72 box became128x128 despite preferred aspect ratio.
+The existing video rail now reserves that box with a non-replaced16:9 wrapper;
+loaded and failed images fill the same dimensions. Card widths and document
+buttons stay with their current owners. The unsuccessful early remeasurement
+experiment is retired; the prior21 actual-function state checks are preserved.
+Uninstrumented broken-image/browser qualification remains required.
+
 Classification: IMPLEMENTED_NOT_VALIDATED as a combined browser release.
 Focused mechanisms pass; fresh source-bound security, rendered desktop/phone,
 artifact boundary and hosted readback remain release gates. No production

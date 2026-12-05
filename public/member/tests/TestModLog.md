@@ -1,3 +1,18 @@
+## 2026-12-05 — Reserve the existing rail thumbnail through image failure
+
+Actual60081f2e native trace at390x844 identified the first image changing from
+128x72 to128x128 when complete=true with natural dimensions0x0. Its item grew
+98-to150px, track106-to158px, and rail122-to174px; the shared frame lost52px.
+No keyboard, Dock or hidden control caused this change.
+
+The existing rail image now fills a non-replaced16:9 span at the current card
+width. Remove the disproven early-restore experiment and only its own temporary
+sequence test; all prior21 actual-function cases remain byte-identical. Final
+acceptance observes a genuinely failed visible thumbnail without overriding any
+native rectangle method and retains strict1px frame and8px Back assertions.
+Focused syntax/21VM checks passed; new rendered and hosted gates remain pending.
+WSP00/71/91/97/99.
+
 ## 2026-12-05 — Narrow the52px consumer to the existing queue rail
 
 Native89c39e5d trace at390x844 observed queuePanel122-to174px and frame702-to650px

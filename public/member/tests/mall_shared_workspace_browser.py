@@ -733,6 +733,36 @@ def content_geometry_trace(page):
       return t?{...t,currentInlineSlotHeight:document.querySelector('.video-player-stage-frame')?.style.getPropertyValue('--viewer-slot-height')}:null}""")
 
 
+def native_failed_thumbnail_probe(page):
+    observe = """() => {
+      const frame=document.querySelector('.video-player-stage-frame'),rail=document.querySelector('.video-player-queue-rail');
+      const b=rail?.getBoundingClientRect();
+      const visible=[...(rail?.querySelectorAll('img.video-player-queue-thumb')||[])].filter(e=>{
+        const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+        return b&&r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'&&
+          r.right>Math.max(0,b.left)&&r.left<Math.min(innerWidth,b.right)&&
+          r.bottom>Math.max(0,b.top)&&r.top<Math.min(innerHeight,b.bottom);
+      });
+      return {classification:'FINAL_UNINSTRUMENTED',traceAbsent:window.workspaceContentGeometryTrace===undefined,
+        frameNative:!!frame&&!Object.prototype.hasOwnProperty.call(frame,'getBoundingClientRect'),
+        count:visible.length,images:visible.map(e=>{const r=e.getBoundingClientRect();return {
+          width:r.width,height:r.height,complete:e.complete,naturalWidth:e.naturalWidth,naturalHeight:e.naturalHeight};})};
+    }"""
+    before = page.evaluate(observe)
+    check(before["traceAbsent"] and before["frameNative"] and before["count"] > 0,
+          {"native_thumbnail_baseline": before})
+    page.wait_for_function("(" + observe + ")().images[0]?.complete===true", timeout=6000)
+    failed = page.evaluate(observe)
+    check(failed["traceAbsent"] and failed["frameNative"] and failed["count"] > 0 and
+          failed["images"][0]["complete"] and failed["images"][0]["naturalWidth"] == 0,
+          {"visible_failed_thumbnail_not_observed": failed})
+    for sample in (before, failed):
+        check(all(abs(image["height"] - image["width"] * 9 / 16) <= 1 for image in sample["images"]),
+              {"thumbnail_16_9_bounds": sample})
+    return {"classification": "FINAL_UNINSTRUMENTED", "baseline": before, "failed_image_observed": failed,
+            "pending_to_error_transition_observed": not before["images"][0]["complete"]}
+
+
 def workspace_snapshot(page):
     return page.evaluate("""() => {
       const player=window.mallVideoPlayer, rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}};
@@ -786,9 +816,9 @@ def repeated_workspace(page, docs, video, out):
         page.wait_for_function("!window.mallVideoPlayer.isFloating()")
     page.evaluate("window.workspaceProvider.pauseVideo();window.workspaceProvider.seekTo(37)")
     remember_workspace_nodes(page)
-    install_content_geometry_trace(page)
+    thumbnail_evidence = native_failed_thumbnail_probe(page)
     initial_video = workspace_snapshot(page)
-    initial_video["content_geometry_trace"] = content_geometry_trace(page)
+    initial_video["thumbnail_evidence"] = thumbnail_evidence
     check(initial_video["context"] == {"foundupId": "hpc", "tileId": video["video_id"], "level": 2},
           {"mixed_video_context": initial_video["context"]})
     page.evaluate("window.workspaceSeedIframe=window.workspaceNodes.iframe")
@@ -1366,6 +1396,7 @@ def main():
     report = {"schema": "mall_shared_workspace_browser.v1", "observed_at": datetime.now(timezone.utc).isoformat(),
               "root": str(root), "origin": args.origin, "source_before": source_state(root),
               "classification": "LOCAL_BROWSER_WITH_TEST_ONLY_PUBLIC_HOST_ALIAS",
+              "geometry_qualification": "FINAL_UNINSTRUMENTED",
               "provider": "Existing controlled YT API model; actual public HPC video identity; no native decode proof",
               "documents": "Actual candidate manifest-approved pinned public GitHub projection; no document replacements",
               "wave": "Loopback-only synthetic read-only adapter; no live service or messages",
