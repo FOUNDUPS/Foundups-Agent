@@ -17014,7 +17014,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for ROC-first snap-shell gateway redesign.\n\nVerifies that public/index.html is a simplified, vertical snap-based\ngateway shell with ROC-first framing, required sections, and no stale\npublic-facing PoB hero language."
+      "description": "Tests for the public landing page, Mall discovery, and ROC gateway."
     },
     {
       "id": "test::modules::foundups::pfmall::tests::test_gateway_terms_gate",

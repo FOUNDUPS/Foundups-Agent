@@ -1656,3 +1656,13 @@ earlier records. Evidence is appended to
 `reviewed-hpc-phone-evidence.json`. No values, provider tests, scanner rules,
 path exceptions or workflow waivers are added. Fresh canonical tree/history
 scans remain required; this is not authorization or hosted acceptance evidence.
+
+## 2026-12-05 — Homepage deck and Play link
+
+The landing page now combines the public Play entry with the illustrated
+overview and paper. The full Clerk browser SDK element and line 81 match
+the previously reviewed Play revision `7d0cc7473fb381d56e11fe6c07ef8ac9c6a5b2b9` byte for byte.
+The prior public identifier binding is `7f57fd6d7a557430de387e3f5b8d17037c2583e837ca49012569ade656888434`.
+Renew only `public/index.html` at line 81 for `generic-api-key` with
+file SHA-256 `f02fb970e87b59a9e4d48baf78bcb960d7dbf6fcc617199e9e572b32193c0ea4` and fingerprint
+`d4d7eade803a3dca3219e601fdf2f78c72244456c1a2d82b25f11438ad74cf32`. Run the full tree and change scans on the combined revision.
