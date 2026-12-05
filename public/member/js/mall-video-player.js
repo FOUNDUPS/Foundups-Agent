@@ -1415,6 +1415,8 @@
 
     // If switching videos within an already-open player for the same FoundUp, keep live <iframe>!
     if (canReuseOpenPlayer) {
+      // Restore the modal Dock before measuring its visible retained media slot.
+      if (openingDocument && resumedHiddenSession && !floating && !theater) restoreContentPresentation();
       if (openingDocument) holdContentGeometry();
       var changedContentScope = currentFoundUpId !== foundupId;
       if (openingDocument || changedContentScope) {

@@ -1,3 +1,22 @@
+## 2026-12-05 — Preserve the already browsed root batches
+
+Structured WebKit evidence at282ec289 isolates the root return failure:
+context, HPC focus, selection and scroll were restored; the card IDs shrank
+from18 to12. Capture the existing pager's rendered count in the ephemeral
+player caller and materialize that same bounded catalog prefix before focus.
+The ordinary Back/card-identity assertion remains unchanged. The first phone
+entrance still measured702-to650px after the CSS-only change, so that result
+remains FAIL pending the Dock-restoration measurement repair and replay.
+WSP00/97/99; no second pager, navigation stack or renderer.
+
+The retained WikiTube entrance now restores its existing modal Dock before
+measuring the old media frame. An actual-function sequence regression passes
+with the old queue/clip and paused provider retained; stage VM22/22 passes.
+The borrowed root Dock has no inline Dog; its original root button remains
+outside the modal boundary. Record those Dog paths UNEXECUTED/unavailable,
+while preserving all implemented Canvas, Search-UP and context assertions.
+This is distinct from the qualified HPC Dock and from the tested HUD Chat.
+
 ## 2026-12-05 — Strict WebKit slot and return diagnostics
 
 At source8ad3e2d5 all31 GitHub checks and519 focused local checks passed.

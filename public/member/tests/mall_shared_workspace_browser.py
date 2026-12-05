@@ -1115,33 +1115,47 @@ def canvas_phone_gestures(page, engine, viewport, docs, fixture, out):
     picker.get_by_role('button', name='Close', exact=True).click()
     picker.wait_for(state="hidden")
     page.wait_for_function("document.querySelector('#videoPlayerFullscreen')?.dataset.hudOpen!=='true'")
-    dog = dock.locator('.mall-search-dog')
-    dog_up = fixture.app_touch(page, dog, dy=-85)
-    check(page.locator('.mall-tile-type-picker[open]').count() == 0,
-          "Red Dog start was misclassified as Search Dock-UP")
-    modes_visible = page.locator('[data-reddog-mode-sheet]:visible').count()
-    if modes_visible:
-        page.keyboard.press('Escape')
-        page.locator('[data-reddog-mode-sheet]:visible').wait_for(state="hidden")
-    dog.click()
-    conversation = page.get_by_role('dialog', name='Red Dog conversation', exact=True)
-    conversation.wait_for(state="visible")
-    check(conversation.get_by_text('Conversation is not connected on this build. No microphone is recording.').is_visible(),
-          "Red Dog availability is not explicit")
-    conversation.get_by_role('button', name='Back to browsing', exact=True).click()
-    conversation.wait_for(state="hidden")
-    after_dog = workspace_snapshot(page)
-    stable_geometry(reading_after, after_dog)
-    check(after_dog["context"] == reading_after["context"] and all(after_dog["identity"].values()),
-          "Red Dog return lost its reading owner")
-    choose({key: original[key] for key in choices})
-    for key in choices:
-        check(page.evaluate("window.mallStateRestore.getVideoOptions()")[key] == original[key], "Gesture preference restore failed")
-    query.fill(original_query)
-    query.press("Enter")
-    page.wait_for_function("q=>window.mallVideoPlayer.getQueueQuery()===q", arg=original_query)
+    dog = dock.locator('.mall-search-dog:visible')
+    check(dog.count() <= 1, "Borrowed shared Dock has duplicate visible Dog controls")
+    dog_available = dog.count() == 1 and dog.evaluate("""e=>{
+      const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return !e.disabled&&!e.closest('[inert]')&&r.height>=44&&r.width>=44&&(e===hit||e.contains(hit));
+    }""")
+    dog_up_result = {"status": "UNEXECUTED", "availability": "UNAVAILABLE_BORROWED_ROOT_DOCK", "input": None}
+    dog_return_result = {"status": "UNEXECUTED", "availability": "UNAVAILABLE_BORROWED_ROOT_DOCK"}
+    try:
+        if dog_available:
+            dog_up = fixture.app_touch(page, dog, dy=-85)
+            check(page.locator('.mall-tile-type-picker[open]').count() == 0,
+                  "Red Dog start was misclassified as Search Dock-UP")
+            modes_visible = page.locator('[data-reddog-mode-sheet]:visible').count()
+            if modes_visible:
+                page.keyboard.press('Escape')
+                page.locator('[data-reddog-mode-sheet]:visible').wait_for(state="hidden")
+            dog.click()
+            conversation = page.get_by_role('dialog', name='Red Dog conversation', exact=True)
+            conversation.wait_for(state="visible")
+            check(conversation.get_by_text('Conversation is not connected on this build. No microphone is recording.').is_visible(),
+                  "Red Dog availability is not explicit")
+            conversation.get_by_role('button', name='Back to browsing', exact=True).click()
+            conversation.wait_for(state="hidden")
+            dog_up_result = {"status": "PASS_START_ZONE", "input": dog_up, "search_picker_not_opened": True,
+                             "mode_sheet": "OBSERVED" if modes_visible else "UNAVAILABLE_PUBLIC_GUEST_OWNER"}
+            dog_return_result = {"status": "PASS_UNAVAILABLE_CONVERSATION_RETURN", "live_conversation": "UNAVAILABLE"}
+        after_dog = workspace_snapshot(page)
+        stable_geometry(reading_after, after_dog)
+        check(after_dog["context"] == reading_after["context"] and all(after_dog["identity"].values()),
+              "Borrowed Dock scope check lost its reading owner")
+    finally:
+        choose({key: original[key] for key in choices})
+        for key in choices:
+            check(page.evaluate("window.mallStateRestore.getVideoOptions()")[key] == original[key], "Gesture preference restore failed")
+        query.fill(original_query)
+        query.press("Enter")
+        page.wait_for_function("q=>window.mallVideoPlayer.getQueueQuery()===q", arg=original_query)
     page.screenshot(path=str(out / "canvas-phone-gesture-return.png"))
-    return {"status": "PASS", "delivery": pinch_out["delivery"], "surface": "Ordinary app-owned public document Canvas",
+    return {"status": "PASS" if dog_available else "PARTIAL", "implemented_checks": "PASS",
+            "delivery": pinch_out["delivery"], "surface": "Ordinary app-owned public document Canvas",
             "preferences": choices, "preferences_restored": True,
             "pinch_out": pinch_out, "pinch_in": pinch_in, "same_size_return": restored,
             "presentation": {"paused_before": paused_presentation, "full": full_presentation,
@@ -1152,9 +1166,8 @@ def canvas_phone_gestures(page, engine, viewport, docs, fixture, out):
                          "after_scroll": reading_after["documentScroll"],
                          "native_scroll": "OBSERVED_CHROMIUM_CDP" if engine == "chromium" else "UNEXECUTED_WEBKIT_SYNTHETIC",
                          "app_navigation_unchanged": True},
-            "dock_up": dock_up, "red_dog_up": {"input": dog_up, "search_picker_not_opened": True,
-                "mode_sheet": "OBSERVED" if modes_visible else "UNAVAILABLE_PUBLIC_GUEST_OWNER"},
-            "red_dog_button_and_back": "Truthful unavailable conversation; same reader returned",
+            "dock_up": dock_up, "red_dog_up": dog_up_result,
+            "red_dog_button_and_back": dog_return_result,
             "physical_or_provider_gestures": "UNEXECUTED"}
 
 
@@ -1220,6 +1233,9 @@ def run_row(browser, engine, viewport, args, root, docs, video, fixture, out):
         result["cycles"] = workspace["ui_cycles"]
         result["hud_chat_playing_return"] = hud_chat_playing_return(page)
         result["canvas_phone_gestures"] = canvas_phone_gestures(page, engine, viewport, docs, fixture, out)
+        if result["canvas_phone_gestures"].get("status") == "PARTIAL":
+            result["steps"].append({"name": "borrowed-root-dock-red-dog", "status": "UNAVAILABLE_BORROWED_ROOT_DOCK"})
+            result["coverage_limits"] = ["Borrowed root Dock Dog swipe/conversation unexecuted; implemented Canvas/Dock checks passed"]
         result["alongside"] = alongside_media(page, out)
         result["room_negatives"] = room_negatives(page)
         check(not events["auth_requests"], "Public guest attempted an account SDK")

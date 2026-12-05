@@ -1783,12 +1783,18 @@
       inlineOpen: tileFieldWrapper.classList.contains('member-inline-open'),
       fieldScope: currentFieldScope,
       projection: currentProjection,
-      catalogEpoch: catalogEpoch
+      catalogEpoch: catalogEpoch,
+      renderedCount: isEntityGrid() ? entityRenderedCount : 0
     };
   }
 
   function restorePlayerCaller(caller) {
     if (!caller || caller.catalogEpoch !== catalogEpoch) return null;
+    // A zero-scroll desktop caller can already contain later catalog batches.
+    // Restore those same cards before focus; pixels alone do not materialize them.
+    if (isEntityGrid() && Number.isInteger(caller.renderedCount) && caller.renderedCount > entityRenderedCount) {
+      renderTiles(Math.min(caller.renderedCount, mallCatalog.length));
+    }
     var tile = null;
     if (fixedVideoField) {
       var queue = mallCatalog[0]?.videos || [];

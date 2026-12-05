@@ -343,6 +343,41 @@ check('presentation autoplay remains available only to displayed TV and never Ca
   h.setDisplayed(true); h.present(false); assert.equal(h.calls.play, 1);
 });
 
+check('hidden WikiTube document entrance restores its Dock before holding the old media footprint or replacing its queue', () => {
+  const h = presentationTransitionRuntime(), sequence = [], held = {};
+  const clip = { video_id: 'retained-hpc-clip' }, queue = [clip], documentItem = publicDocument('classaction', 'next-document');
+  const provider = h.context.ytPlayer, status = h.context.playbackStatus;
+  h.box.width = 390; h.box.height = 650;
+  Object.assign(h.context, { ensureDOM() {}, rememberMountedMedia() {}, close() { throw Error('Retained media must not close'); },
+    currentQueue: queue, currentIndex: 0, currentFoundUpId: 'hpc', contentView: 'tv', mallHidden: true,
+    contentGeometry: null, getCanvasLeaf: null, videoOptions: () => ({ tileTapDestination: 'floating' }),
+    isPublicDocItem: item => !!item.public_doc,
+    selectionContextForOpen: () => ({ foundupId: 'classaction', tileId: 'next-document', level: 2 }),
+    extractYouTubeVideoId: () => null, parseYouTubeEmbed: () => null,
+    borrowScopedPhoneDock() {
+      sequence.push({ step: 'restore-dock', queue: h.context.currentQueue, clip: h.context.currentQueue[h.context.currentIndex] });
+      h.box.height = 702;
+    },
+    renderRail() { sequence.push({ step: 'render-rail', queue: h.context.currentQueue }); },
+    goToVideo(index) { assert.equal(h.context.currentQueue[index], documentItem); sequence.push({ step: 'open-document' }); } });
+  h.context.container.removeAttribute = () => {};
+  h.context.viewerFrame.style = { setProperty(name, value) {
+    held[name] = value; sequence.push({ step: 'hold', queue: h.context.currentQueue, clip: h.context.currentQueue[h.context.currentIndex] });
+  } };
+  runInContext(['restoreContentPresentation', 'holdContentGeometry', 'open'].map(name => actualFunction(playerSource, name)).join('\n'), h.context, { timeout: 1000 });
+  h.context.documentQueue = [documentItem];
+  runInContext('open("classaction",documentQueue,0,{autoplay:false,scoped:true})', h.context, { timeout: 1000 });
+  const restore = sequence.findIndex(event => event.step === 'restore-dock'), hold = sequence.findIndex(event => event.step === 'hold');
+  assert.ok(restore >= 0 && hold > restore, 'The existing modal Dock must precede the visible geometry snapshot');
+  assert.equal(sequence[restore].queue, queue); assert.equal(sequence[restore].clip, clip);
+  assert.equal(sequence[hold].queue, queue); assert.equal(sequence[hold].clip, clip);
+  assert.equal(held['--viewer-slot-height'], '702px');
+  assert.deepEqual(copy(h.context.contentGeometry), { width: 390, height: 702 });
+  assert.equal(h.context.currentQueue[0], documentItem); assert.equal(h.context.ytPlayer, provider);
+  assert.equal(h.context.playbackStatus, status); assert.equal(status.state, 'paused');
+  assert.equal(provider.getCurrentTime(), 47.125); assert.equal(h.calls.play, 0);
+});
+
 check('retained document re-entry dispatches to the existing presentation without changing its mode', () => {
   const calls = [], caller = {}, classes = new Set();
   const context = createContext({ theater: false, floating: false, returnTile: caller,
