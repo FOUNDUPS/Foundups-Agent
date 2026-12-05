@@ -368,6 +368,9 @@ check('retained document re-entry dispatches to the existing presentation withou
 
 check('the actual shared Dock loan survives three release and re-entry cycles without a duplicate node or stale handlers', () => {
   const listeners = new Map(), styles = new Map(), root = { children: [] }, hosts = [];
+  const observed = [];
+  let railHeight = 96;
+  const queueRail = { getBoundingClientRect: () => ({ height: railHeight }) };
   let searchContext = 'root', restored = 0;
   const input = { value: '',
     addEventListener(name, fn) { const set = listeners.get(name) || new Set(); set.add(fn); listeners.set(name, set); },
@@ -384,6 +387,11 @@ check('the actual shared Dock loan survives three release and re-entry cycles wi
     } };
   const previous = { hide() {}, setValue(value) { this.value = value; } };
   const context = createContext({ scopedDockLoan: null, sharedDockGeometryObserver: null,
+    queueRail, ResizeObserver: class {
+      constructor(callback) { this.callback = callback; }
+      observe(node) { observed.push(node); }
+      disconnect() { observed.length = 0; }
+    },
     matchesQuery() {}, currentFoundUpId: 'classaction', memberQueueDock: previous,
     theater: false, queueSearch: { value: '' }, scopedQueueQuery: '',
     filterRail() {}, playSearchResult() {}, playMemberSearchResult() {},
@@ -401,11 +409,17 @@ check('the actual shared Dock loan survives three release and re-entry cycles wi
   runInContext(['syncSharedDockOverlay', 'alignQueueKeyboard', 'borrowScopedPhoneDock', 'restoreScopedPhoneDock']
     .map(name => actualFunction(playerSource, name)).join('\n'), context, { timeout: 1000 });
   for (let cycle = 0; cycle < 3; cycle++) {
+    railHeight = 96;
     context.scopedQueueQuery = 'scope-' + cycle;
     runInContext('borrowScopedPhoneDock();borrowScopedPhoneDock();', context, { timeout: 1000 });
     assert.equal(hosts.length, 1); assert.equal(hosts[0].className, 'video-player-shared-dock-host');
     assert.equal(hosts[0].children[0], dockElement); assert.equal(context.memberQueueDock, dock);
     assert.equal(styles.get('--shared-dock-rail-bottom'), '60px');
+    assert.equal(styles.get('--shared-queue-rail-height'), '96px');
+    assert.equal(observed.length, 2); assert.equal(observed[1], queueRail);
+    railHeight = 132;
+    context.sharedDockGeometryObserver.callback();
+    assert.equal(styles.get('--shared-queue-rail-height'), '132px');
     assert.equal(input.value, 'scope-' + cycle); assert.equal(dockElement.hidden, false);
     assert.equal([...listeners.values()].reduce((sum, set) => sum + set.size, 0), 4);
     input.value = 'selected-' + cycle;
@@ -414,6 +428,8 @@ check('the actual shared Dock loan survives three release and re-entry cycles wi
     assert.equal(context.memberQueueDock, previous); assert.equal(previous.value, 'selected-' + cycle);
     assert.equal(searchContext, 'root'); assert.equal(restored, cycle + 1);
     assert.equal(styles.has('--shared-dock-rail-bottom'), false);
+    assert.equal(styles.has('--shared-queue-rail-height'), false);
+    assert.equal(observed.length, 0);
     assert.equal([...listeners.values()].reduce((sum, set) => sum + set.size, 0), 0);
   }
 });

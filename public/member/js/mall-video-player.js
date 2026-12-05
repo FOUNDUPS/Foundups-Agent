@@ -832,10 +832,12 @@
     var box = bar?.getBoundingClientRect();
     if (!box?.height || scopedDockLoan.dock.element.hidden) {
       container.style.removeProperty('--shared-dock-rail-bottom');
+      container.style.removeProperty('--shared-queue-rail-height');
       return;
     }
     var clearance = Math.max(0, container.getBoundingClientRect().bottom - box.top + 8);
     container.style.setProperty('--shared-dock-rail-bottom', Math.ceil(clearance) + 'px');
+    container.style.setProperty('--shared-queue-rail-height', Math.max(0, Math.ceil(queueRail?.getBoundingClientRect().height || 0)) + 'px');
   }
 
   // Loan the existing shared dock on phone and desktop, including scoped TV. The
@@ -868,6 +870,7 @@
     if (dockBar && typeof ResizeObserver !== 'undefined') {
       sharedDockGeometryObserver = new ResizeObserver(syncSharedDockOverlay);
       sharedDockGeometryObserver.observe(dockBar);
+      if (queueRail) sharedDockGeometryObserver.observe(queueRail);
     }
     alignQueueKeyboard();
   }
@@ -877,6 +880,7 @@
     var loan = scopedDockLoan;
     sharedDockGeometryObserver?.disconnect(); sharedDockGeometryObserver = null;
     container.style.removeProperty('--shared-dock-rail-bottom');
+    container.style.removeProperty('--shared-queue-rail-height');
     scopedQueueQuery = loan.dock.input.value.trim().slice(0, 300);
     loan.dock.hide();
     loan.dock.input.removeEventListener('input', filterRail);

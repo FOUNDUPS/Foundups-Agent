@@ -639,11 +639,14 @@
   bottom: var(--shared-dock-rail-bottom, 0px);
 }
 
-/* Keep the existing provider message in its own flow row above the stage.
-   The floating queue must not paint over ready, loading or failure guidance. */
+/* Float the same provider message above the measured rail. It must neither
+   cover queue controls nor move the shared video/Canvas stage when it changes. */
 .video-player-fullscreen.video-player-queue-docked:has(> .video-player-shared-dock-host) .video-player-status {
-  order: -1;
-  flex-shrink: 0;
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(var(--shared-dock-rail-bottom, 0px) + var(--shared-queue-rail-height, 0px) + 8px);
+  z-index: 9010;
+  pointer-events: none;
 }
 
 /* A portrait video's intrinsic height must not push the desktop WikiTube

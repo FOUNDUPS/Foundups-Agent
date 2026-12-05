@@ -13,6 +13,14 @@ worker fixture includes v29 among obsolete member generations and keeps foreign,
 poster and property caches. Fresh/warm browser and actual prior-worker upgrade
 evidence remain separate gates; changing a cache label does not prove upgrade.
 
+At e58ce989, stable visible-cue captures passed across both engines and all four
+sizes, but the message moved the stage31px in every configuration. Preserve that
+independent hold. Extend the existing Dock-loan VM for measured rail height,
+resize-observer ownership and cleanup. Rendered acceptance must also compare
+the actual viewer/stage before READY, after READY and after the saved capture;
+positive message clearance alone is insufficient. The unreleased v30 generation
+is retained; no successor browser pass or preview refresh is implied.
+
 ## 2026-12-05 — Retain the image visual hold before source-link repair
 
 At9af68495, Chromium passed15 local cases, including four image sizes with three

@@ -3,11 +3,14 @@
 ## 2026-12-05 — Keep provider guidance clear of the floating rail
 
 Hosted481e6ad6 passed functional browser checks, but independent screenshots
-showed the existing ready/loading message underneath the image rail. Move the
-same provider status row before the shared stage in the existing flex owner.
-Keep the message, failed-playback guidance, media state, stage and floating Dock
-owners intact. No new status surface or hidden error. The current preview is
-held for this conditional obstruction; successor rendered gates remain pending.
+showed the existing ready/loading message underneath the image rail. The first
+flow-row correction at e58ce989 cleared that overlap but moved the Canvas31px
+when the message appeared; independent rendered review held release.
+Reuse the existing Dock bounds owner to float the same provider message above
+the measured rail. Observe rail-size changes through the same resize observer
+and remove its owned geometry value when the Dock returns. Keep failure guidance,
+media state, stage, queue and Dock owners intact. No new status surface or hidden
+error. Successor rendered geometry and release gates remain pending.
 WSP50/71/97/99.
 
 Advance the existing shell build, asset query and member-worker cache together
