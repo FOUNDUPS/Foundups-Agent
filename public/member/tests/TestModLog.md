@@ -1,3 +1,13 @@
+## 2026-12-05 — Retain the hosted provider-message obstruction
+
+Both hosted481e6ad6 browser owners completed successfully across desktop and
+three phone sizes. Independent pixels still held release: the visible primary
+provider message crossed the image rail in Chromium and WebKit desktop. The
+source link is clear. Preserve that counterevidence and require actual message
+text bounds to avoid visible rail items and Dock controls on the successor.
+Keep native-provider state changes and physical-device coverage separate from
+functional/model passes. WSP50/71/97/99.
+
 ## 2026-12-05 — Retain the image visual hold before source-link repair
 
 At9af68495, Chromium passed15 local cases, including four image sizes with three

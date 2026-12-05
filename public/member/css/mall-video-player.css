@@ -639,6 +639,13 @@
   bottom: var(--shared-dock-rail-bottom, 0px);
 }
 
+/* Keep the existing provider message in its own flow row above the stage.
+   The floating queue must not paint over ready, loading or failure guidance. */
+.video-player-fullscreen.video-player-queue-docked:has(> .video-player-shared-dock-host) .video-player-status {
+  order: -1;
+  flex-shrink: 0;
+}
+
 /* A portrait video's intrinsic height must not push the desktop WikiTube
    queue and its controls below the window. Size the media from the available
    stage, retaining the same provider and the existing queue. */

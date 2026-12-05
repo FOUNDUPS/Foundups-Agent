@@ -1,5 +1,15 @@
 # Member Area Module Change Log
 
+## 2026-12-05 — Keep provider guidance clear of the floating rail
+
+Hosted481e6ad6 passed functional browser checks, but independent screenshots
+showed the existing ready/loading message underneath the image rail. Move the
+same provider status row before the shared stage in the existing flex owner.
+Keep the message, failed-playback guidance, media state, stage and floating Dock
+owners intact. No new status surface or hidden error. The current preview is
+held for this conditional obstruction; successor rendered gates remain pending.
+WSP50/71/97/99.
+
 ## 2026-12-05 — Keep the image source clear of the shared queue
 
 Rendered review of9af68495 found the image's canonical source link behind the
