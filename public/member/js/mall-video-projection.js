@@ -71,7 +71,7 @@
   let scopedPhoneDock = null;
   const memberPaths = new Set(['/member', '/member/', '/member/index.html']);
   // Keep this display label aligned with the shell cache generation.
-  const mallBuild = 'v29';
+  const mallBuild = 'v30';
   const buildLabel = `<small class="mall-build-label">Build ${mallBuild} · Home &amp; Dock</small>`;
 
   // Explicit, HPC-phone-only preview trial. No persisted/global access rule.
@@ -1019,7 +1019,7 @@
       daemonPanel.hidden = !daemonToggle.checked;
       if (!daemonToggle.checked) { activityMonitor?.setEnabled(false); placeOptions(); return; }
       try {
-        const local = await import('/member/js/mall-local-activity.js?v=29');
+        const local = await import('/member/js/mall-local-activity.js?v=30');
         if (!daemonToggle.checked) return;
         activityMonitor ||= local.createLocalActivityMonitor(window);
         activityView ||= local.mountLocalActivityView(dialog.querySelector('[data-daemon-feed]'), activityMonitor);
@@ -1608,7 +1608,7 @@
       browseHost.hidden = false;
       button.disabled = true;
       try {
-        const { mountBrowseAiPilot } = await import('/member/js/mall-browser-ai-pilot.js?v=29');
+        const { mountBrowseAiPilot } = await import('/member/js/mall-browser-ai-pilot.js?v=30');
         if (!dialog.open) return;
         browsePilot?.destroy();
         browsePilot = mountBrowseAiPilot(browseHost, { returnFocusTo: button });

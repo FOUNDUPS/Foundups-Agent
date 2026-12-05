@@ -8,6 +8,11 @@ text bounds to avoid visible rail items and Dock controls on the successor.
 Keep native-provider state changes and physical-device coverage separate from
 functional/model passes. WSP50/71/97/99.
 
+The successor advances the existing shell/cache/query generation to v30. Its
+worker fixture includes v29 among obsolete member generations and keeps foreign,
+poster and property caches. Fresh/warm browser and actual prior-worker upgrade
+evidence remain separate gates; changing a cache label does not prove upgrade.
+
 ## 2026-12-05 — Retain the image visual hold before source-link repair
 
 At9af68495, Chromium passed15 local cases, including four image sizes with three

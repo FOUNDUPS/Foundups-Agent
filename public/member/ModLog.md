@@ -10,6 +10,12 @@ owners intact. No new status surface or hidden error. The current preview is
 held for this conditional obstruction; successor rendered gates remain pending.
 WSP50/71/97/99.
 
+Advance the existing shell build, asset query and member-worker cache together
+to v30 so visitors returning from the held v29 preview receive the corrected
+stylesheet. The existing activation owner retires the v29 member cache while
+preserving poster/property and unrelated caches. Update the current worker and
+displayed-build fixtures; no root worker, storage key or permission change.
+
 ## 2026-12-05 — Keep the image source clear of the shared queue
 
 Rendered review of9af68495 found the image's canonical source link behind the
