@@ -1,3 +1,105 @@
+## 2026-12-05 — Retain the hosted provider-message obstruction
+
+Both hosted481e6ad6 browser owners completed successfully across desktop and
+three phone sizes. Independent pixels still held release: the visible primary
+provider message crossed the image rail in Chromium and WebKit desktop. The
+source link is clear. Preserve that counterevidence and require actual message
+text bounds to avoid visible rail items and Dock controls on the successor.
+Keep native-provider state changes and physical-device coverage separate from
+functional/model passes. WSP50/71/97/99.
+
+The successor advances the existing shell/cache/query generation to v30. Its
+worker fixture includes v29 among obsolete member generations and keeps foreign,
+poster and property caches. Fresh/warm browser and actual prior-worker upgrade
+evidence remain separate gates; changing a cache label does not prove upgrade.
+
+At e58ce989, stable visible-cue captures passed across both engines and all four
+sizes, but the message moved the stage31px in every configuration. Preserve that
+independent hold. Extend the existing Dock-loan VM for measured rail height,
+resize-observer ownership and cleanup. Rendered acceptance must also compare
+the actual viewer/stage before READY, after READY and after the saved capture;
+positive message clearance alone is insufficient. The unreleased v30 generation
+is retained; no successor browser pass or preview refresh is implied.
+
+## 2026-12-05 — Retain the image visual hold before source-link repair
+
+At9af68495, Chromium passed15 local cases, including four image sizes with three
+cycles each. Independent pixels held acceptance because the canonical image
+source intersected the rail. WebKit passed11 existing cases but its image cases
+were blocked by the closed fixture's blob routing; a separate read-only request
+diagnostic observed the same-origin blob image request being aborted. These are
+counterevidence, not successor acceptance. Extend the factory source-order
+assertion; current source and rendered visibility gates remain pending.
+WSP50/71/91/97/99.
+
+## 2026-12-05 — Verify the pinned-image owner and retain existing regressions
+
+On the owned dirty overlay above e871c918, pinned Node v24.11.1 ran through the
+existing finite Windows Job owner with complete bounded captures and unchanged
+source/tool hashes. Five syntax checks passed. Stage57, About6, routing26,
+admission/preferences25, scoped collections14, rooms14, product/worker30 and
+member boot35 passed:207 VM checks total.
+
+The13 added actual-function stage cases cover exact HPC image admission and
+About default; duplicate/wrong scope/active object/pin/path negatives; distinct
+cache identity; three image/Back node/query/scroll returns; singleton rail/search
+and retained-video guards; image Chat context/unavailable/Back/stale purge;
+late completion after another view/scope; latest-at-mount reading/query snapshot;
+HUD-owned pause through a delayed provider acknowledgment and Video return;
+Close/explicit-pause cancellation; truthful image grip label/restoration; real
+public WebP byte hashing; wrong MIME/changed bytes/oversized stream cancellation;
+and aborting a pending decode with Blob URL disposal. Existing44 stage cases,
+including the playback-cue correction, were retained.
+
+The fetch and image-decode DOM are adapters in these VM cases. No native image
+decode, browser rendering, full-surface input, hosted preview, physical phone,
+worker upgrade, Home Screen, Camera Return or continuous image pan/zoom claim is
+made. Root retains exact-source security/browser/release gates. Private evidence:
+`image-vm-final-e871-20261205/receipt.json` in the existing Wave5 output owner.
+WSP00/50/71/91/97/99.
+
+## 2026-12-05 — Qualify the three-view follow-up separately from the live release
+
+The existing stage VM now executes the actual scoped startup, eligible tile
+lookup, presentation decision and HUD/Fullscreen dispatcher. It checks saved
+destinations, restored filtered anchors, empty results, preserved active media,
+no manufactured tile gesture/autoplay/history step and content-aware controls.
+The worker fixture advances with v29 and includes v28 in retired owned caches.
+Legacy Theater API tests remain separate from the new canonical HPC entry.
+
+Initial source-bound overlays passed36/25/25 and39/25/25 stage/routing/preference
+checks respectively. The combined17-file overlay then passed42 stage,25 routing,
+25 preference and30 product/worker cases (122 total), including selected-anchor
+restore and persistent Mall return. The final18-file overlay passed42/26/25/30
+(123 total), including the exact dated v29 preview family, existing public HPC
+dispatch and admission/SSO/lookalike-host negatives.
+The distinct legacy filtered-tile injection/close test remains explicit.
+
+The exact957f63aa local335-file composition then passed all11 Chrome cases,
+including three phone CSS sizes, saved views, resting Add geometry, fullscreen
+reading and Back. Matched paused TV/Canvas frames agree; the initial31px
+manual-play status cue is separate. WebKit passed saved views and document
+fullscreen, but all six Add flows exposed an offscreen review close button.
+Explicitly position the two existing review variants within the viewport and
+repeat current-head checks. Prior failures remain evidence; they are not PASS.
+These are controlled-provider results, with remote thumbnails blocked and no
+SW/native playback, generic image Canvas, physical phone, hosted or new
+production acceptance. WSP00/71/91/97/99.
+
+After the review-dialog correction, exact597a483f passed519 selected source
+checks,28 CI checks and both11-case controlled local runs. Its isolated build
+passed eight actual HTTPS functional rows across Chromium/WebKit and desktop,
+414x896,390x844 and402x874 CSS viewports. Each matched-state Video/Canvas
+comparison, approved document Full screen/Back and same-preview worker delivery
+passed. These worker responses do not establish offline cache hits, older-worker
+upgrade or Home Screen persistence; native playback was a separate observation.
+
+Independent pixel review still held release: all three Chromium manual-play
+phone views showed overlapping player-ready and Dock-fallback notices in About
+Full screen. Paused WebKit phone views did not reproduce it. The new repair
+deduplicates those notices through the existing player owner. Its rendered
+acceptance remains pending; prior functional PASS does not clear that visual gate.
+
 ## 2026-12-05 — Reconcile the exact current base and approved inventory edition
 
 At12bafe88 all eight uninstrumented Chromium/WebKit core rows passed; failed

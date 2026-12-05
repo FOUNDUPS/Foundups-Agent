@@ -1,5 +1,110 @@
 # Member Area Module Change Log
 
+## 2026-12-05 — Keep provider guidance clear of the floating rail
+
+Hosted481e6ad6 passed functional browser checks, but independent screenshots
+showed the existing ready/loading message underneath the image rail. The first
+flow-row correction at e58ce989 cleared that overlap but moved the Canvas31px
+when the message appeared; independent rendered review held release.
+Reuse the existing Dock bounds owner to float the same provider message above
+the measured rail. Observe rail-size changes through the same resize observer
+and remove its owned geometry value when the Dock returns. Keep failure guidance,
+media state, stage, queue and Dock owners intact. No new status surface or hidden
+error. Successor rendered geometry and release gates remain pending.
+WSP50/71/97/99.
+
+Advance the existing shell build, asset query and member-worker cache together
+to v30 so visitors returning from the held v29 preview receive the corrected
+stylesheet. The existing activation owner retires the v29 member cache while
+preserving poster/property and unrelated caches. Update the current worker and
+displayed-build fixtures; no root worker, storage key or permission change.
+
+## 2026-12-05 — Keep the image source clear of the shared queue
+
+Rendered review of9af68495 found the image's canonical source link behind the
+floating rail in desktop and phone views. Move that existing link below the
+heading and give it readable contrast within the same image pane. Keep the
+outer stage, queue, Dock, source pin and retained media unchanged. Extend the
+actual factory check for the source's placement before the image. Rendered
+source-link and successor release gates remain pending. WSP50/97/99.
+
+## 2026-12-05 — Add one pinned public image through the existing Canvas owner
+
+Implement the authorized HPC banner proof as a typed image leaf in the existing
+catalog callback, player Canvas pane and planes leaf factory. Reuse the existing
+HUD, frame, rail, cache, gestures, Full screen and Back. No registry, exporter,
+public catalog, source asset, build version or permission change.
+The earlier provider-owned playback cue and Dock-fallback fix remain intact.
+Register one exact dated Canvas test-preview family through existing guest
+dispatch, preserving admission/SSO/lookalike-host negatives and earlier channels.
+Use Play FoundUps for the existing HPC return link. Both HUD variants retain a
+visible status line while the bounded image request is pending or unavailable.
+
+Only the existing public146984-byte WebP is admitted. Its path/MIME/source pin,
+Git blob and SHA256 are fixed; fetch/decode is bounded and cancelable. Revalidate
+the current catalog/selection provider before mount, cache reuse and Chat Back.
+Dispose Blob URLs on stale/error/eviction/close. The image has its own one-item
+content rail/query/context; it cannot advance or save the retained video.
+
+Images resolves asynchronously after verified mount while the existing HUD
+retains playback intent. This avoids confusing a delayed HUD-owned pause
+acknowledgment with a new operator pause. Capture the latest caller reading/query
+snapshot at mount, not before fetch. Explicit cancellation/pause wins; existing
+Video/Canvas APIs and provider callbacks keep their behavior. Chat remains
+unavailable and reading never grants participation or private access.
+
+Before final preview-family/label integration, the e871c918 owned overlay passed
+five syntax checks and207 existing Node VM checks, including57 stage cases.
+The image cases hash the real approved asset
+but use a DOM decode adapter; they are not browser/media/layout proof. No browser,
+preview, cloud, commit or publication was performed by this implementation lane.
+New source/security and rendered desktop/phone gates remain with the existing
+owner. Continuous image zoom/pan, Camera Return and cold Home Screen are not
+implemented or qualified by this slice. WSP00/15/50/71/91/97/99.
+
+The final source integration also passed six syntax checks and all eight Node
+VM suites (207 groups), including the new exact-family public/admission tests.
+Browser decoding, dimensions, native input and release evidence remain pending.
+
+## 2026-12-05 — Align the existing three views and scoped action geometry
+
+Canonical desktop HPC entered a legacy Theater wrapper before the existing
+presentation preferences could apply. Route fresh desktop startup through the
+same eligible queue and shared player, preserving saved Mall state, explicit
+destinations, source/query bookmarks and active/parked media. Startup does not
+pretend to be a tile gesture, autoplay or add an extra browser Back step.
+
+Expose the existing fullscreen presentation through the shared HUD for active
+Canvas/documents/About as well as video. Keep media-only commands hidden for
+app content, preserve playback intent, and make fullscreen Back return to the
+same WikiTube content. Generic image Canvas remains unimplemented.
+
+The same Voice your opinion anchor now stays beside the banner. Add Video's
+fixed9:16 rule missed desktop density rules; include that action in the existing
+ratio selectors, retaining portrait overrides and the existing admission gate.
+Versioned shell assets and the member cache advance together to v29.
+
+The first combined local run passed all11 Chrome cases. WebKit confirmed
+matching card geometry and fullscreen reading, but exposed the shared review
+dialog inheriting an unanchored Dock menu position. Give both existing review
+variants explicit viewport coordinates so their close action stays reachable.
+Permissions, admission intent and submission ownership are unchanged. New-head
+checks and rendered reruns are required; no production result is inferred.
+
+At597a483f, 519 selected source checks, all28 GitHub checks and both11-case local
+browser runs passed. The isolated preview then passed eight actual HTTPS
+desktop/phone-size functional rows, including matched Video/Canvas geometry,
+approved documents, Full screen/Back and same-preview worker-controlled reloads.
+Pixel review still held release: manual-play state displayed both the player's
+ready message and a generic Dock warning, overlapping on all three Chrome phone
+sizes. Paused WebKit phone views did not reproduce that state-dependent overlap.
+
+Keep the provider message with its existing player owner and use the Dock notice
+only when that owner has no visible message. This preserves playback failures
+and manual-play guidance without displaying two notices over app content. The
+repair requires new source/rendered validation; the published preview remains
+the immutable counterexample. Production remains8f7dbb21/fc8. WSP00/15/71/91/97/99/102.
+
 ## 2026-12-03 — Define public Canvas and team authorization acceptance
 
 Record the public GitHub source contract, contextual Gate and separate team

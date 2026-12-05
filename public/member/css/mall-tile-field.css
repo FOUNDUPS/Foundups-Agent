@@ -40,7 +40,7 @@
   padding-bottom: calc(104px + var(--safe-bottom, 0px));
 }
 
-.mall-tile-field.mall-entity-portrait-grid[data-density] > .mall-tile { aspect-ratio: 9 / 16; }
+.mall-tile-field.mall-entity-portrait-grid[data-density] > :is(.mall-tile, .mall-grid-add-video) { aspect-ratio: 9 / 16; }
 .mall-entity-portrait-grid .mall-tile-inner {
   inset: 0;
   justify-content: center;
@@ -406,7 +406,7 @@
   --tile-gap: 0.35rem;
 }
 
-.mall-tile-field[data-density="6x3"] .mall-tile {
+.mall-tile-field[data-density="6x3"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 3 / 4;
 }
 
@@ -418,7 +418,7 @@
   --tile-gap: 0.2rem;
 }
 
-.mall-tile-field[data-density="8x5"] .mall-tile {
+.mall-tile-field[data-density="8x5"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 3 / 4;
 }
 
@@ -429,7 +429,7 @@
   --tile-gap: 0.15rem;
 }
 
-.mall-tile-field[data-density="10x6"] .mall-tile {
+.mall-tile-field[data-density="10x6"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 4 / 5;
 }
 
@@ -440,7 +440,7 @@
   --tile-gap: 0.1rem;
 }
 
-.mall-tile-field[data-density="12x8"] .mall-tile {
+.mall-tile-field[data-density="12x8"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 1 / 1;
 }
 
@@ -452,7 +452,7 @@
   --tile-gap: 0.2rem;
 }
 
-.mall-tile-field[data-density="12x3"] .mall-tile {
+.mall-tile-field[data-density="12x3"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 4 / 3;
 }
 
@@ -464,7 +464,7 @@
   --tile-gap: 0.1rem;
 }
 
-.mall-tile-field[data-density="15x4"] .mall-tile {
+.mall-tile-field[data-density="15x4"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 1 / 1;
 }
 
@@ -476,7 +476,7 @@
   --tile-gap: 0.25rem;
 }
 
-.mall-tile-field[data-density="8x2"] .mall-tile {
+.mall-tile-field[data-density="8x2"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 16 / 9;
 }
 
@@ -1792,7 +1792,7 @@
   height: auto;
   min-height: 0;
 }
-.mall-selected-video-wrapper .mall-tile-field > .mall-tile { aspect-ratio: 9 / 16; }
+.mall-selected-video-wrapper .mall-tile-field > :is(.mall-tile, .mall-grid-add-video) { aspect-ratio: 9 / 16; }
 .mall-selected-video-wrapper .mall-video-grid-tail { grid-column: 1 / -1; }
 
 /* Portrait floats above the selected grid. Compact landscape keeps the existing

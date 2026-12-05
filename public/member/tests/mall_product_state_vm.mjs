@@ -422,7 +422,7 @@ await check('install reloads only explicit public shell and product assets', asy
     assert.equal(request.credentials, 'omit');
     return url.pathname + url.search;
   });
-  for (const path of ['/member/js/mall-tile-field.js?v=28', '/member/js/mall-video-player.js?v=28', '/member/js/mall-video-projection.js?v=28', '/member/js/mall-state-restore.js?v=28', '/member/js/mall-planes.js?v=28', '/member/js/mall-discovery-pager.js?v=28', '/logo-foundups.svg', '/member/hpc-banner.webp', '/member/hpc.webmanifest', '/member/hpc-icon-180.png', '/member/hpc-icon-192.png', '/member/hpc-icon-512.png', '/move2japan/property-search.js', '/move2japan/move2japan.css']) {
+  for (const path of ['/member/js/mall-tile-field.js?v=30', '/member/js/mall-video-player.js?v=30', '/member/js/mall-video-projection.js?v=30', '/member/js/mall-state-restore.js?v=30', '/member/js/mall-planes.js?v=30', '/member/js/mall-discovery-pager.js?v=30', '/logo-foundups.svg', '/member/hpc-banner.webp', '/member/hpc.webmanifest', '/member/hpc-icon-180.png', '/member/hpc-icon-192.png', '/member/hpc-icon-512.png', '/move2japan/property-search.js', '/move2japan/move2japan.css']) {
     assert.equal(installed.includes(path), true, 'missing precached asset: ' + path);
   }
   assert.equal(installed.includes('/move2japan/properties.json'), false);
@@ -430,20 +430,20 @@ await check('install reloads only explicit public shell and product assets', asy
   assert.ok(installed.includes('/js/reddog-fractal-focus.js'));
   assert.equal(installed.includes('/member/js/mall-video-projection.js'), false);
   for (const path of installed.filter(path => /[?&]v=/.test(path))) {
-    assert.equal(new URL(path, ORIGIN).searchParams.get('v'), '28',
+    assert.equal(new URL(path, ORIGIN).searchParams.get('v'), '30',
       'all versioned precache assets must agree with the displayed build: ' + path);
   }
   assert.equal(installed.some(path => path.startsWith('/member/discovery/')), false,
     'install must not fetch the metadata/video page graph');
-  assert.equal(h.stores.has('pfmall-member-v28'), true);
+  assert.equal(h.stores.has('pfmall-member-v30'), true);
   const build = videoProjectionSource.match(/const mallBuild = '(v\d+)';/)?.[1];
-  assert.equal('pfmall-member-' + build, 'pfmall-member-v28');
+  assert.equal('pfmall-member-' + build, 'pfmall-member-v30');
 });
 
 await check('activation retires only obsolete caches owned by this Mall', async () => {
   const h = swRuntime();
-  const obsoleteVersions = Array.from({ length: 26 }, (_, index) => `pfmall-member-v${index + 2}`);
-  for (const name of [...obsoleteVersions, 'pfmall-member-v28', 'pfmall-properties-v1',
+  const obsoleteVersions = Array.from({ length: 28 }, (_, index) => `pfmall-member-v${index + 2}`);
+  for (const name of [...obsoleteVersions, 'pfmall-member-v30', 'pfmall-properties-v1',
     'pfmall-posters-v1', 'gotjunk-offline-v1', 'other-app-cache']) {
     await h.caches.open(name);
   }
@@ -455,7 +455,7 @@ await check('activation retires only obsolete caches owned by this Mall', async 
   assert.equal(h.stores.has('pfmall-member-v23'), false);
   assert.equal(h.stores.has('pfmall-member-v24'), false);
   assert.equal(h.stores.has('pfmall-member-v26'), false);
-  assert.equal(h.stores.has('pfmall-member-v28'), true);
+  assert.equal(h.stores.has('pfmall-member-v30'), true);
   assert.equal(h.stores.has('gotjunk-offline-v1'), true);
   assert.equal(h.stores.has('other-app-cache'), true);
 });
@@ -491,7 +491,7 @@ await check('product navigation shares one static member shell without query cac
   assert.equal(online.response.status, 200);
   assert.equal(h.calls.at(-1).request, '/member/');
   assert.equal(h.calls.at(-1).options.credentials, 'omit');
-  const cache = await h.caches.open('pfmall-member-v28');
+  const cache = await h.caches.open('pfmall-member-v30');
   assert.equal((await cache.keys()).some(key => {
     const url = new URL(key.url);
     return url.pathname === '/member/' && !!url.search;
@@ -520,11 +520,11 @@ await check('private routes, query assets, foreign origins and non-GET remain un
 
 await check('declared static assets keep cache-first behavior and video fallback stays explicit', async () => {
   const h = swRuntime();
-  const first = await h.request('/member/js/mall-tile-field.js?v=28');
+  const first = await h.request('/member/js/mall-tile-field.js?v=30');
   const body = await first.response.text();
   assert.equal(h.calls.length, 1);
   h.setNetwork(async () => { throw new Error('offline'); });
-  const cached = await h.request('/member/js/mall-tile-field.js?v=28');
+  const cached = await h.request('/member/js/mall-tile-field.js?v=30');
   assert.equal(await cached.response.text(), body);
   assert.equal(h.calls.length, 1);
   const video = await h.request('/member/mall-video-catalog.json');
@@ -571,7 +571,7 @@ await check('public discovery caches only requested generation-bound pages and r
     assert.deepEqual(h.calls.at(-1).options, { cache: 'no-cache', credentials: 'omit' });
   }
   assert.equal(h.calls.length, 2, 'requesting two pages must not prefetch successors');
-  const cache = await h.caches.open('pfmall-member-v28');
+  const cache = await h.caches.open('pfmall-member-v30');
   assert.deepEqual((await cache.keys()).map(x => new URL(x.url).pathname).sort(), [root, selected].sort());
   h.setNetwork(async () => { throw new Error('offline fixture'); });
   for (const path of [root, selected]) {
@@ -596,7 +596,7 @@ await check('public discovery rejects hosting fallbacks and leaves queries/priva
   const html = await h.request(root);
   assert.equal(html.response.status, 503);
   assert.notEqual(await html.response.text(), '[]');
-  const cache = await h.caches.open('pfmall-member-v28');
+  const cache = await h.caches.open('pfmall-member-v30');
   assert.equal(await cache.match(root), undefined);
   h.setNetwork(async () => { throw new Error('offline fixture'); });
   assert.equal((await h.request(root)).response.status, 503);
@@ -708,7 +708,7 @@ await check('root activation retires only obsolete numeric root caches and prese
     const cache = await h.caches.open(name);
     await cache.put(key, new Response(sentinel));
   }
-  const obsolete = ['foundups-root-v0', 'foundups-root-v1', 'foundups-root-v3', 'foundups-root-v28']
+  const obsolete = ['foundups-root-v0', 'foundups-root-v1', 'foundups-root-v3', 'foundups-root-v29']
     .filter(name => name !== current);
   for (const name of obsolete) await h.caches.open(name);
   await h.event('activate');

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
+import { webcrypto } from 'node:crypto';
 
 const member = dirname(dirname(fileURLToPath(import.meta.url)));
 const fieldSource = readFileSync(join(member, 'js/mall-tile-field.js'), 'utf8');
@@ -35,7 +36,7 @@ function runtime() {
     expandedFoundUp: null, mallCatalog: records, fullCatalog: records, fractalGraph: null, fractalTiles: {},
     navigationStack: [], activeLeafTileId: null, currentFocusTileId: 'root', fractalRootTileId: 'root',
     currentQueue: [], currentIndex: 0, currentFoundUpId: null, currentEntryIdentity: undefined,
-    selectionScopeContext: null, contentView: 'tv', chatContext: null,
+    selectionScopeContext: null, contentView: 'tv', chatContext: null, imageCanvas: null,
     scopedPlayer: false, returnTile: null, returnScroll: null, onClose: null, onSelectChange: null,
     onQueueEnd: null, onPinchReturn: null, onReturnToMall: null, onResumeFromMall: null,
     getCanvasLeaf: null, scopedQueueQuery: '', railQuery: null, filteredIndices: null, matchesQuery: null,
@@ -153,7 +154,7 @@ function cachedCanvasRuntime(retained) {
   let factoryCalls = 0;
   const context = createContext({ currentFoundUpId: 'classaction', currentQueue: [item], currentIndex: 0,
     playbackStatus: status, retainedMedia: media, ytPlayer: provider,
-    contentView: 'canvas', tucked: false, queueHalted: false, failedQueueIndices: new Set(),
+    contentView: 'canvas', tucked: false, queueHalted: false, failedQueueIndices: new Set(), imageCanvas: null,
     renderGeneration: 2, docCanvasState: { docId: 'stale-document' },
     documentCanvases: new Map([['classaction|cached-readme|' + revision, cached]]),
     canvasPane: { replaceChildren: node => mounted.push(node) },
@@ -260,6 +261,7 @@ check('returning from visible alongside media cannot undo an existing manual pau
   let resumes = 0;
   Object.assign(h.context, { isOpen: true, hudControlsOpen: false, hudResumePlayback: false,
     canvasResumePlayback: true, isPublicDocItem: () => false,
+    cancelImageLoad() {},
     resumeMountedMedia() { resumes++; },
     resetContentView() { h.context.contentView = 'tv'; classes.clear(); },
     CustomEvent: function(name, options) { this.type = name; this.detail = options.detail; },
@@ -366,6 +368,9 @@ check('retained document re-entry dispatches to the existing presentation withou
 
 check('the actual shared Dock loan survives three release and re-entry cycles without a duplicate node or stale handlers', () => {
   const listeners = new Map(), styles = new Map(), root = { children: [] }, hosts = [];
+  const observed = [];
+  let railHeight = 96;
+  const queueRail = { getBoundingClientRect: () => ({ height: railHeight }) };
   let searchContext = 'root', restored = 0;
   const input = { value: '',
     addEventListener(name, fn) { const set = listeners.get(name) || new Set(); set.add(fn); listeners.set(name, set); },
@@ -382,6 +387,11 @@ check('the actual shared Dock loan survives three release and re-entry cycles wi
     } };
   const previous = { hide() {}, setValue(value) { this.value = value; } };
   const context = createContext({ scopedDockLoan: null, sharedDockGeometryObserver: null,
+    queueRail, ResizeObserver: class {
+      constructor(callback) { this.callback = callback; }
+      observe(node) { observed.push(node); }
+      disconnect() { observed.length = 0; }
+    },
     matchesQuery() {}, currentFoundUpId: 'classaction', memberQueueDock: previous,
     theater: false, queueSearch: { value: '' }, scopedQueueQuery: '',
     filterRail() {}, playSearchResult() {}, playMemberSearchResult() {},
@@ -399,11 +409,17 @@ check('the actual shared Dock loan survives three release and re-entry cycles wi
   runInContext(['syncSharedDockOverlay', 'alignQueueKeyboard', 'borrowScopedPhoneDock', 'restoreScopedPhoneDock']
     .map(name => actualFunction(playerSource, name)).join('\n'), context, { timeout: 1000 });
   for (let cycle = 0; cycle < 3; cycle++) {
+    railHeight = 96;
     context.scopedQueueQuery = 'scope-' + cycle;
     runInContext('borrowScopedPhoneDock();borrowScopedPhoneDock();', context, { timeout: 1000 });
     assert.equal(hosts.length, 1); assert.equal(hosts[0].className, 'video-player-shared-dock-host');
     assert.equal(hosts[0].children[0], dockElement); assert.equal(context.memberQueueDock, dock);
     assert.equal(styles.get('--shared-dock-rail-bottom'), '60px');
+    assert.equal(styles.get('--shared-queue-rail-height'), '96px');
+    assert.equal(observed.length, 2); assert.equal(observed[1], queueRail);
+    railHeight = 132;
+    context.sharedDockGeometryObserver.callback();
+    assert.equal(styles.get('--shared-queue-rail-height'), '132px');
     assert.equal(input.value, 'scope-' + cycle); assert.equal(dockElement.hidden, false);
     assert.equal([...listeners.values()].reduce((sum, set) => sum + set.size, 0), 4);
     input.value = 'selected-' + cycle;
@@ -412,7 +428,489 @@ check('the actual shared Dock loan survives three release and re-entry cycles wi
     assert.equal(context.memberQueueDock, previous); assert.equal(previous.value, 'selected-' + cycle);
     assert.equal(searchContext, 'root'); assert.equal(restored, cycle + 1);
     assert.equal(styles.has('--shared-dock-rail-bottom'), false);
+    assert.equal(styles.has('--shared-queue-rail-height'), false);
+    assert.equal(observed.length, 0);
     assert.equal([...listeners.values()].reduce((sum, set) => sum + set.size, 0), 0);
   }
 });
-console.log(JSON.stringify({ checks, mode: 'ACTUAL_PURE_FUNCTIONS_AND_HUD_GETTER', media_ui_cycles: 'NOT_EXECUTED', live_backend: 'NOT_USED', network: false }));
+function scopedEntryRuntime(presentation = 'wikitube', overrides = {}) {
+  const calls = [], history = [], lane = { foundup_id: 'hpc', videos: [
+    { video_id: 'aaaaaaaaaaa' }, { video_id: 'bbbbbbbbbbb' }] };
+  let opened = !!overrides.opened, reads = 0;
+  const player = { isOpen: () => opened, isMallHidden: () => !!overrides.hidden,
+    getFoundUpId: () => 'hpc', close() { calls.push({ action: 'close' }); opened = false; },
+    open(...args) { calls.push({ action: 'open', args }); opened = true; } };
+  const context = createContext({ fixedVideoField: true, scopedPlaybackDismissed: false,
+    mallCatalog: [lane], scopedTheaterRequested: false, scopedTheaterState: { videoId: 'bbbbbbbbbbb' },
+    fixedBrowsePosition: overrides.anchor ? { anchorVideoId: overrides.anchor } : null,
+    scopedPhonePlaybackIndices: null, scopedPhoneIndices: overrides.eligible ?? null,
+    scopedRenderedIndices: overrides.eligible ?? null, fixedRenderedCount: 2,
+    scopedPhoneQuery: 'retained query', scopedPlaybackPosition: null,
+    window: { mallVideoPlayer: player, mallStateRestore: { getVideoOptions() { reads++; return { tileTapDestination: presentation }; } } },
+    syncScopedTiles() {}, selectedDesktop: () => true,
+    getTileElement: index => lane.videos[index] ? { fixture: 'visible tile', index,
+      dataset: { videoId: lane.videos[index].video_id }, getBoundingClientRect: () => ({ top: 0, bottom: 200, height: 200 }) } : null,
+    renderTiles() { throw new Error('Both fixture tiles are already rendered.'); },
+    canAutoplayFromTile() { throw new Error('Startup must not manufacture a tile gesture.'); },
+    captureFixedPosition: () => ({ scope: 'hpc', position: 123 }), syncScopedActiveTile() {},
+    preparePlayerReturn: () => ({ caller: 'existing scoped caller' }), canvasLeafProvider: () => null,
+    matchesScopedVideo: video => overrides.eligible ? overrides.eligible.includes(lane.videos.indexOf(video)) : true,
+    pushScopedPlayerHistory: id => history.push(id) });
+  if (overrides.dismissed) context.scopedPlaybackDismissed = true;
+  runInContext(['scopedVisibleIndices', 'getScopedTile', 'openScopedEntry', 'openScopedVideo']
+    .map(name => actualFunction(fieldSource, name)).join('\n'), context, { timeout: 1000 });
+  return { context, calls, history, reads: () => reads,
+    enter: () => runInContext('openScopedEntry()', context, { timeout: 1000 }) };
+}
+for (const presentation of ['floating', 'wikitube', 'full-video']) {
+  check('canonical startup honors ' + presentation + ' without a fake tile gesture, autoplay or history step', () => {
+    const h = scopedEntryRuntime(presentation);
+    assert.equal(h.enter(), true);
+    const open = h.calls.find(x => x.action === 'open');
+    assert.equal(open.args[0], 'hpc'); assert.equal(open.args[2], 1, 'Retain the restored source identity.');
+    const options = open.args[3];
+    assert.equal(options.entryPresentation, presentation); assert.equal(options.tileActivation, false);
+    assert.equal(options.floating, presentation === 'floating'); assert.equal(options.theater, false);
+    assert.equal(options.autoplay, false); assert.equal(options.caller, 'existing scoped caller');
+    assert.deepEqual(h.history, []); assert.equal(h.reads(), 1);
+    assert.equal(h.enter(), false, 'An already open player cannot be selected again by startup.');
+    assert.equal(h.calls.filter(x => x.action === 'open').length, 1);
+  });
+}
+for (const state of [{ dismissed: true }, { opened: true }, { hidden: true }]) {
+  check('startup preserves dismissed or existing media ' + JSON.stringify(state), () => {
+    const h = scopedEntryRuntime('wikitube', state);
+    assert.equal(h.enter(), false); assert.deepEqual(h.calls, []); assert.deepEqual(h.history, []);
+    assert.equal(h.reads(), 0);
+    if (state.dismissed) assert.equal(h.context.scopedPlaybackDismissed, true);
+  });
+}
+check('startup uses a restored filtered anchor without selecting an excluded first clip', () => {
+  const h = scopedEntryRuntime('wikitube', { eligible: [1], anchor: 'bbbbbbbbbbb' });
+  h.context.scopedTheaterState = { videoId: 'aaaaaaaaaaa' };
+  assert.equal(h.enter(), true);
+  assert.equal(h.calls.find(x => x.action === 'open').args[2], 1);
+  assert.equal(h.context.scopedPhoneQuery, 'retained query');
+});
+check('startup prefers the current browse anchor to a stale legacy Theater clip', () => {
+  const h = scopedEntryRuntime('wikitube', { anchor: 'aaaaaaaaaaa' });
+  assert.equal(h.enter(), true); assert.equal(h.calls.find(x => x.action === 'open').args[2], 0);
+});
+check('startup falls back to the first eligible clip and leaves an empty query result in Mall', () => {
+  const filtered = scopedEntryRuntime('wikitube', { eligible: [1], anchor: 'missing' });
+  filtered.context.scopedTheaterState = null;
+  assert.equal(filtered.enter(), true); assert.equal(filtered.calls.find(x => x.action === 'open').args[2], 1);
+  const empty = scopedEntryRuntime('wikitube', { eligible: [] });
+  assert.equal(empty.enter(), false); assert.deepEqual(empty.calls, []); assert.deepEqual(empty.history, []);
+  assert.equal(empty.reads(), 0);
+});
+check('the existing scoped bookmark retains WikiTube clip and queue query independently of the Mall filter', () => {
+  const h = scopedEntryRuntime(); assert.equal(h.enter(), true);
+  h.context.window.mallVideoPlayer.getCurrentIndex = () => 1;
+  h.context.window.mallVideoPlayer.getQueueQuery = () => 'saved queue search';
+  h.context.scopedTheaterState = null;
+  runInContext(actualFunction(fieldSource, 'rememberTheater'), h.context, { timeout: 1000 });
+  runInContext('rememberTheater()', h.context, { timeout: 1000 });
+  assert.deepEqual(copy(h.context.scopedTheaterState), { videoId: 'bbbbbbbbbbb', query: 'saved queue search' });
+  const fresh = scopedEntryRuntime(); fresh.context.scopedTheaterState = copy(h.context.scopedTheaterState);
+  assert.equal(fresh.enter(), true);
+  const options = fresh.calls.find(x => x.action === 'open').args[3];
+  assert.equal(options.query, 'saved queue search'); assert.equal(options.queueQuery, 'saved queue search');
+  assert.equal(fresh.context.scopedPhoneQuery, 'retained query', 'Restoring the player query cannot replace the Mall filter.');
+  h.context.window.mallVideoPlayer.getFoundUpId = () => 'another-foundup';
+  h.context.scopedTheaterState = null; runInContext('rememberTheater()', h.context, { timeout: 1000 });
+  assert.equal(h.context.scopedTheaterState, null, 'Another scope cannot replace the current scoped bookmark.');
+});
+check('actual scroll restoration retains a selected source that shares a row with the first visible tile', () => {
+  const h = scopedEntryRuntime();
+  h.context.tileFieldWrapper = { scrollTop: 0, scrollLeft: 0, clientHeight: 900, scrollHeight: 1000,
+    getBoundingClientRect: () => ({ top: 0 }) };
+  h.context.captureFixedPosition = tile => ({ scrollTop: 0, anchorVideoId: tile?.dataset.videoId || 'aaaaaaaaaaa', anchorOffset: 0 });
+  runInContext(['scopedVisibleCount', 'restoreVideoGridState'].map(name => actualFunction(fieldSource, name)).join('\n'), h.context, { timeout: 1000 });
+  h.context.restoreState = { scrollTop: 0, anchorVideoId: 'bbbbbbbbbbb', anchorOffset: 0,
+    theater: { videoId: 'aaaaaaaaaaa', query: '' } };
+  assert.equal(runInContext('restoreVideoGridState(restoreState)', h.context), true);
+  assert.equal(h.context.fixedBrowsePosition.anchorVideoId, 'bbbbbbbbbbb');
+  assert.equal(h.enter(), true); assert.equal(h.calls.find(x => x.action === 'open').args[2], 1);
+});
+check('normal scoped Return persists the Mall choice through the existing owner, and stale callers cannot write it', () => {
+  const writes = [], origin = {}, caller = { catalogEpoch: 5, inlineOpen: false };
+  const context = createContext({ fixedVideoField: true, scopedTheaterRequested: true, catalogEpoch: 5,
+    playerCaller: null, desktopInlineTile: {}, SCOPED_PLAYER_HISTORY: 'scoped',
+    tileField: { querySelector: () => null }, tileFieldWrapper: { classList: { toggle() {} } },
+    isSelectedEntityScope: () => false, syncScopedTiles() {}, restorePlayerCaller: () => origin,
+    window: { history: { state: {} }, mallStateRestore: {
+      setScopedPresentation: value => writes.push(value), save: () => writes.push('save') } } });
+  runInContext(actualFunction(fieldSource, 'preparePlayerReturn'), context, { timeout: 1000 });
+  context.caller = caller;
+  runInContext("var handlers=preparePlayerReturn({foundup_id:'hpc'},null,caller)", context);
+  assert.equal(runInContext('handlers.onReturnToMall({})', context), origin);
+  assert.deepEqual(writes, ['grid', 'save']); assert.equal(context.scopedTheaterRequested, false);
+  context.catalogEpoch = 6;
+  assert.equal(runInContext('handlers.onReturnToMall({})', context), false);
+  assert.deepEqual(writes, ['grid', 'save'], 'A stale scope must not change the current persisted Mall choice.');
+});
+function playerOpenPresentation(options, destination = 'floating') {
+  const start = playerSource.indexOf('    var tileActivation = resumeOpts?.tileActivation === true;');
+  const end = playerSource.indexOf('    var canReuseOpenPlayer =', start);
+  assert.ok(start > 0 && end > start, 'Use the actual shared player open decision.');
+  const context = createContext({ resumeOpts: options, tucked: false,
+    videoOptions: () => ({ tileTapDestination: destination, revealSelectedPlayer: true }) });
+  runInContext(playerSource.slice(start, end), context, { timeout: 1000 });
+  return copy(runInContext('({tileActivation, wantTheater, wantFloating, wantFullVideo})', context));
+}
+check('shared open maps startup to the three existing presentations, retaining explicit tile and legacy owners', () => {
+  assert.deepEqual(playerOpenPresentation({ entryPresentation: 'wikitube', theater: true }),
+    { tileActivation: false, wantTheater: false, wantFloating: false, wantFullVideo: false });
+  assert.deepEqual(playerOpenPresentation({ entryPresentation: 'full-video' }),
+    { tileActivation: false, wantTheater: false, wantFloating: false, wantFullVideo: true });
+  assert.equal(playerOpenPresentation({ entryPresentation: 'floating' }).wantFloating, true);
+  assert.equal(playerOpenPresentation({ tileActivation: true, entryPresentation: 'wikitube' }, 'full-video').wantFullVideo, true);
+  assert.equal(playerOpenPresentation({ theater: true }).wantTheater, true, 'Unrelated legacy Theater API remains available.');
+  assert.equal(playerOpenPresentation({ entryPresentation: 'unrecognized', theater: true }).wantTheater, true);
+});
+function projectionStartup({ scope = 'hpc', desktop = true, memberCards = false, saved = null, active = false } = {}) {
+  const start = projectionSource.indexOf('      function applyPresentation() {');
+  const end = projectionSource.indexOf('      function showScopedGrid()', start);
+  assert.ok(start > 0 && end > start, 'Use the actual canonical projection startup.');
+  const events = [], context = createContext({ scope, memberCards, desktop: { matches: desktop },
+    initialPresentationPending: true, info: {}, document: { documentElement: { dataset: {} } },
+    dock: { show: value => events.push(['dock', value]) },
+    window: { mallStateRestore: { getScopedPresentation: () => saved },
+      mallVideoPlayer: { isOpen: () => active }, mallTileField: {
+        setScopedTheater: value => events.push(['legacy', value]),
+        openScopedEntry: () => { events.push(['entry']); active = true; } } } });
+  runInContext(projectionSource.slice(start, end), context, { timeout: 1000 });
+  return { context, events, apply: () => runInContext('applyPresentation()', context, { timeout: 1000 }) };
+}
+check('fresh canonical desktop enters once and resize preserves its active presentation', () => {
+  const h = projectionStartup(); h.apply();
+  assert.deepEqual(h.events, [['legacy', false], ['dock', true], ['entry']]);
+  h.context.desktop.matches = false; h.apply(); h.context.desktop.matches = true; h.apply();
+  assert.equal(h.events.filter(x => x[0] === 'entry').length, 1);
+  assert.equal(h.events.filter(x => x[0] === 'legacy').length, 1);
+  assert.equal(h.context.document.documentElement.dataset.mallVideoLayout, 'grid');
+});
+for (const settings of [{ saved: 'grid' }, { desktop: false }, { active: true }, { scope: 'voteballots', memberCards: true }]) {
+  check('canonical startup retains Mall, phone, active content and VOTE ' + JSON.stringify(settings), () => {
+    const h = projectionStartup(settings); h.apply();
+    // Active content also remains guarded by the field owner; no presentation setter runs.
+    if (settings.active) assert.equal(h.events.filter(x => x[0] === 'legacy').length, 0);
+    else assert.equal(h.events.filter(x => x[0] === 'entry').length, 0);
+    assert.ok(h.events.some(x => x[0] === 'dock' && x[1] === true));
+  });
+}
+check('generic fullscreen sizes active Canvas and video without a play command or content replacement', () => {
+  const calls = [], classes = new Set(), documentState = { docId: 'approved-fixture', sectionId: 'reading', scrollTop: 420 };
+  const context = createContext({ isOpen: true, mallHidden: false, theater: false, contentView: 'canvas', imageCanvas: null,
+    docCanvasState: documentState, retainedMedia: { mediaVideoId: 'aaaaaaaaaaa', positionSeconds: 47.125, state: 'paused' },
+    container: { classList: { contains: name => classes.has(name) } }, resetChromeTimer() {},
+    applyWikiTubePresentation(immediate, full) {
+      calls.push({ immediate, full });
+      if (full) classes.add('video-player-full-video'); else classes.delete('video-player-full-video');
+    } });
+  runInContext(actualFunction(playerSource, 'performAction'), context, { timeout: 1000 });
+  for (let cycle = 0; cycle < 3; cycle++) {
+    assert.equal(runInContext("performAction('fullscreen')", context), true);
+    assert.equal(classes.has('video-player-full-video'), true);
+    assert.equal(context.contentView, 'canvas'); assert.equal(context.docCanvasState, documentState);
+    assert.equal(runInContext("performAction('fullscreen')", context), true);
+    assert.equal(classes.has('video-player-full-video'), false);
+  }
+  assert.equal(calls.length, 6); assert.ok(calls.every(call => call.immediate === false));
+  assert.equal(context.retainedMedia.positionSeconds, 47.125); assert.equal(context.retainedMedia.state, 'paused');
+  context.contentView = 'tv'; assert.equal(runInContext("performAction('fullscreen')", context), true);
+  assert.equal(calls.at(-1).immediate, false, 'Presentation alone cannot resume a manually paused video.');
+  context.mallHidden = true;
+  assert.equal(runInContext("performAction('fullscreen')", context), false);
+  assert.equal(calls.length, 7, 'A parked player cannot acquire a visible fullscreen surface.');
+  context.mallHidden = false; context.theater = true; context.contentView = 'canvas';
+  assert.equal(runInContext("performAction('fullscreen')", context), true);
+  assert.equal(calls.at(-1).immediate, false, 'A visible legacy Canvas can explicitly enter the shared fullscreen owner.');
+  if (!classes.has('video-player-full-video')) runInContext("performAction('fullscreen')", context);
+  const beforeBack = calls.length;
+  assert.equal(runInContext("performAction('back')", context), true);
+  assert.equal(calls.length, beforeBack + 1); assert.equal(calls.at(-1).full, undefined);
+  assert.equal(calls.at(-1).immediate, false); assert.equal(context.contentView, 'canvas');
+  assert.equal(context.docCanvasState, documentState, 'Fullscreen Back returns to the same Canvas rather than Video or Mall.');
+});
+for (const view of ['canvas', 'chat']) {
+  check('the actual ' + view + ' HUD exposes generic fullscreen while hiding video-only commands', () => {
+    const start = projectionSource.indexOf('      const appContent = player &&');
+    const end = projectionSource.indexOf('    function showHudViews(', start);
+    assert.ok(start > 0 && end > start);
+    const source = projectionSource.slice(start, end).replace(/\n    }\s*$/, '');
+    const buttons = [ { dataset: { hudPlayer: 'back' } }, { dataset: { hudPlayer: 'fullscreen' } },
+      { dataset: { hudPlayer: 'save' } }, { dataset: { hud: 'views' } } ];
+    const details = {}, commands = {}, playerSourceLink = {}, link = {};
+    const attributes = {}, heading = {};
+    const context = createContext({ player: { getContentView: () => view }, state: { provider: 'public-doc' },
+      hudControls: { querySelector: () => details,
+        querySelectorAll: selector => selector === 'button' ? buttons : buttons.filter(x => x.dataset.hud) },
+      dialog: { querySelector: selector => selector === '[data-video-commands]' ? commands : playerSourceLink,
+        setAttribute: (key, value) => { attributes['dialog-' + key] = value; } },
+      options: { setAttribute: (key, value) => { attributes[key] = value; } },
+      optionsHeading: heading, optionsLabel: 'Video options', compact: false, link });
+    runInContext(source, context, { timeout: 1000 });
+    assert.equal(buttons[0].hidden, false); assert.equal(buttons[1].hidden, false);
+    assert.equal(buttons[2].hidden, true); assert.equal(buttons[3].hidden, false);
+    assert.equal(commands.hidden, true); assert.equal(playerSourceLink.hidden, true); assert.equal(link.hidden, true);
+    assert.equal(heading.textContent, 'View options'); assert.equal(attributes['dialog-aria-label'], 'View options');
+  });
+}
+check('manual-play keeps one provider-owned notice without rewriting its state', () => {
+  const start = projectionSource.indexOf('      const blocked = state &&');
+  const end = projectionSource.indexOf('      // The same Back/Views owner', start);
+  assert.ok(start > 0 && end > start);
+  const primary = { hidden: false, textContent: 'The video is ready to play.' };
+  const notice = {};
+  const state = { state: 'manual-play', provider: 'youtube' };
+  const context = createContext({ state, player: { isTucked: () => false }, playbackNotice: notice,
+    document: { querySelector: selector => {
+      assert.equal(selector, '#videoPlayerFullscreen .video-player-status'); return primary;
+    } } });
+  runInContext(projectionSource.slice(start, end), context, { timeout: 1000 });
+  assert.equal(notice.hidden, true, 'A ready message and generic Dock warning must not overlap.');
+  assert.equal(primary.hidden, false); assert.equal(primary.textContent, 'The video is ready to play.');
+  assert.equal(state.state, 'manual-play', 'Presentation must not invent playback success.');
+});
+check('Dock retains failed-playback fallback when the player has no visible message', () => {
+  const start = projectionSource.indexOf('      const blocked = state &&');
+  const end = projectionSource.indexOf('      // The same Back/Views owner', start);
+  for (const primary of [null, { hidden: true, textContent: 'Hidden prior message' },
+    { hidden: false, textContent: '  ' }]) {
+    const notice = {}, state = { state: 'playback-error', message: 'Provider unavailable.' };
+    const context = createContext({ state, player: { isTucked: () => false }, playbackNotice: notice,
+      document: { querySelector: () => primary } });
+    runInContext(projectionSource.slice(start, end), context, { timeout: 1000 });
+    assert.equal(notice.hidden, false); assert.equal(notice.textContent, 'Provider unavailable.');
+    state.state = 'playing';
+    runInContext('(function(){' + projectionSource.slice(start, end) + '})()', context, { timeout: 1000 });
+    assert.equal(notice.hidden, true);
+  }
+});
+// The actual image source/selection/queue/Back functions run here with explicit
+// DOM/provider adapters. Native decode/layout and browser input remain untested.
+async function asyncCheck(name, fn) { await fn(); checks++; console.log('PASS ' + name); }
+function fakeNode() {
+  const classes = new Set();
+  return { dataset: {}, scrollTop: 0, hidden: false, inert: false, isConnected: true,
+    classList: { add: (...items) => items.forEach(x => classes.add(x)), remove: (...items) => items.forEach(x => classes.delete(x)),
+      contains: x => classes.has(x), toggle: (x, on) => { if (on) classes.add(x); else classes.delete(x); } },
+    replaceChildren(...items) { this.firstChild = this.firstElementChild = items[0] || null; },
+    append(...items) { this.children = [...(this.children || []), ...items]; },
+    removeAttribute(name) { if (name === 'data-hud-open') delete this.dataset.hudOpen; },
+    focus() {}, querySelector: () => null, querySelectorAll: () => [], scrollTo() {} };
+}
+function imageRuntime() {
+  const video = { video_id: 'synthetic-hpc-clip', title: 'Harmless clip' };
+  const record = { foundup_id: 'hpc', canonical_foundup_id: 'hpc', videos: [video] };
+  const canvas = fakeNode(), about = fakeNode(), stage = fakeNode(), frame = { id: 'same-provider' };
+  canvas.replaceChildren(about); canvas.scrollTop = 90; stage.querySelector = selector => selector === 'video' ? null : frame;
+  const context = createContext({ URL, AbortController, setTimeout, clearTimeout,
+    CustomEvent: class { constructor(name, options) { this.name = name; this.detail = options?.detail; } },
+    fixedVideoField: true, selectionEpoch: 1, catalogEpoch: 2, currentProjection: 'public', currentFieldScope: 'hpc',
+    mallCatalog: [record], record, currentQueue: [video], currentIndex: 0, currentFoundUpId: 'hpc',
+    isOpen: true, tucked: false, mallHidden: false, theater: false, floating: false, wikitube: true,
+    contentView: 'canvas', imageCanvas: null, imageReturn: null, imageLoadAbort: null, imageLoadEpoch: 0,
+    contentGeometry: null, docCanvasState: null, canvasLeafKey: 'hpc|hpc|synthetic-hpc-clip',
+    retainedContent: null, retainedMedia: { video, identity: 'preserved-media' },
+    selectionScopeContext: { foundupId: 'hpc', tileId: video.video_id, level: 2 },
+    canvasResumePlayback: false, hudControlsOpen: false, hudResumePlayback: false,
+    playbackStatus: { provider: 'youtube', videoId: video.video_id, state: 'paused' },
+    scopedQueueQuery: 'original-query', railQuery: 'original-query', filteredIndices: null,
+    memberQueueDock: { element: { hidden: false }, input: { value: 'original-query' } }, queueSearch: { value: '' },
+    queueEmpty: {}, queueTrack: fakeNode(), canvasPane: canvas, stage, chatPane: fakeNode(), container: fakeNode(),
+    viewerFrame: { getBoundingClientRect: () => ({ width: 640, height: 360 }), style: { setProperty() {}, removeProperty() {} } },
+    documentCanvases: new Map(), document: { activeElement: about },
+    chatEpoch: 0, chatContext: null, chatReturn: null, roomUnsubscribe: null,
+    isPlaybackDisplayed: () => context.contentView === 'tv' && !context.hudControlsOpen && !context.mallHidden,
+    playbackIntentEpoch: 0, autoplayRequested: false, memberAnimation: null, clearPlaybackTimers() {},
+    ytPlayer: { pauseVideo() {} }, requestYouTubePlay() { context.plays++; context.playbackStatus.state = 'playing'; }, plays: 0,
+    showHint() {}, resetChromeTimer() {}, syncCanvasPresentationControls() {}, updateFrameGripLabel() {}, ensureDOM() {}, esc: value => String(value || ''),
+    returnToMall() { context.mallHidden = true; context.mallReturns++; return true; }, mallReturns: 0,
+    close() { context.isOpen = false; }, renderRoom(result) { context.roomStatus = result.status; },
+    window: { dispatchEvent() {}, getSelection: () => null, mallPlanes: {
+      createAboutContent: () => about, createImageContent: async () => { context.factories++; return { node: fakeNode(), dispose: () => context.disposed++ }; }
+    }, mallWaveRooms: { subscribe: () => () => {}, open: async () => ({ status: 'unavailable' }), close() {} } },
+    factories: 0, disposed: 0, performance: { now: () => 1000 }, gestureClickBlockedUntil: 0,
+    videoOptions: () => ({ fullVideoSwipeRight: 'next' }), TUCK_SWIPE_PX: 48,
+    chromeTapHandlers: { onTap() {} }, syncTopBarButtons() {} });
+  runInContext(actualFunction(fieldSource, 'canvasLeafProvider'), context, { timeout: 1000 });
+  runInContext('getCanvasLeaf=canvasLeafProvider(record)', context);
+  const names = ['isPublicDocItem', 'normalizeSelectionContext', 'admittedCanvasLeaf', 'imageLeafKey', 'currentImageValid',
+    'cancelImageLoad', 'leaveImageCanvas', 'openImageCanvas', 'holdContentGeometry', 'resetContentView', 'setContentView',
+    'pausePlayback', 'resumeMountedMedia', 'setHudOpen',
+    'roomContext', 'openChat', 'closeChat', 'filterRail', 'renderRail', 'updateRailSelection', 'activeSequence',
+    'nextVideo', 'prevVideo', 'goToVideo', 'selectVideo', 'handleRailClick', 'isHorizontalScrollTarget',
+    'handlePlayerSwipeEnd', 'performAction', 'toggleSave'];
+  runInContext(names.map(name => actualFunction(playerSource, name)).join('\n'), context, { timeout: 1000 });
+  return { context, record, video, canvas, about, frame,
+    call: expression => runInContext(expression, context, { timeout: 1000 }),
+    flush: async () => { await new Promise(resolve => setImmediate(resolve)); } };
+}
+check('typed image provider admits only the pinned HPC image and preserves About default', () => {
+  const h = imageRuntime(), leaf = h.call("admittedCanvasLeaf('image')");
+  assert.equal(leaf.kind, 'image'); assert.equal(leaf.tileId, 'hpc-banner-public-image');
+  assert.equal(leaf.image.bytes, 146984); assert.equal(leaf.image.path, '/member/hpc-banner.webp');
+  assert.equal(h.call('admittedCanvasLeaf()').kind, 'about');
+  assert.notEqual(h.call('imageLeafKey(admittedCanvasLeaf("image"))'), h.context.canvasLeafKey);
+  h.context.selectionEpoch++; assert.equal(h.call("admittedCanvasLeaf('image')"), null);
+});
+check('singleton image frame label never promises advancing its retained video', () => {
+  const attributes = {}, context = createContext({ imageCanvas: {}, floating: false,
+    gestureGrip: { setAttribute: (name, value) => { attributes[name] = value; } },
+    container: { classList: { contains: () => true } }, videoOptions: () => ({ fullVideoSwipeRight: 'next' }) });
+  runInContext(actualFunction(playerSource, 'updateFrameGripLabel'), context, { timeout: 1000 });
+  runInContext('updateFrameGripLabel()', context);
+  assert.equal(attributes['aria-label'], 'Image controls; pinch to change view');
+  assert.equal(context.gestureGrip.title, attributes['aria-label']);
+  context.imageCanvas = null; runInContext('updateFrameGripLabel()', context);
+  assert.equal(attributes['aria-label'], 'Video controls; swipe right for next video');
+});
+check('image scope, canonical identity, pin, active video and unknown source fail closed', () => {
+  for (const mutate of [h => { h.record.canonical_foundup_id = 'classaction'; },
+    h => { h.context.mallCatalog.push(h.record); },
+    h => { h.context.currentFoundUpId = 'classaction'; }, h => { h.context.currentQueue = [{ video_id: h.video.video_id }]; },
+    h => { const provider = h.context.getCanvasLeaf; h.context.getCanvasLeaf = (...args) => ({ ...provider(...args), sourceRevision: 'b'.repeat(40) }); },
+    h => { const provider = h.context.getCanvasLeaf; h.context.getCanvasLeaf = (...args) => { const leaf = provider(...args); return { ...leaf, image: { ...leaf.image, path: 'https://example.invalid/private.webp' } }; }; }]) {
+    const h = imageRuntime(); mutate(h); assert.equal(h.call("admittedCanvasLeaf('image')"), null);
+  }
+});
+await asyncCheck('verified image mount reuses Canvas and cached node; Back preserves About/query/scroll and media', async () => {
+  const h = imageRuntime();
+  for (let cycle = 0; cycle < 3; cycle++) {
+    const request = h.call("setContentView('images')"); assert.equal(typeof request.then, 'function');
+    assert.equal(h.context.contentView, 'canvas'); assert.equal(h.context.imageCanvas, null, 'Accepted request is not a rendered image.');
+    assert.equal(await request, true);
+    assert.ok(h.context.imageCanvas); assert.equal(h.context.canvasPane.firstChild, h.context.imageCanvas.node);
+    assert.equal(h.call('roomContext()').tileId, 'hpc-banner-public-image');
+    assert.equal(h.call('roomContext()').sourceRevision, '8f7dbb210a7c912461b59b94626e44eb84859974');
+    h.canvas.scrollTop = 55;
+    h.call("performAction('back')");
+    assert.equal(h.canvas.firstChild, h.about); assert.equal(h.canvas.scrollTop, 90);
+    assert.equal(h.context.scopedQueueQuery, 'original-query'); assert.equal(h.context.memberQueueDock.input.value, 'original-query');
+    assert.equal(h.context.currentQueue[0], h.video); assert.equal(h.context.stage.querySelector(), h.frame);
+    assert.equal(h.context.playbackStatus.state, 'paused');
+  }
+  assert.equal(h.context.factories, 1, 'The same pinned edition reuses one verified image node.');
+});
+await asyncCheck('singleton image rail/query/swipes cannot select or save retained video', async () => {
+  const h = imageRuntime(); h.call("setContentView('images')"); await h.flush();
+  assert.match(h.context.queueTrack.innerHTML, /data-image-id="hpc-banner-public-image"/);
+  assert.doesNotMatch(h.context.queueTrack.innerHTML, /data-index|data-video-id/);
+  for (const action of ['nextVideo()', 'prevVideo()', 'goToVideo(0)', 'selectVideo(0)', 'toggleSave()']) assert.equal(h.call(action), false);
+  h.context.memberQueueDock.input.value = 'no match'; h.call('filterRail()'); assert.equal(h.context.queueTrack.innerHTML, '');
+  assert.equal(h.context.scopedQueueQuery, 'original-query');
+  h.context.memberQueueDock.input.value = 'HPC'; h.call('filterRail()'); assert.match(h.context.queueTrack.innerHTML, /IMAGE/);
+  const target = { closest: selector => selector.includes('video-player-canvas') ? target : null, scrollHeight: 1, clientHeight: 1 };
+  h.context.target = target; h.call('handlePlayerSwipeEnd(140,0,target)'); h.call('handlePlayerSwipeEnd(-140,0,target)');
+  assert.equal(h.context.currentIndex, 0); assert.equal(h.context.currentQueue[0], h.video);
+});
+await asyncCheck('image Chat remains unavailable, keeps image pin and returns same node; stale Back purges it', async () => {
+  const h = imageRuntime(); h.call("setContentView('images')"); await h.flush(); const image = h.canvas.firstChild;
+  h.canvas.scrollTop = 70;
+  assert.equal(await h.call('openChat()'), false); assert.equal(h.context.roomStatus, 'unavailable');
+  assert.equal(h.call('roomContext()').tileId, 'hpc-banner-public-image');
+  assert.equal(h.call('closeChat()'), true); assert.equal(h.canvas.firstChild, image); assert.equal(h.canvas.scrollTop, 70);
+  await h.call('openChat()'); h.context.selectionEpoch++;
+  assert.equal(h.call('roomContext()'), null);
+  assert.equal(h.call('closeChat()'), false); assert.equal(h.context.disposed, 1); assert.equal(h.context.mallReturns, 1);
+});
+await asyncCheck('a stale image reuse request purges its cached node instead of displaying a previous edition', async () => {
+  const h = imageRuntime(); h.call("setContentView('images')"); await h.flush();
+  h.context.catalogEpoch++;
+  assert.equal(await h.call("setContentView('images')"), false);
+  assert.equal(h.context.imageCanvas, null); assert.equal(h.context.documentCanvases.size, 0);
+  assert.equal(h.context.disposed, 1); assert.equal(h.context.mallReturns, 1);
+});
+await asyncCheck('late image completion after another view or scope never replaces Canvas', async () => {
+  for (const transition of ['view', 'scope']) {
+    const h = imageRuntime(); let resolve;
+    h.context.window.mallPlanes.createImageContent = () => new Promise(done => { resolve = done; });
+    h.call("setContentView('images')");
+    if (transition === 'view') h.call("setContentView('tv')"); else h.context.catalogEpoch++;
+    resolve({ node: fakeNode(), dispose: () => h.context.disposed++ }); await h.flush();
+    assert.equal(h.context.imageCanvas, null); assert.equal(h.context.disposed, 1);
+    assert.equal(h.context.stage.querySelector(), h.frame);
+  }
+});
+await asyncCheck('delayed image admission captures the latest reading/query state at verified mount', async () => {
+  const h = imageRuntime(); let resolve;
+  h.context.window.mallPlanes.createImageContent = () => new Promise(done => { resolve = done; });
+  h.call("setContentView('images')");
+  h.canvas.scrollTop = 150; h.context.scopedQueueQuery = 'changed-while-loading';
+  h.context.memberQueueDock.input.value = 'changed-while-loading';
+  resolve({ node: fakeNode(), dispose() {} }); await h.flush();
+  h.call("performAction('back')");
+  assert.equal(h.canvas.firstChild, h.about); assert.equal(h.canvas.scrollTop, 150);
+  assert.equal(h.context.scopedQueueQuery, 'changed-while-loading');
+  assert.equal(h.context.memberQueueDock.input.value, 'changed-while-loading');
+});
+await asyncCheck('existing HUD owns pause through delayed native ACK, verified image mount and Video return', async () => {
+  const h = imageRuntime(); let resolve;
+  h.context.contentView = 'tv'; h.context.playbackStatus.state = 'playing';
+  h.context.window.mallPlanes.createImageContent = () => new Promise(done => { resolve = done; });
+  h.call('setHudOpen(true)');
+  const pending = h.call("setContentView('images')");
+  // The provider acknowledges the HUD-owned pause after the image request.
+  h.context.playbackStatus.state = 'paused'; h.context.playbackIntentEpoch++;
+  assert.equal(h.context.hudControlsOpen, true); assert.equal(h.context.hudResumePlayback, true);
+  resolve({ node: fakeNode(), dispose() {} }); assert.equal(await pending, true);
+  assert.equal(h.context.canvasResumePlayback, true);
+  h.call('setHudOpen(false)'); assert.equal(h.context.plays, 0, 'Closing HUD cannot play hidden media behind the image.');
+  h.call('setHudOpen(true)'); h.call("setContentView('tv')"); h.call('setHudOpen(false)');
+  assert.equal(h.context.plays, 1); assert.equal(h.context.playbackStatus.state, 'playing');
+});
+await asyncCheck('closing HUD cancels pending image; later explicit pause cancels without resuming', async () => {
+  for (const explicitPause of [false, true]) {
+    const h = imageRuntime(); let resolve;
+    h.context.contentView = 'tv'; h.context.playbackStatus.state = 'playing';
+    h.context.window.mallPlanes.createImageContent = () => new Promise(done => { resolve = done; });
+    h.call('setHudOpen(true)'); const pending = h.call("setContentView('images')");
+    h.context.playbackStatus.state = 'paused'; h.context.playbackIntentEpoch++;
+    if (explicitPause) h.call('pausePlayback()'); else h.call('cancelImageLoad()');
+    h.call('setHudOpen(false)');
+    resolve({ node: fakeNode(), dispose: () => h.context.disposed++ }); assert.equal(await pending, false);
+    assert.equal(h.context.imageCanvas, null); assert.equal(h.context.disposed, 1);
+    assert.equal(h.context.plays, explicitPause ? 0 : 1);
+  }
+});
+
+const planesSource = readFileSync(join(member, 'js/mall-planes.js'), 'utf8');
+const approvedImageBytes = readFileSync(join(member, 'hpc-banner.webp'));
+function imageFactoryRuntime({ corrupt = false, oversize = false, mime = 'image/webp', hangDecode = false } = {}) {
+  const h = imageRuntime(), leaf = h.call("admittedCanvasLeaf('image')");
+  let fetches = 0, created = 0, revoked = 0, canceled = 0;
+  const bytes = oversize ? new Uint8Array(approvedImageBytes.length + 1) : new Uint8Array(approvedImageBytes); if (corrupt) bytes[0] ^= 1;
+  const context = createContext({ crypto: webcrypto, Uint8Array, Blob, Promise,
+    URL: { createObjectURL: () => { created++; return 'blob:harmless-vm'; }, revokeObjectURL: () => revoked++ },
+    document: { createElement: tag => Object.assign(fakeNode(), tag === 'img' ? {
+      naturalWidth: 1, naturalHeight: 1, decode: () => hangDecode ? new Promise(() => {}) : Promise.resolve()
+    } : {}) },
+    fetch: async (path, options) => {
+      fetches++; assert.equal(path, '/member/hpc-banner.webp'); assert.equal(options.credentials, 'omit'); assert.equal(options.redirect, 'error');
+      return { ok: true, redirected: false, headers: { get: () => mime },
+        body: new ReadableStream({ start(controller) { controller.enqueue(bytes); if (!oversize) controller.close(); }, cancel() { canceled++; } }) };
+    }, leaf, signal: null });
+  runInContext(actualFunction(planesSource, 'createImageContent'), context, { timeout: 1000 });
+  return { context, counts: () => ({ fetches, created, revoked, canceled }),
+    render(signal) { context.signal = signal; return runInContext('createImageContent(leaf,signal)', context, { timeout: 1000 }); } };
+}
+await asyncCheck('actual image factory hashes real approved bytes; DOM adapter is not native image decode proof', async () => {
+  const h = imageFactoryRuntime(); const entry = await h.render(new AbortController().signal);
+  assert.equal(entry.node.dataset.imageId, 'hpc-banner-public-image'); assert.equal(h.counts().fetches, 1);
+  assert.equal(entry.node.children[1].href, 'https://github.com/FOUNDUPS/Foundups-Agent/blob/8f7dbb210a7c912461b59b94626e44eb84859974/public/member/hpc-banner.webp');
+  assert.equal(entry.node.children[2].draggable, false); entry.dispose(); assert.equal(h.counts().revoked, 1);
+});
+await asyncCheck('actual image factory rejects altered bytes/MIME and cancels pending decode without leaking Blob URL', async () => {
+  for (const options of [{ corrupt: true }, { mime: 'text/html' }, { oversize: true }]) {
+    const h = imageFactoryRuntime(options); await assert.rejects(h.render(new AbortController().signal));
+    assert.equal(h.counts().created, 0);
+    if (options.oversize) assert.equal(h.counts().canceled, 1);
+  }
+  const h = imageFactoryRuntime({ hangDecode: true }), controller = new AbortController(), work = h.render(controller.signal);
+  while (!h.counts().created) await new Promise(resolve => setImmediate(resolve));
+  controller.abort(); await assert.rejects(work); assert.equal(h.counts().revoked, 1);
+});
+console.log(JSON.stringify({ checks, mode: 'ACTUAL_PURE_FUNCTIONS_AND_HUD_GETTER', media_ui_cycles: 'NOT_EXECUTED', image_native_decode_layout: 'NOT_EXECUTED_DOM_ADAPTER_ONLY', live_backend: 'NOT_USED', network: false }));

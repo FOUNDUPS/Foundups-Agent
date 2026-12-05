@@ -639,6 +639,16 @@
   bottom: var(--shared-dock-rail-bottom, 0px);
 }
 
+/* Float the same provider message above the measured rail. It must neither
+   cover queue controls nor move the shared video/Canvas stage when it changes. */
+.video-player-fullscreen.video-player-queue-docked:has(> .video-player-shared-dock-host) .video-player-status {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(var(--shared-dock-rail-bottom, 0px) + var(--shared-queue-rail-height, 0px) + 8px);
+  z-index: 9010;
+  pointer-events: none;
+}
+
 /* A portrait video's intrinsic height must not push the desktop WikiTube
    queue and its controls below the window. Size the media from the available
    stage, retaining the same provider and the existing queue. */
@@ -1304,6 +1314,18 @@
 .video-player-canvas > :not(.video-player-doc-canvas), .video-player-chat { padding: 1rem; }
 .video-player-canvas h2, .video-player-chat h2 { margin: 0 0 .65rem; font-size: 1.05rem; }
 .video-player-canvas p, .video-player-chat p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.video-player-canvas > .fv-image-content {
+  box-sizing: border-box; min-width: 0; min-height: 0; height: 100%;
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: .5rem;
+}
+.fv-image-content > a {
+  color: #dcd0ff; font-size: .875rem; line-height: 1.4;
+  justify-self: start; overflow-wrap: anywhere; text-decoration: underline;
+}
+.fv-image-content img {
+  display: block; width: 100%; height: 100%; min-width: 0; min-height: 0;
+  object-fit: contain; user-select: none;
+}
 .video-player-fullscreen.video-player-content-active .video-player-stage-frame {
   display: grid; grid-template-columns: 24px minmax(0, 1fr) 12px; grid-template-rows: minmax(0, 1fr);
   height: var(--viewer-slot-height, 200px); min-height: 200px; min-width: 0;

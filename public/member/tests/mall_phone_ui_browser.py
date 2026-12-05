@@ -455,8 +455,8 @@ def tile_tap_choices(page, hpc):
     expect(choice).to_have_value('floating')
     assert_true(choice.locator('option').evaluate_all('(es)=>es.map(e=>e.value)') ==
                 ['floating', 'wikitube', 'full-video'], 'Missing deliberate tap choices')
-    modes = {'floating': 'Floating video player', 'wikitube': 'WikiTube video player',
-             'full-video': 'Full Video in app'}
+    modes = {'floating': 'Floating video player', 'wikitube': 'WikiTube viewer',
+             'full-video': 'Full screen content viewer'}
     def close_choices():
         # Native dialog.close() queues its close/focus-restoration event. Await
         # that event before assigning keyboard focus to a tile, so this test
@@ -506,7 +506,7 @@ def tile_tap_choices(page, hpc):
             close_choices()
             tile.focus()
             tile.press('Enter')
-            expect(player).to_have_attribute('aria-label', 'Full Video in app')
+            expect(player).to_have_attribute('aria-label', 'Full screen content viewer')
             after = page.evaluate('({snapshot:window.mallVideoPlayer.getPlaybackSnapshot(),loads:window.fixturePlayback.loadedIds.length,created:window.fixturePlayback.created,sameFrame:document.querySelector("#videoPlayerFullscreen iframe")===window.independentFrame,nativeFullscreen:!!document.fullscreenElement})')
             assert_true(after['loads'] == before['loads'] and after['created'] == before['created'] and after['sameFrame'], {'before': before, 'after': after})
             assert_true(after['snapshot']['positionSeconds'] >= before['snapshot']['positionSeconds'] - .05, {'timestamp_reset': after})
@@ -625,7 +625,7 @@ def desktop_wikitube_geometry(page):
 
 
 def desktop_default_wikitube(page):
-    modes = {'floating': 'Floating video player', 'wikitube': 'WikiTube video player', 'full-video': 'Full Video in app'}
+    modes = {'floating': 'Floating video player', 'wikitube': 'WikiTube viewer', 'full-video': 'Full screen content viewer'}
     measured = []
     root_geometry = []
     for width, height in [(1440, 900), (1280, 720), (900, 720), (1280, 500)]:
@@ -694,7 +694,7 @@ def desktop_default_wikitube(page):
         before = retained_snapshot(page)
         activate_visible_tile(page, tile, True)
         player = page.locator('#videoPlayerFullscreen')
-        expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+        expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
         page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
         assert_true(page.evaluate("mallVideoPlayer.getFoundUpId()==='move2japan'&&mallVideoPlayer.getQueueLength()>1"), 'Public queue lost its FoundUp scope')
         measured.append(desktop_wikitube_geometry(page))
@@ -709,11 +709,12 @@ def desktop_default_wikitube(page):
     assert_true(page.evaluate("matchMedia('(hover:hover)').matches&&matchMedia('(pointer:fine)').matches&&mallStateRestore.getVideoOptions().tileTapDestination==='floating'"),
                 '899px fine-pointer boundary did not retain Floating')
     # A real scrolled caller in the existing shared HPC field checks all saved
-    # tile destinations independently of automatic desktop-theater startup.
+    # tile destinations independently of automatic desktop WikiTube startup.
     page.set_viewport_size({'width': 900, 'height': 500})
     page.goto('https://hpc.foundups.com/member/', wait_until='domcontentloaded')
-    page.wait_for_function('mallVideoPlayer.isTheater()')
-    page.get_by_role('link', name='Home: HPC video tiles', exact=True).click()
+    page.wait_for_function('mallVideoPlayer.isWikiTube()')
+    video_action(page, 'return')
+    expect(page.locator('#mallTileField .mall-tile').first).to_be_visible()
     page.wait_for_function("document.documentElement.dataset.mallVideoLayout==='grid'")
     for _ in range(8):
         if page.locator('.mall-tile[data-video-id="HPC00000030"]').count(): break
@@ -761,7 +762,7 @@ def desktop_native_wikitube(page):
         assert_true(page.evaluate("localStorage.getItem('pfmall_video_options_v1')===null&&mallStateRestore.getVideoOptions().tileTapDestination==='wikitube'"), 'Native fixture did not use fresh desktop default')
         activate_visible_tile(page, tile, True)
         player = page.locator('#videoPlayerFullscreen')
-        expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+        expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
         observed = observe_member_media(page)
         if media is None: media = observed
         expect(player.locator('iframe')).to_have_count(0)
@@ -820,12 +821,13 @@ def reversible_mall_return(page, hpc, desktop=False, lane=False):
         # Approved desktop entry opens TV. Deliberately return through its owner
         # before choosing a scrolled grid caller for this transition test.
         page.wait_for_function('window.mallVideoPlayer?.isOpen()')
-        assert_true(page.evaluate('window.mallVideoPlayer.isTheater()'), 'Desktop entry did not open TV')
-        # Exercise the retained READY theater, not the separate unready-disposal
-        # path. Its hidden theater class must no longer hide the actual grid.
+        assert_true(page.evaluate('window.mallVideoPlayer.isWikiTube()'), 'Desktop entry did not open WikiTube')
+        video_action(page, 'play')
+        # Exercise a retained READY provider, not the separate safe disposal
+        # path before the native pause API is ready.
         page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
         page.evaluate('window.readyTheaterFrame=document.querySelector("#videoPlayerFullscreen iframe")')
-        page.evaluate('window.mallVideoPlayer.returnToMall()')
+        video_action(page, 'return')
         page.wait_for_function("window.mallVideoPlayer.isMallHidden()&&window.mallVideoPlayer.getPlaybackSnapshot()?.state==='paused'")
         assert_true(page.evaluate('window.readyTheaterFrame===document.querySelector("#videoPlayerFullscreen iframe")'),
                     'Ready desktop theater return replaced its provider')
@@ -873,7 +875,7 @@ def reversible_mall_return(page, hpc, desktop=False, lane=False):
     caller_id=tile.get_attribute('data-video-id') if hpc or lane else 'move2japan'
     activate_visible_tile(page,tile,desktop)
     player=page.locator('#videoPlayerFullscreen')
-    expect(player).to_have_attribute('aria-label','Full Video in app')
+    expect(player).to_have_attribute('aria-label','Full screen content viewer')
     page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     page.wait_for_function('window.mallVideoPlayer.getPlaybackSnapshot()?.positionSeconds>=.35')
     page.evaluate("window.returnFixtureFrame=document.querySelector('#videoPlayerFullscreen iframe')")
@@ -915,7 +917,7 @@ def reversible_mall_return(page, hpc, desktop=False, lane=False):
     page.go_back(wait_until='domcontentloaded')
     page.wait_for_function('window.mallVideoPlayer.isMallHidden()')
     reopen_retained_from_caller(page,hpc or lane,desktop)
-    expect(player).to_have_attribute('aria-label','Full Video in app')
+    expect(player).to_have_attribute('aria-label','Full screen content viewer')
     page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     resumed=retained_snapshot(page)
     assert_true(resumed['sameFrame'] and resumed['id']==before['id'] and resumed['loads']==before['loads'] and resumed['query']==before['query'] and resumed['length']==before['length'], {'resume':resumed})
@@ -966,7 +968,7 @@ def retained_pending_page(page, close_instead=False):
     batch=json.loads(source.read_text(encoding='utf-8'))['items']
     assert_true(bool(batch), 'Pending fixture page is empty')
     page.evaluate("window.returnFixtureFrame=document.querySelector('#videoPlayerFullscreen iframe');window.mallVideoPlayer.openFullVideo()")
-    expect(player).to_have_attribute('aria-label','Full Video in app')
+    expect(player).to_have_attribute('aria-label','Full screen content viewer')
     before=retained_snapshot(page)
     if close_instead:
         video_action(page, 'close')
@@ -1096,7 +1098,7 @@ def unready_mall_return_stays_closed(page):
     assert_true(page.evaluate("window.mallVideoPlayer.getPlaybackSnapshot()?.state!=='playing'"),'READY was not held')
     page.evaluate('window.mallVideoPlayer.setTheater(false);window.mallVideoPlayer.openFullVideo()')
     player=page.locator('#videoPlayerFullscreen')
-    expect(player).to_have_attribute('aria-label','Full Video in app')
+    expect(player).to_have_attribute('aria-label','Full screen content viewer')
     video_action(page, 'collapse')
     expect(player.locator('iframe')).to_have_count(0)
     assert_true(page.evaluate('!window.mallVideoPlayer.isOpen()&&window.mallVideoPlayer.getQueueLength()===0'),'Unready return retained an unsafe provider')
@@ -1139,7 +1141,7 @@ def borrowed_queue_keeps_mall_query(page, desktop=False):
     scope=page.evaluate('window.mallTileField.getFieldScope()')
     assert_true(scope['type']=='query',scope)
     activate_visible_tile(page,tile,desktop)
-    expect(page.locator('#videoPlayerFullscreen')).to_have_attribute('aria-label','Full Video in app')
+    expect(page.locator('#videoPlayerFullscreen')).to_have_attribute('aria-label','Full screen content viewer')
     page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     expect(page.locator('.mall-member-search-dock:visible')).to_have_count(1)
     queue=page.get_by_role('textbox',name='Search this queue',exact=True)
@@ -1205,7 +1207,7 @@ def dock_flow(page, hpc):
     expect(player.get_by_role('button', name='Play video', exact=True)).not_to_be_visible()
     for cycle in range(2):
         video_action(page, 'expand')
-        expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+        expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
         points.append(checkpoint(page, 'expanded-' + str(cycle)))
         queue = page.locator('.mall-member-search-dock:visible .mall-member-search-bar textarea')
         expect(queue).to_have_attribute('aria-label', 'Search this queue')
@@ -1238,11 +1240,11 @@ def dock_flow(page, hpc):
     page.keyboard.press('Escape')
     expect(menu).not_to_be_visible()
     video_action(page, 'expand')
-    expect(player).to_have_attribute('aria-label', 'Full Video in app')
+    expect(player).to_have_attribute('aria-label', 'Full screen content viewer')
     expect(player.locator('.video-player-queue-rail')).not_to_be_visible()
     points.append(checkpoint(page, 'full-video'))
     video_action(page, 'collapse')
-    expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+    expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
     points.append(checkpoint(page, 'full-video-to-wikitube'))
     video_action(page, 'collapse')
     page.wait_for_function('window.mallVideoPlayer.isMallHidden()')
@@ -1361,14 +1363,14 @@ def floating_frame_controls(page):
     page.evaluate("window.mallStateRestore.setVideoOptions({pinchOutDestination:'full-video',pinchInDestination:'wikitube',swipeUpDestination:'mall'})")
     # App-owned grip, not the inaccessible provider document, receives this gesture.
     grip.evaluate("e=>{const g=new Event('gesturechange',{bubbles:true,cancelable:true});Object.defineProperty(g,'scale',{value:1.4});e.dispatchEvent(g)}")
-    expect(player).to_have_attribute('aria-label', 'Full Video in app')
+    expect(player).to_have_attribute('aria-label', 'Full screen content viewer')
     page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     page.evaluate("window.__pfmallWikiTubeSkipDelayMs=40;window.fixturePlayback.errorsByVideo={HPC00000001:100};window.fixturePlayback.finishCurrent()")
     page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'&&window.mallVideoPlayer.getCurrentVideoId()==='HPC00000002'")
     assert_true(page.evaluate("window.mallVideoPlayer.getPlaybackSnapshot().failedIndices.includes(1)"), 'Full Video did not retain failed-clip diagnosis')
     expect(grip).to_be_visible()
     app_touch(page, grip, pinch='in')
-    expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+    expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
     app_touch(page, grip, dy=-90)
     page.wait_for_function('window.mallVideoPlayer.isMallHidden()')
     assert_true(page.evaluate("document.querySelector('#videoPlayerFullscreen iframe')===window.independentFrame"), 'Gesture return recreated iframe')
@@ -1408,7 +1410,7 @@ def clean_video_gestures(page):
     set_video_choices(page, autoplayNext=False, pinchOutDestination='full-video',
                       pinchInDestination='wikitube', fullVideoSwipeRight='next', tuckedSwipeRight='next-reveal')
     transitions = [app_touch(page, grip, pinch='out')]
-    expect(player).to_have_attribute('aria-label', 'Full Video in app')
+    expect(player).to_have_attribute('aria-label', 'Full screen content viewer')
     expect(player.locator('.video-player-top-bar')).not_to_be_visible()
     expect(player.locator('.video-player-manual-play')).not_to_be_visible()
     assert_true(page.evaluate('document.activeElement===document.querySelector(".video-player-gesture-grip")'), 'Expanded keyboard focus did not reach the visible app grip')
@@ -1464,7 +1466,7 @@ def clean_video_gestures(page):
 
     # WikiTube retains save-left/dismiss-right, rather than Full Video next.
     transitions.append(app_touch(page, grip, pinch='in'))
-    expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+    expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
     index = page.evaluate('mallVideoPlayer.getCurrentIndex()')
     saved_before = page.evaluate('mallVideoPlayer.isCurrentSaved()')
     right_edge = player.locator('.video-player-gesture-side[data-side="right"]')
@@ -1546,7 +1548,9 @@ def clean_video_gestures(page):
 
 def hpc_home_shared_desktop_dock(page):
     page.goto('https://hpc.foundups.com/member/', wait_until='domcontentloaded')
-    page.wait_for_function("mallVideoPlayer.isTheater()&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
+    page.wait_for_function('mallVideoPlayer.isWikiTube()')
+    video_action(page, 'play')
+    page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     player = page.locator('#videoPlayerFullscreen')
     dock = page.locator('#videoScopePhoneDock')
     expect(dock).to_be_visible()
@@ -1574,12 +1578,14 @@ def hpc_home_shared_desktop_dock(page):
     page.wait_for_function("mallVideoPlayer.getCurrentIndex()===2&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     assert_true(page.evaluate('homeFrame===document.querySelector("#videoPlayerFullscreen iframe")'), 'Dock search replaced the iframe')
     page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("mallVideoPlayer.isTheater()&&mallVideoPlayer.getCurrentIndex()===2&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
+    page.wait_for_function("mallVideoPlayer.isWikiTube()&&mallVideoPlayer.getCurrentIndex()===2")
     expect(query).to_have_value('theater topic')
+    video_action(page, 'play')
+    page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     page.evaluate("window.homeDock=document.querySelector('#videoScopePhoneDock');window.homeFrame=document.querySelector('#videoPlayerFullscreen iframe')")
     page.screenshot(path=str(OUT.with_name(OUT.stem+'-'+REPORT['engine']+'-hpc-desktop-dock.png')))
 
-    page.get_by_role('link', name='Home: HPC video tiles', exact=True).click()
+    video_action(page, 'return')
     page.wait_for_function("document.documentElement.dataset.mallVideoLayout==='grid'&&mallVideoPlayer.isMallHidden()")
     expect(page.locator('#mallTileField .mall-tile').first).to_be_visible()
     expect(dock).to_be_visible()
@@ -1609,13 +1615,13 @@ def hpc_home_shared_desktop_dock(page):
     tile.focus(); page.keyboard.press('Enter')
     page.wait_for_function("mallVideoPlayer.isFloating()&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     video_action(page, 'expand')
-    expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+    expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
     expect(dock).to_be_visible()
     expect(player.get_by_role('search')).to_have_count(1)
     video_action(page, 'return')
     page.wait_for_function('mallVideoPlayer.isMallHidden()')
     expect(tile).to_be_visible()
-    return {'fresh_windows_tv': True, 'same_dock_below_app_queue': True,
+    return {'fresh_windows_wikitube': True, 'same_dock_below_app_queue': True,
             'home_same_url': page.url, 'reload_resize_stays_grid': True,
             'actions_plus_distinct_from_gated_grid_add': True,
             'provider_recommendations_modified': False, 'physical_iPhone': 'UNEXECUTED'}
@@ -1804,7 +1810,7 @@ def vote_native_cards(page, desktop=False):
     expect(player.locator('video, .video-player-member-animation')).to_have_count(1)
     expect(player.locator('h2')).to_have_text('Hakeem Jeffries')
     video_action(page, 'expand')
-    expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+    expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
     expect(page.locator('#videoScopePhoneDock')).to_be_visible()
     page.keyboard.press('Escape')
     page.wait_for_function('mallVideoPlayer.isMallHidden()||!mallVideoPlayer.isOpen()')

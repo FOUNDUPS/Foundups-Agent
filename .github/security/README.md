@@ -1,3 +1,14 @@
+## Shared status layout v30 public SDK binding — 2026-12-05
+
+The member shell's twelve cache-query references advance from v29 to v30.
+Independent source review confirms its complete public Clerk SDK element and
+flagged publishable attribute are byte-identical to 481e6ad6 and 8f7dbb21.
+Renew one exact whole-file/rule/line fingerprint, retaining all 5,463 earlier
+records. The digest-only evidence is in
+`wave5_status_row_v30_20261205` in `reviewed-hpc-phone-evidence.json`.
+No values, scanner rules, exclusions, workflow checks or history coverage change.
+Fresh exact-head tracked-tree and introduced-history scans remain required.
+
 ## Historical audit-artifact checksum bindings - 2026-12-01
 
 Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084) (41 unreviewed retained-history findings) and run [46556961137](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46556961137) (38 unreviewed after `#2498`, before `#2504`'s 5 wheel bindings) left ten `generic-api-key` findings from historical observations awaiting original audit artifacts. All three referenced audit files were located in their recorded local audit directories under `O:/Foundups-Agent-audits/` and raw-byte hashed without retaining payloads or matched digest values ([reviewed-audit-artifact-evidence.json](reviewed-audit-artifact-evidence.json)):
@@ -1666,3 +1677,13 @@ The prior public identifier binding is `7f57fd6d7a557430de387e3f5b8d17037c2583e8
 Renew only `public/index.html` at line 81 for `generic-api-key` with
 file SHA-256 `f02fb970e87b59a9e4d48baf78bcb960d7dbf6fcc617199e9e572b32193c0ea4` and fingerprint
 `d4d7eade803a3dca3219e601fdf2f78c72244456c1a2d82b25f11438ad74cf32`. Run the full tree and change scans on the combined revision.
+
+## 2026-12-05 — Three shared views v29 SDK renewal
+
+The member shell advances only versioned asset references from v28 to v29.
+Independent read-only review verified the complete public frontend SDK element,
+its public attribute and line 28 byte for byte against main `8f7dbb21`. Renew
+only the exact `public/member/index.html` / `generic-api-key` / line 28 binding
+recorded in `reviewed-hpc-phone-evidence.json`. Preserve all earlier approvals,
+scanner rules, history coverage and required checks. Fresh canonical tree and
+introduced-history scans remain required; this is no general security clearance.
