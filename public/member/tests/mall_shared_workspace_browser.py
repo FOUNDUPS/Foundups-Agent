@@ -470,6 +470,7 @@ def remember_workspace_nodes(page):
 
 def hpc_ui_journey(page, viewport, out):
     """Actual canonical HPC tiles and qualified About; only provider is a model."""
+    page.wait_for_function("['theater','grid','phone'].includes(document.documentElement.dataset.mallVideoLayout)")
     startup_playback = page.evaluate("window.mallVideoPlayer?.isOpen?.()")
     if startup_playback:
         wait_provider_ready(page)
@@ -673,6 +674,59 @@ def public_origin_journey(browser, engine, viewport, root, docs, fixture, out):
         context.close()
 
 
+def install_content_geometry_trace(page):
+    """One instance, native rect preserved; bounded diagnostic, not an app fix."""
+    page.evaluate("""() => {
+      const frame=document.querySelector('.video-player-stage-frame'),container=document.getElementById('videoPlayerFullscreen');
+      if(!frame||!container)throw Error('Geometry trace requires the existing shared frame');
+      const nativeRect=frame.getBoundingClientRect;
+      const trace=window.workspaceContentGeometryTrace={
+        classification:'TEST_ONLY_NATIVE_FRAME_INSTANCE_TRACE; extra reads may affect layout invalidation; not uninstrumented acceptance',
+        limit:16,samples:[]};
+      const rect=r=>({x:r.x,y:r.y,width:r.width,height:r.height});
+      function node(e,frameBox){
+        if(!e)return null;
+        const r=e===frame?frameBox:nativeRect.call(e),s=getComputedStyle(e);
+        return {rect:rect(r),display:s.display,height:s.height,position:s.position,flex:s.flex,
+          hidden:e.hidden,inert:e.inert,insideInert:!!e.closest('[inert]')};
+      }
+      function sample(phase,box){
+        if(trace.samples.length>=trace.limit)return;
+        // Copy the returned native box BEFORE any further style/layout reads.
+        const nativeBox=rect(box),p=window.mallVideoPlayer?.getPlaybackSnapshot?.(),v=window.visualViewport;
+        trace.samples.push({phase,nativeBox,
+          inlineSlotHeight:frame.style.getPropertyValue('--viewer-slot-height'),
+          containerSlotHeight:container.style.getPropertyValue('--viewer-slot-height'),
+          keyboardVar:getComputedStyle(container).getPropertyValue('--video-player-keyboard'),
+          visualViewport:v?{width:v.width,height:v.height,offsetTop:v.offsetTop,offsetLeft:v.offsetLeft,scale:v.scale}:null,
+          container:node(container,box),frame:node(frame,box),
+          mediaPanel:node(container.querySelector('.video-player-media-panel'),box),
+          queuePanel:node(container.querySelector('.video-player-queue-panel'),box),
+          internalDock:node(container.querySelector('.video-player-queue-panel > .mall-member-search-dock'),box),
+          borrowedDockHost:node(container.querySelector('.video-player-shared-dock-host'),box),
+          borrowedDock:node(container.querySelector('.video-player-shared-dock-host .mall-member-search-dock'),box),
+          queueSearch:node(container.querySelector('.video-player-queue-search'),box),
+          topbar:node(container.querySelector('.video-player-top-bar'),box),
+          status:node(container.querySelector('.video-player-status'),box),
+          manualPlay:node(container.querySelector('.video-player-manual-play'),box),
+          contentView:window.mallVideoPlayer?.getContentView?.(),
+          playback:p?{provider:p.provider,state:p.state,videoId:p.videoId,mediaVideoId:p.mediaVideoId,
+            positionSeconds:p.positionSeconds}:null});
+      }
+      Object.defineProperty(frame,'getBoundingClientRect',{configurable:true,writable:true,value:function(...args){
+        const box=nativeRect.apply(this,args);
+        if((new Error().stack||'').includes('holdContentGeometry'))sample('BEFORE_HOLD_CONTENT_GEOMETRY',box);
+        return box;
+      }});
+      sample('INSTALLED_BEFORE_FIRST_DOCUMENT',nativeRect.call(frame));
+    }""")
+
+
+def content_geometry_trace(page):
+    return page.evaluate("""() => {const t=window.workspaceContentGeometryTrace;
+      return t?{...t,currentInlineSlotHeight:document.querySelector('.video-player-stage-frame')?.style.getPropertyValue('--viewer-slot-height')}:null}""")
+
+
 def workspace_snapshot(page):
     return page.evaluate("""() => {
       const player=window.mallVideoPlayer, rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}};
@@ -726,7 +780,9 @@ def repeated_workspace(page, docs, video, out):
         page.wait_for_function("!window.mallVideoPlayer.isFloating()")
     page.evaluate("window.workspaceProvider.pauseVideo();window.workspaceProvider.seekTo(37)")
     remember_workspace_nodes(page)
+    install_content_geometry_trace(page)
     initial_video = workspace_snapshot(page)
+    initial_video["content_geometry_trace"] = content_geometry_trace(page)
     check(initial_video["context"] == {"foundupId": "hpc", "tileId": video["video_id"], "level": 2},
           {"mixed_video_context": initial_video["context"]})
     page.evaluate("window.workspaceSeedIframe=window.workspaceNodes.iframe")
@@ -1009,20 +1065,28 @@ def canvas_phone_gestures(page, engine, viewport, docs, fixture, out):
     # original choices. This does not change input capabilities or the viewport.
     choices = {"pinchOutDestination": "full-video", "pinchInDestination": "wikitube",
                "swipeUpDestination": "mall", "fullVideoSwipeRight": "next"}
-    original = page.evaluate("window.mallStateRestore.getVideoOptions()")
+    raw_pre_setup = page.evaluate("window.mallStateRestore.getVideoOptions()")
 
     def choose(values):
         dialog = open_shared_options(page)
         settings = dialog.locator('[data-video-settings]')
         if settings.get_attribute('open') is None:
             settings.locator(':scope > summary').click()
+        effective_before = {key: settings.locator(f'[data-video-option="{key}"]').input_value() for key in values}
         for key, value in values.items():
             settings.locator(f'[data-video-option="{key}"]').select_option(value)
+        check(all(settings.locator(f'[data-video-option="{key}"]').input_value() == value for key, value in values.items()),
+              "Actual preference controls did not retain the requested selections")
         dialog.get_by_role('button', name='Close', exact=True).click()
         dialog.wait_for(state="hidden")
         page.wait_for_function("document.querySelector('#videoPlayerFullscreen')?.dataset.hudOpen!=='true'")
+        return effective_before
 
-    choose(choices)
+    # Controlled isolated-case baseline, not an operator profile/default reset.
+    seeded_optional = {key: choices[key] for key in ('pinchInDestination', 'swipeUpDestination') if key not in raw_pre_setup}
+    if seeded_optional:
+        choose(seeded_optional)
+    original = choose(choices)
     applied = page.evaluate("window.mallStateRestore.getVideoOptions()")
     check(all(applied.get(key) == value for key, value in choices.items()), "Gesture preferences did not persist")
     query = page.locator('.mall-member-search-dock:visible textarea')
@@ -1157,6 +1221,9 @@ def canvas_phone_gestures(page, engine, viewport, docs, fixture, out):
     return {"status": "PASS" if dog_available else "PARTIAL", "implemented_checks": "PASS",
             "delivery": pinch_out["delivery"], "surface": "Ordinary app-owned public document Canvas",
             "preferences": choices, "preferences_restored": True,
+            "controlled_preference_setup": {"raw_pre_setup": raw_pre_setup, "seeded_optional": seeded_optional,
+                "effective_case_baseline": original, "restoration_scope": "Strict explicit case baseline via actual Options UI",
+                "unset_reset_ui": "OUT_OF_SCOPE_NOT_IMPLEMENTED; raw unset pre-setup is not claimed restored"},
             "pinch_out": pinch_out, "pinch_in": pinch_in, "same_size_return": restored,
             "presentation": {"paused_before": paused_presentation, "full": full_presentation,
                              "restored": restored_presentation,
@@ -1247,6 +1314,7 @@ def run_row(browser, engine, viewport, args, root, docs, video, fixture, out):
         result["failure_traceback"] = traceback.format_exc(limit=5)
         try:
             result["root_return_evidence"] = page.evaluate("window.workspaceRootReturnEvidence||[]")
+            result["content_geometry_trace"] = content_geometry_trace(page)
         except Exception as capture_error:
             result["root_return_evidence"] = {"capture_error": type(capture_error).__name__}
         result["failure_geometry"] = page.evaluate("""() => {

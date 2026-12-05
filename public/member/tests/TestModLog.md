@@ -1,3 +1,18 @@
+## 2026-12-05 — Isolate native frame measurement before another layout edit
+
+At64281350 all three WebKit phone root returns preserved the full card prefix,
+but their first Video-to-Canvas frame still lost52px. The earlier measured-order
+VM is not browser proof. Add a16-sample test-only trace around the existing
+frame's native rectangle read; return its original DOMRect unchanged and record
+geometry before extra style reads. This diagnostic can affect layout invalidation
+and is explicitly not uninstrumented release acceptance.
+
+The canonical HPC probe now waits for the existing presentation-ready marker
+before checking startup playback. The gesture case seeds only previously unset
+optional choices through actual Options controls to a declared explicit test
+baseline, then strictly restores that baseline. Raw unset options are recorded,
+not falsely reported restored; no preference reset API is added. WSP00/97/99.
+
 ## 2026-12-05 — Preserve the already browsed root batches
 
 Structured WebKit evidence at282ec289 isolates the root return failure:
