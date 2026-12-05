@@ -687,7 +687,8 @@ def install_content_geometry_trace(page):
       function node(e,frameBox){
         if(!e)return null;
         const r=e===frame?frameBox:nativeRect.call(e),s=getComputedStyle(e);
-        return {rect:rect(r),display:s.display,height:s.height,position:s.position,flex:s.flex,
+        return {rect:rect(r),display:s.display,height:s.height,width:s.width,position:s.position,flex:s.flex,
+          classes:e.className,padding:s.padding,margin:s.margin,aspectRatio:s.aspectRatio,objectFit:s.objectFit,
           hidden:e.hidden,inert:e.inert,insideInert:!!e.closest('[inert]')};
       }
       function sample(phase,box){
@@ -702,6 +703,11 @@ def install_content_geometry_trace(page):
           container:node(container,box),frame:node(frame,box),
           mediaPanel:node(container.querySelector('.video-player-media-panel'),box),
           queuePanel:node(container.querySelector('.video-player-queue-panel'),box),
+          queueRail:node(container.querySelector('.video-player-queue-rail'),box),queueTrack:node(container.querySelector('.video-player-queue-track'),box),queueEmpty:node(container.querySelector('.video-player-queue-empty'),box),
+          queueItemCount:container.querySelectorAll('.video-player-queue-item').length,
+          queueItems:[...container.querySelectorAll('.video-player-queue-item')].slice(0,3).map(e=>{const img=e.querySelector('img');return {
+            item:node(e,box),image:node(img,box),label:node(e.querySelector('.video-player-queue-label'),box),
+            imageState:img?{complete:img.complete,naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight}:null};}),
           internalDock:node(container.querySelector('.video-player-queue-panel > .mall-member-search-dock'),box),
           borrowedDockHost:node(container.querySelector('.video-player-shared-dock-host'),box),
           borrowedDock:node(container.querySelector('.video-player-shared-dock-host .mall-member-search-dock'),box),

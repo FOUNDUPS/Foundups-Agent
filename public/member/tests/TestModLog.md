@@ -1,3 +1,12 @@
+## 2026-12-05 — Narrow the52px consumer to the existing queue rail
+
+Native89c39e5d trace at390x844 observed queuePanel122-to174px and frame702-to650px
+before any slot variable was saved. Keyboard/viewport and floating Dock were
+unchanged; search, internal Dock, topbar, status and manual controls were hidden.
+Add only bounded rail/track/item/image dimensions and image readiness to the
+same diagnostic. This is evidence collection, not a layout fix or release PASS.
+WSP00/97/99.
+
 ## 2026-12-05 — Isolate native frame measurement before another layout edit
 
 At64281350 all three WebKit phone root returns preserved the full card prefix,
