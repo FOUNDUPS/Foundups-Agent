@@ -29,6 +29,16 @@ buttons stay with their current owners. The unsuccessful early remeasurement
 experiment is retired; the prior21 actual-function state checks are preserved.
 Uninstrumented broken-image/browser qualification remains required.
 
+At12bafe88 the uninstrumented Chromium and WebKit desktop/iPhone11/12/16Pro
+matrix passed all eight core rows, including failed128x72 thumbnails and three
+same-state cycles per row. Physical devices, native provider playback and cold
+Home Screen persistence were not established by those controlled-provider runs.
+Main then advanced to14a10e94 with the published paper-index update. A normal
+merge preserves that owner work; refresh only the already approved inventory
+document to that exact edition so the existing producer remains reproducible.
+The same five root document IDs and four other pins remain; linked papers are
+not additional approved Canvas documents. New-head/hosted gates remain required.
+
 Classification: IMPLEMENTED_NOT_VALIDATED as a combined browser release.
 Focused mechanisms pass; fresh source-bound security, rendered desktop/phone,
 artifact boundary and hosted readback remain release gates. No production

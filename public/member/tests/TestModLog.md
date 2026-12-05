@@ -1,3 +1,18 @@
+## 2026-12-05 — Reconcile the exact current base and approved inventory edition
+
+At12bafe88 all eight uninstrumented Chromium/WebKit core rows passed; failed
+thumbnails stayed128x72 and Video/Canvas frames were identical on desktop and
+414x896,390x844,402x874 viewports. Three visible state cycles passed per row.
+Borrowed-root Dog remains unavailable and WebKit touch input is synthetic.
+
+GitHub's event used base88d0 while its synthetic merge already used14a10e94,
+so the merge-parent gate failed and dependent suites did not run. Normally merge
+that new main; do not waive checks or rerun the stale event. Refresh only the
+already approved mall-papers-index pin/blob and its root document projection.
+The canonical producer and eight public-document tests passed; other four
+records/missing_sources remain unchanged. New-head exact checks are required.
+WSP00/71/91/97/99; no hosted or production success is inferred.
+
 ## 2026-12-05 — Reserve the existing rail thumbnail through image failure
 
 Actual60081f2e native trace at390x844 identified the first image changing from
