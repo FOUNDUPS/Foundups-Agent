@@ -24,7 +24,7 @@ def test_mall_product_state_and_service_worker_runtime():
     ("mall_wave_rooms_vm.mjs", 14),
     ("mall_scoped_collections_vm.mjs", 14),
     ("mall_planes_about_vm.mjs", 6),
-    ("mall_stage_context_vm.mjs", 17),
+    ("mall_stage_context_vm.mjs", 19),
 ])
 def test_shared_workspace_runtime_boundaries(filename, minimum):
     script = Path(__file__).with_name(filename)

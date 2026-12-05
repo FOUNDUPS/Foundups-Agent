@@ -1,3 +1,22 @@
+## 2026-12-05 — Reborrow the shared Dock after retained document entry
+
+Sourcecacb5547 passed519 focused checks and canonical security. Independent
+public-navigation replay passed both engines at desktop and all three phone
+viewports; the remaining402px gesture/theater cases also passed4/4.
+
+The strict workspace replay confirmed the stage stays758px high, then found
+the video rail intercepted the Dock plus after document → Video. Return to
+tiles had restored the shared Dock to its root marker; the retained-document
+reuse branch showed the modal without borrowing that same Dock again. The
+branch now restores its existing WikiTube/theater presentation with autoplay
+off before entering Canvas. Floating presentation remains floating.
+
+Two actual-function checks cover presentation dispatch and three Dock
+loan/restore cycles, retaining one node/host, listener ownership, query and
+context. All19 stage checks pass. Ordinary hit-testing, full repeat loops,
+source-bound scans and final rendered replay remain required; no z-index
+workaround or assertion relaxation is used.
+
 ## 2026-12-05 — Preserve the measured stage and public phone overlay
 
 The sourcecfaf8e4b replay passed public root, canonical HPC About/Video/Chat,

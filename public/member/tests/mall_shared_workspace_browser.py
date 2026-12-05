@@ -24,6 +24,7 @@ import re
 import socket
 import subprocess
 import sys
+import traceback
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
@@ -1117,6 +1118,7 @@ def run_row(browser, engine, viewport, args, root, docs, video, fixture, out):
         result["status"] = "PASS"
     except Exception as error:
         result.update(status="FAIL", first_failure=str(error), exception=type(error).__name__)
+        result["failure_traceback"] = traceback.format_exc(limit=5)
         result["failure_geometry"] = page.evaluate("""() => {
           const selectors=['#videoPlayerFullscreen','.video-player-stage-frame','.video-player-stage',
             '.video-player-canvas','.video-player-info','.video-player-queue-panel',

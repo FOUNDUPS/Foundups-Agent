@@ -292,4 +292,76 @@ check('explicit UI Play clears the closed dialog guard without resuming an old i
   assert.equal(played, 1);
   assert.deepEqual(sequence, ['queue-close-event', 'clear-without-resume', 'reveal', 'explicit-play']);
 });
+check('retained document re-entry dispatches to the existing presentation without changing its mode', () => {
+  const calls = [], caller = {}, classes = new Set();
+  const context = createContext({ theater: false, floating: false, returnTile: caller,
+    container: { classList: { contains: name => classes.has(name) } },
+    applyWikiTubePresentation(immediate, full) { calls.push({ presentation: 'wikitube', immediate, full }); },
+    setTheater(enabled, tile) { calls.push({ presentation: 'theater', enabled, tile }); return true; } });
+  runInContext(actualFunction(playerSource, 'restoreContentPresentation'), context, { timeout: 1000 });
+  assert.equal(runInContext('restoreContentPresentation()', context, { timeout: 1000 }), true);
+  assert.deepEqual(calls.shift(), { presentation: 'wikitube', immediate: false, full: false });
+  classes.add('video-player-full-video');
+  assert.equal(runInContext('restoreContentPresentation()', context, { timeout: 1000 }), true);
+  assert.deepEqual(calls.shift(), { presentation: 'wikitube', immediate: false, full: true });
+  context.theater = true;
+  assert.equal(runInContext('restoreContentPresentation()', context, { timeout: 1000 }), true);
+  const theaterCall = calls.shift();
+  assert.equal(theaterCall.presentation, 'theater'); assert.equal(theaterCall.enabled, true); assert.equal(theaterCall.tile, caller);
+  context.theater = false; context.floating = true;
+  assert.equal(runInContext('restoreContentPresentation()', context, { timeout: 1000 }), false);
+  assert.deepEqual(calls, [], 'Floating content must not acquire a modal Dock');
+});
+
+check('the actual shared Dock loan survives three release and re-entry cycles without a duplicate node or stale handlers', () => {
+  const listeners = new Map(), styles = new Map(), root = { children: [] }, hosts = [];
+  let searchContext = 'root', restored = 0;
+  const input = { value: '',
+    addEventListener(name, fn) { const set = listeners.get(name) || new Set(); set.add(fn); listeners.set(name, set); },
+    removeEventListener(name, fn) { listeners.get(name)?.delete(fn); } };
+  const dockElement = { id: 'mallMemberSearchDock', hidden: false, isConnected: true,
+    before(marker) { root.children.splice(root.children.indexOf(this), 0, marker); },
+    contains() { return false; },
+    querySelector() { return { getBoundingClientRect: () => ({ top: 848, height: 44 }) }; } };
+  root.children.push(dockElement);
+  const dock = { element: dockElement, input, hide() {}, fitInput() {},
+    useSearchContext(callback, label, query) {
+      const previous = searchContext; searchContext = label; input.value = query;
+      return () => { searchContext = previous; restored++; };
+    } };
+  const previous = { hide() {}, setValue(value) { this.value = value; } };
+  const context = createContext({ scopedDockLoan: null, sharedDockGeometryObserver: null,
+    matchesQuery() {}, currentFoundUpId: 'classaction', memberQueueDock: previous,
+    theater: false, queueSearch: { value: '' }, scopedQueueQuery: '',
+    filterRail() {}, playSearchResult() {}, playMemberSearchResult() {},
+    window: { innerHeight: 900, mallVideoProjection: { getScopedPhoneDock: () => dock } },
+    document: { activeElement: null,
+      createComment() { return { replaceWith(node) { root.children.splice(root.children.indexOf(this), 1, node); } }; },
+      createElement() {
+        const host = { className: '', children: [],
+          append(node) { root.children.splice(root.children.indexOf(node), 1); this.children.push(node); },
+          remove() { hosts.splice(hosts.indexOf(this), 1); this.children.length = 0; } };
+        return host;
+      } },
+    container: { append(host) { hosts.push(host); }, getBoundingClientRect: () => ({ bottom: 900 }),
+      style: { setProperty(name, value) { styles.set(name, value); }, removeProperty(name) { styles.delete(name); } } } });
+  runInContext(['syncSharedDockOverlay', 'alignQueueKeyboard', 'borrowScopedPhoneDock', 'restoreScopedPhoneDock']
+    .map(name => actualFunction(playerSource, name)).join('\n'), context, { timeout: 1000 });
+  for (let cycle = 0; cycle < 3; cycle++) {
+    context.scopedQueueQuery = 'scope-' + cycle;
+    runInContext('borrowScopedPhoneDock();borrowScopedPhoneDock();', context, { timeout: 1000 });
+    assert.equal(hosts.length, 1); assert.equal(hosts[0].className, 'video-player-shared-dock-host');
+    assert.equal(hosts[0].children[0], dockElement); assert.equal(context.memberQueueDock, dock);
+    assert.equal(styles.get('--shared-dock-rail-bottom'), '60px');
+    assert.equal(input.value, 'scope-' + cycle); assert.equal(dockElement.hidden, false);
+    assert.equal([...listeners.values()].reduce((sum, set) => sum + set.size, 0), 4);
+    input.value = 'selected-' + cycle;
+    runInContext('restoreScopedPhoneDock()', context, { timeout: 1000 });
+    assert.deepEqual(root.children, [dockElement]); assert.equal(hosts.length, 0);
+    assert.equal(context.memberQueueDock, previous); assert.equal(previous.value, 'selected-' + cycle);
+    assert.equal(searchContext, 'root'); assert.equal(restored, cycle + 1);
+    assert.equal(styles.has('--shared-dock-rail-bottom'), false);
+    assert.equal([...listeners.values()].reduce((sum, set) => sum + set.size, 0), 0);
+  }
+});
 console.log(JSON.stringify({ checks, mode: 'ACTUAL_PURE_FUNCTIONS_AND_HUD_GETTER', media_ui_cycles: 'NOT_EXECUTED', live_backend: 'NOT_USED', network: false }));

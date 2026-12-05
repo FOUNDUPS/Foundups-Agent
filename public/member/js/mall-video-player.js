@@ -1053,6 +1053,13 @@
     }));
   }
 
+  function restoreContentPresentation() {
+    if (theater) return setTheater(true, returnTile);
+    if (floating) return false;
+    applyWikiTubePresentation(false, container.classList.contains('video-player-full-video'));
+    return true;
+  }
+
   function setTheater(enabled, tile) {
     if (!isOpen || mallHidden) return false;
     if (tile) returnTile = tile;
@@ -1445,7 +1452,10 @@
       queueHalted = false;
       renderRail();
       if (tucked && !keepParked) untuck({ silent: true });
-      if (!openingDocument && wantFullVideo) {
+      // Return to tiles releases the Dock loan and modal boundary. Re-enter the
+      // existing presentation when its retained provider receives a document.
+      if (openingDocument) restoreContentPresentation();
+      else if (wantFullVideo) {
         if (!container.classList.contains('video-player-full-video')) applyWikiTubePresentation(false, true);
       } else if (!openingDocument && wantTheater && !theater) setTheater(true, returnTile);
       else if (!openingDocument && wantFloating && !floating) applyFloatingPresentation();
