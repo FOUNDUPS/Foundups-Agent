@@ -378,11 +378,14 @@ class TestDeliverySurfaces:
         html = MEMBER_INDEX.read_text(encoding="utf-8")
         assert "clerk" in html.lower()
 
-    def test_gateway_not_changed(self):
-        """Gateway (public/index.html) is not modified by this slice."""
+    def test_gateway_preserves_member_and_public_entry(self):
+        """Keep member admission and public browsing accessible during ordinary scrolling."""
         html = GATEWAY.read_text(encoding="utf-8")
         assert "viewport-fit=cover" in html
-        assert "scroll-snap-type" in html
+        assert "scroll-padding-top:" in html
+        assert "scroll-snap-type: y mandatory" not in html
+        assert 'id="playFoundupsCta"' in html
+        assert 'href="https://play.foundups.com/"' in html
         assert "navigateToMember" in html
 
 
