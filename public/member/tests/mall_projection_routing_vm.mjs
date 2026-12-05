@@ -211,9 +211,9 @@ function forbidHtmlWrites(node) {
 }
 
 await check('public Play CTA follows the gateway hero before How without an auth hook', () => {
-  const hero = rootHtml.indexOf('<section class="hero snap-section">');
+  const hero = rootHtml.indexOf('<section class="hero">');
   const heroEnd = rootHtml.indexOf('</section>', hero);
-  const how = rootHtml.indexOf('<section class="snap-section" id="how">');
+  const how = rootHtml.indexOf('<section id="how">');
   const match = rootHtml.match(/<a\b[^>]*\bid="playFoundupsCta"[^>]*>Play FoundUps<\/a>/);
   assert.ok(match && hero >= 0 && heroEnd > hero && match.index > heroEnd && match.index < how);
   assert.match(match[0], /\bhref="https:\/\/play\.foundups\.com\/"/);
