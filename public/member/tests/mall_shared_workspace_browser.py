@@ -242,15 +242,35 @@ def normal_scroll_to(page, tile_id):
     raise AssertionError("Normal scrolling did not discover " + tile_id)
 
 
-def root_metrics(page):
-    return page.evaluate("""() => ({
+ROOT_METRICS_JS = """() => {
+      const active=document.activeElement,h=window.history.state||{},browse=h.pfmallMallBrowse,view=h.pfmallMallView;
+      const publicId=x=>typeof x==='string'&&/^[a-z0-9_-]{1,80}$/i.test(x)?x:null;
+      const pixel=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
+      return {
       scroll:document.querySelector('.mall-tile-field-wrapper').scrollTop,
       focus:document.activeElement?.dataset?.foundupId || null,
+      focusNode:active?{tag:active.tagName,id:active.id,classes:[...active.classList].slice(0,16),
+        connected:active.isConnected,insideInert:!!active.closest('[inert]'),foundupId:active.dataset.foundupId||null}:null,
       ids:[...document.querySelectorAll('#mallTileField .mall-tile')].map(e=>e.dataset.foundupId),
       selection:[...document.querySelectorAll('#mallTileField .mall-tile[aria-current="true"]')].map(e=>e.dataset.foundupId),
       context:window.mallTileField?.getContentScopeContext?.(),
-      dock:[...document.querySelectorAll('.mall-member-search-dock')].filter(e=>e.getBoundingClientRect().height>0&&!e.hidden).length
-    })""")
+      dock:[...document.querySelectorAll('.mall-member-search-dock')].filter(e=>e.getBoundingClientRect().height>0&&!e.hidden).length,
+      history:{scopedPlayer:publicId(h.pfmallScopedPlayer),
+        view:view?{type:publicId(view.type),foundupId:publicId(view.foundupId),retainedPlayer:view.retainedPlayer===true}:null,
+        browse:browse?{focusedFoundupId:publicId(browse.focusedFoundupId),scrollTop:pixel(browse.scrollTop),
+          scrollLeft:pixel(browse.scrollLeft),fieldScope:publicId(browse.fieldScope)}:null}
+    };}"""
+
+
+def root_metrics(page):
+    return page.evaluate(ROOT_METRICS_JS)
+
+
+def record_root_return(page, phase, before, after, comparisons):
+    """Diagnostic only: public scope markers, never storage or raw history."""
+    page.evaluate("""e=>{window.workspaceRootReturnEvidence=(window.workspaceRootReturnEvidence||[]).slice(-7);
+      window.workspaceRootReturnEvidence.push(e)}""",
+                  {"phase": phase, "before": before, "after": after, "comparisons": comparisons})
 
 
 def select_hud_view(page, view):
@@ -375,6 +395,10 @@ def root_canvas_journey(page, root, out):
     page.locator('#mallTileField .mall-tile[data-foundup-id="classaction"]').wait_for(state="visible")
     page.wait_for_timeout(100)
     after = root_metrics(page)
+    record_root_return(page, "root-canvas-back", before, after, {
+        "ids": after["ids"] == before["ids"], "selection": after["selection"] == before["selection"],
+        "context": after["context"] == before["context"], "scroll_within_8px": abs(after["scroll"] - before["scroll"]) <= 8,
+        "same_dock_plus_focused": page.evaluate("window.workspaceRootCanvasPlus?.isConnected&&document.activeElement===window.workspaceRootCanvasPlus")})
     check(page.evaluate("document.getElementById('mallTileField')===window.workspaceRootCanvasField"), "Root Canvas replaced shared field")
     check(after["ids"] == before["ids"] and after["selection"] == before["selection"] and
           after["context"] == before["context"], "Root Canvas Back lost root cards/selection/scope")
@@ -389,9 +413,13 @@ def root_canvas_journey(page, root, out):
 def document_journey(page, docs, screenshot):
     tile = normal_scroll_to(page, "classaction")
     page.wait_for_timeout(100)
-    baseline = root_metrics(page)
     page.evaluate("window.workspaceRootField=document.getElementById('mallTileField')")
+    tile.evaluate("""e=>{const capture=""" + ROOT_METRICS_JS + """;
+      e.addEventListener('click',event=>{window.workspaceClassActionOrigin={...capture(),trusted:event.isTrusted}},
+        {once:true,capture:true})}""")
     tile.click()
+    baseline = page.evaluate("window.workspaceClassActionOrigin")
+    check(baseline and baseline["trusted"], "ClassAction baseline did not capture its ordinary trusted departure")
     first_id = docs[0]["doc_id"]
     first = page.locator(f'#mallTileField .mall-tile[data-foundup-id="{first_id}"]')
     first.wait_for(state="visible")
@@ -422,6 +450,10 @@ def document_journey(page, docs, screenshot):
     page.locator('#mallTileField .mall-tile[data-foundup-id="classaction"]').wait_for(state="visible")
     page.wait_for_timeout(100)
     after = root_metrics(page)
+    record_root_return(page, "classaction-native-back", baseline, after, {
+        "focus": after["focus"] == "classaction", "ids": after["ids"] == baseline["ids"],
+        "selection": after["selection"] == baseline["selection"], "context": after["context"] == baseline["context"],
+        "scroll_within_8px": abs(after["scroll"] - baseline["scroll"]) <= 8})
     check(after["focus"] == "classaction", "Native Back lost root selection")
     check(abs(after["scroll"] - baseline["scroll"]) <= 8, {"root_scroll_before": baseline, "after": after})
     return {"approved_document_ids": [d["doc_id"] for d in docs], "child_ids": ids,
@@ -627,7 +659,7 @@ def public_origin_journey(browser, engine, viewport, root, docs, fixture, out):
                 document:doc?{docId:doc.docId,sectionId:doc.sectionId,scrollTop:doc.scrollTop}:null,
                 playback:playback?{state:playback.state,provider:playback.provider,videoId:playback.videoId,
                   mediaVideoId:playback.mediaVideoId,positionSeconds:playback.positionSeconds}:null,
-                provider:provider,surfaces:surfaces};
+                provider:provider,surfaces:surfaces,rootReturns:window.workspaceRootReturnEvidence||[]};
             }""")
         except Exception as capture_error:
             evidence["geometry_error"] = type(capture_error).__name__
@@ -675,12 +707,9 @@ def repeated_workspace(page, docs, video, out):
     page.evaluate("window.workspaceDocumentToken={};window.workspaceExpectedDocument=window.workspaceDocumentToken")
     # Capture the actual trusted departure after click actionability scrolls,
     # before the ordinary owner handler enters HPC. Do not move the viewport.
-    watch.evaluate("""e=>e.addEventListener('click', event=>{
-      const w=document.querySelector('.mall-tile-field-wrapper');
-      window.workspaceWatchOrigin={trusted:event.isTrusted,scroll:w.scrollTop,
-        ids:[...document.querySelectorAll('#mallTileField .mall-tile')].map(t=>t.dataset.foundupId),
-        context:window.mallTileField.getContentScopeContext()};
-    },{once:true,capture:true})""")
+    watch.evaluate("""e=>{const capture=""" + ROOT_METRICS_JS + """;
+      e.addEventListener('click',event=>{window.workspaceWatchOrigin={...capture(),trusted:event.isTrusted}},
+        {once:true,capture:true})}""")
     watch.click()
     page.wait_for_function("window.mallVideoPlayer?.isOpen?.()&&window.mallVideoPlayer.getFoundUpId()==='hpc'")
     wait_provider_ready(page)
@@ -705,6 +734,10 @@ def repeated_workspace(page, docs, video, out):
     page.wait_for_function("window.mallVideoPlayer.isMallHidden()&&window.mallTileField.getContentScopeContext()?.foundupId==='mall'")
     page.wait_for_timeout(100)
     root_return = root_metrics(page)
+    record_root_return(page, "watch-in-mall-root-return", departure, root_return, {
+        "context": root_return["context"] == departure["context"], "focus": root_return["focus"] == "hpc",
+        "ids": root_return["ids"] == departure["ids"], "selection": root_return["selection"] == departure["selection"],
+        "scroll_within_8px": abs(root_return["scroll"] - departure["scroll"]) <= 8})
     check(root_return["context"] == departure["context"] and root_return["focus"] == "hpc" and
           root_return["ids"] == departure["ids"], "Return to tiles lost the exact root/HPC origin")
     check(abs(root_return["scroll"] - departure["scroll"]) <= 8,
@@ -1079,7 +1112,7 @@ def canvas_phone_gestures(page, engine, viewport, docs, fixture, out):
     check(picker.count() == 1 and page.locator('[data-reddog-mode-sheet]:visible').count() == 0,
           "Dock-UP opened competing Red Dog/Mall surfaces")
     check(page.evaluate("window.mallVideoPlayer.getContentContext()") == reading_after["context"], "Dock-UP changed scope")
-    picker.locator('[data-hud-close]').click()
+    picker.get_by_role('button', name='Close', exact=True).click()
     picker.wait_for(state="hidden")
     page.wait_for_function("document.querySelector('#videoPlayerFullscreen')?.dataset.hudOpen!=='true'")
     dog = dock.locator('.mall-search-dog')
@@ -1196,6 +1229,10 @@ def run_row(browser, engine, viewport, args, root, docs, video, fixture, out):
     except Exception as error:
         result.update(status="FAIL", first_failure=str(error), exception=type(error).__name__)
         result["failure_traceback"] = traceback.format_exc(limit=5)
+        try:
+            result["root_return_evidence"] = page.evaluate("window.workspaceRootReturnEvidence||[]")
+        except Exception as capture_error:
+            result["root_return_evidence"] = {"capture_error": type(capture_error).__name__}
         result["failure_geometry"] = page.evaluate("""() => {
           const selectors=['#videoPlayerFullscreen','.video-player-stage-frame','.video-player-stage',
             '.video-player-canvas','.video-player-info','.video-player-queue-panel',

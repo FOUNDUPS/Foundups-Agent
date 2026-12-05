@@ -1,3 +1,20 @@
+## 2026-12-05 — Strict WebKit slot and return diagnostics
+
+At source8ad3e2d5 all31 GitHub checks and519 focused local checks passed.
+The complete Chromium desktop workspace passed; all three phone rows reached
+and passed their repeated workspace loops and Canvas pinch/presentation checks
+before the probe used an HPC-trial-only Close selector on the ordinary modal.
+Use that modal's actual accessible Close button without changing its waits.
+
+The four WebKit public-origin journeys passed. Local iPhone12 and16Pro then
+reported a52px Video-to-document stage reduction. Make the held Canvas slot
+non-shrinking. A desktop root-return conjunction and iPhone11 pre-click scroll
+comparison also failed; record individual public return fields and capture the
+trusted ClassAction departure after normal click actionability scrolling.
+Keep the same8px return tolerance and geometry/identity assertions. No hosted,
+physical-device, native-provider or production acceptance is inferred.
+WSP00/71/91/97/99; exact-source rendered replay remains required.
+
 ## 2026-12-05 — Canvas Full Screen and cross-engine replay correction
 
 Sourcea7213562 passed the complete Chromium desktop workspace journey:

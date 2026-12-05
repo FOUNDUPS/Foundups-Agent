@@ -1297,7 +1297,7 @@
 .video-player-fullscreen.video-player-content-active .video-player-stage-frame {
   display: grid; grid-template-columns: 24px minmax(0, 1fr) 12px; grid-template-rows: minmax(0, 1fr);
   height: var(--viewer-slot-height, 200px); min-height: 200px; min-width: 0;
-  flex: 0 1 var(--viewer-slot-height, 200px); overflow: hidden;
+  flex: 0 0 var(--viewer-slot-height, 200px); overflow: hidden;
 }
 /* Explicit Full Screen fills the shared frame behind the floating Dock.
    WikiTube retains its saved slot when this presentation class is removed. */
