@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
+import { webcrypto } from 'node:crypto';
 
 const member = dirname(dirname(fileURLToPath(import.meta.url)));
 const fieldSource = readFileSync(join(member, 'js/mall-tile-field.js'), 'utf8');
@@ -35,7 +36,7 @@ function runtime() {
     expandedFoundUp: null, mallCatalog: records, fullCatalog: records, fractalGraph: null, fractalTiles: {},
     navigationStack: [], activeLeafTileId: null, currentFocusTileId: 'root', fractalRootTileId: 'root',
     currentQueue: [], currentIndex: 0, currentFoundUpId: null, currentEntryIdentity: undefined,
-    selectionScopeContext: null, contentView: 'tv', chatContext: null,
+    selectionScopeContext: null, contentView: 'tv', chatContext: null, imageCanvas: null,
     scopedPlayer: false, returnTile: null, returnScroll: null, onClose: null, onSelectChange: null,
     onQueueEnd: null, onPinchReturn: null, onReturnToMall: null, onResumeFromMall: null,
     getCanvasLeaf: null, scopedQueueQuery: '', railQuery: null, filteredIndices: null, matchesQuery: null,
@@ -153,7 +154,7 @@ function cachedCanvasRuntime(retained) {
   let factoryCalls = 0;
   const context = createContext({ currentFoundUpId: 'classaction', currentQueue: [item], currentIndex: 0,
     playbackStatus: status, retainedMedia: media, ytPlayer: provider,
-    contentView: 'canvas', tucked: false, queueHalted: false, failedQueueIndices: new Set(),
+    contentView: 'canvas', tucked: false, queueHalted: false, failedQueueIndices: new Set(), imageCanvas: null,
     renderGeneration: 2, docCanvasState: { docId: 'stale-document' },
     documentCanvases: new Map([['classaction|cached-readme|' + revision, cached]]),
     canvasPane: { replaceChildren: node => mounted.push(node) },
@@ -260,6 +261,7 @@ check('returning from visible alongside media cannot undo an existing manual pau
   let resumes = 0;
   Object.assign(h.context, { isOpen: true, hudControlsOpen: false, hudResumePlayback: false,
     canvasResumePlayback: true, isPublicDocItem: () => false,
+    cancelImageLoad() {},
     resumeMountedMedia() { resumes++; },
     resetContentView() { h.context.contentView = 'tv'; classes.clear(); },
     CustomEvent: function(name, options) { this.type = name; this.detail = options.detail; },
@@ -584,7 +586,7 @@ for (const settings of [{ saved: 'grid' }, { desktop: false }, { active: true },
 }
 check('generic fullscreen sizes active Canvas and video without a play command or content replacement', () => {
   const calls = [], classes = new Set(), documentState = { docId: 'approved-fixture', sectionId: 'reading', scrollTop: 420 };
-  const context = createContext({ isOpen: true, mallHidden: false, theater: false, contentView: 'canvas',
+  const context = createContext({ isOpen: true, mallHidden: false, theater: false, contentView: 'canvas', imageCanvas: null,
     docCanvasState: documentState, retainedMedia: { mediaVideoId: 'aaaaaaaaaaa', positionSeconds: 47.125, state: 'paused' },
     container: { classList: { contains: name => classes.has(name) } }, resetChromeTimer() {},
     applyWikiTubePresentation(immediate, full) {
@@ -671,4 +673,227 @@ check('Dock retains failed-playback fallback when the player has no visible mess
     assert.equal(notice.hidden, true);
   }
 });
-console.log(JSON.stringify({ checks, mode: 'ACTUAL_PURE_FUNCTIONS_AND_HUD_GETTER', media_ui_cycles: 'NOT_EXECUTED', live_backend: 'NOT_USED', network: false }));
+// The actual image source/selection/queue/Back functions run here with explicit
+// DOM/provider adapters. Native decode/layout and browser input remain untested.
+async function asyncCheck(name, fn) { await fn(); checks++; console.log('PASS ' + name); }
+function fakeNode() {
+  const classes = new Set();
+  return { dataset: {}, scrollTop: 0, hidden: false, inert: false, isConnected: true,
+    classList: { add: (...items) => items.forEach(x => classes.add(x)), remove: (...items) => items.forEach(x => classes.delete(x)),
+      contains: x => classes.has(x), toggle: (x, on) => { if (on) classes.add(x); else classes.delete(x); } },
+    replaceChildren(...items) { this.firstChild = this.firstElementChild = items[0] || null; },
+    append(...items) { this.children = [...(this.children || []), ...items]; },
+    removeAttribute(name) { if (name === 'data-hud-open') delete this.dataset.hudOpen; },
+    focus() {}, querySelector: () => null, querySelectorAll: () => [], scrollTo() {} };
+}
+function imageRuntime() {
+  const video = { video_id: 'synthetic-hpc-clip', title: 'Harmless clip' };
+  const record = { foundup_id: 'hpc', canonical_foundup_id: 'hpc', videos: [video] };
+  const canvas = fakeNode(), about = fakeNode(), stage = fakeNode(), frame = { id: 'same-provider' };
+  canvas.replaceChildren(about); canvas.scrollTop = 90; stage.querySelector = selector => selector === 'video' ? null : frame;
+  const context = createContext({ URL, AbortController, setTimeout, clearTimeout,
+    CustomEvent: class { constructor(name, options) { this.name = name; this.detail = options?.detail; } },
+    fixedVideoField: true, selectionEpoch: 1, catalogEpoch: 2, currentProjection: 'public', currentFieldScope: 'hpc',
+    mallCatalog: [record], record, currentQueue: [video], currentIndex: 0, currentFoundUpId: 'hpc',
+    isOpen: true, tucked: false, mallHidden: false, theater: false, floating: false, wikitube: true,
+    contentView: 'canvas', imageCanvas: null, imageReturn: null, imageLoadAbort: null, imageLoadEpoch: 0,
+    contentGeometry: null, docCanvasState: null, canvasLeafKey: 'hpc|hpc|synthetic-hpc-clip',
+    retainedContent: null, retainedMedia: { video, identity: 'preserved-media' },
+    selectionScopeContext: { foundupId: 'hpc', tileId: video.video_id, level: 2 },
+    canvasResumePlayback: false, hudControlsOpen: false, hudResumePlayback: false,
+    playbackStatus: { provider: 'youtube', videoId: video.video_id, state: 'paused' },
+    scopedQueueQuery: 'original-query', railQuery: 'original-query', filteredIndices: null,
+    memberQueueDock: { element: { hidden: false }, input: { value: 'original-query' } }, queueSearch: { value: '' },
+    queueEmpty: {}, queueTrack: fakeNode(), canvasPane: canvas, stage, chatPane: fakeNode(), container: fakeNode(),
+    viewerFrame: { getBoundingClientRect: () => ({ width: 640, height: 360 }), style: { setProperty() {}, removeProperty() {} } },
+    documentCanvases: new Map(), document: { activeElement: about },
+    chatEpoch: 0, chatContext: null, chatReturn: null, roomUnsubscribe: null,
+    isPlaybackDisplayed: () => context.contentView === 'tv' && !context.hudControlsOpen && !context.mallHidden,
+    playbackIntentEpoch: 0, autoplayRequested: false, memberAnimation: null, clearPlaybackTimers() {},
+    ytPlayer: { pauseVideo() {} }, requestYouTubePlay() { context.plays++; context.playbackStatus.state = 'playing'; }, plays: 0,
+    showHint() {}, resetChromeTimer() {}, syncCanvasPresentationControls() {}, updateFrameGripLabel() {}, ensureDOM() {}, esc: value => String(value || ''),
+    returnToMall() { context.mallHidden = true; context.mallReturns++; return true; }, mallReturns: 0,
+    close() { context.isOpen = false; }, renderRoom(result) { context.roomStatus = result.status; },
+    window: { dispatchEvent() {}, getSelection: () => null, mallPlanes: {
+      createAboutContent: () => about, createImageContent: async () => { context.factories++; return { node: fakeNode(), dispose: () => context.disposed++ }; }
+    }, mallWaveRooms: { subscribe: () => () => {}, open: async () => ({ status: 'unavailable' }), close() {} } },
+    factories: 0, disposed: 0, performance: { now: () => 1000 }, gestureClickBlockedUntil: 0,
+    videoOptions: () => ({ fullVideoSwipeRight: 'next' }), TUCK_SWIPE_PX: 48,
+    chromeTapHandlers: { onTap() {} }, syncTopBarButtons() {} });
+  runInContext(actualFunction(fieldSource, 'canvasLeafProvider'), context, { timeout: 1000 });
+  runInContext('getCanvasLeaf=canvasLeafProvider(record)', context);
+  const names = ['isPublicDocItem', 'normalizeSelectionContext', 'admittedCanvasLeaf', 'imageLeafKey', 'currentImageValid',
+    'cancelImageLoad', 'leaveImageCanvas', 'openImageCanvas', 'holdContentGeometry', 'resetContentView', 'setContentView',
+    'pausePlayback', 'resumeMountedMedia', 'setHudOpen',
+    'roomContext', 'openChat', 'closeChat', 'filterRail', 'renderRail', 'updateRailSelection', 'activeSequence',
+    'nextVideo', 'prevVideo', 'goToVideo', 'selectVideo', 'handleRailClick', 'isHorizontalScrollTarget',
+    'handlePlayerSwipeEnd', 'performAction', 'toggleSave'];
+  runInContext(names.map(name => actualFunction(playerSource, name)).join('\n'), context, { timeout: 1000 });
+  return { context, record, video, canvas, about, frame,
+    call: expression => runInContext(expression, context, { timeout: 1000 }),
+    flush: async () => { await new Promise(resolve => setImmediate(resolve)); } };
+}
+check('typed image provider admits only the pinned HPC image and preserves About default', () => {
+  const h = imageRuntime(), leaf = h.call("admittedCanvasLeaf('image')");
+  assert.equal(leaf.kind, 'image'); assert.equal(leaf.tileId, 'hpc-banner-public-image');
+  assert.equal(leaf.image.bytes, 146984); assert.equal(leaf.image.path, '/member/hpc-banner.webp');
+  assert.equal(h.call('admittedCanvasLeaf()').kind, 'about');
+  assert.notEqual(h.call('imageLeafKey(admittedCanvasLeaf("image"))'), h.context.canvasLeafKey);
+  h.context.selectionEpoch++; assert.equal(h.call("admittedCanvasLeaf('image')"), null);
+});
+check('singleton image frame label never promises advancing its retained video', () => {
+  const attributes = {}, context = createContext({ imageCanvas: {}, floating: false,
+    gestureGrip: { setAttribute: (name, value) => { attributes[name] = value; } },
+    container: { classList: { contains: () => true } }, videoOptions: () => ({ fullVideoSwipeRight: 'next' }) });
+  runInContext(actualFunction(playerSource, 'updateFrameGripLabel'), context, { timeout: 1000 });
+  runInContext('updateFrameGripLabel()', context);
+  assert.equal(attributes['aria-label'], 'Image controls; pinch to change view');
+  assert.equal(context.gestureGrip.title, attributes['aria-label']);
+  context.imageCanvas = null; runInContext('updateFrameGripLabel()', context);
+  assert.equal(attributes['aria-label'], 'Video controls; swipe right for next video');
+});
+check('image scope, canonical identity, pin, active video and unknown source fail closed', () => {
+  for (const mutate of [h => { h.record.canonical_foundup_id = 'classaction'; },
+    h => { h.context.mallCatalog.push(h.record); },
+    h => { h.context.currentFoundUpId = 'classaction'; }, h => { h.context.currentQueue = [{ video_id: h.video.video_id }]; },
+    h => { const provider = h.context.getCanvasLeaf; h.context.getCanvasLeaf = (...args) => ({ ...provider(...args), sourceRevision: 'b'.repeat(40) }); },
+    h => { const provider = h.context.getCanvasLeaf; h.context.getCanvasLeaf = (...args) => { const leaf = provider(...args); return { ...leaf, image: { ...leaf.image, path: 'https://example.invalid/private.webp' } }; }; }]) {
+    const h = imageRuntime(); mutate(h); assert.equal(h.call("admittedCanvasLeaf('image')"), null);
+  }
+});
+await asyncCheck('verified image mount reuses Canvas and cached node; Back preserves About/query/scroll and media', async () => {
+  const h = imageRuntime();
+  for (let cycle = 0; cycle < 3; cycle++) {
+    const request = h.call("setContentView('images')"); assert.equal(typeof request.then, 'function');
+    assert.equal(h.context.contentView, 'canvas'); assert.equal(h.context.imageCanvas, null, 'Accepted request is not a rendered image.');
+    assert.equal(await request, true);
+    assert.ok(h.context.imageCanvas); assert.equal(h.context.canvasPane.firstChild, h.context.imageCanvas.node);
+    assert.equal(h.call('roomContext()').tileId, 'hpc-banner-public-image');
+    assert.equal(h.call('roomContext()').sourceRevision, '8f7dbb210a7c912461b59b94626e44eb84859974');
+    h.canvas.scrollTop = 55;
+    h.call("performAction('back')");
+    assert.equal(h.canvas.firstChild, h.about); assert.equal(h.canvas.scrollTop, 90);
+    assert.equal(h.context.scopedQueueQuery, 'original-query'); assert.equal(h.context.memberQueueDock.input.value, 'original-query');
+    assert.equal(h.context.currentQueue[0], h.video); assert.equal(h.context.stage.querySelector(), h.frame);
+    assert.equal(h.context.playbackStatus.state, 'paused');
+  }
+  assert.equal(h.context.factories, 1, 'The same pinned edition reuses one verified image node.');
+});
+await asyncCheck('singleton image rail/query/swipes cannot select or save retained video', async () => {
+  const h = imageRuntime(); h.call("setContentView('images')"); await h.flush();
+  assert.match(h.context.queueTrack.innerHTML, /data-image-id="hpc-banner-public-image"/);
+  assert.doesNotMatch(h.context.queueTrack.innerHTML, /data-index|data-video-id/);
+  for (const action of ['nextVideo()', 'prevVideo()', 'goToVideo(0)', 'selectVideo(0)', 'toggleSave()']) assert.equal(h.call(action), false);
+  h.context.memberQueueDock.input.value = 'no match'; h.call('filterRail()'); assert.equal(h.context.queueTrack.innerHTML, '');
+  assert.equal(h.context.scopedQueueQuery, 'original-query');
+  h.context.memberQueueDock.input.value = 'HPC'; h.call('filterRail()'); assert.match(h.context.queueTrack.innerHTML, /IMAGE/);
+  const target = { closest: selector => selector.includes('video-player-canvas') ? target : null, scrollHeight: 1, clientHeight: 1 };
+  h.context.target = target; h.call('handlePlayerSwipeEnd(140,0,target)'); h.call('handlePlayerSwipeEnd(-140,0,target)');
+  assert.equal(h.context.currentIndex, 0); assert.equal(h.context.currentQueue[0], h.video);
+});
+await asyncCheck('image Chat remains unavailable, keeps image pin and returns same node; stale Back purges it', async () => {
+  const h = imageRuntime(); h.call("setContentView('images')"); await h.flush(); const image = h.canvas.firstChild;
+  h.canvas.scrollTop = 70;
+  assert.equal(await h.call('openChat()'), false); assert.equal(h.context.roomStatus, 'unavailable');
+  assert.equal(h.call('roomContext()').tileId, 'hpc-banner-public-image');
+  assert.equal(h.call('closeChat()'), true); assert.equal(h.canvas.firstChild, image); assert.equal(h.canvas.scrollTop, 70);
+  await h.call('openChat()'); h.context.selectionEpoch++;
+  assert.equal(h.call('roomContext()'), null);
+  assert.equal(h.call('closeChat()'), false); assert.equal(h.context.disposed, 1); assert.equal(h.context.mallReturns, 1);
+});
+await asyncCheck('a stale image reuse request purges its cached node instead of displaying a previous edition', async () => {
+  const h = imageRuntime(); h.call("setContentView('images')"); await h.flush();
+  h.context.catalogEpoch++;
+  assert.equal(await h.call("setContentView('images')"), false);
+  assert.equal(h.context.imageCanvas, null); assert.equal(h.context.documentCanvases.size, 0);
+  assert.equal(h.context.disposed, 1); assert.equal(h.context.mallReturns, 1);
+});
+await asyncCheck('late image completion after another view or scope never replaces Canvas', async () => {
+  for (const transition of ['view', 'scope']) {
+    const h = imageRuntime(); let resolve;
+    h.context.window.mallPlanes.createImageContent = () => new Promise(done => { resolve = done; });
+    h.call("setContentView('images')");
+    if (transition === 'view') h.call("setContentView('tv')"); else h.context.catalogEpoch++;
+    resolve({ node: fakeNode(), dispose: () => h.context.disposed++ }); await h.flush();
+    assert.equal(h.context.imageCanvas, null); assert.equal(h.context.disposed, 1);
+    assert.equal(h.context.stage.querySelector(), h.frame);
+  }
+});
+await asyncCheck('delayed image admission captures the latest reading/query state at verified mount', async () => {
+  const h = imageRuntime(); let resolve;
+  h.context.window.mallPlanes.createImageContent = () => new Promise(done => { resolve = done; });
+  h.call("setContentView('images')");
+  h.canvas.scrollTop = 150; h.context.scopedQueueQuery = 'changed-while-loading';
+  h.context.memberQueueDock.input.value = 'changed-while-loading';
+  resolve({ node: fakeNode(), dispose() {} }); await h.flush();
+  h.call("performAction('back')");
+  assert.equal(h.canvas.firstChild, h.about); assert.equal(h.canvas.scrollTop, 150);
+  assert.equal(h.context.scopedQueueQuery, 'changed-while-loading');
+  assert.equal(h.context.memberQueueDock.input.value, 'changed-while-loading');
+});
+await asyncCheck('existing HUD owns pause through delayed native ACK, verified image mount and Video return', async () => {
+  const h = imageRuntime(); let resolve;
+  h.context.contentView = 'tv'; h.context.playbackStatus.state = 'playing';
+  h.context.window.mallPlanes.createImageContent = () => new Promise(done => { resolve = done; });
+  h.call('setHudOpen(true)');
+  const pending = h.call("setContentView('images')");
+  // The provider acknowledges the HUD-owned pause after the image request.
+  h.context.playbackStatus.state = 'paused'; h.context.playbackIntentEpoch++;
+  assert.equal(h.context.hudControlsOpen, true); assert.equal(h.context.hudResumePlayback, true);
+  resolve({ node: fakeNode(), dispose() {} }); assert.equal(await pending, true);
+  assert.equal(h.context.canvasResumePlayback, true);
+  h.call('setHudOpen(false)'); assert.equal(h.context.plays, 0, 'Closing HUD cannot play hidden media behind the image.');
+  h.call('setHudOpen(true)'); h.call("setContentView('tv')"); h.call('setHudOpen(false)');
+  assert.equal(h.context.plays, 1); assert.equal(h.context.playbackStatus.state, 'playing');
+});
+await asyncCheck('closing HUD cancels pending image; later explicit pause cancels without resuming', async () => {
+  for (const explicitPause of [false, true]) {
+    const h = imageRuntime(); let resolve;
+    h.context.contentView = 'tv'; h.context.playbackStatus.state = 'playing';
+    h.context.window.mallPlanes.createImageContent = () => new Promise(done => { resolve = done; });
+    h.call('setHudOpen(true)'); const pending = h.call("setContentView('images')");
+    h.context.playbackStatus.state = 'paused'; h.context.playbackIntentEpoch++;
+    if (explicitPause) h.call('pausePlayback()'); else h.call('cancelImageLoad()');
+    h.call('setHudOpen(false)');
+    resolve({ node: fakeNode(), dispose: () => h.context.disposed++ }); assert.equal(await pending, false);
+    assert.equal(h.context.imageCanvas, null); assert.equal(h.context.disposed, 1);
+    assert.equal(h.context.plays, explicitPause ? 0 : 1);
+  }
+});
+
+const planesSource = readFileSync(join(member, 'js/mall-planes.js'), 'utf8');
+const approvedImageBytes = readFileSync(join(member, 'hpc-banner.webp'));
+function imageFactoryRuntime({ corrupt = false, oversize = false, mime = 'image/webp', hangDecode = false } = {}) {
+  const h = imageRuntime(), leaf = h.call("admittedCanvasLeaf('image')");
+  let fetches = 0, created = 0, revoked = 0, canceled = 0;
+  const bytes = oversize ? new Uint8Array(approvedImageBytes.length + 1) : new Uint8Array(approvedImageBytes); if (corrupt) bytes[0] ^= 1;
+  const context = createContext({ crypto: webcrypto, Uint8Array, Blob, Promise,
+    URL: { createObjectURL: () => { created++; return 'blob:harmless-vm'; }, revokeObjectURL: () => revoked++ },
+    document: { createElement: tag => Object.assign(fakeNode(), tag === 'img' ? {
+      naturalWidth: 1, naturalHeight: 1, decode: () => hangDecode ? new Promise(() => {}) : Promise.resolve()
+    } : {}) },
+    fetch: async (path, options) => {
+      fetches++; assert.equal(path, '/member/hpc-banner.webp'); assert.equal(options.credentials, 'omit'); assert.equal(options.redirect, 'error');
+      return { ok: true, redirected: false, headers: { get: () => mime },
+        body: new ReadableStream({ start(controller) { controller.enqueue(bytes); if (!oversize) controller.close(); }, cancel() { canceled++; } }) };
+    }, leaf, signal: null });
+  runInContext(actualFunction(planesSource, 'createImageContent'), context, { timeout: 1000 });
+  return { context, counts: () => ({ fetches, created, revoked, canceled }),
+    render(signal) { context.signal = signal; return runInContext('createImageContent(leaf,signal)', context, { timeout: 1000 }); } };
+}
+await asyncCheck('actual image factory hashes real approved bytes; DOM adapter is not native image decode proof', async () => {
+  const h = imageFactoryRuntime(); const entry = await h.render(new AbortController().signal);
+  assert.equal(entry.node.dataset.imageId, 'hpc-banner-public-image'); assert.equal(h.counts().fetches, 1);
+  assert.equal(entry.node.children[1].draggable, false); entry.dispose(); assert.equal(h.counts().revoked, 1);
+});
+await asyncCheck('actual image factory rejects altered bytes/MIME and cancels pending decode without leaking Blob URL', async () => {
+  for (const options of [{ corrupt: true }, { mime: 'text/html' }, { oversize: true }]) {
+    const h = imageFactoryRuntime(options); await assert.rejects(h.render(new AbortController().signal));
+    assert.equal(h.counts().created, 0);
+    if (options.oversize) assert.equal(h.counts().canceled, 1);
+  }
+  const h = imageFactoryRuntime({ hangDecode: true }), controller = new AbortController(), work = h.render(controller.signal);
+  while (!h.counts().created) await new Promise(resolve => setImmediate(resolve));
+  controller.abort(); await assert.rejects(work); assert.equal(h.counts().revoked, 1);
+});
+console.log(JSON.stringify({ checks, mode: 'ACTUAL_PURE_FUNCTIONS_AND_HUD_GETTER', media_ui_cycles: 'NOT_EXECUTED', image_native_decode_layout: 'NOT_EXECUTED_DOM_ADAPTER_ONLY', live_backend: 'NOT_USED', network: false }));

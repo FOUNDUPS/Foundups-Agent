@@ -47,7 +47,7 @@
     id: 'mall',
     publicVideoScope: false,
     hosts: ['play.foundups.com'],
-    previewPattern: /^foundupscom--(?:classaction-fractal-preview|play-fractal-directory|play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2)|play-wave5-20261127|play-wave5-phone-20261127|play-wave5-pc-20261128|play-wave5-entry-20261203|play-wave5-release-20261205|play-wave5-v29-20261205)-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/
+    previewPattern: /^foundupscom--(?:classaction-fractal-preview|play-fractal-directory|play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2)|play-wave5-20261127|play-wave5-phone-20261127|play-wave5-pc-20261128|play-wave5-entry-20261203|play-wave5-release-20261205|play-wave5-v29-20261205|play-wave5-canvas-20261205)-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/
   });
   registerFoundUpScope({
     id: 'hpc',
@@ -1124,6 +1124,7 @@
     typePicker.setAttribute('aria-label', 'HUD views');
     typePicker.innerHTML = '<h2>HUD views</h2><button type="button" data-hud-view="tv">Video</button>' +
       '<button type="button" data-hud-view="canvas">About · WikiTube Canvas</button>' +
+      '<button type="button" data-hud-view="images" hidden>Images</button>' +
       '<button type="button" data-hud-view="chat">Chat</button>' +
       '<div class="mall-hud-collections"><button type="button" data-hud-collection="all">All</button>' +
       '<button type="button" data-hud-collection="documents">Documents</button>' +
@@ -1155,7 +1156,7 @@
       ['modules', 'Modules', 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z']
     ];
     let trialMarkup = false, trialIdleTimer = null, trialPress = false;
-    let hudReturnFocus = null, selectedHudView = false;
+    let hudReturnFocus = null, selectedHudView = false, imageChoiceEpoch = 0;
     function clearTrialIdle() { clearTimeout(trialIdleTimer); trialIdleTimer = null; }
     function scheduleTrialIdle() {
       clearTrialIdle();
@@ -1172,7 +1173,7 @@
       typePicker.innerHTML = '<h2 class="mall-hud-visually-hidden">HUD views</h2><div class="mall-hud-six-row">' +
         trialDestinations.map(([view, name, path], i) => '<button type="button" data-hud-view="' + view +
           '" aria-label="' + name + '" style="--hud-order:' + i + '"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="' + path + '"></path></svg><span>' + name + '</span></button>').join('') +
-        '</div><section class="mall-hud-availability" hidden><h3></h3><p data-hud-explanation></p>' +
+        '</div><p data-hud-status role="status"></p><section class="mall-hud-availability" hidden><h3></h3><p data-hud-explanation></p>' +
         '<p>This destination is not connected here. Sign-in does not unlock an unavailable service.</p>' +
         '<p>Account links open a new tab. Your clip and queue stay in this tab.</p>' +
         '<a data-hud-early>Sign up for early access</a> <a data-hud-login>Member login</a>' +
@@ -1245,8 +1246,10 @@
       }
       for (const button of typePicker.querySelectorAll('[data-hud-view]')) {
         const view = button.dataset.hudView;
-        const active = player ? player.getContentView?.() || 'tv' : null;
+        const active = player ? (player.getContentView?.() === 'canvas' && player.getCanvasKind?.() === 'image'
+          ? 'images' : player.getContentView?.() || 'tv') : null;
         button.hidden = trial && view === active;
+        if (view === 'images' && !player?.canOpenImages?.()) button.hidden = true;
         button.disabled = false;
         button.setAttribute('aria-pressed', String(active === view));
         if (trial) {
@@ -1306,7 +1309,7 @@
       syncHudMedia();
       return true;
     }
-    typePicker.addEventListener('click', event => {
+    typePicker.addEventListener('click', async event => {
       const target = event.target.closest('[data-hud-view]');
       if (!target) return;
       const player = activeHudPlayer(), view = target.dataset.hudView;
@@ -1314,7 +1317,20 @@
         foundupId: document.documentElement.dataset.mallVideoScope || 'mall',
         tileId: 'tile:mall:root', level: 0
       };
+      if (view === 'images') {
+        const choice = ++imageChoiceEpoch;
+        const note = typePicker.querySelector('[data-hud-status],[data-hud-explanation]');
+        if (note) note.textContent = 'Loading the approved public image…';
+        let opened = false;
+        try { opened = await player?.setContentView?.('images'); } catch (_) { /* The current view remains available. */ }
+        if (choice !== imageChoiceEpoch || !typePicker.open) return;
+        if (opened === true) { selectedHudView = true; typePicker.close(); }
+        else if (note) note.textContent = 'Approved public images are not available in this scope.';
+        return;
+      }
+      imageChoiceEpoch++;
       if (view === 'chat') {
+        if (player?.getCanvasKind?.() === 'image' && !player.getContentContext?.()) return;
         typePicker.close();
         window.mallVideoPlayer?.openChat?.(scope);
         return;
@@ -1389,6 +1405,7 @@
     }
     typePicker.addEventListener('close', () => {
       clearTrialIdle(); trialPress = false;
+      imageChoiceEpoch++; activeHudPlayer()?.cancelPendingImage?.();
       syncHudMedia();
       if (selectedHudView && activeHudPlayer()?.getContentView?.() === 'canvas') {
         document.querySelector('#videoPlayerFullscreen .video-player-canvas')?.focus({ preventScroll: true });
@@ -1976,7 +1993,7 @@
         mallReturn.className = 'mall-hpc-mall-return';
         mallReturn.href = isOpenMallHost(window.location) ? '/member/' : OPEN_MALL_ORIGIN + '/';
         mallReturn.setAttribute('aria-label', 'Return to Play FoundUps Mall');
-        mallReturn.innerHTML = '<img src="/logo-dog.png" alt="" width="24" height="24"><span>Play Mall</span>';
+        mallReturn.innerHTML = '<img src="/logo-dog.png" alt="" width="24" height="24"><span>Play FoundUps</span>';
         mallReturn.addEventListener('click', () => window.mallStateRestore?.save());
         banner.append(mallReturn);
         const brandCluster = home.closest('.mall-brand-cluster');

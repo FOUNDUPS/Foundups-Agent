@@ -1,5 +1,44 @@
 # Member Area Interface
 
+## 2026-12-05 — Pinned public HPC image Canvas candidate
+
+The existing Images HUD choice admits one already-public HPC banner through
+the current catalog/selection-bound Canvas leaf provider. This is not a generic
+image catalog, arbitrary URL intake, upload surface or additional stage. Other
+scopes remain unavailable. The source is the unchanged `/member/hpc-banner.webp`
+at Git revision `8f7dbb210a7c912461b59b94626e44eb84859974`; the typed leaf binds
+its stable image ID, blob, MIME,146984-byte length and raw SHA256. Anonymous
+same-origin fetch rejects redirects, wrong MIME, size or bytes. Fetch and image
+decode share a cancelable15-second deadline; stale work cannot replace a newer
+view and cached Blob URLs are disposed on invalidation, eviction or final close.
+
+`mallVideoPlayer.setContentView('images')` is an asynchronous view request:
+it returns `Promise<boolean>` and resolves true only after verified image mount.
+The existing HUD remains open/loading until then so it retains its playback
+pause/resume owner. Closing it, choosing another view or an explicit pause cancels
+pending work. Existing Video/Canvas requests retain their synchronous boolean API;
+Chat keeps its existing asynchronous room request.
+The mounted view is still `canvas`; `getCanvasKind()` is `image` and
+`getImageCanvasState()` returns copied ID/scope/revision/hash/query/scroll metadata.
+No cached URL or room grant is returned. `getContentContext()` identifies the
+image edition separately from the retained clip and approved document owner.
+
+The same viewer, Canvas pane, rail, Dock, Full screen, discrete pinch and Back
+owners are used. Images has one scoped rail item; search, next/previous and
+horizontal gestures cannot advance/save/dismiss the retained video. Fullscreen
+Back first retains the image in WikiTube; content Back restores the latest
+caller node, reading place, query and playback intent. Image cache reuse and
+Chat Back revalidate current provider epochs and the pinned edition. Failed
+cache-reuse or Chat-Back revalidation purges the image and returns to Mall. Chat has no
+admitted live backend or sending UI; image reading grants no membership.
+
+The owned dirty overlay passed207 finite Node VM checks, including57 stage
+checks and real public-asset hashing with a DOM decode adapter. Native decoding,
+rendered layout, browser gestures, service-worker upgrade, physical phones,
+Home Screen, Camera Return and continuous image magnification/pan are not
+qualified. This candidate preserves the earlier playback-cue correction and
+requires new exact-source, browser and release gates; no deployment is implied.
+
 ## 2026-12-05 — Three shared views candidate
 
 Mall, WikiTube and Full screen use the existing field, player/Canvas, queue,
@@ -7,8 +46,8 @@ Dock and Back owners. Full screen sizes the active content; it is not restricted
 to video. The existing HUD exposes a generic Full screen/Exit full screen action
 for Video, About, approved documents and Chat. Presentation changes request no
 playback. Fullscreen Back returns to WikiTube with the same active content first.
-The Images destination remains unavailable; this change adds no image catalog
-or generic image Canvas renderer and does not intercept native embed fullscreen.
+The original three-view slice left Images unavailable. The separate pinned-image
+candidate above adds no general image catalog or native embed fullscreen control.
 
 Fresh canonical HPC entry on a wide hovering/fine-pointer desktop opens the
 existing shared presentation, defaulting to WikiTube. Valid saved Floating,

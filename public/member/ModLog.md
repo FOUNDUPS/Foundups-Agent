@@ -1,5 +1,43 @@
 # Member Area Module Change Log
 
+## 2026-12-05 — Add one pinned public image through the existing Canvas owner
+
+Implement the authorized HPC banner proof as a typed image leaf in the existing
+catalog callback, player Canvas pane and planes leaf factory. Reuse the existing
+HUD, frame, rail, cache, gestures, Full screen and Back. No registry, exporter,
+public catalog, source asset, build version or permission change.
+The earlier provider-owned playback cue and Dock-fallback fix remain intact.
+Register one exact dated Canvas test-preview family through existing guest
+dispatch, preserving admission/SSO/lookalike-host negatives and earlier channels.
+Use Play FoundUps for the existing HPC return link. Both HUD variants retain a
+visible status line while the bounded image request is pending or unavailable.
+
+Only the existing public146984-byte WebP is admitted. Its path/MIME/source pin,
+Git blob and SHA256 are fixed; fetch/decode is bounded and cancelable. Revalidate
+the current catalog/selection provider before mount, cache reuse and Chat Back.
+Dispose Blob URLs on stale/error/eviction/close. The image has its own one-item
+content rail/query/context; it cannot advance or save the retained video.
+
+Images resolves asynchronously after verified mount while the existing HUD
+retains playback intent. This avoids confusing a delayed HUD-owned pause
+acknowledgment with a new operator pause. Capture the latest caller reading/query
+snapshot at mount, not before fetch. Explicit cancellation/pause wins; existing
+Video/Canvas APIs and provider callbacks keep their behavior. Chat remains
+unavailable and reading never grants participation or private access.
+
+Before final preview-family/label integration, the e871c918 owned overlay passed
+five syntax checks and207 existing Node VM checks, including57 stage cases.
+The image cases hash the real approved asset
+but use a DOM decode adapter; they are not browser/media/layout proof. No browser,
+preview, cloud, commit or publication was performed by this implementation lane.
+New source/security and rendered desktop/phone gates remain with the existing
+owner. Continuous image zoom/pan, Camera Return and cold Home Screen are not
+implemented or qualified by this slice. WSP00/15/50/71/91/97/99.
+
+The final source integration also passed six syntax checks and all eight Node
+VM suites (207 groups), including the new exact-family public/admission tests.
+Browser decoding, dimensions, native input and release evidence remain pending.
+
 ## 2026-12-05 — Align the existing three views and scoped action geometry
 
 Canonical desktop HPC entered a legacy Theater wrapper before the existing

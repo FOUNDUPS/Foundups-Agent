@@ -684,6 +684,16 @@ destinations. Its host handoff still creates a new document/provider. Keep the
 scoped action anchor stable across views, and size Add Video/Document with its
 neighboring field tiles without changing contribution authority.
 
+The first image proof may use the existing public HPC banner pinned to its
+approved Git revision, byte hash, MIME and length. Mount it in the same Canvas,
+with one image-scoped rail item, the existing gestures and Full screen/Back.
+Image navigation must not advance retained media; source, query, reading place
+and logical playback intent must survive asynchronous loading and return.
+Reject stale, canceled or mismatched content before mount. This is a bounded
+typed-content proof, not a general image catalog, private-read grant or claim of
+continuous image magnification/pan. Qualify decoding, dimensions and visible
+controls in rendered tests before declaring the destination operational.
+
 Full-surface canvas acceptance does not transfer to a cross-origin video embed.
 When YouTube is active, retain its native input/controls and the existing
 app-owned gesture sidebar/surround outside the embed, with no intercepting

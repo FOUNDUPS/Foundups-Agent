@@ -3928,7 +3928,7 @@
     var foundupId = record.foundup_id || record.id;
     var contentEpoch = selectionEpoch, canvasCatalogEpoch = catalogEpoch;
     var canvasProjection = currentProjection, canvasFieldScope = currentFieldScope;
-    return function(videoId, activeVideo) {
+    return function(videoId, activeVideo, requestedKind) {
         if (canvasCatalogEpoch !== catalogEpoch || contentEpoch !== selectionEpoch ||
             currentProjection !== canvasProjection || currentFieldScope !== canvasFieldScope ||
             !mallCatalog.includes(record) || mallCatalog.filter(function(item) {
@@ -3941,6 +3941,21 @@
         if (matches.length !== 1) return null;
         var video = matches[0];
         if (typeof videoId !== 'string' || !videoId || !video || video !== activeVideo) return null;
+        if (requestedKind === 'image') {
+          if (foundupId !== 'hpc' || record.canonical_foundup_id !== 'hpc') return null;
+          return {
+            kind: 'image', tileId: 'hpc-banner-public-image', sourceVideoId: videoId,
+            foundupId: foundupId, rootScope: fixedVideoField ? foundupId : 'mall',
+            sourceRevision: '8f7dbb210a7c912461b59b94626e44eb84859974',
+            image: {
+              path: '/member/hpc-banner.webp', mime: 'image/webp', bytes: 146984,
+              gitBlob: 'a7a299914be689411c97e4ec6c9361371e9b6869',
+              sha256: '12dc9f3e88bc60f9367d4d9290d67cc7881631ab62446d69e9f86397293933f9',
+              title: 'HPC banner artwork', alt: 'Existing HPC public banner artwork'
+            }
+          };
+        }
+        if (requestedKind && requestedKind !== 'about') return null;
         function text(value, max) { return typeof value === 'string' ? value.slice(0, max) : ''; }
         return {
           kind: 'about', tileId: videoId, foundupId: foundupId,

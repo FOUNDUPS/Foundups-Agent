@@ -1,3 +1,29 @@
+## 2026-12-05 — Verify the pinned-image owner and retain existing regressions
+
+On the owned dirty overlay above e871c918, pinned Node v24.11.1 ran through the
+existing finite Windows Job owner with complete bounded captures and unchanged
+source/tool hashes. Five syntax checks passed. Stage57, About6, routing26,
+admission/preferences25, scoped collections14, rooms14, product/worker30 and
+member boot35 passed:207 VM checks total.
+
+The13 added actual-function stage cases cover exact HPC image admission and
+About default; duplicate/wrong scope/active object/pin/path negatives; distinct
+cache identity; three image/Back node/query/scroll returns; singleton rail/search
+and retained-video guards; image Chat context/unavailable/Back/stale purge;
+late completion after another view/scope; latest-at-mount reading/query snapshot;
+HUD-owned pause through a delayed provider acknowledgment and Video return;
+Close/explicit-pause cancellation; truthful image grip label/restoration; real
+public WebP byte hashing; wrong MIME/changed bytes/oversized stream cancellation;
+and aborting a pending decode with Blob URL disposal. Existing44 stage cases,
+including the playback-cue correction, were retained.
+
+The fetch and image-decode DOM are adapters in these VM cases. No native image
+decode, browser rendering, full-surface input, hosted preview, physical phone,
+worker upgrade, Home Screen, Camera Return or continuous image pan/zoom claim is
+made. Root retains exact-source security/browser/release gates. Private evidence:
+`image-vm-final-e871-20261205/receipt.json` in the existing Wave5 output owner.
+WSP00/50/71/91/97/99.
+
 ## 2026-12-05 — Qualify the three-view follow-up separately from the live release
 
 The existing stage VM now executes the actual scoped startup, eligible tile
