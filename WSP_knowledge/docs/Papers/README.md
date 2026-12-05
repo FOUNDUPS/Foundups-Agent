@@ -7,6 +7,14 @@
 ## Overview
 This directory contains the broader Foundups research and architecture documentation set: rESP/PQN theory, empirical evidence, patent materials, operational doctrine notes, and architecture papers that map research claims to present-tense system reality. All materials follow WSP (Windsurf Protocol) compliance standards.
 
+## FoundUps architecture and research papers
+
+| Topic | Where to read it | Scope |
+| --- | --- | --- |
+| Fractal Mall | [Second edition, Markdown](https://github.com/FOUNDUPS/fractal-mall/blob/d3200d8edebc15a12707eb15f677d341262244ab/paper/edition-2.md) · [PDF](https://github.com/FOUNDUPS/fractal-mall/blob/d3200d8edebc15a12707eb15f677d341262244ab/paper/edition-2.pdf) · [Research notebook and reproducible cases](https://github.com/FOUNDUPS/fractal-mall/tree/d3200d8edebc15a12707eb15f677d341262244ab) · [Product architecture](PFMALL_Fractal_Tile_Elements_Architecture.md) | The peer-reviewable edition traces a Mall tile to its source and back. The product architecture describes the shared player and its implementation boundaries. |
+| Red Dog | [Extension architecture](../../../extensions/reddog/ARCHITECTURE.md) · [Documentation map](../../../docs/REDDOG_DOCUMENTATION_MAP.md) · [Roadmap](../../../extensions/reddog/ROADMAP.md) · [ModLog](../../../extensions/reddog/ModLog.md) | These are the technical sources for the FoundUps extension and its connection to 0102. The standalone paper is in independent review. |
+| FoundUps ecosystem and infrastructure | [Master architecture](../../../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md) · [Domain index](../../../modules/foundups/docs/FOUNDUPS_DOMAIN_CANONICAL_INDEX.md) · [FoundUp onboarding](../../../modules/foundups/docs/FOUNDUP_ONBOARDING_PROTOCOL_PHASE1.md) · [Proof of Benefit framework](../../../WSP_framework/src/WSP_29_CABR_Engine.md) | The master defines the lifecycle and responsibilities of a FoundUp. The linked contracts own onboarding and benefit verification. |
+
 ## WSP Compliance Status
 - **WSP 22**: Traceable Narrative - All research chronologically documented
 - **WSP 34**: Documentation Standards - Comprehensive research documentation

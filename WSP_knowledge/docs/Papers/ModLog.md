@@ -3,7 +3,12 @@
 **Module**: WSP_knowledge/docs/Papers/
 **WSP Compliance**: [U+2705] ACTIVE
 **Purpose**: Research papers, patent documentation, and scientific materials
-**Last Update**: 2026-10-04 (verified publication receipt; later CSSH revisions preserved)
+**Last Update**: 2026-12-05 (FoundUps architecture source index)
+
+## [2026-12-05] Index the three FoundUps architecture and research topics
+
+- Linked the published Fractal Mall second edition, its reproducible notebook and its separate product architecture from the [Papers index](README.md#foundups-architecture-and-research-papers).
+- Linked the Red Dog extension sources and the FoundUps infrastructure, onboarding and Proof of Benefit contracts. The standalone Red Dog manuscript remains under independent review.
 
 ## [2026-10-04] rESP/CSSH research update published and verified
 
