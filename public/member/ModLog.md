@@ -18,6 +18,13 @@ fixed9:16 rule missed desktop density rules; include that action in the existing
 ratio selectors, retaining portrait overrides and the existing admission gate.
 Versioned shell assets and the member cache advance together to v29.
 
+The first combined local run passed all11 Chrome cases. WebKit confirmed
+matching card geometry and fullscreen reading, but exposed the shared review
+dialog inheriting an unanchored Dock menu position. Give both existing review
+variants explicit viewport coordinates so their close action stays reachable.
+Permissions, admission intent and submission ownership are unchanged. New-head
+checks and rendered reruns are required; no production result is inferred.
+
 Initial entry and fullscreen overlays passed separate focused VM checks; the
 latest combined candidate still requires source-bound tests, actual rendered
 geometry, preview/CI and release readback. Earlier8f7dbb21/fc8 production evidence

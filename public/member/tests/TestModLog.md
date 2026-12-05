@@ -13,9 +13,18 @@ checks respectively. The combined17-file overlay then passed42 stage,25 routing,
 restore and persistent Mall return. The final18-file overlay passed42/26/25/30
 (123 total), including the exact dated v29 preview family, existing public HPC
 dispatch and admission/SSO/lookalike-host negatives.
-The distinct legacy filtered-tile injection/close test remains explicit. No
-actual browser, image Canvas, physical phone or new deployment is certified by
-these VM results. WSP00/71/91/97/99.
+The distinct legacy filtered-tile injection/close test remains explicit.
+
+The exact957f63aa local335-file composition then passed all11 Chrome cases,
+including three phone CSS sizes, saved views, resting Add geometry, fullscreen
+reading and Back. Matched paused TV/Canvas frames agree; the initial31px
+manual-play status cue is separate. WebKit passed saved views and document
+fullscreen, but all six Add flows exposed an offscreen review close button.
+Explicitly position the two existing review variants within the viewport and
+repeat current-head checks. Prior failures remain evidence; they are not PASS.
+These are controlled-provider results, with remote thumbnails blocked and no
+SW/native playback, generic image Canvas, physical phone, hosted or new
+production acceptance. WSP00/71/91/97/99.
 
 ## 2026-12-05 — Reconcile the exact current base and approved inventory edition
 

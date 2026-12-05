@@ -266,6 +266,9 @@
     const dialog = document.createElement('dialog');
     dialog.id = 'mallContributionReview';
     dialog.className = 'mall-member-search-options mall-contribution-review';
+    // Reviews have no Dock anchor; explicit viewport coordinates also keep
+    // WebKit's native dialog within reach after scrolling the catalog.
+    dialog.setAttribute('style', 'inset: 50% auto auto 50%; transform: translate(-50%, -50%);');
     dialog.setAttribute('aria-labelledby', 'mallContributionTitle');
     const title = document.createElement('h2');
     title.id = 'mallContributionTitle';
@@ -335,6 +338,7 @@
     const dialog = document.createElement('dialog');
     dialog.id = 'mallContributionReview';
     dialog.className = 'mall-member-search-options mall-contribution-review mall-contextual-gate';
+    dialog.setAttribute('style', 'inset: 50% auto auto 50%; transform: translate(-50%, -50%);');
     dialog.setAttribute('aria-labelledby', 'mallContributionTitle');
     dialog.dataset.gateFoundupId = foundupId;
     dialog.dataset.gateItemId = itemId;
