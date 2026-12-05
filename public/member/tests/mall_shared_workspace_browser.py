@@ -1117,6 +1117,17 @@ def run_row(browser, engine, viewport, args, root, docs, video, fixture, out):
         result["status"] = "PASS"
     except Exception as error:
         result.update(status="FAIL", first_failure=str(error), exception=type(error).__name__)
+        result["failure_geometry"] = page.evaluate("""() => {
+          const selectors=['#videoPlayerFullscreen','.video-player-stage-frame','.video-player-stage',
+            '.video-player-canvas','.video-player-info','.video-player-queue-panel',
+            '.video-player-queue-track','.video-player-top-bar','.video-player-shared-dock-host'];
+          return selectors.map(selector=>{const e=document.querySelector(selector);if(!e)return {selector,missing:true};
+            const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+            return {selector,rect:{x:r.x,y:r.y,width:r.width,height:r.height},hidden:e.hidden,
+              display:s.display,position:s.position,flex:s.flex,boxSizing:s.boxSizing,height:s.height,
+              minHeight:s.minHeight,maxHeight:s.maxHeight,padding:s.padding,margin:s.margin,
+              className:e.className};});
+        }""")
         page.screenshot(path=str(out / "first-failure.png"))
     finally:
         result["network"] = {**events, "blocked_external_hosts": sorted(x for x in events["blocked_external_hosts"] if x)}

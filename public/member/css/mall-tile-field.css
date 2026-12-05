@@ -22,11 +22,13 @@
 [data-mall-open-landing="play"] .mall-shell {
   height: 100dvh;
   box-sizing: border-box;
+  padding-bottom: max(1rem, var(--safe-bottom, 0px));
 }
 [data-mall-open-landing="play"] .mall-main { overflow: hidden; }
 [data-mall-open-landing="play"] .mall-main > .mall-tile-field-wrapper {
   min-height: 0;
   overflow-x: hidden;
+  scroll-padding-bottom: calc(104px + var(--safe-bottom, 0px));
 }
 
 .mall-tile-field.mall-entity-portrait-grid {
@@ -35,6 +37,7 @@
   align-content: start;
   height: auto;
   min-height: 0;
+  padding-bottom: calc(104px + var(--safe-bottom, 0px));
 }
 
 .mall-tile-field.mall-entity-portrait-grid[data-density] > .mall-tile { aspect-ratio: 9 / 16; }

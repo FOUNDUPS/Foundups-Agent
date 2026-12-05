@@ -1,3 +1,23 @@
+## 2026-12-05 — Preserve the measured stage and public phone overlay
+
+The sourcecfaf8e4b replay passed public root, canonical HPC About/Video/Chat,
+and fresh/worker-warm ClassAction document/Back journeys. Its ordinary
+Watch in Mall → ClassAction document transition then measured a real stage
+height change758→780px at1366×900. The existing desktop WikiTube flex rule
+outranked the retained-frame rule. Two selector qualifications now give the
+saved frame ownership; the strict one-pixel rendered assertion is unchanged.
+
+CI also found the public phone field still reserved the legacy six-rem shell
+footer. Public Play now uses the compact shell bottom padding at every width
+and puts clearance at the scroll tail, allowing content behind the Dock.
+The established media-path contract expects a poster string or absent field;
+the four missing poster fields are therefore omitted rather than null. The
+206-asset generation is rebuilt after verifying the prior owned generation
+atcfaf8e4b before retirement. A full geometry diagnostic is captured on failure.
+
+Stage17 mechanism checks pass. Exact-source scans, media-contract tests and
+fresh rendered desktop/phone replay remain required for these repairs.
+
 ## 2026-12-05 — Exact-source public and phone replay checkpoint
 
 Source7d9b26d5 passed469 focused Python checks and canonical tree/history

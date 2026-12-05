@@ -1278,9 +1278,10 @@
 @keyframes mall-hud-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .mall-hud-six-row button { animation: none; } .mall-hud-six-row button:active { transform: none; } }
 
-/* One existing stage frame, two retained slots. The provider is never moved. */
+/* One existing stage frame, two retained slots. The provider is never moved.
+   Match desktop WikiTube specificity so a new queue cannot resize the slot. */
 .video-player-theater .video-player-stage-frame { display: flex; flex: 1 0 200px; min-width: 0; min-height: 200px; }
-.video-player-slots-retained .video-player-stage-frame {
+.video-player-fullscreen.video-player-slots-retained .video-player-stage-frame {
   flex: 0 0 var(--viewer-slot-height, 200px); height: var(--viewer-slot-height, 200px);
 }
 .video-player-stage[hidden], .video-player-canvas[hidden], .video-player-chat[hidden] { display: none !important; }
@@ -1293,7 +1294,7 @@
 .video-player-canvas > :not(.video-player-doc-canvas), .video-player-chat { padding: 1rem; }
 .video-player-canvas h2, .video-player-chat h2 { margin: 0 0 .65rem; font-size: 1.05rem; }
 .video-player-canvas p, .video-player-chat p { white-space: pre-wrap; overflow-wrap: anywhere; }
-.video-player-content-active .video-player-stage-frame {
+.video-player-fullscreen.video-player-content-active .video-player-stage-frame {
   display: grid; grid-template-columns: 24px minmax(0, 1fr) 12px; grid-template-rows: minmax(0, 1fr);
   height: var(--viewer-slot-height, 200px); min-height: 200px; min-width: 0;
   flex: 0 1 var(--viewer-slot-height, 200px); overflow: hidden;
