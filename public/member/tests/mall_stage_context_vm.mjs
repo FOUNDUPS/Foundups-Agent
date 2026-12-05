@@ -884,7 +884,8 @@ function imageFactoryRuntime({ corrupt = false, oversize = false, mime = 'image/
 await asyncCheck('actual image factory hashes real approved bytes; DOM adapter is not native image decode proof', async () => {
   const h = imageFactoryRuntime(); const entry = await h.render(new AbortController().signal);
   assert.equal(entry.node.dataset.imageId, 'hpc-banner-public-image'); assert.equal(h.counts().fetches, 1);
-  assert.equal(entry.node.children[1].draggable, false); entry.dispose(); assert.equal(h.counts().revoked, 1);
+  assert.equal(entry.node.children[1].href, 'https://github.com/FOUNDUPS/Foundups-Agent/blob/8f7dbb210a7c912461b59b94626e44eb84859974/public/member/hpc-banner.webp');
+  assert.equal(entry.node.children[2].draggable, false); entry.dispose(); assert.equal(h.counts().revoked, 1);
 });
 await asyncCheck('actual image factory rejects altered bytes/MIME and cancels pending decode without leaking Blob URL', async () => {
   for (const options of [{ corrupt: true }, { mime: 'text/html' }, { oversize: true }]) {

@@ -1,3 +1,14 @@
+## 2026-12-05 — Retain the image visual hold before source-link repair
+
+At9af68495, Chromium passed15 local cases, including four image sizes with three
+cycles each. Independent pixels held acceptance because the canonical image
+source intersected the rail. WebKit passed11 existing cases but its image cases
+were blocked by the closed fixture's blob routing; a separate read-only request
+diagnostic observed the same-origin blob image request being aborted. These are
+counterevidence, not successor acceptance. Extend the factory source-order
+assertion; current source and rendered visibility gates remain pending.
+WSP50/71/91/97/99.
+
 ## 2026-12-05 — Verify the pinned-image owner and retain existing regressions
 
 On the owned dirty overlay above e871c918, pinned Node v24.11.1 ran through the

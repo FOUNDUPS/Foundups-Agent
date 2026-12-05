@@ -334,7 +334,8 @@
     var source = document.createElement('a'); source.textContent = 'Public source · ' + leaf.sourceRevision.slice(0, 7);
     source.href = 'https://github.com/FOUNDUPS/Foundups-Agent/blob/' + leaf.sourceRevision + '/public/member/hpc-banner.webp';
     source.target = '_blank'; source.rel = 'noopener noreferrer';
-    node.append(heading, image, source);
+    // Keep the canonical source above the image, clear of the floating rail.
+    node.append(heading, source, image);
     return { node: node, dispose: dispose };
   }
 

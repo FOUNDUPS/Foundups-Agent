@@ -1,5 +1,14 @@
 # Member Area Module Change Log
 
+## 2026-12-05 — Keep the image source clear of the shared queue
+
+Rendered review of9af68495 found the image's canonical source link behind the
+floating rail in desktop and phone views. Move that existing link below the
+heading and give it readable contrast within the same image pane. Keep the
+outer stage, queue, Dock, source pin and retained media unchanged. Extend the
+actual factory check for the source's placement before the image. Rendered
+source-link and successor release gates remain pending. WSP50/97/99.
+
 ## 2026-12-05 — Add one pinned public image through the existing Canvas owner
 
 Implement the authorized HPC banner proof as a typed image leaf in the existing
