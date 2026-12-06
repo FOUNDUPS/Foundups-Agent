@@ -1,3 +1,9 @@
+## 2026-12-03 — Route FoundUp launches to the existing Drive organization workflow
+
+- Extended `workspace/skills/organize-foundups-drive/SKILL.md` with the shared FoundUp onboarding/topology reference and added a small `foundups-wsp` intake pointer. Reused the existing provider-operation selector.
+- Updated only the two corresponding workspace skill hashes and verified their byte agreement. Production `reddog_operations`, its source manifest, WRE registry, backend manifests and runtime bindings remain unchanged.
+- Reviewed repeat setup, ID/audience preservation, interrupted moves and private receipt boundaries. This is prompt guidance and prototype discovery, not runtime admission or automatic folder/catalog execution. WSP 22/50/71/95/97/99.
+
 ## 2026-11-30 — Pre-target remote observation reasons in HoloIndex incident repair (Slice 3)
 
 - Extended `src/reddog_holoindex_incident_repair_runtime.py::_PRETARGET_COORDINATOR_REASONS` with `origin_main_observation_failed` and `origin_main_observation_invalid` to align incident escalation with read-only `observe_origin_main` rejections, added parametrized coverage in `tests/test_reddog_holoindex_incident_repair_runtime.py`, and refreshed `scripts/reddog_backend_manifest.json` (`1,497` runtime files). WSP 22, 50, 71, 91, and 97.

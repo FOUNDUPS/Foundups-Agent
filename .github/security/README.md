@@ -1687,3 +1687,17 @@ only the exact `public/member/index.html` / `generic-api-key` / line 28 binding
 recorded in `reviewed-hpc-phone-evidence.json`. Preserve all earlier approvals,
 scanner rules, history coverage and required checks. Fresh canonical tree and
 introduced-history scans remain required; this is no general security clearance.
+
+
+## PR2511 exact documentation binding renewal - 2026-12-04
+
+Security job 143962941275 on head `bf3baa94a1a2c673de40d8abfd427ee52eaf6408`
+reported one unreviewed tracked-tree occurrence and zero introduced-history
+findings. Independent WSP 71 review accepted the unchanged bridge ModLog
+prose at line 4233, shifted from 4227 in main
+`d7ce4e974226651844945ece38270d609c30c0f0`.
+The complete prior file remains byte-identical after the six-line prefix.
+Append only its exact whole-file/rule/location binding, preserving all 5,455
+prior entries in order (5,456 total). No matched value is retained.
+Scanner, rules, exclusions, history coverage and gate behavior are unchanged.
+Fresh exact-head hosted scans remain required; no merge or deployment is implied.

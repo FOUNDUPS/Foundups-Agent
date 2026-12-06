@@ -43,6 +43,11 @@ Classification: IMPLEMENTED_NOT_VALIDATED as a combined browser release.
 Focused mechanisms pass; fresh source-bound security, rendered desktop/phone,
 artifact boundary and hosted readback remain release gates. No production
 release or main merge is implied. WSP 00, 71, 91, 97, 99.
+## 2026-12-03 — FoundUp onboarding and machine-oriented Drive topology specifications
+
+- Added the module-local `pfmall_foundup_onboarder` prototype, reusable six-role Drive topology and sanitized Prima / RedDog handoff. New-root creation, repeat runs, identity, audiences, interrupted moves, descendant ACLs, safe rollback and private external bindings are explicit.
+- Kept cognitive intake separate from the proposed deterministic Python injector and from approved publication. Documented existing exporter side effects; no catalog, registry, API or UI code changes.
+- Added README discovery. Validated YAML/frontmatter, relative source links, source integrity and privacy boundaries; reviewed the instructions against an executed provider relocation and access-preserving rollback. Runtime admission and injector execution remain unverified. WSP 22/50/71/95/97/99/109.
 
 ## 2026-12-01 — Regenerate legacy mall-catalog after progressive_execution_agent retirement
 

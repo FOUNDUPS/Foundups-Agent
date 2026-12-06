@@ -16,6 +16,17 @@ and production acceptance are open. No model, mic or backend service is added.
 
 **Play FoundUps Mall** (p.fMALL) is the PWA app store/discovery shell; **Play FoundUps** is the user's interaction with an individual FoundUp. The Mall is not itself a FoundUp. Manifest-declared FoundUps should compose shared navigation, mobile gestures, accessible controls and governed service interfaces while retaining their own skins, routes and scoped data. This is a target for universal composition, not a claim that every current FoundUp shares one installed origin or backend. See [master architecture](../docs/FOUNDUPS_MASTER_ARCHITECTURE.md).
 
+## Onboarding and working-document specifications
+
+The [FoundUp onboarder prototype](skillz/pfmall_foundup_onboarder/SKILLz.md)
+defines the cognitive intake and reviewed projection handoff. Its
+[Drive topology](skillz/pfmall_foundup_onboarder/references/drive-topology.md)
+specifies reusable state, public-candidate, domain, operations, restricted
+and skill-mirror roles. The [Prima / RedDog handoff](docs/PFMALL_PRIMA_REDDOG_HANDOFF.md)
+binds the documentation package and remaining implementation gates. These are
+instruction specifications without an injector, production Skillz admission
+or automatic catalog entry.
+
 ## Purpose
 
 p.fMALL is the discovery and interaction shell for FoundUps and media. This

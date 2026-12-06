@@ -32,6 +32,15 @@ For “apply the website skill” or “eSingularity skill”, use [esingularity
 
 The WSP 97 workflow also covers bounded history/research, distinct homepage ownership, shared ticker preservation, validation and publication. Codex/Claude entrypoints and the existing FoundUp registry expose it to agent and Red Dog discovery. Skill updates alone do not publish website or form changes.
 
+## Infrastructure scouting specification
+
+The [AI Koban site-scout prototype](skillz/aikoban_site_scout/SKILLz.md)
+maps site evidence and feasibility handoffs into the existing FoundUp.
+It reuses the shared Mall onboarder and keeps private provider bindings,
+correspondence and live campaign decisions with their current owners.
+This is an instruction specification; adding it installs no capture, compute,
+membership or publication runtime.
+
 ## Government and correspondence operations skills
 
 - [MLIT F-08 official forms and verification](docs/official/mlit_ppp_study_20261005/README.md): preserved official ZIP, inventory, October 5 verification and unresolved Form 2-4 requirement.
