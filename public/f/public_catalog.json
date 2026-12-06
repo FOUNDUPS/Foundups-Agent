@@ -83,21 +83,6 @@
       "portfolio_ready": false
     },
     {
-      "foundup_id": "classaction",
-      "display_name": "ClassAction",
-      "portfolio_status": "portfolio_candidate",
-      "poc_landing_status": "functional",
-      "website_url": null,
-      "poc_url": "https://foundups.com/f/classaction",
-      "app_url": "https://foundups.com/f/classaction/app",
-      "github_url": null,
-      "docs_url": null,
-      "screenshot_url": null,
-      "public_summary": "Browse public research on SpaceX / Starlink and NVIDIA. Open a case to read its research summaries and the sources they cite. ClassAction provides research and does not offer legal representation.",
-      "portfolio_priority": null,
-      "portfolio_ready": false
-    },
-    {
       "foundup_id": "hpc",
       "display_name": "Hasan Piker Coalition",
       "portfolio_status": "portfolio_candidate",

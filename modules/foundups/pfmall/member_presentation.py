@@ -31,12 +31,11 @@ MEMBER_PRESENTATION: Dict[str, Dict[str, str]] = {
     },
     "classaction": {
         "theme": "classaction",
-        "hero_label": "CASES",
-        "hero_mood": "Public research POC and synthetic intake; live intake gated.",
+        "hero_label": "DOCS",
+        "hero_mood": "Public documentation reader; participation and team services require separate authority.",
         "entry_copy": (
-            "Stage 1 POC in p.fMALL: public-approved case research, synthetic "
-            "claimant/proposal/feedback walkthroughs, and foundups.com gate preview. "
-            "Not a law firm; no legal advice."
+            "Read manifest-approved public GitHub documentation and read-only skills "
+            "in the shared Mall Canvas. Intake and private team services are unavailable."
         ),
     },
     "gotjunk_001": {

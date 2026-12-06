@@ -1,5 +1,135 @@
 # Member Area Interface
 
+## 2026-12-05 — Pinned public HPC image Canvas candidate
+
+The existing Images HUD choice admits one already-public HPC banner through
+the current catalog/selection-bound Canvas leaf provider. This is not a generic
+image catalog, arbitrary URL intake, upload surface or additional stage. Other
+scopes remain unavailable. The source is the unchanged `/member/hpc-banner.webp`
+at Git revision `8f7dbb210a7c912461b59b94626e44eb84859974`; the typed leaf binds
+its stable image ID, blob, MIME,146984-byte length and raw SHA256. Anonymous
+same-origin fetch rejects redirects, wrong MIME, size or bytes. Fetch and image
+decode share a cancelable15-second deadline; stale work cannot replace a newer
+view and cached Blob URLs are disposed on invalidation, eviction or final close.
+
+`mallVideoPlayer.setContentView('images')` is an asynchronous view request:
+it returns `Promise<boolean>` and resolves true only after verified image mount.
+The existing HUD remains open/loading until then so it retains its playback
+pause/resume owner. Closing it, choosing another view or an explicit pause cancels
+pending work. Existing Video/Canvas requests retain their synchronous boolean API;
+Chat keeps its existing asynchronous room request.
+The mounted view is still `canvas`; `getCanvasKind()` is `image` and
+`getImageCanvasState()` returns copied ID/scope/revision/hash/query/scroll metadata.
+No cached URL or room grant is returned. `getContentContext()` identifies the
+image edition separately from the retained clip and approved document owner.
+
+The same viewer, Canvas pane, rail, Dock, Full screen, discrete pinch and Back
+owners are used. Images has one scoped rail item; search, next/previous and
+horizontal gestures cannot advance/save/dismiss the retained video. Fullscreen
+Back first retains the image in WikiTube; content Back restores the latest
+caller node, reading place, query and playback intent. Image cache reuse and
+Chat Back revalidate current provider epochs and the pinned edition. Failed
+cache-reuse or Chat-Back revalidation purges the image and returns to Mall. Chat has no
+admitted live backend or sending UI; image reading grants no membership.
+
+The owned dirty overlay passed207 finite Node VM checks, including57 stage
+checks and real public-asset hashing with a DOM decode adapter. Native decoding,
+rendered layout, browser gestures, service-worker upgrade, physical phones,
+Home Screen, Camera Return and continuous image magnification/pan are not
+qualified. This candidate preserves the earlier playback-cue correction and
+requires new exact-source, browser and release gates; no deployment is implied.
+
+## 2026-12-05 — Three shared views candidate
+
+Mall, WikiTube and Full screen use the existing field, player/Canvas, queue,
+Dock and Back owners. Full screen sizes the active content; it is not restricted
+to video. The existing HUD exposes a generic Full screen/Exit full screen action
+for Video, About, approved documents and Chat. Presentation changes request no
+playback. Fullscreen Back returns to WikiTube with the same active content first.
+The original three-view slice left Images unavailable. The separate pinned-image
+candidate above adds no general image catalog or native embed fullscreen control.
+
+Fresh canonical HPC entry on a wide hovering/fine-pointer desktop opens the
+existing shared presentation, defaulting to WikiTube. Valid saved Floating,
+WikiTube or Fullscreen choices win. Saved Mall/grid state stays in Mall; phone
+entry retains its existing grid and deliberate tile behavior. Startup is separate
+from a tile gesture: it neither requests autoplay nor inserts an extra Back step.
+`mallTileField.openScopedEntry()` uses the eligible restored anchor and existing
+scoped queue bookmark; an empty result opens nothing. An active, parked or
+dismissed player is not reselected by startup or viewport changes.
+
+`mallVideoPlayer.open()` accepts validated `entryPresentation` independently of
+`tileActivation`; `performAction('fullscreen')` reuses the shared presentation
+owner. The existing Voice your opinion anchor remains beside the scoped banner.
+Add Video/Document uses the field's effective density ratio without acquiring
+tile behavior or changing its existing permission gate. Build v29 and its member
+worker are a source candidate until source, rendered, preview and release gates
+pass. Physical-device, cold Home Screen and durable resume remain separate.
+
+## 2026-12-05 — Shared media, Canvas and scoped room candidate
+
+`mallVideoPlayer` retains the existing provider in the media slot while the
+same viewer displays a public document or an app-owned Canvas. Video restores
+the media queue, clip and playback intent; Canvas restores its own scope,
+document, revision, passage and reading position. Back follows the caller.
+Optional visible media alongside reading is available on a sufficiently wide
+stage; narrow stages retain the paused provider. Native embed input keeps its
+provider boundary. This is same-session continuity, not cold-start persistence.
+
+The existing Search Dock opens the contextual HUD by tap or Dock-origin swipe
+up. All, Documents and Cases apply only to the active Mall or FoundUp scope.
+Root Canvas reads the shell's explicit public GitHub allowlist through the
+same tile field and document stage. ClassAction's manifest approval remains
+separate. Missing or excluded sources are explicit; reading a skill never runs
+it. No real case edition or private team document is included in this slice.
+
+HUD Chat uses `mallWaveRooms` (`getAvailability`, `syncContext`, `open`, `close`,
+`subscribe`) with FoundUp, tile, level and optional source revision. The live
+service is unavailable. A loopback-only adapter supports synthetic read-only
+tests; no room inventory, private metadata, messages or access grants ship in
+production. A connected backend must enforce current tenant and room grants
+and revocation independently of membership before that limitation changes.
+
+Build v28 and its member worker retire only older member shell generations.
+Manifest id/start URL/scope stay `/member/`; browser navigation, installed Home
+Screen cold relaunch and durable clip resume require separate evidence.
+
+## 2026-12-03 — Public Mall catalog and registered tile entry
+
+The signed-out Play grid loads its catalog in six-record pages. The tail
+fills an initially unscrollable field and follows normal scrolling once the
+field has a scroll range. The existing button remains available for retry
+and when IntersectionObserver is unavailable.
+
+Primary tile activation uses the canonical FoundUp ID and existing public
+projection routes. HPC opens `https://hpc.foundups.com/` and VoteBallots opens
+`/member/?foundup=voteballots` on Play. Native Back restores the source tile,
+scroll position and Search Dock in the Mall history entry. About, other
+in-Mall source queues and member admission keep their own controls.
+
+## 2026-11-27 — Independent Wave 5 public-entry candidate
+
+The apex gateway has a prominent native **Play FoundUps** link directly after
+its hero, pointing to `https://play.foundups.com/`. Public Play reuses the
+existing dedicated-host guest boot, catalogue pager, tiles, player and Search
+Dock. Production's older sign-in redirect is served-source drift; this source
+change does not introduce a second guest runtime or relax member admission.
+
+On public Play and its exact dated `play-wave5-20261127` preview family, the
+contribution Add control is hidden, disabled and inert to synthetic clicks.
+Scoped HPC browsing on Play also omits Add Video. The settings `+`, dedicated
+HPC behavior and explicit sign-in/callback/invite/member flows are preserved.
+Public detail cards remain metadata, not admission to an application interior.
+The newer apex-admission direction and universal-stage acceptance in
+[navigation §14](../../modules/foundups/docs/PFMALL_MALL_NAVIGATION_CONTRACT.md#14-shared-search-dock-and-video-preferences)
+remain distinct from unchanged origin-local account/return handling.
+
+This candidate is independent of unmerged HPC #2439. A fresh preview origin is
+not evidence that installed service workers migrate correctly. Any isolated
+neutral-sample preview must identify its source, data/build transformations,
+expiry and omitted functionality. Canvas/video parity, the dock content picker,
+Podcast and physical-phone acceptance are not delivered by this entry patch.
+
 ## 2026-11-25 — Optional VOTE member cards
 
 The public Play selector `?foundup=voteballots` mounts exactly two reviewed

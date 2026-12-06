@@ -1,4 +1,4 @@
-"""Static and Node VM verification for the public/classaction/ Stage 1 mobile UI."""
+"""Static and Node VM verification for the non-hosted legacy Stage 1 mobile UI."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-UI_DIR = REPO_ROOT / "public" / "classaction"
+UI_DIR = Path(__file__).parent / "fixtures" / "legacy"
 VM_TEST = UI_DIR / "tests" / "classaction_ui_vm.mjs"
 
 

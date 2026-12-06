@@ -1,88 +1,17 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <script src="/member/js/mall-video-projection.js?v=27"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>ClassAction | Play FoundUps</title>
+  <script src="/member/js/mall-video-projection.js?v=28"></script>
   <script>
-    // Transfer every /classaction/* entry directly into Play FoundUps Mall's ClassAction tiles.
     if (window.mallVideoProjection?.openResearchApp?.(window.location)) {
       document.documentElement.hidden = true;
     } else {
       window.location.replace('/member/?foundup=classaction');
     }
   </script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ClassAction | PLAY FOUNDUPS</title>
-  <meta name="description" content="ClassAction FoundUp Stage 1 POC: public legal research, case cubes, synthetic walkthroughs, and counsel gate preview.">
-  <meta name="theme-color" content="#08080f">
-  <meta name="robots" content="noindex, nofollow">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="/logo-dog.png">
-  <link rel="stylesheet" href="/member/css/member.css">
-  <link rel="stylesheet" href="/classaction/css/classaction.css">
 </head>
-<body>
-  <a class="ca-skip-link" href="#caMain">Skip to main content</a>
-  <div id="caShell" class="ca-shell" data-large-print="false">
-    <header class="ca-topbar" role="banner">
-      <div class="ca-topbar-row">
-        <a id="caBackToMall" class="ca-nav-btn" href="/member/">
-          <span aria-hidden="true">&larr;</span>
-          <span>Play FoundUps</span>
-        </a>
-        <div class="ca-brand-title">
-          <span class="ca-kicker">PLAY FOUNDUPS &middot; ClassAction</span>
-          <span class="ca-title">ClassAction Tiles</span>
-        </div>
-        <button id="caLargePrintBtn" type="button" class="ca-nav-btn ca-toggle-btn" aria-pressed="false">
-          Large Print: Off
-        </button>
-      </div>
-    </header>
-
-    <section class="ca-notice-banner" aria-label="Legal and security notices">
-      <p class="ca-notice-strong">
-        Not a law firm. No legal advice. Submission creates no attorney-client relationship. No fee-sharing or referral bounty is offered.
-      </p>
-      <p class="ca-notice-opsec">
-        Do not submit classified, controlled, privileged, or sensitive personal information. Stage 1 uses approved public summaries and synthetic fixtures only.
-      </p>
-    </section>
-
-    <main id="caMain" class="ca-main" tabindex="-1">
-      <div id="caViewStatus" class="ca-sr-status" role="status" aria-live="polite"></div>
-      <div id="caAppRoot">
-        <section class="ca-card">
-          <h1>Loading ClassAction POC...</h1>
-          <p>Preparing public-approved case cubes and synthetic walkthrough controls.</p>
-        </section>
-      </div>
-    </main>
-
-    <footer class="ca-footer" role="contentinfo">
-      <p>
-        Engineering: <strong>IMPLEMENTED_LOCAL</strong> &middot;
-        Gate Mode: <strong id="caFooterGateMode">POC_TRANSPARENT (Simulated)</strong> &middot;
-        Storage: <strong>logical_segregation (ephemeral in Stage 1)</strong>
-      </p>
-      <p>
-        <a href="/classaction/doc/TILE-DOC-00" data-ca-route="/doc/TILE-DOC-00">Start Here (TILE-DOC-00)</a> &middot;
-        <a href="/classaction/feedback" data-ca-route="/feedback">Technical Feedback</a> &middot;
-        <a id="caFooterMall" href="/member/">Return to Mall</a>
-      </p>
-    </footer>
-  </div>
-
-  <script>
-    if (!document.documentElement.hidden) {
-      for (const file of ['classaction-data.js', 'classaction-gate.js', 'classaction-app.js']) {
-        const script = document.createElement('script');
-        script.async = false;
-        script.src = '/classaction/js/' + file;
-        document.head.appendChild(script);
-      }
-    }
-  </script>
-</body>
+<body><a href="/member/?foundup=classaction">Open ClassAction in Play FoundUps</a></body>
 </html>
-

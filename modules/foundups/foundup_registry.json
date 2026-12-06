@@ -1085,13 +1085,13 @@
       "token_status": "TOKEN_DEFERRED",
       "token_symbol": null,
       "evidence_docs": [
-        "modules/foundups/classaction/VERIFICATION_RECEIPT.md"
+        "modules/foundups/classaction/README.md"
       ],
-      "next_slice": "CLASSACTION_HOSTED_AND_PHONE_RELEASE_GATE_PHASE1",
+      "next_slice": "CLASSACTION_APPROVED_PUBLIC_DOCS_SHARED_STAGE_RELEASE_GATE",
       "public_url_or_route": "/classaction/",
       "mall_entry_status": "listed",
       "invite_required": false,
-      "notes": "Stage 1 POC integrated into p.fMALL with public-approved research summaries, synthetic demo intake/proposal/feedback flows, and Stage 2 gate/quarantine/vetting/OPSEC contracts. Not a law firm; no legal advice; live intake disabled.",
+      "notes": "Public documentation reader and synthetic collection test fixtures only. No real case editions, live intake or private team services are released.",
       "audit_date": "2026-12-02",
       "auditor": "0102-ORCH",
       "portfolio_status": "portfolio_candidate",
@@ -1102,68 +1102,12 @@
       "github_url": null,
       "docs_url": null,
       "screenshot_url": null,
-      "public_summary": "Browse public research on SpaceX / Starlink and NVIDIA. Open a case to read its research summaries and the sources they cite. ClassAction provides research and does not offer legal representation.",
+      "public_summary": "Read manifest-approved public GitHub documentation and skills in the shared Mall Canvas. Intake and private team services are unavailable in this release.",
       "portfolio_priority": null,
       "portfolio_ready": false,
       "portfolio_evidence_docs": [
-        "modules/foundups/classaction/VERIFICATION_RECEIPT.md"
+        "modules/foundups/classaction/README.md"
       ]
-    },
-    {
-      "foundup_id": "classaction_ca_001",
-      "display_name": "SpaceX / Starlink Research Subject (CA-001)",
-      "entity_type": "foundup",
-      "parent_foundup_id": "classaction",
-      "module_path": "modules/foundups/classaction",
-      "stage": "incubating",
-      "tier": "F0_DAE",
-      "implementation_status": "IMPLEMENTED",
-      "public_surface_status": "discoverable",
-      "poc_status": "poc",
-      "prototype_gate_status": "pending",
-      "manifest_status": "missing",
-      "manifest_path": null,
-      "hermes_openclaw_build_status": "scaffold",
-      "token_status": "TOKEN_DEFERRED",
-      "token_symbol": null,
-      "evidence_docs": [
-        "modules/foundups/classaction/VERIFICATION_RECEIPT.md"
-      ],
-      "next_slice": "CA_001_SCOPED_REACTIONS_AND_RESEARCH_READER",
-      "public_url_or_route": "/classaction/?case=CUBE-CA-001",
-      "mall_entry_status": "not_listed",
-      "invite_required": false,
-      "notes": "Child research subject under ClassAction parent FoundUp (CUBE-CA-001). Attributed journalism only; no court filing verified in scope; Ukraine and Launch-site topics remain PROPOSED_RESEARCH.",
-      "audit_date": "2026-12-02",
-      "auditor": "0102-ORCH"
-    },
-    {
-      "foundup_id": "classaction_ca_002",
-      "display_name": "NVIDIA / Kistenmacher Research Subject (CA-002)",
-      "entity_type": "foundup",
-      "parent_foundup_id": "classaction",
-      "module_path": "modules/foundups/classaction",
-      "stage": "incubating",
-      "tier": "F0_DAE",
-      "implementation_status": "IMPLEMENTED",
-      "public_surface_status": "discoverable",
-      "poc_status": "poc",
-      "prototype_gate_status": "pending",
-      "manifest_status": "missing",
-      "manifest_path": null,
-      "hermes_openclaw_build_status": "scaffold",
-      "token_status": "TOKEN_DEFERRED",
-      "token_symbol": null,
-      "evidence_docs": [
-        "modules/foundups/classaction/VERIFICATION_RECEIPT.md"
-      ],
-      "next_slice": "CA_002_SCOPED_PSLRA_RESEARCH_READER",
-      "public_url_or_route": "/classaction/?case=CUBE-CA-002",
-      "mall_entry_status": "not_listed",
-      "invite_required": false,
-      "notes": "Child research subject under ClassAction parent FoundUp (CUBE-CA-002). Tracks filed PSLRA action 5:26-cv-13448 (N.D. Cal.); establishes neither class certification nor liability.",
-      "audit_date": "2026-12-02",
-      "auditor": "0102-ORCH"
     }
   ]
 }

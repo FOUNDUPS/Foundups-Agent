@@ -1,8 +1,41 @@
-## 2026-12-02 - Integrate classaction FoundUp Stage 1 POC and Stage 2 contracts (`CA-HIVE-POC-20261202`)
+## 2026-12-05 - Reconcile responsive video-entry contract
 
-- Created `modules/foundups/classaction/` (`foundup_manifest.json`, WSP 49 docs, `src/` Stage 2 graph, `foundups.com` Clerk gate adapter, synthetic-bounded intake adapters, `CA-v1` proposal quarantine, attorney vetting, separated SHA-256/Ed25519/deterrence-watermark/OPSEC guard, and fixture-backed `tests/`).
-- Registered `classaction` (`tier: F0_DAE`, `stage: incubating`, `launch_readiness: conditional`, `routing_prefix: /f/classaction`, `data_namespace: idb_classaction`) in `modules/foundups/foundup_registry.json` (`27 -> 28` entities), regenerated `public/member/mall-catalog.json` (`12 -> 13` eligible cards) and `public/f/public_catalog.json` (`6 -> 7` portfolio-eligible cards), and wired `/classaction/**` in `firebase.json`.
-- Added mobile-first Stage 1 surface under `public/classaction/` and 4 skill contracts in `.claude/skills/` (+ `.agents/skills/` Codex projection). Hosted release and physical-phone walkthrough remain pending (`POC_ARTIFACT_VERIFIED`, `STAGE_1_RELEASE_VERIFIED: PENDING`). WSP 00/15/22/49/50/77/80/97/99/104.
+- Preserve the existing Play responsive candidate default and valid saved
+  choices; correct older Floating-only desktop wording in navigation§14.2.
+- Mirror FMA-04/T3 in the Drive authority and master1.6.1; add capability,
+  breakpoint, legacy-choice and resize acceptance without changing runtime.
+- Keep phone-only HPC evidence separate from desktop/combined qualification.
+- WSP10/15/22/50/71/97/99/102. Documentation correction only.
+
+## 2026-12-05 - Reconcile Fractal Mall design, source scope and continuity
+
+- Extended the master and navigation contracts with public root resources,
+  acyclic containment plus typed reciprocal links, independent workspace/media
+  state, scoped event history, every-level WAVE and three repeated return loops.
+- Retained the existing HTML/Markdown Canvas; documented the prior Mirador
+  deferral and primary-source renderer/license comparisons. Kept gestures as
+  enhancements after tap-first acceptance and preserved the latest small rail.
+- Recorded Tertia review dispositions, Drive/GitHub section mapping, source and
+  current-versus-historical evidence boundaries in the existing audit and ledger.
+- Salvaged only WSP 25/44 grammar/API clarifications from documentation review
+  #2512; preserved framework/knowledge mirrors and unrelated owner work.
+- Clarified canonical HPC host entry versus mounted in-shell playback loops;
+  retained the ordinary public Loop C gap and exact-source evidence.
+- WSP 00/10/15/22/50/71/97/99/102/104/109; WSP 110 draft guidance.
+  Documentation scope only; no app behavior, dependency, access or deployment change.
+
+
+## 2026-12-04 - RedDog and FoundUp-local operating boundaries
+
+- Updated the master architecture to distinguish the RedDog surface, 0102,
+  FoundUp-local DAE responsibilities, DAEmon reporting and independent review.
+- Separated the shared HUD selector, navigation depth and stage layout. Corrected
+  the phone adapter and public Play delivery status, and linked the existing
+  graph owners and RedDog documentation map in both directions.
+- Linked the existing hook contract and added a two-FoundUp acceptance scenario
+  for scoped retrieval, revocation, exact return and interrupted work.
+- WSP 27, 73, 80, 91, 97, 98, 104 and 107. Documentation only. No runtime,
+  permissions, catalog or deployment changes.
 
 ## 2026-12-01 - Retire progressive_execution_agent standalone FoundUp (Option B)
 

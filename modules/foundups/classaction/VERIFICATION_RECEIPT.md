@@ -1,5 +1,10 @@
 # VERIFICATION RECEIPT — `PLAY-CA-PUBLIC-DOCS-TEAM-20261203` + Slice 1 & 2 (`CA-2510-SHARED-CARD-20261203`, `PLAY-CA-ROOT-ACCEPTANCE-20261203`)
 
+## 2026-12-06 — Shared Mall reconciliation, preview pending
+
+The current shared Mall owns ClassAction navigation, the four pinned documents, the team gate and the Dock. The six public editions are available as data. Their in-player reaction and capture wiring still requires review. Preserve the historical implementation at commit `06539c8679da0e3c7ad9bc9ec5cc6d050c67fe6f` for comparison. Legacy CSS, scripts and HTML are test fixtures only. Do not deploy them. Keep operator services disabled without explicit configuration. Earlier receipts below describe their original builds. They do not certify this revision.
+
+
 ## 1. Execution Identity & Continuity State
 
 | Field | State / Value |

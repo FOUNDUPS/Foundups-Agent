@@ -268,8 +268,8 @@ class TestFractalSourceFileIndexProvenance:
 
 EXCLUDED_HIDDEN_IDS = {"detect_ai", "getk", "layer_command", "memory_horizon", "shield"}
 EXPECTED_ELIGIBLE_IDS = {
-    "antifafm_001",
     "classaction",
+    "antifafm_001",
     "eduit",
     "esingularity_001",
     "gotjunk_001",

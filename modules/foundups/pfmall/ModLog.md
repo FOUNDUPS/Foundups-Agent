@@ -1,41 +1,48 @@
-## 2026-12-03 — Manifest-Approved Public Docs Projection, Shared WikiTube Canvas Doc Reader & Fail-Closed Team Auth (`PLAY-CA-PUBLIC-DOCS-TEAM-20261203`)
+## 2026-12-05 — Public shared workspace release candidate in Wave 5
 
-- Added `build_public_docs_projection()`, `export_public_docs_projection()`, and `--public-docs <foundup_id>` in `modules/foundups/pfmall/member_catalog_export.py` (fail-closed: requires approved registry visibility AND explicit `foundup_manifest.json` `public_documentation.approval_status == "MANIFEST_APPROVED_PUBLIC_GITHUB"`, pins per-file GitHub commit SHAs + SHA-256 hashes, enforces `read_only: true` / `executable_from_reader: false` on skills, rejects private locators); generated `public/member/discovery/docs/classaction.public.json`.
-- Added `FoundUpTeamAuthPolicy` and 3 fail-closed endpoints in `modules/foundups/pfmall/http_api.py` (`GET /pfmall/public-docs/{foundup_id}`, `POST /pfmall/foundups/{foundup_id}/gate-check` with `auto_submit: false`, `GET /pfmall/foundups/{foundup_id}/team-resources/{resource_id}`).
-- Extended `public/member/js/mall-video-player.js` and `public/member/css/mall-video-player.css` (zero overlap with PR `#2483`'s line 967 / line 614 hunks) with manifest-approved public doc/skill rendering inside the shared `#videoPlayerFullscreen` WikiTube Canvas and `.video-player-queue-rail`, plus `Full-screen section -> Videos -> Read Source` exact state/scrollTop restoration.
-- Added `showContextualGate()` in `public/member/js/mall-video-projection.js` reusing `<dialog id="mallContributionReview">` and wired `public/member/js/mall-tile-field.js` to load `/member/discovery/docs/classaction.public.json`, render the approved generic locked `Team Workspace` tile, and render strictly one existing-style `.mall-grid-add-video` Plus button inside ClassAction.
+PR #2483 reuses the default Play pager, canonical registry, shared tile field,
+player/Canvas and Dock. ClassAction exposes four pinned, approved public GitHub
+documents. The root Canvas exposes five explicitly allowed public documents;
+its Papers collection contains the inventory and one approved architecture
+paper, not every linked repository source. Private editions remain held with
+#2510. Reading a skill never executes it.
 
-## 2026-12-03 — Fail-Closed Registry Visibility & `pfmall-member-v27` Cache-Warm Upgrade (`PLAY-CA-ROOT-ACCEPTANCE-20261203`)
+The existing HPC card back adds an explicit Watch in Mall action using the
+approved public video projection. The primary tile retains its canonical HPC
+destination. The same viewer can retain paused media while reading, with a
+visible alongside control only when the current frame can accommodate it.
+Scoped Chat is unavailable by default: no live WAVE connection or send path
+is activated. A loopback-only adapter supports isolated permission tests.
 
-- Hardened `modules/foundups/pfmall/guest_directory.py` (`is_public_directory_eligible`) and regenerated `public/member/foundup-directory.json` (`35 -> 15` registry-approved public FoundUps; `0` hidden, `0` unregistered; discoverable non-portfolio FoundUps retained).
-- Advanced member shell cache generation from `pfmall-member-v26` (`?v=26`) to `pfmall-member-v27` (`?v=27`, `mallBuild = 'v27'`) across `public/member/member-sw.js`, `public/member/js/mall-video-projection.js`, and member/entry HTML shells (leaving PR `#2483`-owned `public/index.html` untouched) so cache-warm returning visitors from `#2483` (`pfmall-member-v26`) bypass stale v26 cache-first scripts on first return and cleanly retire `pfmall-member-v26`.
-- Added 1-frame `scrollSnapType='none'` guard during `returnEntityToMall()` in `public/member/js/mall-tile-field.js` to prevent WebKit `y proximity` scroll-snap drift on Back.
+The candidate also repairs Canvas HUD Back, cached reading identity, real Dock
+hit targets, desktop scroll-tail clearance and protected graph-cache cleanup.
+Four nonexistent local poster references are removed in favor of the existing
+theme fallback; the complete 206-asset public generation is regenerated. Only
+the previous task-owned, unhosted generation is retired after exact-ref and
+replacement verification, recoverable at739c1ef7.
 
-## 2026-12-03 — Slice 1 Shared Public Mall ClassAction Card & CodeQL Fixes (`CA-2510-SHARED-CARD-20261203`)
+Native WebKit tracing isolated a52px handoff regression to a failed queue
+thumbnail: its pending128x72 box became128x128 despite preferred aspect ratio.
+The existing video rail now reserves that box with a non-replaced16:9 wrapper;
+loaded and failed images fill the same dimensions. Card widths and document
+buttons stay with their current owners. The unsuccessful early remeasurement
+experiment is retired; the prior21 actual-function state checks are preserved.
+Uninstrumented broken-image/browser qualification remains required.
 
-- Restored `mountOpenMall()` in `public/member/js/mall-video-projection.js` and `public/member/index.html` to mount the shared `mallDiscoveryPager` + `.mall-entity-portrait-grid` catalog (retiring the duplicate `#fractalTileGrid` public root override while preserving existing tests and provenance).
-- Updated `classaction` copy in `public/member/mall-video-catalog.json` to synthetic Slice-1 UI proof text and refreshed `public/member/discovery/` via `scripts/refresh_mall_catalog.py --public-pages-only --apply` (generation `4d0e5c31e60face2f30eb282baea3322c7cfd62fa348c1f5da851c7d0eabaf5c`, `total: 18`).
-- Added in-place container child-swap (`openEntityChildren`, `returnEntityToMall`, `pendingInitialEntityId` zero-leak direct entry, `popstate` history restoration) in `public/member/js/mall-tile-field.js` and `.theme-classaction` (`background-image` longhand) in `public/member/css/mall-tile-field.css`, preserving PR `#2483` boundaries.
-- Replaced all 20 `detail=str(exc)` exception responses on `/pfmall/classaction/*` routes in `modules/foundups/pfmall/http_api.py` with static error codes and allowlisted workflow-state codes to resolve CodeQL `py/stack-trace-exposure` alerts, plus resolved the 2 HIGH alerts in `mall_fractal_tile_graph_vm.mjs` and `test_mall_video_player.py`.
+At12bafe88 the uninstrumented Chromium and WebKit desktop/iPhone11/12/16Pro
+matrix passed all eight core rows, including failed128x72 thumbnails and three
+same-state cycles per row. Physical devices, native provider playback and cold
+Home Screen persistence were not established by those controlled-provider runs.
+Main then advanced to14a10e94 with the published paper-index update. A normal
+merge preserves that owner work; refresh only the already approved inventory
+document to that exact edition so the existing producer remains reproducible.
+The same five root document IDs and four other pins remain; linked papers are
+not additional approved Canvas documents. New-head/hosted gates remain required.
 
-## 2026-12-03 — `PLAY FOUNDUPS` 35-FoundUp Guest Directory & ClassAction Fractal Repair (`CA-FRACTAL-M2M-REPAIR-v4`)
-
-- Updated `modules/foundups/pfmall/guest_directory.py` and regenerated `public/member/foundup-directory.json` (`35` public FoundUps: keeping the featured 6 cards first and adding all remaining registry/codebase FoundUps).
-- Updated `modules/foundups/pfmall/fractal_tile_graph.py` (`CUBE-CA-003`, `CUBE-CA-004`, traction metadata, `TILE-PLUS-PROPOSE`, Level-2 action tiles) and regenerated `projections/fractal_tile_graph.public.json` (`682` public tiles) & `projections/fractal_source_files.public.json`.
-- Updated `public/member/js/mall-video-projection.js`, `public/member/index.html`, `public/f/index.html`, `public/member/js/mall-tile-field.js`, `public/member/js/mall-tile-graph-client.js`, `public/member/css/mall-tile-field.css`, and `public/member/member-sw.js` so `play.foundups.com` and `classaction-fractal-preview` open `PLAY FOUNDUPS` directly with live 35-tile search/sort and 100% pure Fractal ClassAction tiles.
-
-## 2026-12-03 — ClassAction Fractal UI merge, FOUNDUP_SCOPE_REGISTRY & `/pfmall/classaction/*` HTTP API
-
-- Reconciled 4-state Fractal Tile Graph (`7912e809`) onto current `main` (`#2508`/`#2459`) in `public/member/`.
-- Refactored `public/member/js/mall-video-projection.js` to data-driven `FOUNDUP_SCOPE_REGISTRY` + `registerFoundUpScope`.
-- Extended `modules/foundups/pfmall/fractal_tile_graph.py` with `_add_classaction_fractal()`, `member_catalog_export.py` with `fractal_source_files.public.json` revision sync on `--fractal-graph`, and `modules/foundups/pfmall/http_api.py` with fail-closed `/pfmall/classaction/*` endpoints and `_require_classaction_operator` gating.
-- Regenerated `modules/foundups/pfmall/projections/fractal_tile_graph.public.json` and `fractal_source_files.public.json`.
-
-## 2026-12-02 — Integrate classaction FoundUp into p.fMALL catalog and presentation
-
-- Added `"classaction"` presentation override (`theme: "classaction"`, `hero_label: "CASES"`) in `modules/foundups/pfmall/member_presentation.py`.
-- Regenerated `public/member/mall-catalog.json` via `python -m modules.foundups.pfmall.member_catalog_export` (`18` active discovered manifests, `13` legacy Mall cards) and added `classaction` (`internal_app`, `topic_family: "resistance"`, `external_url: "https://foundups.com/classaction/"`) to `public/member/mall-video-catalog.json` (`17 -> 18` catalog cards).
-- Preserved all existing Mall tiles, deep links, and member gate invariants; live hosted discovery and physical-phone walkthrough remain pending. WSP 15/22/97/104.
+Classification: IMPLEMENTED_NOT_VALIDATED as a combined browser release.
+Focused mechanisms pass; fresh source-bound security, rendered desktop/phone,
+artifact boundary and hosted readback remain release gates. No production
+release or main merge is implied. WSP 00, 71, 91, 97, 99.
 
 ## 2026-12-01 — Regenerate legacy mall-catalog after progressive_execution_agent retirement
 
@@ -47,6 +54,37 @@
 - Added fail-closed registry eligibility filtering (`is_legacy_mall_eligible()`, `registry_path` defaulting to `modules/foundups/foundup_registry.json`) inside `build_mall_catalog()` and `export_mall_catalog()` in `member_catalog_export.py`, excluding entities missing from registry, with `mall_entry_status` in `{"not_listed", "not_applicable"}`, or with `public_surface_status == "hidden"`.
 - Preserved `PfmallShell.discover()` / `list_foundups()` internal manifest discovery (`18` valid local manifests unchanged), and regenerated `public/member/mall-catalog.json` via targeted `python -m modules.foundups.pfmall.member_catalog_export` (`18 -> 13` eligible entries; excluded `detect_ai`, `getk`, `layer_command`, `memory_horizon`, `shield`).
 - Left `public/member/mall-video-catalog.json`, `public/f/public_catalog.json`, `modules/foundups/pfmall/projections/*`, and `modules/foundups/foundup_registry.json` untouched.
+
+## 2026-11-28 — Continue Wave 5 desktop and caller navigation
+
+Reconcile the existing navigation/BYOF acceptance with desktop WikiTube as the
+fresh wide/fine-pointer default, explicit saved choices and phone Floating.
+The existing shared state/player stylesheet own the bounded candidate; no
+unmerged HPC runtime is imported. Actual portrait media in the earlier phone
+preview overflowed a desktop window and moved the queue/Dock below its viewport.
+Candidate/source/delivery and physical-device evidence remain distinct.
+
+Retain shared gesture, card flip, Fullscreen and app-owned universal canvas
+acceptance. Require evidenced FoundUp component navigation rather than treating
+graph cross-links as containment. The graph client is unmounted and its admitted
+API/public-root exclusions remain intact. Extend the existing AutoPost owner
+acceptance with shared scoped Search Dock and Camera-as-return to the actual
+validated caller, preserving the separate capture shutter and pending/recording
+guards. Existing HPC/AutoPost drafts own that work; these records do not certify
+its implementation or change production, auth, DNS or existing preview channels.
+
+## 2026-11-27 — Reconcile Wave 5 public Play and BYOF stage acceptance
+
+Updated existing navigation section 14 and the Mall roadmap with 012's compact
+overlay/no-reserved-block dock, dock-origin scoped content picker, identical
+canvas/video footprint, app-owned canvas gestures and state-preserving return.
+HPC remains the shared testbed; its unmerged #2439 lane is preserved. The public
+homepage/guest-route slice is independent of full canvas/Podcast delivery.
+Record measured rectangles, source/served-preview identity and signed-out gates;
+no runtime, provider, physical-phone or production result is claimed by this
+documentation change. Internal HPC wording stays in the existing private BYOF
+record. Validation: scoped diff review and whitespace check; no new tests or
+runtime execution for this acceptance-only edit. WSP00/10/15/22/50/71/97.
 
 ## 2026-11-26 — Port Fractal Tile Graph backend, patch API, schemas, projections, client & paper onto post-HPC main
 
@@ -855,3 +893,30 @@ quarantined). Backend manifest check passes for 1487 runtime files.
 These corrections preserve the current source checkpoint before scoped TV/network
 paging, rather than asserting that pending work is complete. No merge or production
 deployment is authorized. See PFMALL_V22_REGRESSION_MATRIX.md and coordinator receipts.
+## 2026-12-05 — Combine existing public Play, shared HUD and document owners
+
+Status: IMPLEMENTED_NOT_VALIDATED pending exact-source security and rendered
+acceptance. Existing Play #2483 owns the integration; the separate HPC and
+ClassAction branches and dirty worktrees are preserved. Adopted the qualified
+CEC/R4 HUD and Canvas interfaces selectively, ClassAction's manifest-approved
+public GitHub projection and strict pinned-blob exporter, and the existing
+shared tile/state/graph-client owners. Default Play still starts its paged Mall
+catalog. No held research editions, private source index or live reaction
+adapter is included.
+
+The player retains separate media and workspace state inside one viewer.
+Scoped collections preserve approved documents and synthetic cases; root
+Canvas uses a narrow shell source allowlist without creating a Mall FoundUp.
+The WAVE fork investigation found the retired Apache Wave lineage; no server
+is imported. A local read-only room adapter proves scope/revocation behavior
+while production honestly reports unavailable. Native HTML/text Canvas is the
+minimal compatible renderer; Mermaid and another Canvas library are deferred.
+
+WSP 00 bootstrap and tracker were executed. WSP 97 retrieval used the governed
+lexical fallback (UNKNOWN freshness, index gap reported), then exact source and
+owner receipts; no semantic acceptance or reindex is claimed. WSP 15 chose the
+bounded existing owners because actual browser state and source reconciliation
+require execution evidence. WSP 71/91 gates precede browser/hosting launch;
+WSP 99 receipt remains in the existing Wave 5 record. Paper and architecture
+release dependencies, CI, hosted readback and physical-device scope remain
+separate gates. No merge or deployment is claimed here.

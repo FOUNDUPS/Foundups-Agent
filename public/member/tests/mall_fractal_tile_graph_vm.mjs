@@ -31,6 +31,8 @@ const fieldSource = readFileSync(join(memberRoot, 'js', 'mall-tile-field.js'), '
 const restoreSource = readFileSync(join(memberRoot, 'js', 'mall-state-restore.js'), 'utf8');
 const dispatcherSource = readFileSync(join(memberRoot, 'js', 'pfmall-control-dispatcher.js'), 'utf8');
 const swSource = readFileSync(join(memberRoot, 'member-sw.js'), 'utf8');
+const shellCacheName = swSource.match(/const CACHE_NAME = '(pfmall-member-v\d+)';/)[1];
+const graphClientAsset = swSource.match(/'(\/member\/js\/mall-tile-graph-client\.js\?v=\d+)'/)[1];
 
 let checks = 0;
 function check(name, fn) {
@@ -1211,8 +1213,8 @@ await check('8. Dispatcher fractal commands, SW graph/patch boundaries & backwar
   const wait = [];
   handlers.get('install')({ waitUntil: p => wait.push(p) });
   await Promise.all(wait);
-  const memberCache = await caches.open('pfmall-member-v27');
-  assert.ok(await memberCache.match('/member/js/mall-tile-graph-client.js'), 'client JS precached in SHELL_ASSETS');
+  const memberCache = await caches.open(shellCacheName);
+  assert.ok(await memberCache.match(graphClientAsset), 'current client JS precached in SHELL_ASSETS');
 
   let interceptedPatch = false;
   handlers.get('fetch')({
@@ -1804,7 +1806,7 @@ if (existsSync(livePublicJsonPath)) {
       fetch: async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } })
     };
     runInNewContext(swSource, swCtx);
-    const memberCache = await caches.open('pfmall-member-v27');
+    const memberCache = await caches.open(shellCacheName);
     await memberCache.put('/member/css/member.css', new Response('body{}'));
     await memberCache.put('/member/mall-video-catalog.json', new Response('[]'));
     await memberCache.put('/member/fractal_tile_graph.public.json', new Response('{}'));
@@ -3243,9 +3245,25 @@ await check('30. Stages 2 & 3: Single H1F bottom pill, sticky HPC v26 top header
   assert.doesNotMatch(fieldCss, /\.fractal-clean-canvas \.mall-tile\.fractal-tile\s*\{[^}]*aspect-ratio:\s*auto;/s);
 });
 
-await check('31. ClassAction fractal Video-View (no fractalAllVideos fallback), React handoff, Read source supersession, Back & unfamiliar fixture tile', async () => {
-  const pubGraphPath = join(memberRoot, '..', '..', 'modules', 'foundups', 'pfmall', 'projections', 'fractal_tile_graph.public.json');
-  const pub = JSON.parse(readFileSync(pubGraphPath, 'utf8'));
+// ClassAction edition/dossier acceptance from #2510 remains held there. These invented
+// fixtures exercise the imported shared behaviors without importing or approving its data.
+function loadSyntheticClassActionGraph() {
+  const raw = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'classaction.synthetic-graph.json'), 'utf8'));
+  assert.equal(raw.fixture_kind, 'SYNTHETIC_TEST_ONLY');
+  assert.ok(!/https?:\/\//i.test(JSON.stringify(raw)), 'synthetic graph contains no source/attachment URLs');
+  const tiles = {};
+  for (const [tileId, overrides] of Object.entries(raw.tiles)) {
+    tiles[tileId] = makeTile({ ...overrides, tile_id: tileId,
+      metadata: { ...overrides.metadata, fixture_kind: 'SYNTHETIC_TEST_ONLY' } });
+  }
+  return { ...raw, tiles };
+}
+
+await check('31. SYNTHETIC ClassAction fractal Video-View (no fractalAllVideos fallback), React handoff, Read source supersession, Back & unfamiliar fixture tile', async () => {
+  const synthetic = loadSyntheticClassActionGraph();
+  const pub = projectPublicFixture(buildArchitectFixture());
+  Object.assign(pub.tiles, synthetic.tiles);
+  pub.tiles[pub.root_tile_id].children_tile_ids.push(synthetic.root_tile_id);
   const z99Id = 'tile:foundup:fixture_foundup_z99';
   pub.tiles[z99Id] = {
     tile_id: z99Id,
@@ -3258,7 +3276,7 @@ await check('31. ClassAction fractal Video-View (no fractalAllVideos fallback), 
     dag_edges: { cross_links: [], imports_tiles: [], used_by_foundups: [], reusable_candidates: [], oss_candidates: [], collection_refs: [], calls: [], reads_from: [], evaluates: [], runs_through: [], produces_receipt: [], verified_by: [] },
     lifecycle: { state: 'GREEN', state_label: 'Live' },
     wsp15_canonical: { priority_score: 10 },
-    action_target: { primary_url: 'https://fixture-z99.foundups.example/' },
+    action_target: {},
     search_keywords: ['fixture_foundup_z99', 'Z99'],
     metadata: { foundup_id: 'fixture_foundup_z99', foundup_kind: 'application' }
   };
@@ -3279,22 +3297,26 @@ await check('31. ClassAction fractal Video-View (no fractalAllVideos fallback), 
   assert.equal(tf.getFractalState().activeLeafTileId, z99Id);
   tf.navigateBack();
 
-  // Enter ClassAction FoundUp -> open TILE-DOC-01 (CUBE-CA-001 only)
+  // Enter ClassAction FoundUp -> open TILE-DOC-91 (CUBE-CA-901 only)
   const caTile = rt.doc.querySelector('.fractal-tile[data-tile-id="tile:foundup:classaction"]');
   assert.ok(caTile, 'tile:foundup:classaction present in public graph');
   caTile.fire('click');
   assert.equal(tf.getFractalState().currentFocusTileId, 'tile:foundup:classaction');
 
-  const doc1Tile = rt.doc.querySelector('.fractal-tile[data-tile-id="tile:classaction:TILE-DOC-01"]');
-  assert.ok(doc1Tile, 'TILE-DOC-01 open public tile present');
+  const originScrollOwner = rt.wrapper;
+  originScrollOwner.scrollTop = 73;
+  tf.explodeTile('tile:classaction:CUBE-CA-901');
+  originScrollOwner.scrollTop = 123;
+  const doc1Tile = rt.doc.querySelector('.fractal-tile[data-tile-id="tile:classaction:TILE-DOC-91"]');
+  assert.ok(doc1Tile, 'TILE-DOC-91 open public tile present');
   doc1Tile.fire('click');
   const leaf = rt.doc.getElementById('fractalLeafSurface');
-  assert.equal(tf.getFractalState().activeLeafTileId, 'tile:classaction:TILE-DOC-01');
+  assert.equal(tf.getFractalState().activeLeafTileId, 'tile:classaction:TILE-DOC-91');
   assert.ok(leaf.querySelector('[data-ca-edition-rev]'), 'edition revision badge shown');
-  assert.ok(leaf.querySelector('[data-ca-section-anchor="sec-1-hencely-rule"]'), 'section anchor selector shown');
+  assert.ok(leaf.querySelector('[data-ca-section-anchor="synthetic-section-one"]'), 'section anchor selector shown');
 
   // Switch to Videos while global fractalAllVideos is populated -> MUST NOT fall back to unrelatedGlobal01
-  const vidRes = tf.enterVideoLaneView('tile:classaction:TILE-DOC-01');
+  const vidRes = tf.enterVideoLaneView('tile:classaction:TILE-DOC-91');
   assert.equal(vidRes.ok, true);
   assert.equal(vidRes.videoCount, 0);
   const grid = rt.doc.getElementById('fractalTileGrid');
@@ -3303,32 +3325,32 @@ await check('31. ClassAction fractal Video-View (no fractalAllVideos fallback), 
 
   // The tile supplies reader position. The admitted Mall creates the capture session.
   const handoff = tf.buildClassActionReactHandoff({
-    tileId: 'tile:classaction:TILE-DOC-01',
-    caseId: 'CUBE-CA-001',
-    docId: 'TILE-DOC-01',
-    sectionAnchor: 'sec-1-ca001-fit',
+    tileId: 'tile:classaction:TILE-DOC-91',
+    caseId: 'CUBE-CA-901',
+    docId: 'TILE-DOC-91',
+    sectionAnchor: 'synthetic-section-two',
     scrollOffset: 120
   });
   assert.equal(handoff.url, undefined);
   const retUrl = new URL(handoff.returnTo);
-  assert.equal(retUrl.searchParams.get('ca_case'), 'CUBE-CA-001');
-  assert.equal(retUrl.searchParams.get('ca_doc'), 'TILE-DOC-01');
-  assert.equal(retUrl.searchParams.get('ca_sec'), 'sec-1-ca001-fit');
+  assert.equal(retUrl.searchParams.get('ca_case'), 'CUBE-CA-901');
+  assert.equal(retUrl.searchParams.get('ca_doc'), 'TILE-DOC-91');
+  assert.equal(retUrl.searchParams.get('ca_sec'), 'synthetic-section-two');
   assert.match(handoff.reshareNotice, /unlisted YouTube link can reshare/i);
 
   // Scoped approved unlisted reaction requires guest consent, filters out wrong doc/unapproved
-  const currentRev = pub.tiles['tile:classaction:TILE-DOC-01'].metadata.edition_revision;
+  const currentRev = pub.tiles['tile:classaction:TILE-DOC-91'].metadata.edition_revision;
   const observations = [
-    { reaction_id: 'r1', case_id: 'CUBE-CA-001', doc_id: 'TILE-DOC-01', edition_revision: currentRev, section_anchor: 'sec-1-ca001-fit', video_id: 'caReact001', title: 'Hencely Reaction', duration_ms: 45000, privacy_status: 'unlisted', status: 'approved', audience: 'PUBLIC_APPROVED' },
-    { reaction_id: 'r4', case_id: 'CUBE-CA-001', doc_id: 'TILE-DOC-01', edition_revision: 'sha256:oldrev000', video_id: 'caEarlier01', title: 'Earlier edition', duration_ms: 45000, privacy_status: 'unlisted', status: 'approved', audience: 'PUBLIC_APPROVED' },
-    { reaction_id: 'r2', case_id: 'CUBE-CA-002', doc_id: 'TILE-DOC-02', edition_revision: 'sha256:other', video_id: 'caReact002', title: 'Wrong Doc Reaction', duration_ms: 30000, privacy_status: 'unlisted', status: 'approved', audience: 'PUBLIC_APPROVED' },
-    { reaction_id: 'r3', case_id: 'CUBE-CA-001', doc_id: 'TILE-DOC-01', edition_revision: currentRev, video_id: 'caPending03', title: 'Unapproved Reaction', duration_ms: 30000, privacy_status: 'unlisted', status: 'pending', audience: 'PUBLIC_APPROVED' }
+    { reaction_id: 'r1', case_id: 'CUBE-CA-901', doc_id: 'TILE-DOC-91', edition_revision: currentRev, section_anchor: 'synthetic-section-two', video_id: 'caReact001', title: 'SYNTHETIC reaction one', duration_ms: 45000, privacy_status: 'unlisted', status: 'approved', audience: 'PUBLIC_APPROVED' },
+    { reaction_id: 'r4', case_id: 'CUBE-CA-901', doc_id: 'TILE-DOC-91', edition_revision: 'sha256:oldrev000', video_id: 'caEarlier01', title: 'Earlier edition', duration_ms: 45000, privacy_status: 'unlisted', status: 'approved', audience: 'PUBLIC_APPROVED' },
+    { reaction_id: 'r2', case_id: 'CUBE-CA-902', doc_id: 'TILE-DOC-92', edition_revision: 'sha256:other', video_id: 'caReact002', title: 'Wrong Doc Reaction', duration_ms: 30000, privacy_status: 'unlisted', status: 'approved', audience: 'PUBLIC_APPROVED' },
+    { reaction_id: 'r3', case_id: 'CUBE-CA-901', doc_id: 'TILE-DOC-91', edition_revision: currentRev, video_id: 'caPending03', title: 'Unapproved Reaction', duration_ms: 30000, privacy_status: 'unlisted', status: 'pending', audience: 'PUBLIC_APPROVED' }
   ];
   tf.setClassActionReactions(observations.map(row => ({ ...row, embeddable: true, public_playlist: false,
     link_reshare_consent: true, guest_viewing_consent: true })));
-  assert.equal(tf.getClassActionVideosForTile('tile:classaction:TILE-DOC-01').length, 0, 'blocked before guest consent');
+  assert.equal(tf.getClassActionVideosForTile('tile:classaction:TILE-DOC-91').length, 0, 'blocked before guest consent');
   tf.setClassActionGuestConsent(true);
-  const visibleCa = tf.getClassActionVideosForTile('tile:classaction:TILE-DOC-01');
+  const visibleCa = tf.getClassActionVideosForTile('tile:classaction:TILE-DOC-91');
   assert.equal(visibleCa.length, 1);
   assert.equal(visibleCa[0].video_id, 'caReact001');
 
@@ -3337,24 +3359,49 @@ await check('31. ClassAction fractal Video-View (no fractalAllVideos fallback), 
   assert.equal(openedCard.ok, true);
   assert.ok(leaf.querySelector('[data-ca-read-source="true"]'), 'Read source button rendered on ClassAction reaction stage');
   const readRes = tf.openClassActionSourceFromReaction({
-    caseId: 'CUBE-CA-001',
-    docId: 'TILE-DOC-01',
+    caseId: 'CUBE-CA-901',
+    docId: 'TILE-DOC-91',
     editionRevision: 'sha256:oldrev000',
-    sectionAnchor: 'sec-1-ca001-fit',
+    sectionAnchor: 'synthetic-section-two',
     scrollOffset: 42
   });
   assert.equal(readRes.ok, true);
-  assert.equal(readRes.readingAnchor.docId, 'TILE-DOC-01');
-  assert.equal(readRes.readingAnchor.sectionAnchor, 'sec-1-ca001-fit');
+  assert.equal(readRes.readingAnchor.docId, 'TILE-DOC-91');
+  assert.equal(readRes.readingAnchor.sectionAnchor, 'synthetic-section-two');
   assert.ok(leaf.querySelector('[data-ca-superseded-warning="true"]'), 'superseded edition warning shown for older revision');
 
+  // Native Back closes the source drawer, restores its original reader frame,
+  // then closes that reader before returning to its containing synthetic case list.
+  assert.equal(tf.navigateBack().closedDrawer, true);
+  assert.equal(tf.getFractalState().mediaLaneId, 'tile:classaction:TILE-DOC-91');
+  tf.navigateBack();
+  assert.equal(tf.getFractalState().activeLeafTileId, 'tile:classaction:TILE-DOC-91');
+  assert.equal(tf.getFractalState().mediaLaneId, null);
+  assert.equal(tf.getFractalState().selectedTileId, 'tile:classaction:TILE-DOC-91');
+  assert.equal(originScrollOwner.scrollTop, 123, 'original document-list scroll restored');
+  assert.equal(tf.navigateBack().closedDrawer, true);
   tf.navigateBack();
   assert.equal(tf.getFractalState().currentFocusTileId, 'tile:foundup:classaction');
+  assert.equal(tf.getFractalState().selectedTileId, 'tile:classaction:CUBE-CA-901');
+  assert.equal(originScrollOwner.scrollTop, 73, 'containing scope scroll restored');
 });
 
-await check('32. Approved public FoundUp directory (hidden/unregistered excluded, discoverable non-portfolio included), ClassAction tiles, + Propose gate & AutoPost handoff', async () => {
-  const guestDir = JSON.parse(readFileSync(join(memberRoot, 'foundup-directory.json'), 'utf8'));
-  const openResearch = JSON.parse(readFileSync(join(memberRoot, '..', 'classaction', 'open-research.json'), 'utf8'));
+await check('32. Approved public FoundUp directory (hidden/unregistered excluded, discoverable non-portfolio included), SYNTHETIC ClassAction tiles, UI Propose gate & mocked AutoPost handoff', async () => {
+  // Source public identity set is real; only the legacy graph-shaped transport and child data are test fixtures.
+  const catalog = JSON.parse(readFileSync(join(memberRoot, 'mall-video-catalog.json'), 'utf8'));
+  const publicRows = catalog.filter(row => typeof row.canonical_foundup_id === 'string');
+  const ids = publicRows.map(row => 'tile:foundup:' + row.canonical_foundup_id);
+  assert.equal(new Set(ids).size, ids.length, 'actual public catalog has no duplicate canonical scopes');
+  const guestDir = { schema_version: 'mall.guest_directory.v1', scope: 'public_mall', root_tile_id: 'tile:mall:root', tiles: {
+    'tile:mall:root': makeTile({ tile_id: 'tile:mall:root', parent_tile_id: null, children_tile_ids: ids })
+  }};
+  for (const row of publicRows) {
+    const id = 'tile:foundup:' + row.canonical_foundup_id;
+    guestDir.tiles[id] = makeTile({ tile_id: id, display_name: row.name || row.title || row.foundup_id,
+      search_keywords: [row.canonical_foundup_id], metadata: { foundup_id: row.canonical_foundup_id } });
+  }
+  const openResearch = loadSyntheticClassActionGraph();
+  const fetchedPaths = [];
   const rt = createRuntime();
   rt.sandbox.window.mallVideoProjection = {
     resolve(loc) {
@@ -3364,9 +3411,11 @@ await check('32. Approved public FoundUp directory (hidden/unregistered excluded
   };
   rt.sandbox.fetch = async (url) => {
     const s = String(url);
-    if (s.includes('foundup-directory.json')) return { ok: true, async json() { return structuredClone(guestDir); } };
-    if (s.includes('open-research.json')) return { ok: true, async json() { return structuredClone(openResearch); } };
-    return { ok: false, async json() { return {}; } };
+    fetchedPaths.push(s);
+    if (s === '/member/foundup-directory.json') return { ok: true, async json() { return structuredClone(guestDir); } };
+    if (s === '/classaction/open-research.json') return { ok: true, async json() { return structuredClone(openResearch); } };
+    if (s === '/member/mall-video-catalog.json') return { ok: true, async json() { return []; } };
+    throw new Error('Unexpected network effect in synthetic graph test: ' + s);
   };
   const tf = rt.sandbox.window.mallTileField;
   await tf.mountGuestDirectory('mall');
@@ -3397,7 +3446,7 @@ await check('32. Approved public FoundUp directory (hidden/unregistered excluded
     assert.equal(renderedIds.includes(forbiddenId), false, 'Hidden or unapproved tile leaked into public directory: ' + forbiddenId);
   }
 
-  // Search and sort across all 35+ tiles without leaving PLAY FOUNDUPS
+  // Search and sort the actual approved public identity set in the existing field
   tf.searchCatalog('ClassAction');
   const filteredCards = Array.from(gridEl.querySelectorAll('.fractal-tile'));
   assert.ok(filteredCards.some(el => el.getAttribute('data-tile-id') === 'tile:foundup:classaction'));
@@ -3411,9 +3460,9 @@ await check('32. Approved public FoundUp directory (hidden/unregistered excluded
   const liveGrid = rt.doc.getElementById('fractalTileGrid');
   const l1Cards = Array.from(liveGrid.querySelectorAll('.fractal-tile')).map(el => el.getAttribute('data-tile-id'));
   for (const l1Id of [
-    'tile:classaction:CUBE-CA-001', 'tile:classaction:CUBE-CA-003',
-    'tile:classaction:CUBE-CA-004', 'tile:classaction:CUBE-CA-002',
-    'tile:classaction:TILE-PLUS-PROPOSE', 'tile:classaction:TILE-DOC-00',
+    'tile:classaction:CUBE-CA-901', 'tile:classaction:CUBE-CA-903',
+    'tile:classaction:CUBE-CA-904', 'tile:classaction:CUBE-CA-902',
+    'tile:classaction:TILE-PLUS-PROPOSE', 'tile:classaction:TILE-DOC-90',
     'tile:classaction:action.attorney_portal', 'tile:classaction:action.skills_feedback'
   ]) {
     assert.ok(l1Cards.includes(l1Id), 'Missing ClassAction L1 tile: ' + l1Id);
@@ -3426,7 +3475,8 @@ await check('32. Approved public FoundUp directory (hidden/unregistered excluded
   const leaf = rt.doc.getElementById('fractalLeafSurface');
   assert.ok(leaf.querySelector('[data-ca-membership-gate="true"]'), '+ Propose / Launch shows membership gate when signed out');
 
-  // Member -> + Propose / Launch shows Red Dog Quarantine CA-v1 intake; Doc -> Split/Full-Screen & Record Video AutoPost handoff
+  // Local member UI stub reveals the form; it grants no server authority and never submits.
+  // Real edition approvals, server authorization and live capture remain with the held ClassAction owner.
   const startedCaptures = [];
   rt.sandbox.window.classActionResearch = {
     isMember: () => true,
@@ -3439,19 +3489,19 @@ await check('32. Approved public FoundUp directory (hidden/unregistered excluded
   assert.ok(leaf.querySelector('[data-ca-launch-form="true"]'), '+ Propose / Launch shows Red Dog Quarantine CA-v1 form for members');
   tf.navigateBack();
 
-  // Case CUBE-CA-001 -> Level 2 shows action tiles + docs
-  tf.explodeTile('tile:classaction:CUBE-CA-001');
+  // Case CUBE-CA-901 -> Level 2 shows action tiles + docs
+  tf.explodeTile('tile:classaction:CUBE-CA-901');
   const l2Cards = Array.from(liveGrid.querySelectorAll('.fractal-tile')).map(el => el.getAttribute('data-tile-id'));
   for (const actId of [
     'tile:classaction:action.harmed', 'tile:classaction:action.attorney_portal',
     'tile:classaction:action.add_documentation', 'tile:classaction:action.assign_compute',
-    'tile:classaction:action.reaction_video', 'tile:classaction:TILE-DOC-01'
+    'tile:classaction:action.reaction_video', 'tile:classaction:TILE-DOC-91'
   ]) {
-    assert.ok(l2Cards.includes(actId), 'Missing CUBE-CA-001 L2 tile: ' + actId);
+    assert.ok(l2Cards.includes(actId), 'Missing CUBE-CA-901 L2 tile: ' + actId);
   }
 
-  // Open TILE-DOC-01 -> toggle Split/Full-Screen -> click Record Video (60s AutoPost)
-  tf.explodeTile('tile:classaction:TILE-DOC-01');
+  // Open TILE-DOC-91 -> toggle Split/Full-Screen -> click Record Video (60s AutoPost)
+  tf.explodeTile('tile:classaction:TILE-DOC-91');
   const toggleBtn = leaf.querySelector('[data-ca-canvas-toggle="true"]');
   assert.ok(toggleBtn, 'Doc reader includes Full Screen / Split View canvas toggle');
   toggleBtn.fire('click');
@@ -3460,8 +3510,10 @@ await check('32. Approved public FoundUp directory (hidden/unregistered excluded
   assert.ok(reactBtn, 'Doc reader includes Record Video (60s AutoPost) action');
   reactBtn.fire('click');
   assert.equal(startedCaptures.length, 1);
-  assert.equal(startedCaptures[0].scope.docId, 'TILE-DOC-01');
-  assert.ok(startedCaptures[0].handoff.returnTo.includes('ca_doc=TILE-DOC-01'));
+  assert.equal(startedCaptures[0].scope.docId, 'TILE-DOC-91');
+  assert.ok(startedCaptures[0].handoff.returnTo.includes('ca_doc=TILE-DOC-91'));
+  assert.equal(startedCaptures[0].handoff.url, undefined, 'mock records intent only, never an upload or publication URL');
+  assert.deepEqual(fetchedPaths, ['/member/foundup-directory.json', '/member/mall-video-catalog.json', '/classaction/open-research.json']);
 });
 
 console.log(`mall_fractal_tile_graph_vm.mjs: ${checks} passed.`);

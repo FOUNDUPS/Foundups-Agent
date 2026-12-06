@@ -1,5 +1,10 @@
 # ClassAction FoundUp ModLog
 
+## 2026-12-06 — Shared Mall reconciliation, preview pending
+
+The current shared Mall owns ClassAction navigation, the four pinned documents, the team gate and the Dock. The six public editions are available as data. Their in-player reaction and capture wiring still requires review. Preserve the historical implementation at commit `06539c8679da0e3c7ad9bc9ec5cc6d050c67fe6f` for comparison. Legacy CSS, scripts and HTML are test fixtures only. Do not deploy them. Keep operator services disabled without explicit configuration. Earlier receipts below describe their original builds. They do not certify this revision.
+
+
 ## 2026-12-03 — Public GitHub Docs Projection, Shared WikiTube Canvas Reader & Fail-Closed Team Auth (`PLAY-CA-PUBLIC-DOCS-TEAM-20261203` + Slice 2 `O:(2)`)
 - **Why**: Implement 012's architecture correction on PR `#2510`: let public guests discover ClassAction in the shared public Mall, open its manifest-approved, non-sensitive public GitHub documentation and read-only skills directly inside the existing `#videoPlayerFullscreen` WikiTube Canvas and `.video-player-queue-rail` (never executing skills, never spawning a separate `480x460` reader window), preserve reading position across `Full-screen section -> Videos -> Read Source`, gate participation/add/edit/team surfaces behind one contextual Gate with fail-closed server-side role verification (no auto-submit, zero private leaks, membership/payment/BYO compute grant no team access), and expose strictly one existing-style `.mall-grid-add-video` Plus button inside ClassAction.
 - **What Changed**:

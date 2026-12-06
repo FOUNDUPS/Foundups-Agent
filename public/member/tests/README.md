@@ -1,5 +1,20 @@
 # Member Mall tests
 
+## Shared workspace candidate — 2026-12-05
+
+`mall_shared_workspace_browser.py` accepts an already owned finite loopback
+server. It verifies served file hashes and separates actual public-origin
+routing with closed transport from fresh and worker-warm loopback tests. Its
+provider model and synthetic read-only room adapter do not qualify live media,
+physical Safari or Home Screen startup. Run only after source-bound security
+review through the existing bounded child-process owner.
+
+`mall_wave_rooms_vm.mjs` covers room context, denial, expiry, revocation and late
+results. `mall_scoped_collections_vm.mjs` covers the existing field's scoped
+collections and root Canvas return. The exporter tests in
+`modules/foundups/pfmall/tests/test_public_docs_projection.py` bind approved
+sources to exact Git blobs and keep excluded sources out of emitted payloads.
+
 ## VOTE typed media qualification — 2026-11-25
 
 The existing `mall_phone_ui_browser.py` adds `vote-native-cards`,
@@ -88,6 +103,9 @@ fresh test run.
 ## Current v23 qualification
 
 The public Mall uses the existing six-item discovery pager and shared player.
+When the first page fits without scrolling, the grid appends a bounded page
+to create a scroll range. Further pages follow normal scrolling or the
+existing manual control.
 Selecting a video-backed card replaces the all-Mall field with that source's
 video grid. Portrait floats above the field; compact landscape retains the
 floating stage with a clear browsing region beside it. Back to Mall and the
@@ -108,6 +126,10 @@ Use the existing Python 3.12 Playwright runtime without installing dependencies:
 - `mall_scoped_video_browser.py --player-policy`, `--header-only`,
   `--discovery-cards`, `--entry-regressions`: retained HPC, header, cards,
   entry gates, controls and state. The default legacy runner remains separate.
+- `python -B public/member/tests/mall_scoped_video_browser.py --public-navigation [evidence-dir]`:
+  signed-out catalog scrolling, canonical HPC and VoteBallots tile activation,
+  and native Back with measured dock and scroll at desktop, iPhone 11, 12 and
+  16 Pro viewport sizes. Provider and browser network are controlled fixtures.
 
 Source hashes and final commit bindings belong in each run receipt; a command
 listed here is not a pass. Local routes, provider events and account state are
@@ -225,6 +247,15 @@ not prove deployed routing, real browser layout, authentication-provider
 availability, token deployment, liquidity or trading.
 
 ## v26 phone qualification
+
+The existing `mall_phone_ui_browser.py` also owns the desktop-default checks.
+Select `--case desktop-default-wikitube --case desktop-native-wikitube
+--case phone-default-floating --phone-size 414x896`, then the phone case alone
+at `--phone-size 402x874`, through the existing finite qualification runner.
+Desktop cases measure actual stage/queue/Dock bounds and hit testing through
+the500px-height case, the899/900px boundary, explicit saved destinations and
+caller return. Controlled YouTube and private native/fallback results remain
+separate from physical-device, provider and public-preview acceptance.
 
 The v26 candidate freezes v25 as a comparison. `mall_product_state_vm.mjs`
 executes the actual v26 worker, including direct v18/v25 cache retirement while

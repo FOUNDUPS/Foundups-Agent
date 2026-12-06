@@ -64,7 +64,7 @@ PUBLIC_DESCRIPTIONS = {
     "antifafm_001": "Independent radio, resistance music, and live broadcast FoundUp.",
     "autopost": "Capture, review, and publish short videos using the shared FoundUps camera.",
     "science_swarm_hub": "Hub for community science and collaborative research.",
-    "classaction": "Synthetic ClassAction container UI proof inside the shared Play FoundUps Mall. Document-specific public clearance is pending.",
+    "classaction": "ClassAction public research and approved documentation in the shared Play FoundUps Mall.",
 }
 
 ALIASES = {

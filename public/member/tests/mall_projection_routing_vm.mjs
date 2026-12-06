@@ -64,9 +64,12 @@ const memberSdkBoot = inlineScript(memberHtml, 'const dedicatedVideoHost');
 const productBoot = inlineScript(memberHtml, 'const publicVideoScope');
 const ssoBoot = inlineScript(callbackHtml, "window.addEventListener('load'");
 const canonicalBoot = inlineScript(canonicalHtml, 'var PUBLIC_CATALOG_URL');
-const canonicalReaderHead = inlineScript(canonicalHtml, 'document.documentElement.hidden = true');
+assert.equal(inlineScript(canonicalHtml, 'document.documentElement.hidden = true'), canonicalBoot,
+  'the registered reader dispatch must remain inside the single canonical route owner');
 const directReaderHead = inlineScript(classActionHtml, 'document.documentElement.hidden = true');
-const oldWorkflowBoot = inlineScript(classActionHtml, "for (const file of ['classaction-data.js'");
+// The combined reader deliberately ships no legacy case/workflow bootstrap.
+assert.ok(!classActionHtml.includes('classaction-data.js'));
+const oldWorkflowBoot = '';
 const oauthStart = rootHtml.indexOf('async function handleClerkSignIn(');
 const oauthEnd = rootHtml.indexOf('// Attach sign-in handlers', oauthStart);
 assert.ok(oauthStart > 0 && oauthEnd > oauthStart, 'actual bounded gateway OAuth handler exists');
@@ -206,6 +209,17 @@ function forbidHtmlWrites(node) {
   });
   return () => writes;
 }
+
+await check('public Play CTA follows the gateway hero before How without an auth hook', () => {
+  const hero = rootHtml.indexOf('<section class="hero">');
+  const heroEnd = rootHtml.indexOf('</section>', hero);
+  const how = rootHtml.indexOf('<section id="how">');
+  const match = rootHtml.match(/<a\b[^>]*\bid="playFoundupsCta"[^>]*>Play FoundUps<\/a>/);
+  assert.ok(match && hero >= 0 && heroEnd > hero && match.index > heroEnd && match.index < how);
+  assert.match(match[0], /\bhref="https:\/\/play\.foundups\.com\/"/);
+  assert.ok(!/\bon[a-z]+\s*=|javascript:/i.test(match[0]));
+  assert.equal(rootHtml.match(/\bid="playFoundupsCta"/g).length, 1);
+});
 
 await check('actual dev harness catch renders hostile error text without parent HTML writes', async () => {
   const h = runtime(preview + '/member/', { autoNodes: true });
@@ -399,13 +413,15 @@ await check('same-host contribution review saves typed context only after explic
   }
 });
 
-await check('actual dock Add action distinguishes Mall creation from HPC selected-video context', () => {
+await check('permitted dock Add callback distinguishes Mall creation from HPC selected-video context', () => {
   for (const [scope, videoId] of [[undefined, 'abcDEF_12-3'], ['hpc', 'abcDEF_12-3'], ['hpc', 'invalid']]) {
     const h = runtime(preview + '/member/', { actualState: true });
     h.document.documentElement.dataset.mallVideoScope = scope;
     h.win.mallVideoPlayer = { getCurrentVideoId: () => videoId };
     const add = h.caller();
-    h.run('var add = document.activeElement; var showContributionReview = window.mallVideoProjection.showContributionReview;\n' + dockAddHandler,
+    // This fixture permits the callback; --public-entry checks the rendered
+    // host policy, including hidden/disabled controls and synthetic clicks.
+    h.run('var publicBrowseOnly = false; var add = document.activeElement; var showContributionReview = window.mallVideoProjection.showContributionReview;\n' + dockAddHandler,
       'mall-video-projection.js#actual-dock-add-handler');
     add.dispatch('click');
     const dialog = h.dialog();
@@ -501,6 +517,81 @@ await check('isolated v26 controls, gestures and home previews are read-only whi
   }
 });
 
+await check('only the dated Wave 5 preview families receive public guest boot', () => {
+ for (const family of ['play-wave5-20261127', 'play-wave5-phone-20261127', 'play-wave5-pc-20261128', 'play-wave5-entry-20261203', 'play-wave5-release-20261205', 'play-wave5-v29-20261205', 'play-wave5-canvas-20261205']) {
+  for (const domain of ['web.app', 'firebaseapp.com']) {
+    const h = runtime('https://foundupscom--' + family + '-abc123.' + domain + '/');
+    assert.equal(h.api.hostScope(h.win.location), 'mall');
+    assert.equal(h.api.shouldLoadMemberAuth(h.win.location), false);
+    h.run(landingBoot, 'root.html#landing');
+    assert.deepEqual(h.calls.replace, ['/member/']);
+    const guest = runtime('https://foundupscom--' + family + '-abc123.' + domain + '/member/');
+    guest.api.mount = scope => guest.calls.mounts.push(scope);
+    guest.run(memberSdkBoot, 'member.html#sdk'); guest.run(productBoot, 'member.html#productDiscoveryBoot');
+    assert.deepEqual(guest.calls.mounts, ['mall']);
+    assert.deepEqual(guest.calls.sdk, []); assert.deepEqual(guest.calls.fetches, []);
+    const admission = runtime('https://foundupscom--' + family + '-abc123.' + domain + '/member/?signin=required');
+    assert.equal(admission.api.shouldLoadMemberAuth(admission.win.location), true);
+  }
+ }
+  for (const family of ['play-wave5-20261126', 'play-wave5-202611270', 'play-wave5-20261127-extra', 'play-wave5',
+    'play-wave5-phone-20261126', 'play-wave5-phone-202611270', 'play-wave5-phone-20261127-extra', 'play-wave5-phone',
+    'play-wave5-pc-20261127', 'play-wave5-pc-202611280', 'play-wave5-pc-20261128-extra', 'play-wave5-pc',
+    'play-wave5-entry-20261202', 'play-wave5-entry-202612030', 'play-wave5-entry-20261203-extra', 'play-wave5-entry',
+    'play-wave5-v28-20261205', 'play-wave5-v29-20261204', 'play-wave5-v29-202612050', 'play-wave5-v29-20261205-extra',
+    'play-wave5-canvas-20261204', 'play-wave5-canvas-202612050', 'play-wave5-canvas-20261205-extra', 'play-wave5-canvas']) {
+    const h = runtime('https://foundupscom--' + family + '-abc123.web.app/member/');
+    assert.equal(h.api.hostScope(h.win.location), null, family);
+    assert.equal(h.api.shouldLoadMemberAuth(h.win.location), true, family);
+  }
+  for (const family of ['play-wave5-phone-20261127', 'play-wave5-pc-20261128', 'play-wave5-entry-20261203', 'play-wave5-v29-20261205', 'play-wave5-canvas-20261205']) {
+   for (const suffix of ['abc_123.web.app', 'abc123.web.app.evil.example', '.web.app']) {
+    const h = runtime('https://foundupscom--' + family + '-' + suffix + '/member/');
+    assert.equal(h.api.hostScope(h.win.location), null, family + suffix);
+   }
+  }
+});
+
+await check('shared-stage previews reuse public HPC dispatch and keep every admission intent gated', () => {
+ for (const family of ['play-wave5-v29-20261205', 'play-wave5-canvas-20261205']) {
+  for (const domain of ['web.app', 'firebaseapp.com']) {
+    const origin = 'https://foundupscom--' + family + '-abc123.' + domain;
+    const hpc = runtime(origin + '/member/?foundup=hpc');
+    hpc.api.mount = scope => hpc.calls.mounts.push(scope);
+    hpc.run(memberSdkBoot, 'member.html#sdk');
+    hpc.run(productBoot, 'member.html#productDiscoveryBoot');
+    assert.deepEqual(hpc.calls.mounts, ['hpc']);
+    assert.deepEqual(hpc.calls.sdk, []); assert.deepEqual(hpc.calls.fetches, []);
+    for (const query of ['signin=required', 'auth=failed', 'admission=resume', 'invite=x',
+      'invitation=x', 'code=x', 'state=x', 'error=x', '__clerk_status=x']) {
+      const gated = runtime(origin + '/member/?foundup=hpc&' + query);
+      assert.equal(gated.api.resolve(gated.win.location), null, query);
+      assert.equal(gated.api.shouldLoadMemberAuth(gated.win.location), true, query);
+    }
+    const callback = runtime(origin + '/sso-callback/');
+    assert.equal(callback.api.shouldLoadMemberAuth(callback.win.location), true);
+    assert.equal(callback.api.resolve(callback.win.location), null);
+  }
+ }
+});
+
+await check('ordinary Play tiles resolve only registered public destinations', () => {
+  const h = runtime('https://play.foundups.com/member/');
+  assert.equal(h.api.publicBrowsePath('hpc'), 'https://hpc.foundups.com/');
+  assert.equal(h.api.publicBrowsePath('voteballots'), '/member/?foundup=voteballots');
+  for (const id of ['classaction', 'autopost', '/member/foundup.html?id=hpc', 'https://hpc.foundups.com/', null]) {
+    assert.equal(h.api.publicBrowsePath(id), null);
+  }
+  for (const location of [
+    'https://foundups.com/member/', 'https://hpc.foundups.com/member/',
+    'https://play.foundups.com/member/?foundup=voteballots',
+    'https://play.foundups.com/member/?admission=resume',
+    'https://play.foundups.com/member/?enter=hpc'
+  ]) {
+    assert.equal(h.api.publicBrowsePath('hpc', new URL(location)), null, location);
+  }
+});
+
 await check('data-driven FoundUp scope registry routes classaction, vote preview, and unfamiliar fixture FoundUps', () => {
   const caRoot = new URL('https://classaction.foundups.com/');
   const h = runtime(caRoot.href);
@@ -584,8 +675,8 @@ await check('ClassAction aliases transfer directly into the same player and pres
   const reader = '/member/?foundup=classaction';
   for (const path of ['/f/classaction', '/f/classaction/', '/f/classaction/app', '/classaction/', '/classaction/index.html']) {
     const h = runtime(directoryPreview + path + '?return_to=https://elsewhere.invalid/', { autoNodes: true });
-    h.run(path.startsWith('/f/') ? canonicalReaderHead : directReaderHead);
-    h.run(path.startsWith('/f/') ? canonicalBoot : oldWorkflowBoot);
+    if (path.startsWith('/f/')) h.run(canonicalBoot);
+    else { h.run(directReaderHead); h.run(oldWorkflowBoot); }
     assert.equal(h.document.documentElement.hidden, true);
     assert.deepEqual(h.calls.replace, [reader]);
     assert.deepEqual([h.calls.fetches, h.calls.sdk], [[], []]);

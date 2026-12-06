@@ -21,7 +21,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from modules.foundups.pfmall.api import get_default_shell, list_foundups, reset_default_shell
 from modules.foundups.pfmall.fractal_tile_graph import (
@@ -549,6 +549,37 @@ def export_architect_source_file_index(
 
 PUBLIC_DOCS_SCHEMA_VERSION = "pfmall_public_docs_projection.v1"
 _PUBLIC_DOCS_APPROVAL_STATUS = "MANIFEST_APPROVED_PUBLIC_GITHUB"
+_SHELL_DOCS_APPROVAL_STATUS = "SHELL_ALLOWLIST_APPROVED_PUBLIC_GITHUB"
+# The Mall is the shell, not a registered FoundUp. This narrow release allowlist
+# is separate from registry visibility and each FoundUp's manifest approval.
+# Public GitHub commit:path/blob identities were verified on 2026-12-05.
+_ROOT_SHELL_PUBLIC_DOCUMENTATION = {
+    "approval_status": _SHELL_DOCS_APPROVAL_STATUS,
+    "repository": "FOUNDUPS/Foundups-Agent",
+    "pinned_revision": "71225fdb372a7239765631156a4b8aaa5d1c3a87",
+    "source_branch": "main",
+    "overview": {
+        "outcome": "Read the public FoundUps overview, architecture, roadmap and research inventory in the shared Mall Canvas.",
+        "solution": "A narrow shell allowlist of exact public GitHub revisions, rendered read-only by the existing shared stage.",
+        "pain": "Public repository presence alone must not publish arbitrary registry or team material.",
+    },
+    "sources": [
+        {"doc_id": "mall-readme", "kind": "document", "title": "FoundUps Overview", "source_path": "README.md",
+         "pinned_revision": "908b47b369bb5c1f20478a751875617a51585108", "git_blob_sha": "56c6080f4edf8417b22b44b06e9e58ce4df84c2f"},
+        {"doc_id": "mall-vision", "kind": "document", "title": "FoundUps Vision and Master Architecture", "source_path": "modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md",
+         "pinned_revision": "88d0b4dc9373388f53673cf242a1351527fafe17", "git_blob_sha": "ecbaa1d36d884c788e9647f21563e292744a6e44"},
+        {"doc_id": "mall-roadmap", "kind": "roadmap", "title": "FoundUps System Roadmap", "source_path": "ROADMAP.md",
+         "pinned_revision": "f71dc2477e7d55f65600b87ebde1489f78adf98a", "git_blob_sha": "5b66257ba7e05cac89304f8ffcd8aea93d10c704"},
+        {"doc_id": "mall-papers-index", "kind": "document", "collection": "papers", "title": "Public Research Papers Inventory", "source_path": "WSP_knowledge/docs/Papers/README.md",
+         "pinned_revision": "14a10e9462050ef5c940bff21b2245da6b276fa3", "git_blob_sha": "12a06cd0f97114d89e0a5162d94b0a30c762d42c"},
+        {"doc_id": "mall-fractal-paper", "kind": "document", "collection": "papers", "title": "Fractal Tile Elements Architecture", "subtitle": "Public architecture paper; dated implementation claims retain their stated evidence limits", "source_path": "WSP_knowledge/docs/Papers/PFMALL_Fractal_Tile_Elements_Architecture.md",
+         "pinned_revision": "fb7a8dedaab9fe7d65af1fa8bd03f335cb40e9a9", "git_blob_sha": "81ad5ebc3f1b7ef066d1a4b4ed46fe57c830de5c"},
+    ],
+    "missing_sources": [
+        {"source_kind": "mall_module_roadmap", "status": "EXCLUDED", "reason": "The module roadmap contains a private source locator and is excluded in full. The public system roadmap is available."},
+        {"source_kind": "additional_papers", "status": "NOT_APPROVED", "reason": "This release includes the public research inventory and one architecture paper. It does not approve every linked paper, external repository or nested source for in-app projection."},
+    ],
+}
 _PUBLIC_DOCS_FORBIDDEN_RE = re.compile(
     r"docs\.google\.com/document/d/|Sentinel_[0-9a-f]{16,}|open-research\.json",
     re.IGNORECASE,
@@ -612,10 +643,103 @@ def _safe_repo_relative_path(repo_root: Path, rel_path: str) -> Path:
     if ".." in norm.split("/"):
         raise ValueError(f"Path traversal forbidden in public doc path: {rel_path!r}")
     resolved_root = repo_root.resolve()
-    candidate = (resolved_root / norm).resolve()
+    raw_candidate = resolved_root / norm
+    if raw_candidate.is_symlink():
+        raise ValueError(f"Symlink forbidden in public doc path: {rel_path!r}")
+    candidate = raw_candidate.resolve()
     if resolved_root not in candidate.parents or not candidate.is_file():
         raise FileNotFoundError(f"Manifest public doc source not found: {rel_path}")
     return candidate
+
+
+def _is_exact_git_worktree(repo_root: Path) -> bool:
+    try:
+        top = subprocess.check_output(
+            ["git", "-C", str(repo_root), "rev-parse", "--show-toplevel"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        return bool(top) and Path(top).resolve() == repo_root.resolve()
+    except Exception:
+        return False
+
+
+def _read_pinned_git_blob(
+    repo_root: Path,
+    doc_rev: str,
+    norm_rel: str,
+    *,
+    expected_blob_sha: str = "",
+) -> Tuple[bytes, str]:
+    """Read immutable Git blob bytes strictly bound to exact *doc_rev*:*norm_rel*.
+
+    Fail-closed:
+      - Requires *repo_root* to be an exact Git worktree.
+      - Requires a 40-hex commit SHA *doc_rev* present in local Git history (no shallow
+        HEAD:path fallback, because HEAD byte equality cannot prove *doc_rev* held *norm_rel*).
+      - Requires a regular-file Git blob mode (100644/100755; rejects symlinks/trees).
+      - When *expected_blob_sha* is declared, verifies exact 40-hex blob OID equality.
+    """
+    if not re.fullmatch(r"[0-9a-f]{40}", doc_rev):
+        raise ValueError(f"Public doc source requires a 40-hex pinned_revision: {norm_rel!r}")
+    if expected_blob_sha and not re.fullmatch(r"[0-9a-f]{40}", expected_blob_sha):
+        raise ValueError(f"Invalid git_blob_sha for public doc source: {norm_rel!r}")
+    if not _is_exact_git_worktree(repo_root):
+        raise ValueError(f"Git repository required to verify pinned Git object for {norm_rel!r}")
+
+    commit_present = (
+        subprocess.run(
+            ["git", "-C", str(repo_root), "cat-file", "-e", f"{doc_rev}^{{commit}}"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        ).returncode
+        == 0
+    )
+    if not commit_present:
+        shallow = subprocess.run(
+            ["git", "-C", str(repo_root), "rev-parse", "--is-shallow-repository"],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if shallow.returncode == 0 and shallow.stdout.strip() == "true":
+            raise ValueError(
+                f"Pinned Git commit {doc_rev} for {norm_rel!r} is unavailable in shallow checkout; "
+                "fetch full history (git fetch --unshallow) to verify exact commit:path binding"
+            )
+        raise ValueError(
+            f"Pinned Git commit {doc_rev} for {norm_rel!r} is unavailable in repository; "
+            "restore or fetch commit history to verify exact commit:path binding"
+        )
+
+    tree_entry = subprocess.run(
+        ["git", "-C", str(repo_root), "ls-tree", doc_rev, "--", norm_rel],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if tree_entry.returncode != 0 or not tree_entry.stdout.strip():
+        raise FileNotFoundError(f"Pinned Git object not found: {doc_rev}:{norm_rel}")
+    first_line = tree_entry.stdout.splitlines()[0]
+    meta_part, _, tree_path = first_line.partition("\t")
+    parts = meta_part.split()
+    if len(parts) != 3 or parts[0] not in ("100644", "100755") or parts[1] != "blob" or tree_path != norm_rel:
+        raise ValueError(f"Pinned Git object is not a regular file blob: {doc_rev}:{norm_rel}")
+    blob_oid = parts[2]
+    if not re.fullmatch(r"[0-9a-f]{40}", blob_oid):
+        raise ValueError(f"Unexpected Git blob OID for {doc_rev}:{norm_rel}")
+    if expected_blob_sha and blob_oid != expected_blob_sha:
+        raise ValueError(f"Pinned git_blob_sha mismatch for {norm_rel!r}")
+
+    blob_proc = subprocess.run(
+        ["git", "-C", str(repo_root), "cat-file", "blob", blob_oid],
+        capture_output=True,
+        check=False,
+    )
+    if blob_proc.returncode != 0:
+        raise ValueError(f"Unable to read pinned Git blob for {norm_rel!r}")
+    return blob_proc.stdout, blob_oid
 
 
 def _resolve_pinned_git_revision(repo_root: Path, fallback_ref: str) -> str:
@@ -640,30 +764,42 @@ def build_public_docs_projection(
     """Build manifest-approved public GitHub documentation & read-only skills projection.
 
     Fail-closed: requires BOTH approved registry visibility (not hidden/not_listed)
-    AND explicit manifest ``public_documentation.approval_status == MANIFEST_APPROVED_PUBLIC_GITHUB``.
-    Raw registry rows alone never confer publication approval. Reading a skill never executes it.
+    AND explicit manifest ``public_documentation.approval_status == MANIFEST_APPROVED_PUBLIC_GITHUB``,
+    with every exported source bound to its exact pinned Git blob object and matching the
+    working tree (uncommitted or stale-pin edits fail closed). Reading a skill never executes it.
     """
     if not isinstance(foundup_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", foundup_id):
         raise ValueError("Invalid foundup_id")
-    registry_by_id = _load_registry_by_id(registry_path or (repo_root / "modules" / "foundups" / "foundup_registry.json"))
-    if not is_legacy_mall_eligible(foundup_id, registry_by_id):
-        raise PermissionError(f"FoundUp {foundup_id!r} is not approved for public Mall discovery")
-
-    foundups_root = (repo_root / "modules" / "foundups").resolve()
-    manifest_path: Optional[Path] = None
-    if foundups_root.is_dir():
-        for child in foundups_root.iterdir():
-            if child.is_dir() and child.name == foundup_id:
-                candidate = child / "foundup_manifest.json"
-                if candidate.is_file():
-                    manifest_path = candidate
-                break
-    if manifest_path is None:
-        raise FileNotFoundError(f"Manifest missing for {foundup_id!r}")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    pub_cfg = manifest.get("public_documentation")
-    if not isinstance(pub_cfg, Mapping) or pub_cfg.get("approval_status") != _PUBLIC_DOCS_APPROVAL_STATUS:
-        raise PermissionError(f"Manifest public_documentation approval missing for {foundup_id!r}")
+    if foundup_id == "mall":
+        manifest = {"name": "Play FoundUps", "routing_prefix": "/", "entry_url": "/member/"}
+        pub_cfg = _ROOT_SHELL_PUBLIC_DOCUMENTATION
+    else:
+        registry_by_id = _load_registry_by_id(registry_path or (repo_root / "modules" / "foundups" / "foundup_registry.json"))
+        if not is_legacy_mall_eligible(foundup_id, registry_by_id):
+            raise PermissionError(f"FoundUp {foundup_id!r} is not approved for public Mall discovery")
+        reg_entry = registry_by_id.get(foundup_id) or {}
+        target_dir_name = foundup_id
+        reg_manifest_rel = str(reg_entry.get("manifest_path") or "").replace("\\", "/")
+        mp_match = re.fullmatch(r"modules/foundups/([a-z0-9][a-z0-9_-]{0,63})/foundup_manifest\.json", reg_manifest_rel)
+        if mp_match:
+            target_dir_name = mp_match.group(1)
+        foundups_root = (repo_root / "modules" / "foundups").resolve()
+        manifest_path: Optional[Path] = None
+        if foundups_root.is_dir():
+            for child in foundups_root.iterdir():
+                if child.is_dir() and not child.is_symlink() and child.name == target_dir_name:
+                    candidate = child / "foundup_manifest.json"
+                    if not candidate.is_symlink() and candidate.is_file() and foundups_root in candidate.resolve().parents:
+                        manifest_path = candidate
+                    break
+        if manifest_path is None:
+            raise FileNotFoundError(f"Manifest missing for {foundup_id!r}")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("foundup_id") and manifest.get("foundup_id") != foundup_id:
+            raise ValueError(f"Manifest foundup_id mismatch for {foundup_id!r}")
+        pub_cfg = manifest.get("public_documentation")
+        if not isinstance(pub_cfg, Mapping) or pub_cfg.get("approval_status") != _PUBLIC_DOCS_APPROVAL_STATUS:
+            raise PermissionError(f"Manifest public_documentation approval missing for {foundup_id!r}")
 
     repository = str(pub_cfg.get("repository") or "FOUNDUPS/Foundups-Agent")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
@@ -694,20 +830,30 @@ def build_public_docs_projection(
             raise ValueError(f"Invalid public doc kind: {kind!r}")
         rel_path = str(entry.get("source_path") or "").strip()
         disk_path = _safe_repo_relative_path(repo_root, rel_path)
-        raw_bytes = disk_path.read_bytes()
-        raw_text = raw_bytes.decode("utf-8")
-        if _PUBLIC_DOCS_FORBIDDEN_RE.search(raw_text):
-            raise ValueError(f"Forbidden private locator detected in public source: {rel_path}")
-        content_sha256 = hashlib.sha256(raw_bytes).hexdigest()
         norm_rel = rel_path.replace("\\", "/")
         entry_rev = str(entry.get("pinned_revision") or "").strip()
-        doc_rev = entry_rev if re.fullmatch(r"[0-9a-f]{40}", entry_rev) else pinned_rev
+        doc_rev = entry_rev if entry_rev else pinned_rev
+        expected_blob_sha = str(entry.get("git_blob_sha") or "").strip()
+        git_bytes, _blob_oid = _read_pinned_git_blob(
+            repo_root,
+            doc_rev,
+            norm_rel,
+            expected_blob_sha=expected_blob_sha,
+        )
+        disk_bytes = disk_path.read_bytes()
+        if disk_bytes.replace(b"\r\n", b"\n") != git_bytes.replace(b"\r\n", b"\n"):
+            raise ValueError(f"Working-tree source diverges from pinned Git object {doc_rev}:{norm_rel}")
+        raw_text = git_bytes.decode("utf-8")
+        if _PUBLIC_DOCS_FORBIDDEN_RE.search(raw_text):
+            raise ValueError(f"Forbidden private locator detected in public source: {rel_path}")
+        content_sha256 = hashlib.sha256(git_bytes).hexdigest()
         sections = _parse_markdown_sections(raw_text, str(entry.get("title") or doc_id))
         documents.append(
             {
                 "doc_id": doc_id,
                 "foundup_id": foundup_id,
                 "kind": kind,
+                "collection": "papers" if entry.get("collection") == "papers" else "documents",
                 "title": str(entry.get("title") or doc_id),
                 "subtitle": str(entry.get("subtitle") or ""),
                 "source_path": norm_rel,
@@ -763,7 +909,8 @@ def build_public_docs_projection(
         "display_name": str(manifest.get("name") or foundup_id),
         "routing_prefix": str(manifest.get("routing_prefix") or f"/f/{foundup_id}"),
         "entry_url": str(manifest.get("entry_url") or f"/{foundup_id}/"),
-        "approval_status": _PUBLIC_DOCS_APPROVAL_STATUS,
+        "approval_status": pub_cfg["approval_status"],
+        "scope_kind": "mall_shell" if foundup_id == "mall" else "foundup",
         "repository": repository,
         "main_baseline_revision": main_baseline,
         "source_branch": source_branch,

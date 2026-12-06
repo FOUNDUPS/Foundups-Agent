@@ -132,6 +132,7 @@
         "subtitle": "Public GitHub module README and route/app contract",
         "source_path": "modules/foundups/classaction/README.md",
         "pinned_revision": "2de1db1a7fd899a80f1f1ce14670485f58f98ecd",
+        "git_blob_sha": "bb476c90fcff0f5c212adfb7c504d32cea89fd3b",
         "read_only": true,
         "executable_from_reader": false
       },
@@ -142,6 +143,7 @@
         "subtitle": "Public GitHub delivery stages and open production gates",
         "source_path": "modules/foundups/classaction/ROADMAP.md",
         "pinned_revision": "2de1db1a7fd899a80f1f1ce14670485f58f98ecd",
+        "git_blob_sha": "1ab71fd04f2968b4b75af6f506430b5c53cab388",
         "read_only": true,
         "executable_from_reader": false
       },
@@ -152,6 +154,7 @@
         "subtitle": "Read-only public GitHub skill specification (viewing never executes)",
         "source_path": ".claude/skills/classaction-hub-architect/SKILL.md",
         "pinned_revision": "aed9e079b45a3d4f332b6749538ee827f422e0de",
+        "git_blob_sha": "b4d86534c2f0b2adfdea750248043852840f6903",
         "read_only": true,
         "executable_from_reader": false
       },
@@ -162,6 +165,7 @@
         "subtitle": "Public GitHub module contract and exported surfaces",
         "source_path": "modules/foundups/classaction/INTERFACE.md",
         "pinned_revision": "70a4c972eab6f28bea9a043d15a3800d10fe9878",
+        "git_blob_sha": "5fdb9b0729ebc504e5febbf01d19dd9a6349144a",
         "read_only": true,
         "executable_from_reader": false
       }

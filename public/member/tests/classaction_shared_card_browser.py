@@ -308,7 +308,7 @@ def run_viewport_suite(browser, engine_name: str, vp: dict) -> dict:
         "classaction_team_surface",
     ], f"Unexpected ClassAction public docs child list: {child_metrics['childIds']}"
     assert child_metrics["plusButtonCount"] == 1, f"Expected exactly 1 .mall-grid-add-video Plus button, got {child_metrics['plusButtonCount']}"
-    assert "Public GitHub docs" in child_metrics["selectedLabel"], f"Unexpected header label: {child_metrics['selectedLabel']}"
+    assert "ClassAction · All" == child_metrics["selectedLabel"], f"Unexpected header label: {child_metrics['selectedLabel']}"
     assert child_metrics["isPortraitGrid"] is True
     assert child_metrics["density"] == root_metrics["density"]
     assert child_metrics["gridColumns"] == root_metrics["gridColumns"]
@@ -388,7 +388,7 @@ def run_viewport_suite(browser, engine_name: str, vp: dict) -> dict:
       return {
         scrollTop: scrollEl ? scrollEl.scrollTop : 0,
         maxScroll: scrollEl ? Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight) : 0,
-        state: window.mallVideoPlayer.getDocCanvasState(),
+        state: {...window.mallVideoPlayer.getDocCanvasState(), fullScreen: document.querySelector('#videoPlayerFullscreen').classList.contains('video-player-full-video')},
       };
     }""")
     assert before_videos["state"]["fullScreen"] is True
@@ -410,7 +410,7 @@ def run_viewport_suite(browser, engine_name: str, vp: dict) -> dict:
     page.wait_for_timeout(80)
     after_read_source = page.evaluate("""() => ({
       scrollTop: document.querySelector('#videoPlayerFullscreen .video-player-doc-scroll')?.scrollTop ?? -1,
-      state: window.mallVideoPlayer.getDocCanvasState(),
+      state: {...window.mallVideoPlayer.getDocCanvasState(), fullScreen: document.querySelector('#videoPlayerFullscreen').classList.contains('video-player-full-video')},
     })""")
     assert after_read_source["state"]["mode"] == "doc"
     assert after_read_source["state"]["fullScreen"] is True
@@ -518,7 +518,8 @@ def run_viewport_suite(browser, engine_name: str, vp: dict) -> dict:
     page.locator('#mallTileField .mall-tile[data-foundup-id="classaction"]').click()
     page.wait_for_selector('#mallTileField .mall-tile[data-foundup-id="classaction-readme"]', timeout=5000)
     captured_logo_scroll = page.evaluate("() => window.history.state?.pfmallEntityRoot?.scrollTop")
-    page.locator('.mall-header .mall-brand-minimal').click()
+    brand = page.locator('.mall-header .mall-brand-minimal')
+    (brand if brand.is_visible() else page.locator('.mall-selected-controls [data-selected-back]')).click()
     page.wait_for_selector('#mallTileField .mall-tile[data-foundup-id="classaction"]', timeout=5000)
     page.wait_for_timeout(80)
     back_logo_state = page.evaluate("""() => ({
@@ -532,13 +533,11 @@ def run_viewport_suite(browser, engine_name: str, vp: dict) -> dict:
     assert abs(back_logo_state["scrollTop"] - captured_logo_scroll) <= 2.0
     assert back_logo_state["url"] == "/member/"
 
-    # Unaffected neighboring card (voteballots) -> tap flips its card back cleanly
+    # VoteBallots now opens its registered scope. Browser Back must restore the Mall.
     nb_loc.click()
-    page.wait_for_timeout(50)
-    assert nb_loc.evaluate("el => el.classList.contains('is-card-flipped')") is True, "Neighboring voteballots card flip broken"
-    nb_loc.locator(".mall-card-flip-back").click()
-    page.wait_for_timeout(50)
-
+    page.wait_for_function("() => new URL(location.href).searchParams.get('foundup') === 'voteballots' || location.hostname === 'vote.foundups.com'", timeout=5000)
+    page.go_back()
+    nb_loc.wait_for(state="visible", timeout=5000)
     # Unaffected video FoundUp (move2japan) -> opens its real video lane + player cleanly
     page.evaluate("""() => {
       const w = document.getElementById('mallTileField')?.closest('.mall-tile-field-wrapper');

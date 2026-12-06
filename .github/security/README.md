@@ -1,16 +1,13 @@
-## ClassAction PR #2510 WSP 71 exact-file renewal, 2026-12-03
+## Shared status layout v30 public SDK binding — 2026-12-05
 
-An independent WSP 71 security review (`CA-2510-WSP71-4D0897CF`) evaluated PR `#2510` head `4d0897cf8477a26fd385c936aa8966941ff784f3` against base `d7ce4e974226651844945ece38270d609c30c0f0` following `security / secrets` job `143981489618` (run `47026766220`, `7` unreviewed tracked-tree and `5` unreviewed introduced-history findings under `generic-api-key`). All three non-secret exact-file bindings were independently recomputed against canonical Git blob bytes and matched:
-
-- `modules/foundups/pfmall/projections/fractal_tile_graph.public.json`, line `1` (public benchmark digests; Git blob `c09d4c56c3996276077fefe45a75cac5bed2380c`, canonical SHA-256 `de011eb96420209d7b38d13c81eddc84c2f62aff928e2de63441e5c419b1b8d9`, identical blob on introduced commit `70a4c972eab6f28bea9a043d15a3800d10fe9878`) — ledger record `4cc60e47b070809c52cd8ef6fa357da3101a21c37e3a690e9bccc24c78c6ed24`.
-- `public/sso-callback/index.html`, line `57` (unchanged public frontend SDK identifier; Git blob `ee4bb8af25b4b20d12a0ab56d922d3b49f2f017f`, canonical SHA-256 `b141fe0ba45b2d1295738b521b1a49403a1a29d7d6c21f2de86c14c1f836eac1`) — ledger record `d132d21f51b09524ea1380d18edb8eec601c1e580445ee80310c4086f650eb92`.
-- `public/member/index.html`, line `28` (unchanged public frontend SDK identifier; Git blob `1aaf7e7fd79cd1877592d2205943fe664a10a0e9`, canonical SHA-256 `de4466a5d747f73dc7343a6839cf9e201086ce22894b02ec241d47ebc61e125c`) — ledger record `8f711623c353635a585dc6af3ff9aaa94894f8140e2403d1f485bfa44f119903`.
-
-Append only these three reviewed ledger records to `reviewed-findings.json`, preserving all `5,457` existing entries (`5,460` total). No matched values, scanner rules, exclusions, fingerprint logic, workflows, or history were modified. GitGuardian incident `42582785` remains with the authorized provider owner, and all preview, merge, and deployment holds remain in force.
-
-## ClassAction preview review, 2026-12-03
-
-An independent WSP 71 review reproduced five generated benchmark references in the public tile graph at Git blob `b32e9b806abc45fe89a3780b5287466cce91d1a6`. Four are SHA-256 hashes of sorted reference arrays from `sprint1-census-benchmark-20261119/packets/CARBON_INITIAL_REFERENCE_20261119.json`. The fifth hashes the bytes of `semantic_rubric.v2_3.json`. The same graph bytes occurred in the introduced history. The publishable Clerk browser identifier in `public/member/index.html` at blob `5e61ad8b79c8702608ef5ffa75f5418e6ebaed60` matches the previously reviewed browser template at `d7ce4e974`. The two bindings identify the exact files and scanner locations reported by Gitleaks 8.30.1.
+The member shell's twelve cache-query references advance from v29 to v30.
+Independent source review confirms its complete public Clerk SDK element and
+flagged publishable attribute are byte-identical to 481e6ad6 and 8f7dbb21.
+Renew one exact whole-file/rule/line fingerprint, retaining all 5,463 earlier
+records. The digest-only evidence is in
+`wave5_status_row_v30_20261205` in `reviewed-hpc-phone-evidence.json`.
+No values, scanner rules, exclusions, workflow checks or history coverage change.
+Fresh exact-head tracked-tree and introduced-history scans remain required.
 
 ## Historical audit-artifact checksum bindings - 2026-12-01
 
@@ -52,6 +49,23 @@ Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Fou
 - Line `548` (`public/kosei/app/js/kosei-app-auth.js`): recorded digest matches the stored JavaScript Git blob LF bytes directly.
 
 Append only these 3 exact historical `generic-api-key` bindings to `reviewed-findings.json` while preserving all 5,437 existing records (`5,440` total). The other `38` retained-history findings from run `46379148084` remain unreviewed and blocking (`5` local wheel digests awaiting policy review, `10` metadata findings awaiting original artifact recovery, and `23` credential-shaped findings grouped into `5` candidate values). Scheduled HPC WikiTube refresh remains blocked, and P0b decisions (credential revocation verification, history rewrite, or workflow policy separation) remain deferred pending credential-owner records. No scanner rules, exclusions, fingerprint logic, or workflow gating changed.
+
+## Wave 5 representative preview SDK binding — 2026-11-27
+
+Independent exact-stage review of the 48-file representative sample found one
+`generic-api-key` match at `member/index.html:27`. The complete public frontend
+SDK element is byte-identical to the approved neutral preview and source;
+its SHA-256 is `3a6a4376ce75609ee13168f405fa9a825e4db536e6170cce049287fdf6846fe4`.
+The normal-flow sample notice changes only the enclosing document digest to
+`0c492e084109d3e273d643a7877fadde1c88f9a82a88c19594c0018dc3a1352b`.
+
+Append only fingerprint
+`0bb40ed6104e028ec9031c96e074aee8914ca61001e38c8a8aede828ca18cad0`, retaining
+all 5,274 prior approvals. Scanner rules, ignores, history coverage and admission
+remain unchanged. The generated payload and exact candidate still require their
+canonical scans; this metadata renewal does not qualify browser, phone or release
+behavior. The existing Wave 5 record retains source, manifest and independent
+review receipts. No HPC branch or production change is included.
 
 ## HPC v26 main reconciliation metadata renewal - 2026-11-22
 
@@ -1639,3 +1653,37 @@ Runtime membership, bridge bindings and schema remain unchanged. Independent
 review validated all 1,494 source digests and renewed the 39 known checksum
 metadata bindings for this exact snapshot. All 4,909 prior approvals and every
 scanner rule, ignore policy, history boundary and required check are retained.
+## 2026-12-05 — Shared Mall public frontend SDK binding renewal
+
+The Wave 5 shared-workspace candidate `9251bd8d236510a2cb026290830023b9d643b60e`
+changed shell versions and public boot wiring. Its blocking scan reported three
+whole-file-bound matches at `public/index.html:81`,
+`public/sso-callback/index.html:57` and `public/member/index.html:28`.
+Independent read-only review verified each complete public frontend SDK element
+and flagged line against `ed07cee9495f18bc8a0fa03d9002918d351b596e` and main
+`71225fdb372a7239765631156a4b8aaa5d1c3a87`, with exact predecessor approvals.
+Append only the three new file/rule/location fingerprints; preserve all 5,458
+earlier records. Evidence is appended to
+`reviewed-hpc-phone-evidence.json`. No values, provider tests, scanner rules,
+path exceptions or workflow waivers are added. Fresh canonical tree/history
+scans remain required; this is not authorization or hosted acceptance evidence.
+
+## 2026-12-05 — Homepage deck and Play link
+
+The landing page now combines the public Play entry with the illustrated
+overview and paper. The full Clerk browser SDK element and line 81 match
+the previously reviewed Play revision `7d0cc7473fb381d56e11fe6c07ef8ac9c6a5b2b9` byte for byte.
+The prior public identifier binding is `7f57fd6d7a557430de387e3f5b8d17037c2583e837ca49012569ade656888434`.
+Renew only `public/index.html` at line 81 for `generic-api-key` with
+file SHA-256 `f02fb970e87b59a9e4d48baf78bcb960d7dbf6fcc617199e9e572b32193c0ea4` and fingerprint
+`d4d7eade803a3dca3219e601fdf2f78c72244456c1a2d82b25f11438ad74cf32`. Run the full tree and change scans on the combined revision.
+
+## 2026-12-05 — Three shared views v29 SDK renewal
+
+The member shell advances only versioned asset references from v28 to v29.
+Independent read-only review verified the complete public frontend SDK element,
+its public attribute and line 28 byte for byte against main `8f7dbb21`. Renew
+only the exact `public/member/index.html` / `generic-api-key` / line 28 binding
+recorded in `reviewed-hpc-phone-evidence.json`. Preserve all earlier approvals,
+scanner rules, history coverage and required checks. Fresh canonical tree and
+introduced-history scans remain required; this is no general security clearance.

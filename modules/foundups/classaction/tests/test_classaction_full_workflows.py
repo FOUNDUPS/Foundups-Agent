@@ -463,7 +463,7 @@ def test_member_capabilities_require_exact_origin_and_isolated_preview_identity(
     client, _, _ = configured_client
     assert client.get(preview + path).json() == {"member_actions_available": False}
     policy = ClerkIntakePolicy(ISSUER, (preview, prod), key.decode("ascii"))
-    monkeypatch.setattr(app.state, "classaction_clerk_policy", policy, raising=False)
+    monkeypatch.setitem(app.state._state, "classaction_clerk_policy", policy)
     assert client.get(prod + path).json() == {"member_actions_available": True}
     assert client.get(preview + path).json() == {"member_actions_available": False}
     now = int(time.time())
@@ -474,7 +474,7 @@ def test_member_capabilities_require_exact_origin_and_isolated_preview_identity(
                            json={"title": "Fixture", "case_subject": "Scope", "summary": "Private draft", "idempotency_key": "p1"})
     assert response.status_code == 503 and response.json()["detail"] == "preview_identity_unavailable"
     isolated = ClerkIntakePolicy("https://isolated-fixture.clerk.accounts.dev", (preview,), key.decode("ascii"))
-    monkeypatch.setattr(app.state, "classaction_clerk_policy", isolated)
+    monkeypatch.setitem(app.state._state, "classaction_clerk_policy", isolated)
     ready = client.get(preview + path)
     assert ready.json() == {"member_actions_available": True} and "no-store" in ready.headers["cache-control"]
     assert client.get(preview + path, headers={"Origin": prod}).json() == {"member_actions_available": False}

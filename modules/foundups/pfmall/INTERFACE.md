@@ -1,11 +1,5 @@
 # p.fMALL Interface
 
-## 2026-12-03 — ClassAction Fractal Integration, Scope Registry & Reaction/Workflow Routes
-
-- Added declarative `registerFoundUpScope` / `FOUNDUP_SCOPE_REGISTRY` in `public/member/js/mall-video-projection.js` registering `mall`, `hpc`, `voteballots`, and `classaction` (`classaction.foundups.com`, `foundupscom--classaction-*` preview aliases, `workspacePath: '/classaction/'`).
-- Merged 4-state Fractal Tile Graph UI onto `public/member/` with ClassAction Document <-> scoped Video toggle (no fallback to `fractalAllVideos`), 60s unlisted AutoPost handoff, `Read source` supersession warnings, and `Back` reading-anchor preservation.
-- Mounted `/pfmall/classaction/*` routes in `modules/foundups/pfmall/http_api.py` (`editions`, `reactions`, `reactions/intent`, `reactions/attach`, `reactions/{id}/moderate`, `reactions/{id}/withdraw`, `reactions/{id}/provider-sync`, `documentation`, `compute/assign`, `reddog/analyze`, `proposals`, `proposals/{id}/promote`, `attorney/interest`, `attorney/vetting`, `attorney/counsel-workspace`, `endorsements`) with Clerk RS256 auth and operator authorization (`_require_classaction_operator`).
-
 ## 2026-11-25 — Optional member-card projection
 
 VOTE's two reviewed records reuse the existing fixed field, HTML5 player branch,
@@ -501,6 +495,33 @@ This endpoint is not the member JavaScript search feature, authenticated
 private search, an upload service, or a deployment claim. Publication approvals
 must not be imported from untrusted legacy client fields. See
 [GOTJUNK_LISTING_READ_SLICE.md](GOTJUNK_LISTING_READ_SLICE.md).
+
+## Shared public Video/Canvas browser boundary
+
+The existing browser owner exposes
+`mallVideoProjection.loadPublicVideoProjection(scope, {signal})` only for a
+registered public-video scope. It validates the existing approved projection
+and returns its lane; it neither registers a FoundUp nor grants membership.
+The explicit HPC card-back Watch in Mall action uses that lane in the current
+ephemeral queue. Primary canonical navigation is unchanged.
+
+`mallVideoPlayer` retains media and workspace contexts independently. Public
+documents keep their exact source revision and reading position. Existing
+Video/Canvas/Chat controls reuse one stage and Dock. The reader's alongside
+control is available only at a current frame of at least620 by200 CSS pixels;
+fully hidden media remains paused. Source selection and Back remain owned by
+the existing tile field and return callback.
+
+`mallWaveRooms` has no live backend in this candidate. Production opens a
+truthful unavailable state without a room payload, subscription or send.
+Only an explicitly injected loopback test adapter can supply synthetic rooms;
+opening a room grants no membership or source access.
+
+The manifest-approved public document projection is read-only. Contribution,
+team access and private source reads still require their origin/server grants;
+those services are not activated by this browser work. Tests and synthetic
+fixtures must be excluded from every hosted artifact. Deployment and physical
+device acceptance require their own exact-build receipts.
 
 ## Server-injected GotJunk publication reader (second review slice)
 

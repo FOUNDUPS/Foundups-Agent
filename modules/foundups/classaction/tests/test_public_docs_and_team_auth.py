@@ -251,6 +251,16 @@ class TestManifestApprovedPublicDocs:
             ),
             encoding="utf-8",
         )
+        import subprocess
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
+        git("init", "-q")
+        git("add", "modules/foundups/leakapp/README.md")
+        git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
+        manifest = mod_dir / "foundup_manifest.json"
+        data = json.loads(manifest.read_text())
+        data["public_documentation"]["sources"][0]["pinned_revision"] = git("rev-parse", "HEAD")
+        manifest.write_text(json.dumps(data), encoding="utf-8")
         with pytest.raises(ValueError, match="Forbidden private locator"):
             build_public_docs_projection("leakapp", repo_root=tmp_path)
 

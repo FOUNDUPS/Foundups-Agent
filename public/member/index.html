@@ -17,9 +17,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="/move2japan/move2japan.css">
-  <link rel="stylesheet" href="/member/css/mall-video-projection.css?v=27">
+  <link rel="stylesheet" href="/member/css/mall-video-projection.css?v=30">
 
-  <script src="/member/js/mall-video-projection.js?v=27"></script>
+  <script src="/member/js/mall-video-projection.js?v=30"></script>
   <!-- Clerk Authentication SDK -->
   <template id="memberClerkSdk">
   <script
@@ -95,8 +95,8 @@
   <link rel="stylesheet" href="css/member.css">
   <link rel="stylesheet" href="css/account-concierge.css">
   <link rel="stylesheet" href="css/mall-planes.css">
-  <link rel="stylesheet" href="css/mall-tile-field.css?v=27">
-  <link rel="stylesheet" href="css/mall-video-player.css?v=27">
+  <link rel="stylesheet" href="css/mall-tile-field.css?v=30">
+  <link rel="stylesheet" href="css/mall-video-player.css?v=30">
 </head>
 <body>
   <!-- Loading state (shown while checking auth) -->
@@ -421,12 +421,9 @@
 
   <!-- Firebase SDK (for Firestore data) + Clerk Auth -->
   <script type="module" id="memberRuntime">
-    const publicVideo = Boolean(
-      window.mallVideoProjection?.resolve(window.location) === 'classaction' ||
-      (window.mallVideoProjection?.hostScope(window.location) &&
-        window.mallVideoProjection?.resolve(window.location)) ||
-      window.mallVideoProjection?.publicEntryPath(window.location)
-    );
+    const publicVideo = !!(window.mallVideoProjection?.resolve(window.location) === 'classaction' ||
+      window.mallVideoProjection?.hostScope(window.location) &&
+      window.mallVideoProjection.resolve(window.location) || window.mallVideoProjection.publicEntryPath(window.location));
     const publicProduct = !!window.Move2JapanSearch && window.Move2JapanSearch.isShellProductRoute(window.location);
 
     async function initializeMemberRuntime() {
@@ -643,13 +640,6 @@
       // The existing gate reaches this only after sign-in, invite admission and username.
       // This is presentation admission, not a new server-side editor grant.
       window.redDog?.setMemberAdmission?.(true);
-      const researchReturn = window.classActionResearch?.takeReaderReturn();
-      if (researchReturn) {
-        window.history.replaceState(window.history.state, '', researchReturn);
-        window.classActionResearch.admit(() => window.Clerk?.session?.getToken());
-        await window.mallVideoProjection.mount('classaction');
-        return;
-      }
       const admissionIntent = window.mallStateRestore?.consumeAdmissionIntent?.();
       if (admissionIntent) {
         window.history.replaceState(window.history.state, '', admissionIntent.returnPath);
@@ -695,12 +685,6 @@
       // Initialize tile field with catalog
       if (window.mallTileField) {
         window.mallTileField.initialize(mallCatalog);
-        if (new URLSearchParams(window.location.search).get('fractal') === '1' ||
-            window.location.hash.startsWith('#tile:')) {
-          await window.mallTileField.bootstrapFractalGraph?.('/pfmall/tile-graph?scope=public_mall', {
-            sourceFileIndexUrl: '/pfmall/source-files?scope=public_mall'
-          });
-        }
       }
 
       // Restore saved mall state (projection, scope, scroll)
@@ -916,21 +900,6 @@
 
       if (window.mallTileField) {
         window.mallTileField.initialize(mallCatalog);
-        const devParams = new URLSearchParams(window.location.search);
-        if (devParams.get('fractal') === '1' || window.location.hash.startsWith('#tile:')) {
-          const devArchitect = devParams.get('fractalScope') === 'architect';
-          const graphPath = devArchitect
-            ? '/__dev_architect_graph__.json'
-            : '/pfmall/tile-graph?scope=public_mall';
-          const graphOpts = devArchitect
-            ? {
-                allowArchitect: true,
-                sessionScope: '012_architect',
-                sourceFileIndexUrl: '/__dev_architect_source_files__.json'
-              }
-            : { sourceFileIndexUrl: '/pfmall/source-files?scope=public_mall' };
-          await window.mallTileField.bootstrapFractalGraph?.(graphPath, graphOpts);
-        }
       }
 
       // Restore saved mall state (projection, scope, scroll)
@@ -1200,38 +1169,8 @@
 
     // Gate sign out button
     document.getElementById('gateSignOutBtn')?.addEventListener('click', async () => {
-      try {
-        if (window.Clerk) await window.Clerk.signOut();
-      } finally {
-        try {
-          window.mallStateRestore?.suspendSave?.();
-          localStorage.removeItem('pfmall_fractal_state_v1');
-          localStorage.removeItem('pfmall_mall_state_v1');
-          if ('caches' in window && window.caches) {
-            const ks = await window.caches.keys();
-            await Promise.all(ks.filter((k) => /^pfmall-member-v\d+$/.test(k)).map(async (k) => {
-              const c = await window.caches.open(k);
-              const cachedReqs = typeof c.keys === 'function' ? await c.keys() : [];
-              const protectedDeletes = cachedReqs
-                .filter((req) => {
-                  const path = new URL(req.url, window.location.origin).pathname;
-                  return path.startsWith('/pfmall/tile-graph') ||
-                    path.startsWith('/pfmall/source-files') ||
-                    path.startsWith('/pfmall/classaction');
-                })
-                .map((req) => c.delete(req));
-              await Promise.all([
-                c.delete('/member/mall-video-catalog.json'),
-                c.delete('/member/fractal_tile_graph.public.json'),
-                c.delete('/member/fractal_source_files.public.json'),
-                ...protectedDeletes
-              ]);
-            }));
-          }
-          navigator.serviceWorker?.controller?.postMessage({ type: 'CLEAR_MEMBER_DATA' });
-        } catch (_e) {}
-        window.location.href = '/';
-      }
+      await window.Clerk.signOut();
+      window.location.href = '/';
     });
 
     // ─── USERNAME CLAIM LOGIC ───
@@ -1423,25 +1362,23 @@
   </div>
 
   <script src="/move2japan/property-search.js"></script>
-  <script src="js/gesture-engine.js?v=27"></script>
+  <script src="js/gesture-engine.js?v=30"></script>
   <script src="js/gesture-hints.js"></script>
   <script src="js/shell-bridge-interceptor.js"></script>
-  <script src="js/mall-planes.js?v=27"></script>
-  <script src="js/mall-discovery-pager.js?v=27"></script>
-  <script src="js/mall-tile-graph-client.js"></script>
-  <script src="js/classaction-research.js"></script>
-  <script src="js/mall-tile-field.js?v=27"></script>
-  <script src="js/mall-video-player.js?v=27"></script>
+  <script src="js/mall-planes.js?v=30"></script>
+  <script src="js/mall-discovery-pager.js?v=30"></script>
+  <script src="js/mall-tile-graph-client.js?v=30"></script>
+  <script src="js/mall-wave-rooms.js?v=30"></script>
+  <script src="js/mall-tile-field.js?v=30"></script>
+  <script src="js/mall-video-player.js?v=30"></script>
   <script src="js/account-concierge.js"></script>
   <script src="js/red-dog-concierge.js"></script>
-  <script src="js/mall-state-restore.js?v=27"></script>
+  <script src="js/mall-state-restore.js?v=30"></script>
 
   <script id="productDiscoveryBoot">
-    const publicVideoScope =
-      (window.mallVideoProjection?.resolve(window.location) === 'classaction' ||
-        window.mallVideoProjection?.hostScope(window.location))
-        ? window.mallVideoProjection.resolve(window.location)
-        : null;
+    const publicVideoScope = window.mallVideoProjection?.resolve(window.location) === 'classaction'
+      ? 'classaction' : window.mallVideoProjection?.hostScope(window.location) &&
+        window.mallVideoProjection.resolve(window.location);
     const publicEntry = window.mallVideoProjection?.publicEntryPath(window.location);
     if (publicEntry) {
       window.location.replace(publicEntry);

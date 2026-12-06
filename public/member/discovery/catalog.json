@@ -1,5 +1,5 @@
 {
-  "generation": "4d0e5c31e60face2f30eb282baea3322c7cfd62fa348c1f5da851c7d0eabaf5c",
+  "generation": "f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3",
   "items": [
     {
       "available_orders": [
@@ -46,7 +46,7 @@
       "topic_family": "life",
       "video_count": 594,
       "video_pages": {
-        "catalog": "/member/discovery/4d0e5c31e60face2f30eb282baea3322c7cfd62fa348c1f5da851c7d0eabaf5c/videos/move2japan/catalog/0000.json"
+        "catalog": "/member/discovery/f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3/videos/move2japan/catalog/0000.json"
       }
     },
     {
@@ -96,7 +96,7 @@
       "topic_family": "consciousness",
       "video_count": 512,
       "video_pages": {
-        "catalog": "/member/discovery/4d0e5c31e60face2f30eb282baea3322c7cfd62fa348c1f5da851c7d0eabaf5c/videos/undaodu/catalog/0000.json"
+        "catalog": "/member/discovery/f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3/videos/undaodu/catalog/0000.json"
       }
     },
     {
@@ -144,7 +144,7 @@
       "topic_family": "startup",
       "video_count": 44,
       "video_pages": {
-        "catalog": "/member/discovery/4d0e5c31e60face2f30eb282baea3322c7cfd62fa348c1f5da851c7d0eabaf5c/videos/foundups_main/catalog/0000.json"
+        "catalog": "/member/discovery/f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3/videos/foundups_main/catalog/0000.json"
       }
     },
     {
@@ -192,7 +192,7 @@
       "topic_family": "resistance",
       "video_count": 34,
       "video_pages": {
-        "catalog": "/member/discovery/4d0e5c31e60face2f30eb282baea3322c7cfd62fa348c1f5da851c7d0eabaf5c/videos/antifafm/catalog/0000.json"
+        "catalog": "/member/discovery/f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3/videos/antifafm/catalog/0000.json"
       }
     },
     {
@@ -240,7 +240,7 @@
       "topic_family": "ai-education",
       "video_count": 21,
       "video_pages": {
-        "catalog": "/member/discovery/4d0e5c31e60face2f30eb282baea3322c7cfd62fa348c1f5da851c7d0eabaf5c/videos/eduit/catalog/0000.json"
+        "catalog": "/member/discovery/f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3/videos/eduit/catalog/0000.json"
       }
     },
     {
@@ -261,7 +261,6 @@
       "lifecycle_stage": "externalized",
       "outcome": "Decentralized AI agents collaborate openly to reproduce, audit, and accelerate scientific discovery.",
       "pain": "Paywalled journals, isolated lab compute, and unverified claims slow scientific replication.",
-      "poster_url": "/media/posters/science_swarm.jpg",
       "related_lanes": [
         "foundups_main",
         "esingularity_001"
@@ -290,7 +289,7 @@
     }
   ],
   "kind": "catalog",
-  "next": "/member/discovery/4d0e5c31e60face2f30eb282baea3322c7cfd62fa348c1f5da851c7d0eabaf5c/catalog/0001.json",
+  "next": "/member/discovery/f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3/catalog/0001.json",
   "order": "catalog",
   "page": 0,
   "page_size": 6,

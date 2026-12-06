@@ -22,11 +22,13 @@
 [data-mall-open-landing="play"] .mall-shell {
   height: 100dvh;
   box-sizing: border-box;
+  padding-bottom: max(1rem, var(--safe-bottom, 0px));
 }
 [data-mall-open-landing="play"] .mall-main { overflow: hidden; }
 [data-mall-open-landing="play"] .mall-main > .mall-tile-field-wrapper {
   min-height: 0;
   overflow-x: hidden;
+  scroll-padding-bottom: calc(104px + var(--safe-bottom, 0px));
 }
 
 .mall-tile-field.mall-entity-portrait-grid {
@@ -35,9 +37,10 @@
   align-content: start;
   height: auto;
   min-height: 0;
+  padding-bottom: calc(104px + var(--safe-bottom, 0px));
 }
 
-.mall-tile-field.mall-entity-portrait-grid[data-density] > .mall-tile { aspect-ratio: 9 / 16; }
+.mall-tile-field.mall-entity-portrait-grid[data-density] > :is(.mall-tile, .mall-grid-add-video) { aspect-ratio: 9 / 16; }
 .mall-entity-portrait-grid .mall-tile-inner {
   inset: 0;
   justify-content: center;
@@ -403,7 +406,7 @@
   --tile-gap: 0.35rem;
 }
 
-.mall-tile-field[data-density="6x3"] .mall-tile {
+.mall-tile-field[data-density="6x3"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 3 / 4;
 }
 
@@ -415,7 +418,7 @@
   --tile-gap: 0.2rem;
 }
 
-.mall-tile-field[data-density="8x5"] .mall-tile {
+.mall-tile-field[data-density="8x5"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 3 / 4;
 }
 
@@ -426,7 +429,7 @@
   --tile-gap: 0.15rem;
 }
 
-.mall-tile-field[data-density="10x6"] .mall-tile {
+.mall-tile-field[data-density="10x6"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 4 / 5;
 }
 
@@ -437,7 +440,7 @@
   --tile-gap: 0.1rem;
 }
 
-.mall-tile-field[data-density="12x8"] .mall-tile {
+.mall-tile-field[data-density="12x8"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 1 / 1;
 }
 
@@ -449,7 +452,7 @@
   --tile-gap: 0.2rem;
 }
 
-.mall-tile-field[data-density="12x3"] .mall-tile {
+.mall-tile-field[data-density="12x3"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 4 / 3;
 }
 
@@ -461,7 +464,7 @@
   --tile-gap: 0.1rem;
 }
 
-.mall-tile-field[data-density="15x4"] .mall-tile {
+.mall-tile-field[data-density="15x4"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 1 / 1;
 }
 
@@ -473,7 +476,7 @@
   --tile-gap: 0.25rem;
 }
 
-.mall-tile-field[data-density="8x2"] .mall-tile {
+.mall-tile-field[data-density="8x2"] :is(.mall-tile, .mall-grid-add-video) {
   aspect-ratio: 16 / 9;
 }
 
@@ -1789,7 +1792,7 @@
   height: auto;
   min-height: 0;
 }
-.mall-selected-video-wrapper .mall-tile-field > .mall-tile { aspect-ratio: 9 / 16; }
+.mall-selected-video-wrapper .mall-tile-field > :is(.mall-tile, .mall-grid-add-video) { aspect-ratio: 9 / 16; }
 .mall-selected-video-wrapper .mall-video-grid-tail { grid-column: 1 / -1; }
 
 /* Portrait floats above the selected grid. Compact landscape keeps the existing
@@ -1971,7 +1974,16 @@
   }
 
   body:not([data-mall-video-scope]) .mall-shell:has(> .mall-desktop-block-nav:not([hidden])) {
-    padding-bottom: calc(8.25rem + var(--safe-bottom, 0px));
+    padding-bottom: max(1rem, var(--safe-bottom, 0px));
+  }
+
+  /* Scroll the final cards above the overlay without reserving a shell row. */
+  body:not([data-mall-video-scope]) .mall-shell:has(> .mall-desktop-block-nav:not([hidden])) .mall-tile-field-wrapper {
+    scroll-padding-bottom: calc(8.4rem + var(--safe-bottom, 0px));
+  }
+
+  body:not([data-mall-video-scope]) .mall-shell:has(> .mall-desktop-block-nav:not([hidden])) .mall-tile-field:not(.fractal-mode) {
+    padding-bottom: calc(8.4rem + var(--safe-bottom, 0px));
   }
 
   body:not([data-mall-video-scope]) .mall-desktop-block-nav:not([hidden]) {
@@ -4048,4 +4060,34 @@ body:not([data-mall-video-scope]):has(#mallTileField.fractal-mode) .mall-desktop
   font-size: 0.78rem;
   color: rgba(240, 238, 250, 0.78);
   margin: 0.25rem 0 0;
+}
+
+/* Container child tiles (e.g. manifest-approved public docs/skills & locked surface):
+   wrap phone titles cleanly inside the portrait tile width instead of horizontal clipping. */
+.mall-entity-portrait-grid .mall-tile[data-tile-type="child"] .mall-tile-inner {
+  padding: 1.85rem 0.45rem 2.35rem;
+  gap: 0.28rem;
+  box-sizing: border-box;
+}
+.mall-entity-portrait-grid .mall-tile[data-tile-type="child"] .mall-tile-hero {
+  display: block;
+  max-width: 100%;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  color: rgba(199, 210, 254, 0.9);
+}
+.mall-entity-portrait-grid .mall-tile[data-tile-type="child"] .mall-tile-name {
+  max-width: 100%;
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.24;
+  color: #f8fafc;
 }

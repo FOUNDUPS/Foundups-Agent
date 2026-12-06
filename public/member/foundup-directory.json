@@ -211,8 +211,8 @@
         "directory_status": "Prototype",
         "category": "science",
         "public_summary": "Hub for community science and collaborative research.",
-        "media_kind": "image",
-        "poster_url": "/media/posters/science_swarm.jpg",
+        "media_kind": "doc",
+        "poster_url": null,
         "channel_avatar_url": null,
         "video_count": 0,
         "display_order": 6
@@ -262,7 +262,7 @@
         "directory_kind": "foundup",
         "directory_status": "Proof of concept",
         "category": "civic",
-        "public_summary": "Synthetic ClassAction container UI proof inside the shared Play FoundUps Mall. Document-specific public clearance is pending.",
+        "public_summary": "ClassAction public research and approved documentation in the shared Play FoundUps Mall.",
         "media_kind": "doc",
         "poster_url": null,
         "channel_avatar_url": null,
@@ -294,7 +294,7 @@
         "directory_status": "Proof of concept",
         "category": "civic",
         "chapter_count": 1,
-        "chapter_excerpt": "Synthetic ClassAction container UI proof inside the shared Play FoundUps Mall. Document-specific public clearance is pending.\n\nCategory: civic · Status: Proof of concept."
+        "chapter_excerpt": "ClassAction public research and approved documentation in the shared Play FoundUps Mall.\n\nCategory: civic · Status: Proof of concept."
       },
       "action_target": {
         "primary_url": "/f/classaction"
@@ -319,8 +319,8 @@
         "directory_status": "Proof of concept",
         "category": "media",
         "public_summary": "Capture, review, and publish short videos using the shared FoundUps camera.",
-        "media_kind": "image",
-        "poster_url": "/media/posters/autopost.jpg",
+        "media_kind": "doc",
+        "poster_url": null,
         "channel_avatar_url": null,
         "video_count": 0,
         "display_order": 6
@@ -425,8 +425,8 @@
         "directory_status": "Prototype",
         "category": "marketplace",
         "public_summary": "Explore GotJunk's work on reuse and illegal dumping.",
-        "media_kind": "image",
-        "poster_url": "/media/posters/gotjunk.jpg",
+        "media_kind": "doc",
+        "poster_url": null,
         "channel_avatar_url": null,
         "video_count": 0,
         "display_order": 8
@@ -642,8 +642,8 @@
         "directory_status": "Proof of concept",
         "category": "media",
         "public_summary": "AI content automation for businesses. Generate, schedule, and optimize social media content.",
-        "media_kind": "image",
-        "poster_url": "/media/posters/kosei.jpg",
+        "media_kind": "doc",
+        "poster_url": null,
         "channel_avatar_url": null,
         "video_count": 0,
         "display_order": 12

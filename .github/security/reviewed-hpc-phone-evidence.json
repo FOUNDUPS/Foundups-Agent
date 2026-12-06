@@ -2169,5 +2169,82 @@
     "prior_approvals_retained": 4909,
     "new_exact_bindings": 39,
     "rules_ignores_history_coverage_changed": false
+  },
+  "wave5_shared_workspace_20261205": {
+    "candidate": "9251bd8d236510a2cb026290830023b9d643b60e",
+    "predecessor": "ed07cee9495f18bc8a0fa03d9002918d351b596e",
+    "current_main": "71225fdb372a7239765631156a4b8aaa5d1c3a87",
+    "independent_review_sha256": "399336da7016ba1e0581fcfb896a90030d801142a32d50c838678814548f1bbf",
+    "verdict": "ACCEPT_THREE_EXACT_RENEWALS_ONLY",
+    "scope": "Three unchanged public frontend SDK identifiers; exact whole-file/rule/location renewals only",
+    "evidence": [
+      {
+        "file": "public/index.html",
+        "rule": "generic-api-key",
+        "line": 81,
+        "file_sha256": "d7162d9ff773cc0fb86ed45c0d5552e76f54ea273ac1163b627088d879af0001",
+        "fingerprint": "7f57fd6d7a557430de387e3f5b8d17037c2583e837ca49012569ade656888434",
+        "complete_sdk_sha256": "3a6a4376ce75609ee13168f405fa9a825e4db536e6170cce049287fdf6846fe4",
+        "prior_exact_approval_verified": true,
+        "classification": "EXISTING_PUBLIC_FRONTEND_SDK_IDENTIFIER"
+      },
+      {
+        "file": "public/sso-callback/index.html",
+        "rule": "generic-api-key",
+        "line": 57,
+        "file_sha256": "c9747fdc4d4bf801cdab61f398dd9d704aa26668153ea48975f59e1c15673f4b",
+        "fingerprint": "591d82bc4af3ce88f4798e0e70288cf189e4f72d14f63c6b24cf62acf29453e4",
+        "complete_sdk_sha256": "3a6a4376ce75609ee13168f405fa9a825e4db536e6170cce049287fdf6846fe4",
+        "prior_exact_approval_verified": true,
+        "classification": "EXISTING_PUBLIC_FRONTEND_SDK_IDENTIFIER"
+      },
+      {
+        "file": "public/member/index.html",
+        "rule": "generic-api-key",
+        "line": 28,
+        "file_sha256": "f40423f833b94c620a38f54ad09fb350111c6aba54d0ccc0859e95b19ea0dbe1",
+        "fingerprint": "d907e8b340814c43b7707888701ce726fd317413956ab552a70d419bc4885262",
+        "complete_sdk_sha256": "3a6a4376ce75609ee13168f405fa9a825e4db536e6170cce049287fdf6846fe4",
+        "prior_exact_approval_verified": true,
+        "classification": "EXISTING_PUBLIC_FRONTEND_SDK_IDENTIFIER"
+      }
+    ],
+    "values_or_snippets_retained": false,
+    "scanner_rules_or_workflow_changed": false,
+    "fresh_canonical_scan_required": true
+  },
+  "wave5_three_views_v29_20261205": {
+    "baseline": "8f7dbb210a7c912461b59b94626e44eb84859974",
+    "candidate_source": "Exact member HTML digest below; shell references advance v28 to v29 only",
+    "verdict": "ACCEPT_ONE_EXACT_PUBLIC_SDK_RENEWAL_ONLY",
+    "independent_review_sha256": "c0a296168eb23d4816650b01434ef5b3af66facf519f7c7806da8d046243c0d0",
+    "file": "public/member/index.html",
+    "rule": "generic-api-key",
+    "line": 28,
+    "file_sha256": "3ef4c0aeab9164428bd94f95b51a8390af15007be757021cb51766c721720d04",
+    "fingerprint": "019554286a39ca4bb9c42057a67f9f77742f16d12239ae04b1c0876520625692",
+    "complete_sdk_sha256": "3a6a4376ce75609ee13168f405fa9a825e4db536e6170cce049287fdf6846fe4",
+    "predecessor_fingerprint": "d907e8b340814c43b7707888701ce726fd317413956ab552a70d419bc4885262",
+    "complete_public_element_and_attribute_unchanged": true,
+    "values_or_snippets_retained": false,
+    "scanner_rules_or_workflow_changed": false,
+    "fresh_canonical_tree_and_history_scan_required": true
+  },
+  "wave5_status_row_v30_20261205": {
+    "file": "public/member/index.html",
+    "rule": "generic-api-key",
+    "independent_review_sha256": "d3cf3ef1b7d0e989929830751eb35ac5c23d96ae39edfe3bc84fc9a42ce61dde",
+    "complete_public_element_and_attribute_unchanged": true,
+    "baseline": "8f7dbb210a7c912461b59b94626e44eb84859974",
+    "file_sha256": "eb6e240391a43caa7b81ada33b01687bc7f2a3d47528e4391706bdc8a4cb682a",
+    "scanner_rules_or_workflow_changed": false,
+    "fingerprint": "76a7675f7d97711026d84af388ad76cf13e0a238bd3aec87c60f2a2eaba831ae",
+    "verdict": "ACCEPT_ONE_EXACT_PUBLIC_SDK_RENEWAL_ONLY",
+    "complete_sdk_sha256": "3a6a4376ce75609ee13168f405fa9a825e4db536e6170cce049287fdf6846fe4",
+    "line": 28,
+    "values_or_snippets_retained": false,
+    "predecessor_fingerprint": "019554286a39ca4bb9c42057a67f9f77742f16d12239ae04b1c0876520625692",
+    "candidate_source": "Exact member HTML digest below; twelve cache-query references advance v29 to v30 only",
+    "fresh_canonical_tree_and_history_scan_required": true
   }
 }

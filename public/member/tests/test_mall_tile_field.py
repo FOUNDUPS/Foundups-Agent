@@ -10,6 +10,7 @@ Gestures tested:
   - Escape: Close inspector
 """
 import pytest
+import re
 from pathlib import Path
 
 
@@ -50,8 +51,15 @@ class TestTileFieldStructure:
         assert 'href="css/mall-tile-field.css' in index_html
 
     def test_tile_field_js_loaded(self, index_html):
-        """Tile field JS is loaded."""
-        assert 'src="js/mall-tile-field.js?v=27"' in index_html
+        """Tile field and shared stage load the current member-worker revision."""
+        worker = (Path(__file__).parent.parent / "member-sw.js").read_text(encoding="utf-8")
+        cache = re.search(r"const CACHE_NAME = 'pfmall-member-(v\d+)';", worker)
+        assert cache, "Member shell cache must declare its revision"
+        revision = cache.group(1)[1:]
+        for asset in ("mall-tile-field.js", "mall-video-player.js", "mall-video-projection.js"):
+            loaded = re.findall(r'src="(?:/member/)?js/' + re.escape(asset) + r'\?v=(\d+)"', index_html)
+            assert loaded == [revision], f"{asset} must load once at the current shell revision"
+            assert f"'/member/js/{asset}?v={revision}'" in worker
 
     def test_mall_copy_removed(self, index_html):
         """Mall copy section removed entirely (anchor model chrome reduction)."""

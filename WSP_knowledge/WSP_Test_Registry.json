@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1950,
+  "total_tests": 1951,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -17096,7 +17096,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for ROC-first snap-shell gateway redesign.\n\nVerifies that public/index.html is a simplified, vertical snap-based\ngateway shell with ROC-first framing, required sections, and no stale\npublic-facing PoB hero language."
+      "description": "Tests for the public landing page, Mall discovery, and ROC gateway."
     },
     {
       "id": "test::modules::foundups::pfmall::tests::test_gateway_terms_gate",
@@ -17216,6 +17216,21 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Tests for Red Dog concierge phase 1.\n\nVerifies that the concierge surface exists on both Mall and FoundUp\nentry pages, contains readiness explanations, and is context-aware."
+    },
+    {
+      "id": "test::modules::foundups::pfmall::tests::test_public_docs_projection",
+      "path": "modules/foundups/pfmall/tests/test_public_docs_projection.py",
+      "owner": "modules/foundups/pfmall",
+      "suite_class": "unit",
+      "shard_id": "modules-foundups-pfmall-unit",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Pinned public-document export boundaries; synthetic Git worktrees only."
     },
     {
       "id": "test::modules::foundups::pfmall::tests::test_shell_core",
