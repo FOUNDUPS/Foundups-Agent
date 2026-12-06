@@ -1,6 +1,6 @@
 # p.fMALL Platform Layer
 
-[Paper 0 · Fractal Mall](../../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) distinguishes the published research edition from the evolving design and the repository contracts.
+[Paper 0 · Fractal Mall](../../../WSP_knowledge/docs/Papers/Fractal_Mall.md#build) distinguishes the published research edition from the evolving design and the repository contracts.
 
 ## 2026-11-23 — Clean video gestures and local DAEmon candidate
 

@@ -1,6 +1,6 @@
 # Phase 2: Agent Ecosystem - Autonomous development capabilities
 
-Follow [Paper 1 and its review](../../../WSP_knowledge/docs/README.md#paper-1-agent-behavior) for the current agent architecture and implementation map.
+Follow [Paper 1 and its review](../../../WSP_knowledge/docs/Papers/Red_Dog.md) for the current agent architecture and implementation map.
 
 **Goal**: Transform modules into Decentralized Autonomous Entities (DAEs) that operate independently
 

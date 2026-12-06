@@ -1,6 +1,6 @@
 # FoundUps Simulator
 
-[Paper 2 · FoundUps Ecosystem](../../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) owns the economic questions. Cite the [pAVS study](docs/FOUNDUPS_PAVS_PAPER_MANUSCRIPT.md) by version and report simulator results with the exact commit, scenario and seed.
+[Paper 2 · FoundUps Ecosystem](../../../WSP_knowledge/docs/Papers/FoundUps_Ecosystem.md) owns the economic questions. Cite the [pAVS study](docs/FOUNDUPS_PAVS_PAPER_MANUSCRIPT.md) by version and report simulator results with the exact commit, scenario and seed.
 
 ## Nested attribution audit (synthetic, opt-in)
 

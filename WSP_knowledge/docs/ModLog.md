@@ -4,7 +4,7 @@ This log tracks system-wide changes and references module-specific ModLogs. Indi
 
 ## 2026-12-06 — Working paper navigation
 
-Added [one directory for the three manuscripts](README.md#foundups-working-papers) and linked the vision, architecture and phase guides. The archive remains untouched.
+Added [an internal directory for the three paper pages](README.md#foundups-working-papers) and linked the vision, architecture and phase guides. The archive remains untouched.
 
 ## Module References
 - [CLIPBOARD] **WRE Core:** `modules/wre_core/ModLog.md` - Windsurf Recursive Engine logs

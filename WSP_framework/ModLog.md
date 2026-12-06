@@ -1,6 +1,6 @@
 ## 2026-12-06 — Mall build reference
 
-WSP 102 §8A and the master index point to the existing Knowledge documentation index for the working design and build guide. The two WSP 81 mirrors match their framework sources. No runtime rule, permission or release gate changed.
+WSP 102 §8A and the master index point to the internal Fractal Mall paper for the working design and build guide. The two WSP 81 mirrors match their framework sources. No runtime rule, permission or release gate changed.
 
 ## 2026-12-02 — One Fractal Mall player across FoundUps
 

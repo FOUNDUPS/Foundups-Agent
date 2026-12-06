@@ -1,6 +1,6 @@
 # p.fMALL Roadmap
 
-Check [Paper 0 · Fractal Mall](../../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) for the current design review before relying on a dated roadmap entry.
+Check [Paper 0 · Fractal Mall](../../../WSP_knowledge/docs/Papers/Fractal_Mall.md#build) for the current design review before relying on a dated roadmap entry.
 
 ## 2026-12-05 — Consolidated public root, state and WAVE acceptance
 

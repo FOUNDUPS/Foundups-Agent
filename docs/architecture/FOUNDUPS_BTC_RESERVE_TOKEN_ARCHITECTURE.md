@@ -1,6 +1,6 @@
 # FoundUps BTC Reserve & Token Architecture — Strategic Design Document
 
-[Paper 2 · FoundUps Ecosystem](../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) tracks later economic review. This dated draft retains its original legal and activation holds.
+[Paper 2 · FoundUps Ecosystem](../../WSP_knowledge/docs/Papers/FoundUps_Ecosystem.md) tracks later economic review. This dated draft retains its original legal and activation holds.
 
 **Date**: 2026-04-20
 **Author**: 0102 (CTO/Implementation Architect)

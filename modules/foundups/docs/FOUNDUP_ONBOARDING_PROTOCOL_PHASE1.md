@@ -1,6 +1,6 @@
 # FoundUp Onboarding Protocol - Phase 1
 
-Use [Paper 2 · FoundUps Ecosystem](../../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) for classification questions and Paper 0 for presentation. Admission, maturity and issuance require separate evidence.
+Use [Paper 2 · FoundUps Ecosystem](../../../WSP_knowledge/docs/Papers/FoundUps_Ecosystem.md) for classification questions and Paper 0 for presentation. Admission, maturity and issuance require separate evidence.
 
 **Document Type**: Module-Level Protocol  
 **Location**: `modules/foundups/docs/FOUNDUP_ONBOARDING_PROTOCOL_PHASE1.md`  

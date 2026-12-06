@@ -1,6 +1,6 @@
 # p.fMALL Navigation Contract
 
-[Paper 0 · Fractal Mall](../../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) tracks later design proposals. Use the acceptance criteria below when evaluating the current implementation.
+[Paper 0 · Fractal Mall](../../../WSP_knowledge/docs/Papers/Fractal_Mall.md#build) tracks later design proposals. Use the acceptance criteria below when evaluating the current implementation.
 
 **Version**: 2.3.1
 **Date**: 2026-12-05
