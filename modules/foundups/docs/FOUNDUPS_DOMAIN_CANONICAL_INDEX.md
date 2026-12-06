@@ -1,5 +1,7 @@
 # FoundUps Domain Canonical Index
 
+Use the [three-paper index](../../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) to distinguish current working drafts, published editions and implementation evidence before classifying a source.
+
 **Status**: Active domain guidance
 **Owner**: 0102
 **Scope**: FoundUps domain truth, document classification, portfolio classification, documentation audit custody

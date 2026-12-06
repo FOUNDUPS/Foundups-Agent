@@ -1,5 +1,7 @@
 # RedDog Architecture
 
+[Paper 1 · Red Dog](../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) covers the broader agent design. Verify extension behavior against the implementation described here.
+
 ## Fractal Mall focus front
 
 The editor and Mall host the same [extension-owned front](fractal_focus_front.js).

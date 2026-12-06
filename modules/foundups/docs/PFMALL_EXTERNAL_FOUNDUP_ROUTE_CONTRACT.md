@@ -1,5 +1,7 @@
 # p.fMALL External FoundUp Route Contract
 
+[Paper 0 · Fractal Mall](../../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) covers external entry design. Apply this route contract to each proposed integration.
+
 **Status**: Architecture specification
 **Owner**: 0102
 **WSP References**: WSP 3 (Domains), WSP 11 (Interface Contract), WSP 49 (Structure), WSP 97 (Execution Discipline), WSP 102 (FoundUps Web Design)

@@ -9,6 +9,20 @@ This directory contains the broader Foundups research and architecture documenta
 
 ## FoundUps architecture and research papers
 
+**Reading order · 6 December 2026.** The links below identify released research and repository contracts. The three working manuscripts have advanced beyond these snapshots. Authorized reviewers can resolve the paper numbers in the controlled working-papers register. If access is unavailable, cite the public edition or commit you actually read and mark the newer revision unverified.
+
+| Reference | Consult the working paper for | Use GitHub to verify |
+| --- | --- | --- |
+| Paper 0 · Fractal Mall | Interface design, open review, wireframes and build acceptance | [Shell](../../../modules/foundups/docs/PFMALL_SHELL_CONTRACT.md), [navigation](../../../modules/foundups/docs/PFMALL_MALL_NAVIGATION_CONTRACT.md) and [independent entry](../../../modules/foundups/docs/PFMALL_EXTERNAL_FOUNDUP_ROUTE_CONTRACT.md) |
+| Paper 1 · Red Dog | Agent roles, evidence, delegation and review | [Extension architecture](../../../extensions/reddog/ARCHITECTURE.md) and [host contract](../../../public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md) |
+| Paper 2 · FoundUps Ecosystem | Classification, benefit evidence, economic assumptions and unresolved decisions | [Entry contract](../../../modules/foundups/docs/PFMALL_FOUNDUP_ENTRY_AND_STAKE_GATE_CONTRACT.md), [WSP 26](../../../WSP_framework/src/WSP_26_FoundUPS_DAE_Tokenization.md), [simulator](../../../modules/foundups/simulator/README.md) and [pAVS study](../../../modules/foundups/simulator/docs/FOUNDUPS_PAVS_PAPER_MANUSCRIPT.md) |
+
+The internal prospectus summarizes the papers. The research register tracks sources, risks and review status. Neither authorizes implementation or publication. Keep manuscript URLs, private identifiers, unpublished evidence and contact records outside public commits, issues and review comments.
+
+When sources differ, record the paper number, reviewed date, affected contract and unresolved question. A working proposal changes repository behavior only through an approved implementation and tests. The [Mall catalog](../../../public/member/discovery/docs/mall.public.json) is a separate revision-pinned projection. Check its source revision before quoting it.
+
+### Published references and implementation owners
+
 | Topic | Where to read it | Scope |
 | --- | --- | --- |
 | Fractal Mall | [Second edition, Markdown](https://github.com/FOUNDUPS/fractal-mall/blob/d3200d8edebc15a12707eb15f677d341262244ab/paper/edition-2.md) · [PDF](https://github.com/FOUNDUPS/fractal-mall/blob/d3200d8edebc15a12707eb15f677d341262244ab/paper/edition-2.pdf) · [Research notebook and reproducible cases](https://github.com/FOUNDUPS/fractal-mall/tree/d3200d8edebc15a12707eb15f677d341262244ab) · [Product architecture](PFMALL_Fractal_Tile_Elements_Architecture.md) | The peer-reviewable edition traces a Mall tile to its source and back. The product architecture describes the shared player and its implementation boundaries. |

@@ -1,5 +1,7 @@
 # p.fMALL Shell Contract
 
+See [Paper 0 · Fractal Mall](../../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) for design provenance. This contract governs integration with the shared shell.
+
 **Status**: Architecture specification (first tranche)
 **Owner**: 0102
 **Slice**: `pfmall_architecture_and_template_contract`

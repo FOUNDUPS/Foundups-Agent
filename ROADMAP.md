@@ -8,6 +8,8 @@ This is a planning artifact. No work packet in this document or `docs/roadmaps/r
 
 ## Authority and fast start
 
+For architecture research, follow the [three-paper index](WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) to the applicable contract and evidence.
+
 Status: canonical **system planning and completion-gate authority** in this repository revision. Updated 2026-09-23. This replaces the old root system roadmap and module-wide rollup; it does not replace WSP requirements, current module contracts, or signed runtime policy.
 
 **Current completion verdict:** WSP governance exists; WRE has substantial implemented components and bounded operational proofs; production RSI is incomplete. No defensible whole-system completion percentage has been established.

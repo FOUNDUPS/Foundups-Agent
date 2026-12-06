@@ -1,5 +1,7 @@
 # Red Dog Digital Twin Contract
 
+[Paper 1 · Red Dog](../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) tracks the working manuscript. This contract describes the Mall host boundary.
+
 **Version**: 1.2.0
 **Status**: Active identity and surface contract; authenticated PFMall transport is specified, not implemented
 **Last updated**: 2026-11-20 (bounded public guest prototype; authenticated transport status unchanged)

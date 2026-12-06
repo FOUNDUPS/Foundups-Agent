@@ -1,5 +1,7 @@
 # Economic Model - Post-Capitalist Infrastructure
 
+The [architecture paper index](../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) distinguishes the current research questions from this earlier vision and the implementation contracts.
+
 **Document class:** FoundUps vision and design thesis
 
 **Updated:** 2026-12-02 (one Fractal Mall player across FoundUp entry points)

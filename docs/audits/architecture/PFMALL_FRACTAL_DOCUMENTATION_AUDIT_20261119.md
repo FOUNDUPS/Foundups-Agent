@@ -1,5 +1,7 @@
 # Play FoundUps fractal documentation audit — 2026-11-19
 
+For later manuscript revisions and their repository owners, consult the [architecture paper index](../../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers). The audit below remains a dated record.
+
 **Principal:** 012
 
 **Owner:** 0102 documentation lane
