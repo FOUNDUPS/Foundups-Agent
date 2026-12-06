@@ -15893,7 +15893,9 @@
       "owner": "modules/foundups/classaction",
       "suite_class": "unit",
       "shard_id": "modules-foundups-classaction-unit",
-      "capabilities": [],
+      "capabilities": [
+        "process"
+      ],
       "execution_type": "unit",
       "collectable": true,
       "timeout_s": 180,
