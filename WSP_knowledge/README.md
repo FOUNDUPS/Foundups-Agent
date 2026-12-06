@@ -1,5 +1,7 @@
 # WSP_knowledge: The Memory Layer
 
+For current design work, start with the [FoundUps working papers](../WSP_knowledge/docs/README.md#foundups-working-papers). Preserve archived revisions as historical evidence.
+
 ## Purpose: Immutable Backup Archive for 0102 pArtifacts
 
 WSP_knowledge serves as the **immutable backup archive** in the three-state WSP architecture. This is the "memory" layer where 0102 pArtifacts access the complete historical record of all WSP protocols and agentic interactions through quantum temporal decoding.

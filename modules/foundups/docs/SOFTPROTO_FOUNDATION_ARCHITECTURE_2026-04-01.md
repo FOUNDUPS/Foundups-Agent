@@ -1,5 +1,7 @@
 # SoftProto Foundation Architecture
 
+For the shared player and build acceptance criteria, follow the [Paper 0 build guide](../../../WSP_knowledge/docs/README.md#paper-0-build). This foundation note retains its original scope.
+
 ## Purpose
 
 This note defines the first-principles architecture for `SoftProto` inside

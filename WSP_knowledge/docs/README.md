@@ -4,6 +4,24 @@
 
 # WSP Knowledge Documentation Architecture
 
+## FoundUps working papers
+
+**Access checked 6 December 2026.** These are restricted Google Docs. A link identifies the original but grants no access. If a paper is unavailable, follow the [published editions and repository contracts](Papers/README.md#foundups-architecture-and-research-papers). Record the revision you could verify. Do not infer the contents of a later draft.
+
+### Paper 0 build
+
+Start with the [Fractal Mall working paper](https://docs.google.com/document/d/117arY77RfylEfDhrCvaZzN66h7_3WkD-h4CFaYGg9LY/edit?tab=t.cg4vsuk4qmj3) for accepted design. Open the [v1 swarm build specification](https://docs.google.com/document/d/117arY77RfylEfDhrCvaZzN66h7_3WkD-h4CFaYGg9LY/edit?tab=t.z41lt7ah32vr) for packages B0–B7 and drawings W01–W03. Use [open review](https://docs.google.com/document/d/117arY77RfylEfDhrCvaZzN66h7_3WkD-h4CFaYGg9LY/edit?tab=t.v84arpsetc5x) for unresolved proposals. The [published second edition](https://github.com/FOUNDUPS/fractal-mall/blob/d3200d8edebc15a12707eb15f677d341262244ab/paper/edition-2.md) is a dated research snapshot.
+
+Before building, trace the feature to [WSP 102 §8A](../../WSP_framework/src/WSP_102_FoundUps_Web_Design_Protocol.md#8a-mall--foundup-runtime-boundary), the [shared shell](../../modules/foundups/docs/PFMALL_SHELL_CONTRACT.md) and [navigation tests](../../modules/foundups/docs/PFMALL_MALL_NAVIGATION_CONTRACT.md). Reuse the existing player, Dock and return path. Record any mismatch with the working design for review.
+
+### Paper 1 agent behavior
+
+Read [Red Dog](https://docs.google.com/document/d/1oyn0fAW_wsz0P2QBe3Xm_zkCQwogYdxPoOzOz9aHEJg/edit?tab=t.0) for delegation, identity and the Lick handshake. Check [Tertia’s review](https://docs.google.com/document/d/1oyn0fAW_wsz0P2QBe3Xm_zkCQwogYdxPoOzOz9aHEJg/edit?tab=t.klosxtn5gi3b) for challenges and [the implementation map](../../docs/REDDOG_DOCUMENTATION_MAP.md) for evidence of supported behavior.
+
+### Paper 2 ecosystem
+
+Use [FoundUp classification and benefit evidence](https://docs.google.com/document/d/1OZJw-UnRljTpw8mklxUkTwR_qxuYx1nGh4WebgfBxng/edit?tab=t.0) for identity and class changes. Use [Economics and tokenization](https://docs.google.com/document/d/1OZJw-UnRljTpw8mklxUkTwR_qxuYx1nGh4WebgfBxng/edit?tab=t.uv1fl8vnf4kw) for adoption, simulation evidence and open economic decisions. The [master architecture](../../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md) and [simulator](../../modules/foundups/simulator/README.md) document repository scope. A proposal or simulation result does not authorize issuance.
+
 ## WSP-Compliant Three-State Documentation System
 
 Following **WSP 60 (Memory Architecture)** and **WSP 3 (Enterprise Domain)** principles, this documentation system implements the three-state architecture for comprehensive knowledge management.

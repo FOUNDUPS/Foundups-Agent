@@ -1,5 +1,7 @@
 # WSP/WRE FoundUps Vision: The Quantum-Agentic Recursive Ecosystem
 
+For the current research behind this WRE vision, see the [FoundUps working papers](../../WSP_knowledge/docs/README.md#foundups-working-papers). Verify runtime claims in the linked contracts.
+
 **Version**: 3.0.0  
 **Status**: Revolutionary 1494 Capitalism Replacement System  
 **Date**: 2025-08-04  

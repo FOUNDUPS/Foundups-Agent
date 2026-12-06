@@ -8,7 +8,7 @@
 ## [2026-12-06] Distinguish working manuscripts from published references
 
 - Connected the [paper index](README.md#foundups-architecture-and-research-papers) to the Mall, Red Dog, Ecosystem and simulator documentation. Preserved the published edition pins and existing contract owners.
-- Kept restricted sources out of the repository. This documentation change leaves the public catalog, runtime and release gates unchanged.
+- Linked the approved manuscript locations through the [Knowledge index](../README.md#foundups-working-papers) while keeping the contents and private research register restricted. This documentation change leaves the public catalog, runtime and release gates unchanged.
 
 ## [2026-12-05] Index the three FoundUps architecture and research topics
 

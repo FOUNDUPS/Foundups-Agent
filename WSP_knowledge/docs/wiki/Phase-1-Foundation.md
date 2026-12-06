@@ -1,5 +1,7 @@
 # Phase 1: Foundation - WRE Core and WSP Framework completion [OK]
 
+For the current architecture and the Fractal Mall build path, see the [FoundUps working papers](../../../WSP_knowledge/docs/README.md#foundups-working-papers).
+
 **Goal**: Complete the autonomous development infrastructure that enables regenerative business creation
 
 ## [TARGET] Current Status

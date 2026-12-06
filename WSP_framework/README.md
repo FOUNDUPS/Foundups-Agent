@@ -1,5 +1,7 @@
 # WSP_framework: The Scaffolding Layer
 
+The [FoundUps working papers](../WSP_knowledge/docs/README.md#foundups-working-papers) connect the design manuscripts to the active protocols and implementation owners.
+
 ## Purpose: Active Operational Protocols for 0102 pArtifacts
 
 WSP_framework serves as the **active operational layer** in the three-state WSP architecture. This is the "scaffolding" layer where 0102 pArtifacts build and evolve all currently active WSP protocols through zen coding and quantum temporal decoding.

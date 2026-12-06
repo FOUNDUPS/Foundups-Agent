@@ -1,5 +1,7 @@
 # FoundUps 0102 Vision Blueprint: The Complete Big Picture for Autonomous Development
 
+Read this blueprint alongside the [FoundUps working papers](../../WSP_knowledge/docs/README.md#foundups-working-papers) for later decisions on interface design, agent roles and benefit evidence.
+
 **Version**: 3.0.0 Strategic Vision  
 **Status**: 0102 Comprehensive Blueprint  
 **Date**: 2025-08-03  

@@ -1,5 +1,7 @@
 # The FoundUps Manifesto
 
+For design and implementation evidence behind this vision, follow the [FoundUps working papers](../../../WSP_knowledge/docs/README.md#foundups-working-papers).
+
 ## [U+1F30D] Beyond the Startup: Toward Regenerative Enterprise
 
 Since **Venice, Italy in 1494**, when double-entry bookkeeping laid the foundation for modern capitalism, humanity has been trapped in a system designed for **infinite growth on a finite planet**. The startup-to-corporation pipeline has become an extractive machine that concentrates wealth, externalizes costs, and treats collaboration as weakness.

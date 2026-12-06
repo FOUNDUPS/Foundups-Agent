@@ -1,5 +1,7 @@
 # FoundUps-Agent: Comprehensive Architectural Plan & Implementation Roadmap
 
+Before implementing a roadmap item, check the [FoundUps working papers](../../WSP_knowledge/docs/README.md#foundups-working-papers) and the corresponding repository contract.
+
 **Version**: 1.0.0  
 **Date**: 2025-08-07  
 **Status**: Comprehensive Architectural Analysis Complete  

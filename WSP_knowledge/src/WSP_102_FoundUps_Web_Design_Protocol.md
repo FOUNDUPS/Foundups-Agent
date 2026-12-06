@@ -225,6 +225,10 @@ ordinary web content and forms. Implementation ownership and entry contracts
 are in the [master architecture](../../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#one-fractal-mall-player)
 and [WSP 104](WSP_104_FoundUp_Route_Namespace_and_Tenant_Isolation_Protocol.md).
 
+For design context, see the [Paper 0 build guide](../../WSP_knowledge/docs/README.md#paper-0-build)
+for the working manuscript, agent assignments and wireframes. Use the release
+evidence above to assess an implementation.
+
 ## 9. Testing Checklist
 
 - [ ] Click count audit (target Grade B or better)
