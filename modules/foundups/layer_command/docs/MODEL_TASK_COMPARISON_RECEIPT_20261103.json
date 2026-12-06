@@ -1,0 +1,142 @@
+{
+  "admission": "NOT_ADMITTED",
+  "artifacts": {
+    "catalog-quote.json": "2e172e87ddef175de05d3f14e261bd662fb56eb2079d20bedd553e1c025a507b",
+    "catalog-qwen-endpoints.json": "2507b946daf7e9f7904cab0adf40cc79c57227281d1fb2a330a03268cbeae04c",
+    "catalog-sonnet46-endpoints.json": "81c9f760ebb7f2271068e2063fa981ecf20315a1ca3b859aa421d44955586c50",
+    "coordinator-receipt.json": "611d2367ff1b614dc1cf1bc7a33905d8aa0dcead40350949ecf01ca87ef6996b",
+    "examples.json": "5d493b7d39d297c0367edd214e3632829c2cadc7a7b459037b4470db122b7cc1",
+    "independent-audit.json": "41335a3f17d4182b6a6bf82ae707a4e431b7f8a0ea88bdde92a97469288e98d2",
+    "plan.json": "52b862cdf29671155c1b2129a1ec9c8e233e0c89438d1b1f7edbec380e67283a",
+    "private-retired-seeds.json": "adeab7f1b24248fcfac6514d340775cbc1322d82d7154ab63158c3e0e2af5a27",
+    "prompt.txt": "db9a2abfeca9bdddbcac21ce96bf87fc91e304a03d8476221118813ecc1ae958",
+    "public-context.json": "719d0a9c2491388c221834d525757964247296d32a02ee9bf46ac8185b07fc8e",
+    "receipt.json": "776b767933a2edd1f14419f24b6a246d64ba21bcee19b4a3fde705ab478ff95d",
+    "schema.json": "9c72eb26d19c19d1d3945ab566136b65b2128694b82266f8f3029eed92c45271"
+  },
+  "catalog_quote": {
+    "actual_authorized_calls": 0,
+    "actual_spend_usd": "0",
+    "conditional_total_usd": "0.76127760",
+    "input_tokens_per_http": 16384,
+    "kind": "NONBINDING_CATALOG_ARITHMETIC_ONLY",
+    "max_http_per_invocation": 3,
+    "metadata_only": true,
+    "native_invocations_proposed": 6,
+    "output_tokens_per_http": 1800,
+    "plan_digest": "52b862cdf29671155c1b2129a1ec9c8e233e0c89438d1b1f7edbec380e67283a",
+    "profiles": [
+      {
+        "completion_usd_per_token": "0.0000015",
+        "conditional_three_invocation_usd": "0.07590960",
+        "context_length": 256000,
+        "endpoint_tag": "venice/fp8",
+        "model": "qwen/qwen3-coder",
+        "profile_id": "qwen-coder-venice",
+        "prompt_usd_per_token": "3.5E-7",
+        "provider": "Venice",
+        "runtime_qualification": "NOT_QUALIFIED_FOR_THIS_NEW_TASK",
+        "source_sha256": "2507b946daf7e9f7904cab0adf40cc79c57227281d1fb2a330a03268cbeae04c",
+        "source_url": "https://openrouter.ai/api/v1/models/qwen/qwen3-coder/endpoints"
+      },
+      {
+        "completion_usd_per_token": "0.000015",
+        "conditional_three_invocation_usd": "0.685368",
+        "context_length": 1000000,
+        "endpoint_tag": "anthropic",
+        "model": "anthropic/claude-sonnet-4.6",
+        "profile_id": "sonnet46-anthropic",
+        "prompt_usd_per_token": "0.000003",
+        "provider": "Anthropic",
+        "runtime_qualification": "NOT_QUALIFIED_FOR_THIS_NEW_TASK",
+        "source_sha256": "81c9f760ebb7f2271068e2063fa981ecf20315a1ca3b859aa421d44955586c50",
+        "source_url": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-4.6/endpoints"
+      }
+    ]
+  },
+  "evidence_kind": "unsigned_local_stage_only_summary",
+  "fixtures": {
+    "parsed": [
+      "novel",
+      "unchanged"
+    ],
+    "rejected": [
+      "data_invalid"
+    ]
+  },
+  "funding": "UNFUNDED",
+  "generated_at": "2026-11-02T20:13:02.851755+00:00",
+  "jst_date": "2026-11-03",
+  "limitations": [
+    "Stage-only artifacts do not admit, fund, execute or qualify either model.",
+    "Public-development groups/scores are finite-suite evidence, not held-out model gain.",
+    "Catalog arithmetic is conditional and does not establish an enforceable route budget.",
+    "Local hashes bind recorded bytes, not signed external authority.",
+    "Historical halted-lane unknown effects and debits remain preserved."
+  ],
+  "model_profiles": [
+    {
+      "id": "qwen-coder-venice",
+      "model": "qwen/qwen3-coder"
+    },
+    {
+      "id": "sonnet46-anthropic",
+      "model": "anthropic/claude-sonnet-4.6"
+    }
+  ],
+  "plan_digest": "52b862cdf29671155c1b2129a1ec9c8e233e0c89438d1b1f7edbec380e67283a",
+  "plan_source_hashes": {
+    "arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "commander_lab.py": "038cc0bf7ca59586bc3e66c96d837023962ce9563292fcfe7f809ea4beb9e587",
+    "commander_policy.py": "c676eab0948051d67fb10a863e357ecec13cb26943de03fb2ad9e0623166badb",
+    "commander_task.py": "c9fa5cf83d1f76ba9b334bc74fe5548675b3c4030e0f1461b9395a4129f4685e",
+    "experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "model_comparison_plan.py": "8ba80d751701bac600aea2e4d133f79dd5511b131d8defdb1213a6c40a0e05b5",
+    "policy_diagnostics.py": "7bce501db1966ba3c853cc6ade8162d6e861e29d8cbe3831d10a32d84d7d3850"
+  },
+  "prompt_bytes": 8691,
+  "prompt_sha256": "db9a2abfeca9bdddbcac21ce96bf87fc91e304a03d8476221118813ecc1ae958",
+  "run_path": "O:\\AgentData\\RSI\\scratch\\layer-command-model-comparison-plan-20261103",
+  "schema_version": "layer_command_model_task_staging_receipt.v1",
+  "source_files": {
+    "src/commander_task.py": "c9fa5cf83d1f76ba9b334bc74fe5548675b3c4030e0f1461b9395a4129f4685e",
+    "src/model_comparison_plan.py": "8ba80d751701bac600aea2e4d133f79dd5511b131d8defdb1213a6c40a0e05b5",
+    "tests/test_commander_task.py": "e2176a4617e322d9347206e1b3c4e259276f2ec7468835b740d5c2263a4d2ca5",
+    "tests/test_comparison_plan_holdouts.py": "7a2c924a363525b0088ae30422d0f8a8ebb3bef5c61846d86ecb433cbddae21a",
+    "tests/test_model_comparison_plan.py": "c88d87335d7d227cc92a968d2a671e38eb8bfcb0b1b57399cc525bcb006a45d2"
+  },
+  "source_parent": "516e0bd6a4e18fb59b80d2d8520026b1fd4935f7",
+  "status": "PLAN_ONLY",
+  "summary": {
+    "actual_authorized_calls": 0,
+    "actual_inference_calls": 0,
+    "actual_spend_usd": "0",
+    "cumulative_observed_trial_matches": 6592,
+    "historical_files_unchanged": 4756,
+    "native_allocation": "CLOSED:24/24; no reset or extension",
+    "new_trial_matches": 0,
+    "policy_selected": false,
+    "production_promotion": false,
+    "retained_anonymous_endpoint_snapshots": 2,
+    "retired_seed_count": 232
+  },
+  "validation": {
+    "additional_subtests": 95,
+    "author_plan_tests": 4,
+    "author_task_tests": 11,
+    "combined_python_registry_tests": 259,
+    "independent_audit": "PASS",
+    "independent_tests": 4,
+    "local_links": 206,
+    "markdown_docs": 34,
+    "missing_links": 0,
+    "new_node_browser_checks": false,
+    "skips": 0,
+    "unused_asyncio_config_warnings": 2
+  },
+  "wre_counts": {
+    "learning_events": 1,
+    "skill_outcomes": 0,
+    "skill_variations": 0
+  }
+}

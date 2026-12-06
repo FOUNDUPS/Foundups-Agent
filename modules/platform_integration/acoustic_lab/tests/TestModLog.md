@@ -1,5 +1,49 @@
 # Acoustic Lab TestModLog
 
+## 2026-12-05 - Master-directed native fixture shutdown
+
+The original hosted Python 3.12 failure is retained in run 47428183266,
+job 145374322702, artifact 15891776099 at source `b9dcf8a1`. The Acoustic files
+match base `71225fdb`. Its server log records worker exit, a replacement-fork
+attempt refused by the existing one-fork guard, and master exit 255. Closure
+records no survivors and no forced kill. The parser failure in the preceding
+Gunicorn 21.2.0 phase is the intended negative control, not this target failure.
+
+Only `_close_owned_server()` changes normal shutdown to the owned master's
+`Popen.terminate()`. Group SIGKILL remains bounded rescue. All six selected test
+identities, assertions, application/configuration bytes and CI guards remain.
+No alternate exit code, skipped case, additional fork or outbound access is allowed.
+
+Local evidence uses Ubuntu 24.04/WSL Python 3.12.3, Gunicorn 22.0.0 and the
+unchanged 185-line native CI qualification block. The current CI report supplies
+74 exact wheel versions and SHA-256 hashes; the canonical trust bootstrap adds
+pip 26.2.2 and certifi 2026.10.19. Dependency consistency passes. An initial
+setup check caught the omitted certifi bootstrap before any fixture ran; a
+temporary `/tmp` environment was unavailable on a later WSL invocation. Both
+setup logs remain with the evidence; the qualified runtime used owned `/var/tmp`.
+
+Three predeclared original-helper samples each pass the six-case profile. This
+does not establish a local reproduction: the race is evidenced by the hosted
+artifact. The repaired helper's single native profile passes all six cases with
+zero errors/skips, exactly three loopback exchanges, one master and one worker,
+master exit zero, no survivors, no forced kill and no outer rescue. The isolated
+21.2.0 parser profile passes its acceptance with one valid-request pass and the
+expected `InvalidHeader not raised` failure. These are separate overlapping
+profiles, not an aggregate test count.
+
+The foreground job had an 80-second test deadline inside a 120-second outer
+deadline. Existing guards allow only the owned listener, worker and three
+requests. The outer cleanup verifies the exact child program hash and owned
+temporary path, uses PID handles if rescue is necessary, and rejects a rescued
+run. Every observed cleanup report has zero survivors and no rescue. No
+noninteractive service remains. Evidence is retained as
+`acoustic-ci-compat-runtime/{parser-baseline,native-before,native-before-2,native-before-3,native-after}`
+with install reports, hashes, JUnit, server and closure records.
+
+These local outcomes differ from hosted Python 3.12.16 and do not replace fresh
+Python 3.11/3.12 CI, independent acceptance or exact-head security verification.
+No production application or deployment result is claimed.
+
 ## 2026-10-26 - Pytest 9.0.3 and pytest-asyncio 1.3.0 qualification
 
 Keep all existing application tests and the 18/one-child/six-Gunicorn selections

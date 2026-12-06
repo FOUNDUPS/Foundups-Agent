@@ -1,3 +1,12 @@
+## 2026-12-01 — Align bridge contract test with owning Mall manifest metadata
+
+WSP 11/22/50/97. Updated `holo_index/foundup_adapter/tests/test_bridge_contract.py`
+so `TestCatalogBinding` checks `tier == "F3_INFRA"` and `launch_readiness == "conditional"`
+(catalog metadata only; public search readiness remains unverified) against the
+owning Mall manifest (`modules/foundups/holoindex_prod_01/foundup_manifest.json`),
+preserving separate adapter-stub checks on `holo_index/foundup_manifest.json`
+and empty `entry_url` / stub marker guards without runtime or manifest edits.
+
 ## 2026-11-05 — Reuse ready video embeddings for bounded optional replies
 
 WSP11/22/50/84/97. Add default-compatible ready-only/cancellation keywords to

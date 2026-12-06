@@ -1,0 +1,215 @@
+{
+  "allocation": {
+    "authority": "explicit same-thread 012 reply",
+    "budget_contract_digest": "sha256:583dc16890e05f1db25f22396d5ccbf6df1c0a25b7685697688d3a3d9ba6afea",
+    "checkpoint_sha256": "a6b59d33f482b9d860fb15ef5d9a1cf5029e026c850cf55be7742597dd868bb7",
+    "halted": false,
+    "live_ledger_mutable_for_remaining_authorized_calls": true,
+    "maximum_native_invocations": 12,
+    "maximum_usd": "1.00",
+    "original_24_call_allocation": "UNCHANGED_CLOSED",
+    "paid_openclaw_or_sonnet_authorized": false,
+    "pending": null,
+    "remaining": 10,
+    "used": 2
+  },
+  "artifacts": {
+    "native": {
+      "files": {
+        "allocation-authority.json": "780f4fc20f1c85a8ae8b505e4c45adc00bae6b07f9392ba7c16e669c6e2fd1c0",
+        "coordinator-receipt.json": "2a18aeb38f580ce8a37375ab88f63e4c8481f8aa7d79211ec024c46a4094db0f",
+        "coordinator-source.py": "8e212b707893ef6bb5b88876bb0d088865be6fe7ed2ec57bd19cc89ecf46949e",
+        "head-to-head-001/contract.json": "26ea163171d2e562cc2c6da31e981d51f3df3538394d5914ffac30cadcf76200",
+        "head-to-head-001/report.json": "0391bfe08f47d7a0277651e067275273008978fcbcf30c7d260f06c87fa1a0d6",
+        "independent-audit.json": "aeed637b49f7d3c791e8a88aef1b1f27f5b56bb927bb706c6f631580e42b01eb",
+        "initial-quote.json": "1d8fd461504c7e8ef2a6f21d82f5fcbb3affe45843d3c2bf4c3204068471c521",
+        "next-task-feedback.json": "1abdc1d27d4edded65b6f7f963f0a82b3f6e38f5458c74be1091cb4c26ba41f1",
+        "round-001-budget-checkpoint.json": "a6b59d33f482b9d860fb15ef5d9a1cf5029e026c850cf55be7742597dd868bb7",
+        "round-001/contract.json": "2573844943639fb6788ac47c702cddd17452a32120793c71304882822e985137",
+        "round-001/evaluation/report.json": "891e122782e5fdbbba6b1f09dbc7f1dcffbe0e0c13afbc8a2d0370e3e19c12f8",
+        "round-001/report.json": "7b07d9f97a68f55ac3701a0d12475d82d8af62fd13033d77371c7f70582a5c58",
+        "round-001/session-origin.json": "eaed0a3fb523e975ba572df2136f35e69e08dfe84a84a549710caeb9d4b37c53"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-native-commander-20261103"
+    },
+    "offline_final": {
+      "files": {
+        "contract.json": "2860d03a6399e0904a42831f1a015152843fe58c562d29d17855b60e24821966",
+        "independent-audit.json": "f8630e5d6dc008ee5c70c95cb74fe0735f455a788530001e50d0bb1584cc7025",
+        "report.json": "017196facac11f6f5094af3b054107054c38ef6889658a75aca0384c2d297c16"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-commander-session-offline-v2-20261103"
+    },
+    "offline_initial": {
+      "files": {
+        "contract.json": "a204639ec10dc100bda5bedab7b9c5fffbeb6d910837ef8f77b54ea83747143c",
+        "report.json": "9d3d81075ae73482bf655bf74d5af63ba1aae2bedca3443150a640b7c43497cb"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-commander-session-offline-20261103"
+    },
+    "openclaw": {
+      "files": {
+        "coordinator-receipt.json": "e1e6504839155459f3a9430769ed5d082da4b5df2bf374c82af5ca30afe3d33b",
+        "independent-audit.json": "6e9a636e878397edc507456d095d9ccf5a3ec9b3d23a76d645569788dae046b0",
+        "output/result.json": "2c43809a0cd71ba412017e54c7cad4752fe2f00efe76eaec4afb45deabda9d0d"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-openclaw-cli-v2-20261103"
+    },
+    "openclaw_negative": {
+      "files": {
+        "coordinator-receipt.json": "ff5f0243f1ba8282796ac4e2d43fde45f3464456b9b9c14d40496452e098ac2d",
+        "output/result.json": "dc2172153c20697facd6f4ebf87c2cb3c46ed3a26f3c9c64fa3d0e7742171286"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-openclaw-cli-20261103"
+    },
+    "structured": {
+      "files": {
+        "coordinator-receipt.json": "089ff40012cfb9ccc528682f436e4cc095792f8544d0505b23d2358db88b9c76",
+        "independent-audit.json": "08adca4c166ce2bfb5c3beda62c651fcb3ca9007df9bcd32ca41963efb41c82d"
+      },
+      "root": "O:\\AgentData\\RSI\\scratch\\layer-command-structured-profile-20261103"
+    }
+  },
+  "evidence_kind": "unsigned_local_supervised_native_research_summary",
+  "limitations": [
+    "Small exposed development suite, no held-out qualification or native improvement.",
+    "Standalone evaluator attribution remains historical; outer origin bindings establish actual native policy provenance.",
+    "OpenClaw proves public CLI/game wiring with a canned generic provider; no paid OpenRouter forwarding qualification.",
+    "Sonnet structured messages repaired offline; live reasoning/cache-write price accounting remains unqualified.",
+    "Protected production admission, registry, referee, UI, deployment and external messaging unchanged."
+  ],
+  "next_work": {
+    "action": "Stage and independently verify a new immutable feedback-bound plan before another native invocation; preserve the current prompt and reuse the existing12-call owner.",
+    "artifact": "next-task-feedback.json",
+    "public_fragment_ascii_bytes": 719,
+    "status": "STAGED_NOT_EXECUTABLE",
+    "submitted": false
+  },
+  "offline_profiles": {
+    "offline_actual_inference_calls": 0,
+    "openclaw_generic_loopback_only": true,
+    "openclaw_http_attempts": 1,
+    "openclaw_public_cli_roundtrip": true,
+    "openclaw_wire_bound": 30720,
+    "openclaw_wire_bytes": 16755,
+    "qwen_status": "OFFLINE_FIXTURE_PASS",
+    "sonnet_shape_pass": true,
+    "sonnet_status": "NOT_QUALIFIED_NONREASONING",
+    "structured_native_conversations_completed": 2,
+    "synthetic_counters_per_profile": {
+      "api_calls": 1,
+      "completion_tokens": 10,
+      "prompt_tokens": 100,
+      "total_tokens": 110
+    }
+  },
+  "schema_version": "layer_command_native_commander_session_receipt.v1",
+  "source_files": {
+    "src/commander_session.py": "ad417d7a1df21a3635b9cc1a3f27f076a85b21d4f9fc0b002ef669b081e005cc",
+    "src/native_runtime.py": "a33578017120484e50a5030607cd78af4150fa5e427602328906bed3eb5d24df",
+    "src/offline_hermes_fixture.py": "d9dd801fd78ac1626b434050b877e947fa1483282adc24f366c409456dda5a54",
+    "src/offline_openclaw_fixture.py": "d2474fdfc43f324337fc96cb978f8300dfa05f67c9071aa2f4bfe8e75643af2f",
+    "src/offline_profile_qualification.py": "cec3f7e48d48d6d7f611d22778cb1bd45d04fd17fbc06493b90cf09e886f7479",
+    "tests/test_commander_session.py": "b100b080cfe399a41685c11c8e545824742f37be23528f78d5ffbf37a3f2a261",
+    "tests/test_commander_session_holdouts.py": "4d47d7ba29b264d7d1f971673058195aa2401f5dbb96aa46f0bf22dfaa664244",
+    "tests/test_offline_openclaw_fixture.py": "994e121c945f1ca7b7b1e278f6baac7b275098f9f72d64970421c52c074a940e",
+    "tests/test_offline_profile_holdouts.py": "5ffe95b2ffff43c6597c48ef7345b9d10fd81813b24439685b7135676dc31601",
+    "tests/test_offline_profile_qualification.py": "7502a0725f14b0140080b7178cc50baf62a08ce05dd10ea4d908c72f4b1093ce",
+    "tests/test_structured_profile_holdouts.py": "bf4388a829ac69e8c1e627bd600ac90b508b39b7335a1104c15513e6e6e68896"
+  },
+  "source_parent": "7649b0b30693208a21dd5fae72b4ed9d11224389",
+  "summary": {
+    "canned_policy_games_final": 48,
+    "canned_policy_games_initial": 48,
+    "changed_contexts_per_native_policy": 16,
+    "complete_provider_generations": 2,
+    "conservative_debit_usd": "0.05060640",
+    "cumulative_trial_games": 6740,
+    "gain": -0.03125,
+    "legacy_fitness": 0.46875,
+    "measured_provider_cost_usd": "0.00171194",
+    "native_behavior_groups": 1,
+    "native_fitness": 0.4375,
+    "native_invocations": 2,
+    "native_policy_duels": 4,
+    "native_policy_league_games": 48,
+    "native_reported_tokens": 5928,
+    "new_trial_games": 148,
+    "production_promotion": false,
+    "public_contexts_per_profile": 16,
+    "selected": false,
+    "unique_native_policies": 1,
+    "unit_test_games_excluded": true,
+    "valid_native_proposals": 2
+  },
+  "validation": {
+    "additional_subtests": 176,
+    "existing_config_warnings": 2,
+    "historical_files_unchanged": 5415,
+    "independent_canned_audit": "ACCEPTED",
+    "independent_canned_replays": 96,
+    "independent_canned_team_turns": 4052,
+    "independent_native_audit": "ACCEPTED",
+    "independent_native_replays": 52,
+    "independent_native_team_turns": 2970,
+    "independent_openclaw_audit": "ACCEPTED",
+    "independent_structured_audit": "ACCEPTED",
+    "independent_total_new_replays": 148,
+    "json_parse": "PASS",
+    "links": 225,
+    "markdown_docs": 36,
+    "missing_links": 0,
+    "new_browser_node_checks": false,
+    "owned_containers_remaining": 0,
+    "python_registry_tests": 299,
+    "skips": 0,
+    "source_and_artifact_hashes": "PASS",
+    "wre_counts": {
+      "native-duel": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "native-evaluation": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "native-session": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "offline-final": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "offline-final-evaluation": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "offline-initial": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "offline-initial-evaluation": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "qwen-offline-profile": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "sonnet-offline-profile": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      }
+    }
+  }
+}

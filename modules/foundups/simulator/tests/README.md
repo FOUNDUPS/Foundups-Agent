@@ -1,5 +1,13 @@
 # FoundUps Simulator Test Suite
 
+## FastAPI native logging compatibility - 2026-12-05
+
+`test_observable_swarm_telemetry.py` includes the default SSE endpoint/auth test
+and an explicit in-memory logger regression for FastAPI's native logging path.
+The latter verifies validation warnings with logs enabled and no automatic
+exporter, tracing or metrics. See [dependency compatibility](../README.md#sse-server-web-frontend-integration)
+and [version-specific results](TestModLog.md#2026-12-05---fastapi-and-opentelemetry-compatibility-regression).
+
 ## Opt-in Lego topology fixture adapter suite — 2026-11-18
 - `test_lego_topology_fixture_adapter.py` (`5 passed, 0 skipped`): verifies disabled-by-default `enabled=False` no-op and `load_bundle("baseline")` / `SimulatorConfig()` invariance, typed 3-block `FOUNDUP_TO_MODULE` + `BLOCK_IMPORTS_BLOCK` dependency gating across `STALE_PROVENANCE_MISMATCH` and `UNKNOWN_DYNAMIC_OR_EXTERNAL_CONSUMER` (`Idea` -> `PoC` -> `Proto` -> `MVP`), hard simulated-vs-real `SIMULATED_TRANSITION_ONLY` barrier (`export_for_runtime_verification` / `guard_no_simulated_runtime_promotion` raising `ValueError`) and read-only `preserved_verified_capabilities` separation, cycle/self-loop/missing/duplicate block fail-closed safety without infinite recursion, and deterministic `simulation_trace_sha256` across JSON round-trips and reordered inputs.
 

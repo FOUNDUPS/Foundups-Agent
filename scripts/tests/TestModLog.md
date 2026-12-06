@@ -1,3 +1,20 @@
+## 2026-12-05 - Root cross-spawn native Windows qualification
+
+Retain a manual, focused qualification of the compatible root lock leaf
+7.0.6 -> 7.1.2. The final identical 38-case fixture passed 38/38 on the candidate
+and 8/38 on the baseline (30 regression failures), using official SRI-verified
+artifacts and the same five locked dependencies on Windows/Node 24.11.1.
+Both sync/async batch/shim/PATH/argument/error contracts are exercised through
+the existing bounded child owner, with no lifecycle scripts, credentials,
+listeners or repository installation. Native timeout and cancellation probes
+terminated the exact parent and descendant. The script is not wired into CI.
+
+Both exact root locks passed script-disabled npm ci dry-runs. Preserve failed
+initial syntax/oracle attempts and the three independent upstream dependency
+blockers in the existing security remediation document. All unrelated lock
+records and the root manifest remain unchanged. Hosted/main release gates are
+separate. WSP 5/12/22/50/71/91/97.
+
 ## 2026-11-20 - HPC guest model registry binding
 
 The hosted independent regeneration in PR #2435 agreed with the extension's
@@ -371,3 +388,7 @@ Existing suites inventoried before extending the security workflow contract (WSP
 Extend `test_ci_security_gate.py` to require a checksum-bound pip/certifi bootstrap before workflow dependency downloads, including the separately created Windows venv, and preserve Docker ordering. These configuration checks are distinct from a live TLS rejection test.
 
 Module-local Docker hash bootstrap parity and Node security-release pins are covered in the same security suite.
+
+## 2026-11-30 - Unresolved-work query manifest pin convergence
+
+Refreshed `scripts/reddog_backend_manifest.json` (`1,496` runtime files preserved) and backend manifest pin assertions in `test_generate_reddog_backend_manifest.py` / `extensions/reddog/backend_compatibility_constants.js` after porting `openclaw_memory_queries.py` onto `origin/main`.

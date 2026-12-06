@@ -1,8 +1,8 @@
 # FoundUps Master Architecture
 
-**Version**: 1.3.0
+**Version**: 1.6.1
 
-**Updated**: 2026-11-21 (shared dock and player-preference ownership; lifecycle gates unchanged)
+**Updated**: 2026-12-05 (public root, shared state, WAVE, renderer and responsive-default decisions)
 
 **Status**: Canonical lifecycle and surface contract
 
@@ -16,8 +16,8 @@ venture. People should be able to discover a FoundUp, understand it, join its
 community, contribute work, and enter governed economic participation without
 needing prior knowledge of the FoundUps codebase.
 
-RedDog is the operator-facing principal-scoped 0102 Digital Twin that helps a
-person navigate and build this ecosystem. p.fMALL is the discovery and
+RedDog is the interaction surface through which a person works with their
+principal-scoped 0102 Digital Twin. p.fMALL is the discovery and
 interaction shell. OpenClaw, WRE, Hermes, and FoundUp DAEs operate behind
 separately authenticated authority boundaries; they are not browser features.
 
@@ -32,13 +32,112 @@ FoundUps may connect through explicit, consented, versioned context and capabili
 **Shared interaction requirement, PFDOCK-20261121:** every FoundUp and fractal
 view consumes the same floating Search Dock and player-preference contract,
 including Play and HPC. The dock's `+` exposes the AI list first, then Video
-settings; deliberate video-tile tap defaults to Floating, with selectable
-WikiTube/Fullscreen destinations and configurable expansion/return gestures.
+settings. With no valid saved tile choice, deliberate video-tile tap uses
+WikiTube at width≥900px with hover and a fine pointer, Floating otherwise.
+Preserve valid saved Floating/WikiTube/Fullscreen destinations and the separate
+configurable expansion/return gestures.
 Rotation restores the originating Floating presentation; rotation lock is an
 open proposal. The [shared navigation contract, section 14](PFMALL_MALL_NAVIGATION_CONTRACT.md#14-shared-search-dock-and-video-preferences)
 owns the exact decisions, unresolved defaults, state/provider boundaries and
 acceptance. HPC qualifies this common behavior first; current v26 work is
 partial, and universal integration or cross-origin settings sync is not proved.
+
+### One Fractal Mall player
+
+All existing and future FoundUps compose into the p.fMALL player. Play opens
+the Mall root. Registered product hostnames open a scoped collection in the
+same runtime. Within the player, changing FoundUps selects another graph
+scope. One stage, one tile field and one dock serve the active view. Separate
+repositories and origin-specific admission remain compatible with this rule.
+The governing interface protocol is [WSP 102 §8A](../../../WSP_framework/src/WSP_102_FoundUps_Web_Design_Protocol.md#8a-mall--foundup-runtime-boundary).
+
+| Entry or selection | Target in the player | Owner |
+| --- | --- | --- |
+| `play.foundups.com` | Mall root and permitted FoundUp tiles | p.fMALL registry, router and shell |
+| `hpc.foundups.com` | HPC collection and scoped video queue | HPC curates content. p.fMALL renders the field and player. |
+| `vote.foundups.com` | Vote/Ballots collection and typed cards | Vote owns cards and the Dispatch, guide and contact destinations. p.fMALL renders the collection. |
+| ClassAction or a future FoundUp | Registered FoundUp root, then its child spaces and supported leaves | The FoundUp provides the content, skin and permitted actions. p.fMALL resolves the tiles and renders them. |
+
+**Content selection (target).** Open the HUD from the idle Search Dock field or its labeled control. Choose All, Video, Audio/Podcast,
+Images, Canvas, Tools or Modules to filter the current collection in place.
+ClassAction can label Canvas as Documents and add Cases. A tap on the field
+focuses search. The `+` action menu stays separate. Selecting a type preserves
+the FoundUp, navigation depth and layout. Selecting an item then opens its
+container or leaf. Tools and Modules are future choices. Verify available
+types in each build: the HPC v26 Queue preview showed Video, Image and Podcast
+in its picker. The shared Canvas reader and the selector-to-Canvas journey
+require separate evidence. The [Mall roadmap](../pfmall/ROADMAP.md) owns
+delivery and the [shared Dock contract](PFMALL_MALL_NAVIGATION_CONTRACT.md#14-shared-search-dock-and-video-preferences)
+owns the interaction.
+
+**Canvas mapping.** A container replaces the field's child set. Selecting a
+document or image opens its renderer in the common stage. Selecting Videos
+on a document changes the stage and deck to the media related to that document
+in the current FoundUp and case. A reaction retains its own identity, the
+source tile and the source revision. Entering from a video can open that same
+source. Back restores the caller's lens, selection, focus and scroll or reading
+anchor. Docked WikiTube leaves the child deck independently scrollable below
+the stage. Floating, tucked and fullscreen use the same stage lifecycle.
+
+**Access and release.** A host alias selects presentation. Each resolver
+checks content, media and action permissions at the owning service. Keep
+unlisted contributions out of general discovery and static public catalogs.
+Verify the actual hosted root and scoped entries, including direct links,
+tile selection, view changes and return. Repeat the checks with an additional
+manifest-driven FoundUp to prove reuse. Existing public sites can retain
+bookmarked resources during migration. Verify the shell handoff before
+recording that site's integration. [Fractal Tile Elements architecture](../../../WSP_knowledge/docs/Papers/PFMALL_Fractal_Tile_Elements_Architecture.md) · [Mall navigation](PFMALL_MALL_NAVIGATION_CONTRACT.md#13-fractal-work-navigation)
+
+### Fractal Mall consolidation — 5 December 2026
+
+Design contract; this dated section supersedes overlapping earlier interface defaults.
+The [navigation acceptance](PFMALL_MALL_NAVIGATION_CONTRACT.md#15-fractal-mall-consolidation-acceptance--5-december-2026)
+and [dated source/drift record](../../../docs/audits/architecture/PFMALL_FRACTAL_DOCUMENTATION_AUDIT_20261119.md#5-december-2026--drivegithub-consolidation)
+retain verification, primary renderer sources and open gates.
+
+#### FMA-01 — Authority and public entry
+The live Mall architecture and PoC acceptance tabs are the readable FoundUps design authority. GitHub owns executable contracts, schemas and reviewed documentation; a Drive decision becomes repository truth only at its verified commit. Record disagreements rather than silently treating either copy as synchronized.
+Specify a visible Play FoundUps tile on foundups.com linking to play.foundups.com. Play opens all eligible public FoundUps by default, without an invitation or wallet for browsing. “All” means the full approved inventory through pagination, not a six-card cap and not private, hidden, unlisted or draft entities. The landing tile and root behavior require separate implementation and hosted verification.
+At the Mall root, the same HUD switches among approved public FoundUps, README/Overview, vision, roadmap, papers and other explicitly approved top-level resources. These are scoped collections or filters in the same field, not new apps or navigation depth. Keep source repository/path or approved canonical URL, exact edition, publication disposition and provenance reachable. Public GitHub documentation stays readable; a private original, team record or action retains its own authorization.
+
+#### FMA-02 — Containment and shared relationships
+Use one canonical resource identity and an acyclic primary containment tree for browse ancestry. Add typed shared relationships across that tree. A shared tool, document or component retains one identity and source revision when reached from multiple callers.
+The complete shared relationship graph need not be acyclic. Reciprocal links, citations and real dependency cycles are valid evidence; assess them by type and owner. Only a specifically governed projection, such as schedulable prerequisites or causal revision ancestry, may require a DAG. Reuse accepted graph fields; an unsupported relation remains an explicit design or audit item until its schema and validator are extended. Traversal records the actual caller rather than inventing a second containment parent.
+
+#### FMA-03 — One session, separate workspace and media
+One shell owns one stage, tile field, Dock and navigation stack. It maintains independent workspace/reader state and media state within the same session. These are state domains, not two viewers, backends or playback sessions.
+Keep HPC’s canonical host entry at https://hpc.foundups.com/. Opening that host creates a new document/provider; host handoff and serialized restoration require separate acceptance and do not promise uninterrupted playback or the same provider instance. The continuous-media contract applies to an explicit in-shell collection transition that keeps the current document and provider mounted. Preserve the canonical host action and distinguish the in-shell action visibly; even a same-origin URL reload is not an in-shell transition.
+Workspace state binds FoundUp, actual traversal path, collection, effective audience, filter/query/order/page, selected resource and revision, rail/focus and reading chapter/paragraph/scroll. Media state separately binds source FoundUp, resource/revision, provider instance, queue and index, playback time, playing-or-manually-paused state, presentation, captions and any timed text/image cue.
+Float an HPC clip while reading ClassAction without changing the media source or claiming the document belongs to HPC. Expand Canvas across the app canvas; return to the same clip and observed time without refresh or provider reconstruction. Returning from media restores the same permitted document edition and reading anchor. Show workspace scope and media source independently; choose the destination explicitly before replying.
+Scoped navigation and mutation events retain opaque IDs, source revision, caller, outcome and required idempotency key. Reuse the existing history and canonical event/memory owners. Playback ticks, typing and scroll update the current frame; they do not create a Back step per event. An event log is evidence, not permission or a new all-purpose database. A stale or revoked anchor returns to the nearest permitted location with an explanation and no cached disclosure.
+
+#### FMA-04 — Shared HUD and Search Dock
+Keep the same look and feel from Play through every FoundUp and fractal depth: spacing, typography, tile geometry, Dock, rail, stage, focus and Back. App fullscreen keeps the HUD and exit reachable. Native provider fullscreen may own the screen; restore the same HUD on exit and record the actual fullscreen mechanism.
+For deliberate video-tile entry with no valid saved tile-tap choice, use WikiTube when (min-width: 900px), (hover: hover) and (pointer: fine) all match; use Floating otherwise. Preserve a valid saved Floating, WikiTube or Fullscreen choice. This is the existing Play responsive candidate default, separate from canonical FoundUp-host entry and from the frame-action preference. Do not change the active presentation or rebuild its provider merely because the viewport changes. Phone-only HPC qualification does not establish a desktop default override.
+The six content destinations are Video, Audio/Podcasts, Images, Canvas, Tools and Modules. Show all six on the grid, omit the active destination inside a mode, and label unavailable capabilities truthfully. Canvas in a selected HPC clip opens that clip’s About; Video returns to that clip. ClassAction Documents uses the shared Canvas reader and need not have its own video. Tools and Modules remain later capabilities.
+Search-field Up opens the content HUD; Red Dog Up opens WAVE. Gesture ownership locks to its starting control. Keep visible tap controls for HUD, WAVE, Back and settings as the dependable PoC route. Icons rise from the Dock’s top edge, give press feedback and retract when idle, with reduced-motion equivalents. The separate plus menu keeps its existing action/settings owner; opening either sheet sends nothing.
+On the resting Search Dock, an accepted right swipe selects the first eligible video if none is selected, then exactly one next permitted clip per accepted swipe. A canceled gesture advances nothing. This binding belongs to the Dock’s starting surface; it does not replace floating-player tuck, embedded-provider controls or rail scrolling.
+Use the latest WikiTube direction: remove redundant app toolbar above the clip, move app Back/Share to the HUD and title/metadata to About, and use smaller bottom thumbnails behind the floating Dock with an exposed swipe strip. Preserve provider controls. Camera toggles AutoPost and consumes one saved return destination; the capture orb stays separate. Preserve unsaved-take and pending-upload recovery. Swipe customization and mirroring follow only after the basic tap and continuity gates pass.
+
+#### FMA-05 — One effective search scope
+Apply audience and action authorization, then effective Mall/FoundUp/path scope, collection membership, ranking and finally result limits. Root searches eligible public resources across FoundUps; inside ClassAction searches ClassAction unless a deliberate, visible scope change is selected. “Papers” and “all papers” resolve approved paper membership in that same scope, including approved non-Markdown editions, rather than broad title matching.
+Deduplicate canonical editions and retain provenance. A zero is correct when no approved paper belongs in scope. Compare approved, emitted and visible ID sets at the exact build; stored graph counts and successful function calls do not prove hosted coverage. Direct reads, search, counts, exports, caches and agent retrieval must apply the same audience boundary. Clearing search and Back restore the previous collection, query, rail and focus.
+
+#### FMA-06 — WAVE at every fractal level
+The HUD exposes WAVE at L0, each FoundUp, nested case/module/cube and leaf. Use a logical room identity bound to tenant/FoundUp (or the public Mall root), canonical context resource, audience/policy namespace and explicit thread. Display the context and reply target; navigation depth or a display name alone is not room identity.
+Preserve a room-specific unsent draft and the reader/media positions when WAVE closes. Moving FoundUps must never carry a draft, private history or capability into the new room. Shared resources can link rooms by authorized reference; they do not merge room membership. Opening a room is a read request; sending requires a separate explicit action.
+Guests see only approved public discussion or a clear unavailable/join explanation. Membership, payment, participation scores, provider credentials and compute supply do not grant a write or private read. The server verifies principal, room membership, source grant, requested action and current revocation for direct reads, writes, search, exports and subscriptions. Recheck on return/reconnect. Revocation closes affected streams, removes inaccessible cached content/drafts from view and falls back to public context without leaking titles, counts or text.
+Reuse the authorized AgentDB/Breadcrumb/Mosh Pit projection and existing source/write owners. The Wave-style reader is LOCAL_GATED_READER / HOST_NOT_WIRED; the browser concierge and a local read-only adapter do not prove a live WAVE backend. The retired Apache Wave fork is an interaction/provenance reference, not a mandate to revive its server or create another history database.
+
+#### FMA-07 — Renderer decision
+Reuse the existing shared HTML/Markdown/About Canvas in the common stage for this delivery. Preserve source links, edition, headings, normal scrolling, text zoom and keyboard/assistive navigation. No graph editor dependency is required to store containment, crosslinks or the two state domains.
+Mermaid is the MIT diagram option for reviewed architecture illustrations, not the runtime viewer, media owner or permission system. Mirador remains a later, bounded adapter trial for an approved scanned multipage/deep-zoom source; FoundUps must still own HUD, page/zoom return and media switching. No renderer fork is required by this decision.
+React Flow’s MIT core is a possible future graph-authoring option; Excalidraw’s MIT editor is a possible sketching option. JSON Canvas is an MIT interchange specification, not a license for Obsidian’s renderer. Current tldraw SDK terms require an active production license; historical MIT assumptions do not establish current rights. No package adoption, license clearance of the combined application or production qualification is claimed.
+
+#### FMA-08 — Review disposition and implementation truth
+Accept TERTIA-F03’s separation of containment, shared relations, workspace/media state and scoped event history, with the relationship-cycle correction above. Accept F02’s five primitives as a useful explanatory grouping, not a replacement schema. Accept F04’s tap-first PoC sequencing while retaining the requested gesture target design. Accept F05’s direct-read tenant checks, F08’s unified scope pipeline and F07’s requirement to distinguish execution guards from demonstrated RSI.
+Use plain public labels Venture, Capability and Artifact, and named access roles. Historical UN/DAO/DU, participant activity and semantic triplets need their own rubric and evidence; no score grants permission. Broader VSIX, provider routing and RSI claims in F01/F07/F09/F10 remain with their existing owners and require independent current evidence.
+These are SPECIFIED_NOT_IMPLEMENTED contracts except where an exact source or bounded observation is separately cited. PR #2513’s documentation merge, historical CleanHUD browser counts and earlier ClassAction source/return trials do not qualify the current combined build, live WAVE, physical phone, cold launch or production. Keep P1–P4 open until the existing implementation and independent QA owners provide the required evidence.
 
 ### Fractal views of the same work
 
@@ -74,9 +173,10 @@ discarded solely to make a display tree.
 | Produces receipt / verified by | Link the exact run, evidence and verifier, including disagreements and limits. |
 | Lifecycle / descendant / economic | Link separately owned stage gates or economic records; no transition or payment is inferred from a tile edge. |
 
-These are semantic requirements, not a new JSON schema. Reconcile them with the
-existing pinned Fractal Tile Graph schema and projector when the reported local
-artifacts are accessible. Reuse supported fields and aliases; preserve an
+These are semantic requirements, not a new JSON schema. Use the existing
+[Fractal Tile Graph schema](../pfmall/schemas/fractal_tile_graph.schema.json),
+[projector](../pfmall/fractal_tile_graph.py) and [contract tests](../pfmall/tests/test_fractal_tile_graph.py)
+to check which relations a given revision supports. Reuse supported fields and aliases; preserve an
 unsupported relation in the audit ledger rather than inventing an accepted API.
 
 #### Inventory and evidence
@@ -137,7 +237,7 @@ and pinned evidence. The [navigation contract](PFMALL_MALL_NAVIGATION_CONTRACT.m
 and [Simulator roadmap](../simulator/ROADMAP.md#linking-observed-work-to-mall-tiles)
 own acceptance and sequencing.
 
-#### Implementation boundary at the documentation audit
+#### Historical implementation snapshot, 19 November 2026
 
 | Evidence class | Bounded conclusion |
 |---|---|
@@ -173,22 +273,18 @@ governance, privileged data, and protected work require current entitlement.
 p.fMALL is the mall: a shared Progressive Web App shell for media, FoundUp
 catalog discovery, navigation, and bounded presentation controls.
 
-- **Open landing (`play.foundups.com`)**: `play.foundups.com` mounts the open
-  guest p.fMALL discovery surface across all catalog FoundUps (just as
-  `hpc.foundups.com` mounts the dedicated single-FoundUp HPC Shorts projection)
-  without Clerk or Firestore admission reads.
-- **Admission and safe return (v26 candidate)**: public browsing and static
-  FoundUp metadata are separate from protected member or editor actions. The
-  candidate retains the existing same-origin Play sign-in gate, OAuth callback,
-  invite path and bounded intent restoration; admission does not auto-submit or
-  grant editor permission. The requested public levels 1–2 / protected level 3+
-  policy is not an implemented graph ACL, and contribution remains unavailable
-  until its authoritative service can check identity, membership and editor
-  scope. Cross-origin contribution return fails closed. See the current
-  [phone source boundary](PFMALL_MALL_NAVIGATION_CONTRACT.md#2026-11-21--v26-phone-candidate-unreleased).
-  The older blanket apex-portal wording remains
-  [historical source](https://github.com/FOUNDUPS/Foundups-Agent/blob/2a65e7983acb489084cecf1229fcfd582f68f19b/modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#L61),
-  not a new instruction to gate every public FoundUp view.
+- **Public Play entry.** The target at `play.foundups.com` opens the public Mall
+  root. The HPC hostname opens its scoped collection. [Play PR #2483](https://github.com/FOUNDUPS/Foundups-Agent/pull/2483)
+  carries the guest-entry candidate. Confirm the final URL and signed-out
+  render on the host before recording production acceptance.
+- **Access and return.** Guests can browse approved public sources at any
+  depth. The owning service checks membership and the requested contribution
+  separately. Reading private team material requires both the appropriate
+  FoundUp/site team grant and current permission at the source. A gate may
+  retain the requested action and return location for the user to review.
+  Signing in never submits that action. See the
+  [entitlement matrix](FOUNDUPS_ENTITLEMENT_TIERS.md) and
+  [navigation contract](PFMALL_MALL_NAVIGATION_CONTRACT.md#13-fractal-work-navigation).
 - No wallet is needed for public discovery.
 - A visible `Enter FoundUp` affordance is required; gestures are enhancements,
   not the only path.
@@ -238,20 +334,24 @@ capabilities from UI state.
 
 ## 4. RedDog and the Progressive Web Agent direction
 
+**Target topology.** Each arrow represents a separately scoped interface.
+
 ```text
 p.fMALL / FoundUp PWA / phone / VSIX
                  |
-                 | authenticated thin-client request
                  v
-RedDog / principal-scoped 0102 Digital Twin services
+RedDog interaction surface
                  |
-                 +-- Principal and FoundUp Memex
-                 +-- HoloIndex retrieval
-                 +-- AI Gateway model topology
+                 | authenticated request
+                 v
+Principal-scoped 0102 Digital Twin
+                 |
+                 +-- scoped Memex and HoloIndex retrieval
+                 +-- AI Gateway model selection
                  |
                  | separately authorized work promotion
                  v
-OpenClaw control supervisor -> WRE authority -> Hermes / FoundUp DAE workers
+OpenClaw supervisor -> WRE work authority -> Hermes / FoundUp DAE workers
 ```
 
 A Progressive Web App is the installable surface. A **Progressive Web Agent**
@@ -259,11 +359,115 @@ is the target composite experience formed when that surface connects to scoped
 memory, reasoning, governance, and bounded workers. A manifest, service worker,
 or chat widget alone does not make a FoundUp autonomous.
 
-RedDog is the continuous 0102 product identity across surfaces, not one
-OpenClaw instance or one browser process. A phone normally connects to the
-resident/federated hub; it does not host the full execution stack. WSP 98 mesh
-operation is a later target and cannot weaken durable ordering, tenant
-isolation, revocation, or effect authority.
+RedDog presents the interaction. The principal-scoped 0102 Digital Twin owns
+retrieval, reasoning and orchestration intent. The [dual-loop design](../../../docs/architecture/REDDOG_DUAL_LOOP_COGNITION_ARCHITECTURE.md)
+explains their shared context. The [RedDog documentation map](../../../docs/REDDOG_DOCUMENTATION_MAP.md)
+identifies the extension interfaces and evidence. An authenticated adapter is
+required before the phone Mall can hand a request to a resident service.
+Authenticated Mall conversation, durable backend memory and worker dispatch
+remain open in the [digital twin contract](../../../public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md#2-current-pfmall-implementation-truth).
+WSP 98 defines the later mesh target. Durable ordering, tenant isolation,
+revocation and effect authorization still apply.
+
+### 4.1 One person across independently governed FoundUps
+
+**Target architecture.** A visitor pauses a clip in one FoundUp and asks
+whether a paragraph in another supports the speaker's claim. The person can
+keep one conversation while each FoundUp controls access to its evidence.
+The answer should cite both editions, or explain which comparison could not
+be made without disclosing restricted material.
+
+| Owner | Responsibility | Boundary |
+|---|---|---|
+| Play FoundUps | Display the selected object, HUD, player and return location | Navigation state supplies context only |
+| RedDog | Receive the request and present the result to the principal | A visible control grants no execution rights |
+| 0102 | Resolve intent, retrieve permitted evidence and plan the comparison | Reasoning depth cannot expand a grant |
+| Each FoundUp DAE | Own the venture's context, declared capabilities and verification evidence | A shared worker receives separate assignments for separate scopes |
+| OpenClaw and WRE | Supervise admitted intent, then decompose and verify permitted work | A proposed action requires its own admission |
+| Overseers and Sentinels | Report system health or a specific boundary decision with evidence | A finding cannot authorize its own repair |
+
+The [Red Dog contract](../../../public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md)
+defines the surface and its current limits. The Mall concierge supports
+navigation. Authenticated Mall dispatch and durable continuity across devices
+remain implementation work. See [WSP 73](../../../WSP_framework/src/WSP_73_012_Digital_Twin_Architecture.md)
+for the principal's Digital Twin and worker boundary. The [WSP 29 Memex addendum](../../../WSP_framework/src/WSP_29_CABR_MEMEX_AUTHORITY_ADDENDUM.md)
+binds durable attribution and revocation to the principal-scoped 0102 key.
+RedDog identifies the interaction surface in the product contract.
+
+### 4.2 What each FoundUp supplies
+
+[WSP 27](../../../WSP_framework/src/WSP_27_pArtifact_DAE_Architecture.md)
+defines the FoundUp as a Decentralized Autonomous Entity (DAE).
+[WSP 80](../../../WSP_framework/src/WSP_80_Cube_Level_DAE_Orchestration_Protocol.md)
+allows a cube to implement one capability or the whole venture. A DAE brings
+together the scoped modules, interfaces, memory, skills, admitted workers,
+verification and receipts. A shared host can serve many FoundUps. A tile
+does not require a dedicated model or process.
+
+Onboard each FoundUp through its existing manifest and README. Apply the
+[FoundUp AI hooks and DAEmon contract](FOUNDUP_AI_HOOKS_AND_DAEMON_SURFACE_CONTRACT.md)
+instead of creating a second registry. For each row, record the owner,
+permitted inputs and outputs, failure behavior, implementation status and
+the evidence for the named revision.
+
+| Existing hook | Question for the owner |
+|---|---|
+| `get_status` | Which health and readiness facts may this visitor see? |
+| `get_context` | Which source, edition and excerpt can this FoundUp provide now? |
+| `navigate` | Which local destination and caller position should the shell retain? |
+| `launch_capability` | Which declared action is requested, who admits it and how is the outcome verified? |
+| Shell handoff and return | How does the result reach the original caller after a switch or interruption? |
+
+Keep the principal's history separate from each FoundUp's Memex. HoloIndex
+can locate candidate sources. The source owner determines current access.
+A DAEmon reports operational events and health. A status event alone cannot
+prove completion of a requested effect.
+
+### 4.3 Cross-FoundUp handoff and oversight
+
+1. Preserve the request, caller, active FoundUp, and each referenced source
+   with its revision and anchor. Floating media can have a different owner
+   from the open document. Display the destination before a write.
+2. Resolve each source under its own current grant. Apply scope before
+   ranking or paging. Distinguish a request for a collection from broad text
+   search and a filter on the current player queue. If access changed,
+   omit the protected content and explain the limit.
+3. Return the comparison with source links. Treat a later request to publish
+   as a distinct action. Verify its destination, authorization and outcome.
+   Reconcile an uncertain receipt before retrying.
+4. Restore the permitted view, chapter or clip position. Keep the original
+   task identity across a retry. A saved position cannot restore revoked access.
+
+The [overseer design](../../../docs/architecture/FOUNDUPS_AGI_SCHEMA_OVERVIEW.md#overseers-and-sentinels)
+assigns monitoring and review to the AI Overseer and specialized Sentinels.
+**Proposed governance invariant:** a worker cannot widen its own authority,
+change the rules judging its current assignment or approve its own exception.
+A policy revision needs a separate accountable decision, reviewable version,
+effective date and rollback path. An unresolved conflict holds the affected
+action. [WSP 48](../../../WSP_framework/src/WSP_48_Recursive_Self_Improvement_Protocol.md)
+describes a future consensus gate. Record current independent review under
+[WSP 97](../../../WSP_framework/src/WSP_97_System_Execution_Prompting_Protocol.md)
+and the owning workflow.
+
+[WSP 98](../../../WSP_framework/src/WSP_98_FoundUps_Mesh_Native_Architecture_Protocol.md)
+describes a future communication mesh.
+[WSP 107](../../../WSP_framework/src/WSP_107_Intelligent_Internet_Orchestration_Vision.md)
+treats Intelligent Internet (II) as an optional source of compute-benefit
+receipts. Neither transport nor receipt grants control over a FoundUp.
+
+### 4.4 Acceptance before claiming integration
+
+Use two synthetic FoundUps, one shared worker and distinct grants. Verify a
+permitted comparison and exact return to both sources. Revoke one grant and
+repeat from a saved view. Require no restricted excerpt, title or cached
+result. Reject a worker's attempt to approve its own exception. Interrupt an
+authorized action and replay the request. Verify at most one effect and an
+accurate receipt or explicit unknown outcome. Repeat without II evidence.
+
+Record the build, source revisions, permitted scope, expected and observed
+results, and independent verifier. Keep source inspection, fixture replay,
+hosted behavior and physical-device evidence separate. These are proposed
+acceptance checks.
 
 ## 5. Entitlement tiers
 
@@ -354,14 +558,14 @@ this document.
 | [Mall roadmap](../pfmall/ROADMAP.md#fractal-tile-graph-and-agent-work-navigation) | Census, parallel benchmark sampling, visualization and later reconciliation |
 | [Audit benchmark dispatch](../../../docs/operations/RSI_SWARM_DISPATCH.md#fractal-census-and-bounded-comparison--2026-11-19) | Existing scaffold/model/research owners and bounded comparison contracts |
 | [Fractal documentation audit](https://github.com/FOUNDUPS/Foundups-Agent/blob/dc7c34aa6444aa1fc37de1217f99f0e75e4d2f0b/docs/audits/architecture/PFMALL_FRACTAL_DOCUMENTATION_AUDIT_20261119.md) | Dated provenance, owner coverage, corrections and unresolved evidence |
-| `FOUNDUPS_DISCORD_BLUEPRINT.md` | Community server structure |
-| `FOUNDUPS_ENTITLEMENT_TIERS.md` | Per-surface entitlement matrix |
-| `FOUNDUP_TEMPLATE.md` | Adding a FoundUp |
-| `PFMALL_SHELL_CONTRACT.md` | p.fMALL platform boundary |
+| [Discord blueprint](FOUNDUPS_DISCORD_BLUEPRINT.md) | Community server structure |
+| [Entitlement tiers](FOUNDUPS_ENTITLEMENT_TIERS.md) | Per-surface entitlement matrix |
+| [FoundUp template](FOUNDUP_TEMPLATE.md) | Adding a FoundUp |
+| [Mall shell contract](PFMALL_SHELL_CONTRACT.md) | p.fMALL platform boundary |
 | [`../pfmall/AUTOPOST_ITEM_CAPTURE_HANDOFF.md`](../pfmall/AUTOPOST_ITEM_CAPTURE_HANDOFF.md) | AutoPost original photos, private item grouping and shared Mall attachment; specification and implementation gates |
-| `public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md` | RedDog thin-client and authority contract |
-| `WSP_framework/src/WSP_73_012_Digital_Twin_Architecture.md` | RedDog/0102 protocol |
-| `WSP_framework/src/WSP_98_FoundUps_Mesh_Native_Architecture_Protocol.md` | Federated/mesh target gates |
+| [RedDog Digital Twin contract](../../../public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md) | RedDog thin-client and authority contract |
+| [WSP 73](../../../WSP_framework/src/WSP_73_012_Digital_Twin_Architecture.md) | RedDog/0102 protocol |
+| [WSP 98](../../../WSP_framework/src/WSP_98_FoundUps_Mesh_Native_Architecture_Protocol.md) | Federated/mesh target gates |
 
 This document is the canonical FoundUps lifecycle and surface map. Protocols
 own governance; module interfaces own current implementation; ModLogs own

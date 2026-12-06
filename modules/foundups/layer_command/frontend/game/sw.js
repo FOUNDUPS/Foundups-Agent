@@ -1,0 +1,4 @@
+const PREFIX='layer-command-pixel-',CACHE=PREFIX+'v2',BASE=new URL('./',self.location.href),SHELL=['./','index.html','app.mjs','pixel.mjs','style.css','manifest.webmanifest','../icons/icon.svg','../../src/replay_view.mjs'].map(p=>new URL(p,BASE).href);
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',event=>{const url=new URL(event.request.url);url.search='';url.hash='';if(event.request.method!=='GET'||!SHELL.includes(url.href))return;event.respondWith(caches.open(CACHE).then(c=>c.match(url.href).then(hit=>hit||fetch(event.request))));});

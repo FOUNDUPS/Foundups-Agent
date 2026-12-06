@@ -1,43 +1,7 @@
 # p.fMALL Navigation Contract
 
-## v26 continuation — 2026-11-27 (supersedes older direction labels)
-
-The shared floating Search Dock `+` is the sole Video Options entry. The player
-sidebar remains a small non-overlapping gesture/move surface; tapping it does
-not open settings. Interface, Gestures and Playback groups retain validated
-preferences and accessible commands. HPC Add Video stays in the collection;
-Last is the backward-compatible default, with an explicit First choice.
-
-App Full Video uses **swipe LEFT → next clip + deliberate playback** by default.
-Floating RIGHT tucks; the tucked-tab right action is unchanged. The historical
-`fullVideoSwipeRight` v1 storage key retains saved next/previous/none choices but
-now configures the left gesture. The same visible grip sits right in Full Video
-so leftward travel is possible, and left in Floating so rightward travel fits.
-No app overlay intercepts YouTube. Touches beginning inside its cross-origin
-iframe belong to YouTube. Native video controls also retain their input owner;
-app-owned image/stage surfaces can use shared gestures where appropriate.
-
-One **Autoplay** preference governs automatic startup/continuation of visible
-queues. Deliberate tile/Play/Next is separate. Fully hidden YouTube stays paused;
-parking is not an Autoplay setting. The phone WikiTube dock floats over the app
-queue with safe-area clearance, never over the embed; focused/expanded typing
-reserves layout space using the existing keyboard offset once.
-
-Ordinary Mall and VOTE retain their existing + upward swipe to options.
-A deliberate upward swipe starting on the resting HPC dock opens Tile types;
-a tap edits search. Focused typing, page scroll, buttons and player gestures
-keep separate owners. Video is connected; Image and Podcast are visibly disabled
-until a real collection contract is implemented. Keyboard access is in Interface.
-
-HPC banner artwork opens the campaign destination; a separate, accessible,
-dog-only 44px overlay inside the artwork returns to the Mall. Scoped Home remains
-in Dock +. No extra Mall-label row is reserved. This is app-owned artwork.
-
-Status: IMPLEMENTED_CANDIDATE; exact-head CI, independent review and delivery
-are separate evidence. Physical iPhone behavior is not established by emulation.
-
-**Version**: 2.3.0
-**Date**: 2026-11-21
+**Version**: 2.3.1
+**Date**: 2026-12-05
 **Status**: Runtime baseline with explicitly pending shared dock, player and fractal acceptance changes
 
 ## 2026-11-21 — v26 phone candidate (unreleased)
@@ -552,6 +516,24 @@ Reuse existing search, state-restoration and media owners. A graph view must
 not silently replace the current catalog if its graph is unavailable or invalid.
 Qualify the existing fallback behavior when the graph client is recovered.
 
+**2026-11-28 acceptance clarification / SPECIFIED_NOT_IMPLEMENTED:** opening a
+FoundUp must allow inspection of the modules that make it up, then a module's
+permitted parts and artifacts through the same stable-ID navigation. Establish
+each composition edge from a pinned manifest or independently verified source
+mapping. A capability declaration, directory inventory, import/reuse edge or
+cross-link alone is not evidence of containment. Show unknown membership as a
+gap, and label related/reused components separately from contained children.
+Retain the actual caller when following any such relationship.
+
+The current `mall-tile-graph-client.js` contains data helpers but is not mounted
+by the public Mall. The saved graph projection and its source revisions are
+separate from the visible catalog. Its `public_mall` scope does not grant
+anonymous access to the admitted-member graph/source-file endpoints. A bounded
+public prototype first needs an explicitly cleared, source-pinned metadata
+subset and its public-field acceptance; do not move the existing index into the
+public web root, weaken admission, expose source-file bodies, or import a held
+Fractal runtime to make the UI appear complete.
+
 ### 13.2 Caller restoration
 
 Record the actual caller, lens, selected tile, query and recoverable viewport
@@ -606,6 +588,152 @@ voice and Simulator boundaries.
 
 ## 14. Shared Search Dock and video preferences
 
+### 14.0c Public FoundUp sources and team access — 2026-12-03
+
+**ACCEPTANCE SPECIFIED.** Play uses one public Mall over the canonical FoundUp
+registry. Include eligible FoundUps through their manifest-approved public
+projection, including discoverable FoundUps outside the portfolio. The existing
+[manifest contract](PFMALL_FOUNDUP_MANIFEST_SCHEMA.md),
+[onboarding intake](../../../WSP_framework/src/WSP_109_FoundUp_Onboarding_Intake_Protocol.md)
+and [catalog exporter](../pfmall/member_catalog_export.py) retain their roles.
+A registry row supplies identity and eligibility. Publication requires approval for
+each exposed source. Keep the default Play pager, selection and native Back
+behavior, shared stage and Search Dock, and the canonical HPC destination.
+
+In a FoundUp's existing WikiTube Canvas, show the approved outcome, solution
+and pain overview, roadmap, intake and implementation sources, and actual
+skills. Bind each approved GitHub item to its canonical repository, path and
+immutable commit. Keep the source link and revision with the rendered item.
+Show when a section has no approved public source. Opening a skill is a
+read-only operation and grants no execution authority. Versioned artifacts
+belong on GitHub. Keep Drive collaboration and mirrors private, with origin
+access controls. The existing gated-member source-file index serves a
+different audience and stays behind its current admission check.
+
+Use the existing contextual Gate for participation, adding a document and
+editing. Keep the FoundUp, item and requested action through sign-in and return.
+Check the specific action against server-side authority before it can proceed.
+On return, show the original context for an explicit action by the member.
+Sign-in and Gate return must never submit the action.
+
+Check private source reads against a separately granted team role for the
+specific FoundUp or site, including direct requests for the item and its files.
+Keep GitHub and Drive permission checks at origin. Guest and ordinary member
+responses omit private titles, snippets, URLs, attachments and search entries.
+Any indication of a team surface uses an approved generic locked tile.
+Membership, payment, tile visibility and BYO compute confer no team access.
+
+ClassAction is the first acceptance case. On one source-bound build, verify
+signed-out Mall entry, normal paging, shared Canvas and dock at
+`/f/classaction` and `/classaction/`, native Back, canonical HPC and one
+manifest-approved non-sensitive GitHub document or skill in the shared Canvas.
+For a harmless fixture, compare the emitted public index with direct reads
+from guest, admitted member and separately authorized FoundUp or site team
+contexts. Verify generic denial for private direct reads and absence of
+private metadata in guest and ordinary member projections. Check Gate return
+to the same action and item with no submission.
+
+The private combined route proof used synthetic ClassAction cards. The
+ClassAction manifest still needs an item-level public source approval and
+pinned Git revision for the document test. The team-read acceptance needs a
+server route that enforces FoundUp or site team authority. Keep existing
+case-document controls and production gates in force. The intake injector,
+onboarding skill, scout, adapter and BYO handshake remain proposals where
+their exact implementation is absent. This slice leaves eSingularity's
+network-to-site ownership, canonical site identity, typed crosslinks and
+caller-aware Back with their existing owners.
+
+### 14.0b Wave 5 public Play and BYOF stage acceptance — 2026-11-27
+
+**CHANGES_POC_ACCEPTANCE / SPECIFIED_NOT_IMPLEMENTED.** HPC is the testbed for
+the same shared stage and navigation used by public Play and other FoundUps.
+Extend the existing tile, player, Search Dock and state owners; do not create a
+second stage or port unmerged HPC #2439 code into the public-homepage change.
+The homepage/guest-routing slice can qualify independently and does not deliver
+the universal content stage described here.
+
+Play is the public browsing entrance; foundups.com retains admission for entering
+a selected protected FoundUp. The November 21 same-origin Play gate description
+above records its candidate, not this updated host direction. Preserve existing
+sign-in/callback, invite, protected deep-link and safe return handling. Public
+browsing confers no member-interior, contribution, editor or execution authority.
+Merged graph/backend helpers, a public catalog and a complete Fractal stage are
+distinct implementation claims.
+
+About and other non-video tiles open app-owned interactive content in the same
+shared stage footprint as Video at that breakpoint and presentation. The canvas
+supports full-surface app-owned swipe and pinch, with accessible alternatives
+and normal page zoom/scroll preserved outside the intended gesture. Selecting
+Video replaces that canvas in place, with identical measured stage rectangles
+and no layout jump; it uses the existing player and applicable playback and
+presentation preferences. Switching back or Back restores the actual origin,
+selected tile, navigation, query, focus and scroll container/anchor/offset. A
+FoundUp's bottom queue remains scoped to that FoundUp; the root Mall retains its
+own permitted scope. A type choice does not change scope or create missing
+Podcast or canvas functionality.
+
+**2026-12-05 three-view clarification:** Mall, WikiTube and Full screen reuse
+the existing shared stage. Full screen is a presentation of the active video or
+Canvas, including available approved documents; an unavailable Images destination
+must stay explicit until its content capability qualifies. Provide an accessible
+fullscreen action for app-owned content as well as video. Exit/Back retains the
+active content, source/revision, reading place and playback intent. Canonical
+desktop HPC should use the same shared presentation rather than introduce a
+fourth product-facing Theater choice; preserve saved Mall state and valid saved
+destinations. Its host handoff still creates a new document/provider. Keep the
+scoped action anchor stable across views, and size Add Video/Document with its
+neighboring field tiles without changing contribution authority.
+
+The first image proof may use the existing public HPC banner pinned to its
+approved Git revision, byte hash, MIME and length. Mount it in the same Canvas,
+with one image-scoped rail item, the existing gestures and Full screen/Back.
+Image navigation must not advance retained media; source, query, reading place
+and logical playback intent must survive asynchronous loading and return.
+Reject stale, canceled or mismatched content before mount. This is a bounded
+typed-content proof, not a general image catalog, private-read grant or claim of
+continuous image magnification/pan. Qualify decoding, dimensions and visible
+controls in rendered tests before declaring the destination operational.
+
+Full-surface canvas acceptance does not transfer to a cross-origin video embed.
+When YouTube is active, retain its native input/controls and the existing
+app-owned gesture sidebar/surround outside the embed, with no intercepting
+overlay. Section 14.4 continues to distinguish app expansion, browser fullscreen
+and native provider fullscreen. Public descriptions require approved provenance;
+do not infer formal membership or endorsement from discovery or editorial text.
+
+| Acceptance slice | Required evidence |
+| --- | --- |
+| Geometry and in-place swap | At the same viewport, scope, settings and player/scrollbar state, record canvas and video stage `x`, `y`, `width`, `height`, queue and dock rectangles before/after each swap. Compare compact 320px, existing 390 × 844, 393 × 852 and 414 × 896 cases, desktop, and both sides of each actual shared CSS breakpoint. Do not substitute a fixed aspect ratio or art-master size for the player footprint. |
+| Dock and gestures | In resting, focused-input and open-picker states, measure the compact overlay and safe-area/keyboard clearance, confirm no reserved layout block, and test dock-origin swipe versus tap/typing/page scroll. Test full-surface canvas swipe/pinch separately from the app-owned YouTube surround and native embed input. |
+| Scope and return | Exercise root Mall and a current FoundUp, its scoped queue, About/non-video → Video → back, nested entry/Back, preferences and invalid/unavailable content. Record restored caller, selection, navigation and actual scroll/focus; preserve protected routes and contribution gates. |
+| Card and module navigation | Exercise click/tap and keyboard flip, explicit shared-stage expansion, permitted child versus related-component navigation, and Back from a reused module. Bind each visible composition edge to cleared evidence; record fullscreen mechanism, actual stage rectangle and caller/query/selection/focus/scroll restoration. Unmapped membership remains a visible gap. |
+| Desktop and camera return | Test fresh >=900px hover/fine desktop WikiTube, phone/touch Floating, explicit saved destinations and parked selection without preference loss. Separately exercise Dock camera → AutoPost → Dock camera → validated caller, caller-scoped search, invalid/absent return fallback and the independent shutter; record the actual consumer result before claiming return works. |
+| Delivery and device | Bind source, build, exact URL and served assets to an isolated expiring test preview. Verify signed-out entry in a clean session. Label controlled desktop/phone-width results separately from physical Safari/Home Screen, real provider playback/audio and production acceptance. |
+
+No canvas/video rectangle, full-surface interaction or physical-phone parity is
+verified by this acceptance edit. The existing Wave 5/BYOF record tracks the
+requested work and remaining gaps. Isolated test-preview authorization does not
+authorize production, DNS, new access, private-data exposure or admission bypass.
+
+**2026-11-28 shared interaction clarification / acceptance pending:** on a fresh
+desktop with `(min-width: 900px) and (hover: hover) and (pointer: fine)`, deliberate
+video-field activation defaults to **WikiTube**, with the selected scope's main
+video and queue. This means the existing WikiTube modal, not a claim that the
+distinct desktop-theater presentation is selected. Phone/touch entry retains
+Floating. Preserve an explicit valid saved destination and parked-player choice;
+changing the fresh desktop default must not rewrite either one.
+
+Cards, non-video content and nested module views share the existing navigation,
+preferences and gesture owners. Click/tap flips an available card face; explicit
+expand or its accessible equivalent opens that content in the shared Fullscreen
+stage, with flip and caller restoration still available. Fullscreen card/canvas
+delivery, module drill-down and identical canvas/video rectangles remain targets;
+the current grid flip and 88dvh quick-view plane do not establish them. Qualify
+mouse/keyboard, touch swipe/pinch and their accessible alternatives on each
+implemented app-owned surface, including WikiTube and Full Video. Keep the
+cross-origin provider-input boundary in section 14.4 and do not import unmerged
+HPC code as evidence that the public Mall implements its newer gestures.
+
 ### 14.0a Scoped desktop dock and hidden Next — 2026-11-25
 
 **IMPLEMENTED_CANDIDATE / acceptance open.** The current
@@ -656,11 +784,15 @@ runtime tables remain historical implementation evidence until the shared
 owner is changed and qualified. Preserve field navigation, non-video actions,
 modal/account recovery and the existing fractal caller/identity rules.
 
+The [5 December consolidation](FOUNDUPS_MASTER_ARCHITECTURE.md#fractal-mall-consolidation--5-december-2026)
+updates the content-HUD/WAVE defaults while preserving the separate plus menu,
+provider controls and preference migration. Section 15 freezes its acceptance.
+
 ### 14.1 One shell-owned dock and menu order
 
-Keep one floating dock anchored to the visible app viewport bottom, below
-the scrolling tiles/queue, with safe-area and keyboard clearance. Retain
-query, selection, focus, preferences and caller when changing FoundUp, depth
+Keep one compact floating dock over the visible app viewport bottom, with
+content flowing behind it and no reserved layout block. Retain safe-area and
+keyboard clearance, query, selection, focus, preferences and caller when changing FoundUp, depth
 or media presentation. Focused input, dictation and an open menu pin the dock
 visible. No duplicate visible/focusable search bar or new dock per skin.
 
@@ -682,10 +814,22 @@ and installed PWA remains required before a model is qualified there.
 
 The dock `+` opens settings/tools. The grid's trailing `+` contributes the
 active element type (initially Video, under existing editor authorization).
-Swipe-up on the designated element-type selector changes element type;
-ordinary grid swipes retain their scrolling/navigation owner. Video-surface
-swipe-up uses the video-return setting below. Neither grants contribution, agent
-execution, member access or access to another FoundUp's protected context.
+A deliberate swipe up beginning on the dock/search bar opens the Mall/Canvas,
+Video or Podcast picker for the active root Mall or current FoundUp scope only.
+A normal tap focuses search; typing, ordinary page/grid scrolling and gestures
+originating outside the dock retain their existing owners. Video-surface
+swipe-up uses the separate video-return setting below. Neither choice grants
+contribution, agent execution, member access or another FoundUp's context.
+
+The Search Dock camera action and AutoPost's camera shutter have different
+owners. Opening AutoPost through the dock retains a validated actual caller;
+on AutoPost the dock camera returns to that caller rather than reopening the
+same camera. Its search stays scoped to that caller's permitted context. Keep
+the shutter's capture action separate and require the existing return validator
+and a safe permitted fallback for absent, invalid or expired caller state.
+Navigation does not grant capture, publishing or contribution permission. This
+is shared-return acceptance; an outgoing `return_to` parameter alone does not
+prove the AutoPost consumer restores the caller, query, selection and scroll.
 
 ### 14.2 Presentation and independently selectable behaviors
 
@@ -696,7 +840,7 @@ requested immersive destination, subject to the mechanism boundary in 14.4.
 
 | Interaction / Video setting | Required choices and behavior | Decision boundary |
 | --- | --- | --- |
-| Deliberate video-tile activation from the Mall/FoundUp field (tap or Enter/Space) | **Floating / WikiTube / Fullscreen**. Selection loads/plays the chosen clip in that presentation without a compulsory WikiTube stop. | **Floating is the confirmed default.** Field selection is distinct from queue thumbnails, an app-frame action and taps inside provider controls. |
+| Deliberate video-tile activation from the Mall/FoundUp field (tap or Enter/Space) | **Floating / WikiTube / Fullscreen**. Selection loads/plays the chosen clip in that presentation without a compulsory WikiTube stop. | **Responsive default:** WikiTube at ≥900px with hover/fine input; Floating otherwise. A valid saved tile choice wins. Field selection is distinct from queue thumbnails, an app-frame action and taps inside provider controls. |
 | Pinch outward to expand the active video | WikiTube or direct Fullscreen, allowing Floating to skip WikiTube. WikiTube can expand to Fullscreen. | WikiTube is the default confirmed by 012 on 2026-11-22; direct Fullscreen remains selectable. |
 | Pinch inward from Fullscreen | Return to **WikiTube / Mall tiles** according to its own preference. | Do not bind this to the swipe-up preference; initial return default is unresolved. |
 | Swipe up on the active video | Return to **WikiTube / Mall tiles** according to a separate preference. | This changes the older video swipe-up-to-next acceptance. It must not also advance the queue or trigger grid/type navigation. Initial return default is unresolved. |
@@ -713,8 +857,12 @@ Floating. Preserve the separately selected parked-player reveal behavior.
 
 Use one validated preference owner and schema across consumers. Reuse the
 existing `mall-state-restore.js` path, extending/migrating its v26
-`pfmall_video_options_v1` data. A missing **tile-tap** preference initializes to
-Floating; the old `frameDestination: 'wikitube'` describes a frame action and
+`pfmall_video_options_v1` data. A missing or invalid **tile-tap** choice uses the existing Play
+responsive default: WikiTube only when the viewport is at least 900px wide, with hover and a fine
+pointer; Floating otherwise. This corrects the older Floating-only
+default for desktop. Preserve every valid saved tile choice and the active
+presentation through resize. Phone-only HPC source qualification does not
+establish a desktop override. The old `frameDestination: 'wikitube'` describes a frame action and
 must not silently become a tile preference. Validate independent choices,
 ignore invalid values, and preserve valid existing preferences. Do not turn
 unresolved return defaults or the rotation-lock idea into approved decisions.
@@ -806,3 +954,31 @@ or the WASM fixture alone cannot qualify these provider/device behaviors.
 The [Mall roadmap](../pfmall/ROADMAP.md) and [HPC roadmap](../hpc/ROADMAP.md)
 own sequencing. Documentation, source merge, preview qualification and
 production release retain separate receipts.
+
+## 15. Fractal Mall consolidation acceptance — 5 December 2026
+
+Target contract, not evidence that the combined implementation passes. Reuse
+the existing Play/shared-file writer and ClassAction owner; no new runtime lane.
+
+### FMA-T1 — Three same-state loops
+Repeat each loop three consecutive times on one exact combined candidate, without refreshing the page. Record workspace FoundUp/path, source resource/revision, collection/query/order/page, reader anchor/scroll/focus/rail, media source/provider/clip/queue/time/manual pause and Back stack before and after. Use a monotonic navigation/session trace and provider-instance identity to detect accidental remounts. When playback is paused, restore the measured time within the provider’s reported seek precision; when playing, account for elapsed playback and document any interruption rather than inventing exact timing.
+Qualify these loops through ordinary visible controls on the public candidate. A script-seeded provider, hidden API call or local mixed-source fixture proves only its bounded mechanism. Record canonical-host handoff and any serialized clip/time restoration separately; neither substitutes for an in-shell loop.
+Loop A: Play root → explicit in-shell HPC collection → clip at a measured time → HUD Canvas/About at full app canvas → HUD Video → same clip, queue and time → Back to the same HPC tile. No duplicate viewer, Dock or audible stream.
+Loop B: Play → ClassAction → approved document and later chapter → related authorized video, or a clearly labeled mixed-source fixture → Read Source/Back → the same document edition, chapter, paragraph, scroll and focus → Back to the same document rail and filtered grid. A fixture cannot establish that ClassAction has video.
+Loop C: Keep HPC media floating → use an explicit in-shell transition to ClassAction and read a chapter → open WAVE in that document context → type an unsent draft → dismiss and reopen WAVE → expand Canvas → return to floating media and then Back. Preserve the distinct workspace and media sources, same clip/time and document position, room-specific draft, effective scope and actual caller.
+
+### FMA-T2 — Scope, shared links and revocation
+Use two harmless FoundUps and one shared resource reachable by two caller paths, including reciprocal typed links. Confirm one resource ID with independent return frames; reject a containment cycle without rejecting valid reciprocal relations. Exercise nested L0–L3+ entry, direct entry and expired state.
+Compare approved/emitted/visible public IDs at root and inside each FoundUp. Test README, vision, roadmap, Papers, empty collections, pagination beyond six, exact source editions and stale content. Scoped Papers must return zero out-of-scope IDs. Search limits apply after scope and membership.
+Open WAVE at root, FoundUp, nested container and leaf. Check room labels, guest public read/denial, explicit authorized send, no send on open, interrupted retry with one idempotent result, draft isolation and source-linked reply. Revoke a team/source grant during a read and subscription; direct GET-by-ID, Back, reconnect, search, counts, cache, export and agent retrieval must deny the inaccessible source without revealing its metadata. A simulated policy fixture proves only that fixture.
+
+### FMA-T3 — Interaction and device gates
+Check the responsive tile-entry default at 899px with hover/fine, at 900px and 1280px with hover/fine, and at wide coarse/no-hover input. Missing or invalid tile choices select Floating outside the desktop condition and WikiTube inside it. Repeat all three valid saved choices on both capability classes, including legacy records; reading preferences writes no migration and preserves unrelated valid choices. Queue selection and resize preserve the active presentation, provider and manual pause. Phone-only source receipts do not close desktop or hybrid-input acceptance.
+Tap HUD, WAVE, Back and settings before qualifying optional gestures. Then repeat start-zone crossing, cancellation, three accepted swipes, mirrored controls, keyboard, text zoom, VoiceOver and reduced motion. Test the first plus tap after both a paced and an unpaced rail swipe; record the first observed divergence without assigning an unproved cause. Check safe areas and the open keyboard, independent rail/Dock input and the same clip’s About return.
+Qualify resting-Dock Right with no clip selected, then three accepted swipes and a canceled swipe: first eligible clip, one next clip per accepted action and no advance on cancellation. Keep frame tuck and rail scrolling independent.
+App fullscreen, browser DOM fullscreen and native provider fullscreen are separate results. Do not overlay provider controls. Fully hidden video pauses; restoration does not undo manual pause. Camera open/Return and pending/failed save recovery must preserve state and avoid duplicate capture or submission.
+Run desktop and phone-width Chromium/WebKit against the same source/overlay manifest, then separately test physical iPhone 11 and iPhone 16 Pro in Safari and installed Home Screen app where available. Distinguish warm navigation from cold icon launch, service-worker upgrade, lost connectivity and durable resume. Missing device evidence stays UNTESTED. Browser simulation and an existing manifest alone do not prove device behavior.
+
+### FMA-T4 — Receipt and release gates
+Freeze build SHA, overlay and approved-manifest digests, entry route, browser/device, fullscreen mechanism, expected/observed state, first failure, evidence and accountable owner. Historical controlled-browser reports remain attributed to their original candidate. A passing documentation/security check is not a runtime or phone pass.
+Architecture documentation may complete its separately authorized review and merge only after current repository/security gates and the requested paper-readiness gate pass. Application merge, preview publication, production, DNS, sharing and live WAVE activation remain separate owner decisions. Keep the three active owners and next action in the existing Little Dog handoff; no direct phone/Dot delivery is implied.

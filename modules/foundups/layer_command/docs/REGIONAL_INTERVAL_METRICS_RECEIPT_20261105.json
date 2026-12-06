@@ -1,0 +1,104 @@
+{
+  "artifact_files": {
+    "automation-at-close.json": "a97c3f6fe76ea28c0aee469a0913d2d3dfbd67fca8f3eff2cec50d5f9645de16",
+    "build-receipt.py": "0a698602ce70a3935818109af0ff8d4a78a030839bc63ae30681b1201005d84b",
+    "evaluator-before.py": "96af568e8c389a88f88c14794ab8a916de92808d91e82f441d0219846e6883b7",
+    "independent-audit.json": "e645ae61b33f29d85fbd6ab775aee366cb4fdcd768175f671bd613f5aed0b204",
+    "negative-tests.xml": "27ffb27789944405ad9218965715375204a67e2c99e35da57612e2500ba01743",
+    "old-input-manifest.json": "39bea0ff3089c0d160dd3062e99ed879904d5d50cde2127ddb61d8c0d09d869d",
+    "pattern_memory.db": "b225cff2e681d05ab5b4ca3008160e257d95a670f107d1696a36059205510347",
+    "source-snapshot/modules/foundups/layer_command/INTERFACE.md": "1d38ee3af189d6d4e076391090c3f1bc9fafc40d6d6f63e45256b5cf9971cef5",
+    "source-snapshot/modules/foundups/layer_command/ModLog.md": "ffa55c953b329454411023b150e7f4a1b949116da7c9fa83ca71cbfee50fd3d3",
+    "source-snapshot/modules/foundups/layer_command/docs/REGIONAL_EVALUATION.md": "6d2ab460fbbbdb00ae0411293283bc90b35ca25987e9369ccd2fc0bc3434c039",
+    "source-snapshot/modules/foundups/layer_command/src/regional_evaluation.py": "258ba48069c71dc155e351a19dc4054d3c5144bba9219ad10b0ba5d04d2b1a67",
+    "source-snapshot/modules/foundups/layer_command/tests/README.md": "9c18ba99ce8513c6a5739dd20d42553613e19d05fb1a358c13ddc8735765d3ff",
+    "source-snapshot/modules/foundups/layer_command/tests/TestModLog.md": "fdf5ec8e29d01ca9ba89f92c30026238da6215ea397a76d70f346b017d9d0d96",
+    "source-snapshot/modules/foundups/layer_command/tests/test_regional_evaluation.py": "0b0ced8b00cd74a3d8f7c0e8eb5a05ccf095a7d5177ff1ee45a3839f0972a2d0",
+    "tests.xml": "d5a2e025cd7714a2284816fb30cb91df4664b38f530d40171180a374b3445541",
+    "wre-receipt.json": "c36df77b26fe7767d925c57abcc78b74259194c2204a166dc6b4f3757014aff9"
+  },
+  "artifact_root": "O:\\AgentData\\RSI\\scratch\\layer-command-region-interval-metrics-20261105",
+  "canonical_test_registry_total": 1842,
+  "cloud_calls": 0,
+  "evaluator_version": "layer-command-regional-development-2",
+  "independent_audit": {
+    "all_fitness_and_nonproduction_metrics_unchanged": true,
+    "archived_games_replayed": 64,
+    "capacity_correction_sum": -64,
+    "cloud_calls": 0,
+    "corrected_rows": 64,
+    "evaluator_version": "layer-command-regional-development-2",
+    "model_calls": 0,
+    "new_nonfixture_games": 0,
+    "occupied_correction_sum": 817,
+    "old_source_files_preserved": 118,
+    "paid_legacy_unchanged": true,
+    "policy_retained": false,
+    "status": "INDEPENDENT_PROCESSING_INTERVAL_ORACLE_ACCEPTED"
+  },
+  "legacy_core_sources_unchanged": {
+    "arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "campaign.py": "1c4163ef7b75fa847d28a7cf4995be9e1b065151087cbaced151c7dc3fa3d0cc",
+    "campaign_memory.py": "ff9d9c192904946245315f64f67cdfd58a9a90595da6ed94ae04c5d36dce7976",
+    "experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "local_policy_schema.py": "df39a82a8f233436c4ee91c46987832656adb3865f0d4e56056e74201effd2d1",
+    "local_runtime.py": "c3812ef03113985e6fffeb73440238ba1fc1c10093ac7d33e70a9e63fdfbc3d2",
+    "native_runtime.py": "a33578017120484e50a5030607cd78af4150fa5e427602328906bed3eb5d24df",
+    "run_local_campaign.py": "6a0b7bf1289ba497942efd99a2276a34b6af7d10313261e1f4c2541bdf989ab3",
+    "run_native_campaign.py": "42f4fc298b6c2e6aadf9087282ab665b36891a33837cbb03afb18cc5bda5c890",
+    "runtime_adapter.py": "72745d6fcf7aec3e48228b12a57d452b4198713f757d433026f4a19262c7554a"
+  },
+  "legacy_worker_sha256": "ecb71c793a25d5bad23e8cf8d7c29af242221b3322739793ba78079f3fc5568e",
+  "limits": [
+    "Only descriptive production metrics change; no game rules, UI, fitness, scores or retained policy changes.",
+    "V1 end-boundary snapshots remain immutable and are not pooled with V2 processing intervals.",
+    "64 existing replays were re-measured; no new public comparison was run. Regression fixture simulations are separate.",
+    "Fresh validation/test allocation and regional retention remain unadmitted; no physical realism or balance claim."
+  ],
+  "local_model_calls": 0,
+  "new_public_policy_comparisons": 0,
+  "next_action": "Qualify a source-bound fresh validation/test allocator and separate private retirement ledger.",
+  "paid_ledgers_unchanged": {
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-20261102\\native-budget.json": "ab6f501d58093b0819c65c117dc5afd3a20eb73eab9f7711b6c505a2f7fcfa97",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v2-20261102\\native-budget.json": "bf61fc947de7809b429962f34bd9f2f573030dd6fe20094243cf995be3c71c29",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v3-20261102\\native-budget.json": "9aee8d68f3e45dc82811804e1b89c7c78569feadeebe560ceb07616311892cc3",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-commander-20261103\\native-budget.json": "ad99c2c35c06f5ada3c4e1887c3ba901fffbb7a61af1b9b6a47933e28d6e59d6"
+  },
+  "parent_receipt_sha256": "cf64e348e9bdaf7b1c5ba2d33d91cdaf1d9c9b460fd275d3db4cf403882b8eb0",
+  "policy_selected": false,
+  "preserved_input_files": 118,
+  "production_promotion": false,
+  "recorded_utc": "2026-11-05T07:31:57.128573+00:00",
+  "retrieval": {
+    "freshness": "UNKNOWN",
+    "index_gap_detected": true,
+    "mode": "lexical",
+    "owners_reused": [
+      "regional_evaluation",
+      "region",
+      "WRE research observation"
+    ]
+  },
+  "schema": "layer_command_regional_interval_metrics_receipt.v1",
+  "source_files": {
+    "modules/foundups/layer_command/INTERFACE.md": "1d38ee3af189d6d4e076391090c3f1bc9fafc40d6d6f63e45256b5cf9971cef5",
+    "modules/foundups/layer_command/ModLog.md": "ffa55c953b329454411023b150e7f4a1b949116da7c9fa83ca71cbfee50fd3d3",
+    "modules/foundups/layer_command/docs/REGIONAL_EVALUATION.md": "6d2ab460fbbbdb00ae0411293283bc90b35ca25987e9369ccd2fc0bc3434c039",
+    "modules/foundups/layer_command/src/regional_evaluation.py": "258ba48069c71dc155e351a19dc4054d3c5144bba9219ad10b0ba5d04d2b1a67",
+    "modules/foundups/layer_command/tests/README.md": "9c18ba99ce8513c6a5739dd20d42553613e19d05fb1a358c13ddc8735765d3ff",
+    "modules/foundups/layer_command/tests/TestModLog.md": "fdf5ec8e29d01ca9ba89f92c30026238da6215ea397a76d70f346b017d9d0d96",
+    "modules/foundups/layer_command/tests/test_regional_evaluation.py": "0b0ced8b00cd74a3d8f7c0e8eb5a05ccf095a7d5177ff1ee45a3839f0972a2d0"
+  },
+  "source_head_before": "64b5e647722c90fd241c6e089e1f4a6e5e9edeb0",
+  "tests": {
+    "broad_regression_rerun": false,
+    "config_warnings": 2,
+    "evaluator_cases": 16,
+    "final_passed": 33,
+    "negative_failed": 2,
+    "negative_passed": 2,
+    "regional_regressions": 17
+  },
+  "truth_classification": "VALIDATED_LOCAL_PROCESSING_INTERVAL_METRIC_CORRECTION",
+  "validation_test_executed": false
+}

@@ -1377,6 +1377,15 @@
         if (na !== nb) return na < nb ? -1 : 1;
         return cmpId(a, b);
       }
+      if (order === 'category_asc') {
+        var ca = String((a && a.metadata && a.metadata.category) || '').toLowerCase();
+        var cb = String((b && b.metadata && b.metadata.category) || '').toLowerCase();
+        if (ca !== cb) return ca < cb ? -1 : 1;
+        var dna = String((a && a.display_name) || '').toLowerCase();
+        var dnb = String((b && b.display_name) || '').toLowerCase();
+        if (dna !== dnb) return dna < dnb ? -1 : 1;
+        return cmpId(a, b);
+      }
       if (order === 'scheduled_asc') {
         var sa = getScheduledTimestamp(a);
         var sb = getScheduledTimestamp(b);

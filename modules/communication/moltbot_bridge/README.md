@@ -1519,3 +1519,18 @@ and offline attack/benign evaluation cases. This is an education package;
 phone integration and runtime enforcement are `SPECIFIED_NOT_IMPLEMENTED`.
 See its [research notes](docs/REDDOG_CALL_SAFETY_RESEARCH_20261013.md)
 before reusing the existing voice ingestion or synthetic chat routing.
+
+## Unresolved-work snapshot coverage
+
+The existing local memory route reads only the native execution queue's
+`next_ready` / `next_audit` previews and self-research `update_candidates`.
+Each source reports `missing`, `unreadable`, `invalid`, `available-empty` or
+`available-nonempty`. A failed source does not suppress its peer's valid items.
+Unavailable counts remain unknown. Generation times are parsed when supported;
+snapshot freshness remains unknown, and no-record results never prove completion.
+Only established title/priority fields are projected; source errors, arbitrary
+payload fields and filesystem locations are withheld.
+
+This is local report retrieval. Moshpit's existing projector/HTML renderer remain
+unmounted and unregistered; authenticated integration and live runtime acceptance
+are separate gates in [the module contract](docs/interfaces/AUTH_AND_OPERATIONS.md#contract-133).

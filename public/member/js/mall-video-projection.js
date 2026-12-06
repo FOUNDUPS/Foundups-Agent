@@ -2,37 +2,97 @@
   'use strict';
 
   // Dedicated public hosts start guest discovery without member account reads.
-  // hpc.foundups.com mounts the single-FoundUp HPC Shorts projection;
-  // play.foundups.com mounts the open p.fMALL discovery landing for all FoundUps,
-  // Public cards/video stay readable. Account and contribution intents use the
-  // existing same-host sign-in/invite flow; this is not a graph ACL or writer.
+  // Scopes register declaratively in FOUNDUP_SCOPE_REGISTRY (hosts, preview patterns,
+  // public projection flags, and optional workspace paths) rather than switch branches.
   const OPEN_MALL_ORIGIN = 'https://play.foundups.com';
-  const dedicatedHosts = new Map([
-    ['hpc.foundups.com', 'hpc'],
-    ['play.foundups.com', 'mall']
-  ]);
-  if (/^foundupscom--(?:play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2))-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/.test(window.location.hostname)) {
-    dedicatedHosts.set(window.location.hostname, 'mall');
+  const FOUNDUP_SCOPE_REGISTRY = new Map();
+  const dedicatedHosts = new Map();
+  const previewHostMatchers = [];
+  const publicScopes = new Set();
+
+  function registerFoundUpScope(config) {
+    if (!config || typeof config !== 'object') return false;
+    const id = validFoundUpId(config.id);
+    if (!id) return false;
+    const hosts = Array.isArray(config.hosts)
+      ? config.hosts.filter(h => typeof h === 'string' && h.trim()).map(h => h.trim().toLowerCase())
+      : [];
+    const entry = {
+      id,
+      canonicalDestination: config.canonicalDestination === true,
+      publicVideoScope: config.publicVideoScope === true,
+      workspacePath: typeof config.workspacePath === 'string' && config.workspacePath.startsWith('/')
+        ? config.workspacePath : null,
+      hosts,
+      previewPattern: typeof config.previewPattern?.test === 'function' ? config.previewPattern : null
+    };
+    FOUNDUP_SCOPE_REGISTRY.set(id, entry);
+    if (entry.publicVideoScope) publicScopes.add(id);
+    for (const host of hosts) dedicatedHosts.set(host, id);
+    if (entry.previewPattern) {
+      const existing = previewHostMatchers.findIndex(item => item.id === id);
+      const matcher = { id, pattern: entry.previewPattern };
+      if (existing >= 0) previewHostMatchers[existing] = matcher;
+      else previewHostMatchers.push(matcher);
+    }
+    return true;
   }
-  const publicScopes = new Set(['hpc', 'voteballots']);
+
+  function getRegisteredScope(scopeId) {
+    const clean = validFoundUpId(scopeId);
+    return clean ? (FOUNDUP_SCOPE_REGISTRY.get(clean) || null) : null;
+  }
+
+  registerFoundUpScope({
+    id: 'mall',
+    publicVideoScope: false,
+    hosts: ['play.foundups.com'],
+    previewPattern: /^foundupscom--(?:classaction-fractal-preview|play-fractal-directory|play-open-v2[34]|play-v24-(?:iphone|phone|mobile)|play-v2[56]-iphone|play-v26-(?:controls|gestures|home|home2)|play-wave5-20261127|play-wave5-phone-20261127|play-wave5-pc-20261128|play-wave5-entry-20261203|play-wave5-release-20261205|play-wave5-v29-20261205|play-wave5-canvas-20261205)-[a-z0-9]+\.(?:web\.app|firebaseapp\.com)$/
+  });
+  registerFoundUpScope({
+    id: 'hpc',
+    canonicalDestination: true,
+    publicVideoScope: true,
+    hosts: ['hpc.foundups.com', 'hpc.foundups.org']
+  });
+  registerFoundUpScope({
+    id: 'voteballots',
+    publicVideoScope: true,
+    hosts: ['vote.foundups.com']
+  });
+  registerFoundUpScope({
+    id: 'classaction',
+    publicVideoScope: false,
+    workspacePath: '/f/classaction',
+    hosts: ['classaction.foundups.com'],
+    previewPattern: /^foundupscom--classaction-(?!fractal-preview-)[a-z0-9-]+\.(?:web\.app|firebaseapp\.com)$/
+  });
+
   let scopedPhoneDock = null;
   const memberPaths = new Set(['/member', '/member/', '/member/index.html']);
   // Keep this display label aligned with the shell cache generation.
-  const mallBuild = 'v26';
+  const mallBuild = 'v30';
   const buildLabel = `<small class="mall-build-label">Build ${mallBuild} · Home &amp; Dock</small>`;
 
+  // Explicit, HPC-phone-only preview trial. No persisted/global access rule.
+  function isHpcHudTrial() {
+    return document.documentElement.dataset.mallVideoScope === 'hpc' &&
+      document.documentElement.dataset.mallVideoLayout === 'phone' &&
+      document.documentElement.dataset.hpcHudTrial === 'six';
+  }
+
   function hostScope(location) {
-    return dedicatedHosts.get(location?.hostname) || null;
+    const hostname = typeof location?.hostname === 'string' ? location.hostname.toLowerCase() : '';
+    if (!hostname) return null;
+    if (dedicatedHosts.has(hostname)) return dedicatedHosts.get(hostname);
+    for (const matcher of previewHostMatchers) {
+      if (matcher.pattern.test(hostname)) return matcher.id;
+    }
+    return null;
   }
 
   function isOpenMallHost(location) {
     return hostScope(location) === 'mall';
-  }
-
-  // Presentation only: a guest HPC projection retains its existing gated Add
-  // entry even on a Mall/preview host. This never establishes editor eligibility.
-  function isPublicBrowseOnly(location) {
-    return isOpenMallHost(location) && !isAdmissionRequest(location) && resolve(location) !== 'hpc';
   }
 
   function isAdmissionRequest(location) {
@@ -51,17 +111,24 @@
   }
 
   function shouldLoadMemberAuth(location) {
+    if (['classaction', 'mall', 'hpc', 'voteballots'].includes(resolve(location))) return false;
     return !hostScope(location) || isAdmissionRequest(location) ||
       (new URLSearchParams(location?.search || '').has('enter') && !publicEntryPath(location));
   }
 
   function dedicatedLandingPath(location) {
-    if (!hostScope(location) || !['/', '/index.html'].includes(location?.pathname) || isAdmissionRequest(location)) return null;
+    const scope = hostScope(location);
+    if (!scope || !['/', '/index.html'].includes(location?.pathname) || isAdmissionRequest(location)) return null;
     const query = new URLSearchParams(location.search || '');
     // An old entry link must resolve its intended read-only card, not disappear.
     if (query.has('enter')) {
       const entries = query.getAll('enter');
       return entries.length === 1 ? memberEntryPath(entries[0]) : null;
+    }
+    if (scope === 'classaction') return classActionReaderPath(location);
+    const registered = getRegisteredScope(scope);
+    if (registered?.workspacePath) {
+      return registered.workspacePath + (location.search || '') + (location.hash || '');
     }
     return '/member/' + (location.search || '') + (location.hash || '');
   }
@@ -78,6 +145,7 @@
   function portalOrigin(location = window.location) {
     // A preview remains isolated, including its auth callback. The production
     // HPC site uses Play's existing gate; no provider configuration is changed.
+    if (hostScope(location) === 'classaction' && location.origin) return location.origin;
     return isOpenMallHost(location) && location.origin ? location.origin : OPEN_MALL_ORIGIN;
   }
 
@@ -103,8 +171,11 @@
     if (!location || !memberPaths.has(location.pathname)) return null;
     if (isAdmissionRequest(location) || new URLSearchParams(location.search || '').has('enter')) return null;
     const scope = hostScope(location);
+    const requested = new URLSearchParams(location.search).getAll('foundup');
+    if (scope === 'classaction' && requested.length === 1 && requested[0] === 'mall') return 'mall';
+    if (requested.length === 1 && requested[0] === 'classaction' &&
+        (scope === 'mall' || location.hostname === 'foundups.com')) return 'classaction';
     if (scope === 'mall') {
-      const requested = new URLSearchParams(location.search).getAll('foundup');
       if (requested.length === 1 && requested[0] === 'move2japan') return null;
       if (requested.length === 1 && publicScopes.has(requested[0])) return requested[0];
       return 'mall';
@@ -127,6 +198,47 @@
 
   function memberPath(foundupId) {
     return publicScopes.has(foundupId) ? '/member/?foundup=' + foundupId : null;
+  }
+
+  const CLASSACTION_ACTION_ROUTE_MAP = {
+    '/classaction/attorney-gate': 'action.attorney_portal',
+    '/classaction/attorney-portal': 'action.attorney_portal',
+    '/classaction/propose': 'TILE-PLUS-PROPOSE',
+    '/classaction/add-documentation': 'action.add_documentation',
+    '/classaction/assign-compute': 'action.assign_compute',
+    '/classaction/claimant': 'action.harmed',
+    '/classaction/skills': 'action.skills_feedback',
+    '/classaction/feedback': 'action.skills_feedback'
+  };
+
+  function classActionReaderPath(location) {
+    const params = new URLSearchParams(location.search || '');
+    const target = new URLSearchParams({ foundup: 'classaction' });
+    const path = (location.pathname || '').replace(/\/+$/, '');
+    const bookmark = /^\/classaction\/(?:case\/(CUBE-CA-\d+)|doc\/(TILE-DOC-\d+))$/.exec(path);
+    const actionTile = CLASSACTION_ACTION_ROUTE_MAP[path] || null;
+    const hashTile = /^#tile:(?:tile:)?classaction:(TILE-DOC-\d+|CUBE-CA-\d+|TILE-PLUS-PROPOSE|action\.[a-z_]+)$/.exec(location.hash || '')?.[1];
+    const caseId = bookmark?.[1] || params.get('ca_case') || params.get('case') || (hashTile && /^CUBE-CA-\d+$/.test(hashTile) ? hashTile : null);
+    const docId = bookmark?.[2] || params.get('ca_doc') || params.get('doc') || (hashTile && /^TILE-DOC-\d+$/.test(hashTile) ? hashTile : null);
+    if (caseId && /^CUBE-CA-\d+$/.test(caseId)) target.set('ca_case', caseId);
+    if (docId && /^TILE-DOC-\d+$/.test(docId)) target.set('ca_doc', docId);
+    const tile = target.get('ca_doc') || target.get('ca_case') || actionTile || hashTile;
+    for (const [key, short, alias, pattern] of [
+      ['ca_sec', 'sec', 'section', /^[\w:-]{1,96}$/],
+      ['ca_rev', 'rev', 'revision', /^[\w:-]{1,96}$/],
+      ['ca_scroll', 'scroll', 'scroll', /^\d{1,8}$/]
+    ]) {
+      const value = params.get(key) || params.get(short) || params.get(alias);
+      if (tile && value && pattern.test(value)) target.set(key, value);
+    }
+    if ([params.get('ca_view'), params.get('mode')].includes('videos')) target.set('ca_view', 'videos');
+    return '/member/?' + target + (tile ? '#tile:tile:classaction:' + tile : '');
+  }
+
+  function openResearchApp(location) {
+    if (!/^\/(?:f\/classaction(?:\/app)?|classaction(?:\/(?:index\.html|case\/CUBE-CA-\d+|doc\/TILE-DOC-\d+|attorney-gate|attorney-portal|propose|add-documentation|assign-compute|claimant|skills|feedback))?)\/?$/.test(location.pathname || '')) return false;
+    location.replace(classActionReaderPath(location));
+    return true;
   }
 
   function memberEntryPath(foundupId) {
@@ -154,6 +266,9 @@
     const dialog = document.createElement('dialog');
     dialog.id = 'mallContributionReview';
     dialog.className = 'mall-member-search-options mall-contribution-review';
+    // Reviews have no Dock anchor; explicit viewport coordinates also keep
+    // WebKit's native dialog within reach after scrolling the catalog.
+    dialog.setAttribute('style', 'inset: 50% auto auto 50%; transform: translate(-50%, -50%);');
     dialog.setAttribute('aria-labelledby', 'mallContributionTitle');
     const title = document.createElement('h2');
     title.id = 'mallContributionTitle';
@@ -191,11 +306,105 @@
     close.addEventListener('click', () => dialog.close());
     dialog.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
     dialog.addEventListener('close', () => {
+      window.mallVideoPlayer?.setHudOpen?.(false);
       if (returnFocusTo?.isConnected && !returnFocusTo.closest('[inert]')) returnFocusTo.focus({ preventScroll: true });
       dialog.remove();
     }, { once: true });
     dialog.append(title, status, detail, signIn, close);
     document.body.append(dialog);
+    window.mallVideoPlayer?.setHudOpen?.(true);
+    dialog.showModal();
+    (signIn.disabled ? close : signIn).focus({ preventScroll: true });
+    return true;
+  }
+
+  function showContextualGate(intent, admitted = false, returnFocusTo = document.activeElement) {
+    const allowedActions = {
+      participate: 'Participate',
+      add_document: 'Add Document',
+      edit: 'Edit Document',
+      open_team_surface: 'Team Workspace'
+    };
+    if (!intent || !Object.prototype.hasOwnProperty.call(allowedActions, intent.action)) return false;
+    const foundupId = validFoundUpId(intent.foundupId) || 'classaction';
+    const itemId = typeof intent.itemId === 'string' && intent.itemId.trim() ? intent.itemId.trim().slice(0, 80) : foundupId;
+    const itemTitle = typeof intent.itemTitle === 'string' && intent.itemTitle.trim() ? intent.itemTitle.trim().slice(0, 120) : itemId;
+    const isTeamSurface = intent.action === 'open_team_surface';
+
+    const old = document.getElementById('mallContributionReview');
+    if (old?.open) return false;
+    old?.remove();
+
+    const dialog = document.createElement('dialog');
+    dialog.id = 'mallContributionReview';
+    dialog.className = 'mall-member-search-options mall-contribution-review mall-contextual-gate';
+    dialog.setAttribute('style', 'inset: 50% auto auto 50%; transform: translate(-50%, -50%);');
+    dialog.setAttribute('aria-labelledby', 'mallContributionTitle');
+    dialog.dataset.gateFoundupId = foundupId;
+    dialog.dataset.gateItemId = itemId;
+    dialog.dataset.gateAction = intent.action;
+    dialog.dataset.autoSubmit = 'false';
+
+    const title = document.createElement('h2');
+    title.id = 'mallContributionTitle';
+    title.textContent = isTeamSurface ? 'Team Workspace — Team Role Required' : allowedActions[intent.action];
+
+    const contextLine = document.createElement('p');
+    contextLine.className = 'mall-contextual-gate-context';
+    contextLine.textContent = 'Preserved context: ' + itemTitle + ' · Action: ' + allowedActions[intent.action] + ' (no auto-submit)';
+
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = isTeamSurface
+      ? 'Private team reading requires a separately granted FoundUp or site team role verified server-side. Guests and ordinary members receive no private titles, snippets, URLs, attachments, or indexed content.'
+      : (admitted
+          ? 'Sign-in is present, but action-specific permission must be verified server-side before ' + allowedActions[intent.action].toLowerCase() + ' is unlocked. Nothing has been submitted.'
+          : 'Signed-in members need action-specific permission verified server-side to ' + allowedActions[intent.action].toLowerCase() + '. Returning from sign-in restores this exact item without auto-submitting.');
+
+    const detail = document.createElement('p');
+    detail.textContent = 'A tile, ordinary membership, payment, or BYO compute grants no team or editor access. Drive and GitHub permissions stay at origin.';
+
+    const signIn = document.createElement('button');
+    signIn.type = 'button';
+    signIn.className = 'mall-search-option';
+    const sameHostReturn = new URL(signInUrl(), window.location.href).origin === window.location.origin;
+    signIn.textContent = admitted
+      ? 'Server authority check required'
+      : (sameHostReturn ? 'Sign in and return to this item' : 'Sign-in gate not connected on this host');
+    signIn.disabled = admitted || !sameHostReturn;
+
+    const preservedIntent = {
+      action: intent.action,
+      foundupId: foundupId,
+      itemId: itemId,
+      sectionId: typeof intent.sectionId === 'string' ? intent.sectionId.slice(0, 80) : null,
+      autoSubmit: false
+    };
+
+    signIn.addEventListener('click', () => {
+      if (admitted || !sameHostReturn) return;
+      if (!window.mallStateRestore?.rememberAdmissionIntent?.(preservedIntent)) {
+        status.textContent = 'The safe return context could not be saved. No sign-in or submission was started.';
+        return;
+      }
+      window.mallStateRestore.save();
+      window.location.assign(signInUrl());
+    });
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = 'Back to browsing';
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
+    dialog.addEventListener('close', () => {
+      window.mallVideoPlayer?.setHudOpen?.(false);
+      if (returnFocusTo?.isConnected && !returnFocusTo.closest('[inert]')) returnFocusTo.focus({ preventScroll: true });
+      dialog.remove();
+    }, { once: true });
+
+    dialog.append(title, contextLine, status, detail, signIn, close);
+    document.body.append(dialog);
+    window.mallVideoPlayer?.setHudOpen?.(true);
     dialog.showModal();
     (signIn.disabled ? close : signIn).focus({ preventScroll: true });
     return true;
@@ -300,14 +509,35 @@
     if (event.persisted) discardCameraFocus();
   });
 
-  function discoveryPath(foundupId, pocUrl) {
+  function dedicatedBrowseUrl(foundupId) {
+    if (!publicScopes.has(foundupId) || !getRegisteredScope(foundupId)?.canonicalDestination) return null;
     for (const [host, scope] of dedicatedHosts) {
-      if (!publicScopes.has(scope) || foundupId !== scope) continue;
-      const url = 'https://' + host + '/';
-      // Recognize a cached discovery card from before the host split.
-      if (pocUrl === url || pocUrl === 'https://foundups.com' + memberPath(scope)) return url;
+      if (foundupId === scope) return 'https://' + host + '/';
     }
     return null;
+  }
+
+  function discoveryPath(foundupId, pocUrl) {
+    const entry = getRegisteredScope(foundupId);
+    if (!entry) return null;
+    if (foundupId === 'classaction' && ['https://classaction.foundups.com/',
+        'https://foundups.com/f/classaction', 'https://foundups.com/classaction/'].includes(pocUrl)) {
+      return '/member/?foundup=classaction';
+    }
+    for (const host of entry.hosts) {
+      const url = 'https://' + host + '/';
+      // Recognize a cached discovery card from before the host split.
+      if (pocUrl === url || (entry.publicVideoScope && pocUrl === 'https://foundups.com' + memberPath(foundupId)) ||
+          (entry.workspacePath && pocUrl === 'https://foundups.com' + entry.workspacePath)) {
+        return url;
+      }
+    }
+    return null;
+  }
+
+  function publicBrowsePath(foundupId, location = window.location) {
+    if (!isOpenMallHost(location) || resolve(location) !== 'mall') return null;
+    return dedicatedBrowseUrl(foundupId) || memberPath(foundupId);
   }
 
   // Select install metadata in the head, before the public catalog loads.
@@ -440,38 +670,17 @@
   }
 
   function bindOptions(trigger, open) {
-    let start = null, echoUntil = 0;
-    trigger.addEventListener('click', event => {
-      if ((event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents === true) &&
-          performance.now() < echoUntil) { event.preventDefault(); return; }
-      open();
-    });
-    trigger.addEventListener('touchstart', event => {
-      start = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY, at: performance.now() } : null;
-      event.stopPropagation();
-    }, { passive: true });
-    trigger.addEventListener('touchmove', event => {
-      if (event.touches.length !== 1 || (start && Math.hypot(event.touches[0].clientX - start.x, event.touches[0].clientY - start.y) >= 15)) start = null;
-    }, { passive: true });
-    trigger.addEventListener('touchcancel', () => { start = null; }, { passive: true });
-    trigger.addEventListener('touchend', event => {
-      const tap = start; start = null;
-      event.stopPropagation();
-      if (!tap || event.touches.length || event.changedTouches.length !== 1 || performance.now() - tap.at > 600 ||
-          Math.hypot(event.changedTouches[0].clientX - tap.x, event.changedTouches[0].clientY - tap.y) >= 15) return;
-      // A trusted touch may have no compatibility click. Consume only this tap,
-      // with a trigger-local echo fence; keyboard and other controls stay live.
-      event.preventDefault();
-      echoUntil = performance.now() + 400;
-      open();
-    }, { passive: false });
-    window.gestureZone?.(trigger, {
+    trigger.addEventListener('click', open);
+    if (!window.gestureZone) return;
+    window.gestureZone(trigger, {
       onSwipe(direction) {
-        // Preserve ordinary Mall/other projections. HPC's dock capture owns
-        // its distinct Tile types swipe and never opens both dialogs.
-        if (direction === 'up' && document.documentElement.dataset.mallVideoScope !== 'hpc') open();
+        if (direction !== 'up') return;
+        open();
       }
     });
+    // Keep the parent Red Dog mode sheet out of the same swipe.
+    trigger.addEventListener('touchstart', (event) => event.stopPropagation(), { passive: true });
+    trigger.addEventListener('touchend', (event) => event.stopPropagation(), { passive: true });
   }
 
   function bindDictationHold(trigger, dictation) {
@@ -512,6 +721,278 @@
       held = false;
     });
     return cancel;
+  }
+
+  // One touch owner on existing Dock background. Editing and existing vertical
+  // gestures retain their owners; provider input is never intercepted.
+  let activeDockContact = null;
+  let dockContactMonitorBound = false;
+
+  function bindDockVideoSwipes(element, form, input, dialog, borrowedUp, feedback) {
+    let contact = null;
+    let swallowUntil = 0;
+    let composing = false;
+    let moveArmedUntil = 0;
+    const clock = () => performance.now();
+    const editable = 'input,textarea,select,button,a,label,dialog,[contenteditable],[role="textbox"],[role="button"],[role="status"]';
+    const editing = 'input,textarea,select,[contenteditable],[role="textbox"]';
+    const cancelReasons = new Set(['context', 'multiple-contact', 'unavailable', 'owner-changed', 'timeout',
+      'missing-contact', 'axis', 'superseded', 'threshold', 'direction', 'no-media', 'touchcancel', 'editing']);
+    const cancelReason = reason => cancelReasons.has(reason) ? reason : 'context';
+
+    if (!dockContactMonitorBound) {
+      dockContactMonitorBound = true;
+      document.addEventListener('touchstart', (event) => {
+        if (activeDockContact && (event.touches.length !== 1 ||
+            event.touches[0].identifier !== activeDockContact.id)) activeDockContact.cancelled = true;
+      }, { capture: true, passive: true });
+      window.addEventListener('blur', () => { if (activeDockContact) activeDockContact.cancelled = true; });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && activeDockContact) activeDockContact.cancelled = true;
+      });
+    }
+
+    function release() {
+      feedback?.(null, null, null, 'tracking-end', 0);
+      if (activeDockContact === contact) activeDockContact = null;
+      contact = null;
+    }
+    function cancel(reason = 'context') {
+      if (contact) { contact.cancelled = true; contact.cancelReason ||= cancelReason(reason); }
+      feedback?.(null, null, null, 'tracking-end', 0);
+    }
+    function usable() {
+      if (!element.isConnected || element.hidden || element.closest('[hidden],[inert]') ||
+          dialog.open || document.querySelector('dialog[open]') || composing || document.hidden ||
+          document.fullscreenElement || document.webkitFullscreenElement) return false;
+      const focused = document.activeElement;
+      if (focused?.matches?.(editing) || window.getSelection()?.isCollapsed === false) return false;
+      const rect = form.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return false;
+      for (let node = form; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;
+      }
+      return true;
+    }
+    function owner() {
+      const player = window.mallVideoPlayer;
+      const context = window.mallTileField?.getContentScopeContext?.();
+      const contextKey = context ? [context.foundupId, context.tileId, context.level].join('|') : '';
+      const hpc = document.documentElement.dataset.mallVideoScope === 'hpc';
+      if (!player?.isOpen?.()) return { player, video: null, index: -1, length: 0, mode: 'mall', frame: null, hpc, contextKey };
+      if (hpc && player.getFoundUpId?.() !== 'hpc') return null;
+      return { player, video: player.getCurrentVideoId(), index: player.getCurrentIndex(),
+        length: player.getQueueLength(), mode: player.getPlaybackSnapshot?.()?.mode,
+        frame: document.querySelector('#videoPlayerFullscreen iframe, #videoPlayerFullscreen video'), hpc, contextKey };
+    }
+    function sameOwner(saved) {
+      const current = owner();
+      return current && saved.player === current.player && saved.video === current.video &&
+        saved.index === current.index && saved.length === current.length && saved.mode === current.mode &&
+        saved.frame === current.frame && saved.contextKey === current.contextKey;
+    }
+    function point(event, changed) {
+      return Array.from(changed ? event.changedTouches : event.touches).find(t => t.identifier === contact.id);
+    }
+    function cancelled(saved, reason) {
+      if (!saved || saved.reportedCancellation) return;
+      saved.reportedCancellation = true;
+      const dx = saved.lastX - saved.x, dy = saved.lastY - saved.y;
+      const direction = Math.max(Math.abs(dx), Math.abs(dy)) < 2 ? 'none' :
+        Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+      feedback?.(direction, saved.owner.mode, 'cancel:' + cancelReason(reason), 'cancelled', clock() - saved.started);
+    }
+    function invalidReason(saved, event) {
+      return saved.cancelReason || (saved.cancelled ? 'context' : event.touches.length ? 'multiple-contact' :
+        !usable() ? 'unavailable' : !sameOwner(saved.owner) ? 'owner-changed' :
+          clock() - saved.started > 650 ? 'timeout' : null);
+    }
+
+    input.addEventListener('compositionstart', () => { composing = true; cancel(); });
+    input.addEventListener('compositionend', () => { composing = false; });
+    input.addEventListener('input', () => cancel('editing'));
+    // Native touch adjustment can dispatch a blank-Dock contact to a nearby tile.
+    // This same owner listens at capture, then admits only the actual visible
+    // blank Dock hit. No provider/field contact outside that rectangle is owned.
+    document.addEventListener('touchstart', (event) => {
+      // A new deliberate contact must not inherit the previous click-echo fence.
+      if (event.touches.length === 1) swallowUntil = 0;
+      if (contact && event.touches.length !== 1) { cancel('multiple-contact'); return; }
+      if (contact) cancelled(contact, 'superseded');
+      release();
+      if (event.touches.length !== 1 || !usable()) return;
+      const touch = event.touches[0];
+      // Native touch adjustment may target a nearby textarea from blank padding.
+      // Classify the actual start point; focused editing still fails usable().
+      const hit = document.elementFromPoint(touch.clientX, touch.clientY);
+      if (!hit || !element.contains(hit) || hit.closest?.(editable)) return;
+      const saved = owner();
+      if (!saved) return;
+      if (activeDockContact) activeDockContact.cancelled = true;
+      contact = { id: touch.identifier, x: touch.clientX, y: touch.clientY,
+        started: clock(), axis: null, cancelled: false, owner: saved,
+        retargeted: !element.contains(event.target),
+        moving: clock() < moveArmedUntil && saved.mode === 'floating' && !saved.player.isTucked() && saved.player.getContentView?.() !== 'canvas',
+        lastX: touch.clientX, lastY: touch.clientY };
+      moveArmedUntil = 0;
+      activeDockContact = contact;
+      // An adjusted target outside this Dock must not arm tile/hold handlers.
+      // Genuine in-Dock taps and controls keep their existing start propagation.
+      if (!element.contains(event.target)) event.stopPropagation();
+    }, { capture: true, passive: true });
+    element.addEventListener('pointerdown', (event) => {
+      if (event.pointerType !== 'touch') swallowUntil = 0;
+    }, { capture: true, passive: true });
+    document.addEventListener('touchmove', (event) => {
+      if (!contact) return;
+      if (event.touches.length !== 1) cancel('multiple-contact');
+      else if (!usable()) cancel('unavailable');
+      else if (!sameOwner(contact.owner)) cancel('owner-changed');
+      else if (clock() - contact.started > (contact.moving ? 5000 : 650)) cancel('timeout');
+      if (contact.cancelled) return;
+      const touch = point(event, false);
+      if (!touch) { cancel('missing-contact'); return; }
+      if (contact.moving) {
+        const moved = contact.owner.player.moveBy?.(touch.clientX - contact.lastX, touch.clientY - contact.lastY);
+        contact.lastX = touch.clientX; contact.lastY = touch.clientY;
+        const x = touch.clientX - contact.x, y = touch.clientY - contact.y;
+        contact.moveDirection ||= Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up');
+        if (!contact.axis) feedback?.(contact.moveDirection, 'floating', 'move', 'recognized', clock() - contact.started);
+        contact.axis = 'move';
+        if (!moved) cancel();
+        if (event.cancelable) event.preventDefault(); event.stopPropagation(); return;
+      }
+      const dx = Math.abs(touch.clientX - contact.x), dy = Math.abs(touch.clientY - contact.y);
+      contact.lastX = touch.clientX; contact.lastY = touch.clientY;
+      if (!contact.axis && Math.max(dx, dy) >= 12) {
+        if (dx > dy * 1.6) contact.axis = 'horizontal';
+        else if (dy > dx * 1.6) contact.axis = 'vertical';
+        else { cancel('axis'); return; }
+      }
+      if (contact.axis === 'horizontal') {
+        if (dy > dx / 1.6) { cancel('axis'); return; }
+        feedback?.(touch.clientX > contact.x ? 'right' : 'left', contact.owner.mode,
+          null, 'tracking', clock() - contact.started,
+          { x: touch.clientX, y: touch.clientY, distance: dx });
+        // Idle ink is cosmetic: it does not introduce a grid/page/media action.
+        if (contact.owner.hpc && (contact.owner.mode !== 'mall' || (isHpcHudTrial() && touch.clientX > contact.x))) {
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+        }
+      } else if (contact.axis === 'vertical' && touch.clientY < contact.y) {
+        // An owned Dock-UP must not start page momentum before opening its dialog.
+        // Downward/page contacts and all excluded controls retain native scrolling.
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+      }
+    }, { capture: true, passive: false });
+    document.addEventListener('touchend', (event) => {
+      if (!contact) return;
+      const touch = point(event, true);
+      if (!touch) return; // Another finger cannot complete the original contact.
+      const saved = contact;
+      saved.lastX = touch.clientX; saved.lastY = touch.clientY;
+      release();
+      const dx = touch.clientX - saved.x, dy = touch.clientY - saved.y;
+      // An adjusted blank-Dock tap is not a tile click. Preserve genuine input
+      // adjustment, cancelled/multi-contact browser gestures and outside touches.
+      if (saved.retargeted && !saved.cancelled && !event.touches.length && usable() &&
+          sameOwner(saved.owner) && clock() - saved.started <= 650) {
+        swallowUntil = clock() + 400;
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+      }
+      if (saved.axis === 'move') {
+        const completed = !saved.cancelled && !event.touches.length && usable() && sameOwner(saved.owner) && clock() - saved.started <= 5000;
+        feedback?.(saved.moveDirection || 'up', 'floating', 'move', completed ? 'completed' : 'cancelled', clock() - saved.started);
+        swallowUntil = clock() + 400;
+        if (event.cancelable) event.preventDefault(); event.stopPropagation(); return;
+      }
+      if (saved.axis === 'vertical') {
+        if (!saved.cancelled && !event.touches.length && usable() &&
+          sameOwner(saved.owner) && clock() - saved.started <= 650 && dy <= -50 && Math.abs(dy) > Math.abs(dx) * 1.6) {
+          feedback?.('up', saved.owner.mode, 'views', 'recognized', clock() - saved.started);
+          if (borrowedUp?.()) {
+            feedback?.('up', saved.owner.mode, 'views', 'completed', clock() - saved.started);
+            swallowUntil = clock() + 400;
+            if (event.cancelable) event.preventDefault();
+            event.stopPropagation();
+          } else cancelled(saved, 'unavailable');
+        } else cancelled(saved, invalidReason(saved, event) || (Math.abs(dy) < 50 ? 'threshold' : 'direction'));
+        return;
+      }
+      // Horizontal video commands retain the qualified HPC owner. The shared
+      // extension here is only Dock-UP to this scope's existing HUD picker.
+      if (!saved.owner.hpc) { cancelled(saved, 'no-media'); return; }
+      if (saved.cancelled || event.touches.length || !usable() || !sameOwner(saved.owner) ||
+          clock() - saved.started > 650 || Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy) * 1.6) {
+        cancelled(saved, invalidReason(saved, event) || (Math.abs(dx) < 48 ? 'threshold' : 'axis')); return;
+      }
+      if (isHpcHudTrial() && dx > 0) {
+        const first = saved.owner.mode === 'mall';
+        const action = first ? 'first' : 'next';
+        const autoplay = window.mallStateRestore?.getVideoOptions?.().autoplayNext !== false;
+        feedback?.('right', saved.owner.mode, action, 'recognized', clock() - saved.started);
+        const accepted = first ? window.mallTileField?.openFirstHpcVideo?.() === true :
+          saved.owner.player.next({ autoplay, reveal: true, silent: true }) !== false;
+        const changed = first ? saved.owner.player?.isOpen?.() : saved.owner.player.getCurrentIndex() !== saved.owner.index;
+        feedback?.('right', saved.owner.mode, action, accepted && changed ? 'completed' : accepted ? 'pending' : 'cancelled', clock() - saved.started);
+        swallowUntil = clock() + 400;
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation(); return;
+      }
+      if (saved.owner.mode === 'mall') { cancelled(saved, 'no-media'); return; }
+      const player = saved.owner.player;
+      const autoplay = window.mallStateRestore?.getVideoOptions?.().autoplayNext !== false;
+      const direction = dx > 0 ? 'right' : 'left';
+      const action = dx > 0 ? (saved.owner.mode === 'wikitube' ? 'previous' : 'hide') :
+        (saved.owner.mode !== 'wikitube' && player.isTucked() ? 'restore' : 'next');
+      const view = saved.owner.mode === 'tucked' ? 'floating' : saved.owner.mode;
+      feedback?.(direction, view, action, 'recognized', clock() - saved.started);
+      let accepted = false;
+      if (dx > 0) {
+        if (saved.owner.mode === 'wikitube') accepted = player.prev({ autoplay, silent: true }) !== false;
+        else {
+          if (player.isFloating() && !player.isTucked()) accepted = player.tuck() !== false;
+        }
+      } else if (saved.owner.mode !== 'wikitube' && player.isTucked()) {
+        // Hidden LEFT is Restore, not Next: retain clip, iframe, time and sound intent.
+        accepted = player.untuck() !== false;
+      } else {
+        accepted = player.next({ autoplay, reveal: true, silent: true }) !== false;
+      }
+      const changed = action === 'hide' ? player.isTucked() : action === 'restore' ? !player.isTucked() : player.getCurrentIndex() !== saved.owner.index;
+      feedback?.(direction, view, action, accepted && changed ? 'completed' : accepted ? 'pending' : 'cancelled', clock() - saved.started);
+      swallowUntil = clock() + 400;
+      if (event.cancelable) event.preventDefault();
+      event.stopPropagation();
+    }, { capture: true, passive: false });
+    document.addEventListener('touchcancel', () => {
+      cancelled(contact, 'touchcancel');
+      moveArmedUntil = 0; cancel('touchcancel'); release();
+    }, { capture: true, passive: true });
+    document.addEventListener('click', (event) => {
+      if (event.detail > 0 && clock() < swallowUntil) {
+        const hit = document.elementFromPoint(event.clientX, event.clientY);
+        if (!hit || !element.contains(hit)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, { capture: true });
+    const stop = () => { moveArmedUntil = 0; cancelled(contact, contact?.cancelReason || 'context'); cancel(); release(); swallowUntil = 0; };
+    stop.armMove = () => {
+      stop(); const saved = owner();
+      if (!saved || saved.mode !== 'floating' || saved.player.isTucked() || saved.player.getContentView?.() === 'canvas') return false;
+      moveArmedUntil = clock() + 10000; return true;
+    };
+    window.addEventListener('blur', stop);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+    input.addEventListener('focus', stop);
+    element.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && clock() < moveArmedUntil) { stop(); event.preventDefault(); event.stopPropagation(); }
+    });
+    return stop;
   }
 
   function createMemberDock(label, submit, openRedDog, redDogHref) {
@@ -555,27 +1036,19 @@
         </a>
         <fieldset class="mall-video-options">
           <legend>Video</legend>
-          <details data-video-settings><summary>Interface, Gestures and Playback</summary>
-          <fieldset><legend>Interface</legend>
-          <label>Tap a video tile <select data-video-option="tileTapDestination"><option value="floating">Floating</option><option value="wikitube">WikiTube</option><option value="full-video">Fullscreen in app</option></select></label>
+          <details data-video-settings><summary>Gesture and autoplay defaults</summary>
           <label>Add Video tile <select data-video-option="addVideoPosition"><option value="last">Last</option><option value="first">First</option></select></label>
-          <button type="button" class="mall-search-option" data-tile-types>Tile types</button>
-          <label>Collapse Full Video to <select data-video-option="collapseDestination"><option value="mall">Mall</option><option value="wikitube">WikiTube</option></select></label>
-          <label><input type="checkbox" data-video-option="revealSelectedPlayer"> Show parked player when I select a clip</label>
-          </fieldset>
-          <fieldset><legend>Gestures</legend>
+          <label>Tap a video tile <select data-video-option="tileTapDestination"><option value="floating">Floating</option><option value="wikitube">WikiTube</option><option value="full-video">Fullscreen in app</option></select></label>
+          <label><input type="checkbox" data-video-option="autoplayNext"> Autoplay next clip while visible</label>
           <label>Pinch out <select data-video-option="pinchOutDestination"><option value="wikitube">WikiTube</option><option value="full-video">Fullscreen in app</option></select></label>
           <label>Pinch in return <select data-video-option="pinchInDestination"><option value="" disabled>Keep current return</option><option value="wikitube">WikiTube</option><option value="mall">Mall tiles</option></select></label>
           <label>Swipe up return <select data-video-option="swipeUpDestination"><option value="" disabled>Keep current gesture</option><option value="wikitube">WikiTube</option><option value="mall">Mall tiles</option></select></label>
-          <label>Full Video swipe left <select data-video-option="fullVideoSwipeRight"><option value="next">Next video</option><option value="previous">Previous video</option><option value="none">No action</option></select></label>
+          <label>Full Video swipe right <select data-video-option="fullVideoSwipeRight"><option value="next">Next video</option><option value="previous">Previous video</option><option value="none">No action</option></select></label>
           <label>Tucked tab swipe right <select data-video-option="tuckedSwipeRight"><option value="next-hidden">Next video, stay hidden</option><option value="next-reveal">Next video and reveal</option><option value="restore">Restore current video</option><option value="none">No action</option></select></label>
           <small>Use the frame edges for app gestures. Gestures inside YouTube belong to YouTube.</small>
-          </fieldset>
-          <fieldset><legend>Playback</legend>
-          <label><input type="checkbox" data-video-option="autoplayNext"> Autoplay</label>
-          <small>Automatically continue the visible video queue in any presentation. Deliberate Play and Next still work when off.</small>
+          <label>Collapse Full Video to <select data-video-option="collapseDestination"><option value="mall">Mall</option><option value="wikitube">WikiTube</option></select></label>
+          <label><input type="checkbox" data-video-option="revealSelectedPlayer"> Show parked player when I select a clip</label>
           <small>A fully hidden player stays paused. Browser/provider playback rules still apply.</small>
-          </fieldset>
           </details>
           <a data-player-source target="_blank" rel="noopener noreferrer" hidden></a>
           <details data-video-commands><summary>Playback actions</summary>
@@ -613,7 +1086,7 @@
       daemonPanel.hidden = !daemonToggle.checked;
       if (!daemonToggle.checked) { activityMonitor?.setEnabled(false); placeOptions(); return; }
       try {
-        const local = await import('/member/js/mall-local-activity.js?v=26');
+        const local = await import('/member/js/mall-local-activity.js?v=30');
         if (!daemonToggle.checked) return;
         activityMonitor ||= local.createLocalActivityMonitor(window);
         activityView ||= local.mountLocalActivityView(dialog.querySelector('[data-daemon-feed]'), activityMonitor);
@@ -627,14 +1100,15 @@
       }
     });
     const options = form.querySelector('.mall-search-plus');
+    const cancelDockSwipe = bindDockVideoSwipes(element, form, input, dialog, showHudViews, gestureFeedback);
     dialog.prepend(dialog.querySelector('[data-action="browse-ai"]'),
       dialog.querySelector('[data-browse-ai-pilot]'), dialog.querySelector('.mall-video-options'));
     const add = form.querySelector('.mall-search-add');
-    const publicBrowseOnly = isPublicBrowseOnly(window.location);
+    const publicBrowseOnly = isOpenMallHost(window.location) && !isAdmissionRequest(window.location);
     add.hidden = publicBrowseOnly;
     add.disabled = publicBrowseOnly;
     add.addEventListener('click', () => {
-      if (isPublicBrowseOnly(window.location)) return;
+      if (publicBrowseOnly) return;
       const scope = document.documentElement.dataset.mallVideoScope;
       const intent = { action: scope === 'hpc' ? 'add-video' : 'add-foundup' };
       if (scope === 'hpc') {
@@ -668,7 +1142,7 @@
       submitButton.hidden = !input.value.trim();
       form.removeAttribute('data-expanded');
       input.style.height = '';
-      if (input.value && input.scrollHeight > input.clientHeight + 1) {
+      if (input.scrollHeight > input.clientHeight) {
         form.setAttribute('data-expanded', '');
         input.style.height = input.scrollHeight + 'px';
       }
@@ -685,8 +1159,414 @@
       dictation.cancel();
       submit(input.value.trim());
     });
-    function placeOptions() {
-      if (!dialog.open) return;
+    const playbackNotice = document.createElement('p');
+    playbackNotice.className = 'mall-search-playback-notice';
+    playbackNotice.setAttribute('role', 'status'); playbackNotice.hidden = true;
+    const gestureNotice = document.createElement('span');
+    gestureNotice.className = 'mall-search-gesture-notice'; gestureNotice.setAttribute('role', 'status');
+    element.append(playbackNotice, gestureNotice);
+    const hudControls = document.createElement('section');
+    hudControls.className = 'mall-hud-controls';
+    hudControls.hidden = document.documentElement.dataset.mallVideoScope !== 'hpc';
+    hudControls.setAttribute('aria-label', 'HUD');
+    hudControls.innerHTML = '<button type="button" data-hud-player="back" hidden>Back</button>' +
+      '<button type="button" data-hud-player="share" hidden>Share video</button>' +
+      '<button type="button" data-hud-player="save" aria-pressed="false" hidden>Save video</button>' +
+      '<button type="button" data-hud-player="prev" hidden>Previous video</button>' +
+      '<button type="button" data-hud-player="float" hidden>Return to floating player</button>' +
+      '<button type="button" data-hud-player="expand" hidden>Open WikiTube TV</button>' +
+      '<button type="button" data-hud-player="fullscreen" aria-pressed="false" hidden>Full screen</button>' +
+      '<button type="button" data-hud="views">HUD · Video / Canvas</button>' +
+      '<button type="button" data-hud="next">Next video</button>' +
+      '<button type="button" data-hud="visibility">Hide video</button>' +
+      '<details><summary>Move player</summary><button type="button" data-hud="move">Arm Move · drag blank Dock edge</button>' +
+      '<button type="button" data-hud-move="up" aria-label="Move player up">↑</button>' +
+      '<button type="button" data-hud-move="down" aria-label="Move player down">↓</button>' +
+      '<button type="button" data-hud-move="left" aria-label="Move player left">←</button>' +
+      '<button type="button" data-hud-move="right" aria-label="Move player right">→</button></details>' +
+      '<a data-hud-source target="_blank" rel="noopener noreferrer" hidden>Open video source</a>';
+    const optionsHeading = dialog.querySelector('h2');
+    if (optionsHeading) optionsHeading.after(hudControls); else dialog.prepend(hudControls);
+    const typePicker = document.createElement('dialog');
+    typePicker.className = 'mall-member-search-options mall-tile-type-picker';
+    typePicker.setAttribute('aria-label', 'HUD views');
+    typePicker.innerHTML = '<h2>HUD views</h2><button type="button" data-hud-view="tv">Video</button>' +
+      '<button type="button" data-hud-view="canvas">About · WikiTube Canvas</button>' +
+      '<button type="button" data-hud-view="images" hidden>Images</button>' +
+      '<button type="button" data-hud-view="chat">Chat</button>' +
+      '<div class="mall-hud-collections"><button type="button" data-hud-collection="all">All</button>' +
+      '<button type="button" data-hud-collection="documents">Documents</button>' +
+      '<button type="button" data-hud-collection="cases">Cases</button></div>' +
+      '<p data-hud-status role="status"></p><button type="button" data-hud-options>Options</button>' +
+      '<form method="dialog"><button type="submit">Close</button></form>';
+    element.append(typePicker);
+    const legacyPickerMarkup = typePicker.innerHTML;
+    try {
+      if (sessionStorage.getItem('pfmall_hpc_hud_trial') === 'six') document.documentElement.dataset.hpcHudTrial = 'six';
+    } catch (_) { /* The in-tab control still works when storage is unavailable. */ }
+    const trialToggleLabel = document.createElement('label');
+    trialToggleLabel.className = 'mall-hud-trial-choice';
+    trialToggleLabel.innerHTML = '<input type="checkbox"> Try six-destination HUD (HPC preview)';
+    dialog.append(trialToggleLabel);
+    const trialToggle = trialToggleLabel.querySelector('input');
+    trialToggle.addEventListener('change', () => {
+      if (document.documentElement.dataset.mallVideoScope !== 'hpc' || document.documentElement.dataset.mallVideoLayout !== 'phone') return;
+      document.documentElement.dataset.hpcHudTrial = trialToggle.checked ? 'six' : '';
+      try { sessionStorage.setItem('pfmall_hpc_hud_trial', trialToggle.checked ? 'six' : ''); } catch (_) {}
+      typePicker.close(); syncHud();
+    });
+    const trialDestinations = [
+      ['tv', 'Video', 'M4 5h16v14H4z M9 9l6 3-6 3z'],
+      ['audio', 'Audio', 'M4 14v-3a8 8 0 0116 0v3 M4 13h4v7H4z M16 13h4v7h-4z'],
+      ['images', 'Images', 'M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5 M16 8h1'],
+      ['canvas', 'Canvas', 'M5 3h10l4 4v14H5z M9 11h6 M9 15h6'],
+      ['chat', 'Chat', 'M3 4h18v12H9l-6 5z M7 8h10 M7 12h6'],
+      ['modules', 'Modules', 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z']
+    ];
+    let trialMarkup = false, trialIdleTimer = null, trialPress = false;
+    let hudReturnFocus = null, selectedHudView = false, imageChoiceEpoch = 0;
+    function clearTrialIdle() { clearTimeout(trialIdleTimer); trialIdleTimer = null; }
+    function scheduleTrialIdle() {
+      clearTrialIdle();
+      if (!isHpcHudTrial() || !typePicker.open || trialPress || typePicker.contains(document.activeElement) ||
+          document.activeElement?.matches?.('input,textarea,select,[contenteditable],[role="textbox"]')) return;
+      trialIdleTimer = setTimeout(() => {
+        if (!trialPress && !typePicker.contains(document.activeElement)) typePicker.close();
+      }, 3000);
+    }
+    function prepareTrialPicker() {
+      if (trialMarkup) return;
+      trialMarkup = true;
+      typePicker.classList.add('mall-hud-six');
+      typePicker.innerHTML = '<h2 class="mall-hud-visually-hidden">HUD views</h2><div class="mall-hud-six-row">' +
+        trialDestinations.map(([view, name, path], i) => '<button type="button" data-hud-view="' + view +
+          '" aria-label="' + name + '" style="--hud-order:' + i + '"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="' + path + '"></path></svg><span>' + name + '</span></button>').join('') +
+        '</div><p data-hud-status role="status"></p><section class="mall-hud-availability" hidden><h3></h3><p data-hud-explanation></p>' +
+        '<p>This destination is not connected here. Sign-in does not unlock an unavailable service.</p>' +
+        '<p>Account links open a new tab. Your clip and queue stay in this tab.</p>' +
+        '<a data-hud-early>Sign up for early access</a> <a data-hud-login>Member login</a>' +
+        '<button type="button" data-hud-return>Return to current view</button></section>' +
+        '<button type="button" class="mall-hud-six-close" data-hud-close>Close HUD</button>';
+      for (const link of typePicker.querySelectorAll('a')) {
+        link.href = link.hasAttribute('data-hud-login') ? memberPortalUrl() : 'https://foundups.com/';
+        link.target = '_blank'; link.rel = 'noopener noreferrer';
+        link.setAttribute('aria-label', link.textContent + ' (opens in a new tab)');
+        link.addEventListener('click', () => window.mallStateRestore?.save?.());
+      }
+    }
+    function teardownHud() {
+      clearTrialIdle(); cancelDockSwipe(); hudReturnFocus = null; selectedHudView = false;
+      typePicker.close(); dialog.close(); syncHudMedia();
+    }
+    function syncHudMedia() {
+      window.mallVideoPlayer?.setHudOpen?.(dialog.open || typePicker.open);
+    }
+    function activeHudPlayer() {
+      const player = window.mallVideoPlayer;
+      return player?.isOpen?.() && !player?.isMallHidden?.() ? player : null;
+    }
+    function syncHud() {
+      const player = activeHudPlayer(), state = player?.getPlaybackSnapshot?.();
+      hudControls.hidden = !player;
+      for (const button of hudControls.querySelectorAll('button:not([data-hud-player])')) button.hidden = false;
+      const compact = player?.isWikiTube?.() && document.documentElement.dataset.mallVideoLayout === 'phone';
+      const noticeParent = compact ? hudControls : element;
+      if (playbackNotice.parentElement !== noticeParent) noticeParent.appendChild(playbackNotice);
+      playbackNotice.classList.toggle('in-hud-menu', !!compact);
+      if (element.id === 'videoScopePhoneDock') {
+        const playerContainer = document.querySelector('#videoPlayerFullscreen');
+        const hint = playerContainer?.querySelector('.video-player-gesture-hint') || hudControls.querySelector('.video-player-gesture-hint');
+        if (hint && playerContainer) {
+          const hintParent = compact ? hudControls : playerContainer;
+          if (hint.parentElement !== hintParent) hintParent.appendChild(hint);
+          hint.classList.toggle('in-hud-menu', !!compact);
+        }
+      }
+      options.setAttribute('aria-label', compact ? 'Video options, Back and Share' : optionsLabel);
+      dialog.setAttribute('aria-label', compact ? 'Video options' : optionsLabel);
+      for (const button of hudControls.querySelectorAll('button')) button.disabled = !player;
+      if (isHpcHudTrial()) hudControls.querySelector('[data-hud="views"]').disabled = false;
+      for (const button of hudControls.querySelectorAll('[data-hud-player]')) {
+        button.hidden = !player;
+        if (button.dataset.hudPlayer === 'prev') button.disabled = !player || !player.canPrevious?.();
+        if (button.dataset.hudPlayer === 'float') button.hidden = !player || !player.isWikiTube?.();
+        if (button.dataset.hudPlayer === 'expand') button.hidden = !player || player.isWikiTube?.();
+        if (button.dataset.hudPlayer === 'fullscreen') {
+          button.hidden = !player;
+          const full = state?.mode === 'full-video';
+          button.textContent = full ? 'Exit full screen' : 'Full screen';
+          button.setAttribute('aria-pressed', String(full));
+        }
+        if (button.dataset.hudPlayer === 'save') button.setAttribute('aria-pressed', String(!!player?.isCurrentSaved?.()));
+      }
+      for (const button of hudControls.querySelectorAll('[data-hud="move"], [data-hud-move]')) {
+        button.disabled = !player || !player.isFloating?.() || player.isTucked() || player.getContentView?.() === 'canvas';
+      }
+      hudControls.querySelector('[data-hud="visibility"]').textContent = player?.isTucked?.() ? 'Restore same video' : 'Hide video';
+      const trial = isHpcHudTrial();
+      trialToggleLabel.hidden = document.documentElement.dataset.mallVideoScope !== 'hpc' || document.documentElement.dataset.mallVideoLayout !== 'phone';
+      trialToggle.checked = trial;
+      if (trial) prepareTrialPicker();
+      else if (trialMarkup) {
+        typePicker.close(); clearTrialIdle(); trialMarkup = false;
+        typePicker.classList.remove('mall-hud-six'); typePicker.style.removeProperty('width');
+        typePicker.innerHTML = legacyPickerMarkup;
+      }
+      for (const button of typePicker.querySelectorAll('[data-hud-view]')) {
+        const view = button.dataset.hudView;
+        const active = player ? (player.getContentView?.() === 'canvas' && player.getCanvasKind?.() === 'image'
+          ? 'images' : player.getContentView?.() || 'tv') : null;
+        button.hidden = trial && view === active;
+        if (view === 'images' && !player?.canOpenImages?.()) button.hidden = true;
+        button.disabled = false;
+        button.setAttribute('aria-pressed', String(active === view));
+        if (trial) {
+          const name = trialDestinations.find(d => d[0] === view)[1];
+          button.setAttribute('aria-label', view === 'canvas' && player ? 'Canvas — About this clip' : name);
+          button.querySelector('span').textContent = view === 'canvas' && player ? 'Canvas · About' : name;
+        }
+      }
+      const source = document.querySelector('#videoPlayerFullscreen .video-player-source');
+      const link = hudControls.querySelector('[data-hud-source]');
+      const url = source && !source.hidden ? source.getAttribute('href') : null;
+      let permitted = false;
+      try { const u = new URL(url); permitted = u.protocol === 'https:' && !u.username && !u.password; } catch (_) {}
+      link.hidden = !player || !permitted;
+      if (!link.hidden) link.href = url; else link.removeAttribute('href');
+      const blocked = state && ['manual-play', 'autoplay-blocked', 'provider-unknown', 'playback-error', 'embedding-disabled', 'unavailable', 'invalid-video'].includes(state.state);
+      // The player owns the provider's current message. The Dock is a fallback,
+      // so the same playback state never puts two notices over the Canvas.
+      const playerNotice = player && document.querySelector('#videoPlayerFullscreen .video-player-status');
+      const playerOwnsNotice = !!(playerNotice && !playerNotice.hidden && playerNotice.textContent?.trim());
+      playbackNotice.hidden = !blocked || player?.isTucked?.() || playerOwnsNotice;
+      playbackNotice.textContent = blocked ? (state.message || 'Playback did not start. Use the video controls or open its source in HUD.') : '';
+      // The same Back/Views owner serves app content at every public scope.
+      // Video commands must not masquerade as document actions or room grants.
+      const appContent = player && (player.getContentView?.() !== 'tv' || state?.provider === 'public-doc');
+      hudControls.querySelector('details').hidden = !!appContent;
+      dialog.querySelector('[data-video-commands]').hidden = !!appContent;
+      if (appContent) {
+        for (const button of hudControls.querySelectorAll('button')) {
+          button.hidden = !['back', 'fullscreen'].includes(button.dataset.hudPlayer) && button.dataset.hud !== 'views';
+        }
+        link.hidden = true;
+        dialog.querySelector('[data-player-source]').hidden = true;
+      } else {
+        for (const button of hudControls.querySelectorAll('[data-hud]')) button.hidden = false;
+      }
+      options.setAttribute('aria-label', appContent ? 'View options, Back and Full screen' : compact ? 'Video options, Back and Share' : optionsLabel);
+      dialog.setAttribute('aria-label', appContent ? 'View options' : compact ? 'Video options' : optionsLabel);
+      if (optionsHeading) optionsHeading.textContent = appContent ? 'View options' : optionsLabel;
+    }
+    function showHudViews(fromKeyboard = false) {
+      if (element.hidden || typePicker.open) return false;
+      cancelDockSwipe();
+      hudReturnFocus = options;
+      selectedHudView = false;
+      dialog.close(); dictation.cancel(); syncHud();
+      typePicker.style.margin = '0'; typePicker.style.top = 'auto';
+      if (isHpcHudTrial()) {
+        const explanation = typePicker.querySelector('.mall-hud-availability');
+        explanation.hidden = true;
+        typePicker.querySelector('.mall-hud-six-row').hidden = false;
+        typePicker.show();
+        (fromKeyboard ? typePicker.querySelector('[data-hud-view]:not([hidden])') : options).focus({ preventScroll: true });
+        scheduleTrialIdle();
+      } else typePicker.showModal();
+      placeOptions(typePicker);
+      syncHudMedia();
+      return true;
+    }
+    typePicker.addEventListener('click', async event => {
+      const target = event.target.closest('[data-hud-view]');
+      if (!target) return;
+      const player = activeHudPlayer(), view = target.dataset.hudView;
+      const scope = player?.getContentContext?.() || window.mallTileField?.getContentScopeContext?.() || {
+        foundupId: document.documentElement.dataset.mallVideoScope || 'mall',
+        tileId: 'tile:mall:root', level: 0
+      };
+      if (view === 'images') {
+        const choice = ++imageChoiceEpoch;
+        const note = typePicker.querySelector('[data-hud-status],[data-hud-explanation]');
+        if (note) note.textContent = 'Loading the approved public image…';
+        let opened = false;
+        try { opened = await player?.setContentView?.('images'); } catch (_) { /* The current view remains available. */ }
+        if (choice !== imageChoiceEpoch || !typePicker.open) return;
+        if (opened === true) { selectedHudView = true; typePicker.close(); }
+        else if (note) note.textContent = 'Approved public images are not available in this scope.';
+        return;
+      }
+      imageChoiceEpoch++;
+      if (view === 'chat') {
+        if (player?.getCanvasKind?.() === 'image' && !player.getContentContext?.()) return;
+        typePicker.close();
+        window.mallVideoPlayer?.openChat?.(scope);
+        return;
+      }
+      if (view === 'canvas' && (!player || !player.canOpenCanvas?.())) {
+        Promise.resolve(window.mallTileField?.setContentCollection?.('canvas', { returnFocusTo: options })).then(opened => {
+          if (opened) typePicker.close();
+          else {
+            const note = typePicker.querySelector('[data-hud-status],[data-hud-explanation]');
+            if (note) note.textContent = 'Approved public Canvas sources are not available in this scope.';
+          }
+        });
+        return;
+      }
+      if (isHpcHudTrial()) {
+        if (view === 'tv' && !player) { typePicker.close(); return; } // Already browsing the public Video collection.
+        if (!['tv', 'canvas'].includes(view) || !player || (view === 'canvas' && !player.canOpenCanvas?.())) {
+          clearTrialIdle();
+          typePicker.querySelector('.mall-hud-six-row').hidden = true;
+          const panel = typePicker.querySelector('.mall-hud-availability'); panel.hidden = false;
+          panel.querySelector('h3').textContent = target.getAttribute('aria-label');
+          panel.querySelector('[data-hud-explanation]').textContent = view === 'canvas' ?
+            'Explore the notes and sources behind this clip. Member testing is coming soon.' :
+            target.textContent.trim() + ' will offer another way to explore this HPC collection. Member testing is coming soon.';
+          panel.querySelector('[data-hud-return]').focus({ preventScroll: true });
+          placeOptions(typePicker); return;
+        }
+      }
+      if (player?.setContentView?.(view) === true) { selectedHudView = true; typePicker.close(); }
+      syncHud();
+    });
+    typePicker.addEventListener('click', event => {
+      if (event.target.closest('[data-hud-close],[data-hud-return]')) typePicker.close();
+      if (event.target.closest('[data-hud-options]')) { typePicker.close(); showOptions(true); }
+      const collection = event.target.closest('[data-hud-collection]')?.dataset.hudCollection;
+      if (collection) Promise.resolve(window.mallTileField?.setContentCollection?.(collection, { returnFocusTo: options })).then(() => typePicker.close());
+    });
+    typePicker.addEventListener('keydown', event => {
+      if (event.defaultPrevented || event.isComposing) return;
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); typePicker.close(); }
+    });
+    typePicker.addEventListener('pointerdown', () => { trialPress = true; clearTrialIdle(); });
+    for (const event of ['pointerup', 'pointercancel']) typePicker.addEventListener(event, () => { trialPress = false; scheduleTrialIdle(); });
+    for (const event of ['pointerup', 'pointercancel']) document.addEventListener(event, () => {
+      if (trialPress) { trialPress = false; scheduleTrialIdle(); }
+    }, { capture: true, passive: true });
+    window.addEventListener('blur', () => {
+      if (isHpcHudTrial() && typePicker.open) { trialPress = false; hudReturnFocus = null; typePicker.close(); }
+    });
+    typePicker.addEventListener('focusin', clearTrialIdle);
+    typePicker.addEventListener('focusout', () => queueMicrotask(scheduleTrialIdle));
+    document.addEventListener('focusin', event => {
+      if (!isHpcHudTrial() || !typePicker.open || typePicker.contains(event.target) || event.target === options) return;
+      hudReturnFocus = null;
+      if (event.target.matches?.('input,textarea,select,[contenteditable],[role="textbox"]')) clearTrialIdle();
+      else scheduleTrialIdle();
+    });
+    document.addEventListener('pointerdown', event => {
+      if (isHpcHudTrial() && typePicker.open && !typePicker.contains(event.target)) {
+        hudReturnFocus = null; typePicker.close();
+      }
+    }, { capture: true, passive: true });
+    element.addEventListener('keydown', event => {
+      if (event.defaultPrevented || event.isComposing) return;
+      if (event.key === 'Escape' && isHpcHudTrial() && typePicker.open) {
+        event.preventDefault(); event.stopPropagation(); typePicker.close();
+      }
+    });
+    // Native dialog controls own their contacts; shell and Dock gestures do not.
+    for (const name of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+      typePicker.addEventListener(name, event => event.stopPropagation(), { passive: true });
+    }
+    typePicker.addEventListener('close', () => {
+      clearTrialIdle(); trialPress = false;
+      imageChoiceEpoch++; activeHudPlayer()?.cancelPendingImage?.();
+      syncHudMedia();
+      if (selectedHudView && activeHudPlayer()?.getContentView?.() === 'canvas') {
+        document.querySelector('#videoPlayerFullscreen .video-player-canvas')?.focus({ preventScroll: true });
+        hudReturnFocus = null; selectedHudView = false; return;
+      }
+      if (hudReturnFocus?.isConnected && !hudReturnFocus.closest('[inert]')) hudReturnFocus.focus({ preventScroll: true });
+      hudReturnFocus = null;
+    });
+    let inkTimer = null;
+    function clearInk() {
+      clearTimeout(inkTimer); inkTimer = null;
+      delete form.dataset.swipeDirection; delete form.dataset.swipeResult; delete form.dataset.swipePhase;
+      for (const key of ['left', 'top', 'length']) form.style.removeProperty('--hud-stroke-' + key);
+    }
+    function gestureFeedback(direction, view, action, result, timingMs, motion) {
+      if (result === 'tracking-end') { clearInk(); return; }
+      if (result === 'tracking') {
+        if (!motion || ![motion.x, motion.y, motion.distance].every(Number.isFinite)) { clearInk(); return; }
+        const rect = form.getBoundingClientRect(), reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const x = Math.max(4, Math.min(rect.width - 4, motion.x - rect.left));
+        const y = Math.max(4, Math.min(rect.height - 7, motion.y - rect.top));
+        const length = reduced ? Math.min(48, rect.width - 8) : Math.min(56, motion.distance, direction === 'right' ? x - 4 : rect.width - x - 4);
+        clearTimeout(inkTimer);
+        form.dataset.swipeDirection = direction; form.dataset.swipePhase = 'tracking';
+        form.style.setProperty('--hud-stroke-left', (reduced ? (rect.width - length) / 2 : direction === 'right' ? x - length : x) + 'px');
+        form.style.setProperty('--hud-stroke-top', (reduced ? rect.height / 2 : y) + 'px');
+        form.style.setProperty('--hud-stroke-length', Math.max(0, length) + 'px');
+        inkTimer = setTimeout(clearInk, 700);
+        return; // Transient coordinates never enter diagnostics, storage or transport.
+      }
+      if (activeHudPlayer()?.getContentView?.() === 'canvas') view = 'canvas';
+      if (view === 'tucked') view = 'floating';
+      const detail = { direction, view, action, result, timingMs: Math.max(0, Math.min(5000, Math.round(timingMs))) };
+      if (result === 'recognized') {
+        clearInk(); void form.offsetWidth;
+        form.dataset.swipeDirection = direction;
+        form.dataset.swipeResult = result;
+        inkTimer = setTimeout(clearInk, 380);
+      } else if (form.dataset.swipeDirection) form.dataset.swipeResult = result;
+      // Technical rejection reasons belong to opt-in diagnostics, not live
+      // announcements for ordinary taps, editing or cancelled browser gestures.
+      if (!action?.startsWith('cancel:')) gestureNotice.textContent = action + ': ' + result + '.';
+      // Local, explicitly enabled debug only. No storage, network, raw path, text or content identity.
+      if (window.PFMALL_DOCK_GESTURE_DEBUG === true) window.dispatchEvent(new CustomEvent('mallDockGesture', { detail }));
+    }
+    form.addEventListener('animationend', event => {
+      if (!['mall-hud-ink', 'mall-hud-ink-static'].includes(event.animationName)) return;
+      if (form.dataset.swipePhase !== 'tracking') clearInk();
+    });
+    hudControls.addEventListener('click', event => {
+      const playerAction = event.target.closest('[data-hud-player]')?.dataset.hudPlayer;
+      const action = event.target.closest('[data-hud]')?.dataset.hud;
+      const move = event.target.closest('[data-hud-move]')?.dataset.hudMove;
+      const player = activeHudPlayer();
+      if (playerAction) {
+        if (!player) return;
+        if (playerAction === 'back') optionsReturnFocus = null;
+        dialog.close();
+        const autoplay = window.mallStateRestore?.getVideoOptions?.().autoplayNext !== false;
+        try { player.performAction?.(playerAction, { autoplay }); } finally { syncHudMedia(); }
+        if (playerAction !== 'back') options.focus({ preventScroll: true });
+        syncHud();
+        return;
+      }
+      if (action === 'views') { showHudViews(event.detail === 0); return; }
+      if (!player) return;
+      if (move) {
+        const delta = { up: [0,-20], down: [0,20], left: [-20,0], right: [20,0] }[move];
+        player.moveBy?.(...delta); return;
+      }
+      if (!action) return;
+      dialog.close(); options.focus({ preventScroll: true });
+      const autoplay = window.mallStateRestore?.getVideoOptions?.().autoplayNext !== false;
+      if (action === 'next') player.next?.({ autoplay, reveal: true, silent: true });
+      if (action === 'visibility') { if (player.isTucked()) player.untuck(); else player.tuck(); }
+      if (action === 'move') {
+        const armed = cancelDockSwipe.armMove?.();
+        playbackNotice.hidden = false;
+        playbackNotice.textContent = armed ? 'Move armed: drag a blank Dock edge. Arrows are in HUD.' : 'Move is available for the visible floating video.';
+      }
+      if (action !== 'move') syncHud();
+      syncHudMedia();
+    });
+    for (const name of ['mallVideoPlayback', 'videoPlayerTuck', 'videoPlayerNavigate', 'mallContentViewChange', 'videoPlayerModeChange', 'videoPlayerSave']) window.addEventListener(name, syncHud);
+    window.addEventListener('videoPlayerClose', () => { teardownHud(); syncHud(); });
+    for (const name of ['videoPlayerModeChange', 'mallContentViewChange']) window.addEventListener(name, cancelDockSwipe);
+    element.addEventListener('focusin', event => {
+      if (event.target === input) { delete form.dataset.swipeDirection; delete form.dataset.swipeResult; }
+    });
+
+    function placeOptions(panel = dialog) {
+      if (!panel.open) return;
+      if (panel === typePicker && isHpcHudTrial()) panel.style.width = Math.max(0, form.getBoundingClientRect().width) + 'px';
       const rect = options.getBoundingClientRect();
       const viewport = window.visualViewport;
       const top = viewport?.offsetTop || 0;
@@ -696,14 +1576,15 @@
       const fitsAbove = above >= 144;
       const left = viewport?.offsetLeft || 0;
       const right = left + (viewport?.width || window.innerWidth);
-      dialog.style.left = `clamp(max(${left + 12}px, var(--safe-left)), ${rect.left}px, ` +
-        `calc(${right - dialog.offsetWidth}px - max(12px, var(--safe-right))))`;
-      dialog.style.bottom = (window.innerHeight - (fitsAbove ? barTop : top + height) + 8) + 'px';
-      dialog.style.maxHeight = Math.max(0, Math.min(height * .65, fitsAbove ? above : height - 16)) + 'px';
+      panel.style.left = `clamp(max(${left + 12}px, var(--safe-left)), ${rect.left}px, ` +
+        `calc(${right - panel.offsetWidth}px - max(12px, var(--safe-right))))`;
+      panel.style.bottom = (window.innerHeight - (fitsAbove ? barTop : top + height) + 8) + 'px';
+      panel.style.maxHeight = Math.max(0, Math.min(height * .65, fitsAbove ? above : height - 16)) + 'px';
     }
     let detachedOptionsParent = null;
     let optionsReturnFocus = null;
     function showOptions(fromPlayer = false) {
+      if (fromPlayer !== true) return showHudViews(true);
       if (dialog.open || (element.hidden && fromPlayer !== true)) return;
       optionsReturnFocus = fromPlayer === true ? document.activeElement : options;
       if (element.hidden) {
@@ -743,8 +1624,10 @@
         daemonToggle.checked = activityMonitor.getSnapshot().enabled;
         daemonPanel.hidden = !daemonToggle.checked;
       }
+      syncHud();
       dialog.showModal();
       activityView?.refresh();
+      syncHudMedia();
       placeOptions();
     }
     dialog.querySelector('.mall-video-actions').addEventListener('click', event => {
@@ -755,7 +1638,12 @@
       if (['expand', 'collapse', 'hide', 'enter', 'return', 'close'].includes(action)) optionsReturnFocus = null;
       dialog.close();
       const player = window.mallVideoPlayer;
-      if (action === 'play') { player?.untuck?.({ immediate: true }); player?.requestPlay?.(); }
+      if (action === 'play') {
+        // close fires later; make the explicit user gesture eligible now without
+        // first replaying the intent that was paused when this dialog opened.
+        player?.setHudOpen?.(false, { resume: false });
+        player?.untuck?.({ immediate: true }); player?.requestPlay?.();
+      }
       else if (action === 'next' || action === 'previous') {
         player?.untuck?.({ immediate: true });
         if (action === 'next') player?.next?.();
@@ -770,59 +1658,11 @@
       else if (action === 'return') player?.returnToMall?.();
       else if (action === 'close') player?.close?.();
     });
-    window.addEventListener('resize', () => { fitInput(); placeOptions(); });
-    window.visualViewport?.addEventListener('resize', placeOptions);
-    window.visualViewport?.addEventListener('scroll', placeOptions);
+    dialog.addEventListener('close', syncHudMedia);
+    window.addEventListener('resize', () => { fitInput(); placeOptions(); placeOptions(typePicker); });
+    window.visualViewport?.addEventListener('resize', () => { placeOptions(); placeOptions(typePicker); });
+    window.visualViewport?.addEventListener('scroll', () => { placeOptions(); placeOptions(typePicker); });
     bindOptions(options, showOptions);
-    const typePicker = document.createElement('dialog');
-    typePicker.className = 'mall-member-search-options mall-tile-type-picker';
-    typePicker.setAttribute('aria-label', 'Tile types');
-    typePicker.innerHTML = '<h2>Tile types</h2><button type="button" data-type-video>Video</button>' +
-      '<button type="button" disabled>Image</button><button type="button" disabled>Podcast</button>' +
-      '<p>Image and podcast browsing is not connected to this video collection yet.</p>' +
-      '<form method="dialog"><button>Close</button></form>';
-    element.append(typePicker);
-    let typeReturnFocus = null, dockSwipe = null, dockSwipeEchoUntil = 0;
-    function showTileTypes() {
-      if (typePicker.open) return;
-      typeReturnFocus = document.activeElement;
-      optionsReturnFocus = null;
-      dialog.close();
-      typePicker.showModal();
-    }
-    dialog.querySelector('[data-tile-types]').addEventListener('click', showTileTypes);
-    typePicker.querySelector('[data-type-video]').addEventListener('click', () => typePicker.close());
-    typePicker.addEventListener('close', () => {
-      const target = typeReturnFocus?.isConnected && !typeReturnFocus.closest('dialog:not([open]),[inert]') ? typeReturnFocus : input;
-      typeReturnFocus = null;
-      target.focus({ preventScroll: true });
-    });
-    typePicker.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
-    // Only a deliberate gesture STARTING on the resting dock is consumed.
-    // Focused typing, camera/dog/actions, provider input and page swipes retain
-    // their existing owners. No touch layer is placed over a media frame.
-    form.addEventListener('touchstart', event => {
-      dockSwipe = document.documentElement.dataset.mallVideoScope === 'hpc' && event.touches.length === 1 && document.activeElement !== input &&
-        !event.target.closest('button:not(.mall-search-plus),a') ?
-        { x: event.touches[0].clientX, y: event.touches[0].clientY, at: performance.now(), consumed: false } : null;
-    }, { capture: true, passive: true });
-    form.addEventListener('touchmove', event => {
-      if (!dockSwipe || event.touches.length !== 1) { dockSwipe = null; return; }
-      const dx = event.touches[0].clientX - dockSwipe.x, dy = event.touches[0].clientY - dockSwipe.y;
-      if (performance.now() - dockSwipe.at > 650 || Math.abs(dx) > 24 || dy > 15) { dockSwipe = null; return; }
-      if (dy < -60 && -dy > Math.abs(dx) * 1.6) { dockSwipe.consumed = true; event.preventDefault(); }
-    }, { capture: true, passive: false });
-    form.addEventListener('touchend', event => {
-      const swipe = dockSwipe; dockSwipe = null;
-      if (!swipe?.consumed || event.touches.length) return;
-      event.preventDefault(); event.stopImmediatePropagation();
-      dockSwipeEchoUntil = performance.now() + 400;
-      showTileTypes();
-    }, { capture: true, passive: false });
-    form.addEventListener('touchcancel', () => { dockSwipe = null; }, { passive: true });
-    form.addEventListener('click', event => {
-      if (event.detail && performance.now() < dockSwipeEchoUntil) { event.preventDefault(); event.stopImmediatePropagation(); }
-    }, true);
     for (const input of dialog.querySelectorAll('[data-video-option]')) {
       input.addEventListener('change', () => {
         const value = input.type === 'checkbox' ? input.checked : input.value;
@@ -836,7 +1676,7 @@
       browseHost.hidden = false;
       button.disabled = true;
       try {
-        const { mountBrowseAiPilot } = await import('/member/js/mall-browser-ai-pilot.js?v=26');
+        const { mountBrowseAiPilot } = await import('/member/js/mall-browser-ai-pilot.js?v=30');
         if (!dialog.open) return;
         browsePilot?.destroy();
         browsePilot = mountBrowseAiPilot(browseHost, { returnFocusTo: button });
@@ -891,9 +1731,8 @@
         // AutoPost is a working existing action, not a model placeholder.
         autoPost.hidden = false;
         const hpc = document.documentElement.dataset.mallVideoScope === 'hpc';
-        dialog.querySelector('[data-video-option="addVideoPosition"]').closest('label').hidden = !hpc;
-        dialog.querySelector('[data-tile-types]').hidden = !hpc;
         const scopedActions = scoped && (hpc || document.documentElement.dataset.mallVideoScope === 'voteballots');
+        dialog.querySelector('[data-video-option="addVideoPosition"]').closest('label').hidden = !hpc || publicBrowseOnly;
         add.hidden = publicBrowseOnly || scopedActions;
         if (scopedActions) {
           options.setAttribute('aria-label', 'Available actions');
@@ -917,8 +1756,7 @@
         input.setAttribute('aria-label', nextLabel);
         input.placeholder = nextLabel;
         input.value = value;
-        // Scoped Home/information remain available from the sole Dock + entry
-        // while its existing dock is loaned to the player.
+        scopeOptions.forEach(({ option }) => { option.hidden = true; });
         fitInput();
         return () => {
           cancelHold?.(); dialog.close(); dictation.cancel();
@@ -933,7 +1771,7 @@
           fitInput();
         };
       },
-      hide() { cancelHold?.(); dialog.close(); typePicker.close(); dictation.cancel(); element.hidden = true; }
+      hide() { cancelHold?.(); dialog.close(); dictation.cancel(); element.hidden = true; }
     };
   }
 
@@ -1021,20 +1859,31 @@
     };
   }
 
-  async function mountOpenMall() {
+  async function mountOpenMall(options) {
+    const initialEntityId = typeof options?.initialEntityId === 'string' && options.initialEntityId
+      ? options.initialEntityId : null;
     const element = (id) => document.getElementById(id);
     const field = element('mallTileField');
     document.documentElement.dataset.mallOpenLanding = 'play';
-    document.title = 'Play FoundUps Mall | FoundUPS';
+    document.title = initialEntityId === 'classaction'
+      ? 'ClassAction | Play FoundUps Mall'
+      : 'Play FoundUps Mall | FoundUPS';
     element('gestureHints')?.remove();
     element('loadingState').style.display = 'none';
     element('memberArea').style.display = 'block';
 
     const home = document.querySelector('.mall-header .mall-brand-minimal');
     if (home) {
-      home.href = '/member/';
+      home.href = isOpenMallHost(window.location) ? '/member/' : '/member/?foundup=mall';
       home.setAttribute('aria-label', 'Return to Play FoundUps Mall');
-      home.addEventListener('click', () => window.mallStateRestore?.save?.());
+      home.addEventListener('click', (event) => {
+        if (window.mallTileField?.isEntityContainerScope?.()) {
+          event.preventDefault();
+          window.mallTileField.returnEntityToMall?.();
+          return;
+        }
+        window.mallStateRestore?.save?.();
+      });
     }
 
     const handle = element('mallUserHandle');
@@ -1090,12 +1939,19 @@
     try {
       const catalogPager = await window.mallDiscoveryPager.openCatalog();
       const catalog = catalogPager.items;
-      window.mallTileField?.initialize(catalog, { entityPortraitField: true, catalogPager });
-      window.mallStateRestore?.restore?.();
-
-      const creator = new URLSearchParams(window.location.search).getAll('creator');
-      if (creator.length === 1 && creator[0] === 'move2japan') {
-        await window.mallTileField?.openEntityById?.('move2japan');
+      window.mallTileField?.initialize(catalog, {
+        entityPortraitField: true,
+        catalogPager,
+        initialEntityId: initialEntityId
+      });
+      if (!initialEntityId) {
+        window.mallStateRestore?.restore?.();
+        const creator = new URLSearchParams(window.location.search).getAll('creator');
+        if (creator.length === 1 && creator[0] === 'move2japan') {
+          await window.mallTileField?.openEntityById?.('move2japan');
+        }
+      } else {
+        await window.mallTileField?.whenInitialEntityReady?.();
       }
 
       window.mallPlanesSync = function () {};
@@ -1108,6 +1964,7 @@
       });
       document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
+        if (document.querySelector('dialog[open]') || window.mallVideoPlayer?.isOpen?.()) return;
         if (window.mallTileField?.isExpanded?.()) {
           window.mallTileField.collapseFoundUp();
           return;
@@ -1121,10 +1978,28 @@
     }
   }
 
+  async function loadPublicVideoProjection(scope, options = {}) {
+    if (!getRegisteredScope(scope)?.publicVideoScope) throw new Error('Public video scope unavailable');
+    const memberCards = scope === 'voteballots';
+    const response = await fetch(memberCards ? '/member/vote/congressional-cards.json' : '/member/mall-public-video-catalog.json',
+      { cache: 'no-store', credentials: 'omit', signal: options.signal });
+    if (!response.ok) throw new Error('Public video catalog unavailable');
+    const projection = (await response.json())[scope];
+    if (projection?.lane?.foundup_id !== scope || !projection.lane.videos?.length) throw new Error('Public video projection missing');
+    if (memberCards && !projection.lane.videos.every(video => window.mallVideoPlayer.isMemberCardVideo(video))) throw new Error('Public member-card media is invalid');
+    const resource = new URL(projection.voice_resource_url);
+    if (resource.protocol !== 'https:' || resource.username || resource.password) throw new Error('Invalid civic resource destination');
+    return projection;
+  }
+
   async function mount(scope) {
     const memberCards = scope === 'voteballots';
     if (scope === 'mall') {
       await mountOpenMall();
+      return;
+    }
+    if (scope === 'classaction') {
+      await mountOpenMall({ initialEntityId: 'classaction' });
       return;
     }
     const element = (id) => document.getElementById(id);
@@ -1146,19 +2021,8 @@
     }
 
     try {
-      const response = await fetch(memberCards ? '/member/vote/congressional-cards.json' : '/member/mall-public-video-catalog.json', { cache: 'no-store', credentials: 'omit' });
-      if (!response.ok) throw new Error('Public video catalog unavailable');
-      const projection = (await response.json())[scope];
-      if (projection?.lane?.foundup_id !== scope || !projection.lane.videos?.length) {
-        throw new Error('Public video projection missing');
-      }
-      if (memberCards && !projection.lane.videos.every(video => window.mallVideoPlayer.isMemberCardVideo(video))) {
-        throw new Error('Public member-card media is invalid');
-      }
+      const projection = await loadPublicVideoProjection(scope);
       const voiceResource = new URL(projection.voice_resource_url);
-      if (voiceResource.protocol !== 'https:' || voiceResource.username || voiceResource.password) {
-        throw new Error('Invalid civic resource destination');
-      }
 
       document.title = scope === 'hpc' ? hpcTitle : projection.lane.title;
       const title = element('videoScopeTitle');
@@ -1188,22 +2052,23 @@
         image.height = 353;
         image.classList.replace('mall-brand-logo-sm', 'mall-hpc-banner-image');
         home.classList.add('mall-hpc-banner-link');
-        home.href = 'https://hasan4speaker.com/';
-        home.target = '_blank';
-        home.rel = 'noopener noreferrer';
-        home.setAttribute('aria-label', 'Hasan for Speaker campaign');
-        home.title = 'Hasan for Speaker campaign';
+        home.href = window.location.pathname + window.location.search;
+        home.setAttribute('aria-label', 'Home: HPC video tiles');
+        home.title = 'HPC video tiles';
+        home.addEventListener('click', event => {
+          if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          showScopedGrid();
+        });
         const mallReturn = document.createElement('a');
         mallReturn.className = 'mall-hpc-mall-return';
         mallReturn.href = isOpenMallHost(window.location) ? '/member/' : OPEN_MALL_ORIGIN + '/';
         mallReturn.setAttribute('aria-label', 'Return to Play FoundUps Mall');
-        mallReturn.innerHTML = '<img src="/logo-dog.png" alt="" width="30" height="30">';
+        mallReturn.innerHTML = '<img src="/logo-dog.png" alt="" width="24" height="24"><span>Play FoundUps</span>';
         mallReturn.addEventListener('click', () => window.mallStateRestore?.save());
-        const bannerArt = document.createElement('div');
-        bannerArt.className = 'mall-hpc-banner-art';
+        banner.append(mallReturn);
         const brandCluster = home.closest('.mall-brand-cluster');
-        bannerArt.append(home, mallReturn);
-        banner.append(bannerArt);
+        banner.appendChild(home);
         // The ordinary Mall keeps its logo and LinkedIn cluster. HPC uses the
         // moved banner link, so retire the now-hidden sibling badge and wrapper.
         brandCluster?.remove();
@@ -1273,13 +2138,23 @@
 
       const dock = createPhoneDock(actions, scope, disclosure, showScopedGrid, memberCards ? 'Search VOTE cards' : 'Search HPC Mall');
       const desktop = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
+      header.append(voice);
+      let initialPresentationPending = true;
       function applyPresentation() {
-        const theater = desktop.matches && !memberCards && window.mallStateRestore.getScopedPresentation() !== 'grid';
+        const theater = scope !== 'hpc' && desktop.matches && !memberCards && window.mallStateRestore.getScopedPresentation() !== 'grid';
         document.documentElement.dataset.mallVideoLayout = theater ? 'theater' : desktop.matches ? 'grid' : 'phone';
         info.hidden = !theater;
-        (theater ? actions : header).append(voice);
-        window.mallTileField.setScopedTheater(theater);
+        if (scope !== 'hpc' || !window.mallVideoPlayer?.isOpen?.()) {
+          window.mallTileField.setScopedTheater(theater);
+        }
         dock.show(!theater);
+        if (initialPresentationPending) {
+          initialPresentationPending = false;
+          if (scope === 'hpc' && desktop.matches && !memberCards &&
+              window.mallStateRestore.getScopedPresentation() !== 'grid') {
+            window.mallTileField.openScopedEntry?.();
+          }
+        }
       }
       function showScopedGrid() {
         window.mallStateRestore.save();
@@ -1300,17 +2175,21 @@
 
   window.mallVideoProjection = {
     mallBuild,
+    registerFoundUpScope,
+    getRegisteredScope,
+    isHpcHudTrial,
     hostScope,
     isOpenMallHost,
-    isPublicBrowseOnly,
     isAdmissionRequest,
     shouldLoadMemberAuth,
     publicEntryPath,
+    openResearchApp,
     dedicatedLandingPath,
     plannedApexLandingUrl,
     authCompletionPath,
     signInUrl,
     showContributionReview,
+    showContextualGate,
     resolve,
     resolveMember,
     resolveMemberEntry,
@@ -1319,7 +2198,9 @@
     memberPortalUrl,
     canonicalEntryId,
     discoveryPath,
+    publicBrowsePath,
     mount,
+    loadPublicVideoProjection,
     createMemberDock,
     cameraDestination,
     getScopedPhoneDock(scope, options) {

@@ -224,25 +224,44 @@ class TestQueueConstraint:
         assert "index < 0" in js_content or "index >= currentQueue.length" in js_content
 
     def test_no_cross_foundup_navigation(self, js_content):
-        """No automatic cross-FoundUp navigation exists."""
-        # Should NOT have any logic that switches foundupId during playback
-        # The foundupId should only change on explicit open() call
-        lines = js_content.split('\n')
-        in_open_func = False
-        foundup_assignments = []
+        """Only explicit open, captured-owner restore and closed-player Chat set scope."""
+        function_name = None
+        assignments = []
+        allowed = {
+            None: "null",  # Initial declaration, before any function.
+            "open": "foundupId",
+            "close": "null",
+            "restoreSelectionOwner": "owner.foundupId",
+            "openChat": "context.foundupId",
+        }
+        functions = {}
+        for line in js_content.splitlines():
+            declaration = re.match(r"^  (?:async )?function (\w+)\(", line)
+            if declaration:
+                function_name = declaration.group(1)
+                functions[function_name] = []
+            if function_name:
+                functions[function_name].append(line)
+            for assignment in re.finditer(r"\bcurrentFoundUpId\s*=(?!=)\s*([^;\n]+)", line):
+                value = assignment.group(1).strip()
+                assert function_name in allowed, f"Unexpected queue owner writer: {function_name}: {line}"
+                assert value == allowed[function_name], f"Unexpected owner source in {function_name}: {value}"
+                assignments.append(function_name)
+        assert set(assignments) == set(allowed)
 
-        for line in lines:
-            if 'function open(' in line or 'open: function' in line:
-                in_open_func = True
-            elif in_open_func and 'function ' in line:
-                in_open_func = False
-
-            if re.search(r'\bcurrentFoundUpId\s*=(?!=)', line):
-                foundup_assignments.append((in_open_func, line.strip()))
-
-        # All foundupId assignments should be in open() or close()
-        for in_open, line in foundup_assignments:
-            assert in_open or 'null' in line, f"FoundUpId modified outside open(): {line}"
+        restored = "\n".join(functions["restoreSelectionOwner"])
+        assert "currentQueue = owner.queue" in restored and "currentIndex = owner.index" in restored
+        chat = "\n".join(functions["openChat"])
+        assert re.search(r"if \(!isOpen\)\s*\{\s*currentFoundUpId = context\.foundupId;", chat)
+        for name in ("nextVideo", "prevVideo", "handleVideoEnded", "continueQueue"):
+            body = "\n".join(functions[name])
+            assert not re.search(r"\b(?:open|openChat|restoreSelectionOwner)\(", body), name
+            assert not re.search(r"\bcurrentQueue\s*=(?!=)", body), name
+        assert "activeSequence()" in "\n".join(functions["nextVideo"])
+        assert "activeSequence()" in "\n".join(functions["prevVideo"])
+        continuation = "\n".join(functions["continueQueue"])
+        assert "currentFoundUpId !== owner" in continuation
+        assert "currentQueue !== queue" in continuation
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -530,7 +549,13 @@ class TestFloatingAndWikiTubeBuildV20:
     def test_projection_defines_play_open_mall_and_member_portal_handoff(self):
         """Play discovery retains registered, same-host admission helpers."""
         proj = (MEMBER_DIR / "js" / "mall-video-projection.js").read_text(encoding="utf-8")
-        assert "['play.foundups.com', 'mall']" in proj
+        mall_scope = re.search(r"registerFoundUpScope\(\{\s*id: 'mall',(?P<config>.*?)\n  \}\);", proj, re.DOTALL)
+        assert mall_scope, "Play Mall must register through the shared scope owner"
+        assert "hosts: ['play.foundups.com']" in mall_scope.group("config")
+        assert "publicVideoScope: false" in mall_scope.group("config")
+        assert "FOUNDUP_SCOPE_REGISTRY.set(id, entry)" in proj
+        assert "for (const host of hosts) dedicatedHosts.set(host, id)" in proj
+        assert "if (dedicatedHosts.has(hostname)) return dedicatedHosts.get(hostname)" in proj
         assert "const OPEN_MALL_ORIGIN = 'https://play.foundups.com';" in proj
         assert "function portalOrigin" in proj
         assert "return isOpenMallHost(location) && location.origin ? location.origin : OPEN_MALL_ORIGIN;" in proj

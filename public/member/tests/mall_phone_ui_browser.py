@@ -15,6 +15,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--root', type=Path, default=Path.cwd())
 parser.add_argument('--out', type=Path)
 parser.add_argument('--case', action='append', default=[])
+parser.add_argument('--phone-size', choices=['414x896', '402x874'], default='414x896',
+                    help='Explicit CSS mobile/touch fixture; not physical Safari viewport qualification')
 parser.add_argument('--include-defensive', action='store_true',
                     help='Run separately reviewed history literal-rendering checks after its defensive source patch is adopted')
 args = parser.parse_args()
@@ -25,7 +27,7 @@ OUT.parent.mkdir(parents=True, exist_ok=True)
 os.chdir(ROOT)
 sys.path.insert(0, str(ROOT / 'public/member/tests'))
 import mall_scoped_video_browser as fixture
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
 REPORT = {
     'provider': 'Controlled YT API fixture; VOTE uses real source-bound local MP4 bytes. All requests intercepted.',
@@ -37,12 +39,12 @@ REPORT = {
         {'case': 'public-nonvideo-retained-face', 'engines': ['chromium', 'webkit'],
          'status': 'NOT_APPLICABLE', 'reason': 'Guest card-face loan prototype excluded'},
     ],
-    'separate_settings_cases': ['settings-close-recovery','dock-refinement','global-autoplay','desktop-autoplay-startup','non-hpc-plus-swipe'],
     'separate_defensive_cases': {'case': 'history-literal-rendering',
         'status': 'SELECTED_REQUIRES_REVIEWED_SOURCE' if args.include_defensive or 'history-literal-rendering' in args.case
                   else 'PENDING_SEPARATE_DEFENSIVE_REVIEW',
         'engines': ['chromium', 'webkit']},
-    'viewport': {'width': 414, 'height': 896},
+    'viewport': dict(zip(('width', 'height'), map(int, args.phone_size.split('x')))),
+    'device_qualification': 'Explicit CSS mobile/touch fixture; physical Safari, safe area and keyboard UNEXECUTED',
     'playwright': importlib.metadata.version('playwright'),
     'root': str(ROOT), 'cases': [], 'started_epoch': time.time(),
 }
@@ -66,7 +68,7 @@ def assert_true(condition, detail):
 
 
 def make_page(browser, block=False, block_storage=False, silent_start=False, desktop=False, hold_ready=False):
-    context = browser.new_context(viewport={'width': 1440, 'height': 900} if desktop else REPORT['viewport'], is_mobile=not desktop,
+    context, transport = fixture.offline_fixture_context(browser,viewport={'width': 1440, 'height': 900} if desktop else REPORT['viewport'], is_mobile=not desktop,
                                   has_touch=not desktop, service_workers='block',
                                   reduced_motion='reduce')
     init = fixture.provider + ('\nif(window.fixturePlayback)window.fixturePlayback.block=true;' if block else '')
@@ -92,7 +94,7 @@ def make_page(browser, block=False, block_storage=False, silent_start=False, des
     page = context.new_page()
     page.set_default_timeout(3500)
     page.set_default_navigation_timeout(8000)
-    return context, page
+    return context, page, transport
 
 
 def boot(page, hpc=False):
@@ -103,8 +105,19 @@ def boot(page, hpc=False):
 
 
 def open_video_menu(page, settings=False):
-    page.locator('.mall-member-search-dock:visible .mall-search-plus').click()
-    menu = page.locator('.mall-member-search-options[open]')
+    if page.evaluate('window.mallVideoPlayer?.isFloating?.()&&!window.mallVideoPlayer?.isTucked?.()'):
+        page.locator('#videoPlayerFullscreen .video-player-gesture-grip').click()
+    elif page.locator('.mall-member-search-dock:visible .mall-search-plus').count():
+        page.locator('.mall-member-search-dock:visible .mall-search-plus').click()
+    else:
+        page.locator('#videoPlayerFullscreen .video-player-gesture-grip').click()
+    opened = page.locator('.mall-member-search-options[open]')
+    expect(opened).to_be_visible()
+    # The shared HUD may open its view picker first. Follow its visible Options
+    # control to the existing playback/preferences dialog as a person would.
+    if opened.locator('[data-hud-options]').count():
+        opened.get_by_role('button', name='Options', exact=True).click()
+    menu = page.locator('.mall-member-search-options[open]').filter(has=page.locator('[data-video-commands]'))
     expect(menu).to_be_visible()
     details = menu.locator('[data-video-settings]' if settings else '[data-video-commands]')
     if details.get_attribute('open') is None:
@@ -147,101 +160,33 @@ def video_action(page, action):
     dialog.dispose()
 
 
-def app_touch(page, target, dx=0, dy=0, pinch=None, start_fraction=.5):
-    """Hit-tested app edge; Chromium native touch injection, WebKit DOM events.
-
-    No input is sent into the provider iframe. Neither engine proves physical
-    iPhone/Safari gesture behavior.
-    """
-    expect(target).to_be_visible()
-    box = target.bounding_box()
-    assert_true(box and box['width'] > 0 and box['height'] >= 44, box)
-    viewport = page.viewport_size
-    x, y = box['x'] + box['width'] * start_fraction, box['y'] + box['height'] / 2
-    assert_true(target.evaluate('(e,p)=>e===document.elementFromPoint(p.x,p.y)||e.contains(document.elementFromPoint(p.x,p.y))', {'x': x, 'y': y}),
-                {'app_surface_not_hit_testable': box})
-    if pinch is None:
-        start = [{'x': x, 'y': y}]
-        end = [{'x': x + dx, 'y': y + dy}]
-    else:
-        half = min(box['height'] / 2 - 8, y - 8, viewport['height'] - y - 8)
-        assert_true(half >= 70, {'insufficient_pinch_surface': box})
-        a, b = (half / 2, half) if pinch == 'out' else (half, half / 2)
-        start = [{'x': x, 'y': y - a}, {'x': x, 'y': y + a}]
-        end = [{'x': x, 'y': y - b}, {'x': x, 'y': y + b}]
-    for point in start + end:
-        assert_true(0 <= point['x'] < viewport['width'] and 0 <= point['y'] < viewport['height'],
-                    {'gesture_point_outside_viewport': point, 'box': box})
-    engine = page.context.browser.browser_type.name
-    if engine == 'chromium':
-        session = page.context.new_cdp_session(page)
-        try:
-            session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': start})
-            for step in range(1, 7):
-                points = [{'x': a['x'] + (b['x'] - a['x']) * step / 6,
-                           'y': a['y'] + (b['y'] - a['y']) * step / 6} for a, b in zip(start, end)]
-                session.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': points})
-            session.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-        finally:
-            session.detach()
-        mode = 'Chromium CDP touch on visible app edge'
-    else:
-        target.evaluate("""(e,p)=>{
-          const touches=points=>points.map(t=>({clientX:t.x,clientY:t.y}));
-          for(const [name,active,changed] of [['touchstart',p.start,p.start],['touchmove',p.end,p.end],['touchend',[],p.end]]){
-            const event=new Event(name,{bubbles:true,cancelable:true});
-            Object.defineProperties(event,{touches:{value:touches(active)},changedTouches:{value:touches(changed)}});
-            e.dispatchEvent(event);
-          }
-        }""", {'start': start, 'end': end})
-        mode = 'WebKit synthetic touch events on hit-tested visible app edge'
-    # Settle the pinch fence and the longer synthetic-click suppression. This
-    # also exposes an accidental second navigation from pointer/touch delivery.
-    page.wait_for_timeout(460)
-    return {'surface': box, 'start': start, 'end': end, 'delivery': mode}
-
-
-def public_contribution_denied(page):
-    # The public-root contract is independent of the presentation predicate.
-    assert_true(page.url == 'https://play.foundups.com/member/', page.url)
-    contribution = page.locator('.mall-member-search-dock:visible .mall-search-add')
-    expect(contribution).to_have_attribute('hidden', '')
-    expect(contribution).to_be_disabled()
-    expect(contribution).not_to_be_visible()
-    before = page.evaluate('mallStateRestore.peekAdmissionIntent()')
-    contribution.evaluate("e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))")
-    expect(page.locator('#mallContributionReview[open]')).to_have_count(0)
-    assert_true(page.url == 'https://play.foundups.com/member/' and
-                page.evaluate('mallStateRestore.peekAdmissionIntent()') == before,
-                'Forged public contribution event changed admission or navigation')
-    return {'hidden': True, 'disabled': True, 'direct_event_denied': True}
+# One input helper owns both existing phone cases and workspace coverage.
+# Importing the phone suite executes argparse; the fixture remains importable.
+app_touch = fixture.app_touch
 
 
 def checkpoint(page, name):
-    denied = public_contribution_denied(page) if page.url == 'https://play.foundups.com/member/' else None
     value = page.evaluate("""() => {
       const visible = e => { const s=getComputedStyle(e),r=e.getBoundingClientRect();
         return !e.hidden&&s.display!=='none'&&s.visibility!=='hidden'&&r.width>0&&r.height>0; };
       const docks=[...document.querySelectorAll('.mall-member-search-dock')].filter(visible);
       const dock=docks[0],input=dock?.querySelector('textarea'),r=input?.getBoundingClientRect();
       const scopedActions=document.documentElement.dataset.mallVideoScope==='hpc';
-      const browseOnly=window.mallVideoProjection.isPublicBrowseOnly(location);
-      const add=dock?.querySelector(scopedActions||browseOnly?'.mall-search-plus':'.mall-search-add'),ar=add?.getBoundingClientRect();
+      const guest=!!window.mallVideoProjection?.isOpenMallHost(location)&&!window.mallVideoProjection.isAdmissionRequest(location);
+      const contribution=dock?.querySelector('.mall-search-add');
+      const add=dock?.querySelector(scopedActions||guest?'.mall-search-plus':'.mall-search-add'),ar=add?.getBoundingClientRect();
       return {count:docks.length,same:!window.independentDock||dock===window.independentDock,
         inert:!!dock?.closest('[inert]'),inputRect:r?.toJSON(),
         inputHit:r?document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===input:false,
         sameFrame:!window.independentFrame||document.querySelector('#videoPlayerFullscreen iframe')===window.independentFrame,
         created:window.fixturePlayback.created,state:window.mallVideoPlayer?.getPlaybackSnapshot?.(),
         addRect:ar?.toJSON(),addPosition:add?getComputedStyle(add).position:null,
-        addKind:scopedActions||browseOnly?'actions':'contribution',browseOnly,
+        guest,contributionHidden:!!contribution?.hidden,contributionDisabled:!!contribution?.disabled,
+        addKind:scopedActions||guest?'actions':'contribution',
         addHit:ar?add.contains(document.elementFromPoint(ar.left+ar.width/2,ar.top+ar.height/2)):false,
         modalDock:!!dock?.closest('.video-player-shared-dock-host'),
         scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth};
     }""")
-    if denied:
-        assert_true(value['browseOnly'] and value['addKind'] == 'actions',
-                    {'public_root_not_browse_only': value})
-        value['publicContribution'] = denied
     REPORT.setdefault('checkpoints', []).append({'engine': REPORT['engine'],
         'case': REPORT.get('active_case'), 'name': name, 'value': value})
     assert_true(value['count'] == 1 and value['same'] and not value['inert'],
@@ -252,35 +197,129 @@ def checkpoint(page, name):
     assert_true(value['addRect']['width'] >= 44 and value['addRect']['height'] >= 44,
                 {'checkpoint': name, 'small_add_target': value})
     assert_true(value['addHit'], {'checkpoint': name, 'action_obscured': value})
+    if value['guest']:
+        assert_true(value['contributionHidden'] and value['contributionDisabled'],
+                    {'checkpoint': name, 'guest_contribution_exposed': value})
     assert_true(not value['modalDock'] or value['addPosition'] != 'absolute',
                 {'checkpoint': name, 'modal_add_left_absolute': value})
     return value
 
 
 def public_action_layout(page, name):
-    denied = public_contribution_denied(page)
     value = page.evaluate("""() => {
       const anchor=document.querySelector('#redDogAnchor'),
         dock=anchor.querySelector(':scope > .mall-member-search-dock'),
-        dog=anchor.querySelector(':scope > .red-dog-btn'),add=dock.querySelector('.mall-search-plus'),
+        dog=anchor.querySelector(':scope > .red-dog-btn'),add=dock.querySelector('.mall-search-add'),
         input=dock.querySelector('.mall-member-search-bar textarea');
       const d=dog.getBoundingClientRect(),a=add.getBoundingClientRect(),i=input.getBoundingClientRect();
+      const guest=!!window.mallVideoProjection?.isOpenMallHost(location)&&!window.mallVideoProjection.isAdmissionRequest(location);
       const hit=(e,r)=>e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
       return {dog:d.toJSON(),add:a.toJSON(),input:i.toJSON(),dogHit:hit(dog,d),addHit:hit(add,a),
+        guest,addHidden:add.hidden,addDisabled:add.disabled,
+        controls:[...dock.querySelectorAll('button:not([hidden]),a:not([hidden])')].filter(e=>e.getClientRects().length).map(e=>{
+          const r=e.getBoundingClientRect();return {name:e.getAttribute('aria-label')||e.textContent.trim(),rect:r.toJSON(),hit:hit(e,r)};}),
         inputHit:hit(input,i),expanded:dock.querySelector('form').hasAttribute('data-expanded'),
         viewportWidth:innerWidth,scrollWidth:document.documentElement.scrollWidth};
     }""")
-    value['publicContribution'] = denied
-    assert_true(value['dog']['width'] >= 44 and value['dog']['height'] >= 44 and
-                value['add']['width'] >= 44 and value['add']['height'] >= 44,
+    assert_true(value['dog']['width'] >= 44 and value['dog']['height'] >= 44,
                 {'layout': name, 'small_touch_target': value})
-    assert_true(value['add']['x'] + value['add']['width'] <= value['dog']['x'] + 1,
-                {'layout': name, 'actions_not_before_dog': value})
-    assert_true(value['dogHit'] and value['addHit'] and value['inputHit'],
+    if value['guest']:
+        assert_true(value['addHidden'] and value['addDisabled'] and value['add']['width'] == 0 and value['add']['height'] == 0,
+                    {'layout': name, 'guest_contribution_exposed_or_reserved': value})
+        requests=[]
+        listener=lambda request:requests.append(request.url)
+        page.on('request',listener)
+        before=page.evaluate('JSON.stringify(window.mallStateRestore.peekAdmissionIntent())')
+        original_url=page.url
+        page.locator('.mall-search-add').evaluate("e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true}))")
+        page.wait_for_timeout(30)
+        page.remove_listener('request',listener)
+        assert_true(not requests and page.url==original_url and page.evaluate('JSON.stringify(window.mallStateRestore.peekAdmissionIntent())')==before and page.locator('#mallContributionReview').count()==0,
+                    {'layout':name,'guest_synthetic_add_effect':requests})
+    else:
+        assert_true(value['add']['width'] >= 44 and value['add']['height'] >= 44 and value['addHit'],
+                    {'layout': name, 'contribution_target': value})
+        assert_true(value['dog']['x'] + value['dog']['width'] <= value['add']['x'] + 1,
+                    {'layout': name, 'dog_not_before_add': value})
+    assert_true(all(c['rect']['width']>=44 and c['rect']['height']>=44 and c['hit'] for c in value['controls']),
+                {'layout':name,'remaining_control_target':value})
+    assert_true(value['dogHit'] and value['inputHit'],
                 {'layout': name, 'controls_obscured': value})
     assert_true(value['scrollWidth'] <= value['viewportWidth'] + 1,
                 {'layout': name, 'overflow': value})
     return value
+
+
+def public_detail_scroll_return(page):
+    """Close a real, partly visible full17 card without focus scrolling it."""
+    tile=page.locator('.mall-tile[data-foundup-id="kids_episodes"]')
+    button=tile.locator('.mall-card-front .mall-card-expand-detail')
+    expect(button).to_be_visible()
+    # Setup only: leave the real card partly below the dock, with its button
+    # exposed. No scroll or focus repair runs after opening or closing.
+    button.evaluate("""e=>{const w=e.closest('.mall-tile-field-wrapper'),d=document.querySelector('#redDogAnchor');
+      const bottom=Math.min(w.getBoundingClientRect().bottom,d.getBoundingClientRect().top);
+      w.scrollTo({top:w.scrollTop+e.getBoundingClientRect().top-(bottom-55),behavior:'instant'});} """)
+    def snapshot():
+        return page.evaluate("""()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          const w=document.querySelector('.mall-tile-field-wrapper');resolve({top:w.scrollTop,rect:w.getBoundingClientRect().toJSON(),focusId:document.activeElement?.dataset?.foundupId||null});
+        })))""")
+    before=snapshot()
+    assert_true(before['top']>1, {'plane_return_missing_positive_scroll_setup':before})
+    button.click()
+    plane=page.locator('#foundupViewPlane')
+    expect(plane).to_have_class(__import__('re').compile(r'\bopen\b'))
+    opened=snapshot()
+    page.locator('#foundupViewClose').click()
+    expect(plane).not_to_have_class(__import__('re').compile(r'\bopen\b'))
+    after=snapshot()
+    result={'id':'kids_episodes','before':before,'open':opened,'after_two_animation_frames':after,
+            'close_delta':after['top']-opened['top'],'no_forced_scroll_after_setup':True}
+    assert_true(abs(opened['top']-before['top'])<=2 and abs(result['close_delta'])<=2 and
+                after['focusId']=='kids_episodes' and after['rect']==before['rect'],
+                {'full17_plane_close_scroll_or_focus_regression':result})
+    return result
+
+
+def public_poster_and_overlay(page):
+    """Actual shared CSS, poster/one avatar state, and no reserved dock block."""
+    total=len(json.loads((ROOT/'public/member/mall-video-catalog.json').read_text(encoding='utf-8')))
+    fixture.materialize_public_cards(page,total)
+    tile=page.locator('.mall-tile[data-foundup-id="science_swarm"]')
+    expect(tile).to_have_count(1)
+    poster=tile.evaluate("e=>{const s=getComputedStyle(e);return {size:s.backgroundSize,position:s.backgroundPosition,repeat:s.backgroundRepeat,type:e.dataset.tileType}}")
+    assert_true(poster['size']=='cover' and poster['position']=='50% 50%' and poster['repeat']=='no-repeat',
+                {'themed_poster_css_reset':poster})
+    avatar=tile.evaluate("""e=>{const original=e.dataset.tileType;e.dataset.tileType='avatar';
+      const s=getComputedStyle(e),result={size:s.backgroundSize,position:s.backgroundPosition,repeat:s.backgroundRepeat};
+      e.dataset.tileType=original;return result;}""")
+    assert_true(avatar=={'size':'contain','position':'50% 50%','repeat':'no-repeat'}, {'avatar_css_state':avatar})
+    measured=[]
+    for height in (REPORT['viewport']['height'],500):
+        page.set_viewport_size({'width':REPORT['viewport']['width'],'height':height})
+        wrapper=page.locator('.mall-tile-field-wrapper')
+        wrapper.evaluate('e=>e.scrollTo({top:e.scrollHeight,behavior:"instant"})')
+        page.wait_for_function("""()=>{const t=document.querySelector('#mallTileField .mall-tile:last-of-type'),d=document.querySelector('#redDogAnchor');
+          return t&&d&&t.getBoundingClientRect().bottom<=d.getBoundingClientRect().top+1;}""")
+        value=page.evaluate("""()=>{
+          const shell=document.querySelector('.mall-shell'),field=document.querySelector('.mall-tile-field-wrapper'),
+            grid=document.querySelector('#mallTileField'),dock=document.querySelector('#redDogAnchor'),last=grid.querySelector('.mall-tile:last-of-type');
+          const rect=e=>e.getBoundingClientRect().toJSON(),s=getComputedStyle(shell),f=getComputedStyle(field);
+          return {viewport:[innerWidth,innerHeight],shell:rect(shell),shellPaddingBottom:parseFloat(s.paddingBottom),shellRows:s.gridTemplateRows,
+            field:rect(field),fieldPaddingBottom:f.paddingBottom,grid:rect(grid),gridPaddingBottom:parseFloat(getComputedStyle(grid).paddingBottom),
+            dock:rect(dock),dockPosition:getComputedStyle(dock).position,last:rect(last),scrollTop:field.scrollTop,scrollMaximum:field.scrollHeight-field.clientHeight,
+            safeBottom:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'))||0};
+        }""")
+        assert_true(value['shellPaddingBottom']<=max(16,value['safeBottom'])+1 and value['field']['bottom']>value['dock']['top']+1,
+                    {'reserved_dock_layout_block':value})
+        assert_true(value['dockPosition']=='fixed' and value['gridPaddingBottom']>=value['dock']['height']+12 and
+                    value['last']['bottom']<=value['dock']['top']+1 and value['scrollTop']>1,
+                    {'dock_overlay_tail_or_positive_scroll':value})
+        measured.append(value)
+    page.set_viewport_size(REPORT['viewport'])
+    detail_return=public_detail_scroll_return(page)
+    return {'poster':poster,'avatar_css_state':avatar,'overlay_and_scroll_tail':measured,
+            'full17_detail_return':detail_return,'physical_keyboard_safe_area':'UNEXECUTED'}
 
 
 def public_header(page):
@@ -294,13 +333,14 @@ def public_header(page):
     expect(page.locator('#redDogListening')).not_to_be_visible()
     b, a = brand.bounding_box(), account.bounding_box()
     assert_true(abs(b['y'] + b['height']/2 - a['y'] - a['height']/2) <= 12,
-                {'header_not_compact_one_row_at414': {'brand': b, 'account': a}})
+                {'header_not_compact_one_row': {'viewport':REPORT['viewport'],'brand': b, 'account': a}})
+    poster_overlay=public_poster_and_overlay(page)
     page.screenshot(path=str(OUT.with_name(OUT.stem + '-' + REPORT['engine'] + '-public-header.png')))
-    layouts = [public_action_layout(page, 'default-414')]
+    layouts = [public_action_layout(page, 'default-'+args.phone_size)]
     search = page.locator('.mall-member-search-dock:visible .mall-member-search-bar textarea')
     search.fill('A viewport-sized Mall query for checking wrapped input and both trailing actions. ' * 3)
     expect(page.locator('.mall-member-search-dock:visible .mall-member-search-bar')).to_have_attribute('data-expanded', '')
-    layouts.append(public_action_layout(page, 'expanded-query-414'))
+    layouts.append(public_action_layout(page, 'expanded-query-'+args.phone_size))
     search.fill('')
     expect(page.locator('#mallProjection')).to_have_count(1)
     expect(page.locator('#mallProjection')).not_to_be_visible()
@@ -333,7 +373,7 @@ def public_header(page):
     page.set_viewport_size(REPORT['viewport'])
     page.locator('#mallAvatarTrigger').tap()
     page.wait_for_url('https://play.foundups.com/?signin=required')
-    return {'header': header.bounding_box() if page.locator('.mall-header').count() else None,
+    return {'poster_overlay':poster_overlay,'header': header.bounding_box() if page.locator('.mall-header').count() else None,
             'branding_account_initial': {'brand': b, 'account': a},
             'filters_moved_once_and_operable': True, 'account_destination': page.url,
             'idle_listening_hidden': True, 'action_layouts': layouts}
@@ -342,14 +382,14 @@ def public_header(page):
 def hpc_branding(page):
     boot(page, True)
     banner = page.locator('.mall-hpc-banner-link')
-    expect(banner).to_have_attribute('href', 'https://hasan4speaker.com/')
-    expect(banner).to_have_attribute('aria-label', 'Hasan for Speaker campaign')
+    expect(banner).to_have_attribute('href', '/member/')
+    expect(banner).to_have_attribute('aria-label', 'Home: HPC video tiles')
     expect(page.locator('#videoScopeDisclosure a[href="https://hasan4speaker.com/"]')).to_have_count(1)
     image = banner.locator('.mall-hpc-banner-image')
     expect(image).to_be_visible()
     expect(image).to_have_attribute('src', '/member/hpc-banner.webp')
     expect(page.locator('.mall-hpc-mall-return')).to_have_attribute('href', 'https://play.foundups.com/')
-    expect(page.locator('.mall-hpc-mall-return')).to_have_text('')
+    expect(page.locator('.mall-hpc-mall-return')).to_contain_text('Play Mall')
     assert_true(page.locator('.mall-hpc-mall-return a, .mall-hpc-banner-link a').count() == 0,
                 'Nested conflicting header links')
     build = page.locator('.mall-hpc-banner > .mall-build-label').bounding_box()
@@ -374,8 +414,7 @@ def hpc_branding(page):
     dog.tap()
     expect(page.get_by_role('dialog', name='Red Dog conversation', exact=True)).to_be_visible()
     page.get_by_role('button', name='Back to browsing', exact=True).click()
-    page.locator('#videoScopePhoneDock .mall-search-plus').tap()
-    page.get_by_role('button', name='Home', exact=True).click()
+    banner.tap()
     assert_true(page.url == 'https://hpc.foundups.com/member/', 'HPC Home left the scope')
     assert_true(page.evaluate("mallStateRestore.getScopedPresentation()==='grid'"), 'Home intent was not saved')
     page.locator('.mall-hpc-mall-return').tap()
@@ -416,8 +455,8 @@ def tile_tap_choices(page, hpc):
     expect(choice).to_have_value('floating')
     assert_true(choice.locator('option').evaluate_all('(es)=>es.map(e=>e.value)') ==
                 ['floating', 'wikitube', 'full-video'], 'Missing deliberate tap choices')
-    modes = {'floating': 'Floating video player', 'wikitube': 'WikiTube video player',
-             'full-video': 'Full Video in app'}
+    modes = {'floating': 'Floating video player', 'wikitube': 'WikiTube viewer',
+             'full-video': 'Full screen content viewer'}
     def close_choices():
         # Native dialog.close() queues its close/focus-restoration event. Await
         # that event before assigning keyboard focus to a tile, so this test
@@ -467,7 +506,7 @@ def tile_tap_choices(page, hpc):
             close_choices()
             tile.focus()
             tile.press('Enter')
-            expect(player).to_have_attribute('aria-label', 'Full Video in app')
+            expect(player).to_have_attribute('aria-label', 'Full screen content viewer')
             after = page.evaluate('({snapshot:window.mallVideoPlayer.getPlaybackSnapshot(),loads:window.fixturePlayback.loadedIds.length,created:window.fixturePlayback.created,sameFrame:document.querySelector("#videoPlayerFullscreen iframe")===window.independentFrame,nativeFullscreen:!!document.fullscreenElement})')
             assert_true(after['loads'] == before['loads'] and after['created'] == before['created'] and after['sameFrame'], {'before': before, 'after': after})
             assert_true(after['snapshot']['positionSeconds'] >= before['snapshot']['positionSeconds'] - .05, {'timestamp_reset': after})
@@ -561,6 +600,201 @@ def retained_snapshot(page):
       width:innerWidth,touch:matchMedia('(pointer:coarse)').matches})""")
 
 
+def desktop_wikitube_geometry(page):
+    geometry = page.evaluate("""() => {
+      const box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}};
+      const player=document.querySelector('#videoPlayerFullscreen');
+      const dock=player.querySelector('.mall-member-search-dock:not([hidden])');
+      const item=player.querySelector('.video-player-queue-item.active');
+      const itemBox=item?.getBoundingClientRect();
+      const input=dock?.querySelector('textarea');const inputBox=input?.getBoundingClientRect();
+      return {viewport:{width:innerWidth,height:innerHeight},
+        fine:matchMedia('(pointer:fine)').matches,hover:matchMedia('(hover:hover)').matches,
+        player:box(player),stage:box(player.querySelector('.video-player-stage')),
+        queue:box(player.querySelector('.video-player-queue-panel')),dock:dock&&box(dock),
+        queueEdgeHit:!!itemBox&&item.contains(document.elementFromPoint(itemBox.left+12,itemBox.top+12)),
+        dockInputHit:!!inputBox&&input===document.elementFromPoint(inputBox.left+inputBox.width/2,inputBox.top+inputBox.height/2)};
+    }""")
+    for name in ['player', 'stage', 'queue', 'dock']:
+        box = geometry[name]
+        assert_true(box and box['width'] > 0 and box['height'] > 0 and box['x'] >= -1 and box['y'] >= -1 and
+                    box['right'] <= geometry['viewport']['width']+1 and box['bottom'] <= geometry['viewport']['height']+1,
+                    {'offscreen_wikitube_surface': name, 'geometry': geometry})
+    assert_true(geometry['fine'] and geometry['hover'] and geometry['queueEdgeHit'] and geometry['dockInputHit'], geometry)
+    return geometry
+
+
+def desktop_default_wikitube(page):
+    modes = {'floating': 'Floating video player', 'wikitube': 'WikiTube viewer', 'full-video': 'Full screen content viewer'}
+    measured = []
+    root_geometry = []
+    for width, height in [(1440, 900), (1280, 720), (900, 720), (1280, 500)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        boot(page)
+        total = len(json.loads((ROOT/'public/member/mall-video-catalog.json').read_text(encoding='utf-8')))
+        wrapper = page.locator('.mall-tile-field-wrapper')
+        paging = []
+        for _ in range((total+5)//6+1):
+            count = page.locator('#mallTileField .mall-tile').count()
+            assert_true(count <= total, {'unexpected_root_card_count': count, 'expected': total})
+            if count == total: break
+            wrapper.evaluate('e=>e.scrollTo({top:e.scrollHeight,behavior:"instant"})')
+            try:
+                page.wait_for_function('n=>document.querySelectorAll("#mallTileField .mall-tile").length>n', arg=count, timeout=700)
+                paging.append({'before': count, 'after': page.locator('#mallTileField .mall-tile').count(), 'via': 'observer_after_actual_scroll'})
+                continue
+            except PlaywrightTimeoutError:
+                pass
+            button = page.get_by_role('button', name='Load more cards', exact=True)
+            try:
+                probe = button.evaluate("""e=>{const r=e.getBoundingClientRect();return {
+                  count:document.querySelectorAll('#mallTileField .mall-tile').length,rect:r.toJSON(),
+                  hit:e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))};}""")
+                if probe['count'] <= count:
+                    assert_true(probe['hit'], {'live_root_pager_not_hit_testable': probe})
+                    button.click()
+                page.wait_for_function('n=>document.querySelectorAll("#mallTileField .mall-tile").length>n', arg=count)
+                paging.append({'before': count, 'after': page.locator('#mallTileField .mall-tile').count(), 'via': 'live_pointer_or_concurrent_observer', 'probe': probe})
+            except PlaywrightTimeoutError:
+                appended = page.locator('#mallTileField .mall-tile').count()
+                assert_true(appended > count, {'root_paging_did_not_advance': count})
+                paging.append({'before': count, 'after': appended, 'via': 'observer_replaced_pointer_target'})
+        assert_true(page.locator('#mallTileField .mall-tile').count() == total, {'incomplete_root_catalog': paging})
+        requested_maximum = wrapper.evaluate('e=>{const maximum=e.scrollHeight-e.clientHeight;e.scrollTo({top:maximum,behavior:"instant"});return maximum;}')
+        page.evaluate('() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+        root_view = page.evaluate("""() => {
+          const shell=document.querySelector('.mall-shell'),field=document.querySelector('.mall-tile-field-wrapper'),
+            grid=document.querySelector('#mallTileField'),dock=document.querySelector('#redDogAnchor'),
+            nav=document.querySelector('.mall-desktop-block-nav:not([hidden])'),last=grid.querySelector('.mall-tile:last-of-type');
+          const box=e=>e.getBoundingClientRect().toJSON();
+          const d=box(dock),n=nav&&box(nav),l=box(last),f=box(field);
+          const limit=Math.min(d.top,n?.top??d.top),x=l.left+l.width/2,y=Math.min(l.bottom-12,limit-12);
+          return {viewport:{width:innerWidth,height:innerHeight},shellPaddingBottom:parseFloat(getComputedStyle(shell).paddingBottom),
+            field:f,dock:d,nav:n,last:l,scrollTop:field.scrollTop,scrollMaximum:field.scrollHeight-field.clientHeight,
+            gridPaddingBottom:parseFloat(getComputedStyle(grid).paddingBottom),scrollPaddingBottom:parseFloat(getComputedStyle(field).scrollPaddingBottom),
+            scrollSnapType:getComputedStyle(field).scrollSnapType,
+            pageScrollWidth:document.documentElement.scrollWidth,fieldScrollWidth:field.scrollWidth,fieldClientWidth:field.clientWidth,
+            lastHit:y>=f.top&&last.contains(document.elementFromPoint(x,y))};
+        }""")
+        assert_true(root_view['shellPaddingBottom'] <= 16.1 and root_view['field']['bottom'] > root_view['dock']['top']+1,
+                    {'desktop_root_reserved_dock_block': root_view})
+        assert_true(root_view['pageScrollWidth'] <= width+1 and root_view['fieldScrollWidth'] <= root_view['fieldClientWidth']+1,
+                    {'desktop_root_horizontal_overflow': root_view})
+        cutoff = min(root_view['dock']['top'], root_view['nav']['top'] if root_view['nav'] else root_view['dock']['top'])
+        assert_true(root_view['last']['bottom'] <= cutoff+1 and root_view['lastHit'] and
+                    (root_view['scrollMaximum'] <= 1 or root_view['scrollTop'] > 1),
+                    {'desktop_root_last_card_or_scroll_tail_unreachable': root_view})
+        root_view['requestedMaximum'] = requested_maximum
+        root_view['paging'] = paging
+        root_geometry.append(root_view)
+        assert_true(page.evaluate("localStorage.getItem('pfmall_video_options_v1')===null&&mallStateRestore.getVideoOptions().tileTapDestination==='wikitube'"),
+                    'Fresh wide fine-pointer desktop did not default to WikiTube')
+        tile = page.locator('#mallTileField [data-foundup-id="move2japan"]')
+        tile.scroll_into_view_if_needed()
+        before = retained_snapshot(page)
+        activate_visible_tile(page, tile, True)
+        player = page.locator('#videoPlayerFullscreen')
+        expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
+        page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
+        assert_true(page.evaluate("mallVideoPlayer.getFoundUpId()==='move2japan'&&mallVideoPlayer.getQueueLength()>1"), 'Public queue lost its FoundUp scope')
+        measured.append(desktop_wikitube_geometry(page))
+        video_action(page, 'collapse')
+        expect(player).not_to_be_visible()
+        after = retained_snapshot(page)
+        assert_true(abs(after['scroll']-before['scroll']) <= 2 and after['focus'] == 'move2japan', {'before': before, 'after': after})
+        assert_true(page.evaluate("localStorage.getItem('pfmall_video_options_v1')===null"), 'Passive desktop default wrote preferences')
+
+    page.set_viewport_size({'width': 899, 'height': 720})
+    boot(page)
+    assert_true(page.evaluate("matchMedia('(hover:hover)').matches&&matchMedia('(pointer:fine)').matches&&mallStateRestore.getVideoOptions().tileTapDestination==='floating'"),
+                '899px fine-pointer boundary did not retain Floating')
+    # A real scrolled caller in the existing shared HPC field checks all saved
+    # tile destinations independently of automatic desktop WikiTube startup.
+    page.set_viewport_size({'width': 900, 'height': 500})
+    page.goto('https://hpc.foundups.com/member/', wait_until='domcontentloaded')
+    page.wait_for_function('mallVideoPlayer.isWikiTube()')
+    video_action(page, 'return')
+    expect(page.locator('#mallTileField .mall-tile').first).to_be_visible()
+    page.wait_for_function("document.documentElement.dataset.mallVideoLayout==='grid'")
+    for _ in range(8):
+        if page.locator('.mall-tile[data-video-id="HPC00000030"]').count(): break
+        page.get_by_role('button', name='Load more videos', exact=True).evaluate('(e)=>e.click()')
+        page.wait_for_timeout(30)
+    choices = []
+    for destination, mode in modes.items():
+        page.evaluate('(destination)=>mallStateRestore.setVideoOptions({tileTapDestination:destination})', destination)
+        page.reload(wait_until='domcontentloaded')
+        page.wait_for_function("document.documentElement.dataset.mallVideoLayout==='grid'")
+        tile = page.locator('.mall-tile[data-video-id="HPC00000030"]')
+        for _ in range(8):
+            if tile.count(): break
+            page.get_by_role('button', name='Load more videos', exact=True).evaluate('(e)=>e.click()')
+            page.wait_for_timeout(30)
+        tile.scroll_into_view_if_needed()
+        before = retained_snapshot(page)
+        assert_true(before['scroll'] > 0, {'nonzero_caller_required': before})
+        activate_visible_tile(page, tile, True)
+        player = page.locator('#videoPlayerFullscreen')
+        expect(player).to_have_attribute('aria-label', mode)
+        page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
+        assert_true(page.evaluate("mallVideoPlayer.getFoundUpId()==='hpc'&&mallVideoPlayer.getCurrentIndex()===30"), 'Saved presentation changed scoped selection')
+        if destination == 'wikitube': desktop_wikitube_geometry(page)
+        video_action(page, 'collapse')
+        expect(player).not_to_be_visible()
+        after = retained_snapshot(page)
+        assert_true(abs(after['scroll']-before['scroll']) <= 2 and after['focus'] == 'HPC00000030', {'before': before, 'after': after})
+        choices.append({'saved_destination': destination, 'mode': mode, 'scroll_before': before['scroll'], 'scroll_after': after['scroll'], 'focus': after['focus']})
+    return {'fresh_root_overlay_geometry': root_geometry, 'fresh_public_geometry': measured, 'saved_choices_after_reload': choices,
+            'provider': 'CONTROLLED_YT_API_FIXTURE', 'physical_desktop': 'UNEXECUTED'}
+
+
+def desktop_native_wikitube(page):
+    # Private fixture only: exercise existing approved portrait MP4/fallback bytes,
+    # not mocked HTMLMediaElement playback or publication of these source cards.
+    page.emulate_media(reduced_motion='no-preference')
+    measured = []
+    media = None
+    for width, height in [(1440, 900), (1280, 720), (900, 720), (1280, 500)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        page.goto('https://play.foundups.com/member/?foundup=voteballots', wait_until='domcontentloaded')
+        tile = page.locator('#mallTileField .mall-member-card').first
+        expect(tile).to_be_visible()
+        assert_true(page.evaluate("localStorage.getItem('pfmall_video_options_v1')===null&&mallStateRestore.getVideoOptions().tileTapDestination==='wikitube'"), 'Native fixture did not use fresh desktop default')
+        activate_visible_tile(page, tile, True)
+        player = page.locator('#videoPlayerFullscreen')
+        expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
+        observed = observe_member_media(page)
+        if media is None: media = observed
+        expect(player.locator('iframe')).to_have_count(0)
+        assert_true(page.evaluate('fixturePlayback.created===0&&fixturePlayback.plays===0'), 'Native fixture used controlled YouTube playback')
+        measured.append(desktop_wikitube_geometry(page))
+        video_action(page, 'collapse')
+        expect(player).not_to_be_visible()
+        expect(tile).to_be_focused()
+    return {'geometry': measured, 'observed_media': media, 'fixture': 'PRIVATE_EXISTING_VOTE_PORTRAIT_ASSETS',
+            'native_decoder_overrides': False, 'publication': False, 'physical_device': 'UNEXECUTED'}
+
+
+def phone_default_floating(page):
+    boot(page)
+    capability = page.evaluate("({width:innerWidth,height:innerHeight,coarse:matchMedia('(pointer:coarse)').matches,hover:matchMedia('(hover:hover)').matches})")
+    assert_true(capability['width'] == REPORT['viewport']['width'] and capability['height'] == REPORT['viewport']['height'] and
+                capability['coarse'] and not capability['hover'], capability)
+    assert_true(page.evaluate("localStorage.getItem('pfmall_video_options_v1')===null&&mallStateRestore.getVideoOptions().tileTapDestination==='floating'"), 'Fresh phone default changed')
+    tile = page.locator('#mallTileField [data-foundup-id="move2japan"]')
+    before = retained_snapshot(page)
+    activate_visible_tile(page, tile, False)
+    player = page.locator('#videoPlayerFullscreen')
+    expect(player).to_have_attribute('aria-label', 'Floating video player')
+    page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
+    video_action(page, 'collapse')
+    expect(player).not_to_be_visible()
+    after = retained_snapshot(page)
+    assert_true(abs(after['scroll']-before['scroll']) <= 2 and after['focus'] == 'move2japan', {'before': before, 'after': after})
+    assert_true(page.evaluate("localStorage.getItem('pfmall_video_options_v1')===null"), 'Passive phone default wrote preferences')
+    return {'capability': capability, 'default': 'floating', 'origin_return': True, 'provider': 'CONTROLLED_YT_API_FIXTURE'}
+
+
 def activate_visible_tile(page, tile, desktop):
     # Coordinate activation avoids an automation-driven scroll changing the
     # caller we are verifying. It still sends real pointer input to the app tile.
@@ -587,12 +821,13 @@ def reversible_mall_return(page, hpc, desktop=False, lane=False):
         # Approved desktop entry opens TV. Deliberately return through its owner
         # before choosing a scrolled grid caller for this transition test.
         page.wait_for_function('window.mallVideoPlayer?.isOpen()')
-        assert_true(page.evaluate('window.mallVideoPlayer.isTheater()'), 'Desktop entry did not open TV')
-        # Exercise the retained READY theater, not the separate unready-disposal
-        # path. Its hidden theater class must no longer hide the actual grid.
+        assert_true(page.evaluate('window.mallVideoPlayer.isWikiTube()'), 'Desktop entry did not open WikiTube')
+        video_action(page, 'play')
+        # Exercise a retained READY provider, not the separate safe disposal
+        # path before the native pause API is ready.
         page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
         page.evaluate('window.readyTheaterFrame=document.querySelector("#videoPlayerFullscreen iframe")')
-        page.evaluate('window.mallVideoPlayer.returnToMall()')
+        video_action(page, 'return')
         page.wait_for_function("window.mallVideoPlayer.isMallHidden()&&window.mallVideoPlayer.getPlaybackSnapshot()?.state==='paused'")
         assert_true(page.evaluate('window.readyTheaterFrame===document.querySelector("#videoPlayerFullscreen iframe")'),
                     'Ready desktop theater return replaced its provider')
@@ -640,7 +875,7 @@ def reversible_mall_return(page, hpc, desktop=False, lane=False):
     caller_id=tile.get_attribute('data-video-id') if hpc or lane else 'move2japan'
     activate_visible_tile(page,tile,desktop)
     player=page.locator('#videoPlayerFullscreen')
-    expect(player).to_have_attribute('aria-label','Full Video in app')
+    expect(player).to_have_attribute('aria-label','Full screen content viewer')
     page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     page.wait_for_function('window.mallVideoPlayer.getPlaybackSnapshot()?.positionSeconds>=.35')
     page.evaluate("window.returnFixtureFrame=document.querySelector('#videoPlayerFullscreen iframe')")
@@ -682,7 +917,7 @@ def reversible_mall_return(page, hpc, desktop=False, lane=False):
     page.go_back(wait_until='domcontentloaded')
     page.wait_for_function('window.mallVideoPlayer.isMallHidden()')
     reopen_retained_from_caller(page,hpc or lane,desktop)
-    expect(player).to_have_attribute('aria-label','Full Video in app')
+    expect(player).to_have_attribute('aria-label','Full screen content viewer')
     page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     resumed=retained_snapshot(page)
     assert_true(resumed['sameFrame'] and resumed['id']==before['id'] and resumed['loads']==before['loads'] and resumed['query']==before['query'] and resumed['length']==before['length'], {'resume':resumed})
@@ -733,7 +968,7 @@ def retained_pending_page(page, close_instead=False):
     batch=json.loads(source.read_text(encoding='utf-8'))['items']
     assert_true(bool(batch), 'Pending fixture page is empty')
     page.evaluate("window.returnFixtureFrame=document.querySelector('#videoPlayerFullscreen iframe');window.mallVideoPlayer.openFullVideo()")
-    expect(player).to_have_attribute('aria-label','Full Video in app')
+    expect(player).to_have_attribute('aria-label','Full screen content viewer')
     before=retained_snapshot(page)
     if close_instead:
         video_action(page, 'close')
@@ -863,7 +1098,7 @@ def unready_mall_return_stays_closed(page):
     assert_true(page.evaluate("window.mallVideoPlayer.getPlaybackSnapshot()?.state!=='playing'"),'READY was not held')
     page.evaluate('window.mallVideoPlayer.setTheater(false);window.mallVideoPlayer.openFullVideo()')
     player=page.locator('#videoPlayerFullscreen')
-    expect(player).to_have_attribute('aria-label','Full Video in app')
+    expect(player).to_have_attribute('aria-label','Full screen content viewer')
     video_action(page, 'collapse')
     expect(player.locator('iframe')).to_have_count(0)
     assert_true(page.evaluate('!window.mallVideoPlayer.isOpen()&&window.mallVideoPlayer.getQueueLength()===0'),'Unready return retained an unsafe provider')
@@ -906,7 +1141,7 @@ def borrowed_queue_keeps_mall_query(page, desktop=False):
     scope=page.evaluate('window.mallTileField.getFieldScope()')
     assert_true(scope['type']=='query',scope)
     activate_visible_tile(page,tile,desktop)
-    expect(page.locator('#videoPlayerFullscreen')).to_have_attribute('aria-label','Full Video in app')
+    expect(page.locator('#videoPlayerFullscreen')).to_have_attribute('aria-label','Full screen content viewer')
     page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     expect(page.locator('.mall-member-search-dock:visible')).to_have_count(1)
     queue=page.get_by_role('textbox',name='Search this queue',exact=True)
@@ -972,7 +1207,7 @@ def dock_flow(page, hpc):
     expect(player.get_by_role('button', name='Play video', exact=True)).not_to_be_visible()
     for cycle in range(2):
         video_action(page, 'expand')
-        expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+        expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
         points.append(checkpoint(page, 'expanded-' + str(cycle)))
         queue = page.locator('.mall-member-search-dock:visible .mall-member-search-bar textarea')
         expect(queue).to_have_attribute('aria-label', 'Search this queue')
@@ -1005,11 +1240,11 @@ def dock_flow(page, hpc):
     page.keyboard.press('Escape')
     expect(menu).not_to_be_visible()
     video_action(page, 'expand')
-    expect(player).to_have_attribute('aria-label', 'Full Video in app')
+    expect(player).to_have_attribute('aria-label', 'Full screen content viewer')
     expect(player.locator('.video-player-queue-rail')).not_to_be_visible()
     points.append(checkpoint(page, 'full-video'))
     video_action(page, 'collapse')
-    expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+    expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
     points.append(checkpoint(page, 'full-video-to-wikitube'))
     video_action(page, 'collapse')
     page.wait_for_function('window.mallVideoPlayer.isMallHidden()')
@@ -1128,14 +1363,14 @@ def floating_frame_controls(page):
     page.evaluate("window.mallStateRestore.setVideoOptions({pinchOutDestination:'full-video',pinchInDestination:'wikitube',swipeUpDestination:'mall'})")
     # App-owned grip, not the inaccessible provider document, receives this gesture.
     grip.evaluate("e=>{const g=new Event('gesturechange',{bubbles:true,cancelable:true});Object.defineProperty(g,'scale',{value:1.4});e.dispatchEvent(g)}")
-    expect(player).to_have_attribute('aria-label', 'Full Video in app')
+    expect(player).to_have_attribute('aria-label', 'Full screen content viewer')
     page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     page.evaluate("window.__pfmallWikiTubeSkipDelayMs=40;window.fixturePlayback.errorsByVideo={HPC00000001:100};window.fixturePlayback.finishCurrent()")
     page.wait_for_function("window.mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'&&window.mallVideoPlayer.getCurrentVideoId()==='HPC00000002'")
     assert_true(page.evaluate("window.mallVideoPlayer.getPlaybackSnapshot().failedIndices.includes(1)"), 'Full Video did not retain failed-clip diagnosis')
     expect(grip).to_be_visible()
     app_touch(page, grip, pinch='in')
-    expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+    expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
     app_touch(page, grip, dy=-90)
     page.wait_for_function('window.mallVideoPlayer.isMallHidden()')
     assert_true(page.evaluate("document.querySelector('#videoPlayerFullscreen iframe')===window.independentFrame"), 'Gesture return recreated iframe')
@@ -1175,19 +1410,18 @@ def clean_video_gestures(page):
     set_video_choices(page, autoplayNext=False, pinchOutDestination='full-video',
                       pinchInDestination='wikitube', fullVideoSwipeRight='next', tuckedSwipeRight='next-reveal')
     transitions = [app_touch(page, grip, pinch='out')]
-    expect(player).to_have_attribute('aria-label', 'Full Video in app')
+    expect(player).to_have_attribute('aria-label', 'Full screen content viewer')
     expect(player.locator('.video-player-top-bar')).not_to_be_visible()
     expect(player.locator('.video-player-manual-play')).not_to_be_visible()
     assert_true(page.evaluate('document.activeElement===document.querySelector(".video-player-gesture-grip")'), 'Expanded keyboard focus did not reach the visible app grip')
     assert_true(not page.evaluate('!!document.fullscreenElement'), 'App Full Video entered native provider fullscreen')
     frame = player.locator('iframe').bounding_box()
     edge = grip.bounding_box()
-    assert_true(frame['width'] >= 200 and frame['height'] >= 200 and frame['x'] + frame['width'] <= edge['x'] + 1,
+    assert_true(frame['width'] >= 200 and frame['height'] >= 200 and edge['x'] + edge['width'] <= frame['x'] + 1,
                 {'provider_or_edge_geometry': {'frame': frame, 'edge': edge}})
     assert_true(abs(frame['height'] - edge['height']) <= 1, 'Grip is not the provider-height side edge')
     before = page.evaluate('({id:mallVideoPlayer.getCurrentVideoId(),loads:fixturePlayback.loadedIds.length,plays:fixturePlayback.plays})')
-    full_swipe = grip
-    transitions.append(app_touch(page, full_swipe, dx=-110))
+    transitions.append(app_touch(page, grip, dx=110))
     page.wait_for_function("mallVideoPlayer.getCurrentVideoId()==='HPC00000001'&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     page.wait_for_function('mallVideoPlayer.getPlaybackSnapshot()?.positionSeconds>.3')
     after = page.evaluate('({id:mallVideoPlayer.getCurrentVideoId(),loads:fixturePlayback.loadedIds.length,plays:fixturePlayback.plays,events:cleanEvents})')
@@ -1222,17 +1456,17 @@ def clean_video_gestures(page):
     query.fill('')
     set_video_choices(page, fullVideoSwipeRight='previous')
     index = page.evaluate('mallVideoPlayer.getCurrentIndex()')
-    transitions.append(app_touch(page, full_swipe, dx=-110))
+    transitions.append(app_touch(page, grip, dx=110))
     assert_true(page.evaluate('mallVideoPlayer.getCurrentIndex()') == index - 1, 'Configured reverse swipe did not select exactly one previous clip')
     set_video_choices(page, fullVideoSwipeRight='none')
     index = page.evaluate('mallVideoPlayer.getCurrentIndex()')
-    transitions.append(app_touch(page, full_swipe, dx=-110))
+    transitions.append(app_touch(page, grip, dx=110))
     assert_true(page.evaluate('mallVideoPlayer.getCurrentIndex()') == index, 'No-action swipe changed video')
     set_video_choices(page, fullVideoSwipeRight='next')
 
     # WikiTube retains save-left/dismiss-right, rather than Full Video next.
     transitions.append(app_touch(page, grip, pinch='in'))
-    expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+    expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
     index = page.evaluate('mallVideoPlayer.getCurrentIndex()')
     saved_before = page.evaluate('mallVideoPlayer.isCurrentSaved()')
     right_edge = player.locator('.video-player-gesture-side[data-side="right"]')
@@ -1312,280 +1546,11 @@ def clean_video_gestures(page):
             'cross_origin_provider_gestures': 'NOT_CAPTURED', 'physical_iPhone': 'UNEXECUTED'}
 
 
-def dock_refinement(page):
-    """v26 entry: dock ownership, small-phone geometry and distinct links."""
-    route = 'https://foundupscom--play-v26-home2-78o69r5x.web.app/member/?foundup=hpc'
-    rows = []
-    for name, width, height in [('compact',320,690),('iPhone11',414,896),('iPhone12',390,844),('iPhone16Pro',402,874)]:
-        page.set_viewport_size({'width':width,'height':height})
-        if page.url.startswith('https://foundupscom--play-v26-home2-'):
-            page.evaluate("() => {for(const k of Object.keys(sessionStorage))if(k.startsWith('pfmall_'))sessionStorage.removeItem(k)}")
-        page.goto(route, wait_until='domcontentloaded')
-        dock = page.locator('#videoScopePhoneDock')
-        search = dock.locator('textarea')
-        expect(dock).to_be_visible()
-        resting = dock.locator('form[role="search"]').bounding_box()
-        assert_true(resting['height'] <= 72 and resting['x'] >= 0 and resting['x']+resting['width'] <= width+1, resting)
-        for control in ['.mall-search-plus','.mall-search-camera','.mall-search-dog']:
-            box = dock.locator(control).bounding_box()
-            assert_true(box['width'] >= 44 and box['height'] >= 44, {control:box})
-        art = page.locator('.mall-hpc-banner-art')
-        dog = art.locator('.mall-hpc-mall-return')
-        banner = art.locator('.mall-hpc-banner-link')
-        expect(dog).to_be_visible(); expect(dog).to_have_text('')
-        a, d = art.bounding_box(), dog.bounding_box()
-        assert_true(d['x']>=a['x'] and d['y']>=a['y'] and d['x']+d['width']<=a['x']+a['width']+1 and d['y']+d['height']<=a['y']+a['height']+1, {'art':a,'dog':d})
-        assert_true(dog.evaluate('(e)=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}'), 'Banner covers the dog hit area')
-        dog.locator('img').evaluate('img=>img.decode()')
-        contrast = dog.evaluate("""e=>{
-          const img=e.querySelector('img'),c=document.createElement('canvas');
-          c.width=img.naturalWidth;c.height=img.naturalHeight;
-          const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
-          const pixels=ctx.getImageData(0,0,c.width,c.height).data,red=[];
-          const luminance=rgb=>rgb.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4})
-            .reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
-          for(let i=0;i<pixels.length;i+=64)if(pixels[i]>160&&pixels[i+1]<80&&pixels[i+2]<80&&pixels[i+3]>240)
-            red.push(luminance([pixels[i],pixels[i+1],pixels[i+2]]));
-          red.sort((a,b)=>a-b);
-          const bg=getComputedStyle(e).backgroundColor.match(/[\\d.]+/g).map(Number);
-          const a=red[Math.floor(red.length/2)],b=luminance(bg.slice(0,3));
-          return {opaque:bg.length===3||bg[3]>=.95,redSamples:red.length,
-            ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
-        }""")
-        assert_true(contrast['opaque'] and contrast['redSamples']>50 and contrast['ratio']>=3,
-                    {'dog_not_identifiable_over_banner':contrast})
-        expect(banner).to_have_attribute('href','https://hasan4speaker.com/')
-        expect(dog).to_have_attribute('href','/member/')
-        search.tap(); expect(search).to_be_focused()
-        expect(page.locator('dialog[open]')).to_have_count(0)
-        search.fill('A deliberately long search across more than one row ' * 3)
-        focused = dock.locator('form[role="search"]').bounding_box()
-        assert_true(focused['width']<=width and focused['height']<=180, focused)
-        search.fill(''); search.press('Tab')
-        gesture = app_touch(page, search, dy=-90)
-        picker = page.get_by_role('dialog',name='Tile types',exact=True)
-        expect(picker).to_be_visible()
-        expect(page.locator('dialog[open]')).to_have_count(1)
-        expect(picker.get_by_role('button',name='Image',exact=True)).to_be_disabled()
-        expect(picker.get_by_role('button',name='Podcast',exact=True)).to_be_disabled()
-        picker.get_by_role('button',name='Video',exact=True).click()
-        expect(picker).not_to_be_visible()
-        # A tap/keyboard edit is distinct from the resting-dock swipe.
-        search.tap(); search.fill('Schumer'); expect(search).to_be_focused()
-        expect(picker).not_to_be_visible(); search.fill(''); search.press('Tab')
-        menu = open_video_menu(page, settings=True)
-        for group in ['Interface','Gestures','Playback']:
-            expect(menu.get_by_role('group',name=group,exact=True)).to_be_visible()
-        expect(menu.locator('[data-video-option="fullVideoSwipeRight"]')).to_have_accessible_name('Full Video swipe left')
-        placement = menu.locator('[data-video-option="addVideoPosition"]')
-        placement.select_option('first')
-        assert_true(page.locator('#mallTileField').evaluate("e=>e.firstElementChild.matches('.mall-grid-add-video')"), 'First placement not applied')
-        placement.select_option('last')
-        assert_true(page.locator('#mallTileField').evaluate("e=>e.lastElementChild.previousElementSibling.matches('.mall-grid-add-video')"), 'End Add Video tile lost')
-        close_video_menu(page,menu)
-        page.locator('#mallTileField .mall-tile[data-video-id]').first.focus(); page.keyboard.press('Enter')
-        page.wait_for_function('mallVideoPlayer.isFloating()')
-        grip = page.locator('.video-player-gesture-grip')
-        grip.tap(); expect(page.locator('.mall-member-search-options[open]')).to_have_count(0)
-        video_action(page,'expand')
-        expect(page.locator('#videoPlayerFullscreen')).to_have_attribute('aria-label','WikiTube video player')
-        tv_dock = dock.locator('form[role="search"]').bounding_box()
-        frame = page.locator('#videoPlayerFullscreen iframe').bounding_box()
-        assert_true(tv_dock['height']<=72 and frame['width']>=200 and frame['height']>=200, {'dock':tv_dock,'frame':frame})
-        assert_true(tv_dock['y'] >= frame['y']+frame['height']-1, {'dock_over_embed':tv_dock,'frame':frame})
-        search.tap(); search.fill('A long focused WikiTube query ' * 5)
-        focused_tv = dock.bounding_box()
-        focused_frame = page.locator('#videoPlayerFullscreen iframe').bounding_box()
-        assert_true(focused_tv['y']>=focused_frame['y']+focused_frame['height']-1, {'focused_dock_over_embed':focused_tv,'frame':focused_frame})
-        search.fill(''); search.press('Tab')
-        page.screenshot(path=str(OUT.with_name(OUT.stem+'-'+REPORT['engine']+'-'+name+'-dock.png')))
-        video_action(page,'return')
-        # Independent hit areas: locally controlled campaign destination and Mall.
-        page.context.route('https://hasan4speaker.com/**', lambda r:r.fulfill(status=200,content_type='text/html',body='<title>Campaign fixture</title>'))
-        with page.expect_popup() as pop:
-            banner.click(position={'x':a['width']-20,'y':a['height']/2})
-        popup = pop.value; popup.wait_for_url('https://hasan4speaker.com/'); popup.close()
-        assert_true(page.url == route, 'Campaign action navigated the browsing page')
-        dog.tap(); page.wait_for_url('https://foundupscom--play-v26-home2-78o69r5x.web.app/member/')
-        rows.append({'viewport':name,'resting':resting,'focused':focused,'WikiTube_dock':tv_dock,
-          'banner':a,'dog':d,'dog_contrast':contrast,'gesture_input':gesture,'independent_links':True})
-    return {'viewports':rows,'Image_Podcast':'SPECIFIED_NOT_IMPLEMENTED; disabled, no fabricated results',
-      'physical_iPhone':'UNEXECUTED','routes':'controlled local fixtures, not a deployed candidate'}
-
-
-def settings_close_recovery(page):
-    """Exact reported settings path; real native dialogs, controlled YT only."""
-    evidence = []
-    route = 'https://foundupscom--play-v26-home2-78o69r5x.web.app/member/?foundup=hpc'
-    snapshot = """() => ({
-      modals:[...document.querySelectorAll(':modal')].map(e=>e.id||e.className),
-      inert:[...document.querySelectorAll('[inert]')].map(e=>e.id||e.className),
-      overflow:document.body.style.overflow,
-      pointerEvents:getComputedStyle(document.body).pointerEvents,
-      scroll:document.querySelector('#mallTileField').parentElement.scrollTop,
-      focus:document.activeElement?.className
-    })"""
-    for name, width, height in [('compact',320,690),('iPhone11',414,896),('iPhone12',390,844),('iPhone16Pro',402,874)]:
-        page.set_viewport_size({'width':width,'height':height})
-        for mode in ['grid','wikitube'] + (['floating'] if name == 'iPhone11' else []):
-            for change in [False, True]:
-                REPORT['active_settings_path']={'viewport':name,'mode':mode,'changed':change}
-                save()
-                if page.url.startswith('https://foundupscom--play-v26-home2-'):
-                    page.evaluate("""() => {for(const key of Object.keys(sessionStorage))
-                      if(key.startsWith('pfmall_'))sessionStorage.removeItem(key)}""")
-                page.goto(route, wait_until='domcontentloaded')
-                page.evaluate("""() => {
-                  window.settingsInputTrace=[];
-                  for(const type of ['touchstart','touchend','click','close'])
-                    document.addEventListener(type,e=>{
-                      if(e.target.closest?.('.mall-member-search-dock,.video-player-gesture-grip'))
-                        settingsInputTrace.push({type,target:e.target.className,trusted:e.isTrusted,
-                          prevented:e.defaultPrevented,open:!!document.querySelector('dialog[open]')});
-                    },{capture:true,passive:true});
-                }""")
-                dock = page.locator('#videoScopePhoneDock')
-                expect(dock).to_be_visible()
-                page.wait_for_function('!!window.mallStateRestore&&!!window.mallVideoPlayer')
-                if mode != 'grid':
-                    page.locator('#mallTileField .mall-tile[data-video-id]').first.focus()
-                    page.keyboard.press('Enter')
-                    page.wait_for_function("mallVideoPlayer.isOpen()&&!mallVideoPlayer.isMallHidden()&&mallVideoPlayer.getPlaybackSnapshot()?.state!=='loading'")
-                    if mode == 'wikitube':
-                        video_action(page, 'expand')
-                        expect(page.locator('#videoPlayerFullscreen')).to_have_attribute('aria-label','WikiTube video player')
-                before = page.evaluate(snapshot)
-                saved = page.evaluate('mallStateRestore.getVideoOptions().autoplayNext')
-                dialog = page.locator('.mall-member-search-options[open]')
-                entry = 'dock-plus'
-                if mode == 'floating':
-                    grip = page.locator('.video-player-gesture-grip')
-                    legacy = (grip.get_attribute('aria-label') or '').startswith('Video controls;')
-                    grip.tap()
-                    if legacy:
-                        entry = 'legacy-video-side-first'
-                    else:
-                        expect(dialog).not_to_be_visible()
-                        dock.locator('.mall-search-plus').tap()
-                        entry = 'side-ignored-then-dock-plus'
-                else:
-                    dock.locator('.mall-search-plus').tap()
-                expect(dialog).to_be_visible()
-                settings = dialog.locator('[data-video-settings]')
-                if settings.get_attribute('open') is None:
-                    settings.locator(':scope > summary').tap()
-                checkbox = dialog.locator('[data-video-option="autoplayNext"]')
-                expect(checkbox).to_be_visible()
-                if change: checkbox.tap()
-                expected = not saved if change else saved
-                assert_true(checkbox.is_checked() == expected, 'Checkbox disagrees with requested preference')
-                dialog.get_by_role('button',name='Close',exact=True).tap()
-                expect(dialog).not_to_be_visible()
-                page.wait_for_function("document.querySelectorAll(':modal').length===0")
-                after = page.evaluate(snapshot)
-                for key in ['modals','inert','overflow','pointerEvents']:
-                    assert_true(after[key] == before[key], {'viewport':name,'mode':mode,'change':change,'before':before,'after':after})
-                assert_true(abs(after['scroll']-before['scroll'])<=1, {'unexpected_scroll_jump':after,'before':before})
-                assert_true(page.evaluate('mallStateRestore.getVideoOptions().autoplayNext') == expected, 'Preference did not persist')
-                # Reopen by the actual dock +, not the separate blue frame grip.
-                dock.locator('.mall-search-plus').tap()
-                expect(dialog).to_be_visible()
-                dialog.get_by_role('button',name='Close',exact=True).tap()
-                expect(dialog).not_to_be_visible()
-                if mode != 'grid':
-                    video_action(page, 'return')
-                    page.wait_for_function('mallVideoPlayer.isMallHidden()')
-                field = page.locator('#mallTileField')
-                first = field.locator('.mall-tile[data-video-id]').first
-                first.scroll_into_view_if_needed()
-                first.tap(position={'x':25,'y':75})
-                page.wait_for_function('mallVideoPlayer.isOpen()&&!mallVideoPlayer.isMallHidden()')
-                video_action(page, 'return')
-                search = dock.locator('textarea')
-                search.tap(); search.fill('Schumer'); expect(search).to_have_value('Schumer')
-                search.fill(''); search.press('Escape')
-                if REPORT['engine'] == 'chromium':
-                    app_touch(page, first, dy=-110)
-                    scroll_input = 'Chromium hit-tested touch'
-                else:
-                    # Synthetic WebKit touch has no native scroll default; test
-                    # DOM scrollability separately, without claiming finger input.
-                    page.evaluate('document.querySelector("#mallTileField").parentElement.scrollBy(0,180)')
-                    scroll_input = 'WebKit DOM scroll, physical touch UNEXECUTED'
-                page.wait_for_timeout(80)
-                assert_true(page.evaluate('document.querySelector("#mallTileField").parentElement.scrollTop')>0, 'Field stopped scrolling')
-                page.reload(wait_until='domcontentloaded')
-                page.wait_for_function('!!window.mallStateRestore')
-                assert_true(page.evaluate('mallStateRestore.getVideoOptions().autoplayNext') == expected, 'Reload lost preference')
-                evidence.append({'viewport':name,'width':width,'height':height,'mode':mode,'changed':change,
-                    'entry':entry,'post_close':after,'autoplay_saved':expected,'tap_scroll_navigation_reload':True,'scroll_input':scroll_input})
-                REPORT['settings_close_paths']=evidence
-                save()
-    return {'controlled_paths':evidence,'setup_input':'Keyboard selection isolates the modal Close paths; post-Close tile and dock tests use taps',
-            'physical_iPhone':'UNEXECUTED','real_provider':'UNEXECUTED'}
-
-
-def global_autoplay(page):
-    boot(page, True)
-    page.locator('#mallTileField .mall-tile[data-video-id]').first.focus(); page.keyboard.press('Enter')
-    page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
-    modes = []
-    for mode in ['floating','wikitube','full-video']:
-        if mode == 'wikitube': video_action(page,'expand')
-        if mode == 'full-video': app_touch(page,page.locator('.video-player-gesture-grip'),pinch='out')
-        set_video_choices(page,autoplayNext=False)
-        before = page.evaluate('mallVideoPlayer.getCurrentVideoId()')
-        page.evaluate('fixturePlayback.finishCurrent()'); page.wait_for_timeout(150)
-        assert_true(page.evaluate('mallVideoPlayer.getCurrentVideoId()') == before, 'Autoplay off advanced '+mode)
-        video_action(page,'next')
-        page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'&&mallVideoPlayer.getPlaybackSnapshot()?.positionSeconds>.3")
-        set_video_choices(page,autoplayNext=True)
-        manual = page.evaluate('mallVideoPlayer.getCurrentVideoId()')
-        page.evaluate('fixturePlayback.finishCurrent()')
-        page.wait_for_function("id=>mallVideoPlayer.getCurrentVideoId()!==id&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'&&mallVideoPlayer.getPlaybackSnapshot()?.positionSeconds>.3",arg=manual)
-        modes.append({'mode':mode,'off_retained_id':before,'deliberate_next':manual,'on_advanced':page.evaluate('mallVideoPlayer.getCurrentVideoId()')})
-    video_action(page,'return')
-    page.locator('#mallTileField .mall-tile[data-video-id]').first.focus(); page.keyboard.press('Enter')
-    video_action(page,'hide')
-    parked = page.evaluate('mallVideoPlayer.getCurrentVideoId()')
-    page.evaluate('fixturePlayback.finishCurrent()'); page.wait_for_timeout(150)
-    assert_true(page.evaluate('mallVideoPlayer.isTucked()&&mallVideoPlayer.getPlaybackSnapshot()?.state!=="playing"') and page.evaluate('mallVideoPlayer.getCurrentVideoId()')==parked, 'Autoplay bypassed hidden-player pause')
-    return {'controlled_presentations':modes,'hidden_paused_independent_of_Autoplay':True,'real_provider':'UNEXECUTED'}
-
-
-def desktop_autoplay_startup(page):
-    page.add_init_script("""if(!localStorage.getItem('pfmall_video_options_v1'))
-      localStorage.setItem('pfmall_video_options_v1',JSON.stringify({version:1,options:{
-        autoplayNext:false,frameDestination:'wikitube',collapseDestination:'mall',revealSelectedPlayer:true}}));""")
-    page.goto('https://hpc.foundups.com/member/',wait_until='domcontentloaded')
-    page.wait_for_function("mallVideoPlayer.isTheater()&&mallVideoPlayer.getPlaybackSnapshot()?.state!=='loading'")
-    assert_true(page.evaluate('fixturePlayback.plays===0&&mallVideoPlayer.getPlaybackSnapshot()?.state!=="playing"'), 'Stored Autoplay off started desktop TV')
-    video_action(page,'play')
-    page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'&&mallVideoPlayer.getPlaybackSnapshot()?.positionSeconds>.3")
-    set_video_choices(page,autoplayNext=True)
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("mallVideoPlayer.isTheater()&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'&&mallVideoPlayer.getPlaybackSnapshot()?.positionSeconds>.3")
-    return {'stored_off_prevents_startup':True,'explicit_play_when_off':True,'stored_on_reloads_playing':True,'provider':'CONTROLLED_FIXTURE'}
-
-
-def non_hpc_plus_swipe(page):
-    rows = []
-    for scope in ['', '?foundup=voteballots']:
-        page.goto('https://play.foundups.com/member/'+scope,wait_until='domcontentloaded')
-        plus = page.locator('.mall-member-search-dock:visible .mall-search-plus')
-        gesture = app_touch(page,plus,dy=-90)
-        menu = page.locator('.mall-member-search-options[open]:not(.mall-tile-type-picker)')
-        expect(menu).to_be_visible()
-        expect(page.locator('.mall-tile-type-picker[open]')).to_have_count(0)
-        close_video_menu(page,menu)
-        plus.tap(); expect(menu).to_be_visible(); close_video_menu(page,menu)
-        rows.append({'scope':scope or 'ordinary','swipe_and_tap_open_options':True,'gesture':gesture})
-    return {'projections':rows,'physical_iPhone':'UNEXECUTED'}
-
-
 def hpc_home_shared_desktop_dock(page):
     page.goto('https://hpc.foundups.com/member/', wait_until='domcontentloaded')
-    page.wait_for_function("mallVideoPlayer.isTheater()&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
+    page.wait_for_function('mallVideoPlayer.isWikiTube()')
+    video_action(page, 'play')
+    page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     player = page.locator('#videoPlayerFullscreen')
     dock = page.locator('#videoScopePhoneDock')
     expect(dock).to_be_visible()
@@ -1613,13 +1578,14 @@ def hpc_home_shared_desktop_dock(page):
     page.wait_for_function("mallVideoPlayer.getCurrentIndex()===2&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     assert_true(page.evaluate('homeFrame===document.querySelector("#videoPlayerFullscreen iframe")'), 'Dock search replaced the iframe')
     page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("mallVideoPlayer.isTheater()&&mallVideoPlayer.getCurrentIndex()===2&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
+    page.wait_for_function("mallVideoPlayer.isWikiTube()&&mallVideoPlayer.getCurrentIndex()===2")
     expect(query).to_have_value('theater topic')
+    video_action(page, 'play')
+    page.wait_for_function("mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     page.evaluate("window.homeDock=document.querySelector('#videoScopePhoneDock');window.homeFrame=document.querySelector('#videoPlayerFullscreen iframe')")
     page.screenshot(path=str(OUT.with_name(OUT.stem+'-'+REPORT['engine']+'-hpc-desktop-dock.png')))
 
-    dock.locator('.mall-search-plus').click()
-    page.locator('.mall-member-search-options[open]').get_by_role('button', name='Home', exact=True).click()
+    video_action(page, 'return')
     page.wait_for_function("document.documentElement.dataset.mallVideoLayout==='grid'&&mallVideoPlayer.isMallHidden()")
     expect(page.locator('#mallTileField .mall-tile').first).to_be_visible()
     expect(dock).to_be_visible()
@@ -1642,17 +1608,20 @@ def hpc_home_shared_desktop_dock(page):
         page.set_viewport_size(size)
         expect(page.locator('#mallTileField .mall-tile').first).to_be_visible()
         assert_true(page.evaluate('!mallVideoPlayer.isOpen()'), 'Resize re-opened automatic TV')
+    # Keep this existing Floating -> WikiTube dock-loan regression explicit;
+    # fresh desktop WikiTube is qualified by desktop-default-wikitube instead.
+    page.evaluate("mallStateRestore.setVideoOptions({tileTapDestination:'floating'})")
     tile = page.locator('#mallTileField .mall-tile[data-video-id]').first
     tile.focus(); page.keyboard.press('Enter')
     page.wait_for_function("mallVideoPlayer.isFloating()&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     video_action(page, 'expand')
-    expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+    expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
     expect(dock).to_be_visible()
     expect(player.get_by_role('search')).to_have_count(1)
     video_action(page, 'return')
     page.wait_for_function('mallVideoPlayer.isMallHidden()')
     expect(tile).to_be_visible()
-    return {'fresh_windows_tv': True, 'same_dock_below_app_queue': True,
+    return {'fresh_windows_wikitube': True, 'same_dock_below_app_queue': True,
             'home_same_url': page.url, 'reload_resize_stays_grid': True,
             'actions_plus_distinct_from_gated_grid_add': True,
             'provider_recommendations_modified': False, 'physical_iPhone': 'UNEXECUTED'}
@@ -1795,6 +1764,10 @@ def vote_native_cards(page, desktop=False):
     if not desktop:
         page.set_viewport_size({'width': 390, 'height': 844})
     page.goto('https://play.foundups.com/member/?foundup=voteballots', wait_until='domcontentloaded')
+    if desktop:
+        # This existing case qualifies Floating media cleanup, not the fresh
+        # desktop default (covered independently by desktop-native-wikitube).
+        page.evaluate("mallStateRestore.setVideoOptions({tileTapDestination:'floating'})")
     tiles = page.locator('#mallTileField .mall-member-card')
     expect(tiles).to_have_count(2)
     expect(page.locator('#videoScopeTitle')).to_have_text('VOTE')
@@ -1829,15 +1802,15 @@ def vote_native_cards(page, desktop=False):
     stage = player.locator('.video-player-stage').bounding_box()
     card = player.locator('.video-player-member-card').bounding_box()
     assert_true(card['width'] <= stage['width']+1 and card['height'] <= stage['height']+1, {'stage':stage,'card':card})
-    expect(player.locator('.video-player-stage h2')).to_have_text('Chuck Schumer')
+    expect(player.locator('h2')).to_have_text('Chuck Schumer')
     expect(player.locator('iframe')).to_have_count(0)
     video_action(page, 'next')
     page.wait_for_function("mallVideoPlayer.getCurrentIndex()===1&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     assert_true(page.evaluate("!retiredVoteMedia.isConnected&&(retiredVoteMedia.tagName==='VIDEO'?retiredVoteMedia.paused&&!retiredVoteMedia.hasAttribute('src'):!retiredVoteMedia.querySelector('img'))"), 'Retired media remains active')
     expect(player.locator('video, .video-player-member-animation')).to_have_count(1)
-    expect(player.locator('.video-player-stage h2')).to_have_text('Hakeem Jeffries')
+    expect(player.locator('h2')).to_have_text('Hakeem Jeffries')
     video_action(page, 'expand')
-    expect(player).to_have_attribute('aria-label', 'WikiTube video player')
+    expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
     expect(page.locator('#videoScopePhoneDock')).to_be_visible()
     page.keyboard.press('Escape')
     page.wait_for_function('mallVideoPlayer.isMallHidden()||!mallVideoPlayer.isOpen()')
@@ -1852,8 +1825,7 @@ def vote_native_cards(page, desktop=False):
     page.goto('https://hpc.foundups.com/member/', wait_until='domcontentloaded')
     expect(page.locator('#mallTileField .mall-tile').first).to_be_attached()
     if desktop:
-        page.locator('.mall-member-search-dock:visible .mall-search-plus').click()
-        page.locator('.mall-member-search-options[open]').get_by_role('button', name='Home', exact=True).click()
+        page.get_by_role('link', name='Home: HPC video tiles', exact=True).click()
         page.wait_for_function("document.documentElement.dataset.mallVideoLayout==='grid'")
     page.locator('#mallTileField .mall-tile[data-video-id]').first.focus(); page.keyboard.press('Enter')
     page.wait_for_function("mallVideoPlayer.isFloating()&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
@@ -1909,12 +1881,9 @@ def vote_reduced_motion(page):
 
 def run_case(browser, name, fn, block=False, block_storage=False, silent_start=False, desktop=False, hold_ready=False):
     if args.case and name not in args.case:return
-    # The full settings matrix has its own bounded CI gate. Retain every
-    # pre-existing full-suite case and run these explicitly in the adjacent gate.
-    if not args.case and name in ['settings-close-recovery','dock-refinement','global-autoplay','desktop-autoplay-startup','non-hpc-plus-swipe']:return
     REPORT['active_case'] = name
-    context, page = make_page(browser, block, block_storage, silent_start, desktop, hold_ready)
-    row = {'engine': REPORT['engine'], 'case': name, 'passed': False}
+    context, page, transport = make_page(browser, block, block_storage, silent_start, desktop, hold_ready)
+    row = {'engine': REPORT['engine'], 'case': name, 'passed': False, 'transport':transport}
     page_errors=[]
     page.on('pageerror',lambda error:page_errors.append(str(error)))
     graph_requests=[]
@@ -1923,6 +1892,7 @@ def run_case(browser, name, fn, block=False, block_storage=False, silent_start=F
         row['evidence'] = fn(page)
         assert_true(not page_errors, {'page_errors':page_errors})
         assert_true(not graph_requests, {'protected_graph_requests':graph_requests})
+        assert_true(transport['websockets_blocked']==0, {'unexpected_websockets':transport})
         row['passed'] = True
     except Exception as exc:
         row['error'] = str(exc)
@@ -1936,11 +1906,9 @@ def run_case(browser, name, fn, block=False, block_storage=False, silent_start=F
               dialogs:[...document.querySelectorAll('dialog[open]')].map(x=>x.getAttribute('aria-label')),
               accountPlane:document.querySelector('#accountPlane')?.className,
               focused:document.activeElement?.outerHTML?.slice(0,400),
-              settingsPath:window.settingsInputTrace?%s:null,
-              settingsInputTrace:window.settingsInputTrace,
               native:[...document.querySelectorAll('#videoPlayerFullscreen video')].map(e=>({
                 src:e.getAttribute('src'),error:e.error?{code:e.error.code,message:e.error.message}:null,
-                 ready:e.readyState,network:e.networkState,paused:e.paused,time:e.currentTime}))})""" % json.dumps(REPORT.get('active_settings_path')))
+                ready:e.readyState,network:e.networkState,paused:e.paused,time:e.currentTime}))})""")
         except Exception:
             pass
         try:
@@ -1980,6 +1948,9 @@ try:
                 run_case(browser, 'play-desktop-reversible-return', lambda page: reversible_mall_return(page, False, True), desktop=True)
                 run_case(browser, 'play-lane-reversible-return', lambda page: reversible_mall_return(page, False, lane=True))
                 run_case(browser, 'play-desktop-lane-reversible-return', lambda page: reversible_mall_return(page, False, True, True), desktop=True)
+                run_case(browser, 'desktop-default-wikitube', desktop_default_wikitube, desktop=True)
+                run_case(browser, 'desktop-native-wikitube', desktop_native_wikitube, desktop=True)
+                run_case(browser, 'phone-default-floating', phone_default_floating)
                 run_case(browser, 'hpc-early-repeated-selection', lambda page: early_repeated_selection(page, True))
                 run_case(browser, 'play-early-repeated-selection', lambda page: early_repeated_selection(page, False))
                 run_case(browser, 'retained-history-reentry', retained_history_reentry)
@@ -1992,11 +1963,6 @@ try:
                 run_case(browser, 'hpc-one-dock-player', lambda page: dock_flow(page, True))
                 run_case(browser, 'public-one-dock-player', lambda page: dock_flow(page, False))
                 run_case(browser, 'floating-frame-controls', floating_frame_controls)
-                run_case(browser, 'settings-close-recovery', settings_close_recovery)
-                run_case(browser, 'dock-refinement', dock_refinement)
-                run_case(browser, 'global-autoplay', global_autoplay)
-                run_case(browser, 'desktop-autoplay-startup', desktop_autoplay_startup, desktop=True)
-                run_case(browser, 'non-hpc-plus-swipe', non_hpc_plus_swipe)
                 run_case(browser, 'clean-video-gestures', clean_video_gestures)
                 run_case(browser, 'tucked-next-stays-hidden', tucked_next_stays_hidden)
                 run_case(browser, 'hpc-home-shared-desktop-dock', hpc_home_shared_desktop_dock, desktop=True)
@@ -2013,7 +1979,7 @@ finally:
     REPORT['source_sha256_after'] = hashes()
     REPORT['source_stable'] = REPORT['source_sha256_before'] == REPORT['source_sha256_after']
     REPORT['elapsed_seconds'] = round(time.time() - REPORT['started_epoch'], 3)
-    REPORT['status'] = 'PASS' if (len(REPORT['cases']) == (2*len(set(args.case)) if args.case else (72 if args.include_defensive else 70)) and
+    REPORT['status'] = 'PASS' if (len(REPORT['cases']) == (2*len(set(args.case)) if args.case else (78 if args.include_defensive else 76)) and
         all(row['passed'] for row in REPORT['cases']) and REPORT['source_stable']) else 'FAIL'
     save()
 sys.exit(0 if REPORT['status'] == 'PASS' else 1)

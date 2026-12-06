@@ -734,3 +734,18 @@ Holo reindex, Hermes execution, worktree, PR or merge authority.
 ### RedDog Correspondence Continuity State
 
 [Read this contract](docs/interfaces/AUTH_AND_OPERATIONS.md#contract-134).
+
+## Unresolved-work query coverage
+
+`src/openclaw_memory_queries.py::query_unresolved_work(dae) -> str` retains its
+existing local route. It reads two report snapshots, reports each source as
+missing/unreadable/invalid/available-empty/available-nonempty, and preserves valid
+peer results. Unknown source counts and freshness stay unknown; a parsed
+timezone-bearing `generated_on` describes generation only. Ready rows, the first
+three audit rows and first three research candidates are bounded previews, not a
+complete backlog. Empty projections do not establish completion. Public-facing
+text withholds raw errors, malformed display values, arbitrary metadata and
+filesystem details. Existing title/priority disclosure is unchanged.
+
+This contract adds no capture, scanner, persistence, authenticated Moshpit route
+or runtime admission. See [the separate candidate](docs/interfaces/AUTH_AND_OPERATIONS.md#contract-133).

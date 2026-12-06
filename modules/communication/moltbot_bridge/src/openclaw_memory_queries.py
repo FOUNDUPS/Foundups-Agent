@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -376,69 +377,96 @@ def query_past_work(dae: Any, topic: Optional[str]) -> str:
     return "\n".join(parts)
 
 
+def _unresolved_snapshot_generated_on(data: dict) -> str:
+    """Project only a parsed, timezone-bearing generation time, never raw metadata."""
+    value = data.get("generated_on")
+    if not isinstance(value, str) or len(value) > 64:
+        return "unknown"
+    try:
+        timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if timestamp.utcoffset() is None:
+            return "unknown"
+        return timestamp.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    except (ValueError, OverflowError):
+        return "unknown"
+
+
+def _unresolved_snapshot_items(data: dict, fields: tuple) -> tuple[list, int]:
+    """Validate the projection before rendering; never stringify malformed payloads."""
+    items, count = [], 0
+    for field, source, limit in fields:
+        rows = data.get(field)
+        if not isinstance(rows, list):
+            raise ValueError("invalid snapshot list")
+        count += len(rows)
+        for index, row in enumerate(rows):
+            if not isinstance(row, dict):
+                raise ValueError("invalid snapshot row")
+            title = row.get("title", "unknown")
+            priority_data = row.get("mps", {}) if field == "update_candidates" else row
+            if not isinstance(priority_data, dict):
+                raise ValueError("invalid snapshot priority")
+            priority = priority_data.get("priority", "?")
+            if not isinstance(title, str) or not isinstance(priority, str):
+                raise ValueError("invalid snapshot display fields")
+            if priority not in {"P0", "P1", "P2", "P3", "P4", "?"}:
+                raise ValueError("invalid snapshot priority")
+            if limit is None or index < limit:
+                items.append({"title": title, "priority": priority, "source": source})
+    return items, count
+
+
+def _read_unresolved_snapshot(path: Path, fields: tuple) -> dict:
+    """Keep unavailable coverage distinct from an available empty projection."""
+    result = {"status": "invalid", "items": [], "count": None, "generated_on": "unknown"}
+    try:
+        with open(path, "r", encoding="utf-8") as snapshot:
+            data = json.load(snapshot)
+        if not isinstance(data, dict):
+            raise ValueError("invalid snapshot root")
+        items, count = _unresolved_snapshot_items(data, fields)
+    except FileNotFoundError:
+        result["status"] = "missing"
+    except OSError:
+        result["status"] = "unreadable"
+    except (ValueError, UnicodeError, RecursionError):
+        pass
+    else:
+        result.update(status="available-nonempty" if count else "available-empty",
+                      items=items, count=count, generated_on=_unresolved_snapshot_generated_on(data))
+    return result
+
+
 def query_unresolved_work(dae: Any) -> str:
-    """Query queue status and memory for unresolved/pending work."""
-    unresolved = []
-    sources = []
-
-    # Check native execution queue
-    queue_path = get_workspace_path(dae) / "reports/openclaw_native_execution_queue_status.json"
-    if queue_path.exists():
-        try:
-            with open(queue_path, "r", encoding="utf-8") as f:
-                queue_data = json.load(f)
-            sources.append(str(queue_path.name))
-
-            # Next ready items
-            for item in queue_data.get("next_ready", []):
-                unresolved.append({
-                    "title": item.get("title", "unknown"),
-                    "priority": item.get("priority", "?"),
-                    "source": "native_queue (ready)",
-                })
-
-            # Audit-required items
-            for item in queue_data.get("next_audit", [])[:3]:
-                unresolved.append({
-                    "title": item.get("title", "unknown"),
-                    "priority": item.get("priority", "?"),
-                    "source": "native_queue (audit_required)",
-                })
-        except Exception as exc:
-            logger.debug("Failed to read queue status: %s", exc)
-
-    # Check self-research status for update candidates
-    research_path = get_workspace_path(dae) / "reports/openclaw_self_research_status.json"
-    if research_path.exists():
-        try:
-            with open(research_path, "r", encoding="utf-8") as f:
-                research_data = json.load(f)
-            sources.append(str(research_path.name))
-
-            for candidate in research_data.get("update_candidates", [])[:3]:
-                unresolved.append({
-                    "title": candidate.get("title", "unknown"),
-                    "priority": candidate.get("mps", {}).get("priority", "?"),
-                    "source": "self_research",
-                })
-        except Exception as exc:
-            logger.debug("Failed to read self-research status: %s", exc)
-
-    if not unresolved:
-        return (
-            "**No unresolved work found.**\n\n"
-            "Checked: native execution queue, self-research status.\n"
-            "Either all work is complete or no pending items were recorded."
-        )
-
-    parts = ["**Unresolved Work:**\n"]
+    """Read two local snapshot previews; absence never establishes work completion."""
+    reports = get_workspace_path(dae) / "reports"
+    specs = (
+        ("native_queue", "openclaw_native_execution_queue_status.json", (
+            ("next_ready", "native_queue (ready)", None),
+            ("next_audit", "native_queue (audit_required)", 3))),
+        ("self_research", "openclaw_self_research_status.json", (
+            ("update_candidates", "self_research", 3),)),
+    )
+    snapshots = [(name, _read_unresolved_snapshot(reports / filename, fields))
+                 for name, filename, fields in specs]
+    unresolved = [item for _, snapshot in snapshots for item in snapshot["items"]]
+    coverage_known = all(snapshot["status"].startswith("available-") for _, snapshot in snapshots)
+    heading = "**Unresolved Work (snapshot previews):**" if unresolved else (
+        "**No unresolved records in the available snapshot previews.**" if coverage_known
+        else "**Unresolved work coverage is unknown.**")
+    parts = [heading, ""]
     for item in unresolved:
-        parts.append(
-            f"- [{item['priority']}] {item['title']} _(from {item['source']})_"
-        )
-
-    parts.append("")
-    parts.append(f"_Sources: {', '.join(sources)}_")
+        parts.append(f"- [{item['priority']}] {item['title']} _(from {item['source']})_")
+    parts.extend(["", "**Source coverage:**"])
+    for name, snapshot in snapshots:
+        count = "unknown" if snapshot["count"] is None else str(snapshot["count"])
+        parts.append(f"- {name}: {snapshot['status']}; projected records: {count}, "
+                     f"{len(snapshot['items'])} shown; generated_on: {snapshot['generated_on']}; "
+                     "freshness: unknown.")
+    parts.extend(["", "Scope: two local report snapshots only: next_ready, first 3 next_audit, "
+                  "and first 3 update_candidates. These previews are not a complete backlog.",
+                  "Missing or invalid coverage remains unknown. Absence of records does not "
+                  "establish that all work is complete."])
     return "\n".join(parts)
 
 

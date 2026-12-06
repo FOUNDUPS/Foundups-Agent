@@ -144,6 +144,8 @@ project-state update
 
 Exact runtime ownership remains governed by the existing RedDog, Digital Twin, OpenClaw, WRE, and FoundUp contracts. This document grants no new execution authority.
 
+Preserved reference material for this shared execution pattern (retired as a standalone FoundUp entry under Option B) lives in [RETIREMENT_PRESERVATION_NOTE.md](../../../docs/foundups/intake/progressive_execution_agent/RETIREMENT_PRESERVATION_NOTE.md) alongside its archived intake packet and manifest copy (`ARCHIVED_FOUNDUP_MANIFEST_v0_0_1.json`).
+
 ## Data-center PoC relevance
 
 A community/micro data-center is a useful proof environment for the opportunity-instance model because one candidate site can require many independent evidence domains, including:

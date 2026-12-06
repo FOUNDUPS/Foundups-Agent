@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Layer Command · Fleet Lab</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <p class="label">Layer Command / Simulation lab</p>
+    <nav id="views" aria-label="Layer Command views"><a href="../region/">Layer Command</a><a href="#play" id="play-tab">Turn-based board</a><a href="#design" id="lab-tab">Enter lab</a><a href="../">Signal Atlas</a></nav>
+  </header>
+  <h1 id="title">Fleet Lab</h1>
+  <p class="intro" id="intro">Build a fleet and race to finish two relief jobs. Select one of your vehicles, then click a connected destination. Each action passes the turn to the other player.</p>
+  <section class="panel" id="handoff" aria-labelledby="handoff-title" hidden>
+    <h2 id="handoff-title"></h2>
+    <p>Pass the screen to the next player. Their board opens when they're ready.</p>
+    <button id="ready">Show my board</button>
+  </section>
+  <div class="controls" id="match-controls">
+    <label>Mode <select id="mode"><option value="duel">Two players</option><option value="demo">Replay demo</option></select></label>
+    <button id="restart">New game</button><button id="pass">Pass turn</button>
+    <strong id="turn"></strong>
+  </div>
+  <div class="controls" id="demo-controls" hidden>
+    <label>Dispatch priority
+      <select id="priority"><option value="survey">Survey first</option><option value="clinic">Clinic first</option></select>
+    </label>
+    <button id="play">Play run</button><button id="back">Previous turn</button><button id="next">Next turn</button>
+  </div>
+  <section class="layout" id="layout" aria-label="Simulation">
+    <aside class="panel" id="industry">
+      <h2>Industry yard</h2>
+      <p id="wallet"></p>
+      <button id="workshop">Build workshop · 4 credits</button>
+      <p id="quote"></p>
+      <a href="#design">Edit design</a>
+      <button id="build" hidden>Build design</button>
+    </aside>
+    <div class="panel">
+      <h2>Relief routes</h2>
+      <svg id="map" viewBox="0 0 580 310" role="img" aria-label="Fictional depot, field, clinic and island routes"></svg>
+      <p id="event" aria-live="polite"></p>
+      <div class="controls" id="actions"></div>
+    </div>
+    <div class="panel">
+      <h2 id="roster-title">Vehicles</h2>
+      <div id="vehicles"></div>
+    </div>
+  </section>
+  <section id="design" class="layout design" aria-label="Drone Design Lab" hidden>
+    <div class="panel">
+      <h2>Choose a frame</h2>
+      <label for="frame">Airframe</label>
+      <select id="frame"></select>
+      <p id="frame-role"></p>
+      <fieldset>
+        <legend>Snap on equipment</legend>
+        <label class="module" data-module="camera"><span class="grip" aria-hidden="true">⠿</span><input type="checkbox" id="camera"> Survey camera <small>Enables field surveys · 1 credit · dedicated mount</small></label>
+        <label class="module" data-module="cells" for="cells"><span class="grip" aria-hidden="true">⠿</span>Extra energy cells <small>+2 energy per cell · 2 credits and 1 slot each</small>
+          <select id="cells"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select>
+        </label>
+        <label class="module" data-module="endurance"><span class="grip" aria-hidden="true">⠿</span><input type="checkbox" id="endurance"> Endurance pack <small>+4 energy · 3 credits · 1 slot</small></label>
+        <label class="module" data-module="cargo"><span class="grip" aria-hidden="true">⠿</span><input type="checkbox" id="cargo"> Supply bin <small>Carries a relief pack · 2 credits · 1 slot</small></label>
+        <label class="module" data-module="bays" for="bays"><span class="grip" aria-hidden="true">⠿</span>Scout bays <small>One stowed scout per bay · 6 credits and 2 slots each</small>
+          <select id="bays"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select>
+        </label>
+      </fieldset>
+    </div>
+    <div class="panel">
+      <h2 id="design-title">Blueprint</h2>
+      <p id="design-wallet"></p>
+      <div id="workbench" aria-label="Blueprint and installed slots">
+        <svg id="airframe" viewBox="0 0 200 120" role="img" aria-label="Airframe silhouette">
+          <path id="silhouette"></path>
+        </svg>
+        <p class="bench-hint">Drag a module by its grip and drop it here, or use the equipment controls.</p>
+        <ol id="mounts" aria-label="Optional equipment slots"></ol>
+      </div>
+      <p id="design-quote" aria-live="polite"></p>
+      <p id="fit-error" role="status"></p>
+      <progress id="slot-meter" aria-label="Optional equipment slots used"></progress>
+      <p id="design-help"></p>
+      <a href="#play">Back to the board</a>
+    </div>
+  </section>
+  <section class="panel" id="comparison-panel" hidden>
+    <h2>Compare the plans</h2>
+    <p>Both runs use the same vehicles, supplies and rules. Arrival times are measured in game turns.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Plan</th><th scope="col">Clinic</th><th scope="col">Survey</th><th scope="col">Island</th><th scope="col">Energy used</th></tr></thead>
+      <tbody id="comparison"></tbody>
+    </table></div>
+  </section>
+</main>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

@@ -1,42 +1,19 @@
 # Member Mall tests
 
-`node public/member/tests/mall_projection_routing_vm.mjs` executes the shared
-contribution presentation predicate and actual dock handler. It covers public
-Mall roots, HPC dedicated/admitted preview routes, admission/member owners and
-forged DOM scope, preserving the existing no-submission/eligibility boundary.
-These controlled VM checks establish no real membership, browser layout or
-physical-phone playback result.
+## Shared workspace candidate — 2026-12-05
 
-## v26 settings continuation — 2026-11-27
+`mall_shared_workspace_browser.py` accepts an already owned finite loopback
+server. It verifies served file hashes and separates actual public-origin
+routing with closed transport from fresh and worker-warm loopback tests. Its
+provider model and synthetic read-only room adapter do not qualify live media,
+physical Safari or Home Screen startup. Run only after source-bound security
+review through the existing bounded child-process owner.
 
-Keep the original72-row defensive phone suite intact. The additional settings
-matrix runs in its own240-second CI gate, through the same existing --case API:
-
-    python -B public/member/tests/mall_phone_ui_browser.py --case settings-close-recovery --case dock-refinement --case global-autoplay --case desktop-autoplay-startup --case non-hpc-plus-swipe
-
-non-hpc-plus-swipe preserves the existing ordinary Mall/VOTE + upward gesture
-and separate tap; HPC opens only the type picker. The additional matrix budget
-is bounded240s; all original gate deadlines and case assertions remain intact.
-
-CI retains the full-phone and settings JSON reports under distinct filenames.
-
-settings-close-recovery covers320/414/390/402 widths, changed/no-change Close,
-Dock + reopen, side tap exclusion, native modal/inert/scroll/pointer state,
-post-Close taps, scrolling, focus and reload persistence. Keyboard selection is
-used only to isolate initial modal setup; post-Close navigation uses taps.
-WebKit DOM scrolling is labeled separately from Chromium hit-tested touch.
-The old side-entry baseline is preserved as incident evidence, not a surviving
-settings route. A one-time physical freeze is not asserted repeatable.
-
-dock-refinement checks resting/focused/expanded dock and iframe non-overlap,
-44px targets, an opaque badge with sampled logo contrast, dock swipe vs tap, First/Last persistence, independent dog/campaign
-hit areas and navigation. Image/Podcast are asserted disabled, not faked.
-global-autoplay tests visible automatic continuation in three presentations,
-intentional Next when off and hidden pause. desktop-autoplay-startup also checks
-stored off/on startup and deliberate Play when off. All provider events here are fixtures.
-clean-video-gestures uses the reachable app sidebar for Full Video LEFT and
-pinch. It does not prove gestures originating inside a YouTube iframe or on a
-physical iPhone. Real provider time and physical tests require separate receipts.
+`mall_wave_rooms_vm.mjs` covers room context, denial, expiry, revocation and late
+results. `mall_scoped_collections_vm.mjs` covers the existing field's scoped
+collections and root Canvas return. The exporter tests in
+`modules/foundups/pfmall/tests/test_public_docs_projection.py` bind approved
+sources to exact Git blobs and keep excluded sources out of emitted payloads.
 
 ## VOTE typed media qualification — 2026-11-25
 
@@ -126,6 +103,9 @@ fresh test run.
 ## Current v23 qualification
 
 The public Mall uses the existing six-item discovery pager and shared player.
+When the first page fits without scrolling, the grid appends a bounded page
+to create a scroll range. Further pages follow normal scrolling or the
+existing manual control.
 Selecting a video-backed card replaces the all-Mall field with that source's
 video grid. Portrait floats above the field; compact landscape retains the
 floating stage with a clear browsing region beside it. Back to Mall and the
@@ -146,6 +126,10 @@ Use the existing Python 3.12 Playwright runtime without installing dependencies:
 - `mall_scoped_video_browser.py --player-policy`, `--header-only`,
   `--discovery-cards`, `--entry-regressions`: retained HPC, header, cards,
   entry gates, controls and state. The default legacy runner remains separate.
+- `python -B public/member/tests/mall_scoped_video_browser.py --public-navigation [evidence-dir]`:
+  signed-out catalog scrolling, canonical HPC and VoteBallots tile activation,
+  and native Back with measured dock and scroll at desktop, iPhone 11, 12 and
+  16 Pro viewport sizes. Provider and browser network are controlled fixtures.
 
 Source hashes and final commit bindings belong in each run receipt; a command
 listed here is not a pass. Local routes, provider events and account state are
@@ -264,6 +248,15 @@ availability, token deployment, liquidity or trading.
 
 ## v26 phone qualification
 
+The existing `mall_phone_ui_browser.py` also owns the desktop-default checks.
+Select `--case desktop-default-wikitube --case desktop-native-wikitube
+--case phone-default-floating --phone-size 414x896`, then the phone case alone
+at `--phone-size 402x874`, through the existing finite qualification runner.
+Desktop cases measure actual stage/queue/Dock bounds and hit testing through
+the500px-height case, the899/900px boundary, explicit saved destinations and
+caller return. Controlled YouTube and private native/fallback results remain
+separate from physical-device, provider and public-preview acceptance.
+
 The v26 candidate freezes v25 as a comparison. `mall_product_state_vm.mjs`
 executes the actual v26 worker, including direct v18/v25 cache retirement while
 preserving unrelated cache bytes. `mall_admission_preferences_vm.mjs` tests typed,
@@ -298,33 +291,3 @@ Hosting/readback and unsigned asset-parity receipts. Compare served runtime,
 metadata, worker and release receipt separately before investigating phone cache.
 The frozen v26 discrepancy and exact historical provenance are recorded in the
 TestModLog; no physical-iPhone result is inferred from those HTTP observations.
-
-## Camera focus return qualification — 2026-11-28
-
-Run through the approved bounded environment:
-
-    python -B public/member/tests/mall_camera_return_browser.py
-
-The existing scoped fixture, actual Mall shell/projection and a link-only
-controlled AutoPost receiver cover 23 browser cases per engine (46 rows).
-Cases include 414/402 positive query/scroll/Camera return, public Play, storage
-write denial, stale unsupported outbound state, one-shot reload, malformed,
-expired/future/mismatched/oversized hints, unrelated storage, read/remove failure,
-typing/frame focus, modal/hidden/inert/disabled/offscreen targets. All network is
-intercepted; source hashes must remain stable and page exceptions fail the row.
-The own-key removal binding observes the producer before navigation; no pending
-document evaluation or delayed response is used to prove retirement.
-
-Two additional source-extracted callback-ordering rows run in Chromium/WebKit
-JavaScript with controlled storage/frames, not real navigation. They cover an
-empty mount followed by departure, replacement of a pending return by a newer
-departure, and the matching one-shot return. The default report totals 48 rows;
-`--case source-ordering` runs only those two. This regression failed before the
-snapshot/equality fix and passed after. Existing browser assertions stay intact.
-
-The existing HPC workflow adds this gate and its source hash without removing
-or weakening earlier gates. A separate composed check uses the compiled AutoPost
-camera-only build: four phone rows restore query/scroll/Camera focus; two desktop
-rows retain theater return, with WebKit BODY focus explicitly unqualified.
-Neither the link receiver nor synthetic persisted-pageshow covers native BFCache,
-real capture, physical iPhone, provider playback or an arbitrary/private caller.

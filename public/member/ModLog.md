@@ -1,27 +1,230 @@
 # Member Area Module Change Log
 
-## 2026-11-27 — Projection-aware contribution presentation (#2439)
+## 2026-12-06 — HPC Add Video placement and camera focus return
 
-- Reuse one route-derived predicate for public Mall dock denial and HPC's gated
-  collection tile; preserve dedicated/preview HPC, First/Last and member owners.
-- Runtime routing fixture covers real routes and stale/forged dock events;
-  preference fixtures remain unchanged. No provider, playback or auth service change.
-- WSP 15/50/97: reconcile the separate public-homepage guard before integration;
-  Canvas/Podcast and actual editor/server eligibility remain open. No release.
+Keep the shared Dock and existing access checks. HPC members can place Add Video first or last. A short-lived tab-local hint restores camera focus when the caller matches and focus is free. It conveys no authority. Preserve the current player controls and swipe direction.
 
-## 2026-11-27 — Continue #2439 shared dock/settings qualification
+## 2026-12-05 — Keep provider guidance clear of the floating rail
 
-- Reconciled current main without replacing shared Mall/player/auth owners.
-- Visual readback found the small red dog painted but blending into campaign art.
-  Use an opaque app-owned badge, preserve geometry/hit areas, and verify actual
-  logo-pixel contrast. Retain full-phone/settings CI JSON under distinct names.
-- Candidate: Dock + only settings/touch handling, preserved grouped preferences,
-  global visible Autoplay, Full Video LEFT and independent parked gestures;
-  compact phone dock/typing, First/Last Add Video, dock type picker and inset dog.
-- One-time physical Close freeze remains unconfirmed. Controlled baseline and
-  successor tests, independent review, exact-head CI/main and delivery are separate.
-- Add Video feature/eligibility service and Image/Podcast integration remain open;
-  no speculative auth/provider/permissions or publication. WSP00/15/22/50/71/91/97.
+Hosted481e6ad6 passed functional browser checks, but independent screenshots
+showed the existing ready/loading message underneath the image rail. The first
+flow-row correction at e58ce989 cleared that overlap but moved the Canvas31px
+when the message appeared; independent rendered review held release.
+Reuse the existing Dock bounds owner to float the same provider message above
+the measured rail. Observe rail-size changes through the same resize observer
+and remove its owned geometry value when the Dock returns. Keep failure guidance,
+media state, stage, queue and Dock owners intact. No new status surface or hidden
+error. Successor rendered geometry and release gates remain pending.
+WSP50/71/97/99.
+
+Advance the existing shell build, asset query and member-worker cache together
+to v30 so visitors returning from the held v29 preview receive the corrected
+stylesheet. The existing activation owner retires the v29 member cache while
+preserving poster/property and unrelated caches. Update the current worker and
+displayed-build fixtures; no root worker, storage key or permission change.
+
+## 2026-12-05 — Keep the image source clear of the shared queue
+
+Rendered review of9af68495 found the image's canonical source link behind the
+floating rail in desktop and phone views. Move that existing link below the
+heading and give it readable contrast within the same image pane. Keep the
+outer stage, queue, Dock, source pin and retained media unchanged. Extend the
+actual factory check for the source's placement before the image. Rendered
+source-link and successor release gates remain pending. WSP50/97/99.
+
+## 2026-12-05 — Add one pinned public image through the existing Canvas owner
+
+Implement the authorized HPC banner proof as a typed image leaf in the existing
+catalog callback, player Canvas pane and planes leaf factory. Reuse the existing
+HUD, frame, rail, cache, gestures, Full screen and Back. No registry, exporter,
+public catalog, source asset, build version or permission change.
+The earlier provider-owned playback cue and Dock-fallback fix remain intact.
+Register one exact dated Canvas test-preview family through existing guest
+dispatch, preserving admission/SSO/lookalike-host negatives and earlier channels.
+Use Play FoundUps for the existing HPC return link. Both HUD variants retain a
+visible status line while the bounded image request is pending or unavailable.
+
+Only the existing public146984-byte WebP is admitted. Its path/MIME/source pin,
+Git blob and SHA256 are fixed; fetch/decode is bounded and cancelable. Revalidate
+the current catalog/selection provider before mount, cache reuse and Chat Back.
+Dispose Blob URLs on stale/error/eviction/close. The image has its own one-item
+content rail/query/context; it cannot advance or save the retained video.
+
+Images resolves asynchronously after verified mount while the existing HUD
+retains playback intent. This avoids confusing a delayed HUD-owned pause
+acknowledgment with a new operator pause. Capture the latest caller reading/query
+snapshot at mount, not before fetch. Explicit cancellation/pause wins; existing
+Video/Canvas APIs and provider callbacks keep their behavior. Chat remains
+unavailable and reading never grants participation or private access.
+
+Before final preview-family/label integration, the e871c918 owned overlay passed
+five syntax checks and207 existing Node VM checks, including57 stage cases.
+The image cases hash the real approved asset
+but use a DOM decode adapter; they are not browser/media/layout proof. No browser,
+preview, cloud, commit or publication was performed by this implementation lane.
+New source/security and rendered desktop/phone gates remain with the existing
+owner. Continuous image zoom/pan, Camera Return and cold Home Screen are not
+implemented or qualified by this slice. WSP00/15/50/71/91/97/99.
+
+The final source integration also passed six syntax checks and all eight Node
+VM suites (207 groups), including the new exact-family public/admission tests.
+Browser decoding, dimensions, native input and release evidence remain pending.
+
+## 2026-12-05 — Align the existing three views and scoped action geometry
+
+Canonical desktop HPC entered a legacy Theater wrapper before the existing
+presentation preferences could apply. Route fresh desktop startup through the
+same eligible queue and shared player, preserving saved Mall state, explicit
+destinations, source/query bookmarks and active/parked media. Startup does not
+pretend to be a tile gesture, autoplay or add an extra browser Back step.
+
+Expose the existing fullscreen presentation through the shared HUD for active
+Canvas/documents/About as well as video. Keep media-only commands hidden for
+app content, preserve playback intent, and make fullscreen Back return to the
+same WikiTube content. Generic image Canvas remains unimplemented.
+
+The same Voice your opinion anchor now stays beside the banner. Add Video's
+fixed9:16 rule missed desktop density rules; include that action in the existing
+ratio selectors, retaining portrait overrides and the existing admission gate.
+Versioned shell assets and the member cache advance together to v29.
+
+The first combined local run passed all11 Chrome cases. WebKit confirmed
+matching card geometry and fullscreen reading, but exposed the shared review
+dialog inheriting an unanchored Dock menu position. Give both existing review
+variants explicit viewport coordinates so their close action stays reachable.
+Permissions, admission intent and submission ownership are unchanged. New-head
+checks and rendered reruns are required; no production result is inferred.
+
+At597a483f, 519 selected source checks, all28 GitHub checks and both11-case local
+browser runs passed. The isolated preview then passed eight actual HTTPS
+desktop/phone-size functional rows, including matched Video/Canvas geometry,
+approved documents, Full screen/Back and same-preview worker-controlled reloads.
+Pixel review still held release: manual-play state displayed both the player's
+ready message and a generic Dock warning, overlapping on all three Chrome phone
+sizes. Paused WebKit phone views did not reproduce that state-dependent overlap.
+
+Keep the provider message with its existing player owner and use the Dock notice
+only when that owner has no visible message. This preserves playback failures
+and manual-play guidance without displaying two notices over app content. The
+repair requires new source/rendered validation; the published preview remains
+the immutable counterexample. Production remains8f7dbb21/fc8. WSP00/15/71/91/97/99/102.
+
+## 2026-12-03 — Define public Canvas and team authorization acceptance
+
+Record the public GitHub source contract, contextual Gate and separate team
+read authority in [Mall navigation §14.0c](../../modules/foundups/docs/PFMALL_MALL_NAVIGATION_CONTRACT.md#140c-public-foundup-sources-and-team-access--2026-12-03).
+The ClassAction route proof remains a private synthetic result. The shared
+Canvas document test requires an approved pinned source from its manifest
+owner. The team-role test requires an enforcing FoundUp or site read route.
+
+## 2026-12-03 — Restore ordinary public Play browsing and scoped entry
+
+The shared catalog tail fills a viewport that cannot yet scroll, then loads
+the remaining catalog pages as guests scroll. The same grid keeps the manual
+retry and the floating Search Dock. The registered HPC tile opens
+`https://hpc.foundups.com/`, and VoteBallots opens its existing scoped field
+on Play. The About flip and member entry stay on their explicit controls.
+Native Back restores the invoking tile, dock query and browse position from
+the caller's history entry.
+
+ClassAction keeps its manifest ID `classaction`, route namespace
+`/f/classaction` and owner entry `/classaction/` in #2510. Its public reader
+requires the owner release before Play can qualify the link. This patch reuses
+the existing shared player and does not supply a new canvas or media mode.
+
+## 2026-11-30 — Keep selected FoundUp paging above the Search Dock
+
+When a public Play tile opens its video collection, the field switches away
+from the Mall's portrait grid and lost its bottom scroll clearance. The
+floating Dock covered the center of the manual Load more videos control even
+at the end of the field. Apply the existing Mall scroll-tail clearance to the
+selected field too, including the existing desktop value. The Dock remains an
+overlay and the active FoundUp queue stays with the shared player.
+
+The EDUIT catalog card reproduced the obstruction before the change at
+390 × 844, 414 × 896 and 402 × 874 in Chromium and WebKit. The same six offline
+cases then reached the control with a normal tap, loaded the next page in the
+same scope and returned focus to the EDUIT card. These cases exercise the
+existing public video collection. TV/Canvas switching and module navigation
+have separate acceptance.
+
+## 2026-11-28 — Wave 5 desktop WikiTube and shared navigation acceptance
+
+Use the existing preference owner to select WikiTube for fresh >=900px desktop
+entry with hover and a fine pointer. Keep phone/coarse Floating and all valid
+saved destinations, including older v1 records, without passive storage writes.
+Bound desktop WikiTube's media flex area so portrait native content cannot move
+its queue and Dock below the window. Its compact Dock overlays the queue rather
+than reserving a block; keep it above the queue for real input hit testing.
+
+Deep entry also exposed an initially offscreen selected queue tile. After the
+initial render/filter work, reuse the existing selection-centering owner on the
+first frame, guarded against closing, hiding or changing presentation. Preserve
+the media instance, scoped queue, native/provider inputs and caller restoration.
+
+The exact representative-stage check also exposed an inherited desktop-only
+132px shell reservation for the fixed block navigator above the Dock. Public
+Play now keeps its normal16px shell gutter and places both controls' clearance
+inside the scrolling field's tail. The field flows behind the overlays on
+desktop as on phone. Keep scoped HPC and private/member shell rules intact.
+Both-engine root checks passed all four desktop sizes with actual paging,
+native snap readback and the last card reachable above both overlays. Four
+existing app-grip gesture rows passed separately; full-surface canvas, the
+unmerged HPC gesture grammar and native/provider/device gestures remain open.
+
+Eight focused Chromium/WebKit rows passed the four desktop sizes through
+1280x500,899/900px boundary, all saved destinations after reload, genuine positive
+caller scroll and phone414x896/402x874 Floating. Chromium decoded the private
+native fixture; Windows WebKit's approved animation fallback remains distinct
+from native decoding. Preference25, worker/state30, routing21, static160,
+guest-entry and player-policy checks passed separately. Retain earlier layout,
+Dock-interception and queue-selection failures and corrected setup/action
+oracles in the existing Wave5 record. Source/preview qualification and physical
+Safari remain separate.
+
+Extend existing navigation/BYOF acceptance for shared gestures, flip/Fullscreen,
+evidenced module composition and AutoPost's caller-scoped Search Dock with its
+Camera action returning to the validated caller, separate from capture. Those
+features retain their existing owners and pending status. No unmerged HPC code,
+protected graph, production deployment, auth/DNS change or old-preview update.
+
+## 2026-11-27 — Wave 5 public Play entry and guest controls
+
+Added the native Play FoundUps CTA immediately after the gateway hero. Reused
+the existing public boot rather than reproducing production's old credential
+redirect. Public Play hides/disables contribution controls and prevents their
+synthetic activation; dedicated HPC and explicit admission keep existing gates.
+The one dated preview family is matched exactly, including near-miss denials.
+No unmerged HPC code, protected endpoint, permission, DNS or production change.
+
+Phone comparison follow-up reuses the merged #2459 Mall (core UI unchanged at
+main f67) and the existing Wave 5 record. The three-card smoke sample obscured
+the header with its fixed notice and excluded posters, media and long scrolling;
+it was not representative Mall usability evidence. The isolated representative
+fixture restores distinct public/controlled imagery, pagination and one labeled
+silent sample clip. Its notice occupies normal flow below the header.
+
+Measured source defects were inherited from main: theme gradient shorthands
+reset poster sizing/position, and Play reserved 96px below the scrolling field
+despite the fixed dock. Theme image longhands preserve cover/center and avatar
+contain. Public Play moves dock clearance into the scroll tail, allowing content
+behind the existing overlay while keeping the final tile reachable. Add only the
+second exact dated phone-preview family; retain admission and guest boundaries.
+Exact dimensions, failed attempts, test revisions and any expiring test release
+belong to the existing Wave 5 receipt; this is not a physical-device qualification.
+
+The full 17-record comparison also reproduced a separate inherited Back defect:
+closing the public detail plane restored keyboard focus with a 207–225px
+Chromium scroll jump. The existing plane owner now restores that same tile with
+`preventScroll`, preserving the caller viewport. Keep the measured failing
+baseline and require patched full-catalog and representative return checks.
+
+Focused local results: routing21, member boot35, preferences21, static contracts160,
+and public-entry browser cases at390 ×844 and1366 ×900 in Chromium/WebKit passed.
+The CTA measured196.45 ×57.59px (Chromium),196.45 ×57px (WebKit) after scrolling
+into view. Provider, physical phone, installed-client update and universal-stage
+results remain separate; preview/CI identity belongs in the existing Wave 5 record.
+WSP00/5/10/15/22/50/71/91/97.
 
 ## 2026-11-25 — Tucked rail touch restoration
 
@@ -3168,20 +3371,3 @@ window.mallTileField.resetProjection()     // Reset to default
 ---
 
 *Created: 2026-02-18*
-
-## 2026-11-28 — Optional shared Dock Camera focus
-
-- Keep the existing Camera return/state owner; add an optional expiring one-shot
-  UI hint with strict same-caller validation and consume-before-focus guards.
-- Preserve unrelated storage, current control/frame focus, modal/visibility
-  boundaries, saved preferences and provider/gesture/player ownership.
-- Add focused browser qualification and an additive finite CI gate. Controlled
-  46 browser rows, two source-ordering rows and 6 composed AutoPost checks passed; phone focus/scroll pass,
-  WebKit desktop focus, native BFCache and real-device/media acceptance stay open.
-- No root-owned desktop patch, new return destination, duplicate adapter,
-  deployment or permission change. WSP00/15/22/50/71/91/97.
-- Independent review caught a callback-ordering gap; bind the mount consumer to
-  its captured hint so old callbacks cannot retire newer departure state.
-- Broader CI exposed minimal-Window projection consumers without an event API.
-  Guard only optional pageshow cleanup registration; retain browser cleanup and
-  the existing product-state/legacy-navigation VM assertions.

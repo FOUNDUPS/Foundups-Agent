@@ -25,6 +25,7 @@
   'use strict';
 
   var STORAGE_KEY = 'pfmall_mall_state_v1';
+  var FRACTAL_STORAGE_KEY = 'pfmall_fractal_state_v1';
   var PRODUCT_KEYS = { move2japan: 'pfmall_product_move2japan_state_v1' };
   var selectedProduct = null;
   var selectedVideoScope = null;
@@ -33,8 +34,9 @@
   var RETURN_TTL_MS = 15 * 60 * 1000;
   var FILTER_KEYS = ['q', 'country', 'prefecture', 'city', 'locality', 'max', 'land', 'sort', 'group', 'large', 'tour'];
   var SCROLL_DEBOUNCE_MS = 300;
+  var saveSuspended = false;
   // Reuse the ordinary Mall history contract from the existing restoration
-  // owner. These entries reference a live page-local player, never resources.
+  // owner. These entries hold browse context and page-local player state.
   var BROWSE_HISTORY = 'pfmallMallBrowse';
   var VIEW_HISTORY = 'pfmallMallView';
   var restoringHistory = false;
@@ -286,8 +288,10 @@
   }
 
   function defaultVideoOptions() {
+    var desktop = typeof window.matchMedia === 'function' &&
+      window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)').matches === true;
     return { autoplayNext: true, frameDestination: 'wikitube', collapseDestination: 'mall', revealSelectedPlayer: true,
-      tileTapDestination: 'floating', pinchOutDestination: 'wikitube',
+      tileTapDestination: desktop ? 'wikitube' : 'floating', pinchOutDestination: 'wikitube',
       fullVideoSwipeRight: 'next', tuckedSwipeRight: 'next-hidden', addVideoPosition: 'last' };
   }
 
@@ -315,8 +319,8 @@
           !ownDataRecord(record.options, ['autoplayNext', 'frameDestination', 'collapseDestination', 'revealSelectedPlayer', 'tileTapDestination', 'pinchOutDestination', 'pinchInDestination', 'swipeUpDestination', 'fullVideoSwipeRight', 'tuckedSwipeRight', 'addVideoPosition'])) return null;
       var options = Object.assign({}, record.options);
       // Old frame/collapse settings describe different actions. Reading a v1
-      // record supplies only the confirmed tile default, without writing it.
-      if (['floating', 'wikitube', 'full-video'].indexOf(options.tileTapDestination) === -1) options.tileTapDestination = 'floating';
+      // record supplies the current capability default, without writing it.
+      if (['floating', 'wikitube', 'full-video'].indexOf(options.tileTapDestination) === -1) options.tileTapDestination = defaultVideoOptions().tileTapDestination;
       // 012 confirmed WikiTube for outward pinch. Unselected return gestures
       // retain their existing behavior until deliberately configured.
       if (!Object.prototype.hasOwnProperty.call(options, 'pinchOutDestination')) options.pinchOutDestination = 'wikitube';
@@ -453,9 +457,128 @@
     return state;
   }
 
+  function isFractalActive(tf) {
+    if (selectedVideoScope || selectedProduct || !tf || typeof tf.getFractalState !== 'function') {
+      return false;
+    }
+    var fs = tf.getFractalState();
+    return !!(fs && fs.loaded === true);
+  }
+
+  function loadFractalState() {
+    try {
+      var raw = localStorage.getItem(FRACTAL_STORAGE_KEY);
+      if (!raw || raw.length > 131072) return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveFractalState(fState) {
+    try {
+      localStorage.setItem(FRACTAL_STORAGE_KEY, JSON.stringify(fState));
+    } catch (e) {
+      // Private mode or quota — fail silently
+    }
+  }
+
+  function clearFractalState() {
+    try {
+      localStorage.removeItem(FRACTAL_STORAGE_KEY);
+    } catch (e) {
+      // fail silently
+    }
+  }
+
+  function isValidTileIdShape(id) {
+    return typeof id === 'string' && /^tile:[a-z0-9_]+:[A-Za-z0-9._-]+$/.test(id) && id.length <= 200;
+  }
+
+  function isValidReadingAnchor(anchor) {
+    if (anchor === null || anchor === undefined) return true;
+    if (typeof anchor !== 'object' || Array.isArray(anchor)) return false;
+    if (anchor.caseId !== undefined && anchor.caseId !== null && (typeof anchor.caseId !== 'string' || anchor.caseId.length > 64)) return false;
+    if (anchor.docId !== undefined && anchor.docId !== null && (typeof anchor.docId !== 'string' || anchor.docId.length > 64)) return false;
+    if (anchor.editionRevision !== undefined && anchor.editionRevision !== null && (typeof anchor.editionRevision !== 'string' || anchor.editionRevision.length > 128)) return false;
+    if (anchor.sectionAnchor !== undefined && anchor.sectionAnchor !== null && (typeof anchor.sectionAnchor !== 'string' || anchor.sectionAnchor.length > 128)) return false;
+    if (anchor.scrollOffset !== undefined && (!Number.isFinite(anchor.scrollOffset) || anchor.scrollOffset < 0)) return false;
+    return true;
+  }
+
+  function isValidFractalFrame(frame) {
+    if (!frame || typeof frame !== 'object' || Array.isArray(frame)) return false;
+    if (!isValidTileIdShape(frame.tileId)) return false;
+    if (frame.activeLeafTileId !== null && frame.activeLeafTileId !== undefined && !isValidTileIdShape(frame.activeLeafTileId)) return false;
+    if (frame.selectedTileId !== null && frame.selectedTileId !== undefined && !isValidTileIdShape(frame.selectedTileId)) return false;
+    if (frame.lens !== undefined && (typeof frame.lens !== 'string' || frame.lens.length > 64)) return false;
+    if (frame.query !== undefined && (typeof frame.query !== 'string' || frame.query.length > 300)) return false;
+    if (frame.sortOrder !== undefined && (typeof frame.sortOrder !== 'string' || frame.sortOrder.length > 64)) return false;
+    if (frame.editorialFilter !== undefined && frame.editorialFilter !== null && (typeof frame.editorialFilter !== 'string' || frame.editorialFilter.length > 64)) return false;
+    if (frame.selectedClipId !== undefined && frame.selectedClipId !== null && (typeof frame.selectedClipId !== 'string' || frame.selectedClipId.length > 128)) return false;
+    if (!isValidReadingAnchor(frame.readingAnchor)) return false;
+    if (frame.scrollTop !== undefined && (!Number.isFinite(frame.scrollTop) || frame.scrollTop < 0)) return false;
+    if (frame.windowScrollY !== undefined && (!Number.isFinite(frame.windowScrollY) || frame.windowScrollY < 0)) return false;
+    return true;
+  }
+
+  function isValidFractalState(state) {
+    if (!state || typeof state !== 'object' || Array.isArray(state)) return false;
+    if (state.schema_version !== 'pfmall_fractal_state.v1') return false;
+    if (state.scope !== 'public_mall' && state.scope !== '012_architect') return false;
+    if (!isValidTileIdShape(state.currentFocusTileId)) return false;
+    if (state.activeLeafTileId !== null && state.activeLeafTileId !== undefined && !isValidTileIdShape(state.activeLeafTileId)) return false;
+    if (state.selectedTileId !== null && state.selectedTileId !== undefined && !isValidTileIdShape(state.selectedTileId)) return false;
+    if (typeof state.lens !== 'string' || state.lens.length > 64) return false;
+    if (typeof state.sortOrder !== 'string' || state.sortOrder.length > 64) return false;
+    if (state.editorialFilter !== null && state.editorialFilter !== undefined && (typeof state.editorialFilter !== 'string' || state.editorialFilter.length > 64)) return false;
+    if (state.selectedClipId !== undefined && state.selectedClipId !== null && (typeof state.selectedClipId !== 'string' || state.selectedClipId.length > 128)) return false;
+    if (!isValidReadingAnchor(state.readingAnchor)) return false;
+    if (typeof state.query !== 'string' || state.query.length > 300) return false;
+    if (state.scrollTop !== undefined && (!Number.isFinite(state.scrollTop) || state.scrollTop < 0)) return false;
+    if (state.windowScrollY !== undefined && (!Number.isFinite(state.windowScrollY) || state.windowScrollY < 0)) return false;
+    if (!Array.isArray(state.navigationStack) || state.navigationStack.length > 64) return false;
+    for (var i = 0; i < state.navigationStack.length; i++) {
+      if (!isValidFractalFrame(state.navigationStack[i])) return false;
+    }
+    return true;
+  }
+
+  function captureFractalState(tf) {
+    var fs = tf.getFractalState();
+    if (!fs || !fs.loaded) return null;
+    var wrapper = document.querySelector('.mall-tile-field-wrapper');
+    var winY = (typeof window !== 'undefined' && Number.isFinite(window.scrollY) && window.scrollY >= 0) ? window.scrollY : 0;
+    return {
+      schema_version: 'pfmall_fractal_state.v1',
+      scope: fs.scope || 'public_mall',
+      currentFocusTileId: fs.currentFocusTileId,
+      activeLeafTileId: fs.activeLeafTileId || null,
+      selectedTileId: fs.selectedTileId || fs.activeLeafTileId || fs.currentFocusTileId,
+      lens: fs.lens || 'ALL',
+      sortOrder: fs.sortOrder || 'default',
+      editorialFilter: fs.editorialFilter || null,
+      selectedClipId: fs.selectedClipId || null,
+      readingAnchor: fs.readingAnchor || null,
+      query: fs.query || '',
+      scrollTop: wrapper && Number.isFinite(wrapper.scrollTop) && wrapper.scrollTop >= 0 ? wrapper.scrollTop : 0,
+      windowScrollY: winY,
+      navigationStack: Array.isArray(fs.navigationStack) ? fs.navigationStack.slice(0, 64) : []
+    };
+  }
+
   // ─── Save (Public) ───
 
   function save() {
+    if (saveSuspended) return;
+    var tf = window.mallTileField;
+    if (isFractalActive(tf)) {
+      var fState = captureFractalState(tf);
+      if (fState && isValidFractalState(fState)) {
+        saveFractalState(fState);
+      }
+      return;
+    }
     var state = captureState();
     if (state) saveState(state);
   }
@@ -506,8 +629,58 @@
     return true;
   }
 
+  function isPublicBrowseRoot() {
+    if (selectedProduct || selectedVideoScope || document.documentElement?.dataset?.mallOpenLanding !== 'play' ||
+        window.mallVideoProjection?.resolve?.(window.location) !== 'mall') return false;
+    var query = new URLSearchParams(window.location.search);
+    return !['foundup', 'creator', 'enter'].some(function(key) { return query.has(key); });
+  }
+
+  function validBrowseCaller(state) {
+    return isValidState(state) && typeof state.focusedFoundupId === 'string' &&
+      /^[a-z0-9][a-z0-9_-]{0,63}$/i.test(state.focusedFoundupId) &&
+      ['constructor', 'prototype'].indexOf(state.focusedFoundupId.toLowerCase()) === -1 &&
+      [state.scrollTop, state.scrollLeft].every(function(value) { return Number.isFinite(value) && value >= 0; });
+  }
+
+  function rememberBrowseCaller(foundupId) {
+    if (!isPublicBrowseRoot() || !window.history?.replaceState) return false;
+    try {
+      var entry = window.history.state || {};
+      if (entry[VIEW_HISTORY]) return false;
+      var state = { ...captureState(), focusedFoundupId: foundupId };
+      if (!validBrowseCaller(state)) return false;
+      delete state.activeVideo;
+      window.history.replaceState({ ...entry, [BROWSE_HISTORY]: state }, '');
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function browseHistoryCaller() {
+    if (!isPublicBrowseRoot()) return null;
+    var entry = window.history?.state;
+    var state = entry?.[BROWSE_HISTORY];
+    return !entry?.[VIEW_HISTORY] && validBrowseCaller(state) ? state : null;
+  }
+
   function restore() {
-    var state = loadState();
+    var tf = window.mallTileField;
+    if (isFractalActive(tf)) {
+      var fSaved = loadFractalState();
+      if (!fSaved) return false;
+      if (!isValidFractalState(fSaved)) {
+        clearFractalState();
+        return false;
+      }
+      if (typeof tf.restoreFractalNavigationState === 'function') {
+        return tf.restoreFractalNavigationState(fSaved) === true;
+      }
+      return false;
+    }
+
+    var navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
+    var caller = navigation?.type === 'back_forward' ? browseHistoryCaller() : null;
+    var state = caller || loadState();
     if (!state) return false;
 
     // Validate stored state shape — clear and bail if corrupt
@@ -516,7 +689,6 @@
       return false;
     }
 
-    var tf = window.mallTileField;
     if (!tf) return false;
 
     if (selectedProduct) {
@@ -559,11 +731,17 @@
       restored = true;
     }
 
+    if (caller) {
+      var dock = window.mallVideoProjection?.getScopedPhoneDock?.(null, { includeDesktop: true });
+      if (dock?.isDefaultContext()) dock.setValue(state.fieldScope?.query || '');
+    }
+
     // Restore scroll position (deferred to next frame for layout)
-    if (state.scrollTop || state.scrollLeft) {
+    if (caller || state.scrollTop || state.scrollLeft) {
       requestAnimationFrame(function() {
         // A product selection can occur before this deferred video restoration.
         if (selectedProduct) return;
+        if (caller && tf.restoreBrowseCaller?.(caller.focusedFoundupId, caller.scrollTop, caller.scrollLeft)) return;
         if (tf.restoreBrowsePosition?.(state.scrollTop || 0, state.scrollLeft || 0)) return;
         var wrapper = browseWrapper();
         if (wrapper) {
@@ -575,7 +753,7 @@
     }
 
     // Restore active video playback (ordinary Mall only; deferred to next frame)
-    if (state.activeVideo && typeof tf.restoreActiveVideo === 'function') {
+    if (!caller && state.activeVideo && typeof tf.restoreActiveVideo === 'function') {
       requestAnimationFrame(function() {
         if (selectedProduct || selectedVideoScope) return;
         tf.restoreActiveVideo(state.activeVideo);
@@ -628,6 +806,7 @@
     if (selectedProduct || selectedVideoScope) return;
     var entry = window.history.state || {};
     var view = entry[VIEW_HISTORY];
+    if (!view && browseHistoryCaller()) return;
     if (view && !view.retainedPlayer) return;
     if (!entry[BROWSE_HISTORY] && !view?.retainedPlayer) return;
     var player = window.mallVideoPlayer;
@@ -654,6 +833,15 @@
     if (initialized) return;
     initialized = true;
     window.addEventListener('popstate', restoreHistory);
+    if (isPublicBrowseRoot()) {
+      window.addEventListener('pageshow', function(event) {
+        if (!event.persisted) return;
+        var caller = browseHistoryCaller();
+        if (caller) requestAnimationFrame(function() {
+          window.mallTileField?.restoreBrowseCaller?.(caller.focusedFoundupId, caller.scrollTop, caller.scrollLeft);
+        });
+      });
+    }
     // A reload does not reconstruct a hidden live session.
     if (window.history?.state?.[VIEW_HISTORY]?.retainedPlayer) restoreHistory();
 
@@ -747,12 +935,16 @@
     subscribeVideoOptions: subscribeVideoOptions,
     openView: openView,
     closeView: closeView,
+    rememberBrowseCaller: rememberBrowseCaller,
 
     /** Consume a safe, short-lived product return after real member admission. */
     consumeProductReturn: consumeProductReturn,
 
     /** Save current mall state to localStorage. */
     save: save,
+
+    /** Suppress further auto-save writes during sign-out teardown. */
+    suspendSave: function() { saveSuspended = true; },
 
     /** Restore mall state from localStorage. Returns true if state was applied. */
     restore: restore,
@@ -767,7 +959,12 @@
     peek: loadState,
 
     /** Validate a state object shape (for testing). */
-    isValid: isValidState
+    isValid: isValidState,
+
+    /** Fractal navigation state inspection/helpers (separate namespace from flat Mall). */
+    peekFractal: loadFractalState,
+    clearFractal: clearFractalState,
+    isValidFractal: isValidFractalState
   };
 
 })();

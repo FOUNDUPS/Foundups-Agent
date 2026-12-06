@@ -29,6 +29,15 @@ MEMBER_PRESENTATION: Dict[str, Dict[str, str]] = {
             "discoverable-only until tenant handoff is wired."
         ),
     },
+    "classaction": {
+        "theme": "classaction",
+        "hero_label": "DOCS",
+        "hero_mood": "Public documentation reader; participation and team services require separate authority.",
+        "entry_copy": (
+            "Read manifest-approved public GitHub documentation and read-only skills "
+            "in the shared Mall Canvas. Intake and private team services are unavailable."
+        ),
+    },
     "gotjunk_001": {
         "theme": "gotjunk",
         "hero_label": "REUSE",

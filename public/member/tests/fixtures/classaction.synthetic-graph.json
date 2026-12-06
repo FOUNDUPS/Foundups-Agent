@@ -1,0 +1,35 @@
+{
+  "fixture_kind": "SYNTHETIC_TEST_ONLY",
+  "notice": "Harmless invented records for renderer and local handoff tests. No real matters, source editions, attachments, URLs, permissions or backend approvals.",
+  "schema_version": "classaction.guest_research.v1",
+  "scope": "public_mall",
+  "root_tile_id": "tile:foundup:classaction",
+  "tiles": {
+    "tile:foundup:classaction": {
+      "display_name": "SYNTHETIC ClassAction test scope",
+      "tile_kind": "foundup_venture",
+      "parent_tile_id": "tile:mall:root",
+      "children_tile_ids": ["tile:classaction:CUBE-CA-901", "tile:classaction:CUBE-CA-902", "tile:classaction:CUBE-CA-903", "tile:classaction:CUBE-CA-904", "tile:classaction:TILE-PLUS-PROPOSE", "tile:classaction:TILE-DOC-90", "tile:classaction:action.attorney_portal", "tile:classaction:action.skills_feedback"],
+      "metadata": {"foundup_id": "classaction", "foundup_kind": "application", "fixture_kind": "SYNTHETIC_TEST_ONLY"}
+    },
+    "tile:classaction:CUBE-CA-901": {
+      "display_name": "SYNTHETIC example one",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": ["tile:classaction:action.harmed", "tile:classaction:action.attorney_portal", "tile:classaction:action.add_documentation", "tile:classaction:action.assign_compute", "tile:classaction:action.reaction_video", "tile:classaction:TILE-DOC-91"],
+      "metadata": {"classaction_case_id": "CUBE-CA-901", "traction": {"status_label": "SYNTHETIC", "supporters_count": 0, "verified_claimants_count": 0, "compute_assigned_cu": 0}}
+    },
+    "tile:classaction:CUBE-CA-902": {"display_name": "SYNTHETIC example two", "parent_tile_id": "tile:foundup:classaction", "children_tile_ids": ["tile:classaction:TILE-DOC-92"], "metadata": {"classaction_case_id": "CUBE-CA-902"}},
+    "tile:classaction:CUBE-CA-903": {"display_name": "SYNTHETIC example three", "parent_tile_id": "tile:foundup:classaction", "metadata": {"classaction_case_id": "CUBE-CA-903"}},
+    "tile:classaction:CUBE-CA-904": {"display_name": "SYNTHETIC example four", "parent_tile_id": "tile:foundup:classaction", "metadata": {"classaction_case_id": "CUBE-CA-904"}},
+    "tile:classaction:TILE-PLUS-PROPOSE": {"display_name": "SYNTHETIC propose control", "parent_tile_id": "tile:foundup:classaction", "metadata": {"classaction_action": "propose_launch", "plus_launch_tile": true}},
+    "tile:classaction:TILE-DOC-90": {"display_name": "SYNTHETIC overview", "tile_kind": "opus_item", "parent_tile_id": "tile:foundup:classaction", "metadata": {"doc_id": "TILE-DOC-90", "edition_revision": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "sections": [{"section_anchor": "synthetic-overview", "heading": "Invented test overview"}], "chapter_excerpt": "# SYNTHETIC overview\nThis is invented renderer test text, not a source document."}},
+    "tile:classaction:TILE-DOC-91": {"display_name": "SYNTHETIC document one", "tile_kind": "opus_item", "parent_tile_id": "tile:classaction:CUBE-CA-901", "metadata": {"doc_id": "TILE-DOC-91", "classaction_doc_id": "TILE-DOC-91", "primary_case_id": "CUBE-CA-901", "applicable_case_ids": ["CUBE-CA-901"], "edition_revision": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "sections": [{"section_anchor": "synthetic-section-one", "heading": "Invented section one"}, {"section_anchor": "synthetic-section-two", "heading": "Invented section two"}], "chapter_excerpt": "# SYNTHETIC document one\n## Invented section one\nA harmless local navigation fixture.\n## Invented section two\nNo factual case claim or source attachment."}},
+    "tile:classaction:TILE-DOC-92": {"display_name": "SYNTHETIC document two", "tile_kind": "opus_item", "parent_tile_id": "tile:classaction:CUBE-CA-902", "metadata": {"doc_id": "TILE-DOC-92", "primary_case_id": "CUBE-CA-902", "edition_revision": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "sections": [{"section_anchor": "synthetic-other-section", "heading": "Invented other section"}], "chapter_excerpt": "# SYNTHETIC document two\nSeparate harmless scope for isolation tests."}},
+    "tile:classaction:action.harmed": {"display_name": "SYNTHETIC harm control", "parent_tile_id": "tile:classaction:CUBE-CA-901", "metadata": {"classaction_action": "harmed", "classaction_case_id": "CUBE-CA-901"}},
+    "tile:classaction:action.attorney_portal": {"display_name": "SYNTHETIC team control", "parent_tile_id": "tile:foundup:classaction", "metadata": {"classaction_action": "attorney_portal"}},
+    "tile:classaction:action.add_documentation": {"display_name": "SYNTHETIC document control", "parent_tile_id": "tile:classaction:CUBE-CA-901", "metadata": {"classaction_action": "add_documentation", "classaction_case_id": "CUBE-CA-901"}},
+    "tile:classaction:action.assign_compute": {"display_name": "SYNTHETIC compute control", "parent_tile_id": "tile:classaction:CUBE-CA-901", "metadata": {"classaction_action": "assign_compute", "classaction_case_id": "CUBE-CA-901"}},
+    "tile:classaction:action.reaction_video": {"display_name": "SYNTHETIC reaction control", "parent_tile_id": "tile:classaction:CUBE-CA-901", "metadata": {"classaction_action": "reaction_video", "classaction_case_id": "CUBE-CA-901"}},
+    "tile:classaction:action.skills_feedback": {"display_name": "SYNTHETIC feedback control", "parent_tile_id": "tile:foundup:classaction", "metadata": {"classaction_action": "skills_feedback"}}
+  }
+}

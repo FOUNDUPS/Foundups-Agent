@@ -1,7 +1,7 @@
 # WSP 104: FoundUp Route Namespace and Tenant Isolation Protocol
 
 **Status**: ACTIVE
-**Version**: 1.0
+**Version**: 1.1
 **Date**: 2026-04-10
 **Author**: 0102 (architect)
 **Dependencies**: WSP 3 (Domain Organization), WSP 49 (Structure), WSP 57 (Naming), WSP 71 (Secrets), WSP 78 (Database Scaling), WSP 83 (Documentation Tree Attachment), WSP 85 (Root Directory Protection), WSP 97 (Execution Prompting), WSP 98 (Mesh-Native Architecture), WSP 102 (FoundUps Web Design)
@@ -237,14 +237,14 @@ This prevents cache poisoning and makes quota/cleanup tractable at 100+ FoundUps
 - route family registration
 - manifest validation
 - entitlement and launch gating
-- shell navigation chrome
+- the Fractal Mall tile field, active player/canvas, dock, navigation and return state (WSP 102 §8A)
 - cross-FoundUp search entry
 - cross-tenant handoff rules
 
 ### 7.2 FoundUp Owns
 
 - landing content specifics within its namespace
-- product UI and business logic
+- product content, skin, domain actions and business logic within the shared player
 - tenant-local storage and state
 - tenant app routing under `/app`
 - tenant-specific service worker and caches
@@ -318,6 +318,13 @@ Before a FoundUp is admitted to the shell catalog, validate:
 - any service worker scope is bounded to the tenant app path
 - manifest fields and route values are internally coherent
 - entry route preserves shell authority and tenant isolation
+- for Mall presentation, the registry entry and any approved vanity hostname
+  select the same stable FoundUp in the shared Fractal Mall player. A
+  cross-origin doorway restores permitted navigation through an allowlisted
+  handoff. Access, private media and local storage remain scoped at each origin.
+- for a claim of player integration, open a container, select a leaf, change
+  its supported view and return to its caller through each entry. Record the
+  result separately from discovery-only registration and domain provisioning.
 
 Optional but recommended:
 

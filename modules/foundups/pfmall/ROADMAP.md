@@ -1,29 +1,101 @@
 # p.fMALL Roadmap
 
-## 2026-11-27 — Projection-aware contribution seam (#2439)
+## 2026-12-05 — Consolidated public root, state and WAVE acceptance
 
-IMPLEMENTED_CANDIDATE: a shared presentation predicate distinguishes public
-Mall browsing from a genuine HPC projection, including approved preview hosts.
-Keep the former read-only and the latter's existing gated Add Video entry.
-This layer changes no server authorization, player, catalog or stored preference.
-The separate public-homepage lane must reconcile its broad inline host guards
-to this predicate when integrated; do not absorb that unmerged branch wholesale.
-Exit gates: actual-source route/event tests, browser regression, independent
-review and exact-head checks. Canvas/About stage parity, Podcast, actual
-contribution service and current physical-phone playback remain open.
+**SPECIFIED_NOT_IMPLEMENTED / runtime acceptance open.** The
+[master decisions FMA-01–08](../docs/FOUNDUPS_MASTER_ARCHITECTURE.md#fractal-mall-consolidation--5-december-2026)
+and [acceptance FMA-T1–T4](../docs/PFMALL_MALL_NAVIGATION_CONTRACT.md#15-fractal-mall-consolidation-acceptance--5-december-2026)
+control overlapping older defaults. Specify foundups.com → Play, all approved
+public FoundUps by default, root public-document collections, separate workspace
+and floating-media state, typed reciprocal relationships and WAVE at every depth.
+Public browsing and approved documentation do not require economic entitlement.
 
-## 2026-11-27 — Shared dock/settings continuation (#2439)
+Sequence the existing owners: architecture/security documents and paper-readiness
+review; one Wave 5 shared-file integration with ClassAction/Antigravity; then
+independent exact-build replay and physical-device gates before any separately
+authorized release. Keep P1–P4 open. Do not duplicate the research manuscript,
+fractal-mall repository or active application lanes. Tap controls qualify first;
+six-icon HUD, optional gestures, smaller rail and About continuity follow the
+same shared ownership. Existing HTML/Markdown Canvas stays; Mirador remains a
+later bounded scan-viewer trial. Documentation merge does not deploy any target.
 
-IMPLEMENTED_CANDIDATE: see the current navigation contract and shared incident.
-Keep options on Dock +, validated preferences, leftward Full Video queue gesture,
-separate floating/tucked behavior and provider input boundaries. Add settings
-regressions as a separate bounded CI gate; retain every existing full-suite case.
-Phone overlay/typing geometry and HPC app-artwork links extend shared owners.
+## 2026-12-03 — Read documents and reply at the source
 
-Exit evidence: exact-head full + settings matrix, independent review, required
-checks, resulting main SHA/CI. Physical iPhone remains separate. No deployment
-or unapproved preview follows from merge. Add Video editor/eligibility and real
-Image/Podcast collections require their owning feature contracts, not player code.
+Planned for the shared Play experience. Enter a FoundUp through its ordinary tile. In Class Action, All shows cases alongside approved document tiles with Overview as the first document. Swipe up on the shared Search Dock to choose Documents or Cases in the same grid. Each approved document also appears in the sortable rail beneath the existing WikiTube Canvas. Returning from a reply restores the selected document, revision, passage and reading position, or the source video and playback position.
+
+On a tap of the existing Search Dock camera, the Mall records the FoundUp and the selected target. For a document it records a stable ID, revision and optional passage. For a video it records the source ID and optional timestamp. The server issues a short-lived reply intent scoped to that person, target and action. It rechecks authorization and expiry when the reply is attached. Keep private source identifiers and locations out of public URLs and provider titles, descriptions and other metadata.
+
+AutoPost handles one clip up to 60 seconds, lets the participant review it and obtains explicit consent to unlisted sharing before publication. Anyone with the unlisted link can watch and reshare it. AutoPost returns the confirmed provider video ID. The Mall attaches it once under the original source and shows eligible replies as Replies or Video tiles in the same WikiTube view. The Mall owns visibility, moderation and revocation. A revoked or moderated reply leaves the rail and search. A failed or uncertain save leaves the reply pending or failed. The companion camera work uses the existing Class Action reaction flow. [AutoPost review](https://github.com/FOUNDUPS/autopost/pull/16)
+
+First proof uses a synthetic document passage, a synthetic video timestamp and a mocked save. Check the exact return position, one reply after a retry, and no published result after failure, expiry or loss of permission. Exercise the sortable rail with a harmless reading copy approved for public display. AI-assisted public research follows the same approval process as other public sources. Future attorney or team material requires the appropriate team grant and source permission. Keep private Drive originals and their URLs out of guest payloads, links and embeds.
+
+### Shared Search Dock and return from AutoPost
+
+Proposed for joint testing on HPC, Play and the AutoPost camera. Keep the floating Search Dock compact and translucent while idle. Give it a solid background when it receives focus, opens on an upward swipe or is actively used. Use the same placement and interactions on all three surfaces, with clearance for the camera shutter and recording controls.
+
+For a camera launched from the Mall, the recommended Return action is visible and labeled. A single tap, keyboard activation or VoiceOver activation should invoke the established caller-return contract and restore the FoundUp, selected tile, document passage and revision or clip position, view and scroll. Continue to support the documented Dock Camera-as-Return action while comparing the designs. A Red Dog long-press for Return is an optional prototype. Leave its default binding open for future hold-to-talk. [Existing camera-return contract](../docs/PFMALL_MALL_NAVIGATION_CONTRACT.md)
+
+Future voice interaction starts off. It would require deliberate activation and microphone permission, with release-to-stop or a visible Stop control and a bounded timeout. The choice between 10 and 30 seconds remains open. First assess HUD visibility and Return on the synthetic source journeys with keyboard and VoiceOver. Microphone use has a separate acceptance test.
+
+## 2026-12-02 — Qualify one player across FoundUp entry points
+
+The [shared-player contract](../docs/FOUNDUPS_MASTER_ARCHITECTURE.md#one-fractal-mall-player)
+applies to Play, HPC, Vote, ClassAction and future FoundUps. The graph backend,
+public projection and client landed in [#2462](https://github.com/FOUNDUPS/Foundups-Agent/pull/2462).
+The shared HPC and Vote presentation work landed in [#2459](https://github.com/FOUNDUPS/Foundups-Agent/pull/2459).
+The open integration is to connect tiles and their content to the same stage
+on the ordinary hosted entries. Prove a scoped host and in-Mall entry reach
+the same collection, a document and its related Video view round-trip to the
+same source revision, and a second FoundUp can use the contract through its
+manifest and adapter. Record actual hosted and physical-device results.
+
+## 2026-11-27 — Wave 5 public Play and shared BYOF stage acceptance
+
+**SPECIFIED_NOT_IMPLEMENTED.** The existing
+[navigation contract section 14](../docs/PFMALL_MALL_NAVIGATION_CONTRACT.md#140b-wave-5-public-play-and-byof-stage-acceptance--2026-11-27)
+now records the compact overlay dock, dock-origin scoped Mall/Canvas–Video–Podcast
+picker, same-footprint app-owned canvas/video swap, full-surface canvas gestures
+and caller/queue/scroll restoration. Reuse the existing shared owners, with HPC
+as the testbed. Keep the public homepage/guest-routing patch independent of
+unmerged #2439 and the full stage; no HPC branch or acceptance claim is imported.
+
+Qualify public Play discovery and apex protected-FoundUp admission separately
+from universal-stage delivery. Extend existing geometry, gesture, scope, return
+and admission fixtures, record actual stage/queue/dock rectangles at the shared
+breakpoints, then qualify the exact signed-out isolated expiring preview.
+Canvas parity, Podcast behavior and physical Safari/Home Screen acceptance remain
+open until measured. No production, DNS, new access or advocacy publication
+follows from this planning update. Preserve the existing private BYOF brief and
+all dated owner/source/provider evidence.
+
+**2026-11-28 continuation:** fresh deliberate video selection on a wide
+desktop with hover and a fine pointer now targets WikiTube; phone/coarse input
+continues to target Floating and explicit saved choices take precedence. The
+Wave 5 candidate changes the existing preference owner and bounds desktop
+WikiTube's portrait media area, keeping its queue and compact overlay Dock
+reachable. Exact-source browser qualification and any new test delivery remain
+separate from the unchanged earlier phone preview.
+
+The same existing acceptance now requires actual permitted component navigation
+within a FoundUp and AutoPost's shared Dock Camera action to return to the
+validated caller, separate from its capture shutter. Shared gestures, card flip,
+Fullscreen, module composition and camera return must be qualified through their
+existing owners. The graph client remains unmounted; cross-links are not proof
+of component ownership, and the admitted graph/source-file API cannot be exposed
+anonymously. AutoPost's existing draft owner must supply the shared search and
+caller adapter. These are pending implementation/verification, not new stages or
+results inferred from the desktop preference change.
+
+Phone-test comparison uses the full Mall merged by #2459 on 2026-11-26 (core UI
+at main f67), separately from the three-card entry smoke and the private floating
+prototype. The representative Wave 5 fixture uses public posters and labeled
+controlled sample art/media, retaining source identity and guest admission.
+The entry candidate repairs inherited poster theme resets and the public Play
+phone field's reserved dock block in the existing shared stylesheet. These
+bounded fixes do not implement the universal canvas/player swap, dock type
+picker or Podcast. Keep exact baseline/candidate, viewport measurements, retained
+failures and physical-phone status in the existing Wave 5/BYOF record; do not
+promote prototype or emulated-browser evidence to a public/device acceptance.
 
 ## 2026-11-25 — VOTE typed-media integration
 
@@ -93,7 +165,9 @@ cross-FoundUp dock scope and fixed video-gesture assumptions where they conflict
 The `+` menu orders the **AI list first**, **Video** next, then existing
 functional scope actions. Video is a visible top-level choice within thumb
 reach. Deliberate tile tap offers Floating / WikiTube / Fullscreen, with
-**Floating the confirmed default**. Separate preferences control pinch-out
+the responsive default reconciled2026-12-05: WikiTube at width≥900px with
+hover and a fine pointer, Floating otherwise; valid saved tile choices win.
+Separate preferences control pinch-out
 (WikiTube or direct Fullscreen), pinch-in from Fullscreen (WikiTube or Mall
 tiles), and swipe-up on the video (WikiTube or Mall tiles). No forced WikiTube
 intermediate is required when Fullscreen is selected. Pinch/collapse defaults

@@ -1,0 +1,159 @@
+{
+  "artifact_files": {
+    "automation-at-close.json": "5f4510bfbc53d1d4ef5ec064059408eff051cd9dd1b79779a24c095997fdcca4",
+    "browser-gate.json": "7931859ae1466419674b0bbaf3f11da19694d781b67fc665951d8d0688a7388b",
+    "build-preview.mjs": "114cde46ad86951b32445cb8f84b31c4d3613ea555251954f279b1b1e66bd843",
+    "independent-audit.json": "67cfb1b4eb17e6d55394799ec528cc0948b649653a4d9c126ae7a8d77bc6764f",
+    "independent-oracle.mjs": "48edb9a9bdcf335809cf2f347d60f90fb7cbb7a5a6683012dad3adaa8ec3e72c",
+    "invocation.json": "b16b1f00e691c4f3c3244de9169b2deb7a372c5ce5d9c1a1d818e50daa02da2a",
+    "layer-command-production-client-retrieval-20261105.json": "90c815b9fcfdbe82ce4de6744032bdbab782bc8c3e9c8596234163768630f76b",
+    "node-tests.txt": "c259c6b3b44daad89baee91db7a8203f6f0d9a38713fd40d8ec4d7428977ddc7",
+    "preview-build.json": "ce5931cb8b97cfe1feddbf2cf91123a515eb2faeddbc106c5aa9517a402e21db",
+    "production-lab.html": "a22ef554086a86403d350bb9f1a343da5e30722b2a1e797edf43bc350a55bed4",
+    "source-snapshot/modules/foundups/layer_command/INTERFACE.md": "00d2a69a2d47047dba6e8d9d0d18ffcea4d81b8a4c001fbf919067c06296b6fb",
+    "source-snapshot/modules/foundups/layer_command/ModLog.md": "7d46527033d043be6dbef8f93d0d75b650955c20ee18bf38d6abb0f25cff25d3",
+    "source-snapshot/modules/foundups/layer_command/README.md": "0e62abe011a3f6e010223e1e3e8dddc4f2d9b47b38da52b44f720bf55f6ef1d6",
+    "source-snapshot/modules/foundups/layer_command/ROADMAP.md": "45a276cdc80c41dfe04b557865e281e135715e6773b21883d0ed57bdc75b6781",
+    "source-snapshot/modules/foundups/layer_command/docs/PRODUCTION_CLIENT.md": "3af4b4829738f85d01a7569b69ef9957fdcd0c660c1fed490a429ebd87613ad6",
+    "source-snapshot/modules/foundups/layer_command/docs/PRODUCTION_EXPORT.md": "19997e3802b153f9ca83e457c2943a634f6409f5d2d89d81a3b756a655fdd81a",
+    "source-snapshot/modules/foundups/layer_command/frontend/production/app.mjs": "2d3d359d4065c45cca776f559a6da88b3fd5224e3a79467e641799695019350f",
+    "source-snapshot/modules/foundups/layer_command/frontend/production/index.html": "7e9f5aa9694563ac48da0c4b87fe112c7406fe50197760595062b62267365606",
+    "source-snapshot/modules/foundups/layer_command/frontend/production/view.mjs": "0624d2ab42758783d7f3bd7a4c414e8ca98beea90e6f843d2ac09113743f3851",
+    "source-snapshot/modules/foundups/layer_command/tests/README.md": "d7be26c7d71cc1cad64421d11cd88140b3556483b63ddd7f90d4470274d04d57",
+    "source-snapshot/modules/foundups/layer_command/tests/TestModLog.md": "cd705f6c65f14133df3ad504e88cfb2b8ae4a719e5f8b06ba9bff74fb577ffe2",
+    "source-snapshot/modules/foundups/layer_command/tests/production_client.test.mjs": "0c22c3071d83f1cb7b03019b544636c65c2b9a4d9bd3884d161bfea00da3098b"
+  },
+  "artifact_root": "O:\\AgentData\\RSI\\scratch\\layer-command-production-client-20261106",
+  "browser_gate": {
+    "allowed_protocols": [
+      "http:",
+      "https:"
+    ],
+    "alternate_surface_or_bypass": false,
+    "iab": "unavailable",
+    "requested_protocol": "file:",
+    "screenshot": null,
+    "server_started": false,
+    "status": "BLOCKED_BY_BROWSER_URL_POLICY"
+  },
+  "browser_verified": false,
+  "canonical_private_games": 0,
+  "canonical_reservations": 2,
+  "canonical_retired_ids": 8,
+  "default_app_changed": false,
+  "endpoint_added": false,
+  "existing_ui_unchanged": {
+    "modules/foundups/layer_command/frontend/game/app.mjs": "5da8f0c4a91f2914db4315f17202a8d4c1ed0ae2b3d66412a30f712842e496fd",
+    "modules/foundups/layer_command/frontend/game/index.html": "9c92fadd8fa491dfb51b0e53596ba7dfb1b3bad9ef131b8a21b9f578e706acb0",
+    "modules/foundups/layer_command/frontend/game/manifest.webmanifest": "763410ab5031b55389a2e36bb5e8ad4e74a6f82a35d81e655e087ea4ffcfd33c",
+    "modules/foundups/layer_command/frontend/game/pixel.mjs": "9672f61ffc190de773bed32db37a7fe254c8d796f766a1dee4ccdf4170e5c8cc",
+    "modules/foundups/layer_command/frontend/game/style.css": "eae625a6569b8440674451a4aa18ab74bd9cb005af6e04844b5cd6897280fc78",
+    "modules/foundups/layer_command/frontend/game/sw.js": "6eae99e410dbd4751f9c78a10254dd052f460021add75e2e527340729dbaf449",
+    "modules/foundups/layer_command/frontend/region/app.mjs": "3207dbcc681f12f5611db3247ffe45296cca8e5c381fde1f9a9bd18118d383c8",
+    "modules/foundups/layer_command/frontend/region/index.html": "63b7a0c3677753fd8591ac2f264ee4656ec961abf97baa0be21684d8526b5379",
+    "modules/foundups/layer_command/frontend/region/manifest.webmanifest": "f538b34c8dbfb9b08a5d66bd81e2791c6c371a48ae2589ebce9a8e4dfd578e0e",
+    "modules/foundups/layer_command/frontend/region/style.css": "24fa7c1c6bc12194fc3c942710e36d2c33d9ad01e91b2b70f80701dcf62686f0",
+    "modules/foundups/layer_command/frontend/region/sw.js": "f92b1483a842ce59da0b90a613a53459149583eedcd731a8e0502198ba2e4cfe",
+    "modules/foundups/layer_command/frontend/region/view.mjs": "d3b0b32334b93517f61d332722fb7902fe1d11eff74ba429c629dd0f1aac48aa"
+  },
+  "independent_audit": {
+    "bindings": [
+      {
+        "frames": 73,
+        "input_sha256": "0b3abd98eec3837a335355983c0259e2f0a4cf0856dd15a8f17d6d98e419dbaa",
+        "perspective": "A"
+      },
+      {
+        "frames": 73,
+        "input_sha256": "517ccdba90cd0d71046b33317cafd84cb4a7a62961429685a6e55dfee895dbc4",
+        "perspective": "B"
+      },
+      {
+        "frames": 73,
+        "input_sha256": "04ad1b0c743d85f0f8e38a963bcc87a0018fdc5fcfc7adbda1a71242589b7966",
+        "perspective": "spectator"
+      }
+    ],
+    "browser_verified": false,
+    "frames": 219,
+    "network_calls": 0,
+    "ready_events": 8,
+    "server_started": false,
+    "status": "INDEPENDENT_REAL_EXPORT_CLIENT_CONFORMANCE",
+    "views": 3
+  },
+  "legacy_core_sources_unchanged": {
+    "arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "campaign.py": "1c4163ef7b75fa847d28a7cf4995be9e1b065151087cbaced151c7dc3fa3d0cc",
+    "campaign_memory.py": "ff9d9c192904946245315f64f67cdfd58a9a90595da6ed94ae04c5d36dce7976",
+    "experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "local_policy_schema.py": "df39a82a8f233436c4ee91c46987832656adb3865f0d4e56056e74201effd2d1",
+    "local_runtime.py": "c3812ef03113985e6fffeb73440238ba1fc1c10093ac7d33e70a9e63fdfbc3d2",
+    "native_runtime.py": "a33578017120484e50a5030607cd78af4150fa5e427602328906bed3eb5d24df",
+    "run_local_campaign.py": "6a0b7bf1289ba497942efd99a2276a34b6af7d10313261e1f4c2541bdf989ab3",
+    "run_native_campaign.py": "42f4fc298b6c2e6aadf9087282ab665b36891a33837cbb03afb18cc5bda5c890",
+    "runtime_adapter.py": "72745d6fcf7aec3e48228b12a57d452b4198713f757d433026f4a19262c7554a"
+  },
+  "legacy_worker_sha256": "ecb71c793a25d5bad23e8cf8d7c29af242221b3322739793ba78079f3fc5568e",
+  "limits": [
+    "Component mocks are not browser visual proof.",
+    "Only portable public replay.json is admitted; provenance is not authentication.",
+    "Standalone file preview blocked by URL policy; no server or workaround launched.",
+    "Source entry is separate from current regional/default app and is not served by its allowlist."
+  ],
+  "local_model_calls": 0,
+  "next_action": "Manual012review or separately approved HTTP preview, then real browser/responsive/offline verification before integration.",
+  "node_tests": {
+    "client": 6,
+    "passed": 9,
+    "regional": 3
+  },
+  "paid_ledgers_unchanged": {
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-20261102\\native-budget.json": "ab6f501d58093b0819c65c117dc5afd3a20eb73eab9f7711b6c505a2f7fcfa97",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v2-20261102\\native-budget.json": "bf61fc947de7809b429962f34bd9f2f573030dd6fe20094243cf995be3c71c29",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v3-20261102\\native-budget.json": "9aee8d68f3e45dc82811804e1b89c7c78569feadeebe560ceb07616311892cc3",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-commander-20261103\\native-budget.json": "ad99c2c35c06f5ada3c4e1887c3ba901fffbb7a61af1b9b6a47933e28d6e59d6"
+  },
+  "pinned_owners_unchanged": {
+    "arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "construction.py": "90c0a59f6ea691c774bcfd7653ea297b5e7d308add472b7ab758a597ad5672f2",
+    "local_web.py": "bd3a15c9a56533b08dd7e3b522f185682bcb33d9137bc1c33c9a868498b18260",
+    "production_export.py": "1b42a4f9770405b4e435e43fd279a6cb093aa17c6f3cff080fcd2d2f1f527099",
+    "region.py": "21d0fd23c06f5c8679732bcc50cf371640b353fc61ae1553e998079fde170694",
+    "regional_evaluation.py": "258ba48069c71dc155e351a19dc4054d3c5144bba9219ad10b0ba5d04d2b1a67",
+    "regional_phase.py": "5845c3b91cd799cd671f029e0f963577b2f362d4df6b870013a54023de7f50cb",
+    "regional_splits.py": "55a1db36259b10a58b966d8e6d4a49c134faddf0cc387b19ba411c6eb323b4cd",
+    "replay_export.py": "400b059e63a68efbdd59ddf665ceca5aaa68e9d3551fe41638346eb3ddc2351f",
+    "shared_economy.py": "21006709727353b7e157fffea5dd8a770e97f595d0ff7c24a67af784d181ac59"
+  },
+  "policy_retained": false,
+  "preview": "O:\\AgentData\\RSI\\scratch\\layer-command-production-client-20261106\\production-lab.html",
+  "production_promotion": false,
+  "provider_calls": 0,
+  "recorded_utc": "2026-11-05T15:12:16.547342+00:00",
+  "responsive_verified": false,
+  "retrieval": {
+    "freshness": "UNKNOWN",
+    "index_gap_detected": true,
+    "mode": "lexical",
+    "noise": "Protocol noise reranked to exact pixel/view/export owners and mandatory docs; optional memory doc absent."
+  },
+  "schema": "layer_command_production_client_receipt.v1",
+  "source_files": {
+    "modules/foundups/layer_command/INTERFACE.md": "00d2a69a2d47047dba6e8d9d0d18ffcea4d81b8a4c001fbf919067c06296b6fb",
+    "modules/foundups/layer_command/ModLog.md": "7d46527033d043be6dbef8f93d0d75b650955c20ee18bf38d6abb0f25cff25d3",
+    "modules/foundups/layer_command/README.md": "0e62abe011a3f6e010223e1e3e8dddc4f2d9b47b38da52b44f720bf55f6ef1d6",
+    "modules/foundups/layer_command/ROADMAP.md": "45a276cdc80c41dfe04b557865e281e135715e6773b21883d0ed57bdc75b6781",
+    "modules/foundups/layer_command/docs/PRODUCTION_CLIENT.md": "3af4b4829738f85d01a7569b69ef9957fdcd0c660c1fed490a429ebd87613ad6",
+    "modules/foundups/layer_command/docs/PRODUCTION_EXPORT.md": "19997e3802b153f9ca83e457c2943a634f6409f5d2d89d81a3b756a655fdd81a",
+    "modules/foundups/layer_command/frontend/production/app.mjs": "2d3d359d4065c45cca776f559a6da88b3fd5224e3a79467e641799695019350f",
+    "modules/foundups/layer_command/frontend/production/index.html": "7e9f5aa9694563ac48da0c4b87fe112c7406fe50197760595062b62267365606",
+    "modules/foundups/layer_command/frontend/production/view.mjs": "0624d2ab42758783d7f3bd7a4c414e8ca98beea90e6f843d2ac09113743f3851",
+    "modules/foundups/layer_command/tests/README.md": "d7be26c7d71cc1cad64421d11cd88140b3556483b63ddd7f90d4470274d04d57",
+    "modules/foundups/layer_command/tests/TestModLog.md": "cd705f6c65f14133df3ad504e88cfb2b8ae4a719e5f8b06ba9bff74fb577ffe2",
+    "modules/foundups/layer_command/tests/production_client.test.mjs": "0c22c3071d83f1cb7b03019b544636c65c2b9a4d9bd3884d161bfea00da3098b"
+  },
+  "source_head_before": "6fac5e2e2656f11f35af59ff1fd613e4eb0b389b",
+  "true_offline_execution_verified": false,
+  "truth_classification": "IMPLEMENTED_COMPONENT_VALIDATED_BROWSER_BLOCKED"
+}

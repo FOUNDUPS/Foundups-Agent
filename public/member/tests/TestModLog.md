@@ -1,28 +1,511 @@
-## 2026-11-27 — Projection-aware Add entry continuation (#2439)
+## 2026-12-05 — Retain the hosted provider-message obstruction
 
-- Preserve all existing fixture paths; public root Add now asserts denial while
-  both HPC selected-video review cases retain their explicit admission checks.
-- Add the root/HPC/Vote/invalid/admission/host matrix and stale or forged dock
-  event checks. Actual-source routing21 and preferences22 pass locally.
-- Independent browser review and exact-head hosted CI remain separate gates;
-  existing physical/provider holds are unchanged. No preview or production write.
+Both hosted481e6ad6 browser owners completed successfully across desktop and
+three phone sizes. Independent pixels still held release: the visible primary
+provider message crossed the image rail in Chromium and WebKit desktop. The
+source link is clear. Preserve that counterevidence and require actual message
+text bounds to avoid visible rail items and Dock controls on the successor.
+Keep native-provider state changes and physical-device coverage separate from
+functional/model passes. WSP50/71/97/99.
 
-## 2026-11-27 — Continue #2439 shared dock/settings qualification
+The successor advances the existing shell/cache/query generation to v30. Its
+worker fixture includes v29 among obsolete member generations and keeps foreign,
+poster and property caches. Fresh/warm browser and actual prior-worker upgrade
+evidence remain separate gates; changing a cache label does not prove upgrade.
 
-- Independent review caught the ordinary/VOTE + upward-swipe regression;
-  restore the original shared callback outside HPC and add cross-projection cases.
-  The new settings matrix has a finite240s budget; original gates are unchanged.
-- Reconciled current main without replacing shared Mall/player/auth owners.
-- Visual readback found the small red dog painted but blending into campaign art.
-  Use an opaque app-owned badge, preserve geometry/hit areas, and verify actual
-  logo-pixel contrast. Retain full-phone/settings CI JSON under distinct names.
-- Candidate: Dock + only settings/touch handling, preserved grouped preferences,
-  global visible Autoplay, Full Video LEFT and independent parked gestures;
-  compact phone dock/typing, First/Last Add Video, dock type picker and inset dog.
-- One-time physical Close freeze remains unconfirmed. Controlled baseline and
-  successor tests, independent review, exact-head CI/main and delivery are separate.
-- Add Video feature/eligibility service and Image/Podcast integration remain open;
-  no speculative auth/provider/permissions or publication. WSP00/15/22/50/71/91/97.
+At e58ce989, stable visible-cue captures passed across both engines and all four
+sizes, but the message moved the stage31px in every configuration. Preserve that
+independent hold. Extend the existing Dock-loan VM for measured rail height,
+resize-observer ownership and cleanup. Rendered acceptance must also compare
+the actual viewer/stage before READY, after READY and after the saved capture;
+positive message clearance alone is insufficient. The unreleased v30 generation
+is retained; no successor browser pass or preview refresh is implied.
+
+## 2026-12-05 — Retain the image visual hold before source-link repair
+
+At9af68495, Chromium passed15 local cases, including four image sizes with three
+cycles each. Independent pixels held acceptance because the canonical image
+source intersected the rail. WebKit passed11 existing cases but its image cases
+were blocked by the closed fixture's blob routing; a separate read-only request
+diagnostic observed the same-origin blob image request being aborted. These are
+counterevidence, not successor acceptance. Extend the factory source-order
+assertion; current source and rendered visibility gates remain pending.
+WSP50/71/91/97/99.
+
+## 2026-12-05 — Verify the pinned-image owner and retain existing regressions
+
+On the owned dirty overlay above e871c918, pinned Node v24.11.1 ran through the
+existing finite Windows Job owner with complete bounded captures and unchanged
+source/tool hashes. Five syntax checks passed. Stage57, About6, routing26,
+admission/preferences25, scoped collections14, rooms14, product/worker30 and
+member boot35 passed:207 VM checks total.
+
+The13 added actual-function stage cases cover exact HPC image admission and
+About default; duplicate/wrong scope/active object/pin/path negatives; distinct
+cache identity; three image/Back node/query/scroll returns; singleton rail/search
+and retained-video guards; image Chat context/unavailable/Back/stale purge;
+late completion after another view/scope; latest-at-mount reading/query snapshot;
+HUD-owned pause through a delayed provider acknowledgment and Video return;
+Close/explicit-pause cancellation; truthful image grip label/restoration; real
+public WebP byte hashing; wrong MIME/changed bytes/oversized stream cancellation;
+and aborting a pending decode with Blob URL disposal. Existing44 stage cases,
+including the playback-cue correction, were retained.
+
+The fetch and image-decode DOM are adapters in these VM cases. No native image
+decode, browser rendering, full-surface input, hosted preview, physical phone,
+worker upgrade, Home Screen, Camera Return or continuous image pan/zoom claim is
+made. Root retains exact-source security/browser/release gates. Private evidence:
+`image-vm-final-e871-20261205/receipt.json` in the existing Wave5 output owner.
+WSP00/50/71/91/97/99.
+
+## 2026-12-05 — Qualify the three-view follow-up separately from the live release
+
+The existing stage VM now executes the actual scoped startup, eligible tile
+lookup, presentation decision and HUD/Fullscreen dispatcher. It checks saved
+destinations, restored filtered anchors, empty results, preserved active media,
+no manufactured tile gesture/autoplay/history step and content-aware controls.
+The worker fixture advances with v29 and includes v28 in retired owned caches.
+Legacy Theater API tests remain separate from the new canonical HPC entry.
+
+Initial source-bound overlays passed36/25/25 and39/25/25 stage/routing/preference
+checks respectively. The combined17-file overlay then passed42 stage,25 routing,
+25 preference and30 product/worker cases (122 total), including selected-anchor
+restore and persistent Mall return. The final18-file overlay passed42/26/25/30
+(123 total), including the exact dated v29 preview family, existing public HPC
+dispatch and admission/SSO/lookalike-host negatives.
+The distinct legacy filtered-tile injection/close test remains explicit.
+
+The exact957f63aa local335-file composition then passed all11 Chrome cases,
+including three phone CSS sizes, saved views, resting Add geometry, fullscreen
+reading and Back. Matched paused TV/Canvas frames agree; the initial31px
+manual-play status cue is separate. WebKit passed saved views and document
+fullscreen, but all six Add flows exposed an offscreen review close button.
+Explicitly position the two existing review variants within the viewport and
+repeat current-head checks. Prior failures remain evidence; they are not PASS.
+These are controlled-provider results, with remote thumbnails blocked and no
+SW/native playback, generic image Canvas, physical phone, hosted or new
+production acceptance. WSP00/71/91/97/99.
+
+After the review-dialog correction, exact597a483f passed519 selected source
+checks,28 CI checks and both11-case controlled local runs. Its isolated build
+passed eight actual HTTPS functional rows across Chromium/WebKit and desktop,
+414x896,390x844 and402x874 CSS viewports. Each matched-state Video/Canvas
+comparison, approved document Full screen/Back and same-preview worker delivery
+passed. These worker responses do not establish offline cache hits, older-worker
+upgrade or Home Screen persistence; native playback was a separate observation.
+
+Independent pixel review still held release: all three Chromium manual-play
+phone views showed overlapping player-ready and Dock-fallback notices in About
+Full screen. Paused WebKit phone views did not reproduce it. The new repair
+deduplicates those notices through the existing player owner. Its rendered
+acceptance remains pending; prior functional PASS does not clear that visual gate.
+
+## 2026-12-05 — Reconcile the exact current base and approved inventory edition
+
+At12bafe88 all eight uninstrumented Chromium/WebKit core rows passed; failed
+thumbnails stayed128x72 and Video/Canvas frames were identical on desktop and
+414x896,390x844,402x874 viewports. Three visible state cycles passed per row.
+Borrowed-root Dog remains unavailable and WebKit touch input is synthetic.
+
+GitHub's event used base88d0 while its synthetic merge already used14a10e94,
+so the merge-parent gate failed and dependent suites did not run. Normally merge
+that new main; do not waive checks or rerun the stale event. Refresh only the
+already approved mall-papers-index pin/blob and its root document projection.
+The canonical producer and eight public-document tests passed; other four
+records/missing_sources remain unchanged. New-head exact checks are required.
+WSP00/71/91/97/99; no hosted or production success is inferred.
+
+## 2026-12-05 — Reserve the existing rail thumbnail through image failure
+
+Actual60081f2e native trace at390x844 identified the first image changing from
+128x72 to128x128 when complete=true with natural dimensions0x0. Its item grew
+98-to150px, track106-to158px, and rail122-to174px; the shared frame lost52px.
+No keyboard, Dock or hidden control caused this change.
+
+The existing rail image now fills a non-replaced16:9 span at the current card
+width. Remove the disproven early-restore experiment and only its own temporary
+sequence test; all prior21 actual-function cases remain byte-identical. Final
+acceptance observes a genuinely failed visible thumbnail without overriding any
+native rectangle method and retains strict1px frame and8px Back assertions.
+Focused syntax/21VM checks passed; new rendered and hosted gates remain pending.
+WSP00/71/91/97/99.
+
+## 2026-12-05 — Narrow the52px consumer to the existing queue rail
+
+Native89c39e5d trace at390x844 observed queuePanel122-to174px and frame702-to650px
+before any slot variable was saved. Keyboard/viewport and floating Dock were
+unchanged; search, internal Dock, topbar, status and manual controls were hidden.
+Add only bounded rail/track/item/image dimensions and image readiness to the
+same diagnostic. This is evidence collection, not a layout fix or release PASS.
+WSP00/97/99.
+
+## 2026-12-05 — Isolate native frame measurement before another layout edit
+
+At64281350 all three WebKit phone root returns preserved the full card prefix,
+but their first Video-to-Canvas frame still lost52px. The earlier measured-order
+VM is not browser proof. Add a16-sample test-only trace around the existing
+frame's native rectangle read; return its original DOMRect unchanged and record
+geometry before extra style reads. This diagnostic can affect layout invalidation
+and is explicitly not uninstrumented release acceptance.
+
+The canonical HPC probe now waits for the existing presentation-ready marker
+before checking startup playback. The gesture case seeds only previously unset
+optional choices through actual Options controls to a declared explicit test
+baseline, then strictly restores that baseline. Raw unset options are recorded,
+not falsely reported restored; no preference reset API is added. WSP00/97/99.
+
+## 2026-12-05 — Preserve the already browsed root batches
+
+Structured WebKit evidence at282ec289 isolates the root return failure:
+context, HPC focus, selection and scroll were restored; the card IDs shrank
+from18 to12. Capture the existing pager's rendered count in the ephemeral
+player caller and materialize that same bounded catalog prefix before focus.
+The ordinary Back/card-identity assertion remains unchanged. The first phone
+entrance still measured702-to650px after the CSS-only change, so that result
+remains FAIL pending the Dock-restoration measurement repair and replay.
+WSP00/97/99; no second pager, navigation stack or renderer.
+
+The retained WikiTube entrance now restores its existing modal Dock before
+measuring the old media frame. An actual-function sequence regression passes
+with the old queue/clip and paused provider retained; stage VM22/22 passes.
+The borrowed root Dock has no inline Dog; its original root button remains
+outside the modal boundary. Record those Dog paths UNEXECUTED/unavailable,
+while preserving all implemented Canvas, Search-UP and context assertions.
+This is distinct from the qualified HPC Dock and from the tested HUD Chat.
+
+## 2026-12-05 — Strict WebKit slot and return diagnostics
+
+At source8ad3e2d5 all31 GitHub checks and519 focused local checks passed.
+The complete Chromium desktop workspace passed; all three phone rows reached
+and passed their repeated workspace loops and Canvas pinch/presentation checks
+before the probe used an HPC-trial-only Close selector on the ordinary modal.
+Use that modal's actual accessible Close button without changing its waits.
+
+The four WebKit public-origin journeys passed. Local iPhone12 and16Pro then
+reported a52px Video-to-document stage reduction. Make the held Canvas slot
+non-shrinking. A desktop root-return conjunction and iPhone11 pre-click scroll
+comparison also failed; record individual public return fields and capture the
+trusted ClassAction departure after normal click actionability scrolling.
+Keep the same8px return tolerance and geometry/identity assertions. No hosted,
+physical-device, native-provider or production acceptance is inferred.
+WSP00/71/91/97/99; exact-source rendered replay remains required.
+
+## 2026-12-05 — Canvas Full Screen and cross-engine replay correction
+
+Sourcea7213562 passed the complete Chromium desktop workspace journey:
+three visible Video/Canvas/Chat/Back loops, stable1366×758 stage, one provider
+and Dock, paused/playing intent, document place, warm worker and wide alongside.
+At414×896,390×844 and402×874 the same repeated loops also completed before
+the gesture probe tried to click a rail intentionally hidden in Full Screen.
+The probe now returns through its actual pinch-in before using that rail.
+
+The phone image separately exposed a real unused full-screen band and stale
+Canvas label. Full Video now fills its existing media panel; returning to
+WikiTube restores the saved frame. Presentation changes refresh controls and
+leave hidden paused media paused without generating a playback warning.
+Actual-function stage checks pass21/21. The gesture probe measures real
+available geometry, label/aria and playback counters on both selected documents.
+
+A harmless two-context probe reproduced a Windows WebKit proxy interaction:
+opening/closing the routed public context invalidated an earlier local context.
+The public journey now finishes before the worker-enabled context is created;
+closed-network denial and proxy settings are unchanged. The qualified finite
+server helper is unchanged. Fresh exact-source/rendered qualification remains
+required, including the previously blocked WebKit worker-warm path.
+
+CI's remaining projection check identified the approved ClassAction skill's
+missing generated Codex mirror. The canonical tooling producer regenerated it
+without changing its source skill or main-required check.
+
+## 2026-12-05 — Reborrow the shared Dock after retained document entry
+
+Sourcecacb5547 passed519 focused checks and canonical security. Independent
+public-navigation replay passed both engines at desktop and all three phone
+viewports; the remaining402px gesture/theater cases also passed4/4.
+
+The strict workspace replay confirmed the stage stays758px high, then found
+the video rail intercepted the Dock plus after document → Video. Return to
+tiles had restored the shared Dock to its root marker; the retained-document
+reuse branch showed the modal without borrowing that same Dock again. The
+branch now restores its existing WikiTube/theater presentation with autoplay
+off before entering Canvas. Floating presentation remains floating.
+
+Two actual-function checks cover presentation dispatch and three Dock
+loan/restore cycles, retaining one node/host, listener ownership, query and
+context. All19 stage checks pass. Ordinary hit-testing, full repeat loops,
+source-bound scans and final rendered replay remain required; no z-index
+workaround or assertion relaxation is used.
+
+## 2026-12-05 — Preserve the measured stage and public phone overlay
+
+The sourcecfaf8e4b replay passed public root, canonical HPC About/Video/Chat,
+and fresh/worker-warm ClassAction document/Back journeys. Its ordinary
+Watch in Mall → ClassAction document transition then measured a real stage
+height change758→780px at1366×900. The existing desktop WikiTube flex rule
+outranked the retained-frame rule. Two selector qualifications now give the
+saved frame ownership; the strict one-pixel rendered assertion is unchanged.
+
+CI also found the public phone field still reserved the legacy six-rem shell
+footer. Public Play now uses the compact shell bottom padding at every width
+and puts clearance at the scroll tail, allowing content behind the Dock.
+The established media-path contract expects a poster string or absent field;
+the four missing poster fields are therefore omitted rather than null. The
+206-asset generation is rebuilt after verifying the prior owned generation
+atcfaf8e4b before retirement. A full geometry diagnostic is captured on failure.
+
+Stage17 mechanism checks pass. Exact-source scans, media-contract tests and
+fresh rendered desktop/phone replay remain required for these repairs.
+
+## 2026-12-05 — Exact-source public and phone replay checkpoint
+
+Source7d9b26d5 passed469 focused Python checks and canonical tree/history
+security scans. Its controlled public-origin desktop journey passed the root
+and ClassAction document/rail/Back paths and both Papers queries, then found
+that canonical HPC startup playback already hides the grid. The harness now
+uses the existing visible Return to tiles before ordinary clip selection.
+
+Independent Chromium/WebKit regression at414×896 passed14/14 selected cases.
+At402×874,12 cases passed before the finite job deadline; WebKit clean-video
+gestures and theater controls remain incomplete, with no app assertion failure.
+All955 source hashes stayed unchanged and owned processes closed. These are
+controlled browser results, not physical iPhone or native-provider evidence.
+The combined ordinary-control loop and phone Canvas gesture replay remain open.
+
+## 2026-12-05 — Visible retained media and isolated public test boundary
+
+The source739c1ef7 desktop replay exercised all nine approved documents through
+ordinary tiles, scoped rails and the repaired HUD Back. It then stopped because
+the harness filled the Papers query without submitting the Dock form. The
+harness now submits both Papers queries and clearing through Enter.
+
+The existing HPC card-back queue action now provides Watch in Mall. A new
+ordinary-control replay covers that entrance, retained Return to tiles,
+ClassAction reading, three Video/Canvas/Chat loops and the visible alongside
+control. Execution remains pending. Stage17, collections14 and preferences25
+mechanism checks pass, including cached control labels and explicit Play after
+closing the HUD dialog.
+
+The broader CI run exposed a second canonical inline route script, stale
+worker-version assumptions, missing graph-cache cleanup and insufficient
+desktop scroll-tail clearance. The route dispatch now belongs to the sole
+canonical script. Protected cache cleanup passes the existing state30 suite.
+The route and catalog safety suites pass188 checks after the source repair.
+
+ClassAction graph cases31/32 originated only in #2510, not the original merge
+base or current main. Following the existing architecture disposition, their
+behavior coverage now uses clearly marked isolated synthetic fixtures. All32
+graph VM cases pass without skips; cases1–30 remain unchanged. Real editions,
+dossiers and backend authorization remain held with #2510. The production
+artifact must exclude all test files, those fixtures and held payloads.
+
+## 2026-12-05 — Existing HUD Back and cached reading identity
+
+The sourcee35c2b7c desktop journey passed the four document-rail hit targets,
+then found that the shared viewer top-bar Back was hidden in clean HUD mode.
+Canvas now exposes the existing HUD Back/Views controls and hides video-only
+commands. The test follows that visible control instead of a hidden top bar.
+
+A cached document also retained the prior document's playback label. The
+reader now refreshes standalone document status before the cache-hit return;
+retained video status, provider and time remain separate. The actual cached
+branch passes13 context checks. Four existing workspace VM suites are now run
+by the Python gate. Rendered replay remains required.
+
+Mainc4869914 was merged normally after CI detected that its event base and
+synthetic merge base differed. No protection was bypassed. Network evidence
+now distinguishes blocked public font requests from authentication requests.
+
+## 2026-12-05 — Rail clearance, approved Canvas and stage context follow-up
+
+The second source58f8a0df Chromium desktop journey passed README, roadmap and
+skill rail clicks, then the actual Dock bar covered the fourth document. The
+follow-up moves the existing rail above the measured bar without changing the
+stage footprint. Public document participation/editor controls are removed.
+
+Actual pure-function checks also found a missing qualified About renderer,
+missing root shell-kind metadata on document children, and three incorrect
+stage Chat levels/revisions. The existing CEC About helper is reused; stage
+context is now captured independently with each media/document owner. Root
+Canvas retains its real Dock caller for Back. About/root-binding VM6 and
+stage-context VM11 pass; ordinary rendered journeys remain required.
+
+The browser harness now covers real root5 and ClassAction4 document tile/rail
+paths, canonical HPC Video/About/Chat controls, an actual retained Videos/HUD
+Canvas switch, context depths, public action absence and provider readiness.
+Fresh source-bound scans and browser execution are still gates. A fresh
+production HTTP read of the served member worker identified v18 at Hosting
+version67515264566929ee; older previewv26 evidence is not live upgrade proof.
+
+## 2026-12-05 — Public workspace qualification in the existing Wave 5 lane
+
+Source `74341d8343080ab6841137dc0cc308bdf495d856` passed301 focused Python
+checks and canonical tree/history secret scans after three exact, independently
+reviewed public SDK binding renewals. Node routing25, state/worker30,
+preferences25, room14 and collection14 checks passed separately.
+
+The first actual Chromium desktop journey reached the ClassAction document
+Canvas, then an ordinary document-rail click was blocked by the transparent
+shared Dock host. The patch narrows input capture to the visible bar/dialogs
+and makes its host an overlay at every breakpoint. Independent CI also found
+132px of reserved root shell space from the adopted desktop navigation rule;
+the patch removes that reservation while retaining grid tail clearance.
+Rendered replay is required; no passing phone, hosted or physical result is
+claimed. The test now captures the actual inner page before closing it.
+
+CI Python assertions passed but its tracked test registry was stale. The
+canonical producer adds exactly two tests (1945 total,263 quarantined unchanged).
+The existing desktop menu test follows HUD Options to the playback command
+menu. No geometry, queue, admission or protected-check assertions are waived.
+
+## 2026-11-30 — Selected collection paging above the Dock
+
+At the end of the selected EDUIT field, the center of Load more videos
+initially hit the Dock in Chromium and WebKit at 390 × 844, 414 × 896 and
+402 × 874. The same six offline cases passed after applying the existing
+scroll-tail clearance. A normal tap loaded the next page of the EDUIT queue
+and Back restored the card's focus.
+
+The existing public TV browser suite passed 138 assertions across both
+engines with offline transport, including a failed-page retry, explicit
+Floating-to-theater transition and EDUIT scroll and focus restoration. The
+theater test saves Floating before selection so it exercises that transition.
+The existing desktop default suite covers a fresh WikiTube choice.
+
+## 2026-11-28 — Desktop WikiTube selection and reachable controls
+
+Extend the existing preference VM with actual capability combinations, legacy
+v1 records, each explicit saved destination and blocked storage. The desktop
+default requires >=900px, hover and a fine pointer; passive reads never persist
+it. Preference25, worker/state30, routing21, static160, guest-entry and player
+policy checks passed on the candidate's bound source snapshot.
+
+Add existing-runner cases `desktop-default-wikitube`,
+`desktop-native-wikitube` and `phone-default-floating`. Measure desktop1440x900,
+1280x720,900x720 and1280x500, plus the899px boundary, saved choices after reload,
+scoped queue/selection and actual return action/focus/positive scroll. Phone
+414x896 and402x874 retain coarse/touch Floating. Native portrait assets are a
+private fixture; an approved animation fallback is not a native-decode pass.
+
+Retain the failed first run: the bounded desktop stage fit, but the queue
+intercepted the overlay Dock's input and actions. Give the existing Dock host
+its own layer above the queue. Separately correct the test oracle to use the
+visible Return to Mall owner rather than a hidden top-bar Back or assuming
+Escape Close has the same caller semantics. Exact final interaction and staged
+preview results remain in the existing Wave5 receipt; no physical Safari,
+universal canvas, module graph or AutoPost consumer acceptance follows from
+these cases. CI runs these cases behind the existing security job.
+
+The strong deep-entry case then reproduced an offscreen active queue tile.
+Preserve its active-item hit test and repair the existing player presentation
+owner to center the selected tile after its initial render/filter frame. Keep
+guards for closed/hidden/changed presentation. A genuinely overflowing900x500
+caller at clip30 replaces the earlier non-overflowing1440x900 setup; the positive
+scroll assertion remains mandatory. The final working-snapshot run passed all
+eight selected engine/viewport rows with stable public bytes, including exact
+positive-scroll/focus return for all three saved destinations. Committed source,
+generic staged media and any hosted test preview require their own bindings.
+
+The exact LF-stage replay preserved two additional findings. Its desktop Pause
+oracle referenced a nonexistent menu action; qualify the existing native Pause
+control using the observed UI and advancing/stopped media time instead of
+inventing an app action. Its strict overlay check correctly found the inherited
+desktop block-navigator rule reserving132px outside the field. Extend the same
+desktop-default case with full17-card root geometry at all four sizes:16px
+shell gutter, content behind the Dock, real maximum scroll, last-card reach
+above both overlays and hit testing. Preserve all strong deep-entry and phone
+assertions. The public-only stylesheet repair moves clearance inside the tail;
+private/member and dedicated HPC layouts retain their existing rules.
+
+The revised desktop root checks passed both engines at all four sizes with
+stable source. Natural paging observes actual append before retrying a pager
+that the observer removed; a remaining manual pager still requires a real hit
+and pointer activation. Record requested maximum, actual positive scroll and
+computed native proximity snapping. Require the last card to be reachable and
+hit-testable above both overlays, without forcing the browser to an exact snap
+offset. The final desktop2 plus unchanged native/phone6 focus rows pass;
+four existing app-grip gesture rows also pass at414/402. Preserve the current
+main gesture grammar and13 transitions per row; this is neither the unmerged
+HPC grammar nor full-surface canvas/native-provider/device qualification.
+
+## 2026-11-27 — Explicit phone sizes, poster geometry and overlay dock
+
+The existing phone runner accepts `--phone-size 414x896` and `402x874` as
+explicit CSS mobile/touch fixtures. The public-entry selection also retains
+390 ×844 and1366 ×900. Chromium uses context-offline; Windows WebKit1.57's
+offline flag fails before route interception, so its fixture uses a closed
+loopback proxy, a negative escape probe, unmatched-request aborts and WebSocket
+blocking. These are anonymous emulated contexts, not physical Safari evidence.
+
+Guest dock assertions require Add hidden, disabled and zero-sized, with no
+synthetic-click request, navigation or admission intent. Visible controls keep
+their 44px/hit-test checks; dedicated HPC contribution behavior remains covered.
+The existing public-header case now checks themed poster cover/center/no-repeat,
+the avatar-contain CSS state, no reserved shell dock block, field content behind
+the dock, and positive scrolling that exposes the final tile above its overlay.
+It exercises both full height and a500px reduced viewport without claiming a
+physical keyboard or safe-area test. All four engine/phone-size rows passed;
+the eight public-entry rows and160 existing static contracts passed separately.
+
+Private paired renders preserve the older missing-poster and notice-overlap
+findings and the first mistaken standalone-detail oracle. The actual expansion
+owner is the in-page `mallPlanes` detail; public entry HTML is tested separately.
+The separate full17-record diagnosis preserved a real existing focus-scroll
+defect: plain tile focus on Close moved Chromium452→665 and437→644 on the
+baseline, and452→677 and437→656 after the layout correction. The12-record
+sample did not qualify that path. Extend this same public-header case with an
+actual partly visible `kids_episodes` card, in-page expansion and Close, stable
+wrapper geometry, article focus and scroll comparison after two animation
+frames, with no forced scroll after setup. The reviewed `preventScroll` focus
+fix passed all four engine/phone-size working-snapshot rows:452→452 at414 ×896
+and437→437 at402 ×874 in Chromium and WebKit. Both close deltas were zero;
+the original failing diagnosis remains retained. Final committed-source and
+immutable-preview readbacks remain separate from these working-snapshot tests.
+The final representative navigation rows verify real positive scroll/focus
+return, decoded staged images, notice/header separation and the corrected dock
+geometry. The controlled sample remains one silent five-second clip repeated
+in six labeled queue slots, not six productions or a new canonical FoundUp.
+
+Actual Chromium native decoding, media time/frames, observed native Pause,
+Next cleanup and positive-scroll return are separate from mocked YouTube tests.
+The inherited unchanged player warms the public YouTube API script; private
+offline checks record and abort that exact request and the exact font CSS,
+while retaining the earlier overstrict zero-attempt failure. They still forbid
+actual YouTube API/iframe/mock, unexpected foreign media, auth and protected
+requests. Windows WebKit reports actual codec error4 with no decoded frames;
+it is unsupported, not a native playback pass. Physical Safari/Home Screen,
+audio, live provider gestures, canvas, dock type picker and Podcast remain
+unexecuted or unimplemented. No production or held HPC promotion is certified.
+
+## 2026-11-27 — Independent public entry and guest boundaries
+
+Extended the existing routing VM and scoped-browser fixture with
+`mall_scoped_video_browser.py --public-entry`. Existing legacy cases remain.
+Checks cover the CTA's exact destination and placement, actual44px-minimum
+target/keyboard navigation at390 ×844 and1366 ×900, guest boot without account
+requests, hidden/disabled contribution controls, synthetic-click no effects,
+Play-scoped versus dedicated HPC, public detail deep links, explicit admission
+fail-closed behavior and the exact dated preview family. Browser routes/provider
+events are controlled; no live identity or backend authorization is certified.
+
+Local source-bound results: routing21, member boot35, preferences21, targeted
+static contracts160 and four engine/viewport public-entry rows passed. Actual
+CTA dimensions are196.45 ×57.59px in Chromium and196.45 ×57px in WebKit. Full
+canvas/video same-footprint swaps, dock-origin content selection, Podcast,
+physical Safari/Home Screen and production remain unimplemented or unqualified;
+do not substitute these entry tests for those acceptance gates.
+
+Added an independent `public-play-entry` job to the existing shared CI workflow,
+after its security gate, using the existing pinned Playwright1.62 profile.
+Exact source, logs, runtime versions and stable file hashes are retained. Local
+workflow parsing and40 existing pipeline contracts passed; hosted execution is
+separate from the local Playwright1.57 results. The HPC branch workflow is untouched.
+
+The broader `--entry-regressions` selection fails on both unchanged mainf67 and
+this candidate at the same old VOTE quick-view expectation (apex admission versus
+the existing Browse Shorts link). Its assertion is preserved. Later cases in that
+selection remain unexecuted; the focused new entry, six player-policy and six
+shared-stage rows passed separately. Existing controlled gestures verify the
+app-owned YouTube surround, not full-surface canvas or native embed gestures.
 
 ## 2026-11-25 — Tucked tap without compatibility click
 
@@ -1545,39 +2028,3 @@ Validates entry-page Red Dog alignment with Mall Red Dog:
 | test_reddog_context_briefing_phase4.py | 48 | C | Context briefing |
 | (other member tests) | ~446 | B/mixed | Mall shell, tiles, etc. |
 | **Total** | **994** | | |
-
-## 2026-11-28 — Bounded Camera return focus
-
-Add `mall_camera_return_browser.py` through the existing scoped shell/provider
-fixture and an additive finite HPC qualification gate. 46 browser and two
-source-ordering rows passed locally (48/48),
-source-stable; routing 21/preferences 22 passed unchanged. The composed compiled
-AutoPost 6 rows passed: four phone query/scroll/Camera-focus returns, desktop
-theater return with WebKit BODY focus left unqualified.
-
-Retain failed harness attempts: startup normalized an unknown query; later a
-pagehide-console observation was absent; finally evaluating the old page while
-holding navigation hit its 180s bound. The corrected own-key pre-navigation
-binding keeps the stale-hint/no-unadmitted-return assertions. These are harness
-findings, not repeatable application freezes. No original case, provider control,
-auth boundary or release gate is removed. Physical/native BFCache/media and
-general caller/active-player restoration require separate evidence. WSP22/97.
-
-Independent review's pure source-order sequence exposed a delayed mount callback
-consuming a new departure hint. Preserve that finding and the failing two-engine
-regression; schedule only an existing raw hint and require equality before
-retirement. Both source-ordering rows pass after correction. The negative
-focus-frame profile is top-document-only so its child cannot reseed the tested
-hint; no stale-hint or focus assertion was removed. This is not real-navigation
-or physical-freeze proof.
-
-The independent47/48 run failed before departure when WebKit's query field had
-not reached scrollable geometry. Keep the positive-scroll assertion and wait,
-within the existing bound, for scrollable range then observed offset280 before
-leaving. Preserve that failure as a fixture readiness finding, not a return pass.
-
-The first committed head's broader CI found two existing projection VM consumers
-with a deliberately minimal Window, without addEventListener. Make the optional
-pageshow cleanup registration capability-safe; browser retirement stays tested.
-Retain both original VM assertions and record their fresh execution. No fixture,
-CI rule or authentication behavior is weakened.

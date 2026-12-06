@@ -1,3 +1,72 @@
+## Shared status layout v30 public SDK binding — 2026-12-05
+
+The member shell's twelve cache-query references advance from v29 to v30.
+Independent source review confirms its complete public Clerk SDK element and
+flagged publishable attribute are byte-identical to 481e6ad6 and 8f7dbb21.
+Renew one exact whole-file/rule/line fingerprint, retaining all 5,463 earlier
+records. The digest-only evidence is in
+`wave5_status_row_v30_20261205` in `reviewed-hpc-phone-evidence.json`.
+No values, scanner rules, exclusions, workflow checks or history coverage change.
+Fresh exact-head tracked-tree and introduced-history scans remain required.
+
+## Historical audit-artifact checksum bindings - 2026-12-01
+
+Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084) (41 unreviewed retained-history findings) and run [46556961137](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46556961137) (38 unreviewed after `#2498`, before `#2504`'s 5 wheel bindings) left ten `generic-api-key` findings from historical observations awaiting original audit artifacts. All three referenced audit files were located in their recorded local audit directories under `O:/Foundups-Agent-audits/` and raw-byte hashed without retaining payloads or matched digest values ([reviewed-audit-artifact-evidence.json](reviewed-audit-artifact-evidence.json)):
+
+- `20260920-rsi-hermes-child-contract-1715/upstream-contract-evidence-partial-before-api-recovery.json` (`10,905` bytes, pure LF; exact raw and LF SHA-256 match).
+- `20260920-rsi-hermes-child-contract-1715/upstream-gateway__platforms__api_server.py` (`350,346` bytes, pure LF; exact raw and LF SHA-256 match).
+- `20260920-rsi-context-contract-1500/resumed-accounting-api-snapshot.json` (`529,428` bytes, `12,848` CRLFs; matches raw Windows CRLF bytes directly, LF bytes differ).
+
+Independent read-only security-owner review under WSP 71 Section 5.5 confirmed `ACCEPT` for all ten historical metadata rows, resolving `UNKNOWN_METADATA` `findings[6..15]` from the `2026-10-18` triage and aligning with the five already-reviewed `HEAD` counterparts in `docs/roadmaps/RSI_BASELINE_OBSERVATIONS_20260913.json` (`lines 52083, 56534, 56544, 56811, 57160`):
+
+- Commit `9909103ea4d38c6659438ea140c2f85b78a45686`, `docs/roadmaps/rsi_swarm_backlog.json`, lines `2182`, `2192`, `2459`, `2807`
+- Commit `443c8d33a263dcea79a2ab11a054c6e7fb2a8a81`, `docs/roadmaps/RSI_BASELINE_OBSERVATIONS_20260913.json`, lines `56534`, `56544`, `56811`, `57160`
+- Commit `470161321f6b95371b52c756d339560520f093c3`, `docs/roadmaps/RSI_BASELINE_OBSERVATIONS_20260913.json`, line `52083`
+- Commit `11c2f164dcd4f23c75fd3e35fe8d61b0b72cb507`, `docs/roadmaps/rsi_swarm_backlog.json`, line `5011`
+
+Append only these 10 exact historical bindings to `reviewed-findings.json` while preserving all 5,445 existing records (`5,455` total). Zero unresolved non-secret metadata findings remain; only the `23` retained-history credential-shaped findings across `5` candidate values remain unreviewed and blocking (P0b owner disposition deferred). Scheduled HPC WikiTube refresh remains blocked pending owner resolution and a matching full-history scan; no scanner rules, exclusions, fingerprint logic, or workflow gating changed.
+
+## Historical local wheel checksum bindings - 2026-12-01
+
+Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084) (41 unreviewed retained-history findings) and subsequent run [46556961137](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46556961137) (38 unreviewed after `#2498`) retained five historical `generic-api-key` findings in `docs/roadmaps/rsi_swarm_backlog.json`. Direct on-disk byte hashing (without importing `llama_cpp`) of the retained `.venv` wheel member `llama_cpp/llama_tokenizer.py` (`3,876` bytes, pure LF) and comparison against `llama_cpp_python-0.3.20.dist-info/RECORD`, paired with independent read-only security-owner verification ([reviewed-wheel-checksum-evidence.json](reviewed-wheel-checksum-evidence.json)), confirmed `ACCEPT` for all five historical checksum entries:
+
+- Commit `5b830f1ca6041a2cd9334b88a5b4d4fb1e084e3f`, line `9645`
+- Commit `b65870f897398eb0bc90376bb3c14481cd519c3d`, line `8856`
+- Commit `6103615e26dc1c4a0309b32139b27b83fe42f411`, line `10313`
+- Commit `b5175561123edfa8f6bc3581190f808ffa1a7da1`, line `6836`
+- Commit `1a8cc62e6457846f945c850f8ce066f0f199263d`, line `5297`
+
+All five align with their already-reviewed `HEAD` counterparts in `docs/roadmaps/rsi_swarm_backlog.json` (`lines 6910, 8342, 10344, 11115, 11765`) and prior `2026-10-13` / `2026-10-30` reviews, resolving the `2026-10-18` `UNKNOWN_METADATA` proof gap for these entries (provenance is against the retained local `.venv` wheel and `RECORD`, not an upstream PyPI attestation; matched digest values are omitted).
+
+Append only these 5 exact historical bindings to `reviewed-findings.json` while preserving all 5,440 existing records (`5,445` total). The expected `33` remaining retained-history findings stay unreviewed and blocking (`10` missing-artifact metadata findings awaiting original artifacts and `23` credential-shaped findings across `5` candidate values, with P0b owner disposition deferred). Scheduled HPC WikiTube refresh remains blocked pending owner resolution and a matching full-history scan; no scanner rules, exclusions, fingerprint logic, or workflow gating changed.
+
+## Historical homepage receipt digest bindings (P0a) - 2026-11-30
+
+Scheduled HPC WikiTube refresh run [46379148084](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/46379148084) (job `141713774716` on `7da2b899a`) reported 0 unreviewed findings in the tracked tree and 41 unreviewed findings in retained history. This review binds only the 3 byte-verified non-secret SHA-256 source-file digests in historical receipt `docs/architecture/receipts/FOUNDUPS_MALL_HOMEPAGE_20261025.json` at commit `326654ae104d7f8acf15c91c5347addb9baa86b0` (exact blob verification recorded in [reviewed-homepage-receipt-evidence.json](reviewed-homepage-receipt-evidence.json)):
+
+- Line `494` (`public/alpha-access.html`): recorded digest matches the historical HTML Git blob after restoring Windows CRLF line endings (CRLF byte match; LF bytes differ).
+- Line `519` (`public/legal/terms-of-access.html`): recorded digest matches the historical HTML Git blob after restoring Windows CRLF line endings (CRLF byte match; LF bytes differ).
+- Line `548` (`public/kosei/app/js/kosei-app-auth.js`): recorded digest matches the stored JavaScript Git blob LF bytes directly.
+
+Append only these 3 exact historical `generic-api-key` bindings to `reviewed-findings.json` while preserving all 5,437 existing records (`5,440` total). The other `38` retained-history findings from run `46379148084` remain unreviewed and blocking (`5` local wheel digests awaiting policy review, `10` metadata findings awaiting original artifact recovery, and `23` credential-shaped findings grouped into `5` candidate values). Scheduled HPC WikiTube refresh remains blocked, and P0b decisions (credential revocation verification, history rewrite, or workflow policy separation) remain deferred pending credential-owner records. No scanner rules, exclusions, fingerprint logic, or workflow gating changed.
+
+## Wave 5 representative preview SDK binding — 2026-11-27
+
+Independent exact-stage review of the 48-file representative sample found one
+`generic-api-key` match at `member/index.html:27`. The complete public frontend
+SDK element is byte-identical to the approved neutral preview and source;
+its SHA-256 is `3a6a4376ce75609ee13168f405fa9a825e4db536e6170cce049287fdf6846fe4`.
+The normal-flow sample notice changes only the enclosing document digest to
+`0c492e084109d3e273d643a7877fadde1c88f9a82a88c19594c0018dc3a1352b`.
+
+Append only fingerprint
+`0bb40ed6104e028ec9031c96e074aee8914ca61001e38c8a8aede828ca18cad0`, retaining
+all 5,274 prior approvals. Scanner rules, ignores, history coverage and admission
+remain unchanged. The generated payload and exact candidate still require their
+canonical scans; this metadata renewal does not qualify browser, phone or release
+behavior. The existing Wave 5 record retains source, manifest and independent
+review receipts. No HPC branch or production change is included.
+
 ## HPC v26 main reconciliation metadata renewal - 2026-11-22
 
 The normal main-into-feature reconciliation preserves all 4,822 main and
@@ -1584,3 +1653,37 @@ Runtime membership, bridge bindings and schema remain unchanged. Independent
 review validated all 1,494 source digests and renewed the 39 known checksum
 metadata bindings for this exact snapshot. All 4,909 prior approvals and every
 scanner rule, ignore policy, history boundary and required check are retained.
+## 2026-12-05 — Shared Mall public frontend SDK binding renewal
+
+The Wave 5 shared-workspace candidate `9251bd8d236510a2cb026290830023b9d643b60e`
+changed shell versions and public boot wiring. Its blocking scan reported three
+whole-file-bound matches at `public/index.html:81`,
+`public/sso-callback/index.html:57` and `public/member/index.html:28`.
+Independent read-only review verified each complete public frontend SDK element
+and flagged line against `ed07cee9495f18bc8a0fa03d9002918d351b596e` and main
+`71225fdb372a7239765631156a4b8aaa5d1c3a87`, with exact predecessor approvals.
+Append only the three new file/rule/location fingerprints; preserve all 5,458
+earlier records. Evidence is appended to
+`reviewed-hpc-phone-evidence.json`. No values, provider tests, scanner rules,
+path exceptions or workflow waivers are added. Fresh canonical tree/history
+scans remain required; this is not authorization or hosted acceptance evidence.
+
+## 2026-12-05 — Homepage deck and Play link
+
+The landing page now combines the public Play entry with the illustrated
+overview and paper. The full Clerk browser SDK element and line 81 match
+the previously reviewed Play revision `7d0cc7473fb381d56e11fe6c07ef8ac9c6a5b2b9` byte for byte.
+The prior public identifier binding is `7f57fd6d7a557430de387e3f5b8d17037c2583e837ca49012569ade656888434`.
+Renew only `public/index.html` at line 81 for `generic-api-key` with
+file SHA-256 `f02fb970e87b59a9e4d48baf78bcb960d7dbf6fcc617199e9e572b32193c0ea4` and fingerprint
+`d4d7eade803a3dca3219e601fdf2f78c72244456c1a2d82b25f11438ad74cf32`. Run the full tree and change scans on the combined revision.
+
+## 2026-12-05 — Three shared views v29 SDK renewal
+
+The member shell advances only versioned asset references from v28 to v29.
+Independent read-only review verified the complete public frontend SDK element,
+its public attribute and line 28 byte for byte against main `8f7dbb21`. Renew
+only the exact `public/member/index.html` / `generic-api-key` / line 28 binding
+recorded in `reviewed-hpc-phone-evidence.json`. Preserve all earlier approvals,
+scanner rules, history coverage and required checks. Fresh canonical tree and
+introduced-history scans remain required; this is no general security clearance.

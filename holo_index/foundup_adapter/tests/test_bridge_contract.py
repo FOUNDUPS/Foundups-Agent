@@ -19,6 +19,9 @@ import pytest
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 ADAPTER_DIR = os.path.join(REPO_ROOT, "holo_index", "foundup_adapter")
 MANIFEST_PATH = os.path.join(REPO_ROOT, "holo_index", "foundup_manifest.json")
+MALL_MANIFEST_PATH = os.path.join(
+    REPO_ROOT, "modules", "foundups", "holoindex_prod_01", "foundup_manifest.json"
+)
 CATALOG_PATH = os.path.join(REPO_ROOT, "public", "member", "mall-catalog.json")
 UI_DIR = os.path.join(REPO_ROOT, "public", "f", "holoindex_prod_01")
 CONNECTOR_PATH = os.path.join(UI_DIR, "js", "connector.js")
@@ -218,11 +221,19 @@ class TestCatalogBinding:
         ids = [e["foundup_id"] for e in catalog]
         assert "holoindex_prod_01" in ids
 
-    def test_holoindex_launch_readiness_discoverable_only(self):
+    def test_holoindex_launch_readiness_matches_mall_manifest(self):
+        """Legacy catalog matches the owning Mall manifest (conditional is metadata only)."""
+        with open(MALL_MANIFEST_PATH, encoding="utf-8") as f:
+            mall_manifest = json.load(f)
         with open(CATALOG_PATH, encoding="utf-8") as f:
             catalog = json.load(f)
         entry = next(e for e in catalog if e["foundup_id"] == "holoindex_prod_01")
-        assert entry["launch_readiness"] == "discoverable_only"
+        assert mall_manifest["tier"] == "F3_INFRA"
+        assert mall_manifest["launch_readiness"] == "conditional"
+        assert mall_manifest["entry_url"] == ""
+        assert entry["tier"] == mall_manifest["tier"]
+        assert entry["launch_readiness"] == mall_manifest["launch_readiness"]
+        assert entry["routing_prefix"] == mall_manifest["routing_prefix"]
 
     def test_holoindex_routing_prefix(self):
         with open(CATALOG_PATH, encoding="utf-8") as f:
@@ -399,6 +410,7 @@ class TestRepoTracking:
 
     REQUIRED_FILES = [
         "holo_index/foundup_manifest.json",
+        "modules/foundups/holoindex_prod_01/foundup_manifest.json",
         "holo_index/foundup_adapter/bridge_stub.py",
         "holo_index/docs/EXTERNAL_FOUNDUP_BRIDGE_CONTRACT.md",
         "public/f/holoindex_prod_01/index.html",

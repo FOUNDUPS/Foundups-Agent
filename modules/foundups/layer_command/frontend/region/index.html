@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#14251f"><title>Layer Command · Regional prototype</title><link rel="icon" href="../icons/icon.svg"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"></head>
+<body><main><header><a href="./" class="brand"><b>LC</b><span>LAYER COMMAND<small>REGIONAL CONTROL · PROTOTYPE</small></span></a><a href="../fleet/#design" class="lab-link">Enter lab</a><span id="provenance">LOCAL SIMULATION</span></header>
+<section class="scoreboard" aria-label="Regional control"><div class="blue"><span>BLUE</span><strong id="a-score">0</strong><small id="a-control">0 districts</small></div><div class="clock"><b id="match">Loading region…</b><span id="phase">Phase 0 / 72</span><small>Influence across nine connected districts</small></div><div class="orange"><span>ORANGE</span><strong id="b-score">0</strong><small id="b-control">0 districts</small></div></section>
+<section class="playfield">
+  <div class="map">
+    <div class="map-viewport" id="map-viewport" role="region" tabindex="0" aria-label="Map viewport. Scroll to pan when zoomed.">
+      <canvas id="map" width="512" height="384" role="img" aria-label="Regional battlefield, two teams and nine contested districts"></canvas>
+    </div>
+    <div id="result" hidden></div>
+  </div>
+  <aside aria-label="Production and build credits"><article class="blue"><h2>BLUE WORKSHOP <b id="a-level">L1</b></h2><p><strong id="a-credits">60</strong> build credits <span id="a-income">+2 / phase</span></p><small id="a-units">7 / 18 living units</small><p id="a-capability"></p><div id="a-jobs" class="jobs"></div></article><article class="orange"><h2>ORANGE WORKSHOP <b id="b-level">L1</b></h2><p><strong id="b-credits">60</strong> build credits <span id="b-income">+2 / phase</span></p><small id="b-units">7 / 18 living units</small><p id="b-capability"></p><div id="b-jobs" class="jobs"></div></article><p class="legend">▦ Squads occupy districts.<br>⌁ Drones provide observation.<br>▰ Armor and batteries support.<br>▥ Workshops build replacements.</p><p id="event" role="status"></p></aside>
+</section>
+<nav aria-label="Playback controls">
+  <button id="play" disabled aria-pressed="true">Pause</button><button id="next" disabled>New match</button>
+  <label>View <select id="perspective" disabled><option value="A">Blue · fog of war</option><option value="B">Orange · fog of war</option><option value="regional_spectator">Referee · both teams</option></select></label>
+  <label>Playback <select id="speed" disabled><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+  <label>Map zoom <select id="map-zoom" disabled><option value="1">Fit</option><option value="2">2×</option><option value="3">3×</option></select></label>
+  <span class="phase-controls"><label>Replay phase <input id="history-phase" disabled type="number" min="0" max="72" step="1" value="0"></label><button id="history-go" disabled>Go</button></span>
+  <span id="history-stage" hidden><label><input id="last-seen" disabled type="checkbox">Last seen</label><span id="history-summary" role="status"></span></span>
+  <span id="notice">Preparing the region…</span>
+  <details id="coach-controls" hidden>
+    <summary>Coach match</summary>
+    <form id="coach-form" class="drawer">
+      <h2>Coach your faction</h2>
+      <p>Set the starting plan. Your controller plays the match and you can replay either side afterward.</p>
+      <fieldset id="coach-settings" disabled>
+        <label>Faction <select id="coach-team"><option value="A">Blue</option><option value="B">Orange</option></select></label>
+        <label>Production <output id="coach-production-label" for="coach-production">Balanced</output><input id="coach-production" type="range" min="0" max="2" step="1" value="1" aria-valuetext="Balanced"></label>
+        <label>Aggression <output id="coach-aggression-label" for="coach-aggression">Mixed roster</output><input id="coach-aggression" type="range" min="0" max="2" step="1" value="1" aria-valuetext="Mixed roster"></label>
+        <label>Risk <output id="coach-risk-label" for="coach-risk">Keep 14 credits</output><input id="coach-risk" type="range" min="0" max="2" step="1" value="1" aria-valuetext="Keep 14 credits"></label>
+        <button type="submit">Run coached match</button>
+      </fieldset>
+      <p>Production sets upgrade timing. Aggression sets squad build priority. Risk sets the credit reserve for new purchases.</p>
+    </form>
+  </details>
+  <details><summary>Drone catalogue</summary><div class="drawer">
+    <h2>Drone production</h2>
+    <p>Build credits and phases are game units. Each drone needs a free crew slot to operate.</p>
+    <table class="drone-catalogue">
+      <thead><tr><th scope="col">Role</th><th scope="col">Credits</th><th scope="col">Phases</th><th scope="col">Tier</th></tr></thead>
+      <tbody id="catalogue-rows"></tbody>
+    </table>
+  </div></details>
+  <details><summary>Rules</summary><div class="drawer"><h2>Hold a region. Build a force.</h2><p>Only squads establish district control, after three uncontested phases. Districts generate influence and build credits. Drone circles show the 2D footprint of fictional air detection. Enemy drones remain hidden outside active sensors. The referee view shows both teams.</p><p>Production reserves credits and workshop capacity. Units arrive only when their job completes. Upgrades unlock higher tiers and more slots. Protected-link scouts are a rare, expensive game category, limited to one active or queued per team.</p><p>Every drone belongs to a faction and needs a ground operator crew to act. A crew has two fictional control slots. When all slots are lost or occupied, extra drones enter standby. Crews and drones require credits and time to replace. Armor and support batteries support the squads that occupy districts. Squad cohesion recovers at home for credits.</p><p id="agents">Local data-only plans drive production and movement.</p><p>Use Replay phase to pause at a recorded moment. Switch views to compare the same phase. Zoom and scroll to inspect a district. The board uses fictional game time, decorative terrain and fixed home workshops.</p><a href="../game/">Earlier test arena</a> · <a href="../">Earth atlas</a><p id="research"></p></div></details>
+</nav>
+</main><script type="module" src="app.mjs"></script></body></html>

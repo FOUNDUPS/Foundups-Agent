@@ -42,6 +42,14 @@ from modules.communication.moltbot_bridge.src.reddog_holoindex_owner_result_veri
 )
 
 
+_PRETARGET_COORDINATOR_REASONS = frozenset({
+    "origin_main_fetch_failed",
+    "origin_main_observation_failed",
+    "origin_main_observation_invalid",
+    "origin_main_sha_unproven",
+})
+
+
 def _preowner_incident_fields(owner_failure: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "stale_repo_head_sha": owner_failure["repo_head_sha"],
@@ -177,6 +185,22 @@ def _coordination_receipt(
     if fields is None:
         return rejected_receipt("holoindex_incident_coordinator_result_invalid")
     accepted, status, task_id, target_head, authority_digest, reasons = fields
+    if (
+        not accepted and status == "REJECTED" and not task_id and not target_head
+        and authority_digest == selection.authority_root_digest
+        and len(reasons) == 1 and reasons[0] in _PRETARGET_COORDINATOR_REASONS
+    ):
+        return seal_receipt(HoloIndexIncidentRepairReceipt(
+            False,
+            "ESCALATE",
+            incident_kind=binding["owner_error"],
+            incident_id=incident_id,
+            workspace_repo_head_sha=binding["workspace_repo_head_sha"],
+            observed_authority_head_sha=binding["authority_repo_head_sha"],
+            authority_root_digest=authority_digest,
+            coding_candidate_required=True,
+            rejection_reasons=reasons,
+        ))
     if (
         task_id != TASK_PREFIX + expected_target_head or target_head != expected_target_head
         or authority_digest != selection.authority_root_digest

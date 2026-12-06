@@ -1,15 +1,12 @@
 # p.fMALL Test ModLog
 
-## 2026-11-27 — Continue #2439 shared dock/settings qualification
+## 2026-12-01 — Retire progressive_execution_agent expected catalog/manifest counts
 
-- Reconciled current main without replacing shared Mall/player/auth owners.
-- Candidate: Dock + only settings/touch handling, preserved grouped preferences,
-  global visible Autoplay, Full Video LEFT and independent parked gestures;
-  compact phone dock/typing, First/Last Add Video, dock type picker and inset dog.
-- One-time physical Close freeze remains unconfirmed. Controlled baseline and
-  successor tests, independent review, exact-head CI/main and delivery are separate.
-- Add Video feature/eligibility service and Image/Podcast integration remain open;
-  no speculative auth/provider/permissions or publication. WSP00/15/22/50/71/91/97.
+- Updated `TestLegacyMallEligibilityBoundary` in `test_member_catalog_export.py` to assert `17` internal discovered manifests, `get_foundup("progressive_execution_agent") is None`, and `12` eligible legacy `mall-catalog.json` entries.
+
+## 2026-12-01 — Legacy mall-catalog eligibility boundary regressions
+
+- Extended `modules/foundups/pfmall/tests/test_member_catalog_export.py` with `TestLegacyMallEligibilityBoundary` verifying internal `list_foundups()` discovery retains all `18` local manifests while `build_mall_catalog()` / committed `public/member/mall-catalog.json` match deterministically with only the `13` eligible IDs (`detect_ai`, `getk`, `layer_command`, `memory_horizon`, `shield` excluded) and fail-closed custom registry checks.
 
 ## 2026-11-26 — Fractal Tile Graph backend & API test port onto post-HPC main
 

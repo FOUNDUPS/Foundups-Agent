@@ -1,0 +1,220 @@
+{
+  "budgets": {
+    "conservative_debit_usd": "0.60727680",
+    "http_404_billing_reconciled": false,
+    "initial_task_limit_usd": "1.00",
+    "initial_task_native_invocations": 24,
+    "invoice_reconciled": false,
+    "known_provider_reported_cost_usd": "0.01538519",
+    "no_refunds_resets_or_replenishment": true,
+    "remaining_native_invocations": 0,
+    "unused_usd_ceiling": "0.39272320"
+  },
+  "checks": {
+    "active_owned_native_containers_at_close": 0,
+    "additional_subtests": 47,
+    "browser_rerun": false,
+    "combined_python_and_registry_passed": 194,
+    "geographic_node_passed": 17,
+    "independent_receipt_audit": "PASS",
+    "module_python_tests": 118,
+    "registry_tests": 76,
+    "skips": 0,
+    "unused_asyncio_config_warnings": 2
+  },
+  "evidence_kind": "unsigned_local_research_summary",
+  "generated_at": "2026-11-02T15:09:56.327551+00:00",
+  "jst_date": "2026-11-03",
+  "limitations": [
+    "Native proposals failed to improve on the initial policy despite feedback and goal clarification.",
+    "Warmup parameter gains are scripted training findings, not native model improvement or held-out generalization.",
+    "Feedback lane was superseded at two of three planned batches; original checkpoint/report unchanged.",
+    "Historical WRE records were backfilled after the trials; future campaign finally hook was tested separately.",
+    "Full game, trained policies, production RSI and strategic-world campaign remain future work."
+  ],
+  "model": "qwen/qwen3-coder",
+  "native_backend": "Hermes 0.22.5 public AIAgent; isolated existing candidate",
+  "ongoing_work": {
+    "frequency": "hourly",
+    "id": "layer-command-rsi-development",
+    "kind": "thread heartbeat",
+    "max_minutes_per_followup": 20,
+    "scope": "local simulation/code/offline qualification/tests; no paid allocation reset or extension",
+    "status": "ACTIVE"
+  },
+  "qualification": {
+    "general_rsi_proved": false,
+    "native_execution": "PASS",
+    "openclaw_paid_model_execution": false,
+    "production_promotion": false,
+    "sealed_test_matches": 0,
+    "task_policy_improvement": "FAIL_REPEATED_EQUIVALENT_ZERO_GAIN_PROPOSALS",
+    "weights_trained": false
+  },
+  "retrieval": {
+    "freshness": "UNKNOWN",
+    "index_gap_detected": true,
+    "lexical_bundle_ok": true,
+    "semantic_ok": false,
+    "workspace_base": "6d5e42d92494c61e1ff0eedb8adc4220f1c5509f"
+  },
+  "route": "OpenRouter / Venice",
+  "schema_version": "layer_command_native_task_receipt.v1",
+  "source_files": {
+    "arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "campaign.py": "cbdfe7aeb1ab443024b2f299a6091db5aa5b4ef20594b2497c5c6a6269b49dab",
+    "campaign_memory.py": "ff9d9c192904946245315f64f67cdfd58a9a90595da6ed94ae04c5d36dce7976",
+    "experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "native_runtime.py": "a33578017120484e50a5030607cd78af4150fa5e427602328906bed3eb5d24df",
+    "run_native_campaign.py": "42f4fc298b6c2e6aadf9087282ab665b36891a33837cbb03afb18cc5bda5c890",
+    "runtime_adapter.py": "72745d6fcf7aec3e48228b12a57d452b4198713f757d433026f4a19262c7554a"
+  },
+  "source_parent": "6d5e42d92494c61e1ff0eedb8adc4220f1c5509f",
+  "summary": {
+    "heartbeat_id": "layer-command-rsi-development",
+    "heartbeat_status": "ACTIVE",
+    "initial_control_matches": 128,
+    "native_generated_policy_evaluation_matches": 2112,
+    "native_invocations": 24,
+    "native_runtime_source_pins": 20,
+    "paid_allocation": "closed: 24/24 invocations; no reset or replenishment",
+    "provider_reported_cost_usd": "0.01538519",
+    "provider_reported_tokens": 39902,
+    "runs": {
+      "accounting_repair": {
+        "accepted_batches": 0,
+        "batches_completed": 0,
+        "contract_digest": "a2541b1e92f091d3990f8388ccaaa11dbc7c9ffe8346c2028b86bd61e6ad6aa8",
+        "generation_ids": [
+          "gen-1793628389-H7zD6PlXHOFrODmPy3VO"
+        ],
+        "matches_completed": 64,
+        "native_invocations": 1,
+        "path": "O:/AgentData/RSI/scratch/layer-command-native-campaign-v2-20261102",
+        "provider_reported_cost_usd": "0.0008154",
+        "provider_reported_tokens": 1965,
+        "status": "halted",
+        "stop_reason": "accounting_unknown"
+      },
+      "feedback": {
+        "accepted_batches": 0,
+        "batches_completed": 2,
+        "contract_digest": "484d9ef6097777acea3b7cb8811b4e3162b50d12deb5192fe09d31d633b772bb",
+        "generation_ids": [
+          "gen-1793630197-1WEpmtbXTyF9VV1VsaZx",
+          "gen-1793630216-H9RSi9VGbJwlzPEHHSej",
+          "gen-1793630625-Na3Zec1kW0bVvfC4ahUY",
+          "gen-1793630647-kJdSHbV6fhSoQusce2I2"
+        ],
+        "matches_completed": 384,
+        "native_invocations": 4,
+        "path": "O:/AgentData/RSI/scratch/layer-command-native-feedback-20261102",
+        "provider_reported_cost_usd": "0.00404235",
+        "provider_reported_tokens": 10692,
+        "status": "ready",
+        "stop_reason": "invocation_yield"
+      },
+      "goal_trial": {
+        "accepted_batches": 0,
+        "batches_completed": 1,
+        "contract_digest": "acf0d73d2b57d8ee5e20159b02809ca7b38d4b89c08f5c3e4c7331c6d56d1719",
+        "generation_ids": [
+          "gen-1793631056-d6S2b0soO0ckBjbf16gW",
+          "gen-1793631077-5XKCiDBAxSxSZZ5nBMC1"
+        ],
+        "matches_completed": 192,
+        "native_invocations": 2,
+        "path": "O:/AgentData/RSI/scratch/layer-command-native-goal-trial-20261102",
+        "provider_reported_cost_usd": "0.00203525",
+        "provider_reported_tokens": 5378,
+        "status": "complete",
+        "stop_reason": "batch_cap"
+      },
+      "initial_refusal": {
+        "accepted_batches": 0,
+        "batches_completed": 0,
+        "contract_digest": "c0ffe4a782f34452f997d323e9c6e490cde1f31b9274350b8d8574c68de02b4c",
+        "generation_ids": [],
+        "matches_completed": 64,
+        "native_invocations": 1,
+        "path": "O:/AgentData/RSI/scratch/layer-command-native-campaign-20261102",
+        "provider_reported_cost_usd": "0",
+        "provider_reported_tokens": 0,
+        "status": "halted",
+        "stop_reason": "agent_call_failed"
+      },
+      "v3": {
+        "accepted_batches": 0,
+        "batches_completed": 8,
+        "contract_digest": "80ce901ab5e8bfdb36818bca22e60e58e447bf724e9164596a563ee016e20106",
+        "generation_ids": [
+          "gen-1793628614-ftVpN8fCmj3BJm5dj5a7",
+          "gen-1793628651-JHF1GdbNZIymsd9XM9Al",
+          "gen-1793628711-HWTZ2iprKabPn7Cz0pRF",
+          "gen-1793628730-gHOig7PdSxKbDjB3mC5u",
+          "gen-1793628750-GZvpun7fFuWIeHeWh6K5",
+          "gen-1793628800-2ahESyio8uXOQmdicyRj",
+          "gen-1793628812-nq2EenmjaL9mUMWGYibI",
+          "gen-1793628831-AlepsuADEOdbJ3SXwKRV",
+          "gen-1793628845-PEtaMFRMINUq5FFevJbv",
+          "gen-1793628865-NIW2WehOcPtJG7RmLPvz",
+          "gen-1793628879-WAarjawCcSmxWe6Gr8Wu",
+          "gen-1793628907-UXl2oVJpDM71Sgxukvbh",
+          "gen-1793628932-TCSsdl1E7iELkRM6C5p7",
+          "gen-1793628971-dIoctCDAYnfvnDBOecTi",
+          "gen-1793628986-8cKWZ4vsRN2mYWa6Nn4P",
+          "gen-1793629005-idPFDYyuIxi4MMh2AuhR"
+        ],
+        "matches_completed": 1536,
+        "native_invocations": 16,
+        "path": "O:/AgentData/RSI/scratch/layer-command-native-campaign-v3-20261102",
+        "provider_reported_cost_usd": "0.00849219",
+        "provider_reported_tokens": 21867,
+        "status": "complete",
+        "stop_reason": "batch_cap"
+      }
+    },
+    "scripted_development_matches": 2112,
+    "task_conservative_debit_usd": "0.60727680",
+    "total_observed_matches": 4352,
+    "unique_model_generations": 23
+  },
+  "wre_observations": [
+    {
+      "logged_during_trial": false,
+      "path": "O:/AgentData/RSI/scratch/layer-command-native-campaign-v3-20261102/pattern_memory.db",
+      "provenance": "BACKFILL after archived-source/report verification",
+      "rows": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "run": "v3",
+      "sha256": "4d32aa244de762b534b906ba1ccd88482522296a21ec6cd3b6fee8487ddd2356"
+    },
+    {
+      "logged_during_trial": false,
+      "path": "O:/AgentData/RSI/scratch/layer-command-native-feedback-20261102/pattern_memory.db",
+      "provenance": "BACKFILL after archived-source/report verification",
+      "rows": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "run": "feedback",
+      "sha256": "1794d8166f53639d856ad53f49ad21607312dbdb32d36613ac77afe1f0ba55a3"
+    },
+    {
+      "logged_during_trial": false,
+      "path": "O:/AgentData/RSI/scratch/layer-command-native-goal-trial-20261102/pattern_memory.db",
+      "provenance": "BACKFILL after archived-source/report verification",
+      "rows": {
+        "learning_events": 1,
+        "skill_outcomes": 0,
+        "skill_variations": 0
+      },
+      "run": "goal_trial",
+      "sha256": "c0fca8cad91fdd307576c2db6c8e802a85684d51bb72a37968dbe6b1b1d91dc7"
+    }
+  ]
+}

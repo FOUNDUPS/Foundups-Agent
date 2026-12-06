@@ -277,6 +277,15 @@ class FakeGit:
         self.calls.append((normalized, Path(cwd)))
         if normalized[:3] == ("git", "fetch", "--quiet"):
             return SimpleNamespace(returncode=0, stdout="", stderr="")
+        if normalized == (
+            "git", "ls-remote", "--exit-code", "origin", "refs/heads/main",
+        ):
+            value = self.heads.pop(0) if len(self.heads) > 1 else self.heads[0]
+            return SimpleNamespace(
+                returncode=0,
+                stdout=f"{value}\trefs/heads/main\n",
+                stderr="",
+            )
         if normalized == ("git", "rev-parse", "FETCH_HEAD"):
             value = self.heads.pop(0) if len(self.heads) > 1 else self.heads[0]
             return SimpleNamespace(returncode=0, stdout=value + "\n", stderr="")

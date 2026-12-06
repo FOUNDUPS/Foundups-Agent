@@ -1,0 +1,118 @@
+{
+  "artifact_files": {
+    "host-at-close.json": "b5436f8c254148f3ef2ea35e57f39021e703de64c66580d14b1ed25b7cd38bf7",
+    "independent-public-audit.json": "ba3544def3a8665ea83db67ef6c7dc4720a562b29b88722bf9fd6b6ae4310d28",
+    "node-tests-final.xml": "4cf24b7e93aa54dbbc53637467980ad2bb67e212e244c4c601c4ccf3feb257b2",
+    "node-tests.xml": "bef3664c66268fb41ed18c66fdb7099dcc004d0e0fcf59a08cb0a4162090e33b",
+    "pixel-arena.png": "c87eebfbc68727c6be918a1754dae16431c229b0f03267328937da241f41f6e6",
+    "pixel-offline.png": "82ee5b3d6b7d9a1e51d5de9764954a359cea1b68be6dc410edffc5f6017fd792",
+    "python-tests.xml": "8328cd8bf2aa796e132371d91c1a2140673f2c64159d80ec4a0b9d7781794aa7",
+    "source-snapshot/modules/foundups/layer_command/INTERFACE.md": "5d7d77471866c704cda798c41883a6959d3395757ab7e90217ec0d48268cf360",
+    "source-snapshot/modules/foundups/layer_command/ModLog.md": "a7ea8112245bf0a161eca3b9c2739cc8f24d30e9cbdba3ad1c2e3fa3f9a33114",
+    "source-snapshot/modules/foundups/layer_command/README.md": "4b0affbce3183d9fce3baab0747f0357d3d6fa86cc2f6d9bbfd218826ac2af8f",
+    "source-snapshot/modules/foundups/layer_command/ROADMAP.md": "1600bbe69408d3f32303bd2e14cc4eb3c60737662e99ebced5f8b7ca00521194",
+    "source-snapshot/modules/foundups/layer_command/docs/LOCAL_WEB_APP.md": "ea7226eb34d2e595c523ef67e099f325e4dc355fbf0d3d66702fa62c986b9a9e",
+    "source-snapshot/modules/foundups/layer_command/frontend/game/app.mjs": "5da8f0c4a91f2914db4315f17202a8d4c1ed0ae2b3d66412a30f712842e496fd",
+    "source-snapshot/modules/foundups/layer_command/frontend/game/index.html": "9c92fadd8fa491dfb51b0e53596ba7dfb1b3bad9ef131b8a21b9f578e706acb0",
+    "source-snapshot/modules/foundups/layer_command/frontend/game/manifest.webmanifest": "763410ab5031b55389a2e36bb5e8ad4e74a6f82a35d81e655e087ea4ffcfd33c",
+    "source-snapshot/modules/foundups/layer_command/frontend/game/pixel.mjs": "29506b19db31e9aff5e518c710e4ea0a68fcd1bb0ebead41e0ccc2237b4d7a7b",
+    "source-snapshot/modules/foundups/layer_command/frontend/game/style.css": "eae625a6569b8440674451a4aa18ab74bd9cb005af6e04844b5cd6897280fc78",
+    "source-snapshot/modules/foundups/layer_command/frontend/game/sw.js": "6eae99e410dbd4751f9c78a10254dd052f460021add75e2e527340729dbaf449",
+    "source-snapshot/modules/foundups/layer_command/src/local_web.py": "f94c4bb9cecfd8d55be844af1d967ecfdbd4aa19c7c2b96c161be383b4d6244a",
+    "source-snapshot/modules/foundups/layer_command/tests/README.md": "a9899eb3431d84900a9b41a48a33464f40241bc91959dcaf421d239a2a4783a3",
+    "source-snapshot/modules/foundups/layer_command/tests/TestModLog.md": "1a703a57a01ea3f320e94949a28dad33540a586d7baed56f54db56323260c25d",
+    "source-snapshot/modules/foundups/layer_command/tests/pixel_game.test.mjs": "06fe5abef6865be80ad72f4c7cfd57e7ac6763bb735278eaa4c20b4078c6993e",
+    "source-snapshot/modules/foundups/layer_command/tests/test_local_web.py": "6f6c4cddb88979ce33219e3363a22140fd8439d8082e4c1094045219fa7490fc"
+  },
+  "artifact_root": "O:\\AgentData\\RSI\\scratch\\layer-command-pixel-game-20261105",
+  "browser": {
+    "automatic_match_transition": true,
+    "both_teams_visible": true,
+    "combat_score_changes": true,
+    "mobile_tested": false,
+    "os_installation_tested": false,
+    "pause": true,
+    "reconnected": true,
+    "saved_offline_playback": true,
+    "screenshots": [
+      "pixel-arena.png",
+      "pixel-offline.png"
+    ],
+    "service_stopped_offline_reload": true
+  },
+  "core_campaign_sources_unchanged": {
+    "arena.py": "5690a9d64c034e9f203ac3ded66af986936e3371cded26c0d73aa10e77904024",
+    "campaign.py": "1c4163ef7b75fa847d28a7cf4995be9e1b065151087cbaced151c7dc3fa3d0cc",
+    "campaign_memory.py": "ff9d9c192904946245315f64f67cdfd58a9a90595da6ed94ae04c5d36dce7976",
+    "experiment.py": "0fb85bdccb4c9ca3e637782937fc40a9770aa34471d2943041d7046d7243a7a7",
+    "local_policy_schema.py": "df39a82a8f233436c4ee91c46987832656adb3865f0d4e56056e74201effd2d1",
+    "local_runtime.py": "c3812ef03113985e6fffeb73440238ba1fc1c10093ac7d33e70a9e63fdfbc3d2",
+    "native_runtime.py": "a33578017120484e50a5030607cd78af4150fa5e427602328906bed3eb5d24df",
+    "run_local_campaign.py": "6a0b7bf1289ba497942efd99a2276a34b6af7d10313261e1f4c2541bdf989ab3",
+    "run_native_campaign.py": "42f4fc298b6c2e6aadf9087282ab665b36891a33837cbb03afb18cc5bda5c890",
+    "runtime_adapter.py": "72745d6fcf7aec3e48228b12a57d452b4198713f757d433026f4a19262c7554a"
+  },
+  "limits": [
+    "Animated verified turn-based public matches, not real-time simulation.",
+    "Blue uses the retained AI strategy; orange uses a fixed reference policy. Local Qwen research runs separately.",
+    "Factory construction and geographic campaign remain planned.",
+    "No publication, external deployment, neural weight training or new scientific improvement claimed."
+  ],
+  "new_model_calls": 0,
+  "new_paid_calls": 0,
+  "new_research_games": 0,
+  "paid_ledgers_unchanged": {
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-20261102\\native-budget.json": "ab6f501d58093b0819c65c117dc5afd3a20eb73eab9f7711b6c505a2f7fcfa97",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v2-20261102\\native-budget.json": "bf61fc947de7809b429962f34bd9f2f573030dd6fe20094243cf995be3c71c29",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-campaign-v3-20261102\\native-budget.json": "9aee8d68f3e45dc82811804e1b89c7c78569feadeebe560ceb07616311892cc3",
+    "O:\\AgentData\\RSI\\scratch\\layer-command-native-commander-20261103\\native-budget.json": "ad99c2c35c06f5ada3c4e1887c3ba901fffbb7a61af1b9b6a47933e28d6e59d6"
+  },
+  "policy_selection": false,
+  "production_promotion": false,
+  "public_frames_checked": 876,
+  "public_showcases_independently_checked": 28,
+  "retrieval": {
+    "evaluation": "Exact module docs and paths used; broad protocol hits were noise; module artifacts must-included. Existing old research and Earth views preserved without duplicating game/model owners.",
+    "freshness": "UNKNOWN",
+    "index_gap_detected": true,
+    "mode": "lexical",
+    "owners_reused": [
+      "local_web",
+      "replay_export",
+      "arena",
+      "experiment",
+      "campaign history"
+    ]
+  },
+  "schema": "layer_command_pixel_game_receipt.v1",
+  "source_files": {
+    "modules/foundups/layer_command/INTERFACE.md": "5d7d77471866c704cda798c41883a6959d3395757ab7e90217ec0d48268cf360",
+    "modules/foundups/layer_command/ModLog.md": "a7ea8112245bf0a161eca3b9c2739cc8f24d30e9cbdba3ad1c2e3fa3f9a33114",
+    "modules/foundups/layer_command/README.md": "4b0affbce3183d9fce3baab0747f0357d3d6fa86cc2f6d9bbfd218826ac2af8f",
+    "modules/foundups/layer_command/ROADMAP.md": "1600bbe69408d3f32303bd2e14cc4eb3c60737662e99ebced5f8b7ca00521194",
+    "modules/foundups/layer_command/docs/LOCAL_WEB_APP.md": "ea7226eb34d2e595c523ef67e099f325e4dc355fbf0d3d66702fa62c986b9a9e",
+    "modules/foundups/layer_command/frontend/game/app.mjs": "5da8f0c4a91f2914db4315f17202a8d4c1ed0ae2b3d66412a30f712842e496fd",
+    "modules/foundups/layer_command/frontend/game/index.html": "9c92fadd8fa491dfb51b0e53596ba7dfb1b3bad9ef131b8a21b9f578e706acb0",
+    "modules/foundups/layer_command/frontend/game/manifest.webmanifest": "763410ab5031b55389a2e36bb5e8ad4e74a6f82a35d81e655e087ea4ffcfd33c",
+    "modules/foundups/layer_command/frontend/game/pixel.mjs": "29506b19db31e9aff5e518c710e4ea0a68fcd1bb0ebead41e0ccc2237b4d7a7b",
+    "modules/foundups/layer_command/frontend/game/style.css": "eae625a6569b8440674451a4aa18ab74bd9cb005af6e04844b5cd6897280fc78",
+    "modules/foundups/layer_command/frontend/game/sw.js": "6eae99e410dbd4751f9c78a10254dd052f460021add75e2e527340729dbaf449",
+    "modules/foundups/layer_command/src/local_web.py": "f94c4bb9cecfd8d55be844af1d967ecfdbd4aa19c7c2b96c161be383b4d6244a",
+    "modules/foundups/layer_command/tests/README.md": "a9899eb3431d84900a9b41a48a33464f40241bc91959dcaf421d239a2a4783a3",
+    "modules/foundups/layer_command/tests/TestModLog.md": "1a703a57a01ea3f320e94949a28dad33540a586d7baed56f54db56323260c25d",
+    "modules/foundups/layer_command/tests/pixel_game.test.mjs": "06fe5abef6865be80ad72f4c7cfd57e7ac6763bb735278eaa4c20b4078c6993e",
+    "modules/foundups/layer_command/tests/test_local_web.py": "6f6c4cddb88979ce33219e3363a22140fd8439d8082e4c1094045219fa7490fc"
+  },
+  "source_head_before": "56d8e8d09d973c659a1954b3b315e9b661ede953",
+  "status": "VALIDATED_OPERATIONAL_LOCAL_COMPONENT",
+  "tests": {
+    "full_python_regression_rerun": false,
+    "node_cases_passed": 31,
+    "node_command": "node --test modules/foundups/layer_command/tests/{replay_view,map_demo,local_pwa,pixel_game}.test.mjs",
+    "python_cases_passed": 12,
+    "python_command": "python -B -m pytest modules/foundups/layer_command/tests/test_local_web.py modules/foundups/layer_command/tests/test_replay_export.py -q",
+    "python_subtests_passed": 6
+  },
+  "verified_at": "2026-11-05T05:06:53.724220+00:00",
+  "worker_state_unchanged": true
+}

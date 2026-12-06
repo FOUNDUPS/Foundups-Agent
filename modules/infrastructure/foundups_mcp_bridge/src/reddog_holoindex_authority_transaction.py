@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
 import threading
 from pathlib import Path
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Mapping
 
 from holo_index.freshness_receipt import BASELINE_QUERY_COLLECTIONS
 from holo_index.maintenance_lock import (
@@ -24,6 +23,14 @@ from .reddog_holoindex_authority_marker import (
     marker_is_only_dirty_path as _marker_is_only_dirty_path,
     publish_authority_block_marker as _publish_block_marker,
     valid_authority_block_marker as _valid_block_marker,
+)
+from .reddog_holoindex_authority_git import (
+    common_git_dir as _common_git_dir,
+    default_git_runner as _default_git_runner,
+    fetch_origin_main as _fetch_origin_main,
+    is_ancestor as _is_ancestor,
+    observe_origin_main as _observe_origin_main,
+    run_git as _run_git,
 )
 from .reddog_holoindex_authority_types import (
     AuthorityContext as _AuthorityContext,
@@ -46,85 +53,6 @@ from .reddog_holoindex_postmerge_replica import (
 
 _SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 _PROCESS_LOCK = threading.Lock()
-
-
-def _default_git_runner(
-    argv: Sequence[str], cwd: Path
-) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        list(argv),
-        cwd=str(cwd),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=60,
-        check=False,
-        shell=False,
-    )
-
-
-def _run_git(
-    runner: GitRunner,
-    root: Path,
-    *args: str,
-) -> subprocess.CompletedProcess[str] | None:
-    try:
-        return runner(("git", *args), root)
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return None
-
-
-def _fetch_origin_main(runner: GitRunner, root: Path) -> tuple[str, str]:
-    fetched = _run_git(runner, root, "fetch", "--quiet", "origin", "main")
-    if fetched is None or fetched.returncode != 0:
-        return "", "origin_main_fetch_failed"
-    resolved = _run_git(runner, root, "rev-parse", "FETCH_HEAD")
-    sha = str(resolved.stdout or "").strip().lower() if resolved else ""
-    if (
-        resolved is None
-        or resolved.returncode != 0
-        or _SHA_RE.fullmatch(sha) is None
-    ):
-        return "", "origin_main_sha_unproven"
-    return sha, ""
-
-
-def _is_ancestor(
-    runner: GitRunner,
-    root: Path,
-    ancestor_sha: str,
-    descendant_sha: str,
-) -> bool:
-    if ancestor_sha == descendant_sha:
-        return True
-    result = _run_git(
-        runner,
-        root,
-        "merge-base",
-        "--is-ancestor",
-        ancestor_sha,
-        descendant_sha,
-    )
-    return result is not None and result.returncode == 0
-
-
-def _common_git_dir(
-    runner: GitRunner,
-    root: Path,
-) -> Path | None:
-    result = _run_git(
-        runner,
-        root,
-        "rev-parse",
-        "--path-format=absolute",
-        "--git-common-dir",
-    )
-    value = str(result.stdout or "").strip() if result else ""
-    if result is None or result.returncode != 0 or not value:
-        return None
-    path = Path(value)
-    return (path if path.is_absolute() else root / path).resolve(strict=False)
 
 
 def _authority_binding_valid(
@@ -279,13 +207,13 @@ def _validate_initial_authority(
         and _marker_is_only_dirty_path(context.root, dependencies.git_runner)
     ):
         return "", recovering_block, _reject(context, "authority_root_dirty")
-    observed_sha, fetch_error = _fetch_origin_main(
+    observed_sha, observation_error = _observe_origin_main(
         dependencies.git_runner, context.root
     )
-    if fetch_error or observed_sha != context.target_sha:
+    if observation_error or observed_sha != context.target_sha:
         return observed_sha, recovering_block, _reject(
             context,
-            fetch_error or "target_superseded",
+            observation_error or "target_superseded",
             observed_sha=observed_sha,
             status="SUPERSEDED" if observed_sha else "REJECTED",
         )
@@ -422,6 +350,24 @@ def _superseded_result(
     )
 
 
+def _unproven_final_remote_result(
+    context: _AuthorityContext,
+    *,
+    error: str,
+) -> RedDogHoloIndexAuthorityTransactionResult:
+    if _publish_block_marker(context.root):
+        return _reject(context, error)
+    invalidated = _invalidate_generation(
+        repo_root=context.root,
+        ssd_path=context.ssd_path,
+        source="postmerge_final_origin_unproven",
+    )
+    return _reject(
+        context,
+        error if invalidated else f"{error}_containment_failed",
+    )
+
+
 def _success_result(
     context: _AuthorityContext,
     *,
@@ -451,16 +397,28 @@ def _finalize_locked(
     if authority_error:
         dependencies.cleanup_owner()
         return _reject(context, authority_error)
-    latest_sha, latest_error = _fetch_origin_main(
+    latest_sha, latest_error = _observe_origin_main(
         dependencies.git_runner, context.root
     )
-    if latest_error or latest_sha != context.target_sha:
+    if latest_error:
+        dependencies.cleanup_owner()
+        return _unproven_final_remote_result(context, error=latest_error)
+    if latest_sha != context.target_sha:
+        fetched_sha, fetch_error = _fetch_origin_main(
+            dependencies.git_runner, context.root
+        )
+        if fetch_error or fetched_sha != latest_sha:
+            dependencies.cleanup_owner()
+            return _unproven_final_remote_result(
+                context,
+                error=fetch_error or "origin_main_changed_during_finalization",
+            )
         dependencies.cleanup_owner()
         return _superseded_result(
             context,
             dependencies,
-            latest_sha=latest_sha,
-            latest_error=latest_error,
+            latest_sha=fetched_sha,
+            latest_error="",
         )
     if not _operational_valid(operational, context.target_sha):
         dependencies.cleanup_owner()

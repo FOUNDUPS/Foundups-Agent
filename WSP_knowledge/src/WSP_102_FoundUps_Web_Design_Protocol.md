@@ -1,6 +1,6 @@
 # WSP 102: FoundUps Web Design Protocol
 
-**Version**: 1.0.0
+**Version**: 1.1.0
 **Status**: Active
 **Created**: 2026-02-18
 **Author**: 012 (canonical insight)
@@ -193,35 +193,37 @@ Nested interaction requirement:
 
 ## 8A. Mall / FoundUp Runtime Boundary
 
-FoundUps web surfaces must preserve the runtime split between the shell and the
-product experience.
+**One Fractal Mall player is the required presentation architecture for every
+existing and future FoundUp.** Play opens the Mall root. A registered product
+hostname opens its FoundUp scope in that same player. A host selects the entry
+point. The registry supplies identity and the server determines access.
 
-Canonical model:
+- **Shell ownership.** p.fMALL owns the recursive tile field, one active
+  content stage, dock, gestures, focus, history and return behavior. A container
+  selects its children. A leaf resolves to its supported renderer in the stage.
+  Fullscreen, docked WikiTube, floating and tucked are presentations of that
+  stage. In split view the stage and the scrollable child deck share one canvas.
+- **FoundUp ownership.** Each FoundUp supplies its skin, tiles, permitted content
+  and actions. Its product logic, data, services and scoped task APIs may live
+  in a separate repository. A specialized tool such as the AutoPost camera can
+  receive an explicit handoff and return to the originating tile.
+- **View switching.** Documents, images, cards and video resolve through the
+  same tile graph. A view change retains the FoundUp, caller, stable tile and
+  source revision where applicable. Media attached to a document is a related
+  tile. Reading position and the selected clip survive a round trip. Each view
+  requests only the material permitted for its audience and purpose.
+- **Release evidence.** For a composed FoundUp, verify both the Mall entry and
+  its registered doorway, one stage and dock, a supported tile-to-view-to-Back
+  journey and isolation between two FoundUps. Record the served build, host,
+  browser and device evidence. Catalog registration or a matching screenshot
+  proves only the part observed.
 
-```text
-Mall PWA = control shell
-FoundUp = external product/app
-Connection = metadata + task API + deep link
-```
-
-Direction lock:
-- the Mall owns discovery, auth context, navigation, and shared shell controls
-- the FoundUp owns its own product logic, task surface, and product UI
-- separate FoundUp repos are compatible with one installed app experience when
-  deployment stays inside the shell route scope
-
-Current runtime note:
-- `modules/foundups/docs/PFMALL_EXTERNAL_FOUNDUP_ROUTE_CONTRACT.md`
-
-Preferred route family:
-- `/f/{foundup_id}`
-- `/f/{foundup_id}/{path}`
-
-Implication:
-- route navigation is the experience pipe
-- metadata/task/status contracts are the control pipe
-- UI customization work such as SoftProto belongs to the shell-side interface
-  layer and must not erase the Mall-vs-FoundUp boundary
+The canonical route is `/f/{foundup_id}` with tenant app routes under
+`/f/{foundup_id}/app`. The design applies to phone and desktop. Shared player
+components own their responsive geometry. Sections 4 and 6 continue to govern
+ordinary web content and forms. Implementation ownership and entry contracts
+are in the [master architecture](../../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#one-fractal-mall-player)
+and [WSP 104](WSP_104_FoundUp_Route_Namespace_and_Tenant_Isolation_Protocol.md).
 
 ## 9. Testing Checklist
 
