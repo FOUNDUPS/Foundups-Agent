@@ -62,6 +62,7 @@ Dates are ISO calendar dates. Times are JST. A dash means not established in thi
 | F-18-2025S-R3 | MOE/RCESPA public-facility PV study and renewable zoning | FY2025 supplementary / 3 | 2026-05-19 | Track 1 then required at least ten facilities; earlier terms not fully inventoried | 2026-07-10; time not checked | CLOSED; 2026-08-24 track 1 selection AOI Energy Solution, Sakai City | VERIFIED PROGRAM only; no YUMORI association | 2026-12-01 | S21c |
 | F-18-2025S-R4 | MOE/RCESPA public-facility PV planning and renewable zoning | FY2025 supplementary / 4 | 2026-07-13 | 09-01 and 10-13 17:00 receipt; inquiry 11-17 noon JST | 2026-11-20 17:00 JST receipt | CLOSED by published deadline; 2026-11-25 second-period results, two track 1 selections elsewhere; final-period outcome unverified | VERIFIED PROGRAM only | 2026-12-01 | S21 |
 | F-18-2026-R1 | MOE/RCESPA public-facility PV planning; track 2 onshore wind zoning only | FY2026 / parallel annual call | 2026-07-13 | 09-01 and 10-13 17:00 receipt; inquiry 11-17 noon JST | 2026-11-20 17:00 JST receipt | CLOSED by published deadline; Oct16 first-period result Oga City track 2 only; later results unverified | VERIFIED PROGRAM only | 2026-12-01 | S21b |
+| P-03-2026-R1 | MLIT regional living-area operator discovery / idea competition (NOT subsidy) | FY2026 / Dec call | 2026-12-03 | Initial feedback through 2026-12-13; fieldwork/stakeholder interviews and IP terms | 2027-01-03 23:59 JST | OPEN; first review Jan 4–8; final result planned late Feb 2027 | VERIFIED PROGRAM only; no YUMORI submission/selection/award or subsidy | 2026-12-08 (internal) | S22 |
 
 F-18: internal preparation by 2027-01-15; City joint applicant, qualified PV study partner, 20-year remaining useful life, structural/grid and retention/closure conditions, departmental agreement, prior-study duplication and progress reporting. Earlier supplementary rounds 1/2 require separate term/date inventory. Future calls unannounced; no financing assumption.
 
@@ -125,6 +126,8 @@ No FY2027 call date or continuation is asserted by this queue.
 - S21: https://rcespa.jp/r08-jisso/r08-jisso-no4 ; https://rcespa.jp/r08-jisso/r08-jisso-no4/r08-jisso-no4-adopt ; https://rcespa.jp/wordpress/wp-content/uploads/R07hosei-4_jisso_kouboyouryou_20260713.pdf .
 - S21b: https://rcespa.jp/r08-jisso/r08-jisso-no5 ; https://rcespa.jp/r08-jisso/r08-jisso-no5/r08-jisso-no5-adopt ; https://rcespa.jp/wordpress/wp-content/uploads/R08_jisso_kouboyouryou_20260817.pdf .
 - S21c: https://rcespa.jp/r08-jisso/r08-jisso-no3/r08-jisso-no3-adopt .
+
+- S22: https://www.mlit.go.jp/report/press/kokudoseisaku03_hh_000286.html ; https://www.wemake.jp/projects/263 ; https://www.mlit.go.jp/kokudoseisaku/kokudoseisaku_tk3_000164.html .
 
 ## Maintenance / regression checks
 
