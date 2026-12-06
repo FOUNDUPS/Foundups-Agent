@@ -3068,6 +3068,13 @@
     rememberTheater();
     var position = scopedPlaybackPosition || captureFixedPosition();
     if (!position) return null;
+    // Persist an active WikiTube selection without overwriting the grid caller.
+    // Once playback is hidden, the grid anchor remains authoritative.
+    var player = window.mallVideoPlayer;
+    if (scopedTheaterState && player?.isOpen?.() && player.isWikiTube?.() &&
+        !player.isMallHidden?.() && player.getFoundUpId?.() === mallCatalog[0]?.foundup_id) {
+      position = { ...position, anchorVideoId: scopedTheaterState.videoId, anchorOffset: 0 };
+    }
     if (scopedTheaterState) position = { ...position, theater: scopedTheaterState };
     return scopedPhoneQuery ? { ...position, phoneQuery: scopedPhoneQuery } : position;
   }

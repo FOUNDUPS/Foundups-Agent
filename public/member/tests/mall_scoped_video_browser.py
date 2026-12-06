@@ -1438,6 +1438,9 @@ def verify_phone_muted_autoplay_retry(browser_type):
                     assert snapshot["queueHalted"] is True and snapshot["queueIndex"] == 0, snapshot
                     expect(player.get_by_role("button", name="Play video", exact=True)).not_to_be_visible()
                     page.locator('.mall-member-search-dock:visible .mall-search-plus').click()
+                    picker = page.locator('.mall-tile-type-picker[open]')
+                    if picker.count():
+                        picker.locator('[data-hud-options]').click()
                     expect(page.locator('.mall-member-search-options[open] [data-player-action="play"]')).to_be_enabled()
                     page.locator('.mall-member-search-options[open]').get_by_role('button', name='Close', exact=True).click()
                     page.wait_for_timeout(180)
@@ -1674,6 +1677,9 @@ def verify_floating_and_wikitube_gestures(browser_type):
         blocked_snap = page.evaluate("window.mallVideoPlayer.getPlaybackSnapshot()")
         assert blocked_snap["queueIndex"] == 12 and blocked_snap["queueHalted"] is True, blocked_snap
         page.locator('.mall-member-search-dock:visible .mall-search-plus').click()
+        picker = page.locator('.mall-tile-type-picker[open]')
+        if picker.count():
+            picker.locator('[data-hud-options]').click()
         menu = page.locator('.mall-member-search-options[open]')
         commands = menu.locator('[data-video-commands]')
         if not commands.evaluate('el=>el.open'):

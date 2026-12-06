@@ -569,8 +569,9 @@
 
   // ─── Save (Public) ───
 
+  var scopedPageHidden = false;
   function save() {
-    if (saveSuspended) return;
+    if (saveSuspended || scopedPageHidden) return;
     var tf = window.mallTileField;
     if (isFractalActive(tf)) {
       var fState = captureFractalState(tf);
@@ -908,6 +909,15 @@
         setTimeout(save, 50);
       });
     });
+
+    // Capture the live selection before player teardown. A subsequent hidden
+    // visibility event must not replace it with the first visible grid row.
+    window.addEventListener('pagehide', function() {
+      if (!selectedVideoScope) return;
+      save();
+      scopedPageHidden = true;
+    }, true);
+    window.addEventListener('pageshow', function() { scopedPageHidden = false; });
 
     // Save on beforeunload (navigation away)
     window.addEventListener('beforeunload', save);

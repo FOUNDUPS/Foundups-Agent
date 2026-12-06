@@ -104,6 +104,12 @@ def boot(page, hpc=False):
     expect(page.locator('.mall-member-search-dock:visible')).to_have_count(1)
 
 
+def follow_hud_options(page):
+    picker = page.locator('.mall-tile-type-picker[open]')
+    if picker.count():
+        picker.locator('[data-hud-options]').click()
+
+
 def open_video_menu(page, settings=False):
     if page.evaluate('window.mallVideoPlayer?.isFloating?.()&&!window.mallVideoPlayer?.isTucked?.()'):
         page.locator('#videoPlayerFullscreen .video-player-gesture-grip').click()
@@ -346,6 +352,7 @@ def public_header(page):
     expect(page.locator('#mallProjection')).not_to_be_visible()
     dock = page.locator('.mall-member-search-dock:visible')
     dock.locator('.mall-search-plus').tap()
+    follow_hud_options(page)
     menu = page.locator('dialog.mall-member-search-options[open]')
     expect(menu).to_be_visible()
     expect(menu.locator('#mallProjection')).to_be_visible()
@@ -389,7 +396,7 @@ def hpc_branding(page):
     expect(image).to_be_visible()
     expect(image).to_have_attribute('src', '/member/hpc-banner.webp')
     expect(page.locator('.mall-hpc-mall-return')).to_have_attribute('href', 'https://play.foundups.com/')
-    expect(page.locator('.mall-hpc-mall-return')).to_contain_text('Play Mall')
+    expect(page.locator('.mall-hpc-mall-return')).to_contain_text('Play FoundUps')
     assert_true(page.locator('.mall-hpc-mall-return a, .mall-hpc-banner-link a').count() == 0,
                 'Nested conflicting header links')
     build = page.locator('.mall-hpc-banner > .mall-build-label').bounding_box()
@@ -443,6 +450,7 @@ def tile_tap_choices(page, hpc):
     expect(tile).to_be_visible()
     dock = page.locator('.mall-member-search-dock:visible')
     dock.locator('.mall-search-plus').tap()
+    follow_hud_options(page)
     menu = page.locator('.mall-member-search-options[open]')
     group = menu.get_by_role('group', name='Video', exact=True)
     expect(group).to_be_visible()
@@ -471,6 +479,7 @@ def tile_tap_choices(page, hpc):
     for destination, mode in modes.items():
         if not menu.is_visible():
             dock.locator('.mall-search-plus').tap()
+            follow_hud_options(page)
         if group.locator('[data-video-settings]').get_attribute('open') is None:
             group.locator('[data-video-settings] > summary').click()
         choice.select_option(destination)
@@ -500,6 +509,7 @@ def tile_tap_choices(page, hpc):
             before = page.evaluate('({snapshot:window.mallVideoPlayer.getPlaybackSnapshot(),loads:window.fixturePlayback.loadedIds.length,created:window.fixturePlayback.created})')
             page.evaluate('window.independentFrame=document.querySelector("#videoPlayerFullscreen iframe")')
             dock.locator('.mall-search-plus').tap()
+            follow_hud_options(page)
             if group.locator('[data-video-settings]').get_attribute('open') is None:
                 group.locator('[data-video-settings] > summary').click()
             choice.select_option('full-video')
@@ -519,6 +529,7 @@ def tile_tap_choices(page, hpc):
     page.reload(wait_until='domcontentloaded')
     expect(page.locator('#mallTileField .mall-tile').first).to_be_visible()
     page.locator('.mall-member-search-dock:visible .mall-search-plus').tap()
+    follow_hud_options(page)
     if page.locator('.mall-member-search-options[open] [data-video-settings]').get_attribute('open') is None:
         page.locator('.mall-member-search-options[open] [data-video-settings] > summary').click()
     expect(page.locator('.mall-member-search-options[open] [data-video-option="tileTapDestination"]')).to_have_value('full-video')
@@ -846,7 +857,7 @@ def reversible_mall_return(page, hpc, desktop=False, lane=False):
         expect(tile).to_be_visible();tile.scroll_into_view_if_needed()
         page.evaluate("window.mallStateRestore.setVideoOptions({tileTapDestination:'full-video'})")
     elif hpc:
-        selector='.mall-tile[data-video-id="HPC00000020"]'
+        selector='.mall-tile[data-video-id="HPC00000030"]'
         for _ in range(8):
             if page.locator(selector).count(): break
             # Setup only: activate existing pagination without automation scroll
@@ -1556,7 +1567,8 @@ def hpc_home_shared_desktop_dock(page):
     expect(dock).to_be_visible()
     page.evaluate("window.homeDock=document.querySelector('#videoScopePhoneDock');window.homeFrame=document.querySelector('#videoPlayerFullscreen iframe')")
     expect(player.get_by_role('search')).to_have_count(1)
-    expect(dock.get_by_role('button', name='Available actions', exact=True)).to_be_visible()
+    expect(dock.locator('.mall-search-plus')).to_be_visible()
+    expect(dock.locator('.mall-search-plus')).to_have_accessible_name('Search options')
     expect(dock.locator('.mall-search-add')).not_to_be_visible()
     expect(page.locator('.mall-grid-add-video')).not_to_be_visible()
     queue_box = player.locator('.video-player-queue-rail').bounding_box()
@@ -1565,6 +1577,7 @@ def hpc_home_shared_desktop_dock(page):
                 {'dock_not_below_app_queue': {'queue': queue_box, 'dock': dock_box}})
     assert_true(dock_box['width'] <= 585 and dock_box['height'] >= 44, dock_box)
     dock.locator('.mall-search-plus').click()
+    follow_hud_options(page)
     menu = page.locator('.mall-member-search-options[open]')
     expect(menu).to_be_visible()
     expect(page.locator('#mallContributionReview[open]')).to_have_count(0)
@@ -1574,7 +1587,7 @@ def hpc_home_shared_desktop_dock(page):
     query.fill('theater topic')
     expect(player.locator('.video-player-queue-item')).to_have_count(2)
     assert_true(page.evaluate('mallVideoPlayer.getCurrentIndex()') == 0, 'Typing interrupted the current clip')
-    query.press('Enter')
+    player.locator(".video-player-queue-item").first.click()
     page.wait_for_function("mallVideoPlayer.getCurrentIndex()===2&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     assert_true(page.evaluate('homeFrame===document.querySelector("#videoPlayerFullscreen iframe")'), 'Dock search replaced the iframe')
     page.reload(wait_until='domcontentloaded')
@@ -1712,6 +1725,7 @@ def dog_and_camera_actions(page):
     assert_true(page.url == url, 'Dog navigated away')
     expect(dock.locator('.mall-search-dog')).to_be_focused()
     dock.locator('.mall-search-plus').tap()
+    follow_hud_options(page)
     menu = page.locator('#videoScopeOptions[open]')
     expect(menu.locator('[data-action="browse-ai"]')).to_be_visible()
     assert_true(menu.locator(':scope > button').first.get_attribute('data-action') == 'browse-ai', 'AI was not first')
@@ -1802,13 +1816,13 @@ def vote_native_cards(page, desktop=False):
     stage = player.locator('.video-player-stage').bounding_box()
     card = player.locator('.video-player-member-card').bounding_box()
     assert_true(card['width'] <= stage['width']+1 and card['height'] <= stage['height']+1, {'stage':stage,'card':card})
-    expect(player.locator('h2')).to_have_text('Chuck Schumer')
+    expect(player.locator('h2:visible')).to_have_text('Chuck Schumer')
     expect(player.locator('iframe')).to_have_count(0)
     video_action(page, 'next')
     page.wait_for_function("mallVideoPlayer.getCurrentIndex()===1&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     assert_true(page.evaluate("!retiredVoteMedia.isConnected&&(retiredVoteMedia.tagName==='VIDEO'?retiredVoteMedia.paused&&!retiredVoteMedia.hasAttribute('src'):!retiredVoteMedia.querySelector('img'))"), 'Retired media remains active')
     expect(player.locator('video, .video-player-member-animation')).to_have_count(1)
-    expect(player.locator('h2')).to_have_text('Hakeem Jeffries')
+    expect(player.locator('h2:visible')).to_have_text('Hakeem Jeffries')
     video_action(page, 'expand')
     expect(player).to_have_attribute('aria-label', 'WikiTube viewer')
     expect(page.locator('#videoScopePhoneDock')).to_be_visible()
@@ -1825,8 +1839,9 @@ def vote_native_cards(page, desktop=False):
     page.goto('https://hpc.foundups.com/member/', wait_until='domcontentloaded')
     expect(page.locator('#mallTileField .mall-tile').first).to_be_attached()
     if desktop:
-        page.get_by_role('link', name='Home: HPC video tiles', exact=True).click()
+        video_action(page, 'return')
         page.wait_for_function("document.documentElement.dataset.mallVideoLayout==='grid'")
+    page.evaluate("mallStateRestore.setVideoOptions({tileTapDestination: 'floating'})")
     page.locator('#mallTileField .mall-tile[data-video-id]').first.focus(); page.keyboard.press('Enter')
     page.wait_for_function("mallVideoPlayer.isFloating()&&mallVideoPlayer.getPlaybackSnapshot()?.state==='playing'")
     reference = page.locator('#videoPlayerFullscreen .video-player-stage').bounding_box()

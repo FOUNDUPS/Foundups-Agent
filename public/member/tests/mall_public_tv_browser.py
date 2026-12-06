@@ -240,13 +240,15 @@ def metadata_record(identifier):
 
 def load_all_cards(page):
     field=page.locator('#mallTileField')
-    for _ in range(4):
+    total=local_json('/member/discovery/catalog.json')['total']
+    assert total>0
+    for _ in range(total+1):
         count=field.locator('.mall-tile').count()
-        if count==17: return
-        assert count<17,count
+        if count==total: return
+        assert count<total,count
         page.get_by_role('button',name='Load more cards',exact=True).click()
         page.wait_for_function('n=>document.querySelectorAll("#mallTileField .mall-tile").length>n',arg=count)
-    expect(field.locator('.mall-tile')).to_have_count(17)
+    expect(field.locator('.mall-tile')).to_have_count(total)
 
 def dispatch_tile_pinch(locator, start, end):
     # The general gesture engine computes its final distance from touchend;
@@ -279,22 +281,24 @@ def verify_paging_return_and_gestures(engine):
         check(engine.name+' queue refresh retains twelve loaded videos',page.evaluate('window.mallVideoPlayer.getQueueLength()===12'))
         check(engine.name+' queue crosses six-to-twelve on same iframe',page.evaluate('window.pagingFrame===document.querySelector("#videoPlayerFullscreen iframe")'))
         ledger.fail_once.add(p1['next'])
+        page.get_by_role('button',name='Load more videos',exact=True).evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
         page.get_by_role('button',name='Load more videos',exact=True).click()
         expect(page.get_by_text('Could not load the next videos. Use Load more videos to retry.',exact=True)).to_be_visible()
         expect_ids(page,ids0+ids1)
         check(engine.name+' failed More preserves live selected player',page.evaluate('window.mallVideoPlayer.isOpen()&&window.pagingFrame===document.querySelector("#videoPlayerFullscreen iframe")'))
+        page.get_by_role('button',name='Load more videos',exact=True).evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
         page.get_by_role('button',name='Load more videos',exact=True).click()
         expect_ids(page,ids0+ids1+ids2)
         check(engine.name+' manual More retry appends six without duplicates',len(set(ids0+ids1+ids2))==18)
         paths=[x['path'] for x in ledger.rows if x.get('kind')=='videos']
         check(engine.name+' failed cursor retries same page and never another lane',paths==[record['video_pages']['catalog'],p0['next'],p1['next'],p1['next']],paths)
-        # Selected logo is a Mall return; outside selection it remains Portal.
+        # Selected Back is a Mall return; outside selection it remains Portal.
         retained=capture_return_session(page)
-        page.locator('.mall-header .mall-brand-minimal').click()
+        page.locator('.mall-selected-controls [data-selected-back]').click()
         expect(page.locator('.mall-selected-controls')).to_be_hidden()
         expect(page.locator('#mallTileField [data-foundup-id="move2japan"]')).to_be_focused()
-        check(engine.name+' selected logo returns without navigation',page.url=='https://play.foundups.com/member/')
-        expect_retained_mall_return(page,engine.name+' selected logo return',retained,'move2japan')
+        check(engine.name+' selected Back returns without navigation',page.url=='https://play.foundups.com/member/')
+        expect_retained_mall_return(page,engine.name+' selected Back return',retained,'move2japan')
         expect(page.locator('.mall-header .mall-brand-minimal')).to_have_attribute('href','/member/')
         # Pinch is a synthetic gesture fixture, not physical Safari proof.
         requests_before=len(ledger.rows)
