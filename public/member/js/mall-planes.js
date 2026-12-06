@@ -93,7 +93,7 @@
         } else {
           tile = tileField.querySelector('.mall-tile[data-foundup-id="' + returnFocusId + '"]');
         }
-        if (tile && typeof tile.focus === 'function') tile.focus();
+        if (tile && typeof tile.focus === 'function') tile.focus({ preventScroll: true });
       }
       returnFocusId = null;
       returnFocusListingId = null;
@@ -252,6 +252,93 @@
   }
 
   /** HTTPS source navigation only. Text and dataset fields confer no authority. */
+  function outcomeSolutionPainHtml(item) {
+    var ospHtml = '';
+    if (item.outcome || item.solution || item.pain) {
+      ospHtml = '<div class="fv-osp">' +
+        (item.outcome ? '<div class="fv-osp-item"><span class="fv-osp-label fv-osp-outcome">Outcome</span><p>' + esc(item.outcome) + '</p></div>' : '') +
+        (item.solution ? '<div class="fv-osp-item"><span class="fv-osp-label fv-osp-solution">Solution</span><p>' + esc(item.solution) + '</p></div>' : '') +
+        (item.pain ? '<div class="fv-osp-item"><span class="fv-osp-label fv-osp-pain">Pain</span><p>' + esc(item.pain) + '</p></div>' : '') +
+      '</div>';
+    }
+
+    return ospHtml;
+  }
+
+  function createAboutContent(item) {
+    if (!item || typeof item.name !== 'string' || !item.name.trim()) return null;
+    var article = document.createElement('article');
+    article.className = 'fv-about-content';
+    article.innerHTML = '<h2>' + esc(item.name) + '</h2>' +
+      (item.tagline ? '<p>' + esc(item.tagline) + '</p>' : '') +
+      outcomeSolutionPainHtml(item);
+    return article;
+  }
+
+  // One already-public pinned asset, not a URL/image intake or another stage.
+  async function createImageContent(leaf, signal) {
+    var item = leaf?.image;
+    if (!signal || typeof signal.addEventListener !== 'function' || signal.aborted ||
+        leaf?.kind !== 'image' || leaf.foundupId !== 'hpc' ||
+        leaf.tileId !== 'hpc-banner-public-image' ||
+        leaf.sourceRevision !== '8f7dbb210a7c912461b59b94626e44eb84859974' ||
+        item?.path !== '/member/hpc-banner.webp' || item.mime !== 'image/webp' || item.bytes !== 146984 ||
+        item.gitBlob !== 'a7a299914be689411c97e4ec6c9361371e9b6869' ||
+        item.sha256 !== '12dc9f3e88bc60f9367d4d9290d67cc7881631ab62446d69e9f86397293933f9') return null;
+    var response = await fetch(item.path, {
+      credentials: 'omit', redirect: 'error', signal: signal,
+      headers: { 'Accept': item.mime, 'Cache-Control': 'no-cache' }
+    });
+    if (!response.ok || response.redirected || !response.body ||
+        response.headers.get('content-type')?.split(';')[0].trim() !== item.mime) throw new Error('PUBLIC_IMAGE_RESPONSE_REJECTED');
+    var reader = response.body.getReader(), chunks = [], size = 0, complete = false;
+    try {
+      while (true) {
+        var part = await reader.read();
+        if (part.done) { complete = true; break; }
+        size += part.value.byteLength;
+        if (size > item.bytes) throw new Error('PUBLIC_IMAGE_SIZE_CHANGED');
+        chunks.push(part.value);
+      }
+    } finally {
+      if (!complete) await reader.cancel().catch(function () {});
+      reader.releaseLock();
+    }
+    if (size !== item.bytes || signal?.aborted) throw new Error('PUBLIC_IMAGE_SIZE_CHANGED');
+    var bytes = new Uint8Array(size), offset = 0;
+    chunks.forEach(function (chunk) { bytes.set(chunk, offset); offset += chunk.byteLength; });
+    var digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    var hash = Array.from(digest, function (value) { return value.toString(16).padStart(2, '0'); }).join('');
+    if (hash !== item.sha256 || signal?.aborted) throw new Error('PUBLIC_IMAGE_BYTES_CHANGED');
+    var node = document.createElement('article'); node.className = 'fv-image-content';
+    node.dataset.imageId = leaf.tileId; node.dataset.sourceRevision = leaf.sourceRevision;
+    node.dataset.readOnly = 'true'; node.dataset.executable = 'false';
+    var heading = document.createElement('h2'); heading.textContent = item.title;
+    var image = document.createElement('img'); image.alt = item.alt; image.draggable = false;
+    var url = URL.createObjectURL(new Blob([bytes], { type: item.mime }));
+    var dispose = function () { URL.revokeObjectURL(url); };
+    image.src = url;
+    try {
+      await new Promise(function (resolve, reject) {
+        function aborted() { reject(new Error('PUBLIC_IMAGE_ABORTED')); }
+        signal.addEventListener('abort', aborted, { once: true });
+        Promise.resolve(image.decode()).then(function () {
+          signal.removeEventListener('abort', aborted); resolve();
+        }, function (error) {
+          signal.removeEventListener('abort', aborted); reject(error);
+        });
+        if (signal.aborted) aborted();
+      });
+      if (signal?.aborted || !image.naturalWidth || !image.naturalHeight) throw new Error('PUBLIC_IMAGE_DECODE_REJECTED');
+    } catch (error) { dispose(); throw error; }
+    var source = document.createElement('a'); source.textContent = 'Public source · ' + leaf.sourceRevision.slice(0, 7);
+    source.href = 'https://github.com/FOUNDUPS/Foundups-Agent/blob/' + leaf.sourceRevision + '/public/member/hpc-banner.webp';
+    source.target = '_blank'; source.rel = 'noopener noreferrer';
+    // Keep the canonical source above the image, clear of the floating rail.
+    node.append(heading, source, image);
+    return { node: node, dispose: dispose };
+  }
+
   function propertySourceUrl(value) {
     if (typeof value !== 'string' || value.length > 2048 || /[\u0000-\u0020\\]/.test(value)) return '';
     try {
@@ -427,6 +514,8 @@
     openFoundUp: openFoundUp,
     openFoundUpById: openFoundUpById,
     openListingById: openListingById,
+    createAboutContent: createAboutContent,
+    createImageContent: createImageContent,
     closeView: closeView,
     isOpen: function () { return isOpen; },
     getActiveIndex: function () { return activeIndex; }

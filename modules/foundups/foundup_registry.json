@@ -1067,6 +1067,47 @@
       "portfolio_priority": null,
       "portfolio_ready": false,
       "portfolio_evidence_docs": []
+    },
+    {
+      "foundup_id": "classaction",
+      "display_name": "ClassAction",
+      "entity_type": "foundup",
+      "module_path": "modules/foundups/classaction",
+      "stage": "incubating",
+      "tier": "F0_DAE",
+      "implementation_status": "IMPLEMENTED",
+      "public_surface_status": "listed",
+      "poc_status": "poc",
+      "prototype_gate_status": "pending",
+      "manifest_status": "exists",
+      "manifest_path": "modules/foundups/classaction/foundup_manifest.json",
+      "hermes_openclaw_build_status": "scaffold",
+      "token_status": "TOKEN_DEFERRED",
+      "token_symbol": null,
+      "evidence_docs": [
+        "modules/foundups/classaction/README.md"
+      ],
+      "next_slice": "CLASSACTION_APPROVED_PUBLIC_DOCS_SHARED_STAGE_RELEASE_GATE",
+      "public_url_or_route": "/classaction/",
+      "mall_entry_status": "listed",
+      "invite_required": false,
+      "notes": "Public documentation reader and synthetic collection test fixtures only. No real case editions, live intake or private team services are released.",
+      "audit_date": "2026-12-02",
+      "auditor": "0102-ORCH",
+      "portfolio_status": "portfolio_candidate",
+      "poc_landing_status": "functional",
+      "website_url": null,
+      "poc_url": "https://foundups.com/f/classaction",
+      "app_url": "https://foundups.com/f/classaction/app",
+      "github_url": null,
+      "docs_url": null,
+      "screenshot_url": null,
+      "public_summary": "Read manifest-approved public GitHub documentation and skills in the shared Mall Canvas. Intake and private team services are unavailable in this release.",
+      "portfolio_priority": null,
+      "portfolio_ready": false,
+      "portfolio_evidence_docs": [
+        "modules/foundups/classaction/README.md"
+      ]
     }
   ]
 }

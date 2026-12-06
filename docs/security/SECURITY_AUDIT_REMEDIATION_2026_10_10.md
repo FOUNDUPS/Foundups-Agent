@@ -1,5 +1,78 @@
 # Security audit remediation — 2026-10-10
 
+## Root tooling cross-spawn qualification — 2026-12-05
+
+This continuation starts from main `c4869914225a0721c30d0e24ffc30554708d2b35`
+and the existing root dependency owners [#2455](https://github.com/FOUNDUPS/Foundups-Agent/pull/2455)
+and [#2191](https://github.com/FOUNDUPS/Foundups-Agent/pull/2191).
+The candidate changes only the `node_modules/cross-spawn` lock record from
+7.0.6 to 7.1.2: version, official registry URL and integrity. All 466 other
+package records, lock metadata, `package.json` and overrides are preserved.
+Both nested execa 5.1.1 consumers accept `^7.0.3`; execa 3.2.0 accepts
+`^7.0.0`. No override or major upgrade is needed.
+
+The affected Windows advisories are
+[GHSA-ghv9-86vm-4v8m](https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-ghv9-86vm-4v8m),
+[GHSA-m6qr-m48x-3xhh](https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-m6qr-m48x-3xhh)
+and [GHSA-w3gc-668g-rf8f](https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-w3gc-668g-rf8f).
+[7.1.2](https://github.com/moxystudio/node-cross-spawn/releases/tag/v7.1.2)
+also repairs batch files found through PATH losing their own directory.
+Its official npm tarball SHA-256 is
+`0410553aef3843250cad63603c4d808217ac1ed9f16381879b8617696f64c101`;
+registry integrity matched a fresh digest computation before extraction/execution.
+The same five locked dependencies were used for baseline and candidate.
+No lifecycle scripts ran and no repository dependency installation occurred.
+
+Manual native Windows qualification is retained at
+[`scripts/tests/qualify_root_cross_spawn_windows.py`](../../scripts/tests/qualify_root_cross_spawn_windows.py).
+It is **not automatically selected by pytest or CI**. After separately verifying
+the isolated package and dependency artifacts against the lock/official registry,
+run it with an approved Python interpreter:
+
+```text
+python -B scripts/tests/qualify_root_cross_spawn_windows.py --package-dir <verified-cross-spawn-directory> --work-dir <new-owned-staging-directory> --node <approved-node.exe>
+```
+
+On Windows/Node 24.11.1, the final 38-case fixture passed 38/38 for 7.1.2;
+the identical fixture passed 8 and failed 30 for 7.0.6 (exit 1). It checks both
+sync and async executable/batch/npm-shim argument round trips, child PATHEXT,
+PATH batch directory identity, CR/LF rejection, plain program-name semantics,
+missing-command errors and exit codes. Synthetic shell text only echoes a
+qualification marker inside owned fixtures. Command strings with separators
+and trailing tabs are rejected; callers must supply a program plus an argument
+array, as required by the upstream security fix.
+
+Both original and candidate root locks passed isolated
+`npm ci --dry-run --ignore-scripts --audit=false --fund=false` with empty
+account configuration, unchanged lock bytes and no `node_modules` creation.
+This dry-run is lock consistency evidence, not a full Vercel deployment test or
+an npm audit PASS. The fixture reuses the existing bounded child owner with a
+45-second deadline and kill-on-close Windows Job Object. Native timeout and
+KeyboardInterrupt cancellation probes each terminated their exact parent and
+descendant (zero remaining). No listener or credential access is required.
+
+Initial qualification attempts are retained as failures: one generated fixture
+had an escaping syntax error; another incorrectly required a trailing-tab
+command to run, whereas upstream permits rejection. The corrected final oracle
+requires ENOENT for that invalid command form and preserves the other checks.
+
+Three separate managed-update failures remain upstream compatibility work:
+
+| Chain retained in the root lock | Blocking contract and next owner action |
+| --- | --- |
+| Vercel 66.6.0 / `@vercel/nft` 1.10.0 / glob 13.0.7 | NFT 1.10.0 requires glob `^13.0.0`; the advisory floor is 14.0.6. Latest NFT 1.11.20 uses `^14.0.6`, but current Vercel consumers still pin NFT 1.10.0. The Vercel owner must adopt the fixed NFT release. [Package metadata](https://registry.npmjs.org/@vercel/nft/1.10.0), [fixed NFT metadata](https://registry.npmjs.org/@vercel/nft/1.11.20), [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g). |
+| Vercel tar consumers / tar 7.5.22 | `@vercel/fun` 1.3.6 pins 7.5.22 and container still pins tar 7.5.11; node-pre-gyp 2.0.3 requires `^7.4.0` and pipes Node streams into `tar.extract`. The managed update requires 8.0.2. Tar 8 removes Node streams/callbacks and requires Node 22, so an override would violate an observed caller API. The consumer owners must migrate or provide supported backports. [fun metadata](https://registry.npmjs.org/@vercel/fun/1.3.6), [node-pre-gyp caller](https://github.com/mapbox/node-pre-gyp/blob/v2.0.3/lib/install.js), [tar 8 contract](https://github.com/isaacs/node-tar/releases/tag/v8.0.0), [GHSA-7c32-79xj-j3jp](https://github.com/advisories/GHSA-7c32-79xj-j3jp). |
+| Vercel / minimatch 10.2.3 | Python-analysis still pins 10.1.1; glob 13 uses `^10.2.2`. The current `minimatch@10` override remains 10.2.3. The managed update requests 11.0.10; applicable 10.2.3 advisories include the 11.0.8 fixed floor. Preserve major boundaries until consumer support is qualified. [python-analysis metadata](https://registry.npmjs.org/@vercel/python-analysis/0.16.0), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4). |
+
+Latest Vercel 68.6.0/cli-support 68.6.0 metadata was also checked on this date:
+it retains the vulnerable fun/container/python-analysis chains. A broad Vercel
+upgrade does not resolve them. Public advisory applicability is verified;
+access to the repository's Dependabot alert details was unavailable, so a
+single managed job is not claimed to map to one specific advisory ID.
+No check is disabled or retried by this patch. This is bounded local validation;
+exact-head hosted checks, source merge, resulting-main checks and any production
+release remain separate gates. WSP 5/12/22/50/71/91/97.
+
 ## 0102 continuation — 2026-10-13
 
 0102 owns this queue under WSP71 sections 5.4–5.5. It is operational memory,

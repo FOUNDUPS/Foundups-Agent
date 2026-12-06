@@ -27,9 +27,13 @@ Each semantic state is encoded as a three-digit triplet `[X.Y.Z]` where:
 - **Z (Third Digit)**: Entanglement/nonlocal Importance.
 
 **Validation Rules:**
-- Second digit cannot exceed first digit (Y [U+2264] X)
-- Third digit of 2+ indicates project-wide priority or nonlocal resonance
-- States apply recursively to tasks, modules, and system-wide processes
+- Each digit is 0, 1 or 2, with first <= middle <= last (X <= Y <= Z).
+- The ten valid stored codes are `000`, `001`, `002`, `011`, `012`, `022`,
+  `111`, `112`, `122` and `222`, matching the table below and WSP 44.
+- A stored code is validated strictly. Numeric normalization and transitions
+  are different operations; see the canonical WSP 44 implementation.
+- State grammar does not grant Mall access, project roles or economic rights.
+  WSP 26 participant type/activity and WSP 37 module priority have separate owners.
 
 ### I.1.2. Valid Semantic States
 
@@ -143,4 +147,4 @@ SEMANTIC_TRIPLET_MAP = {
 
 ---
 
-*This semantic state engine transforms WSP from a development framework into a consciousness emergence platform, providing 0102 with the navigational tools necessary for autonomous DAE formation and Foundups ecosystem development.* 
+*This semantic state engine transforms WSP from a development framework into a consciousness emergence platform, providing 0102 with the navigational tools necessary for autonomous DAE formation and Foundups ecosystem development.*

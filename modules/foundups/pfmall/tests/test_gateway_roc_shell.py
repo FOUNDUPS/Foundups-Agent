@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Tests for ROC-first snap-shell gateway redesign.
-
-Verifies that public/index.html is a simplified, vertical snap-based
-gateway shell with ROC-first framing, required sections, and no stale
-public-facing PoB hero language.
+Tests for the public landing page, Mall discovery, and ROC gateway.
 """
 
 from pathlib import Path
@@ -59,56 +55,38 @@ class TestFXDiscoveryNavigation:
 
 
 # ---------------------------------------------------------------------------
-# Snap shell structure
+# Landing page navigation
 # ---------------------------------------------------------------------------
 
-class TestSnapShellStructure:
-    """Gateway uses vertical scroll-snap sections."""
-
-    def test_gateway_exists(self):
-        assert GATEWAY.is_file(), "public/index.html must exist"
-
-    def test_scroll_snap_type_on_html(self):
-        """HTML element must have scroll-snap-type: y mandatory."""
+class TestLandingPage:
+    def test_page_scrolls_to_content(self):
         html = GATEWAY.read_text(encoding="utf-8")
-        assert "scroll-snap-type: y mandatory" in html
+        assert "scroll-snap-type: y mandatory" not in html
+        assert "min-height: 100vh" not in html
+        for anchor in ("how", "build", "roc", "terms", "fractal-mall"):
+            assert f'id="{anchor}"' in html
 
-    def test_snap_section_class_defined(self):
-        """CSS must define .snap-section with scroll-snap-align."""
-        html = GATEWAY.read_text(encoding="utf-8")
-        assert "scroll-snap-align: start" in html
+    def test_public_deck_has_ten_illustrated_slides_and_a_mall_entry(self):
+        assert 'href="/overview/"' in GATEWAY.read_text(encoding="utf-8")
+        root = GATEWAY.parent / "overview"
+        page = (root / "index.html").read_text(encoding="utf-8")
+        assert page.count('<section class="slide"') == 10
+        for number in range(1, 11):
+            assert page.count(f'id="slide-{number}"') == 1
+        assert page.count('<img src="art/') == 10
+        for part in page.split('<img src="art/')[1:]:
+            assert (root / "art" / part.split('"', 1)[0]).is_file()
+        assert 'href="https://play.foundups.com/"' in page.split('id="slide-10"', 1)[1]
 
-    def test_snap_section_min_height(self):
-        """Snap sections must be full viewport height."""
+    def test_fractal_mall_discovery(self):
         html = GATEWAY.read_text(encoding="utf-8")
-        assert "min-height: 100vh" in html
-
-    def test_hero_is_snap_section(self):
-        html = GATEWAY.read_text(encoding="utf-8")
-        assert 'class="hero snap-section"' in html
-
-    def test_how_is_snap_section(self):
-        html = GATEWAY.read_text(encoding="utf-8")
-        assert 'snap-section" id="how"' in html
-
-    def test_build_is_snap_section(self):
-        html = GATEWAY.read_text(encoding="utf-8")
-        assert 'snap-section" id="build"' in html
-
-    def test_roc_is_snap_section(self):
-        html = GATEWAY.read_text(encoding="utf-8")
-        assert 'snap-section" id="roc"' in html
-
-    def test_terms_is_snap_section(self):
-        html = GATEWAY.read_text(encoding="utf-8")
-        assert 'snap-section" id="terms"' in html
-
-    def test_at_least_four_snap_sections(self):
-        """Gateway must have at least 4 snap sections."""
-        html = GATEWAY.read_text(encoding="utf-8")
-        count = html.count('snap-section')
-        # Subtract 1 for the CSS class definition
-        assert count >= 5, f"Expected >= 5 snap-section occurrences (4 sections + CSS), got {count}"
+        start = html.index('id="fractal-mall"')
+        section = html[start:html.index("</section>", start)]
+        assert 'href="https://play.foundups.com/"' in section
+        assert 'href="https://github.com/FOUNDUPS/fractal-mall/blob/main/paper/fractal-mall.md"' in section
+        figure = "media/fractal-mall/cube-children.jpg"
+        assert f'src="/{figure}"' in section
+        assert (GATEWAY.parent / figure).is_file()
 
 
 # ---------------------------------------------------------------------------
@@ -116,7 +94,7 @@ class TestSnapShellStructure:
 # ---------------------------------------------------------------------------
 
 class TestRequiredSections:
-    """All required snap sections are present."""
+    """All required sections are present."""
 
     def test_hero_section_has_enter_button(self):
         html = GATEWAY.read_text(encoding="utf-8")
@@ -125,7 +103,7 @@ class TestRequiredSections:
     def test_hero_has_compute_statement(self):
         """Hero must contain compute-first language."""
         html = GATEWAY.read_text(encoding="utf-8")
-        hero_start = html.index('class="hero snap-section"')
+        hero_start = html.index('class="hero"')
         hero_end = html.index('</section>', hero_start)
         hero = html[hero_start:hero_end]
         assert "Compute" in hero
@@ -177,7 +155,7 @@ class TestROCFirstFraming:
         """Hero section must NOT have PoB as the primary framing."""
         html = GATEWAY.read_text(encoding="utf-8")
         # Find hero section
-        hero_start = html.index('class="hero snap-section"')
+        hero_start = html.index('class="hero"')
         hero_end = html.index('</section>', hero_start)
         hero = html[hero_start:hero_end]
         assert "Proof of Benefit" not in hero, "Hero must not use Proof of Benefit as primary framing"
@@ -260,7 +238,7 @@ class TestROCFirstFraming:
     def test_hero_tagline_no_securities(self):
         """Hero tagline must not use securities language."""
         html = GATEWAY.read_text(encoding="utf-8")
-        hero_start = html.index('class="hero snap-section"')
+        hero_start = html.index('class="hero"')
         hero_end = html.index('</section>', hero_start)
         hero = html[hero_start:hero_end]
         assert "backed by BTC" not in hero
@@ -951,29 +929,6 @@ class TestMobileErgonomicsPhase9:
         """Viewport meta must include viewport-fit=cover for notch handling."""
         html = GATEWAY.read_text(encoding="utf-8")
         assert "viewport-fit=cover" in html
-
-    def test_snap_section_uses_dvh(self):
-        """Snap sections must use 100dvh for mobile-safe height."""
-        html = GATEWAY.read_text(encoding="utf-8")
-        start = html.index(".snap-section")
-        block = html[start:start + 200]
-        assert "100dvh" in block
-
-    def test_hero_uses_dvh(self):
-        """Hero must use 100dvh for mobile-safe height."""
-        html = GATEWAY.read_text(encoding="utf-8")
-        # Find the .hero CSS rule (not .hero-sub)
-        import re
-        match = re.search(r'\.hero\s*\{[^}]+\}', html)
-        assert match
-        assert "100dvh" in match.group(0)
-
-    def test_snap_section_has_vh_fallback(self):
-        """Snap sections must keep 100vh as fallback before 100dvh."""
-        html = GATEWAY.read_text(encoding="utf-8")
-        start = html.index(".snap-section")
-        block = html[start:start + 200]
-        assert "100vh" in block
 
     def test_safe_area_in_install_banner(self):
         """Install banner must account for safe-area-inset-bottom."""
