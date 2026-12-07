@@ -115,3 +115,26 @@ body.presenting { display: flex; flex-direction: column; min-height: 100vh; min-
 @media print {
   .chapter::before { content: ""; width: 36pt; height: 22pt; align-self: center; background: url("/logo-dog.png") center / contain no-repeat; }
 }
+.scene {
+  width: min(100%, 63svh);
+  aspect-ratio: 1;
+  background: url("art/chickens.webp") no-repeat;
+  background-size: 300% 300%;
+  margin-inline: auto;
+  border-radius: 16%;
+}
+.art img { object-fit: contain; border-radius: 16%; }
+@media screen and (max-width: 760px) {
+  .scene { width: min(100%, 30svh); }
+  .copy h1, .copy h2 { font-size: clamp(32px,9vw,50px); }
+  .copy p { font-size: clamp(18px, 4.8vw, 22px); }
+}
+@media screen and (max-height: 690px) {
+  .slide { padding-block: 6px; gap: 10px; }
+  .copy p { margin-top: 10px; font-size: 17px; }
+  .chapter { margin-bottom: 8px; }
+  .scene, .presenting .art img { width: min(100%, 32svh); height: auto; }
+  .action { margin-top: 10px; }
+}
+@media print { .scene { width: 100%; } }
+.scene.science { background-image: url("art/science.webp"); background-size: 200% 200%; }
