@@ -94,3 +94,29 @@ main .slide:last-child{break-after:auto}
 .pair b{font-size:25pt}.pair .pic{width:3.73in}.pair :is(h2,p){font-size:31pt}
 }
 @media screen and (max-width:360px) and (max-height:640px){.hero .pic{width:28svh}.hero :is(h1,h2){font-size:34px}.hero p{font-size:20px}.action{margin-top:10px;padding:10px}}
+.advance { display:none }
+@media screen {
+  .presenting .advance:not([hidden]) { display:block; margin:0 auto 8px; padding:10px 20px; min-height:44px; background:#006354; color:white; border:0; border-radius:24px; font-weight:700 }
+  .presenting .slide { perspective:1600px; padding-block:8px; cursor:pointer; }
+  .presenting .slide:focus { outline:none }
+  .presenting #slide-10 { cursor:auto }
+  .presenting .pair { display:grid; grid-template-columns:1fr; gap:0; transform-style:preserve-3d; transition:transform .42s ease; }
+  .presenting .pair.flipped { transform:rotateY(180deg) }
+  .presenting .pair>div { grid-area:1/1; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 2fr; column-gap:4vw; text-align:left; align-items:center; align-self:stretch; -webkit-backface-visibility:hidden; backface-visibility:hidden; }
+  .presenting .pair>div+div { transform:rotateY(180deg) }
+  .presenting .pair .pic {grid-area:1/2/3/3;width:min(100%,61svh);mix-blend-mode:normal}
+  .presenting .pair b {align-self:end;font-size:clamp(20px,2.4vw,40px);margin:0}
+  .presenting .pair :is(h2,p) {align-self:start;font-size:clamp(30px,min(5.6vw,8svh),95px);margin-top:.25em}
+}
+@media screen and (orientation:portrait) {
+  .presenting .pair>div {grid-template-columns:1fr;grid-template-rows:auto auto 1fr;text-align:center}
+  .presenting .pair .pic {grid-area:3/1;width:min(90%,41svh);margin-top:2svh}
+  .presenting .pair :is(h2,p) {font-size:clamp(26px,min(9vw,5.1svh),64px)}
+  .presenting .hero .pic {width:min(85%,32svh)}
+}
+@media screen and (max-height:550px) and (orientation:landscape) {
+  .presenting .pair .pic,.presenting .hero .pic {width:44svh}
+  .presenting .pair :is(h2,p){font-size:7svh}
+  .presenting .advance:not([hidden]){margin-bottom:0}
+}
+@media (prefers-reduced-motion:reduce){.presenting .pair{transition:none}}
