@@ -799,3 +799,29 @@
 [data-mall-video-scope="voteballots"] .mall-vote-hpc-link { grid-row: 2; grid-column: 1 / -1; display: inline-flex; width: min(140px, 100%); min-height: 44px; align-items: center; }
 [data-mall-video-scope="voteballots"] .mall-vote-hpc-link img { display: block; width: 100%; height: auto; max-height: 39px; object-fit: contain; }
 [data-mall-video-scope="voteballots"] .mall-vote-hpc-link:focus-visible { outline: 2px solid #ffd982; outline-offset: 2px; }
+
+/* Public browsing has no creation button. Give its empty track to search. */
+[data-mall-open-landing="play"]:not([data-mall-video-scope]) .red-dog-anchor:has(> .mall-member-search-dock .mall-search-add[hidden]) {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+@media (max-width: 720px) {
+  [data-mall-open-landing="play"]:not([data-mall-video-scope]) {
+    & .mall-header:not(.mall-selected-header), & .mall-brand-cluster, & .mall-self-anchor {
+      flex-wrap: nowrap;
+      gap: 4px;
+    }
+    & .mall-brand-minimal { min-width: 0; }
+    & .mall-brand-logo-sm { width: clamp(76px, 26vw, 104px); }
+    & .mall-brand-ln { flex: 0 0 44px; height: 44px; }
+    & .mall-user-handle { font-size: 13px; white-space: nowrap; }
+    & .mall-self-anchor { flex-shrink: 0; }
+    & .red-dog-anchor:has(> .mall-member-search-dock) {
+      width: auto;
+      left: max(8px, var(--safe-left));
+      right: max(8px, var(--safe-right));
+      gap: 4px;
+    }
+    & .mall-member-search-bar:not([data-expanded]) { flex-wrap: nowrap; gap: 4px; }
+    & .mall-member-search-bar textarea { padding-block: 10px; }
+  }
+}
