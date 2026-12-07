@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "review_date": "2026-12-08",
+  "intake_id": "HPC-38-WSP71-86AFEE07",
+  "scope": "HISTORICAL_FRACTAL_TILE_GRAPH_TWO_COMMIT_BINDINGS",
+  "failed_run": {
+    "run_id": 47776234682,
+    "job_id": 146484073466,
+    "url": "https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/47776234682/job/146484073466",
+    "head_sha": "86afee07c4f340214efbb441de7c21b2af2f3843",
+    "tracked_tree_unreviewed": 0,
+    "retained_history_unreviewed_before": 33,
+    "owner_deferred_rows": 23,
+    "tile_graph_rows": 10
+  },
+  "independent_security_review": {
+    "reviewer": "Independent Security Reviewer (ca110349-3d6b-408b-9b5c-696b4b1c654a, separate read-only context)",
+    "policy": "WSP 71 Section 5.5",
+    "verdict": "ACCEPT_BOTH_COMMITS",
+    "main_baseline_sha": "86afee07c4f340214efbb441de7c21b2af2f3843",
+    "ref_provenance": "Both commits are non-ancestors of main retained via remote PR #2510 branch refs/remotes/origin/feat/classaction-pfmall-poc-20261202 and traversed by --all scans.",
+    "matched_digest_value_omitted": true
+  },
+  "verified_bindings": [
+    {
+      "commit": "2de1db1a7fd899a80f1f1ce14670485f58f98ecd",
+      "file": "modules/foundups/pfmall/projections/fractal_tile_graph.public.json",
+      "start_line": 1,
+      "rule": "generic-api-key",
+      "occurrence_multiplicity": 5,
+      "blob_sha256": "b5d9cb93216b1b9acf322e663c16101bb6829c12cdd53a6b42abcb894edb5b18",
+      "byte_length": 2793989,
+      "reviewed_fingerprint": "a5cff4a32c40471ffc8dddc1c6add09906ae93ec4c487e8bd3ae15445ffdc554",
+      "benchmark_tiles_match_reviewed_main": true,
+      "full_blob_diff_secret_hits": 0,
+      "verdict": "ACCEPT",
+      "classification": "CONFIRMED_NON_SECRET_BENCHMARK_DIGEST_PROJECTION"
+    },
+    {
+      "commit": "70a4c972eab6f28bea9a043d15a3800d10fe9878",
+      "file": "modules/foundups/pfmall/projections/fractal_tile_graph.public.json",
+      "start_line": 1,
+      "rule": "generic-api-key",
+      "occurrence_multiplicity": 5,
+      "blob_sha256": "de011eb96420209d7b38d13c81eddc84c2f62aff928e2de63441e5c419b1b8d9",
+      "byte_length": 2811630,
+      "reviewed_fingerprint": "4cc60e47b070809c52cd8ef6fa357da3101a21c37e3a690e9bccc24c78c6ed24",
+      "benchmark_tiles_match_reviewed_main": true,
+      "full_blob_diff_secret_hits": 0,
+      "verdict": "ACCEPT",
+      "classification": "CONFIRMED_NON_SECRET_BENCHMARK_DIGEST_PROJECTION"
+    }
+  ],
+  "retained_review_records": 5465,
+  "added_review_records": 2,
+  "resulting_review_records": 5467,
+  "remaining_blocking_findings_expected_after_merge": {
+    "total_remaining": 23,
+    "metadata_findings_awaiting_review": 0,
+    "credential_shaped_occurrences": 23,
+    "distinct_credential_candidate_values": 5,
+    "scheduled_refresh_status": "REMAINS_BLOCKED",
+    "full_history_scan_confirmation_required": true
+  },
+  "scope_boundary": "Only these two exact historical fractal_tile_graph.public.json bindings (10 rows) are added. No scanner rule, exclusion, fingerprint function, workflow policy, or any of the 23 owner-deferred credential-candidate rows is changed or approved."
+}

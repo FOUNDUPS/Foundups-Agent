@@ -1,3 +1,12 @@
+## Historical fractal tile graph benchmark bindings (HPC-38) - 2026-12-08
+
+Scheduled HPC WikiTube refresh run [47776234682](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/47776234682/job/146484073466) on `86afee07c` reported `0` unreviewed tracked-tree findings and `33` unreviewed retained-history findings (`23` owner-deferred credential-shaped rows plus `10` line-`1` matches in `modules/foundups/pfmall/projections/fractal_tile_graph.public.json`, five each at two commits retained via PR `#2510`'s remote branch). Independent read-only review under WSP 71 Section 5.5 (`ca110349-3d6b-408b-9b5c-696b4b1c654a`, recorded in [reviewed-hpc38-fractal-evidence.json](reviewed-hpc38-fractal-evidence.json)) confirmed `ACCEPT` for both historical projection blobs, verifying all five benchmark entries match reviewed `main` and full-blob diffs have zero credential hits (matched digests omitted):
+
+- Commit `2de1db1a7fd899a80f1f1ce14670485f58f98ecd`, `modules/foundups/pfmall/projections/fractal_tile_graph.public.json`, line `1` (`2,793,989` bytes)
+- Commit `70a4c972eab6f28bea9a043d15a3800d10fe9878`, `modules/foundups/pfmall/projections/fractal_tile_graph.public.json`, line `1` (`2,811,630` bytes)
+
+Append only these 2 exact historical bindings to `reviewed-findings.json` while preserving all 5,465 existing records (`5,467` total), clearing all `10` tile-graph rows. The `23` owner-deferred credential-shaped rows remain strictly separate, unreviewed, and blocking pending owner disposition. Scheduled HPC WikiTube refresh remains blocked pending owner resolution and a matching full-history scan; no scanner rules, exclusions, fingerprint logic, or workflow gating changed.
+
 ## Shared status layout v30 public SDK binding — 2026-12-05
 
 The member shell's twelve cache-query references advance from v29 to v30.
