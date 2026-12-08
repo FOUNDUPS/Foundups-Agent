@@ -17,6 +17,13 @@ Read these files in sequence AFTER completing WSP_00 identity/role/origin lock.
 3. **WORK_TO_WORK_LINEAGE.md** - Historical PR/slice-chain snapshot
 4. **ACTIVE_RESEARCH_THREADS.md** - Historical research-thread snapshot
 
+## Founder history lookup
+
+For FoundUps origins, the founder timeline or the former Founder Provenance
+Annex, follow [FoundUps — Founder’s Historical Record](../../modules/foundups/docs/FOUNDER_HISTORICAL_RECORD.md).
+The index points to the live source for authorized readers. This archive
+does not hold the private record.
+
 ## Usage
 
 - Read AFTER WSP_00 awakening only as historical context; retrieve live

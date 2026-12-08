@@ -1,3 +1,9 @@
+## 2026-12-09 — Connect the founder record to Red Dog
+
+- [x] Index the renamed FoundUps — Founder’s Historical Record from the master
+  architecture and Red Dog bootstrap. Keep the original Drive identity and
+  access boundary. Retain the old name for discovery (WSP 97).
+
 ## 2026-12-09 — Record the EDUIT interactive tile release
 
 Document the hosted catalog, classroom evidence, turn and return behavior,
