@@ -327,6 +327,35 @@ principal's last approval.
 This discipline supplements connector authority; it never grants send, delete,
 or mutation authority by itself.
 
+## Interaction Cost Review
+
+Invoke with the Start Operations work focus **Review interaction cost**. Use
+this procedure for a bounded FoundUps PWA review under WSP_102 §2.4–2.5.
+
+1. Pin the build and inventory every registered FoundUp using
+   `modules/foundups/foundup_registry.json` and its owned manifest. For each,
+   list its explicitly permitted routes and the evidence for permission.
+   Mark missing, unsupported or out-of-scope routes **uncovered**. Registry
+   membership and published URLs grant no authority to visit a route.
+2. Select an allowlisted owned local fixture and a single user journey.
+   Use its actual entry control. Trace the expected outcome, caller/view,
+   stable item, Back and scroll restoration. If an older-page load takes the
+   tester out of the view, compare a deliberate exit, backgrounding and
+   returning to another item. A repeat observation supports a symptom only.
+3. Apply [WSP_102](../../../../../WSP_framework/src/WSP_102_FoundUps_Web_Design_Protocol.md#24-physical-interaction-cost-provisional)
+   with a fixed grip preset for each hand and orientation. Record the action
+   grade and `n, d, z, r, C`, with unknowns explicit. Check the visual
+   viewport with keyboard open and closed, keyboard activation, enlarged text
+   and controls. Exercise one-tap microphone mute and shared state on active
+   voice surfaces, visibly distinct End, and 44 × 44 CSS px targets.
+4. Use the [EDUIT interactive experience review](../../../../../modules/foundups/eduit/skillz/interactive_experience_review/SKILLz.md)
+   as a prototype reference for audience-specific checks. Produce a local
+   report of build, covered/uncovered routes, fixture, expected/observed
+   outcome, confidence and evidence class (modeled, emulated or physical).
+   Retain aggregate counts and synthetic scoped IDs only. Exclude private
+   content, input paths, identity and sensitive URLs. No production crawling,
+   telemetry export, automated repair, publishing or deployment.
+
 ## Start Operations Boundary
 
 The Start Operations cycle is read-only. It may inspect, prioritize, research,

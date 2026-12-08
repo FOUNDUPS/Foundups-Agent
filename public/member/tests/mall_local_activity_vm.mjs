@@ -7,6 +7,10 @@ import { runInNewContext } from 'node:vm';
 
 const memberRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const source = readFileSync(join(memberRoot, 'js/mall-local-activity.js'), 'utf8');
+const probeSource = readFileSync(join(memberRoot, 'js/mall-ux-friction.js'), 'utf8');
+const ownerImport = "import { createOlderPageProbe } from './mall-ux-friction.js?v=30';";
+assert.ok(source.includes(ownerImport), 'monitor uses the shipped probe');
+const executable = (probeSource + '\n' + source.replace(ownerImport, '')).replace(/^export /gm, '');
 const activityEvents = ['mallVideoPlayback', 'videoPlayerOpen', 'videoPlayerClose',
   'videoPlayerModeChange', 'videoPlayerTuck', 'videoPlayerSave', 'videoPlayerDismiss'];
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -17,8 +21,9 @@ function runtime(snapshot = null) {
   const forbidden = [];
   const deny = name => () => { forbidden.push(name); throw Error('Forbidden activity side effect: ' + name); };
   const listeners = new Map();
-  let snapshots = 0;
+  let snapshots = 0, clock = 0;
   const view = {
+    performance: { now: () => clock },
     addEventListener(name, callback) {
       if (!listeners.has(name)) listeners.set(name, new Set());
       listeners.get(name).add(callback);
@@ -35,9 +40,9 @@ function runtime(snapshot = null) {
     setTimeout: view.setTimeout, setInterval: view.setInterval };
   // Strip ESM export syntax only; execute the unchanged function bodies in a
   // bounded VM without DOM, network, media, persistence, model or timer owners.
-  runInNewContext(source.replace(/^export /gm, ''), context, { timeout: 1000 });
+  runInNewContext(executable, context, { timeout: 1000 });
   const api = context.createLocalActivityMonitor(view);
-  return { api, view, forbidden, snapshots: () => snapshots,
+  return { api, view, forbidden, context, tick(ms) { clock += ms; }, snapshots: () => snapshots,
     owner: () => context.createLocalActivityMonitor(view),
     count: name => listeners.get(name)?.size || 0,
     emit(name, detail) { for (const callback of [...(listeners.get(name) || [])]) callback({ type: name, detail }); } };
@@ -151,6 +156,185 @@ check('subscription snapshots are isolated and unsubscribe stops delivery', () =
   assert.equal(good.length, calls);
   assert.deepEqual(h.forbidden, []);
 });
+
+const scope = Symbol(), target = Symbol();
+function cycle(h, serial, transform = rows => rows) {
+  const rows = [
+    { kind: 'request', surface: 'older-page' },
+    { kind: 'intent', surface: 'older-page', gesture: 'scroll-touch' },
+    { kind: 'page-result', surface: 'older-page', result: 'loaded' },
+    { kind: 'departure', from: 'older-page', to: 'caller', cause: 'owner-confirmed-no-action' },
+    { kind: 'return', from: 'caller', to: 'older-page', action: 'tap', explicit: true }
+  ].map(row => ({ serial, scope, target, ...row }));
+  for (const row of transform(rows)) h.api.observeSyntheticOlderPage(row);
+}
+function findings(h) { return h.api.getSnapshot().entries.filter(entry => entry.provenance); }
+
+check('two complete distinct cycles qualify, duplicate callbacks and requests do not count twice', () => {
+  const h = runtime(); h.api.setEnabled(true);
+  cycle(h, 1); cycle(h, 1);
+  assert.equal(findings(h).length, 0);
+  cycle(h, 2, rows => rows.flatMap(row => [row, row]));
+  const result = copy(findings(h));
+  assert.equal(result.length, 1);
+  assert.equal(result[0].interactionCost, null);
+  assert.deepEqual(Object.keys(result[0]).sort(), [
+    'action', 'confidence', 'interactionCost', 'precedingGesture', 'provenance', 'returnAction',
+    'sequence', 'time', 'transition'
+  ].sort());
+  assert.equal(result[0].provenance, 'synthetic');
+  assert.equal(result[0].confidence, 'advisory');
+  assert.equal(result[0].precedingGesture, 'scroll-touch');
+  assert.equal(result[0].returnAction, 'tap');
+  cycle(h, 3); cycle(h, 4);
+  assert.equal(findings(h).length, 1);
+  h.tick(300000); cycle(h, 5); cycle(h, 6, rows => {
+    Object.assign(rows.at(-1), { modeled: true, n: 2, d: 0.75, z: 1, r: 1 });
+    return rows;
+  });
+  assert.equal(findings(h)[1].interactionCost, 6.5);
+  assert.deepEqual(h.forbidden, []);
+});
+
+check('unmodeled, missing and invalid aggregates have unknown cost', () => {
+  for (const input of [{ n: 2, d: 0.75, z: 1, r: 1 }, { modeled: true, n: 2 }, { modeled: true, n: 2, d: 0.75, z: 1 },
+    { modeled: true, n: 2, d: NaN, z: 1, r: 1 }, { modeled: true, n: 2, d: 1, z: -1, r: 1 }]) {
+    const h = runtime(); h.api.setEnabled(true); cycle(h, 1);
+    cycle(h, 2, rows => { Object.assign(rows[4], input); return rows; });
+    assert.equal(findings(h)[0].interactionCost, null);
+  }
+});
+check('window departure clears behavior while preserving player observations', () => {
+  const h = runtime(); h.api.setEnabled(true);
+  h.emit('videoPlayerOpen', {}); cycle(h, 1); cycle(h, 2);
+  h.emit('blur', {});
+  assert.equal(findings(h).length, 0); assert.equal(h.api.getSnapshot().entries.length, 1);
+});
+const negatives = [
+  ['conflicting duplicate request', rows => [rows[0], { ...rows[0], scope: Symbol() }, ...rows.slice(1)]],
+  ['ambiguous gesture', rows => [rows[0], rows[1], { ...rows[1], gesture: 'scroll-key' }, ...rows.slice(2)]],
+  ...['back', 'close', 'end', 'menu', 'background', 'foreground', 'reload', 'expired', 'unknown']
+    .map(cause => [cause, rows => { rows[3].cause = cause; return rows; }]),
+  ['missing intent', rows => rows.filter(row => row.kind !== 'intent')],
+  ['request missing', rows => rows.slice(1)],
+  ['page result missing', rows => rows.filter(row => row.kind !== 'page-result')],
+  ['result exhausted', rows => { rows[2].result = 'end'; return rows; }],
+  ['result failed', rows => { rows[2].result = 'failed'; return rows; }],
+  ['different owner', rows => { rows[4].scope = Symbol(); return rows; }],
+  ['different target', rows => { rows[4].target = Symbol(); return rows; }],
+  ['wrong view', rows => { rows[4].to = 'video'; return rows; }],
+  ['implicit return', rows => { rows[4].explicit = false; return rows; }],
+  ['unknown return', rows => { rows[4].action = 'auto'; return rows; }],
+  ['wrong source', rows => { rows[1].surface = 'menu'; return rows; }],
+  ['unrelated scroll', rows => { rows[1].gesture = 'pointer-hover'; return rows; }],
+  ['unscoped source', rows => rows.map(row => ({ ...row, target: undefined }))],
+  ['missing departure', rows => rows.filter(row => row.kind !== 'departure')]
+];
+for (const [name, transform] of negatives) check('excluded: ' + name, () => {
+  const h = runtime(); h.api.setEnabled(true);
+  cycle(h, 1); cycle(h, 2, transform);
+  assert.equal(findings(h).length, 0);
+  assert.deepEqual(h.forbidden, []);
+});
+
+check('expired and interrupted chains, consent loss, and tab reload cannot combine visits', () => {
+  for (const interrupt of [
+    h => h.tick(60001), h => h.emit('blur', {}),
+    h => h.api.observeSyntheticOlderPage({ kind: 'interrupt' }),
+    h => h.api.clear(), h => { h.api.setEnabled(false); h.api.setEnabled(true); },
+    h => { h.emit('pagehide', {}); h.api.setEnabled(true); }
+  ]) {
+    const h = runtime(); h.api.setEnabled(true);
+    cycle(h, 1); interrupt(h); cycle(h, 2);
+    assert.equal(findings(h).length, 0);
+  }
+  const h = runtime(); h.api.setEnabled(true);
+  cycle(h, 1); cycle(h, 2, rows => {
+    for (const row of rows.slice(0, 4)) h.api.observeSyntheticOlderPage(row);
+    h.tick(15001);
+    return rows.slice(4);
+  });
+  assert.equal(findings(h).length, 0);
+  cycle(h, 3); cycle(h, 4); assert.equal(findings(h).length, 1);
+  h.api.setEnabled(false); assert.equal(findings(h).length, 0);
+});
+
+check('off by default; unknown/private event fields and JS getters cannot enter a finding', () => {
+  const h = runtime(); cycle(h, 1); cycle(h, 2); assert.equal(findings(h).length, 0);
+  let reads = 0; h.api.setEnabled(true);
+  const inject = rows => {
+    rows.forEach(row => { row.text = 'private_marker'; row.path = 'private_marker';
+      Object.defineProperty(row, 'sender', { get() { reads++; return 'private_marker'; } }); });
+    Object.defineProperty(rows[4], 'modeled', { get() { reads++; return true; } });
+    return rows;
+  };
+  cycle(h, 1, inject); cycle(h, 2, inject);
+  assert.equal(reads, 0);
+  assert.equal(JSON.stringify(findings(h)).includes('private_marker'), false);
+  assert.equal(findings(h)[0].interactionCost, null);
+  assert.deepEqual(h.forbidden, []);
+});
+
+// Exercise the actual install callback over a pre-existing v30 shell bucket.
+// This models one CacheStorage transaction; a real PWA upgrade is a device gate.
+{
+  const sw = readFileSync(join(memberRoot, 'member-sw.js'), 'utf8');
+  const handlers = new Map(), origin = 'https://mall.test', batches = [];
+  const installed = new Map([['/member/js/mall-local-activity.js?v=30', 'prior']]);
+  const bucket = { async addAll(requests) {
+    batches.push(requests.map(req => ({ url: req.url, cache: req.cache, credentials: req.credentials })));
+    for (const req of requests) installed.set(req.url.slice(origin.length), 'candidate');
+  } };
+  const caches = { async open(name) { assert.equal(name, 'pfmall-member-v30'); return bucket; } };
+  const self = { location: { origin }, addEventListener: (kind, fn) => handlers.set(kind, fn), skipWaiting() {} };
+  runInNewContext(sw, { self, caches, Request, URL }, { timeout: 1000 });
+  let pending; handlers.get('install')({ waitUntil(job) { pending = job; } }); await pending;
+  assert.equal(batches.length, 1);
+  for (const path of ['mall-local-activity.js', 'mall-ux-friction.js']) {
+    assert.equal(installed.get('/member/js/' + path + '?v=30'), 'candidate');
+  }
+  for (const request of batches[0]) {
+    assert.equal(request.cache, 'reload'); assert.equal(request.credentials, 'omit');
+  }
+  checks++; console.log('PASS updated worker precaches owner and probe together over existing shell cache');
+}
+
+// Exercise the checked-in Open DAEmon change handler, including its async import,
+// with a VM module resolver and DOM stand-ins. This is not a browser proof.
+{
+  const dock = readFileSync(join(memberRoot, 'js/mall-video-projection.js'), 'utf8');
+  const start = dock.indexOf("daemonToggle.addEventListener('change', async () => {");
+  const end = dock.indexOf('    const options = form.querySelector', start);
+  assert.ok(start >= 0 && end > start);
+  const handler = dock.slice(start, end);
+  const imported = "import('/member/js/mall-local-activity.js?v=30')";
+  assert.ok(handler.includes(imported));
+
+  const h = runtime(), exposed = [];
+  const doc = { createElement() { return node(); } };
+  function node() {
+    return { ownerDocument: doc, textContent: '', isConnected: true,
+      closest: () => null, addEventListener() {}, setAttribute() {}, append(...items) { exposed.push(...items); },
+      replaceChildren() {} };
+  }
+  const feed = node(), panel = { hidden: true };
+  const toggle = { checked: false, addEventListener(event, handler) {
+    assert.equal(event, 'change'); this.change = handler;
+  } };
+  runInNewContext('let activityMonitor, activityView;\n' + handler.replace(imported, 'resolveLocal()'), {
+    daemonToggle: toggle, daemonPanel: panel, window: h.view, dialog: { querySelector: () => feed },
+    placeOptions() {}, resolveLocal: async () => h.context
+  }, { timeout: 1000 });
+  toggle.checked = true; await toggle.change();
+  assert.equal(panel.hidden, false); assert.equal(h.api.getSnapshot().enabled, true);
+  cycle(h, 1); cycle(h, 2); assert.equal(findings(h).length, 1);
+  assert.ok(exposed.some(n => n.textContent.includes('Live departure cause is unavailable')));
+  assert.ok(exposed.some(n => n.textContent.includes('Modeled cost unknown')));
+  toggle.checked = false; await toggle.change();
+  assert.equal(panel.hidden, true); assert.equal(h.api.getSnapshot().enabled, false);
+  assert.equal(findings(h).length, 0); assert.deepEqual(h.forbidden, []);
+  checks++; console.log('PASS real Open DAEmon handler in VM with synthetic DOM and module resolver');
+}
 
 console.log(JSON.stringify({ checks, real_browser: 'UNEXECUTED', microphone: 'UNEXECUTED',
   model: 'UNEXECUTED', network_or_storage_calls: 0, synthetic_events_only: true }));

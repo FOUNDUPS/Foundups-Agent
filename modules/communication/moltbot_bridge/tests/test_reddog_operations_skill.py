@@ -105,6 +105,26 @@ def test_checkpoint_guidance_is_bound_without_claiming_runtime_enforcement(terms
     assert skill.receipt["grants_authority"] is False
 
 
+def test_interaction_cost_review_reaches_the_bound_verifier_prompt() -> None:
+    loader = WRESkillsLoader(repo_root=REPO_ROOT)
+    assert SKILL_NAME in loader.list_healthy_skills(
+        logical_role="verifier", promotion_state="production"
+    )
+    skill = load_reddog_operations_skill(REPO_ROOT)
+    focus = "Review interaction cost for the local Mall fixture."
+    prompt = skill.prompt_for(focus)
+    procedure = prompt.split("## Interaction Cost Review\n", 1)[1].split("\n## ", 1)[0]
+    for required in (
+        "explicitly permitted routes", "uncovered", "actual entry control",
+        "one-tap microphone mute", "shared state", "n, d, z, r, C",
+        "unknowns explicit", "EDUIT interactive experience review",
+        "local\n   report", "No production crawling",
+    ):
+        assert required in procedure
+    assert prompt.endswith(focus)
+    assert skill.receipt["grants_authority"] is False
+
+
 def test_prompt_binds_skill_receipt_without_granting_authority() -> None:
     skill = load_reddog_operations_skill(REPO_ROOT)
 
