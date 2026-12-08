@@ -19,8 +19,12 @@ a visitor opening the same URL sees only the tiles they may access.
 ### Member-created FoundUps (design)
 
 My Mall showcases the member’s creations. HPC is the reference for a
-member-created community. The owner uses **Add FoundUp (+)** to create a
-specialized Mall. Once creation succeeds, its tile appears on the owner’s page.
+member-created community. The **+ tile in the Fractal Mall grid** opens a menu with three
+proposed choices. **Add to this Mall** adds an item to the current Mall.
+**Create a new Mall** starts a specialized Mall as a FoundUp. **Edit this Mall**
+lets authorized editors change the Mall and select a tile to **Remove from this
+Mall**. Removal preserves the source item and its appearances in other Malls.
+The separate **+ on the Search HUD** opens contextual actions. Once creation succeeds, its tile appears on the owner’s page.
 The host handles sign-in. The engine uses the verified account and current grants
 to determine who can view, join, manage the community, or post in its WAVE room.
 
