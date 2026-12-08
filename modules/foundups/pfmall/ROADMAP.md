@@ -16,6 +16,19 @@ Provider selection, reservation terms and rollout remain open.
 that two accounts cannot claim the same handle or a reserved name, and that
 a visitor opening the same URL sees only the tiles they may access.
 
+### Member-created FoundUps (design)
+
+My Mall showcases the member’s creations. HPC is the reference for a
+member-created community. The owner uses **Add FoundUp (+)** to create a
+specialized Mall. Once creation succeeds, its tile appears on the owner’s page.
+The host handles sign-in. The engine uses the verified account and current grants
+to determine who can view, join, manage the community, or post in its WAVE room.
+
+A shared address opens the FoundUp for its permitted audience. Eligible public
+creations can appear in Play search and ranked collections. Support and
+participation may affect rank. The FoundUp keeps its identity and depth as its
+rank changes. Ranking signals and thresholds are open.
+
 ## 2026-12-05 — Consolidated public root, state and WAVE acceptance
 
 **SPECIFIED_NOT_IMPLEMENTED / runtime acceptance open.** The
