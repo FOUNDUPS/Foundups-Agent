@@ -97,3 +97,29 @@ slice. Do not turn those retellings into a legal-status claim. Do not publish pe
 correspondence, contact lists, credentials, or complete unpublished manuscripts.
 
 Sources and precise locators: [SOURCE_REGISTER.md](SOURCE_REGISTER.md).
+
+<a id="sumo-phonics"></a>
+## 9 December 2026 — From the alphabet mat to a playable game
+
+In Fukui, Michael Trout called out a sound and a child jumped to the matching
+letter. His [alphabet mat](https://www.youtube.com/watch?v=1gL4Nf9llSU) and
+[standing demonstration](https://www.youtube.com/watch?v=Ve_WDup47PI) show
+the teaching materials and movements. He recalls adapting his spoken prompts
+while children used a Nintendo DS. Neither clip establishes that the DS lesson
+was filmed or dates the first classroom game.
+
+[EDUIT](https://eduit.org/) replaced a Storytime-only entrance with a choice
+between [Storytime](https://storytime-review.undaodu.chatgpt.site/review/director)
+and [Sumo Phonics](https://storytime-review.undaodu.chatgpt.site/sumo-phonics/).
+The game plays six consonant sounds (M, S, F, N, V and Z) and uses Storytime's
+speech channel for spoken support. A child can tap a letter or jump to a
+physical card while a grown-up enters the choice. Both demonstrations are
+available to grown-ups.
+
+Hosted release 31 (Sites source 1c5f4066e5b947963616b542bc5fe3fafb903f8a)
+corrected mobile sizing after the initial catalog release. Browser tests
+covered both entries through the domain frame at 390 and 1200 pixels and
+direct play at five widths from 320 to 1280 pixels. The six sound files
+decoded. Speech callbacks were simulated. Pronunciation on physical devices
+remains unverified. Shared Mall integration is tracked separately in the
+[master architecture](../../docs/FOUNDUPS_MASTER_ARCHITECTURE.md).
