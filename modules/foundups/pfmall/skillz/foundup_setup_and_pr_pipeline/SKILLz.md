@@ -35,8 +35,10 @@ Use one project home with a local 00_<NAME>_MOSH_PIT (skills, newest work,
 references), 01_<NAME> master, 03_RESEARCH_AND_EVIDENCE and
 04_EXECUTION_RECEIPTS. Add 02_AUDIT when there is review material. Link
 existing records instead of moving shared or restricted material. Bind the
-home in the Guide directory and registry projection. The root owns the
-only active queue. Record 012's decision once where required.
+home in the Guide directory and registry projection. Create each missing
+dispatch ticket in **00 — 0102 Moshpit**, the sole active queue. Link it
+to the project master and its acceptance criteria. Record qualifying
+principal decisions once in **01 — 012 Moshpit** with the ticket ID.
 
 ## 2. Build the assigned line
 
