@@ -1,5 +1,21 @@
 # p.fMALL Roadmap
 
+## 2026-12-08 — My Mall addresses and name reservations
+
+**Specified for the engine.** Keep `play.foundups.com` as the shared entrance.
+After sign-in, **My Mall** opens `<username>.foundups.com`. Resolve the
+handle to a stable principal ID so renaming it preserves the Mall and its
+tiles. Reserve platform and existing FoundUp names before issuing personal
+handles. Resolve each visitor’s grants before showing tiles.
+
+**Proposed premium membership benefit.** “Secure your Mall name” would let a
+member reserve an available handle at signup. Patreon and Stripe are candidates.
+Provider selection, reservation terms and rollout remain open.
+
+**Acceptance.** Verify that a rename preserves the principal and tile IDs,
+that two accounts cannot claim the same handle or a reserved name, and that
+a visitor opening the same URL sees only the tiles they may access.
+
 ## 2026-12-05 — Consolidated public root, state and WAVE acceptance
 
 **SPECIFIED_NOT_IMPLEMENTED / runtime acceptance open.** The
