@@ -126,6 +126,92 @@ def open_video_menu(page, settings=False):
     return menu
 
 
+def daemon_recovery(page, desktop=False):
+    """User entry and tab-local UI; only the adapter input is synthetic."""
+    boot(page)
+    dock = page.locator('.mall-member-search-dock:visible')
+    options = dock.locator('.mall-search-plus')
+    # Enlarge the root text preset in the desktop fixture before opening the UI.
+    # This tests CSS layout, not a physical device or OS accessibility setting.
+    if desktop:
+        page.evaluate("document.documentElement.style.fontSize = '200%'")
+        options.press('Enter')
+    else:
+        options.tap()
+    menu = page.locator('.mall-member-search-options[open]')
+    expect(menu).to_be_visible()
+    hud_options = menu.locator('[data-hud-options]')
+    if hud_options.count():
+        if desktop:
+            hud_options.press('Enter')
+        else:
+            hud_options.tap()
+    toggle = menu.get_by_role('checkbox', name='Open DAEmon')
+    label = menu.locator('label.mall-daemon-toggle')
+    panel = menu.locator('[data-daemon-panel]')
+    expect(toggle).not_to_be_checked()
+    expect(panel).to_be_hidden()
+    label.scroll_into_view_if_needed()
+    # Model one tap on the presented control after it is in view. Implicit
+    # scrolling is not a measured user action; full-journey cost is unknown.
+    geometry = label.evaluate("""e => {
+      const v = window.visualViewport, rect = e.getBoundingClientRect();
+      const x = rect.left + rect.width / 2 - v.offsetLeft;
+      const y = rect.top + rect.height / 2 - v.offsetTop;
+      const costs = {};
+      for (const [hand, fraction] of [['left', .25], ['right', .75]]) {
+        const d = Math.hypot(x - v.width * fraction, y - v.height * .875) / v.height;
+        const inZone = (hand === 'left' ? x <= v.width / 2 : x >= v.width / 2)
+                       && y >= v.height * .625;
+        costs[hand] = 1 + 2 * d + 2 * Number(!inZone);
+      }
+      return { width: rect.width, height: rect.height, costs,
+        centerHit: e.contains(document.elementFromPoint(rect.left + rect.width / 2,
+                                                        rect.top + rect.height / 2)),
+        noOverflow: document.documentElement.scrollWidth <= innerWidth + 1 };
+    }""")
+    assert_true(geometry['width'] >= 44 and geometry['height'] >= 44
+                and geometry['centerHit'] and geometry['noOverflow'], geometry)
+    if desktop:
+        toggle.press('Space')
+    else:
+        label.tap()
+    expect(toggle).to_be_checked()
+    expect(panel.get_by_text('Monitoring activity in this tab.', exact=False)).to_be_visible()
+    # Import the exact same singleton as the product toggle. Only this fixture
+    # asserts complete lifecycle provenance; no production history is fetched.
+    page.evaluate("""async () => {
+      const {createLocalActivityMonitor} = await import('/member/js/mall-local-activity.js?v=30');
+      const monitor = createLocalActivityMonitor(window);
+      const scope = Symbol(), target = Symbol();
+      for (const serial of [1, 2]) {
+        const observe = (kind, fields) => monitor.observeSyntheticOlderPage({
+          kind, scope, target, serial, ...fields
+        });
+        observe('request', {surface: 'older-page'});
+        observe('intent', {surface: 'older-page', gesture: 'scroll-key'});
+        observe('page-result', {surface: 'older-page', result: 'loaded'});
+        observe('departure', {from: 'older-page', to: 'caller', cause: 'owner-confirmed-no-action'});
+        observe('return', {from: 'caller', to: 'older-page', action: 'keyboard', explicit: true});
+      }
+    }""")
+    report = panel.get_by_role('listitem').filter(has_text='Possible repeated older-page exit')
+    expect(report).to_have_count(1)
+    expect(report).to_contain_text('synthetic')
+    expect(report).to_contain_text('advisory')
+    toggle.uncheck()
+    expect(panel).to_be_hidden()
+    toggle.check()
+    expect(panel).to_be_visible()
+    expect(report).to_have_count(0)
+    toggle.uncheck()
+    expect(panel).to_be_hidden()
+    return {'source': 'local fixture', 'rendered_fixture_findings': 1, 'cleared_on_opt_out': True,
+            'target': geometry, 'cost_scope': 'modeled single target from declared grip preset',
+            'full_journey_cost': 'UNKNOWN', 'text_scale': '200%' if desktop else 'default',
+            'input': 'keyboard' if desktop else 'emulated touch', 'physical_device': 'UNEXECUTED'}
+
+
 def close_video_menu(page, menu):
     dialog = menu.element_handle()
     dialog.evaluate("d=>{delete d.dataset.fixtureClosed;d.addEventListener('close',()=>{d.dataset.fixtureClosed='yes'},{once:true})}")
@@ -1933,6 +2019,8 @@ try:
             REPORT['engine'] = name
             browser = getattr(playwright, name).launch()
             try:
+                run_case(browser, 'daemon-recovery-desktop', lambda page: daemon_recovery(page, True), desktop=True)
+                run_case(browser, 'daemon-recovery-phone', daemon_recovery)
                 run_case(browser, 'public-header-filters-account', public_header)
                 run_case(browser, 'account-blocked-storage', blocked_account_storage, block_storage=True)
                 run_case(browser, 'hpc-banner-voice-navigation', hpc_branding)
@@ -1979,7 +2067,7 @@ finally:
     REPORT['source_sha256_after'] = hashes()
     REPORT['source_stable'] = REPORT['source_sha256_before'] == REPORT['source_sha256_after']
     REPORT['elapsed_seconds'] = round(time.time() - REPORT['started_epoch'], 3)
-    REPORT['status'] = 'PASS' if (len(REPORT['cases']) == (2*len(set(args.case)) if args.case else (78 if args.include_defensive else 76)) and
+    REPORT['status'] = 'PASS' if (len(REPORT['cases']) == (2*len(set(args.case)) if args.case else (82 if args.include_defensive else 80)) and
         all(row['passed'] for row in REPORT['cases']) and REPORT['source_stable']) else 'FAIL'
     save()
 sys.exit(0 if REPORT['status'] == 'PASS' else 1)

@@ -1,3 +1,7 @@
+## 2026-12-09 — Red Dog interaction cost review
+
+- Added an advisory FoundUps PWA review to the existing `reddog_operations` prompt, covering route authority, scoped recovery and WSP_102 measurements. Its execution authority is unchanged.
+
 ## 2026-12-03 — Route FoundUp launches to the existing Drive organization workflow
 
 - Extended `workspace/skills/organize-foundups-drive/SKILL.md` with the shared FoundUp onboarding/topology reference and added a small `foundups-wsp` intake pointer. Reused the existing provider-operation selector.

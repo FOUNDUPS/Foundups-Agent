@@ -1,6 +1,6 @@
-# WSP 102: FoundUps Web Design Protocol
+# WSP_102: FoundUps Web Design Protocol
 
-**Version**: 1.1.0
+**Version**: 1.2.0
 **Status**: Active
 **Created**: 2026-02-18
 **Author**: 012 (canonical insight)
@@ -37,6 +37,65 @@ Define standards for designing FoundUps web interfaces including landing pages, 
 Combine related actions into single screens:
 - Disclaimer + Auth buttons on same modal
 - Clicking sign-in = implicit confirmation of terms
+
+### 2.4 Physical interaction cost (provisional)
+
+Count the completed task from the same starting view to the same observable
+outcome. Keep the §2.1 action grade. A one-action button can still be hard to
+reach. For one-handed touch, report a separate provisional cost in weighted
+action units:
+
+`C = n + 2d + 2z + r`
+
+| Term | Measurement |
+|------|-------------|
+| `n` | Number of discrete user actions. A tap, a continuous scroll/drag, or a key activation counts once. A necessary reopen counts again. A passive load or redraw costs no action. |
+| `d` | Sum the Euclidean distances between the fixed grip anchor and first target center and between each successive pair of target centers. Divide each distance in CSS pixels by that layout's visual viewport height in CSS pixels. Retain full precision until reporting. |
+| `z` | Count transitions from inside the calibrated reachable zone to outside it, starting at the anchor inside the zone. Staying outside for successive targets adds no further departure. Include boundary points in the zone. |
+| `r` | For each reach vector, ignore lengths below `0.02 × viewport height` for reversal counting. Count a reversal when successive remaining vectors have a negative dot product (a turn greater than 90°). Do not count the first vector or an exactly perpendicular turn. Count small moves in `d`. |
+
+For a repeatable **modeled** run, freeze the UI build, synthetic start state,
+orientation, hand, grip, viewport width/height and safe area, keyboard state,
+text and control scale. Specify an anchor and a closed reachable zone in
+viewport-relative coordinates (origin at the visible top left). Calibrate that
+preset against an expressly declared one-handed reach assumption or voluntary
+pass/fail target choices; record the preset, never a person's thumb position or
+touch trajectory. Use layout measurements of target centers, including the
+endpoints specified by an owned scroll fixture. Mirror the preset for the
+opposite hand and remeasure the actual layout. Restart a segment on viewport,
+zoom, grip, keyboard or orientation change. Sum segment costs only if the
+start of each segment is known. Do not add an action for the anchor.
+
+For example, on a synthetic 400 × 800 viewport use a right-hand anchor
+`(300, 700)` and a reachable rectangle `[200, 400] × [500, 800]`.
+A two-tap trip to `(300, 400)` and back to `(300, 700)` has
+`n=2, d=0.75, z=1, r=1, C=6.5` and click grade B. Mirroring the layout
+and preset produces the same result for the left hand. These are fixture
+coordinates. A physical-device observation can establish action count and
+whether controls were reachable; a distance derived from target geometry
+remains modeled. When a gesture has no defined target, a keyboard is the only
+input, a preset is missing, or a required target cannot be measured, report
+the available components and mark the others and the total **unknown**.
+Never substitute zero. Compare like tasks and report evidence as modeled,
+browser-emulated, or physical. The provisional score has no pass threshold.
+
+### 2.5 Active voice and recovery checks
+
+- On each active voice surface, microphone mute/unmute must be reachable in
+  one tap within the calibrated zone, including when an overlay or the keyboard
+  is open. Controls reflect one shared microphone state. End is a separately
+  labeled, visually distinct action. Each target is at least 44 × 44 CSS px.
+  Verify focus order and keyboard activation, both hands and orientations,
+  enlarged text and enlarged controls. Record unavailable cases explicitly.
+- Reproduce return through the user's actual entry point. Check selected
+  resource, caller, scroll position, and deliberate Back. Under WSP_48,
+  repeated actions, backtracking, apparent abandonment, and hesitation are
+  leads for a bounded usability review. They do not identify a cause. Require
+  fresh independent evidence before attributing or repairing a defect.
+- Use the [Mobile Thumb-Zone refinement](../../public/member/ModLog.md#2026-04-02-mobile-thumb-zone-refinement-phase-2-worker-b)
+  and [Mall dock roadmap](../../modules/foundups/pfmall/ROADMAP.md#single-floating-bottom-dock--012-clarification-2026-11-18)
+  for the existing layout and acceptance scope. Use synthetic or explicitly
+  approved local fixtures. A review does not authorize telemetry collection.
 
 ## 3. Authentication Flow
 
@@ -172,7 +231,7 @@ Current implementation note:
 - `modules/foundups/docs/SOFTPROTO_ROLLOUT_PLAN_2026-04-01.md`
 
 Interpretation:
-- `WSP 102` remains the governing web design protocol
+- `WSP_102` remains the governing web design protocol
 - `SoftProto` is the active implementation direction for configurable FoundUps surfaces
 - `Svelte` may be used as the rendering layer for SoftProto, but the system itself is the schema/registry/store/command model, not the framework alone
 
@@ -236,4 +295,4 @@ and [WSP 104](WSP_104_FoundUp_Route_Namespace_and_Tenant_Isolation_Protocol.md).
 
 ---
 
-*WSP 102: Every click costs trust. Spend wisely.*
+*WSP_102: Every click costs trust. Spend wisely.*

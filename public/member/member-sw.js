@@ -41,6 +41,7 @@ const SHELL_ASSETS = [
   '/member/js/mall-video-player.js?v=30',
   '/member/js/mall-video-projection.js?v=30',
   '/member/js/mall-local-activity.js?v=30',
+  '/member/js/mall-ux-friction.js?v=30',
   '/member/js/account-concierge.js',
   '/js/reddog-fractal-focus.js',
   '/js/reddog-public-client.js',

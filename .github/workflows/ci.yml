@@ -1424,7 +1424,7 @@ jobs:
             python -B public/member/tests/mall_phone_ui_browser.py \
             --out "$PUBLIC_PLAY_EVIDENCE_DIR/desktop-and-phone-414.json" \
             --case desktop-default-wikitube --case desktop-native-wikitube \
-            --case phone-default-floating --phone-size 414x896 \
+            --case phone-default-floating --case daemon-recovery-desktop --case daemon-recovery-phone --phone-size 414x896 \
             2>&1 | tee "$PUBLIC_PLAY_EVIDENCE_DIR/desktop-and-phone-414.log"
           timeout --signal=TERM --kill-after=5s 60s env -u GITHUB_TOKEN -u GH_TOKEN \
             python -B public/member/tests/mall_phone_ui_browser.py \
