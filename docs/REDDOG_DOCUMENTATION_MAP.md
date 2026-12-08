@@ -1,5 +1,7 @@
 # RedDog Documentation Map
 
+Start with [Paper 1 · Red Dog](../WSP_knowledge/docs/Papers/Red_Dog.md) for the manuscript and review status. Use the source map below to verify individual capabilities.
+
 **System planning parent:** [Root RSI roadmap](../ROADMAP.md). [Dispatch and model-cost runbook](operations/RSI_SWARM_DISPATCH.md). These sequence cross-system work; the product and runtime authorities below retain their scope.
 
 Status: canonical navigation entry point

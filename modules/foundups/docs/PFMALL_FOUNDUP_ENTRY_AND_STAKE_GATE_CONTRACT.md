@@ -1,5 +1,7 @@
 # p.fMALL FoundUp Entry and Stake Gate Contract
 
+See [Paper 2 · FoundUps Ecosystem](../../../WSP_knowledge/docs/Papers/FoundUps_Ecosystem.md) for the distinction between intake, classification and economic decisions. This contract governs the implemented gate.
+
 **Version**: 1.0.0  
 **Date**: 2026-04-05  
 **Status**: Architecture specification  

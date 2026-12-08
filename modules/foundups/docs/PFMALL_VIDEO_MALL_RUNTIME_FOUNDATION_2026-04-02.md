@@ -1,5 +1,7 @@
 # p.fMALL Video Mall Runtime Foundation
 
+For later player design and acceptance tests, see the [Paper 0 build guide](../../../WSP_knowledge/docs/Papers/Fractal_Mall.md#build). Check the active shell contract before reusing this dated runtime design.
+
 **Version**: 1.0.0  
 **Date**: 2026-04-03  
 **Status**: Runtime foundation (phase 1 landed)  

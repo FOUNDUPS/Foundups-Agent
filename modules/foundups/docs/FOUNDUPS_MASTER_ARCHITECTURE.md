@@ -1,5 +1,7 @@
 # FoundUps Master Architecture
 
+The [three-paper index](../../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) separates interface design, agent authority and ecosystem policy. This contract owns their integration in the repository.
+
 **Version**: 1.6.1
 
 **Updated**: 2026-12-05 (public root, shared state, WAVE, renderer and responsive-default decisions)

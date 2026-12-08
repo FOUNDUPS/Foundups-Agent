@@ -2,6 +2,10 @@
 
 This log tracks system-wide changes and references module-specific ModLogs. Individual modules maintain their own detailed logs to prevent main log bloat.
 
+## 2026-12-06 — Working paper navigation
+
+Added [an internal directory for the three paper pages](README.md#foundups-working-papers) and linked the vision, architecture and phase guides. The archive remains untouched.
+
 ## Module References
 - [CLIPBOARD] **WRE Core:** `modules/wre_core/ModLog.md` - Windsurf Recursive Engine logs
 - [TARGET] **FoundUps:** `modules/foundups/ModLog.md` - FoundUps LiveChat functionality logs

@@ -1,5 +1,7 @@
 # Implementation Roadmap
 
+Use the [FoundUps working papers](../../../WSP_knowledge/docs/README.md#foundups-working-papers) to distinguish these planning phases from current implementation and adoption evidence.
+
 Our journey from **WSP protocols** to **planetary regenerative economy** through four clear phases of development.
 
 ## [TARGET] Current Status

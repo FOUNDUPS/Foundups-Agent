@@ -9,9 +9,23 @@ This directory contains the broader Foundups research and architecture documenta
 
 ## FoundUps architecture and research papers
 
+**Reading order · 6 December 2026.** The links below identify released research and repository contracts. The three working manuscripts have advanced beyond these snapshots. Each paper below owns its manuscript links. If access is unavailable, cite the public edition or commit you actually read and mark the newer revision unverified.
+
+| Reference | Consult the working paper for | Use GitHub to verify |
+| --- | --- | --- |
+| [Paper 0 · Fractal Mall](Fractal_Mall.md) | Interface design, open review, wireframes and build acceptance | [Shell](../../../modules/foundups/docs/PFMALL_SHELL_CONTRACT.md), [navigation](../../../modules/foundups/docs/PFMALL_MALL_NAVIGATION_CONTRACT.md) and [independent entry](../../../modules/foundups/docs/PFMALL_EXTERNAL_FOUNDUP_ROUTE_CONTRACT.md) |
+| [Paper 1 · Red Dog](Red_Dog.md) | Agent roles, evidence, delegation and review | [Extension architecture](../../../extensions/reddog/ARCHITECTURE.md) and [host contract](../../../public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md) |
+| [Paper 2 · FoundUps Ecosystem](FoundUps_Ecosystem.md) | Classification, benefit evidence, economic assumptions and unresolved decisions | [Entry contract](../../../modules/foundups/docs/PFMALL_FOUNDUP_ENTRY_AND_STAKE_GATE_CONTRACT.md), [WSP 26](../../../WSP_framework/src/WSP_26_FoundUPS_DAE_Tokenization.md), [simulator](../../../modules/foundups/simulator/README.md) and [pAVS study](../../../modules/foundups/simulator/docs/FOUNDUPS_PAVS_PAPER_MANUSCRIPT.md) |
+
+The internal prospectus summarizes the papers. The research register tracks sources, risks and review status. Neither authorizes implementation or publication. When a manuscript moves into the repository, update only its paper page and preserve that path. Keep the private register, supporting evidence, unpublished text and contact records out of public commits and reviews.
+
+When sources differ, record the paper number, reviewed date, affected contract and unresolved question. A working proposal changes repository behavior only through an approved implementation and tests. The [Mall catalog](../../../public/member/discovery/docs/mall.public.json) is a separate revision-pinned projection. Check its source revision before quoting it.
+
+### Published references and implementation owners
+
 | Topic | Where to read it | Scope |
 | --- | --- | --- |
-| Fractal Mall | [Second edition, Markdown](https://github.com/FOUNDUPS/fractal-mall/blob/d3200d8edebc15a12707eb15f677d341262244ab/paper/edition-2.md) · [PDF](https://github.com/FOUNDUPS/fractal-mall/blob/d3200d8edebc15a12707eb15f677d341262244ab/paper/edition-2.pdf) · [Research notebook and reproducible cases](https://github.com/FOUNDUPS/fractal-mall/tree/d3200d8edebc15a12707eb15f677d341262244ab) · [Product architecture](PFMALL_Fractal_Tile_Elements_Architecture.md) | The peer-reviewable edition traces a Mall tile to its source and back. The product architecture describes the shared player and its implementation boundaries. |
+| Fractal Mall | [Published edition, notebook and product architecture](Fractal_Mall.md#published-edition) | The peer-reviewable edition traces a Mall tile to its source and back. The product architecture describes the shared player and its implementation boundaries. |
 | Red Dog | [Extension architecture](../../../extensions/reddog/ARCHITECTURE.md) · [Documentation map](../../../docs/REDDOG_DOCUMENTATION_MAP.md) · [Roadmap](../../../extensions/reddog/ROADMAP.md) · [ModLog](../../../extensions/reddog/ModLog.md) | These are the technical sources for the FoundUps extension and its connection to 0102. The standalone paper is in independent review. |
 | FoundUps ecosystem and infrastructure | [Master architecture](../../../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md) · [Domain index](../../../modules/foundups/docs/FOUNDUPS_DOMAIN_CANONICAL_INDEX.md) · [FoundUp onboarding](../../../modules/foundups/docs/FOUNDUP_ONBOARDING_PROTOCOL_PHASE1.md) · [Proof of Benefit framework](../../../WSP_framework/src/WSP_29_CABR_Engine.md) | The master defines the lifecycle and responsibilities of a FoundUp. The linked contracts own onboarding and benefit verification. |
 

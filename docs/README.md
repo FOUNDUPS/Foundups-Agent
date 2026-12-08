@@ -1,5 +1,7 @@
 # Foundups-Agent Documentation Index
 
+[FoundUps working papers](../WSP_knowledge/docs/README.md#foundups-working-papers) connects the three manuscripts to the published editions and the Mall build specification.
+
 **System execution planning:** [Root roadmap](../ROADMAP.md) → [dated RSI audit](audits/rsi/2026-09-09/README.md) → [production-line dispatch and cost control](operations/RSI_SWARM_DISPATCH.md) → [R24 implementation packet](roadmaps/R24_AGENT_PRODUCTION_LINE_PACKET.md). [Hybrid architecture and current RedDog assessment](architecture/REDDOG_HYBRID_TICKET_SWARM_FEEDBACK_MODEL.md) → [R25 feedback packet](roadmaps/R25_REDDOG_FEEDBACK_LOOP_PACKET.md). [Superseded roadmap register](_archive/roadmaps/2026-09-10/README.md).
 
 **Purpose:** Central catalog of all architecture documentation, session reports, and design documents.

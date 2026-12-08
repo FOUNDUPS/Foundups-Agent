@@ -1,5 +1,7 @@
 # Welcome to FoundUps - The Post-Capitalist Revolution
 
+Start with the [FoundUps working papers](../../../WSP_knowledge/docs/README.md#foundups-working-papers) for current architecture, the build specification and public alternatives.
+
 **Replacing the startup as humanity's innovation engine**
 
 ---

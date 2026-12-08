@@ -1,5 +1,7 @@
 # RedDog
 
+Use [Paper 1 · Red Dog](../../WSP_knowledge/docs/Papers/Red_Dog.md) to locate the research context and distinguish it from the extension features documented here.
+
 The PR1638 local activity candidate adds explicit capture, context and status
 commands through the existing Principal Memex registration. It is not automatic
 conversation ingestion or permission to send personal context to a model.

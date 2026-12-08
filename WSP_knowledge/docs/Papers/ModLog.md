@@ -3,7 +3,12 @@
 **Module**: WSP_knowledge/docs/Papers/
 **WSP Compliance**: [U+2705] ACTIVE
 **Purpose**: Research papers, patent documentation, and scientific materials
-**Last Update**: 2026-12-05 (FoundUps architecture source index)
+**Last Update**: 2026-12-06 (working paper references)
+
+## [2026-12-06] Distinguish working manuscripts from published references
+
+- Connected the [paper index](README.md#foundups-architecture-and-research-papers) to the Mall, Red Dog, Ecosystem and simulator documentation. Preserved the published edition pins and existing contract owners.
+- Established stable pages for [Fractal Mall](Fractal_Mall.md), [Red Dog](Red_Dog.md) and [FoundUps Ecosystem](FoundUps_Ecosystem.md), each owning its manuscript links, while keeping the contents and private research register restricted. This documentation change leaves the public catalog, runtime and release gates unchanged.
 
 ## [2026-12-05] Index the three FoundUps architecture and research topics
 

@@ -1,5 +1,7 @@
 # FoundUps Domain
 
+The [architecture paper index](../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) maps Papers 0–2 to the contracts for this domain.
+
 ## Blockchain and simulator entry point — 2026-10-31
 
 Read the [simulator-first change contract](../../WSP_framework/src/WSP_26_FoundUPS_DAE_Tokenization.md#12-simulator-first-change-contract),

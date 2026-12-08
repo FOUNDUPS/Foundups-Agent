@@ -4,6 +4,22 @@
 
 # WSP Knowledge Documentation Architecture
 
+## FoundUps working papers
+
+Use the [paper index](Papers/README.md#foundups-architecture-and-research-papers) for source authority. Each paper maintains its own current manuscript location.
+
+### Paper 0 build
+
+[Fractal Mall](Papers/Fractal_Mall.md#build) covers the shared stage, build packages, wireframes and return behavior.
+
+### Paper 1 agent behavior
+
+[Red Dog](Papers/Red_Dog.md) covers identity, delegation and the review record.
+
+### Paper 2 ecosystem
+
+[FoundUps Ecosystem](Papers/FoundUps_Ecosystem.md) covers classification, benefit evidence and simulation.
+
 ## WSP-Compliant Three-State Documentation System
 
 Following **WSP 60 (Memory Architecture)** and **WSP 3 (Enterprise Domain)** principles, this documentation system implements the three-state architecture for comprehensive knowledge management.

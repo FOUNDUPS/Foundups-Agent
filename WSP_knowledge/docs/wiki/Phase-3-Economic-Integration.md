@@ -1,5 +1,7 @@
 # Phase 3: Economic Integration - Bitcoin and blockchain integration
 
+Consult [Paper 2 and its economic review](../../../WSP_knowledge/docs/Papers/FoundUps_Ecosystem.md) before relying on historical token or adoption assumptions.
+
 **Goal**: Launch public platforms enabling mass FoundUp adoption with regenerative fee structures
 
 ## [TARGET] Overview

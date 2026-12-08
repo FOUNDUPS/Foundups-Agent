@@ -1,5 +1,7 @@
 # p.fMALL Fractal Tile Elements Architecture (HPC v26 Concatenated PWA Model)
 
+[Paper 0 · Fractal Mall](Fractal_Mall.md#build) tracks the current design review. This HPC specification records an earlier design. Resolve overlapping defaults through the [master consolidation](../../../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#fractal-mall-consolidation--5-december-2026).
+
 **Status**: Architecture Specification & Local VM-Verified Contract (`HOSTED_KEY_REDEMPTION_AND_LIVE_DEVICE_OPEN`)
 **Date**: 2026-11-24
 **Owner**: 0102 (for 012)
