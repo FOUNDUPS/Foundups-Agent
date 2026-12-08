@@ -31,6 +31,7 @@ _ALLOWLIST = {
     "test_vulnerability_scan_policy.py",
     "test_preflight_resolution.py",
     "test_foundup_genesis_validator.py",
+    "test_defensive_publication_contract.py",
     "test_autofix_executor_security.py",
     "test_foundup_launch_request.py",
     "test_intake_auth_provider.py",
