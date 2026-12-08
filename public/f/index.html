@@ -798,6 +798,83 @@
       color: #ffffff;
       box-shadow: 0 2px 6px rgba(255,0,127,0.2);
     }
+
+    /* One landing layout, with small editorial accents for approved FoundUps. */
+    .entry-landing {
+      --entry-accent: #b6a5ff;
+      --entry-glow: #21183a;
+      max-width: 68rem;
+      margin-inline: auto;
+      padding: 0 clamp(1rem, 4vw, 3rem) calc(5rem + var(--safe-bottom));
+    }
+    .entry-landing.entry-junk { --entry-accent: #a6e28c; --entry-glow: #1a301e; }
+    .entry-landing.entry-kosei { --entry-accent: #ffc0e1; --entry-glow: #352039; }
+    .entry-landing.entry-holo { --entry-accent: #a7dfff; --entry-glow: #18283b; }
+    .entry-landing.entry-singularity { --entry-accent: #ffd297; --entry-glow: #382819; }
+    .entry-landing.entry-move { --entry-accent: #9ee5d8; --entry-glow: #16312c; }
+    .entry-landing.entry-hpc { --entry-accent: #ffb3a9; --entry-glow: #3d201f; }
+    .entry-landing .entry-hero {
+      padding: clamp(1.25rem, 5vw, 3.5rem);
+      border: 1px solid #ffffff22;
+      border-radius: clamp(1.25rem, 4vw, 2rem);
+      background: radial-gradient(ellipse at top right, var(--entry-glow), #101019 73%);
+      text-align: left;
+    }
+    .entry-landing .entry-hero-token { color: var(--entry-accent); }
+    .entry-landing .entry-hero-name {
+      font-size: clamp(2rem, 7vw, 4rem);
+      line-height: 1.06;
+      overflow-wrap: anywhere;
+    }
+    .entry-landing .entry-hero-tagline {
+      margin: .8rem 0 0;
+      max-width: 42rem;
+      color: #e4e2ec;
+      line-height: 1.55;
+    }
+    .entry-landing .entry-hero-headline { font-size: clamp(1.15rem, 4vw, 1.6rem); font-weight: 650; }
+    .entry-landing .entry-hero-disclaimer { font-size: .9rem; color: #c5c2d0; }
+    .entry-landing .entry-cta-block {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .6rem;
+      margin: 1.35rem 0 0;
+      text-align: left;
+    }
+    .entry-landing .entry-cta-btn {
+      min-height: 44px;
+      padding: .65rem .95rem;
+      line-height: 1.3;
+      color: var(--entry-accent);
+      background: #0d0d15;
+      border-color: var(--entry-accent);
+    }
+    .entry-landing .entry-cta-btn:hover { background: var(--entry-glow); }
+    .entry-landing .entry-cta-primary { color: #111018; background: var(--entry-accent); }
+    .entry-landing .entry-cta-primary:hover { color: var(--entry-accent); }
+    .entry-landing .entry-description {
+      max-width: none;
+      margin: .75rem 0 0;
+    }
+    .entry-landing .entry-description h2,
+    .entry-landing .entry-footer h2 { font-size: 1rem; margin: 0 0 .5rem; }
+    .entry-landing .entry-description p { color: #d0ccdb; }
+    .entry-landing .entry-footer { text-align: left; padding: 2rem 0 0; }
+    .entry-landing .entry-footer p { max-width: 52rem; color: #c5c2d0; line-height: 1.6; }
+    .entry-landing .entry-footer nav {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: 1rem;
+      margin-top: .5rem;
+    }
+    .entry-landing .entry-footer nav a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      color: var(--entry-accent);
+      text-underline-offset: .2em;
+    }
+    .entry-landing a:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
   </style>
 </head>
 <body>
@@ -1301,109 +1378,102 @@
       return String(s).replace(/["\\]/g, '\\$&');
     }
 
-    // READ-ONLY public landing. Renders ONLY public-allowlisted projection
-    // fields (see PUBLIC_FIELD_ALLOWLIST). No member-scoped field (tagline,
-    // creator, lifecycle_stage, tier, routing_prefix, video_count, source_type,
-    // external_url, entry_url, ...) is referenced. No participation control.
+    // Editorial treatment only. Look up a theme after the public projection has
+    // selected a record; this cannot publish a FoundUp or provide a destination.
+    function landingTheme(id) {
+      switch (id) {
+        case 'gotjunk_001': return ['junk', 'Clear the clutter.'];
+        case 'kosei': return ['kosei', 'From content idea to publishing plan.'];
+        case 'holoindex_prod_01': return ['holo', 'Find the context, not just the keyword.'];
+        case 'esingularity_001': return ['singularity', 'A new chapter for Sukatto Land Kuzuryu.'];
+        case 'move2japan': return ['move', 'Discover homes in Fukui.'];
+        case 'hpc': return ['hpc', 'Satire: “Why can’t a tweaker be Speaker?”',
+          'Independent satire and commentary. Not affiliated with or endorsed by Hasan Piker.'];
+        default: return ['', ''];
+      }
+    }
+
+    // READ-ONLY public landing. Discovery comes exclusively from the public
+    // projection, and member participation still uses the existing Mall gate.
     function renderEntry(item) {
       var displayName = item.display_name || item.foundup_id;
       var displayToken = typeof item.token_symbol === 'string' ? item.token_symbol.trim() : '';
       var summary = item.public_summary || '';
-      var readiness = item.poc_landing_status || 'discoverable_only';
-      var readinessLabel = READINESS_STATUS_LABELS[readiness] || readiness || 'Unknown';
+      var readiness = item.poc_landing_status;
+      var readinessLabel = Object.prototype.hasOwnProperty.call(READINESS_STATUS_LABELS, readiness)
+        ? READINESS_STATUS_LABELS[readiness] : 'Discoverable Only';
+      var theme = landingTheme(item.foundup_id);
 
-      var html = '';
-
-      // Canonical route indicator
-      html += '<div class="entry-canonical-route">Canonical: /f/' + esc(foundupId) + '</div>';
-
-      // Hero
-      html += '<section class="entry-hero">';
-      if (displayToken) {
-        html += '<div class="entry-hero-token">$' + esc(displayToken) + '</div>';
-      }
-      html += '<h1 class="entry-hero-name">' + esc(displayName) + '</h1>';
-      if (item.is_dual_identity === true) {
-        html += '<p class="entry-hero-tagline">Dual identity FoundUp.</p>';
-      }
-      html += '</section>';
-
-      // Readiness block (poc_landing_status)
-      html += '<div class="entry-readiness-block readiness-' + esc(readiness) + '">';
-      html += '<div class="entry-readiness-label">' + esc(readinessLabel) + '</div>';
-      html += '</div>';
-
-      // Public landing links (allowlisted url fields only). View-only.
-      // safeUrl() validates the scheme; only http(s)/relative URLs survive, so a
-      // javascript:/data: registry value is dropped (push is skipped) and never
-      // becomes an href. The URL itself is NOT concatenated into innerHTML; only
-      // an empty TEXT container is emitted here, and the anchors are built as DOM
-      // elements (href set via .href PROPERTY) after container.innerHTML below.
+      // Only the existing public projection destinations are eligible. Don't
+      // synthesize a tenant runtime URL, even for a polished FoundUp.
       var links = [];
       var addLink = function(field, label, url, sameTab) {
         var safe = safeUrl(url);
         if (safe) links.push([field, label, safe, sameTab === true]);
       };
       var discoveryPath = shellDiscoveryPath(item);
+      var previewLabel = readiness === 'polished' ? 'Explore public site'
+        : readiness === 'functional' ? 'Enter test preview' : 'View proof of concept';
       if (discoveryPath) {
         addLink('poc_url', shellDiscoveryLabel(item), discoveryPath, true);
       } else {
-        addLink('poc_url', 'View PoC', item.poc_url);
+        addLink('poc_url', previewLabel, item.poc_url);
       }
       addLink('app_url', 'Open App', item.app_url);
       addLink('website_url', 'Website', item.website_url);
       addLink('github_url', 'GitHub', item.github_url);
       addLink('docs_url', 'Docs', item.docs_url);
       addLink('lightpaper_url', 'Litepaper', item.lightpaper_url);
-      if (links.length) {
-        html += '<div class="entry-cta-block"></div>';
-      }
 
-      // Narrative sections (allowlisted optional fields) - public landing info.
+      var html = '<main class="entry-landing entry-' + esc(theme[0]) + '">';
+      html += '<div class="entry-canonical-route">Canonical: /f/' + esc(foundupId) + '</div>';
+      html += '<section class="entry-hero" aria-labelledby="entry-title">';
+      html += '<p class="entry-readiness-block" data-entry-readiness>FoundUps · ' + esc(readinessLabel) + '</p>';
+      if (displayToken) html += '<p class="entry-hero-token">$' + esc(displayToken) + '</p>';
+      html += '<h1 class="entry-hero-name" id="entry-title">' + esc(displayName) + '</h1>';
+      if (theme[1]) html += '<p class="entry-hero-tagline entry-hero-headline">' + esc(theme[1]) + '</p>';
+      if (summary) html += '<p class="entry-hero-tagline" data-entry-about>' + esc(summary) + '</p>';
+      if (theme[2]) html += '<p class="entry-hero-tagline entry-hero-disclaimer">' + esc(theme[2]) + '</p>';
+      if (item.is_dual_identity === true) {
+        html += '<p class="entry-hero-tagline entry-hero-disclaimer">Dual identity FoundUp.</p>';
+      }
+      if (links.length) html += '<div class="entry-cta-block"></div>';
+      html += '<a class="entry-cta-btn" href="/?signin=required">Sign in to participate</a></section>';
+
       var narrative = [];
       if (item.mission) narrative.push(['Mission', item.mission]);
       if (item.pain) narrative.push(['Pain', item.pain]);
       if (item.solution) narrative.push(['Solution', item.solution]);
       if (item.outcome) narrative.push(['Outcome', item.outcome]);
       narrative.forEach(function(n) {
-        html += '<div class="entry-description">';
-        html += '<h3>' + esc(n[0]) + '</h3>';
+        html += '<section class="entry-description">';
+        html += '<h2>' + esc(n[0]) + '</h2>';
         html += '<p>' + esc(n[1]) + '</p>';
-        html += '</div>';
+        html += '</section>';
       });
 
-      // Summary
-      if (summary) {
-        html += '<div class="entry-description">';
-        html += '<h3>About</h3>';
-        html += '<p>' + esc(summary) + '</p>';
-        html += '</div>';
-      }
-
-      // Footer
       html += '<footer class="entry-footer">';
-      html += '<a href="' + MALL_HOME + '" class="entry-return-btn">';
-      html += '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M15 18l-6-6 6-6"/></svg>';
-      html += 'Return to Mall';
-      html += '</a>';
-      html += '</footer>';
+      html += '<h2>What is FoundUps?</h2>';
+      html += '<p>FoundUps is a place to discover and build open-source progressive web apps. Browse the Fractal Mall freely, or sign in to participate.</p>';
+      html += '<nav aria-label="FoundUps resources">';
+      html += '<a href="https://foundups.org/">Join the Discord community</a>';
+      html += '<a href="https://www.linkedin.com/company/foundups/">FoundUps on LinkedIn</a>';
+      html += '<a href="https://github.com/FOUNDUPS/Foundups-Agent/wiki">FoundUps GitHub Wiki</a>';
+      html += '<a href="/f/about.html">What is the Fractal Mall?</a>';
+      html += '</nav></footer></main>';
 
       container.innerHTML = html;
-
-      // Post-render: build the outbound CTA anchors as DOM elements and set href
-      // via the .href PROPERTY (CodeQL-recognized safe sink). links[][2] is
-      // already safeUrl()-validated; no URL is written into innerHTML.
       if (links.length) {
         var ctaBlock = container.querySelector('.entry-cta-block');
         if (ctaBlock) {
-          links.forEach(function(l) {
+          links.forEach(function(l, i) {
             var a = document.createElement('a');
             a.href = l[2];              // PROPERTY assignment, validated URL: safe sink
             if (!l[3]) {
               a.target = '_blank';
               a.rel = 'noopener';
             }
-            a.className = 'entry-cta-btn';
+            a.className = 'entry-cta-btn' + (i === 0 ? ' entry-cta-primary' : '');
             var labelSpan = document.createElement('span');
             labelSpan.textContent = l[1];
             var arrowSpan = document.createElement('span');
@@ -1519,7 +1589,7 @@
         label: 'Review readiness',
         run: function() {
           closeConcierge();
-          var el = document.querySelector('.entry-readiness-block');
+          var el = document.querySelector('[data-entry-readiness]');
           if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       },
@@ -1528,7 +1598,7 @@
         label: 'View about',
         run: function() {
           closeConcierge();
-          var el = document.querySelector('.entry-description');
+          var el = document.querySelector('[data-entry-about]') || document.querySelector('.entry-description');
           if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       }

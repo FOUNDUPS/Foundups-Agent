@@ -16,6 +16,10 @@ This protocol defines the canonical steps for onboarding a new FoundUp into the 
 
 ---
 
+## Public landing handoff
+
+For an existing or newly approved public FoundUp, apply the [landing rollout](FOUNDUP_PUBLIC_LANDING_ROLLOUT.md) after registry and publication-eligibility review. Reuse the shared renderer and keep app admission independent. Red Dog uses the [public landing skill](../public_catalog_projector/skillz/foundup_public_landing/SKILLz.md). This step does not make an unlisted FoundUp public.
+
 ## Standing 012 Instruction - Repository-First Intake and Updates (2026-10-30)
 
 Before creating, extending, pitching, or preparing to launch a FoundUp, retrieve the current Foundups-Agent requirements and applicable instruction files. Do not reconstruct the framework from conversation memory alone. This standing instruction was explicitly requested during the Vote claim-verification update.
