@@ -597,6 +597,7 @@ equivalence, public chapter launches or registry approval.
 | Document | Purpose |
 |---|---|
 | `FOUNDUPS_MASTER_ARCHITECTURE.md` | Lifecycle, surfaces, identity, and truth boundary |
+| [Founder’s Historical Record](FOUNDER_HISTORICAL_RECORD.md) | Founder timeline, former Annex name, public sources and authorized Drive lookup |
 | [Mall navigation](PFMALL_MALL_NAVIGATION_CONTRACT.md#13-fractal-work-navigation) | Stable-target drill-down, caller restoration and revision-bound evidence |
 | [Mall roadmap](../pfmall/ROADMAP.md#fractal-tile-graph-and-agent-work-navigation) | Census, parallel benchmark sampling, visualization and later reconciliation |
 | [Audit benchmark dispatch](../../../docs/operations/RSI_SWARM_DISPATCH.md#fractal-census-and-bounded-comparison--2026-11-19) | Existing scaffold/model/research owners and bounded comparison contracts |
