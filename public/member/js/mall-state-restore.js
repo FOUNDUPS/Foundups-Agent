@@ -292,12 +292,12 @@
       window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)').matches === true;
     return { autoplayNext: true, frameDestination: 'wikitube', collapseDestination: 'mall', revealSelectedPlayer: true,
       tileTapDestination: desktop ? 'wikitube' : 'floating', pinchOutDestination: 'wikitube',
-      fullVideoSwipeRight: 'next', tuckedSwipeRight: 'next-hidden' };
+      fullVideoSwipeRight: 'next', tuckedSwipeRight: 'next-hidden', addVideoPosition: 'last' };
   }
 
   function validVideoOptions(options, partial) {
     var legacyKeys = ['autoplayNext', 'frameDestination', 'collapseDestination', 'revealSelectedPlayer'];
-    if (!ownDataRecord(options, legacyKeys.concat(['tileTapDestination', 'pinchOutDestination', 'pinchInDestination', 'swipeUpDestination', 'fullVideoSwipeRight', 'tuckedSwipeRight']))) return false;
+    if (!ownDataRecord(options, legacyKeys.concat(['tileTapDestination', 'pinchOutDestination', 'pinchInDestination', 'swipeUpDestination', 'fullVideoSwipeRight', 'tuckedSwipeRight', 'addVideoPosition']))) return false;
     if (!partial && !legacyKeys.every(function(key) { return Object.prototype.hasOwnProperty.call(options, key); })) return false;
     return Object.keys(options).every(function(key) {
       if (key === 'autoplayNext' || key === 'revealSelectedPlayer') return typeof options[key] === 'boolean';
@@ -305,6 +305,7 @@
       if (key === 'pinchOutDestination') return ['wikitube', 'full-video'].indexOf(options[key]) !== -1;
       if (key === 'pinchInDestination' || key === 'swipeUpDestination') return ['wikitube', 'mall'].indexOf(options[key]) !== -1;
       if (key === 'fullVideoSwipeRight') return ['next', 'previous', 'none'].indexOf(options[key]) !== -1;
+      if (key === 'addVideoPosition') return ['first', 'last'].indexOf(options[key]) !== -1;
       if (key === 'tuckedSwipeRight') return ['next-hidden', 'next-reveal', 'restore', 'none'].indexOf(options[key]) !== -1;
       return (key === 'frameDestination' ? ['wikitube', 'full-video'] : ['wikitube', 'mall']).indexOf(options[key]) !== -1;
     });
@@ -315,7 +316,7 @@
     try {
       var record = JSON.parse(raw);
       if (!ownDataRecord(record, ['version', 'options']) || Object.keys(record).length !== 2 || record.version !== 1 ||
-          !ownDataRecord(record.options, ['autoplayNext', 'frameDestination', 'collapseDestination', 'revealSelectedPlayer', 'tileTapDestination', 'pinchOutDestination', 'pinchInDestination', 'swipeUpDestination', 'fullVideoSwipeRight', 'tuckedSwipeRight'])) return null;
+          !ownDataRecord(record.options, ['autoplayNext', 'frameDestination', 'collapseDestination', 'revealSelectedPlayer', 'tileTapDestination', 'pinchOutDestination', 'pinchInDestination', 'swipeUpDestination', 'fullVideoSwipeRight', 'tuckedSwipeRight', 'addVideoPosition'])) return null;
       var options = Object.assign({}, record.options);
       // Old frame/collapse settings describe different actions. Reading a v1
       // record supplies the current capability default, without writing it.
@@ -325,6 +326,7 @@
       if (!Object.prototype.hasOwnProperty.call(options, 'pinchOutDestination')) options.pinchOutDestination = 'wikitube';
       if (!Object.prototype.hasOwnProperty.call(options, 'fullVideoSwipeRight')) options.fullVideoSwipeRight = 'next';
       if (!Object.prototype.hasOwnProperty.call(options, 'tuckedSwipeRight')) options.tuckedSwipeRight = 'next-hidden';
+      if (!Object.prototype.hasOwnProperty.call(options, 'addVideoPosition')) options.addVideoPosition = 'last';
       return validVideoOptions(options, false) ? options : null;
     } catch (error) { return null; }
   }
@@ -567,8 +569,9 @@
 
   // ─── Save (Public) ───
 
+  var scopedPageHidden = false;
   function save() {
-    if (saveSuspended) return;
+    if (saveSuspended || scopedPageHidden) return;
     var tf = window.mallTileField;
     if (isFractalActive(tf)) {
       var fState = captureFractalState(tf);
@@ -906,6 +909,15 @@
         setTimeout(save, 50);
       });
     });
+
+    // Capture the live selection before player teardown. A subsequent hidden
+    // visibility event must not replace it with the first visible grid row.
+    window.addEventListener('pagehide', function() {
+      if (!selectedVideoScope) return;
+      save();
+      scopedPageHidden = true;
+    }, true);
+    window.addEventListener('pageshow', function() { scopedPageHidden = false; });
 
     // Save on beforeunload (navigation away)
     window.addEventListener('beforeunload', save);

@@ -1,5 +1,9 @@
 # Member Area Module Change Log
 
+## 2026-12-06 — HPC Add Video placement and camera focus return
+
+Keep the shared Dock and existing access checks. HPC members can place Add Video first or last. A short-lived tab-local hint restores camera focus when the caller matches and focus is free. It conveys no authority. Preserve the current player controls and swipe direction.
+
 ## 2026-12-05 — Keep provider guidance clear of the floating rail
 
 Hosted481e6ad6 passed functional browser checks, but independent screenshots

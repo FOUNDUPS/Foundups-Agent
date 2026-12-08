@@ -776,6 +776,7 @@
    * @param {Array} catalog - Array of FoundUp objects (with video data)
    */
   function initialize(catalog, options) {
+    bindVideoOptionPlacement();
     // Search consumers replace their result set without reinstalling page listeners.
     if (tileField) {
       updateCatalog(catalog, options);
@@ -3028,7 +3029,8 @@
       addVideo.addEventListener('click', function () {
         window.mallVideoProjection?.showContributionReview?.({ action: 'add-video', foundupId: 'hpc' }, false, addVideo);
       });
-      tileField.appendChild(addVideo);
+      if (window.mallStateRestore?.getVideoOptions?.().addVideoPosition === 'first') tileField.prepend(addVideo);
+      else tileField.appendChild(addVideo);
     }
     tileField.appendChild(tail);
   }
@@ -3066,6 +3068,13 @@
     rememberTheater();
     var position = scopedPlaybackPosition || captureFixedPosition();
     if (!position) return null;
+    // Persist an active WikiTube selection without overwriting the grid caller.
+    // Once playback is hidden, the grid anchor remains authoritative.
+    var player = window.mallVideoPlayer;
+    if (scopedTheaterState && player?.isOpen?.() && player.isWikiTube?.() &&
+        !player.isMallHidden?.() && player.getFoundUpId?.() === mallCatalog[0]?.foundup_id) {
+      position = { ...position, anchorVideoId: scopedTheaterState.videoId, anchorOffset: 0 };
+    }
     if (scopedTheaterState) position = { ...position, theater: scopedTheaterState };
     return scopedPhoneQuery ? { ...position, phoneQuery: scopedPhoneQuery } : position;
   }
@@ -11199,6 +11208,19 @@
   }
 
   // Expose public API
+  var videoOptionsSubscription = null;
+  function bindVideoOptionPlacement() {
+    if (videoOptionsSubscription) return;
+    videoOptionsSubscription = window.mallStateRestore?.subscribeVideoOptions?.(function(options) {
+    var add = tileField?.querySelector('.mall-grid-add-video');
+    if (!fixedVideoField || !add) return;
+    var position = captureFixedPosition();
+    if (options.addVideoPosition === 'first') tileField.prepend(add);
+    else tileField.insertBefore(add, tileField.querySelector('.mall-video-grid-tail'));
+    restoreVideoGridState(position);
+    });
+  }
+
   window.mallTileField = {
     // Shared responsive browse and local discovery
     setLayoutMode: setLayoutMode,
