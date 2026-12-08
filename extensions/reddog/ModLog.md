@@ -1,3 +1,16 @@
+## 2026-12-09 — Specify and test quiet voice-turn admission
+
+- Added a pure, mirrored JS/Python admission contract for a future owned voice
+  adapter: silence on partial speech, hold, stale/duplicate epochs or invalid
+  input; literal `0` for the exact command; foreground-only disclosure; and
+  existing capability gates for grounded requests. `CHAT` prompt guidance
+  now rejects filler and invented work, and asks for real evidence when
+  requested. No live/native voice routing, provider, or authority changed.
+- Shared synthetic fixtures cover both policy implementations. WSP_73 now
+  separates adapter-owned floor state, intent, depth, authority and legacy
+  semantic triplets. Independent PR review and real-device qualification are
+  separate from these tests (WSP_22, WSP_62, WSP_73, WSP_97).
+
 ## 2026-11-30 — Handle partial Markdown manifest drafts explicitly in grounding
 
 - Updated `manifestState()` in `foundup_work_grounding.js` so entities with non-`exists` `manifest_status` (such as `the_affair` with `manifest_status: "partial"` and `FOUNDUP_MANIFEST_DRAFT.md`) keep hashing the declared Markdown draft into `evidence_targets` / `evidence_digests` and keep fail-closed dirty checks (`foundup_manifest_evidence_dirty`), while returning `manifest_path: null` and `safe_mutation_surfaces: []` instead of calling `JSON.parse()` on Markdown.

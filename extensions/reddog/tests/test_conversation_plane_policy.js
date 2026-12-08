@@ -87,4 +87,19 @@ for (const invalid of ['', ' ', 'x'.repeat(policy.MAX_TURN_CHARS + 1), 'a\u0000b
   assert.throws(() => policy.classify(invalid), /conversation_plane_operator_text_invalid/);
 }
 
+const voiceCases = JSON.parse(fs.readFileSync(path.join(repoRoot,
+  'modules/ai_intelligence/digital_twin/tests/fixtures/voice_turn_admission_cases.json'), 'utf8'));
+for (const item of voiceCases) {
+  const result = policy.admitVoiceTurn(item.snapshot);
+  assert.strictEqual(result.action, item.action, item.name);
+  assert.strictEqual(result.text, item.text, item.name);
+  assert.strictEqual(result.decision?.interaction_intent, item.interaction_intent, item.name);
+  assert.strictEqual(result.decision?.effect_ceiling ?? result.effect_ceiling,
+    item.effect_ceiling, item.name);
+  assert.notStrictEqual(result.decision?.effect_ceiling, policy.EFFECT_CEILING.BOUNDED_EXECUTION,
+    item.name);
+}
+assert(policy.systemPrompt().includes('a personal disclosure is not a request to do work'));
+console.log(`RedDog voice-turn admission JS: PASS (${voiceCases.length} shared vectors)`);
+
 console.log(`RedDog conversation-plane JS policy: PASS (${cases.length} shared vectors)`);
