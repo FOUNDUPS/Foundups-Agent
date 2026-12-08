@@ -1,3 +1,7 @@
+## 2026-12-09 — FoundUp setup and PR pipeline
+
+Register the instruction workflow in the Mall index and Drive selector. Distinguish source PRs from monitors and verify squash outcomes before quiet closure. No runtime or permission changes.
+
 ## 2026-12-05 — Public shared workspace release candidate in Wave 5
 
 PR #2483 reuses the default Play pager, canonical registry, shared tile field,
