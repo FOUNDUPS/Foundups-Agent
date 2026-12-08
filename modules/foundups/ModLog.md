@@ -1,3 +1,8 @@
+## 2026-12-09 — Record the EDUIT interactive tile release
+
+Document the hosted catalog, classroom evidence, turn and return behavior,
+and remaining Mall integration checks. Documentation only (WSP 97, WSP 102).
+
 ## 2026-12-05 - Reconcile responsive video-entry contract
 
 - Preserve the existing Play responsive candidate default and valid saved

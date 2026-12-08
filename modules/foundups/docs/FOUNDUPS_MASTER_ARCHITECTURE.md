@@ -1,8 +1,8 @@
 # FoundUps Master Architecture
 
-**Version**: 1.6.1
+**Version**: 1.6.2
 
-**Updated**: 2026-12-05 (public root, shared state, WAVE, renderer and responsive-default decisions)
+**Updated**: 2026-12-09 (interactive tiles, EDUIT release and project boundaries)
 
 **Status**: Canonical lifecycle and surface contract
 
@@ -534,6 +534,49 @@ this document.
 | WSP 98 mesh-native/zero-server deployment | Target, not implemented |
 | Fractal graph at reported local `121c50666` | Reported local candidate; not present in inspected main and not independently replayed in this audit |
 | Unified 2D/3D/voice graph and Tools → Benchmark walkthrough | Specified; navigation, artifact binding and live execution need separate acceptance |
+
+### 8.1 Interactive tiles and the EDUIT release (9 December 2026)
+
+[EDUIT](https://eduit.org/) now opens a Games catalog. Storytime and Sumo
+Phonics are siblings. Storytime offers a narrated story and a rescue activity.
+Sumo Phonics asks a child to match a spoken sound to a letter. Both return to
+Games. The [release record](../eduit/docs/HISTORY.md#sumo-phonics) links the
+original demonstrations and distinguishes the hosted build from this repository.
+
+An **interactive tile** needs to keep a turn in progress. A video can show a
+lesson, but the game must wait for a response before deciding what comes next.
+For a shared-player implementation, use these acceptance criteria:
+
+1. Open the selected activity in the Mall's single stage. The shell retains
+   navigation, history, focus and the parent selection.
+2. Present one cue. Let the player replay it, answer by touch or keyboard,
+   or use a visual alternative. Retry the same turn on a mismatch.
+3. On success, advance once. Allow a restart after completion. Stop pending
+   speech and media on exit and restore focus to the selected game.
+4. Keep play state local and transient by default. The child needs no account,
+   microphone or camera. Keep external explanations in the grown-up area.
+
+The hosted catalog demonstrates this pattern independently. Shared renderer
+support, registry admission and return behavior inside the Mall still need
+verification under [the shell contract](PFMALL_SHELL_CONTRACT.md). Reuse the
+existing Storytime publishing and Kids Episodes production lineage. Check for
+an existing identity before registering Sumo Phonics.
+
+### 8.2 Project records and delivery
+
+Each project keeps its own decisions, architecture, review, evidence and
+receipts. A child links to its parent. One root queue owns work status. A
+worker claims a scoped ticket, checks the source, delivers the change and
+records what was actually tested. The root outcome links to that evidence.
+A new integration step gets a linked ticket rather than a second project queue.
+Keep private records out of web assets and public Git history.
+
+For discovery, distinguish the educational singularity idea from the
+data-centre project associated with eSingularity.ai and Yumori.info. Treat
+Yumori.me as the Guardian community with local chapters. Its proposed tiles
+cover finding a chapter, reviewing local evidence and starting a chapter.
+Fukui is the first chapter reference. This mapping does not establish DNS
+equivalence, public chapter launches or registry approval.
 
 ## 9. Failure modes
 

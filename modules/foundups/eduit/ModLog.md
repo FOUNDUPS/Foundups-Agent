@@ -1,5 +1,10 @@
 # EDUIT ModLog
 
+## 2026-12-09 — Record the EDUIT interactive tile release
+
+Document the hosted catalog, classroom evidence, turn and return behavior,
+and remaining Mall integration checks. Documentation only (WSP 97, WSP 102).
+
 ## 2026-11-18 — Reconcile PR #2102 EDuIT Discovery specification
 
 - Reconciled `PR #2102` (`eduit-discovery-foundation-20261008`) onto current `main`: added the 15 unique EDuIT Discovery specification, safety, data-contract, schema (`schemas/learning_event.schema.json` + `examples/learning_event.json`), contributor, and memory-boundary artifacts under `modules/foundups/eduit/`, preserved all `#2182` and Storytime implementation/manifest/registry baselines, integrated the canonical `Route Namespace` / `App Mount` / `AI Capability Hooks` / `DAEmon Outputs` / `Data / Telemetry Namespace` / `WSP References` sections into `README.md` (satisfying `test_foundup_readme_surface_contract[eduit]`), appended `docs/HISTORY.md` and `docs/FOUNDUP_INTEGRATION.md` to `foundup_registry.json` (`eduit.evidence_docs`), and appended the preserved `2026-10-08` historical specification records (`WSP 22`, `WSP 50`, `WSP 91`, `WSP 97`, `WSP 104`).
