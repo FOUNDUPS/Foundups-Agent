@@ -1,3 +1,11 @@
+## PR #2543 — Red Dog digest and bridge ModLog renewals
+
+The [security job on the original PR head](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/48173841020/job/147858507862) failed at the blocking scan. The evaluated merge was [049901c](https://github.com/FOUNDUPS/Foundups-Agent/commit/049901c97410ac55cb596c1fb428801fda9aaf3b), from [head afe5c5c](https://github.com/FOUNDUPS/Foundups-Agent/commit/afe5c5cd1732300f63955bbb66870dc47b6f83d9) and [base 4513d15](https://github.com/FOUNDUPS/Foundups-Agent/commit/4513d150bd5da1b24de45db6e715abdb8bf44ba8).
+
+012's independent review verified 39 same-position source-digest bindings by recomputing the digests with the generator's normalization. These account for 37 generic-rule and two Discord-rule findings. The remaining binding covers unchanged bridge ModLog text that moved from base line 4233 to line 4237.
+
+The renewal adds 40 exact IDs to the 5,467 existing entries in [reviewed-findings.json](reviewed-findings.json), for 5,507 total. The SHA-256 of the sorted, compact JSON array of the 40 new IDs is `9162845d2001772a5261255f0601740245f1e674516fa291a0b163aead21440a`. A fresh hosted scan must evaluate the updated PR head.
+
 ## Historical fractal tile graph benchmark bindings (HPC-38) - 2026-12-08
 
 Scheduled HPC WikiTube refresh run [47776234682](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/47776234682/job/146484073466) on `86afee07c` reported `0` unreviewed tracked-tree findings and `33` unreviewed retained-history findings (`23` owner-deferred credential-shaped rows plus `10` line-`1` matches in `modules/foundups/pfmall/projections/fractal_tile_graph.public.json`, five each at two commits retained via PR `#2510`'s remote branch). Independent read-only review under WSP 71 Section 5.5 (`ca110349-3d6b-408b-9b5c-696b4b1c654a`, recorded in [reviewed-hpc38-fractal-evidence.json](reviewed-hpc38-fractal-evidence.json)) confirmed `ACCEPT` for both historical projection blobs, verifying all five benchmark entries match reviewed `main` and full-blob diffs have zero credential hits (matched digests omitted):
