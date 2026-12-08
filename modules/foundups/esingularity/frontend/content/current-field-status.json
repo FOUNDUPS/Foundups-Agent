@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
   "visible": true,
-  "updatedAt": "2026-11-18T07:04:12+09:00",
-  "expiresAt": "2026-11-25T07:04:12+09:00",
+  "updatedAt": "2026-12-08T14:53:53+09:00",
+  "expiresAt": "2026-12-22T14:52:53+09:00",
   "label": {
-    "ja": "企業・団体の皆さまへ",
-    "en": "BUSINESSES & ORGANIZATIONS",
-    "pt": "EMPRESAS E ORGANIZAÇÕES"
+    "ja": "温泉を守ろう",
+    "en": "SAVE THE ONSEN",
+    "pt": "SALVE O ONSEN"
   },
   "message": {
-    "ja": "今後10年、AI・計算資源をどう使いますか？YUMORI.meは、地域主体のAI交番構想について、利用・顧客紹介や販売・技術・運営の協業に関心のある企業・団体を募集しています。需要と実現条件を確認する準備段階です。構想を見る。",
-    "en": "What will your AI and computing needs be over the next 10 years? YUMORI.me seeks organizations interested in using, referring or reselling, or helping deliver community-led AI-Koban computing. Demand and feasibility are still being assessed. Explore the proposal.",
-    "pt": "Quais serão suas necessidades de IA e computação nos próximos 10 anos? A YUMORI.me busca organizações interessadas em usar, indicar ou revender serviços, ou ajudar a desenvolver e operar a computação comunitária AI-Koban. A demanda e a viabilidade ainda estão em avaliação. Conheça a proposta."
+    "ja": "どうぞよい年末年始を。次回のYUMORI.me設立準備委員会は2027年1月8日（金）です。旧すかっとランド九頭竜の温泉を守るため、福井市役所（代表：0776-20-5111）に電話で声を届けましょう。",
+    "en": "Happy holidays! The next YUMORI.me Preparatory Committee meeting is Friday, January 8, 2027. To help save the onsen at the former Sukatto Land Kuzuryu, call Fukui City Hall at 0776-20-5111 (main line).",
+    "pt": "Boas festas! A próxima reunião do Comitê Preparatório da YUMORI.me será na sexta-feira, 8 de janeiro de 2027. Para ajudar a salvar o onsen do antigo Sukatto Land Kuzuryu, ligue para a Prefeitura de Fukui: 0776-20-5111 (central)."
   },
-  "href": "https://esingularity.ai/"
+  "href": "https://yumori.me/vote-no#contact"
 }
