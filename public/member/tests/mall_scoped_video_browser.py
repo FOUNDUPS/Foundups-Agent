@@ -96,7 +96,17 @@ def app_touch(page, target, dx=0, dy=0, pinch=None, start_fraction=.5, *, cancel
     return {'surface': box, 'start': start, 'end': end, 'delivery': mode, 'cancelled': cancel}
 
 
+# These scenarios exercise the collection after the guest chooses Enter Mall.
+# The dedicated welcome suite separately checks dismiss, auto-entry and isolation.
 provider = """(() => {
+  const enter = new MutationObserver(() => {
+    const action = document.querySelector('#mallWelcome[open] .enter');
+    if (!action) return;
+    enter.disconnect();
+    action.click();
+  });
+  enter.observe(document, {subtree:true, childList:true, attributes:true, attributeFilter:['open']});
+
   if (window.top !== window) return;
   const trace = window.fixturePlayback = {
     created: 0, destroyed: 0, pause: 0, plays: 0, events: [],
