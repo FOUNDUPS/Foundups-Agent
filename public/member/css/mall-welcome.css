@@ -1,0 +1,18 @@
+#mallWelcome{box-sizing:border-box;max-width:none;max-height:none;width:100%;height:100dvh;margin:0;padding:clamp(16px,4vw,64px);border:0;background:radial-gradient(ellipse at 95% 15%,#303357,transparent 60%),#10101c;color:#faf8ef;font:16px/1.5 system-ui}
+#mallWelcome[open]{display:flex;flex-direction:column;gap:28px}
+#mallWelcome :is(header,form,a,.talk){display:flex;align-items:center;gap:10px}
+#mallWelcome header{justify-content:space-between}
+#mallWelcome a{color:inherit;text-decoration:none;font-weight:700}
+#mallWelcome img{width:34px;height:34px}
+#mallWelcome section,#mallWelcome form{width:min(100%,760px);margin:auto;box-sizing:border-box}
+#mallWelcome small{color:#bdb7ff;letter-spacing:.09em}
+#mallWelcome h1{font:700 clamp(36px,7vw,88px)/1.02 system-ui;letter-spacing:-.05em;margin:.35em 0;text-wrap:balance}
+#mallWelcome p{max-width:48ch;font-size:clamp(17px,2vw,22px);color:#d5d4e6;margin-bottom:1.6em}
+#mallWelcome button,#mallWelcomeAbout{background:#ffffff12;border:1px solid #ffffff33;color:white;border-radius:32px;padding:10px 14px;cursor:pointer;font:600 14px system-ui;min-height:44px}
+#mallWelcome .enter{background:#ffca74;color:#191626;padding:15px 26px}
+#mallWelcome label{color:#ccc;margin:12px}
+#mallWelcome form{position:sticky;bottom:env(safe-area-inset-bottom);margin-bottom:0;border-radius:36px;padding:7px 10px 7px 18px;background:#27273e;border:1px solid #ffffff42;box-shadow:0 10px 32px #0004}
+#mallWelcome input[type=search]{flex:1;min-width:0;background:none;border:0;color:white;font:16px system-ui}
+#mallWelcome input::placeholder{color:#c7c6d8}
+#mallWelcome .talk{padding:4px}
+#mallWelcomeAbout{flex:none;color:inherit;padding:6px 10px}
