@@ -1,8 +1,10 @@
 # FoundUps Domain & Hosting Audit
 
-## 10 December 2026 · Live roster
+## 10 December 2026 · Registry and route decisions
 
 [Download the Excel audit](FoundUps-Domains.xlsx). This dated snapshot supersedes the April observations below for the URLs tested. The source is modules/foundups/foundup_registry.json at db44473d5. Of 27 registered entries, 22 are projects or candidates and five are platform components. The workbook separates proposed addresses from documented names. A DNS miss on a proposed address does not establish that the project has no site.
+
+The Decisions sheet records seven existing addresses, thirteen proposals and seven holds. Evidence preserves earlier observations. Both registered parent links are unchanged. No authenticated tenant return or new release is certified by this audit.
 
 For each refresh, resolve the exact hostname, check the certificate and HTTP response, then open the page in a browser and verify its identity and primary action. Keep an alternative app separate from the intended Mall. Record the final URL after clicking the labeled dog. A successful HTTP response can still be a placeholder or an HTML fallback for a missing JSON catalog.
 
