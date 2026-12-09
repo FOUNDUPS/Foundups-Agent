@@ -6,7 +6,7 @@
 
 For each refresh, resolve the exact hostname, check the certificate and HTTP response, then open the page in a browser and verify its identity and primary action. Keep an alternative app separate from the intended Mall. Record the final URL after clicking the labeled dog. A successful HTTP response can still be a placeholder or an HTML fallback for a missing JSON catalog.
 
-Vote serves the Dispatch on both aliases. Test the congressional card catalog, viewer and return before splitting hosts. ClassAction currently serves a holding page. GetK has a working hosted preview and a pending custom domain. Review DNS and TLS with the domain owner before changing records.
+Vote serves the Dispatch on both aliases. Test the congressional card catalog, viewer and return before splitting hosts. ClassAction embeds public research and links to Mall sign-in while the project is under construction. The original outer title incorrectly suggested a holding page. GetK has a working hosted preview and a pending custom domain. Review DNS and TLS with the domain owner before changing records.
 
 
 **Date**: 2026-04-06
