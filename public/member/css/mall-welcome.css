@@ -16,3 +16,24 @@
 #mallWelcome input::placeholder{color:#c7c6d8}
 #mallWelcome .talk{padding:4px}
 #mallWelcomeAbout{flex:none;color:inherit;padding:6px 10px}
+#mallWelcome.play-stories{padding:clamp(14px,3vw,34px);gap:16px}
+#mallWelcome.play-stories section,#mallWelcome.play-stories form{width:min(100%,960px)}
+#mallWelcome.play-stories h1{font-size:clamp(34px,5vw,62px);margin:10px 0}
+#mallWelcome.play-stories section>p{font-size:17px;margin:0 0 20px;max-width:none}
+.story-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+#mallWelcome .story-grid button{display:grid;align-content:start;text-align:left;gap:8px;border-radius:18px;padding:18px;background:linear-gradient(140deg,#353358,#212139)}
+#mallWelcome .story-grid button:hover,#mallWelcome .story-grid button:focus-visible{border-color:#ffca74;background:#373759}
+#mallWelcome .story-grid span{color:#ffca74;white-space:pre;font-size:12px}
+#mallWelcome .story-grid strong{font-size:18px}
+#mallWelcome .story-grid small{font:14px/1.35 system-ui;color:#cfcee1;letter-spacing:0}
+#mallWelcome .story-grid .investor{background:transparent;place-content:center;color:#d2d1e2}
+#storyPlayer{padding:0;border:1px solid #ffffff40;border-radius:20px;background:#151627;color:white;width:min(920px,94vw);font:16px/1.5 system-ui}
+#storyPlayer::backdrop{background:#060611de}
+#storyPlayer header{display:flex;align-items:center;justify-content:space-between;padding:12px 18px}
+#storyPlayer h2{font-size:18px;margin:0}
+#storyPlayer button{color:white;border:1px solid #ffffff40;padding:12px 18px;background:#ffffff0d;cursor:pointer;border-radius:24px}
+#storyPlayer video:not([hidden]){display:block;width:100%;max-height:70dvh;aspect-ratio:16/9;background:black}
+#storyPlayer .private-access{padding:0 22px 20px;max-width:58ch}
+#storyPlayer a{display:block;color:#ffca74;padding:10px 0}
+@media(prefers-reduced-motion:no-preference){#storyPlayer.ending{opacity:0;transition:opacity .4s}}
+@media(max-width:660px){.story-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#mallWelcome .story-grid button{padding:12px;gap:5px}#mallWelcome .story-grid strong{font-size:15px}#mallWelcome .story-grid small{font-size:12px}#mallWelcome.play-stories section>p{font-size:15px;margin-bottom:12px}#mallWelcome.play-stories form{bottom:0}#mallWelcome.play-stories section{padding-bottom:12px}}

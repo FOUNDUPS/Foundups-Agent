@@ -97,8 +97,6 @@
   <link rel="stylesheet" href="css/mall-planes.css">
   <link rel="stylesheet" href="css/mall-tile-field.css?v=30">
   <link rel="stylesheet" href="css/mall-video-player.css?v=30">
-  <link rel="stylesheet" href="/member/css/mall-welcome.css">
-  <script src="/member/js/mall-welcome.js"></script>
 </head>
 <body>
   <!-- Loading state (shown while checking auth) -->
@@ -646,8 +644,7 @@
       if (admissionIntent) {
         window.history.replaceState(window.history.state, '', admissionIntent.returnPath);
         window.redDog?.setIdentity?.(clerkUser, userData);
-        await window.mallWelcome?.(admissionIntent.foundupId === 'hpc' ? 'hpc' : 'mall', clerkUserId);
-        await (window.mallWelcomeMounted = window.mallVideoProjection.mount(admissionIntent.foundupId === 'hpc' ? 'hpc' : 'mall'));
+        await window.mallVideoProjection.mount(admissionIntent.foundupId === 'hpc' ? 'hpc' : 'mall');
         if (admissionIntent.action === 'account') window.redDog?.open?.();
         else window.mallVideoProjection.showContributionReview(admissionIntent, true);
         return;
@@ -657,8 +654,7 @@
       const memberEntryId = window.mallVideoProjection?.resolveMemberEntry?.(window.location);
       const productReturn = window.mallStateRestore?.consumeProductReturn();
       if (memberVideoScope) {
-        await window.mallWelcome?.(memberVideoScope, clerkUserId);
-        await (window.mallWelcomeMounted = window.mallVideoProjection.mount(memberVideoScope));
+        await window.mallVideoProjection.mount(memberVideoScope);
         return;
       }
       if (memberEntryId) {
@@ -1387,10 +1383,7 @@
     if (publicEntry) {
       window.location.replace(publicEntry);
     } else if (publicVideoScope) {
-      if (!window.mallWelcome) window.mallVideoProjection.mount(publicVideoScope);
-      else window.mallWelcome(publicVideoScope).then(() => {
-        window.mallWelcomeMounted = window.mallVideoProjection.mount(publicVideoScope);
-      });
+      window.mallVideoProjection.mount(publicVideoScope);
     } else if (window.Move2JapanSearch && window.Move2JapanSearch.isShellProductRoute(window.location)) {
       window.mallStateRestore.selectProduct('move2japan');
       window.Move2JapanSearch.mount(window, '/move2japan/properties.json');
