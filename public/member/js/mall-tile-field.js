@@ -4451,6 +4451,7 @@
 
   // Bounded local catalog search, not semantic ranking or a conversation runtime.
   function searchCatalog(query) {
+    if (typeof document !== 'undefined') document.getElementById?.('mallUnavailableBanner')?.remove?.();
     if (fractalGraph) {
       currentFractalQuery = typeof query === 'string' ? query.trim().slice(0, 300) : '';
       var searchInput = fractalControlsEl && fractalControlsEl.querySelector('[data-fractal-search-input]');
