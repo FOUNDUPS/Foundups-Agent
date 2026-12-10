@@ -15,6 +15,8 @@ Apply WSP_00 and WSP_97 through the existing FoundUps WSP skill. Use the connect
 
 ## FoundUp bootstrap topology
 
+For ticket dispatch or PR reconciliation, follow the [FoundUp setup and PR pipeline](../../../../../foundups/pfmall/skillz/foundup_setup_and_pr_pipeline/SKILLz.md).
+
 For an authorized FoundUp launch, intake or working-folder reorganization, read
 [the shared FoundUp Drive topology](../../../../../foundups/pfmall/skillz/pfmall_foundup_onboarder/references/drive-topology.md)
 and [onboarding prototype](../../../../../foundups/pfmall/skillz/pfmall_foundup_onboarder/SKILLz.md).

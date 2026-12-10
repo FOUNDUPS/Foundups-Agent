@@ -18,6 +18,8 @@ and production acceptance are open. No model, mic or backend service is added.
 
 ## Onboarding and working-document specifications
 
+[FoundUp setup and PR pipeline](skillz/foundup_setup_and_pr_pipeline/SKILLz.md) covers Drive admission, PC work, review and quiet closure.
+
 The [FoundUp onboarder prototype](skillz/pfmall_foundup_onboarder/SKILLz.md)
 defines the cognitive intake and reviewed projection handoff. Its
 [Drive topology](skillz/pfmall_foundup_onboarder/references/drive-topology.md)
