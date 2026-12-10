@@ -3,24 +3,28 @@
 (() => {
   const profiles = {
     gotjunk_001: {
+      playCard: true,
       ink: "#a6e28c", wash: "#1a301e", category: "Pickup",
       headline: "What needs to go?",
       copy: "Start with a photo of the things you want collected. Compare quotes before choosing a pickup time.",
       path: "M8 36h34V14H8z M42 22h10l8 10v4H42 M14 36a5 5 0 1 0 10 0a5 5 0 1 0-10 0 M45 36a5 5 0 1 0 10 0a5 5 0 1 0-10 0 M16 24h17 M24 17v14"
     },
     kosei: {
+      playCard: true,
       ink: "#ffc0e1", wash: "#352039", category: "Publishing",
       headline: "Plan your next post",
       copy: "Bring a topic, draft a post and choose when to share it. Review the plan before anything goes out.",
       path: "M9 12h45v31H9z M9 21h45 M20 8v8 M43 8v8 M18 28h7 M31 28h7 M18 35h7 M31 35h15"
     },
     holoindex_prod_01: {
+      playCard: true,
       ink: "#a7dfff", wash: "#18283b", category: "Search",
       headline: "Follow a thread through the code",
       copy: "Look for a concept in the public overview and see how HoloIndex connects related code and documentation.",
       path: "M42 23a16 16 0 1 0-32 0a16 16 0 1 0 32 0 M38 35l13 10 M17 27l9-10 9 9 M26 17v14"
     },
     esingularity_001: {
+      playCard: true,
       ink: "#ffd297", wash: "#382819", category: "Community",
       headline: "A future for the onsen",
       copy: "Explore the proposal for Sukatto Land Kuzuryu in Fukui, where a community bath could share a home with classrooms and local computing.",
@@ -46,10 +50,14 @@
     },
   };
 
-  window.attachProjectPreview = (host, item, destination) => {
+  window.attachProjectPreview = (host, item, discovery, fallback) => {
     if (!host || !Object.hasOwn(profiles, item.foundup_id) ||
         typeof window.HTMLDialogElement?.prototype.showModal !== 'function') return;
     const profile = profiles[item.foundup_id];
+    // Preserve explicit scoped routes. Only these reviewed read-only Play
+    // cards may use the shared portal helper. Never infer an app or tenant.
+    const destination = discovery || (profile.playCard &&
+      window.mallVideoProjection?.memberPortalUrl?.(item.foundup_id)) || fallback;
     const name = item.display_name || item.foundup_id;
     const trigger = document.createElement('button');
     trigger.type = 'button';

@@ -35,11 +35,14 @@ def preview(page, item, keyboard):
     expect(dialog).to_be_visible()
     assert dialog.evaluate("d => d.scrollWidth <= d.clientWidth && d.matches(':modal')")
     link = dialog.get_by_role("link", name="Enter Play FoundUps", exact=False)
-    target = "/member/"
-    if item["foundup_id"] == "hpc":
+    tenant = item["foundup_id"]
+    if tenant == "hpc":
         target = "https://hpc.foundups.com/"
-    elif item["foundup_id"] in ("move2japan", "classaction"):
-        target += "?foundup=" + item["foundup_id"]
+    elif tenant in ("move2japan", "classaction"):
+        target = "/member/?foundup=" + tenant
+    else:
+        assert tenant in {"kosei", "esingularity_001", "gotjunk_001", "holoindex_prod_01"}
+        target = "https://play.foundups.com/member/foundup.html?id=" + tenant
     expect(link).to_have_attribute("href", target)
     if keyboard:
         page.keyboard.press("Escape")
@@ -75,6 +78,10 @@ def main():
             expect(page.locator(".entry-not-found")).to_be_visible()
             expect(page.locator(".project-preview-button")).to_have_count(0)
             print(f"{width}px: {len(CATALOG)} cards, detail routes and unknown ID passed")
+        page.route("**/member/js/mall-video-projection.js*", lambda route: route.abort())
+        page.goto(ORIGIN + "/f/gotjunk_001")
+        page.get_by_role("button", name="Preview GotJunk").click()
+        expect(page.locator(".project-preview a")).to_have_attribute("href", "/member/")
         browser.close()
 
 
