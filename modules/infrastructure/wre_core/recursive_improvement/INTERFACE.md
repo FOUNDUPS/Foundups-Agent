@@ -1,5 +1,34 @@
 # Recursive Improvement Interface
 
+## Kitchen snapshot audit
+
+Run `python -m modules.infrastructure.wre_core.recursive_improvement.src.kitchen_audit`
+from the repository root. Pipe one JSON object on standard input from a trusted
+host. The caller must select a complete, authorized snapshot of a single scope
+and use current evidence. Do not commit snapshots, raw correspondence or exports.
+The audit does not connect to providers or infer approval from account access.
+
+* `menu` contains projected Kitchen Menu rows. Retain `Key`, `Kitchen order`
+  (one ticket ID), `Ready?`, `Subdomain?`, `Landing page?`, `Pop-up?`,
+  `Theme skill?`, and `Mall opens?`. Normalize flags to Yes or No. Add
+  `scope` (public or hold), boolean verification fields `tls`, `identity`,
+  `tenant`, `guest`, `member`, and `pr` plus `reviewed_head` from independent
+  review. Explicitly set `no_pr_required` true for approved exceptions only.
+* `work` contains Work rows with Ticket, Owner and Status, including relevant
+  archived DONE rows. `claims` contains only active unsent-register rows
+  projected to Ticket and Owner. Normalize aliases before comparing and
+  retain duplicates. Never pass the full draft.
+* `prs` contains scoped GitHub rows with number, state, headRefOid,
+  mergeStateStatus and reviewDecision. Include merged PRs and enrich each
+  with boolean `main_verified` after independently checking the landed change.
+  Filter unrelated PRs before running the audit.
+
+Exit 0 means no exceptions were detected in the supplied snapshot. Exit 1
+returns aggregate WRE ErrorPattern records. Exit 2 rejects malformed input.
+The caller can inspect counts and revisit the source privately. The command
+cannot grant access, release, claim, close tickets, start a learning engine
+or write memory. See the synthetic fixture in `tests/test_kitchen_audit.py`.
+
 ## `RecursiveLearningEngine`
 
 ### `process_error(error, context=None) -> Improvement`
