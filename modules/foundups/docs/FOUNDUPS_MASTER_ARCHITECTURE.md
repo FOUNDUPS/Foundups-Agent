@@ -10,6 +10,8 @@
 
 ## 1. Outcome
 
+Use the [three-paper index](../../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) to trace the interface, agent permissions and benefit model to their source documents.
+
 FoundUps replaces the startup as the unit for turning a problem, contribution,
 and desired outcome into a progressively autonomous, openly discoverable
 venture. People should be able to discover a FoundUp, understand it, join its

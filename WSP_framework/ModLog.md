@@ -1,3 +1,8 @@
+## 2026-12-11 — Link WSP 102 to the Fractal Mall build guide
+
+Added navigation to section 8A and the master index in both WSP trees.
+The interaction-cost and shared-player requirements are unchanged.
+
 ## 2026-12-02 — One Fractal Mall player across FoundUps
 
 Extended the existing WSP 102 §8A presentation contract after the WSP 64

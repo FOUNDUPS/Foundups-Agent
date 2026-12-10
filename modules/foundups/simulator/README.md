@@ -1,5 +1,7 @@
 # FoundUps Simulator
 
+[Paper 2 · FoundUps Ecosystem](../../../WSP_knowledge/docs/Papers/FoundUps_Ecosystem.md) links the benefit model to the [pAVS study](docs/FOUNDUPS_PAVS_PAPER_MANUSCRIPT.md). Record the scenario, seed and code revision with each result.
+
 ## Nested attribution audit (synthetic, opt-in)
 
     python -m modules.foundups.simulator.scenario_runner --nested-attribution-audit

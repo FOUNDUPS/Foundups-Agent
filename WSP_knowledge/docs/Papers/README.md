@@ -9,6 +9,16 @@ This directory contains the broader Foundups research and architecture documenta
 
 ## FoundUps architecture and research papers
 
+Choose a guide by the question you need to answer.
+
+| Guide | Question |
+| --- | --- |
+| [Paper 0 · Fractal Mall](Fractal_Mall.md#build) | How does a visitor open a tile and return to the same place? |
+| [Paper 1 · Red Dog](Red_Dog.md) | What may the agent do, and how can a reviewer verify the result? |
+| [Paper 2 · FoundUps Ecosystem](FoundUps_Ecosystem.md) | What evidence supports a benefit claim or a simulation result? |
+
+### Published editions and implementation sources
+
 | Topic | Where to read it | Scope |
 | --- | --- | --- |
 | Fractal Mall | [Second edition, Markdown](https://github.com/FOUNDUPS/fractal-mall/blob/d3200d8edebc15a12707eb15f677d341262244ab/paper/edition-2.md) · [PDF](https://github.com/FOUNDUPS/fractal-mall/blob/d3200d8edebc15a12707eb15f677d341262244ab/paper/edition-2.pdf) · [Research notebook and reproducible cases](https://github.com/FOUNDUPS/fractal-mall/tree/d3200d8edebc15a12707eb15f677d341262244ab) · [Product architecture](PFMALL_Fractal_Tile_Elements_Architecture.md) | The peer-reviewable edition traces a Mall tile to its source and back. The product architecture describes the shared player and its implementation boundaries. |
