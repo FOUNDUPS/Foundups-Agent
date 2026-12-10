@@ -1,5 +1,14 @@
 # Member Area Module Change Log
 
+## 2026-12-10 — Mobile navigation, canonical alias resolution, child tags & unavailable state (`MALL-PLAY-MOBILE-20261210`)
+
+Reconciled Play FoundUps Mall tiles against Kitchen Menu `1a9XeCsXYXoZcEGEO-6oVLHqm1wBUR3Fn` without mutating `modules/foundups/foundup_registry.json`, duplicating PR `#2549`'s welcome overlay, or exposing private/held items (`the_affair` remains gated by `PROTOTYPE_GATE.md`; `holoindex_prod_01` keeps its current scope without a new public route):
+- Added child discovery tags to `public/member/mall-video-catalog.json` (`eduit`: `storytime`, `sumophonics`; `kids_episodes`: `storytime`; `voteballots`: `oversight`; `esingularity_001`: `yumori-me`) without creating separate tenant tiles, and regenerated `public/member/discovery/` (`d31c2ec3f25b0db6510acdc81e9568d46d0abb731e6e4560a3244aedca73da22`).
+- Updated `public/member/js/mall-tile-field.js` (`matchesFoundUpId`, `focusEntityCard`, `openEntityById`, `matchesCatalogQuery`) and `public/member/js/mall-planes.js` (`openFoundUpById`) so canonical aliases (`antifafm_001` -> `antifafm`, `science_swarm_hub` -> `science_swarm`) and child tags resolve cleanly without duplicate cards while preserving zero-video lookup semantics.
+- Updated `public/member/js/mall-video-projection.js` (`mountOpenMall`) and `public/member/css/mall-tile-field.css` so valid `?foundup=<id>` deep links open or reveal the card, unknown/unavailable `?foundup=` renders `#mallUnavailableBanner` with a `>= 44x44px` `Browse all FoundUps` recovery button, and zero-match search renders `Clear search` (`.mall-empty-reset`).
+- Fixed sub-44px header, scoped banner, and unavailable return touch targets in `public/member/css/member.css` (`.mall-brand-minimal`, `.mall-brand-ln`), `public/member/css/mall-video-projection.css` (`[data-mall-video-scope="hpc"] .mall-hpc-banner-link` `min-height: 44px` flex container for `320px` WebKit), and `public/member/foundup.html` (`.entry-back`, `.entry-return-btn`, `renderNotFound()`), plus `bottom: 3.15rem` clearance for `.mall-tile-queue-count` under `@media (max-width: 380px)`.
+WSP 15/22/50/97/104.
+
 ## 2026-12-05 — Keep provider guidance clear of the floating rail
 
 Hosted481e6ad6 passed functional browser checks, but independent screenshots

@@ -1,5 +1,5 @@
 {
-  "generation": "f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3",
+  "generation": "d31c2ec3f25b0db6510acdc81e9568d46d0abb731e6e4560a3244aedca73da22",
   "items": [
     {
       "available_orders": [
@@ -46,7 +46,7 @@
       "topic_family": "life",
       "video_count": 594,
       "video_pages": {
-        "catalog": "/member/discovery/f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3/videos/move2japan/catalog/0000.json"
+        "catalog": "/member/discovery/d31c2ec3f25b0db6510acdc81e9568d46d0abb731e6e4560a3244aedca73da22/videos/move2japan/catalog/0000.json"
       }
     },
     {
@@ -96,7 +96,7 @@
       "topic_family": "consciousness",
       "video_count": 512,
       "video_pages": {
-        "catalog": "/member/discovery/f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3/videos/undaodu/catalog/0000.json"
+        "catalog": "/member/discovery/d31c2ec3f25b0db6510acdc81e9568d46d0abb731e6e4560a3244aedca73da22/videos/undaodu/catalog/0000.json"
       }
     },
     {
@@ -144,7 +144,7 @@
       "topic_family": "startup",
       "video_count": 44,
       "video_pages": {
-        "catalog": "/member/discovery/f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3/videos/foundups_main/catalog/0000.json"
+        "catalog": "/member/discovery/d31c2ec3f25b0db6510acdc81e9568d46d0abb731e6e4560a3244aedca73da22/videos/foundups_main/catalog/0000.json"
       }
     },
     {
@@ -192,7 +192,7 @@
       "topic_family": "resistance",
       "video_count": 34,
       "video_pages": {
-        "catalog": "/member/discovery/f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3/videos/antifafm/catalog/0000.json"
+        "catalog": "/member/discovery/d31c2ec3f25b0db6510acdc81e9568d46d0abb731e6e4560a3244aedca73da22/videos/antifafm/catalog/0000.json"
       }
     },
     {
@@ -233,14 +233,16 @@
         "esingularity",
         "education",
         "autonomous-learning",
-        "hapticsign"
+        "hapticsign",
+        "storytime",
+        "sumophonics"
       ],
       "tier": "F0_DAE",
       "title": "EDUIT",
       "topic_family": "ai-education",
       "video_count": 21,
       "video_pages": {
-        "catalog": "/member/discovery/f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3/videos/eduit/catalog/0000.json"
+        "catalog": "/member/discovery/d31c2ec3f25b0db6510acdc81e9568d46d0abb731e6e4560a3244aedca73da22/videos/eduit/catalog/0000.json"
       }
     },
     {
@@ -289,7 +291,7 @@
     }
   ],
   "kind": "catalog",
-  "next": "/member/discovery/f120bdc65be884472c3706903b0d75023b38309273e079f5cb11baf1242a84f3/catalog/0001.json",
+  "next": "/member/discovery/d31c2ec3f25b0db6510acdc81e9568d46d0abb731e6e4560a3244aedca73da22/catalog/0001.json",
   "order": "catalog",
   "page": 0,
   "page_size": 6,

@@ -861,12 +861,28 @@
       syncSelectedControls();
       bindEntityChildHistory();
       var targetInitialId = pendingInitialEntityId;
+      function showInitialUnavailable() {
+        tileField.innerHTML = '<div class="mall-tile-field-empty" role="status"><span class="mall-tile-field-empty-icon">&#x1F6D2;</span><span>Requested FoundUp is unavailable right now.</span><button type="button" class="mall-empty-reset">Return to Mall</button></div>';
+        var resetBtn = tileField.querySelector('.mall-empty-reset');
+        if (resetBtn) {
+          resetBtn.addEventListener('click', function() {
+            if (typeof window !== 'undefined' && window.history?.replaceState && window.location) {
+              var url = new URL(window.location.href);
+              url.searchParams.delete('foundup');
+              window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+            }
+            renderTiles();
+            bindInteractions();
+            syncSelectedControls();
+          });
+        }
+      }
       initialEntityReady = openEntityById(targetInitialId, { directEntry: true, pushHistory: false }).then(function(opened) {
         if (!opened && pendingInitialEntityId === targetInitialId) {
           pendingInitialEntityId = null;
           pendingEntityId = null;
           syncSelectedControls();
-          tileField.innerHTML = '<div class="mall-tile-field-empty" role="status">Requested FoundUp is unavailable right now.</div>';
+          showInitialUnavailable();
         }
         return opened;
       }).catch(function() {
@@ -874,7 +890,7 @@
           pendingInitialEntityId = null;
           pendingEntityId = null;
           syncSelectedControls();
-          tileField.innerHTML = '<div class="mall-tile-field-empty" role="status">Requested FoundUp is unavailable right now.</div>';
+          showInitialUnavailable();
         }
         return false;
       });
@@ -2333,9 +2349,38 @@
     return true;
   }
 
+  function matchesFoundUpId(item, targetId) {
+    return Boolean(item && targetId && (item.foundup_id === targetId || canonicalFoundUpId(item) === targetId));
+  }
+
+  function focusEntityCard(targetId) {
+    if (!entityPortraitField || typeof targetId !== 'string') return false;
+    var index = mallCatalog.findIndex(function(item) { return matchesFoundUpId(item, targetId); });
+    if (index < 0) return false;
+    if (index >= entityRenderedCount) {
+      renderTiles(Math.ceil((index + 1) / FIXED_VIDEO_BATCH) * FIXED_VIDEO_BATCH);
+      bindInteractions();
+    }
+    var tile = getTileElement(index);
+    if (!tile) return false;
+    tile.scrollIntoView?.({ block: 'center' });
+    if (tile.querySelector?.('.mall-card-back')) {
+      setCardFlipped(tile, true, { pinned: true });
+      var targetControl = tile.querySelector('.mall-card-enter, .mall-card-flip-back');
+      if (targetControl && typeof targetControl.focus === 'function') {
+        targetControl.focus({ preventScroll: true });
+      } else {
+        tile.focus?.({ preventScroll: true });
+      }
+    } else {
+      tile.focus?.({ preventScroll: true });
+    }
+    return true;
+  }
+
   async function openEntityById(foundupId, options) {
     if (!entityPortraitField || typeof foundupId !== 'string') return false;
-    var missing = !fullCatalog.some(function(item) { return item.foundup_id === foundupId; });
+    var missing = !fullCatalog.some(function(item) { return matchesFoundUpId(item, foundupId); });
     if (missing) {
       if (isSelectedEntityScope()) collapseFoundUp();
       else cancelEntitySelection();
@@ -2344,13 +2389,13 @@
     }
     var intent = selectionEpoch;
     var catalogIntent = catalogEpoch;
-    while (!fullCatalog.some(function(item) { return item.foundup_id === foundupId; }) && catalogPager?.hasMore) {
+    while (!fullCatalog.some(function(item) { return matchesFoundUpId(item, foundupId); }) && catalogPager?.hasMore) {
       var batch = await loadCatalogPage();
       if (selectionEpoch !== intent || catalogEpoch !== catalogIntent) return false;
       if (!batch.length) { pendingEntityId = null; syncSelectedControls(); return false; }
     }
     if (selectionEpoch !== intent || catalogEpoch !== catalogIntent) return false;
-    var index = mallCatalog.findIndex(function(item) { return item.foundup_id === foundupId; });
+    var index = mallCatalog.findIndex(function(item) { return matchesFoundUpId(item, foundupId); });
     if (index < 0) { pendingEntityId = null; syncSelectedControls(); return false; }
     if (hasEntityChildren(mallCatalog[index])) {
       var opened = openEntityChildren(index, options);
@@ -2748,7 +2793,21 @@
         syncDesktopBlockNav();
         return;
       }
-      tileField.innerHTML = '<div class="mall-tile-field-empty"><span class="mall-tile-field-empty-icon">&#x1F6D2;</span><span>' + (catalogPager ? 'No loaded cards match these filters.' : 'No results match these filters') + '</span></div>';
+      var hasResettableScope = Boolean(currentFieldScope);
+      tileField.innerHTML = '<div class="mall-tile-field-empty" role="status"><span class="mall-tile-field-empty-icon">&#x1F6D2;</span><span>' +
+        (catalogPager ? 'No loaded cards match these filters.' : 'No results match these filters') + '</span>' +
+        (hasResettableScope ? '<button type="button" class="mall-empty-reset">Clear search</button>' : '') +
+        '</div>';
+      var clearEmptyBtn = tileField.querySelector('.mall-empty-reset');
+      if (clearEmptyBtn) {
+        clearEmptyBtn.addEventListener('click', function() {
+          document.querySelectorAll('.mall-member-search-bar textarea, .mall-member-search-bar input, [data-reddog-search-input]').forEach(function(input) {
+            input.value = '';
+          });
+          clearFieldScope();
+          window.mallStateRestore?.save?.();
+        });
+      }
       if (entityGrid && catalogPager?.hasMore) renderFixedTail(0, true, FIXED_VIDEO_BATCH);
       if (grouped) restoreGroupState(groupedFocus);
       syncDesktopBlockNav();
@@ -4438,7 +4497,7 @@
     var clothingTerms = 'clothes clothing apparel fashion';
     var aliases = { houses: 'house housing homes property real-estate', house: 'house housing homes property real-estate',
       cars: 'car cars automotive vehicles', clothes: clothingTerms, clothing: clothingTerms, apparel: clothingTerms };
-    var metadata = [item.name, item.title, item.description, item.tagline, item.creator, item.creator_display,
+    var metadata = [item.foundup_id, canonicalFoundUpId(item), item.name, item.title, item.description, item.tagline, item.creator, item.creator_display,
       item.entity, item.category, item.topic_family, item.geo, item.tags].concat((item.videos || []).map(function(video) {
         return [video.title, video.description, video.tags, video.geo].join(' ');
       })).join(' ').toLowerCase();
@@ -11217,6 +11276,7 @@
     initialize: initialize,
     updateCatalog: updateCatalog,
     openEntityById: openEntityById,
+    focusEntityCard: focusEntityCard,
     getLoadedCatalog: function() { return fullCatalog.slice(); },
     preparePlayerReturn: preparePlayerReturn,
     getGeographicState: getGeographicState,

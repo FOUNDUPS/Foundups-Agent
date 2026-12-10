@@ -1,3 +1,9 @@
+## 2026-12-10 — Mobile 320/390/430/1440 px & catalog alias qualification (`MALL-PLAY-MOBILE-20261210`)
+
+- Added `public/member/tests/mall_mobile_catalog_browser.py` covering `320x568`, `390x844`, `430x932` (Chromium Android Chrome mobile emulation & WebKit iOS Safari mobile emulation), and `1440x900` desktop across guest and separate `@devmember` authorized member views, verifying zero horizontal overflow, `>= 44x44px` touch targets, all 18 deduplicated cards with blocked/private exclusions, canonical/child search + `Clear search`, flip/quick-view/scoped Back navigation, deep links (`?foundup=antifafm_001`, `?foundup=science_swarm_hub`, `?foundup=nonexistent_tile_404`, `foundup.html?id=...`, `?enter=gotjunk_001`), and `?admission=resume`. Physical mobile devices and live Firebase/Clerk auth remain `UNEXECUTED`.
+- Extended `public/member/tests/mall_property_listing_vm.mjs` with Node VM assertions for canonical ID & child-tag search (`antifafm_001`, `science_swarm_hub`, `storytime`, `sumophonics`, `oversight`, `yumori-me`), `.mall-empty-reset` recovery, and `mallPlanes.openFoundUpById` alias resolution.
+WSP 22/50/97.
+
 ## 2026-12-05 — Retain the hosted provider-message obstruction
 
 Both hosted481e6ad6 browser owners completed successfully across desktop and
