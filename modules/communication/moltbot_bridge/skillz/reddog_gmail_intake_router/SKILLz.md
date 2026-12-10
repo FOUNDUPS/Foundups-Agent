@@ -80,6 +80,28 @@ issue time, and expiry.
 The receipt is advisory. It grants no label, archive, read/unread, draft, send,
 repository, deployment, scanner, research, or secret-management authority.
 
+## Private evidence projection
+
+A route receipt can point to an existing principal-approved private evidence
+view; it is not a second Mosh Pit ticket queue or authorization to write. Resolve
+the destination and effective permissions for the current principal before
+projecting anything. Missing or broader-than-approved access means hold.
+
+- Use the registered project ledger for named work. Use the approved general
+  mail view only when no more specific owner applies.
+- Route banking and account recovery to separately restricted locations. For a
+  mixed creator-support case, the project view may carry a neutral case status
+  and opaque case key. Recovery evidence stays in the restricted location.
+- Gmail remains authoritative. Capture only material changes, idempotently by
+  provider event or stable case key. Distinguish draft/hold, provider Sent,
+  delivery failure, verified reply, and closure. Sent is not delivery.
+- Never project raw mail, login identifiers, recovery links, tokens, payment
+  details, private attachments, or private storage URLs into a public or broader
+  workspace. Keep provider references private and audience-scoped. No routing
+  or receipt may grant send, label, sharing, or deployment authority.
+
+This contract does not enable an automatic writer or change a provider setting.
+
 ## WRE and platform adapters
 
 Use WRE when the routed work is multi-step, multi-agent, autonomous, or needs a
