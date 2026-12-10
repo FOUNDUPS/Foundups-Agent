@@ -7,6 +7,7 @@ One weekly record for two engineering teams. Read the latest dated brief first. 
 
 ## Briefs · newest first
 
+- [2026-12-11](2026-12-11.md) — Cooling and batteries, idle power, token costs, hourly renewable matching; verified repairs, event retrieval and skill guidance.
 - [2026-12-04](2026-12-04.md) — Quantization, deferred compute pricing, serving optimization; WRE harnesses, reversible context and skill retrieval.
 
 ## Continuity
