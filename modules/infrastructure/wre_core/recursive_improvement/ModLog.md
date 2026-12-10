@@ -10,6 +10,20 @@ Track development progress and changes for the WSP 48 Recursive Self-Improvement
 
 ## Change Log
 
+### 2026-12-10 - MALL-RSI-20261210
+
+Review correction: distinguish PR monitoring from per-project dependencies,
+unavailable claims from an empty register, and held N/A from completed work.
+The focused suite now has 26 synthetic tests.
+
+Added a read-only Kitchen snapshot comparison using existing ErrorPattern
+records. It surfaces mismatched claims, missing checks and pending PR review
+without exporting raw records. See INTERFACE.md for host responsibilities.
+Lexical retrieval located this module but did not establish semantic freshness.
+Direct review separated the read-only pattern types from persistent learning.
+No matching Kitchen comparator was found. The module lacked a local test log
+and a memory README. This check requires no new memory store.
+
 ### 2026-11-16 - Fail-Closed Measured Benefit (`measurement_evidence`) & Rollback Accounting
 
 - Added `tokens_saved: Optional[int] = None` to `Improvement` in `src/core.py` with full JSON round-trip persistence.
