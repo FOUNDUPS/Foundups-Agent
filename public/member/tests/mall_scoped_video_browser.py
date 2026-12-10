@@ -2083,6 +2083,14 @@ def verify_public_entry(browser_type):
                 route_local(route)
             def private_requests(start):
                 return [url for url in requested[start:] if 'clerk' in url or 'firebase' in url]
+            def settled_guest_requests():
+                # The first tile can paint before discovery posters and WebKit
+                # blob requests arrive. Measure the disabled click only after
+                # the guest collection and its intercepted media have settled.
+                page.evaluate("async () => { await window.mallWelcomeMounted; }")
+                page.wait_for_load_state('networkidle')
+                assert private_requests(guest_start)==[],private_requests(guest_start)
+                return list(requested)
             try:
                 context.add_init_script(provider)
                 context.add_init_script('window.IntersectionObserver=undefined')
@@ -2106,7 +2114,7 @@ def verify_public_entry(browser_type):
                 expect(add).to_be_hidden();expect(add).to_be_disabled()
                 expect(page.locator('.mall-grid-add-video')).to_have_count(0)
                 assert private_requests(guest_start)==[],private_requests(guest_start)
-                before=list(requested)
+                before=settled_guest_requests()
                 add.evaluate("el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true}))")
                 expect(page.locator('#mallContributionReview')).to_have_count(0)
                 assert page.evaluate('window.mallStateRestore.peekAdmissionIntent()') is None
@@ -2119,7 +2127,7 @@ def verify_public_entry(browser_type):
                     expect(page.locator('.mall-search-add')).to_be_hidden()
                     expect(page.locator('.mall-search-add')).to_be_disabled()
                     expect(page.locator('.mall-grid-add-video')).to_have_count(0)
-                    before=list(requested)
+                    before=settled_guest_requests()
                     page.locator('.mall-search-add').evaluate("el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true}))")
                     expect(page.locator('#mallContributionReview')).to_have_count(0)
                     assert page.evaluate('window.mallStateRestore.peekAdmissionIntent()') is None
