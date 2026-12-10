@@ -1,7 +1,7 @@
 ---
 name: foundup_setup_and_pr_pipeline
 description: Set up a FoundUp in Drive, hand an admitted build to Codex and reconcile a monitored PR with its original ticket.
-version: 0.1.0
+version: 0.2.0
 intent_type: DECISION
 promotion_state: prototype
 category: workflow
@@ -16,6 +16,31 @@ Kitchen”. Drive is the Kitchen. Codex builds and files the work. Each worker
 takes one bounded line item. The independent reviewer owns only the review
 or merge explicitly assigned to them. This file grants no new authority.
 
+## Startup review before new FoundUps builds
+
+After WSP 00, WSP 97 and Kitchen intake, reconcile open PRs before new
+implementation. Include drafts, bots and older pages. Check live base and head,
+required checks, conflicts and outstanding reviews. Prioritize failures on
+critical projects, then review-ready work, then drafts. Explicit priorities
+take precedence. Read-only sessions remain read-only.
+
+Use the existing Menu PR review tab, keyed by repository and number. Record
+opening host, implementation worker, PC checkout, test host and SHA, next owner
+and action separately. Use direct creation receipts or attributed declarations.
+A shared account, branch name or matching PC checkout cannot prove origin.
+Keep UNKNOWN when evidence is missing. Retain the source of each decision.
+
+- Work, remote, bot or unknown origin: Codex fetches the exact head on PC,
+  inspects the diff before executing code, and runs relevant tests in an
+  isolated worktree without secrets. A clean merge simulation is insufficient.
+- Verified PC tests at this head: hand evidence to an independent Work
+  reviewer or authorized maintainer. Never self-approve or bypass checks.
+- Draft, failed check or conflict: route the specific blocker to the owner.
+  Recheck any new head. Never treat a closed unmerged PR as delivery.
+
+Use the repository PR template even with an explicit CLI body. Keep private
+links, ticket data, local paths and personal details in the Kitchen.
+
 ## 1. Read the order and locate the project
 
 Read live 00B, the Fractal Mall Guide and moshpit-recursive-wave first.
@@ -26,10 +51,11 @@ record, unsent claim register and repository before creating anything.
 
 Scan the delimited active queue bottom up. Select the oldest eligible OPEN
 row. Break ties by WSP 15 priority then higher score. Respect holds, existing
-claims and review-only roles. Claim under the live 00B revision and short
-lock protocol. Preserve plain and HTML draft parts, verify both copies and
-release only your own lock before work. Never send the register. If a write
-races another worker, reread the row and register before retrying.
+claims and review-only roles. Follow live 00B. Check the single unsent
+0102 Ticket Gmail draft, prepend and verify your claim before setting CLAIMED,
+owner and time and striking the same Drive row with revision control.
+Refresh both before work or retry. Preserve other lines and formatting.
+Never send the register.
 
 Use one project home with a local 00_<NAME>_MOSH_PIT (skills, newest work,
 references), 01_<NAME> master, 03_RESEARCH_AND_EVIDENCE and

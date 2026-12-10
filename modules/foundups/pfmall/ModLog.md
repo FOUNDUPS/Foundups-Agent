@@ -1,3 +1,8 @@
+## 2026-12-10 — PR origin and startup review
+
+Extended the setup pipeline and PR template to separate opening host, builder,
+exact-head PC tests and independent review. Aligned claims with live 00B.
+
 ## 2026-12-09 — FoundUp setup and PR pipeline
 
 Register the instruction workflow in the Mall index and Drive selector. Distinguish source PRs from monitors and verify squash outcomes before quiet closure. No runtime or permission changes.
