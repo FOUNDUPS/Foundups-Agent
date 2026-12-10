@@ -77,6 +77,8 @@ permissioned capture event, but it does not decide identity or grant authority.
 
 ## Historical and generated material
 
+[Friday 0102 research archive](external_research/friday_0102/README.md) — Section B tracks orchestration, recovery, routing and memory experiments. These are external findings, not runtime behavior.
+
 Treat these as evidence, not entry points:
 
 - `WSP_knowledge/red_dog_external_state/` — external-state shelf and historical
