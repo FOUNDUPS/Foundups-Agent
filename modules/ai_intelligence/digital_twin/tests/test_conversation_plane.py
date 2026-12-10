@@ -10,6 +10,7 @@ import pytest
 
 from modules.ai_intelligence.digital_twin.src.conversation_plane import (
     MAX_TURN_CHARS,
+    admit_voice_turn,
     classify_conversation_turn,
 )
 from modules.ai_intelligence.digital_twin.src.conversation_plane_contract import (
@@ -27,6 +28,24 @@ CASES = json.loads(
         encoding="utf-8"
     )
 )
+
+
+VOICE_CASES = json.loads(
+    (Path(__file__).parent / "fixtures" / "voice_turn_admission_cases.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+
+@pytest.mark.parametrize("case", VOICE_CASES, ids=[case["name"] for case in VOICE_CASES])
+def test_voice_turn_admission_parity(case: dict[str, object]) -> None:
+    result = admit_voice_turn(case["snapshot"])
+    assert result["action"] == case["action"]
+    assert result.get("text") == case.get("text")
+    decision = result.get("decision", {})
+    assert decision.get("interaction_intent") == case.get("interaction_intent")
+    assert decision.get("effect_ceiling", result.get("effect_ceiling")) == case.get("effect_ceiling")
+    assert decision.get("effect_ceiling") != EffectCeiling.BOUNDED_EXECUTION.value
 
 
 def _case_text(case: dict[str, object]) -> str:

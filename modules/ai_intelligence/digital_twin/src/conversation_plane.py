@@ -97,6 +97,39 @@ def classify_conversation_turn(operator_text: str) -> ConversationPlaneDecision:
     )
 
 
+
+def admit_voice_turn(snapshot: object) -> dict[str, object]:
+    """Pure future voice adapter gate; lifecycle values must be adapter-owned."""
+    if type(snapshot) is not dict:
+        return {"action": "SILENT"}
+    epoch = snapshot.get("epoch")
+    active = snapshot.get("activeEpoch")
+    last = snapshot.get("lastAdmittedEpoch")
+    if (
+        snapshot.get("phase") != "final"
+        or snapshot.get("held") is not False
+        or not _voice_epoch(epoch)
+        or not _voice_epoch(active)
+        or epoch != active
+        or "lastAdmittedEpoch" not in snapshot
+        or (last is not None and (not _voice_epoch(last) or epoch <= last))
+    ):
+        return {"action": "SILENT"}
+    try:
+        text = _normalized_operator_text(snapshot.get("text"))
+    except ValueError:
+        return {"action": "SILENT"}
+    if re.fullmatch(r"output[ \t]+0[.!]?", text, re.I):
+        return {"action": "LITERAL", "text": "0"}
+    if snapshot.get("explicitTask") is not True:
+        return {"action": "CONVERSATION", "effect_ceiling": EffectCeiling.NONE.value}
+    return {"action": "CLASSIFY", "decision": classify_conversation_turn(text).to_dict()}
+
+
+def _voice_epoch(value: object) -> bool:
+    return type(value) in (int, float) and 0 <= value <= (1 << 53) - 1 and int(value) == value
+
+
 def _interaction_intent(text: str) -> tuple[InteractionIntent, str]:
     if _CANCEL.search(text):
         return InteractionIntent.CANCEL, "intent_cancel_request"
@@ -156,4 +189,4 @@ def _normalized_operator_text(value: str) -> str:
     return normalized
 
 
-__all__ = ["MAX_TURN_CHARS", "classify_conversation_turn"]
+__all__ = ["MAX_TURN_CHARS", "admit_voice_turn", "classify_conversation_turn"]

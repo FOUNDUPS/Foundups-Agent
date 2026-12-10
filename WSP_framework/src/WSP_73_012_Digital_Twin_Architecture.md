@@ -1,8 +1,8 @@
 # WSP 73: 012 Digital Twin / RedDog Architecture Protocol
 
 - **Status:** Active
-- **Version:** 2.3
-- **Updated:** 2026-09-05
+- **Version:** 2.4
+- **Updated:** 2026-12-09
 - **Purpose:** Define the identity, memory, conversation, orchestration, and
   authority boundaries between the lightweight RedDog interaction surface and
   the principal-scoped 0102 Digital Twin behind it.
@@ -107,6 +107,43 @@ cross-surface continuity requires authenticated conversation scope, durable
 event order, compare-and-swap, idempotency, replay prevention, and cancellation
 ownership. Until those are connected, the product identity may be continuous
 while the implementation remains session-local.
+
+### 4.1 Quiet voice turn admission (adapter contract)
+
+When a voice adapter owns the microphone and turn lifecycle, the floor is
+separate from conversation intent, reasoning depth, and effect authority.
+While speech is active, a transcript is partial, or hold is set, emit no
+audible fillers, greeting, status ticks, or interjections and dispatch no
+work. Use a visual listening indicator driven by measured activity, not a
+simulated reaction. A pause alone is not consent or a finalized turn.
+
+The mirrored `admitVoiceTurn` / `admit_voice_turn` functions define a
+pure reference boundary. Only trusted adapter state supplies the active epoch,
+hold flag, settled transcript, and the grounded explicit-task flag. Atomically
+claim one current finalized epoch before sending its output, and recheck the
+floor at playback or dispatch. Ignore late completions after supersession,
+interruption or a duplicate. The pure functions do not own those runtime
+transactions.
+
+An exact `Output 0` instruction returns the literal `0` without a model
+preamble. A completed disclosure or conversational turn stays foreground-only,
+with no tool launch or authority, even if it mentions work terms. Answer it
+directly and substantively; do not hear it as a work order. Provide visible
+source links when requested and available; never invent evidence. A grounded,
+explicit request enters the existing intent / depth / effect classification
+and all its capability, authenticated authority, and receipt gates.
+
+Acoustic cues, inferred affect, and WSP_25 / WSP_44's legacy `000`–`222`
+semantic states cannot promote a task, choose an authority ceiling, or start
+work. Evidence need and explicit operator direction can justify deeper
+reasoning without granting effects. Do not persist audio or emotional
+labels for this admission contract.
+
+The [dual-loop design](../../docs/architecture/REDDOG_DUAL_LOOP_COGNITION_ARCHITECTURE.md)
+and the [member surface contract](../../public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md)
+already establish quiet defaults, measured indicators, and independent speech
+channels. This reference and its synthetic parity vectors do not wire or
+qualify native phone, VSIX voice, or ChatGPT Dot ingress.
 
 ## 5. Memory and recall
 
