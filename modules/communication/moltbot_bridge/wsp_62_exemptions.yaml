@@ -238,7 +238,7 @@ exemptions:
       Legacy audit-worker integration boundary spanning evidence acquisition,
       model invocation, and receipt composition. This POC preserves its
       reviewed repository and HoloIndex truth checks without a broad rewrite.
-    threshold_override: 2254
+    threshold_override: 2207
     function_threshold_override: 298
     functions:
       - "execute_model_backed_repo_code_audit"
@@ -248,7 +248,7 @@ exemptions:
       - "FoundupsFusionRepoAuditModelRunner.run_repo_code_audit"
     remediation: "modules/communication/moltbot_bridge/ROADMAP.md#2026-07-18-reddog--holoindex-truth-boundary-follow-ups"
     no_growth_ceiling:
-      file_lines: 2254
+      file_lines: 2207
       functions:
         execute_model_backed_repo_code_audit: 298
         _optional_memex_query_artifacts: 171

@@ -1,3 +1,9 @@
+## 2026-12-10 - Worker prompt coverage
+
+`test_reddog_readonly_worker_prompt.py` exercises the injected audit runner,
+canonical WRE actions and stages, principal privacy and rejection before the
+provider call. Keep the signed dispatch and WSP 62 ceiling suites in review.
+
 ## 2026-12-09 — Interaction cost review binding
 
 - `test_interaction_cost_review_reaches_the_bound_verifier_prompt` checks exact verifier-role discovery, procedure content and authority through the existing prompt loader.

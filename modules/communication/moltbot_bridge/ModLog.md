@@ -1,3 +1,14 @@
+## 2026-12-10 - Read-only worker contract
+
+The bounded model prompt now uses the WRE envelope and WSP 97 contract.
+The host binds the principal. Only role labels and the observed revision
+cross the prompt boundary. Missing or conflicting bindings stop before a model
+call. This does not enable execution, dispatch, or receipt acceptance.
+Lexical retrieval found the existing owner with unknown semantic freshness.
+Direct inspection separated historical examples from the model call path.
+The bridge has no local memory README or requirements file. No duplicate
+authority or learning store was introduced.
+
 ## 2026-12-09 — Red Dog interaction cost review
 
 - Added an advisory FoundUps PWA review to the existing `reddog_operations` prompt, covering route authority, scoped recovery and WSP_102 measurements. Its execution authority is unchanged.
