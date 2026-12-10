@@ -57,11 +57,13 @@ Dates are ISO calendar dates. Times are JST. A dash means not established in thi
 | F-16A-2026-R1 | Fukui SME equipment efficiency, regular track / subsidy | FY2026 / regular | 2026-05-29 | Owned operating SME site generally required; narrow production/refrigeration equipment exception | 2026-11-30 17:00 JST; official closure notice | CLOSED; 2026-11-30 official closure; 2026-11-06 budget warning retained | VERIFIED PROGRAM; no YUMORI eligible applicant/property/application | 2026-12-01 | S17 |
 | F-16B-2026-R1 | Fukui SME equipment efficiency, energy-price-shock track / subsidy | FY2026 / special | 2026-08-07 | ≥5% historical energy-cost increase; cannot combine regular track | 2026-11-30 17:00 JST; official closure notice | CLOSED; 2026-11-30 official closure; actual budget unverified | VERIFIED PROGRAM; historic existing program, no YUMORI eligibility/application | 2026-12-01 | S18 |
 | P-01-2026-P1 | Fukui large-DC feasibility study / procurement, NOT subsidy | FY2026 / Phase 1 | 2026-10-14 (notice) | Bidder qualification 2026-10-23 17:00 | 2026-11-04 17:00; qualified bidders only | CLOSED BY PUBLISHED DEADLINE 2026-11-04 17:00; result not established | VERIFIED PROGRAM/PROCUREMENT; no YUMORI contract or selection | 2026-11-05 | S13 |
-| P-02-2026-R2 | MLIT FY2026 second national PPP/PFI sounding / PUBLIC-BODY market dialogue (NOT grant) | FY2026 / 2nd online session | 2026-11-13 14:00 JST | City/public-facility manager authorization; MLIT online registration PLUS official case-registration template | 2026-12-04 17:00 JST | OPEN; dialogue scheduled 2027-01-28; case selection later | VERIFIED PROGRAM only; no City submission, YUMORI eligibility/participation, subsidy or award | 2026-11-16 (internal) | S19 |
+| P-02-2026-R2 | MLIT FY2026 second national PPP/PFI sounding / PUBLIC-BODY market dialogue (NOT grant) | FY2026 / 2nd online session | 2026-11-13 14:00 JST | City/public-facility manager authorization; MLIT online registration PLUS official case-registration template | 2026-12-04 17:00 JST | CLOSED BY PUBLISHED DEADLINE 2026-12-04 17:00 JST; no extension or final intake result verified; dialogue scheduled 2027-01-28; case selection pending publication | VERIFIED PROGRAM only; no City submission, YUMORI eligibility/participation, subsidy or award | 2026-12-15 (internal; check published cases/private participation) | S19 |
 | F-17-2026-R1 | MOE digital-infrastructure decarbonization R&D / demonstration; subsidy or commissioned research | FY2026 / May call | 2026-05-11 | Qualifying R&D lead, genuine development + real-equipment demo; no FS/PoC-only proposals | 2026-06-11 15:00 JST (receipt) | CLOSED; four other projects selected 2026-08-28 | VERIFIED PROGRAM only; no YUMORI inquiry/eligibility/application/selection/award established | 2027-01-15 (internal) | S20 |
 | F-18-2025S-R3 | MOE/RCESPA public-facility PV study and renewable zoning | FY2025 supplementary / 3 | 2026-05-19 | Track 1 then required at least ten facilities; earlier terms not fully inventoried | 2026-07-10; time not checked | CLOSED; 2026-08-24 track 1 selection AOI Energy Solution, Sakai City | VERIFIED PROGRAM only; no YUMORI association | 2026-12-01 | S21c |
 | F-18-2025S-R4 | MOE/RCESPA public-facility PV planning and renewable zoning | FY2025 supplementary / 4 | 2026-07-13 | 09-01 and 10-13 17:00 receipt; inquiry 11-17 noon JST | 2026-11-20 17:00 JST receipt | CLOSED by published deadline; 2026-11-25 second-period results, two track 1 selections elsewhere; final-period outcome unverified | VERIFIED PROGRAM only | 2026-12-01 | S21 |
 | F-18-2026-R1 | MOE/RCESPA public-facility PV planning; track 2 onshore wind zoning only | FY2026 / parallel annual call | 2026-07-13 | 09-01 and 10-13 17:00 receipt; inquiry 11-17 noon JST | 2026-11-20 17:00 JST receipt | CLOSED by published deadline; Oct16 first-period result Oga City track 2 only; later results unverified | VERIFIED PROGRAM only | 2026-12-01 | S21b |
+| F-19-2026-R1 | FISC local-resource product/service development and marketing | FY2026 / first | 2026-08-10 | Qualifying Fukui operator and local resource; historic detailed terms to reverify | 2026-09-30 17:00 JST receipt | CLOSED; outcome not verified | VERIFIED PROGRAM only | 2026-12-07 (internal) | S23a |
+| F-19-2026-R2 | FISC local-resource product/service development and marketing | FY2026 / second | 2026-12-01 | Qualifying Fukui operator, local resource, distinct project, rights, exclusions; committee 2027-02-25 | 2027-01-29 17:00 JST receipt | OPEN; decision planned early April 2027 | VERIFIED PROGRAM only; no YUMORI eligibility/application/selection/award | 2026-12-07 (internal) | S23 |
 | P-03-2026-R1 | MLIT regional living-area operator discovery / idea competition (NOT subsidy) | FY2026 / Dec call | 2026-12-03 | Initial feedback through 2026-12-13; fieldwork/stakeholder interviews and IP terms | 2027-01-03 23:59 JST | OPEN; first review Jan 4–8; final result planned late Feb 2027 | VERIFIED PROGRAM only; no YUMORI submission/selection/award or subsidy | 2026-12-08 (internal) | S22 |
 
 F-18: internal preparation by 2027-01-15; City joint applicant, qualified PV study partner, 20-year remaining useful life, structural/grid and retention/closure conditions, departmental agreement, prior-study duplication and progress reporting. Earlier supplementary rounds 1/2 require separate term/date inventory. Future calls unannounced; no financing assumption.
@@ -128,6 +130,8 @@ No FY2027 call date or continuation is asserted by this queue.
 - S21c: https://rcespa.jp/r08-jisso/r08-jisso-no3/r08-jisso-no3-adopt .
 
 - S22: https://www.mlit.go.jp/report/press/kokudoseisaku03_hh_000286.html ; https://www.wemake.jp/projects/263 ; https://www.mlit.go.jp/kokudoseisaku/kokudoseisaku_tk3_000164.html .
+- S23: https://www.fisc.jp/subsidy/ippin/ ; https://www.fisc.jp/offering/consult/2026/12/173674/ ; https://www.pref.fukui.lg.jp/shigoto/news2026.html (FY2026 second call, Dec1–Jan29 17:00 receipt).
+- S23a: https://www.fisc.jp/offering/consult/2026/08/173674/ (historical first-call reference from December 2, now redirects to the second call. First-call dates need archival confirmation).
 
 ## Maintenance / regression checks
 
@@ -141,6 +145,14 @@ No FY2027 call date or continuation is asserted by this queue.
 - Synchronize the existing FIN `Grants & Subsidies` summary and `Grant Calendar` after registry changes; verify formulas and preserve the AWARDED-only financial gate.
 
 ## Change log
+
+### 2026-12-05 — P-02 closure by published deadline
+
+P-02-2026-R2 retains its original opening and closing dates; the case-registration deadline elapsed 2026-12-04 17:00 JST, with no extension verified. City submission and case selection remain unknown, not rejected or presumed absent. Private-sector recruitment is planned for mid-December after selected cases are published; check internally on 2026-12-15. The dialogue remains scheduled 2027-01-28. Not a subsidy; no project funding.
+
+### 2026-12-02 — F-19 FY2026 second call and historical first round
+
+Retain both rounds, with the new 2027-01-29 deadline identified as FY2026 second call. Internal review 2026-12-07 for distinct service scope and applicant/rights; no FY2027 call inferred. No project eligibility or funding promoted.
 
 ### 2026-12-01 — F-16 both tracks officially closed; F-09 consultation cutoff elapsed
 
