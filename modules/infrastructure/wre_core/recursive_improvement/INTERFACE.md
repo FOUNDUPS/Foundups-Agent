@@ -13,15 +13,22 @@ The audit does not connect to providers or infer approval from account access.
   `Theme skill?`, and `Mall opens?`. Normalize flags to Yes or No. Add
   `scope` (public or hold), boolean verification fields `tls`, `identity`,
   `tenant`, `guest`, `member`, and `pr` plus `reviewed_head` from independent
-  review. Explicitly set `no_pr_required` true for approved exceptions only.
+  review. For multiple dependencies provide `pr_dependencies` as a list of
+  objects with `pr` and `reviewed_head` per change. The legacy single PR is
+  checked alongside this list. Never infer review from a monitor head.
+  Held rows may use No or N/A for Ready?. Explicitly set `no_pr_required` true for approved exceptions only.
 * `work` contains Work rows with Ticket, Owner and Status, including relevant
   archived DONE rows. `claims` contains only active unsent-register rows
   projected to Ticket and Owner. Normalize aliases before comparing and
-  retain duplicates. Never pass the full draft.
+  retain duplicates. Omit claims or use null if unavailable. An empty list
+  means the register was checked and has no active claims. Never pass a draft.
+* `pr_review` contains the PR review tab columns PR and Head. This list tracks
+  all open PRs independently of which ones block individual Menu rows.
+  Omit it when unavailable. An empty list means no PRs are monitored.
 * `prs` contains scoped GitHub rows with number, state, headRefOid,
   mergeStateStatus and reviewDecision. Include merged PRs and enrich each
   with boolean `main_verified` after independently checking the landed change.
-  Filter unrelated PRs before running the audit.
+  Include every open PR in the monitored repository.
 
 Exit 0 means no exceptions were detected in the supplied snapshot. Exit 1
 returns aggregate WRE ErrorPattern records. Exit 2 rejects malformed input.

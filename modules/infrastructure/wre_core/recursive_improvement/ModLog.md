@@ -12,6 +12,10 @@ Track development progress and changes for the WSP 48 Recursive Self-Improvement
 
 ### 2026-12-10 - MALL-RSI-20261210
 
+Review correction: distinguish PR monitoring from per-project dependencies,
+unavailable claims from an empty register, and held N/A from completed work.
+The focused suite now has 26 synthetic tests.
+
 Added a read-only Kitchen snapshot comparison using existing ErrorPattern
 records. It surfaces mismatched claims, missing checks and pending PR review
 without exporting raw records. See INTERFACE.md for host responsibilities.

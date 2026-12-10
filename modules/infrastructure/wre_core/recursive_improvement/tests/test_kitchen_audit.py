@@ -19,7 +19,7 @@ def snapshot():
             "pr": 100, "reviewed_head": "a" * 40,
         }],
         work=[{"Ticket": "EXAMPLE", "Status": "DONE", "Owner": "worker"}],
-        claims=[],
+        claims=[], pr_review=[],
         prs=[dict(number=100, state="MERGED", main_verified=True, headRefOid="a" * 40)],
     )
 
@@ -66,6 +66,7 @@ def test_review_head_and_main_must_be_verified(snapshot):
 
 def test_duplicate_rows_and_unknown_pr(snapshot):
     snapshot["menu"] *= 2
+    snapshot["prs"][0]["state"] = "OPEN"
     assert {"duplicate_menu_id", "untracked_pr"} <= codes(snapshot)
 
 
@@ -78,3 +79,50 @@ def test_invalid_input_has_no_echo(monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", StringIO('{"secret": 1}'))
     assert main() == 2
     assert json.loads(capsys.readouterr().out) == {"error": "invalid_snapshot"}
+
+
+def test_all_open_prs_monitored_independently_of_menu(snapshot):
+    for number in range(101, 139):
+        snapshot["prs"].append(dict(number=number, state="OPEN", headRefOid="c" * 40))
+        snapshot["pr_review"].append(dict(PR=str(number), Head="c" * 40))
+    assert codes(snapshot) == {"open_pr", "review_pending"}
+    snapshot["pr_review"].pop()
+    snapshot["pr_review"][0]["Head"] = "d" * 40
+    assert {"untracked_pr", "monitor_head_stale"} <= codes(snapshot)
+
+
+def test_unavailable_monitor_is_not_no_monitors(snapshot):
+    del snapshot["pr_review"]
+    snapshot["prs"][0]["state"] = "OPEN"
+    assert "pr_review_unavailable" in codes(snapshot)
+    assert "untracked_pr" not in codes(snapshot)
+
+
+def test_each_dependency_checked_including_legacy(snapshot):
+    row = snapshot["menu"][0]
+    row["pr_dependencies"] = [{"pr": 200, "reviewed_head": "b" * 40}]
+    assert "pr_missing_or_ambiguous" in codes(snapshot)
+    snapshot["prs"].append(dict(number=200, state="MERGED", main_verified=True, headRefOid="b" * 40))
+    assert not codes(snapshot)
+    snapshot["prs"][0]["state"] = "OPEN"
+    assert "merge_unverified" in codes(snapshot)
+    snapshot["prs"][0]["state"] = "MERGED"
+    snapshot["prs"][1]["headRefOid"] = "c" * 40
+    assert {"head_review_needed", "completion_conflict"} <= codes(snapshot)
+
+
+@pytest.mark.parametrize("status", ["CLAIMED", "CLAIMED:worker 2026-01-01 12:00 JST"])
+def test_absent_claim_source_is_not_a_disagreement(snapshot, status):
+    snapshot["work"][0]["Status"] = status
+    snapshot["menu"][0]["Ready?"] = "No"
+    snapshot["claims"] = None
+    assert codes(snapshot) == {"claims_unavailable"}
+    del snapshot["claims"]
+    assert codes(snapshot) == {"claims_unavailable"}
+    snapshot["claims"] = []
+    assert codes(snapshot) == {"claim_disagreement"}
+
+
+def test_held_not_applicable(snapshot):
+    snapshot["menu"] = [{"Key": "held", "scope": "hold", "Ready?": "N/A"}]
+    assert not codes(snapshot)
