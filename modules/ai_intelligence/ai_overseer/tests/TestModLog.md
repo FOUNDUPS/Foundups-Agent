@@ -1,3 +1,8 @@
+## 2026-12-09: Defensive publication contract
+
+Allowlisted offline packet, relative link, synthetic chart, quarantine,
+revision and fork attribution checks. These inspect fixtures only.
+
 ## 2026-10-26: GitHub nomination review consumer
 
 New distinct owner `test_github_nomination_review.py`:24 methods/81 cases,294 lines.
