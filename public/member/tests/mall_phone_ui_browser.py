@@ -868,6 +868,10 @@ def phone_default_floating(page):
                 capability['coarse'] and not capability['hover'], capability)
     assert_true(page.evaluate("localStorage.getItem('pfmall_video_options_v1')===null&&mallStateRestore.getVideoOptions().tileTapDestination==='floating'"), 'Fresh phone default changed')
     tile = page.locator('#mallTileField [data-foundup-id="move2japan"]')
+    # WebKit can finish mounting with the first row above the field. Establish
+    # a visible caller before measuring the scroll position we must restore.
+    tile.scroll_into_view_if_needed()
+    expect(tile).to_be_in_viewport(ratio=0.9)
     before = retained_snapshot(page)
     activate_visible_tile(page, tile, False)
     player = page.locator('#videoPlayerFullscreen')
