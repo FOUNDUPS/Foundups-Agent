@@ -1953,6 +1953,7 @@
     runRecommendation: runRecommendation,
     refreshRecommendations: function () { injectRecommendations(); renderRecommendations(); },
     getConversationContext: getConversationContext,
+    isPresentationAdmitted: () => memberPresentationAdmitted,
     setMemberAdmission: function (admitted) {
       memberPresentationAdmitted = admitted === true;
       if (!memberPresentationAdmitted) updateConversationAccountBinding(null);

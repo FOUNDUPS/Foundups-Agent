@@ -453,6 +453,7 @@
       .entry-footer { padding-bottom: 4rem; }
     }
   </style>
+  <link rel="stylesheet" href="/member/css/project-links.css">
 </head>
 <body>
   <div class="entry-shell">
@@ -594,6 +595,8 @@
       var displayCreator = item.creator_display || item.creator || '';
       var readinessClass = 'readiness-' + displayStatus;
       container.innerHTML = `
+        <a class="play-entry" href="https://foundups.com/"><img width="32" height="32" src="/logo-dog.png" alt="">Enter Play FoundUps</a>
+<form role="search" class="project-search" action="/f/"><input type="search" name="q" aria-label="Search public FoundUps" placeholder="Search FoundUps" maxlength="80" required><button>Search</button></form>
         <div class="entry-hero">
           <div class="entry-hero-token">${esc(displayToken)}</div>
           <h1 class="entry-hero-name">${esc(displayName)}</h1>

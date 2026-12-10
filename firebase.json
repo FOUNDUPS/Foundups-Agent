@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "predeploy": ["python scripts/stage_vote_collection.py"],
     "site": "foundupscom",
     "public": "public",
     "ignore": [

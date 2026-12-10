@@ -1922,6 +1922,24 @@
   }
 
   async function mount(scope) {
+    if (typeof HTMLDialogElement !== 'undefined' && !document.getElementById('mallWelcome')) {
+      try {
+        const styles = document.createElement('link');
+        styles.rel = 'stylesheet';
+        styles.href = '/member/css/mall-welcome.css';
+        document.head.append(styles);
+        await import('/member/js/mall-welcome.js');
+        const memberId = window.redDog?.isPresentationAdmitted?.() && window.Clerk?.user?.id;
+        await window.mallWelcome(scope, memberId);
+      } catch (error) {
+        console.warn('[Mall] Introduction unavailable', error);
+      }
+    }
+    window.mallWelcomeMounted = mountCollection(scope);
+    return window.mallWelcomeMounted;
+  }
+
+  async function mountCollection(scope) {
     const memberCards = scope === 'voteballots';
     if (scope === 'mall') {
       await mountOpenMall();

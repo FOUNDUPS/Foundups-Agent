@@ -1,3 +1,20 @@
+## 2026-12-10 - Settle the public collection before guest request checks
+
+Job 148836770806 failed in the request snapshot, before the phone return test.
+Wait for the collection mount and intercepted network to settle before each
+disabled Add probe. Keep exact request-list equality including blob URLs and
+check the entire guest interval for Clerk and Firebase requests. Public entry
+passed at 390, 414, 402 and 1366 CSS pixels in Chromium and WebKit locally.
+
+## 2026-12-10 - Floating phone caller setup (WSP 97)
+
+CI job 148756141650 saw the Move2Japan tile above the field on WebKit 402x874.
+Reproduced the geometry locally by scrolling the field until the tile cleared
+its top. Establish a visible tile before taking the return-position snapshot.
+Keep the actual touch, field bounds, focus, scroll and preference checks.
+Chromium and WebKit passed at 402x874 and 414x896. The deliberately scrolled
+WebKit case also passed at 402x874. These are browser fixtures only.
+
 ## 2026-12-05 — Retain the hosted provider-message obstruction
 
 Both hosted481e6ad6 browser owners completed successfully across desktop and
