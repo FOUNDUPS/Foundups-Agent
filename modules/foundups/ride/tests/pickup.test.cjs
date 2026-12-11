@@ -75,4 +75,3 @@ test("fixture rejects unknown identities, invalid prices and unsupported sources
   assert.equal(p.snapshot().photo,"chair-fixture.jpg");
   assert.throws(()=>p.open(owner,"transfer",true));
 });
-
