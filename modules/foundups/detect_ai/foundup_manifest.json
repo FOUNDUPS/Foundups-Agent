@@ -1,6 +1,7 @@
 {
   "manifest_version": "1.0.0",
   "foundup_id": "detect_ai",
+  "project_ticker": "DETECTAI",
   "name": "AmIBot",
   "display_name": "AmIBot",
   "version": "0.1.0",
