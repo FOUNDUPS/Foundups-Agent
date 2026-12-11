@@ -12,6 +12,7 @@ WSP_00 / WSP_97 boundary:
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Mapping, Sequence
 
 from modules.communication.moltbot_bridge.src.foundup_brain_current_state import (
@@ -21,6 +22,11 @@ from modules.communication.moltbot_bridge.src.foundup_brain_current_state import
     FoundUpBrainAssemblyResult,
     FoundUpBrainView,
     assemble_foundup_brain_current_state,
+)
+from modules.communication.moltbot_bridge.src.foundup_memex_ticket_recall import (
+    TicketRevision,
+    reconcile_ticket,
+    ticket_history,
 )
 from modules.communication.moltbot_bridge.src.reddog_operational_context_snapshot import (
     OperationalContextSnapshot,
@@ -62,4 +68,36 @@ def assemble_foundup_memex_current_state(
         resident_mode=resident_mode,
         legacy_single_foundup_compatibility=legacy_single_foundup_compatibility,
         policy_foundup_scope=policy_foundup_scope,
+    )
+
+
+def recall_foundup_memex_ticket(
+    *, foundup_id: str, project: str, ticket_id: str, revisions: Sequence[TicketRevision],
+    expected_revision: str, project_scope: Mapping[str, str],
+    work_order_bindings: Mapping[tuple[str, str], str],
+    snapshot: OperationalContextSnapshot, identity: Mapping[str, Any],
+    roadmap_state: Mapping[str, Any], now: datetime, verified_outcomes: Sequence[Any] = (),
+) -> dict[str, Any]:
+    """Read a bounded ticket timeline, never dispatch or modify the assembled view.
+
+    The trusted caller supplies the live revision, scope and work-order mapping
+    independently of the untrusted row. Only resident verified capabilities count.
+    """
+    if not foundup_id or project_scope.get(project) != foundup_id:
+        raise ValueError("ticket_project_not_authorized")
+    work_order_id = work_order_bindings.get((project, ticket_id))
+    if not work_order_id:
+        raise ValueError("ticket_work_order_not_bound")
+    history = ticket_history(
+        revisions, project=project, ticket_id=ticket_id, expected_revision=expected_revision, now=now,
+    )
+    result = assemble_foundup_memex_current_state(
+        foundup_id=foundup_id, snapshot=snapshot, identity=identity, now_iso=now.isoformat(),
+        policy_foundup_scope=(foundup_id,), verified_outcomes=verified_outcomes,
+        roadmap_state=roadmap_state,
+    )
+    if not result.accepted or result.view is None:
+        raise ValueError("ticket_snapshot_rejected:" + ",".join(result.rejection_reasons))
+    return reconcile_ticket(
+        result.view, history, ticket_id=ticket_id, work_order_id=work_order_id,
     )

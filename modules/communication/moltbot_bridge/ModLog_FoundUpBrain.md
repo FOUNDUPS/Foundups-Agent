@@ -1,5 +1,14 @@
 # ModLog Supplement - FoundUps Memex
 
+## 2026-12-11: Read-only Kitchen ticket recall
+
+- `foundup_memex_current_state.recall_foundup_memex_ticket` reconciles a single ticket's bounded history with the resident Brain assembler. Feed only already-authorized revisions, oldest or newest first. Reader-supplied observation times must be timezone-aware; ambiguous ordering or a stale latest revision fails closed. Duplicate identical observations collapse. No unbounded Drive scan or Gmail reader.
+- Supply an independent project → FoundUp policy, (project, ticket) → work order binding, live expected revision, clock, identity, roadmap and accepted operational snapshot. Use the existing outcome capability verifier. Never infer a binding from a title, task text or assignee. Revision observations are not necessarily status-change times.
+- 01 records direction; 00 reports status and owner. The unsent sign-out register is coordination only. A reported DONE with no matching verified work or outstanding claims/queue items requires review. Proof identifies a specific head, not a merge, deployment or permission. Returned history omits task prose and contact data. Do not persist or promote these results.
+- Pass the returned `ticket:<work_order_id>` to the existing HoloIndex Memex query router on the same admitted projection. Exact keys only; a hit identifies its containing historical section, not a narrowly redacted row. Do not expose the whole section outside its access policy.
+- Research: [REMMI](https://arxiv.org/abs/2612.09750) motivates query-time assembly; [agent skill ablation](https://arxiv.org/abs/2612.12725) motivates exact routing. No benchmark gain claimed. No automatic ingestion, model escalation or learning enabled. Failure attribution and repair promotion require separate verified comparisons.
+- Tests: `tests/test_foundup_memex_ticket_recall.py` and `holo_index/tests/test_holoindex_memex_query_routing.py`. Rollback: stop calling the optional reader and explicit ticket query mode. No stored migration.
+
 ## 2026-07-14: FOUNDUP_MEMEX_CURRENT_STATE_ASSEMBLY_PHASE1
 
 **WSP Protocol**: WSP 00, WSP 15, WSP 22, WSP 50, WSP 84, WSP 97

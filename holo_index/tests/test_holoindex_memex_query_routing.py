@@ -17,7 +17,7 @@ MODULE_PATH = Path(__file__).parents[1] / "memex_query_routing.py"
 FIXED_NOW = "2026-07-16T00:00:00+00:00"
 
 
-def _projection():
+def _projection(*, work=()):
     return project_foundup_memex_to_holoindex_shadow(
         memex_view={
             "schema_version": "foundup_brain_current_state.v1",
@@ -31,6 +31,7 @@ def _projection():
             },
             "current_state": {
                 "selected_slice": "REDDOG_AUTHORITATIVE_WORK_STATE_REFRESH_RUNTIME_PHASE1",
+                "active_work": work,
                 "runtime_gap": "authoritative work state reconciliation",
             },
             "roadmap_state": {
@@ -184,3 +185,13 @@ def test_memex_query_router_is_read_only_by_ast() -> None:
                 assert node.func.attr not in banned_calls
             if isinstance(node.func, ast.Name):
                 assert node.func.id not in banned_calls
+
+
+def test_exact_ticket_query_ignores_prose_and_partial_ids():
+    projection = _projection(work=[{"work_order_id": "JOB-123", "note": "JOB-12"}])
+    for target, verdict in [("JOB-123", "FOUND"), ("JOB-12", "MISS"), ("job-123", "MISS")]:
+        receipt = build_memex_projection_query_receipt(query="ticket:" + target, projection=projection)
+        assert receipt["retrieval_verdict"] == verdict
+        assert receipt["per_target_retrieval_verdicts"][0]["verdict"] == verdict
+    malformed = build_memex_projection_query_receipt(query="ticket:JOB-123 other", projection=projection)
+    assert not malformed["ok"]
