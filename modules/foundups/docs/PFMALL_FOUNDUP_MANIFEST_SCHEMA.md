@@ -76,6 +76,7 @@ The **Video Mall Catalog** (`mall-video-catalog.json`) is a separate, simpler sc
 
   "min_shell_version": "string (semver)",
   "owner_id": "string",
+  "project_ticker": "string (unique uppercase project label)",
   "token_symbol": "string",
   "created_at": "string (ISO 8601)",
 
@@ -108,6 +109,7 @@ The **Video Mall Catalog** (`mall-video-catalog.json`) is a separate, simpler sc
 | `launch_readiness` | enum | NO | `IMPLEMENTED_IN_MANIFESTS` | One of: `ready`, `conditional`, `discoverable_only`. Validated by `shell_core.py`. |
 | `min_shell_version` | semver | NO | `SPECIFIED_NOT_IMPLEMENTED` | Minimum compatible shell version. Not present in any current manifest. |
 | `owner_id` | string | YES | `IMPLEMENTED_IN_MANIFESTS` | FoundUp creator/owner identifier |
+| `project_ticker` | string | project entries | Uppercase ASCII letter followed by 1–15 uppercase letters or digits. Reserve in the canonical registry, including candidates and external projects. Existing manifests may expose the same value through their populated `token_symbol`. Record any token issuance decision independently. |
 | `token_symbol` | string | YES | `IMPLEMENTED_IN_MANIFESTS` | Token symbol per `TokenTerms` model |
 | `created_at` | ISO 8601 | YES | `IMPLEMENTED_IN_MANIFESTS` | Creation timestamp |
 | `signature` | hex string | YES | `SPECIFIED_NOT_IMPLEMENTED` | HMAC-SHA256 of manifest body. All current manifests have `signature: ""`. No enforcement code exists in `shell_core.py`. See Section 6. |

@@ -1,5 +1,9 @@
 # FoundUps Platform Infrastructure - Test Evolution Log
 
+## 2026-12-11 — Member project manifest coverage
+
+Check unique registry tickers, canonical manifest agreement, declarative build contracts and public catalog exclusion for Ride and Shop.
+
 ## [U+1F300] WSP Protocol Compliance Framework
 
 **0102 Directive**: This module operates within the WSP framework for autonomous FoundUps platform infrastructure test evolution tracking.

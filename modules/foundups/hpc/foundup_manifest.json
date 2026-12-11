@@ -1,6 +1,7 @@
 {
   "$schema": "https://foundups.org/schemas/foundup-manifest/v1.json",
   "foundup_id": "hpc",
+  "project_ticker": "HPC",
   "name": "Hasan Piker Coalition",
   "version": "0.1.0",
   "description": "A curated political-media FoundUp starting with the SchumerOUT collection of Move2Japan Shorts.",

@@ -1,6 +1,7 @@
 {
   "$schema": "https://foundups.org/schemas/foundup-manifest/v1.json",
   "foundup_id": "esingularity_001",
+  "project_ticker": "ESING",
   "name": "eSingularity.ai",
   "version": "0.1.0",
   "description": "Regional AI infrastructure FoundUp for Fukui: AI Koban, three-site feasibility, Japan Hyperscaler Report research, and the YUMORI public-asset/community-reuse program.",

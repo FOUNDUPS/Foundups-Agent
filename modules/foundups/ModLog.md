@@ -1,3 +1,7 @@
+## 2026-12-11 — Register Ride and Shop member projects
+
+Registered the two incubating specifications and reserved unique project tickers for registry projects and candidates. Their manifest readiness gates support static checks.
+
 ## 2026-12-09 — Connect the founder record to Red Dog
 
 - [x] Index the renamed FoundUps — Founder’s Historical Record from the master
