@@ -54,8 +54,13 @@ def ticket_history(
             "revision": source.revision, "observed_at": source.observed_at.isoformat(),
             "status": status, "owner": _identifier(row["owner"]) if row.get("owner") else "",
         }
-        if events.setdefault(source.revision, event) != event:
-            raise ValueError("contradictory_ticket_revision")
+        prior = events.get(source.revision)
+        if prior is not None:
+            if (prior["status"], prior["owner"]) != (status, event["owner"]):
+                raise ValueError("contradictory_ticket_revision")
+            if datetime.fromisoformat(prior["observed_at"]) <= source.observed_at:
+                continue
+        events[source.revision] = event
     history = sorted(events.values(), key=lambda e: datetime.fromisoformat(e["observed_at"]))
     if len({datetime.fromisoformat(e["observed_at"]) for e in history}) != len(history):
         raise ValueError("ambiguous_ticket_order")
@@ -66,7 +71,7 @@ def ticket_history(
 
 def reconcile_ticket(
     view: FoundUpBrainView, history: tuple[dict[str, str], ...], *,
-    ticket_id: str, work_order_id: str,
+    ticket_id: str, work_order_id: str, expected_outcome_id: str | None = None,
 ) -> dict[str, Any]:
     """Join by explicit work-order binding, never by task similarity or owner name."""
     _identifier(work_order_id)
@@ -83,10 +88,13 @@ def reconcile_ticket(
         and outcome.get("scope_origin") == "verified_capability"
         and outcome.get("accepted") is True and outcome.get("held_out_passed") is True)
     status = history[-1]["status"]
+    # A work-order id can outlive an attempt. The trusted caller binds the
+    # current revision to its independently verified outcome, never the row.
+    current_proofs = tuple(p for p in proofs if expected_outcome_id and p["outcome_id"] == expected_outcome_id)
     conflicts = []
     if status in ("DONE", "CANCELLED") and (active or queued):
         conflicts.append("terminal_ticket_with_outstanding_work")
-    if status == "DONE" and not proofs:
+    if status == "DONE" and not current_proofs:
         conflicts.append("completion_without_verified_outcome")
     if status == "CLAIMED" and not history[-1]["owner"]:
         conflicts.append("claim_owner_missing")
@@ -101,6 +109,6 @@ def reconcile_ticket(
         "work_state_revision": state["work_state_revision"], "history": history,
         "reported_status": status, "reported_owner": history[-1]["owner"],
         "active_claim_count": len(active), "queued_count": len(queued),
-        "verified_work_outcomes": proofs, "review_reasons": tuple(conflicts),
+        "verified_work_outcomes": proofs, "current_revision_outcomes": current_proofs, "review_reasons": tuple(conflicts),
         "work_authority": False, "memory_write": False,
     }
