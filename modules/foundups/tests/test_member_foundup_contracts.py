@@ -38,7 +38,7 @@ def test_proposed_member_project_has_declarative_gates(key):
     assert manifest["token_status"] == project["token_status"] == "TOKEN_DEFERRED"
     assert manifest["entry_url"] == ""
     readiness = manifest["build_contract"]["readiness"]
-    assert all(readiness[key] is False for key in ("manifest_ready", "build_ready", "autonomous_execution_ready"))
+    assert all(readiness[gate] is False for gate in ("manifest_ready", "build_ready", "autonomous_execution_ready"))
     assert project["public_surface_status"] == "hidden"
     assert project["public_url_or_route"] is None
     assert all(entry["foundup_id"] != key for entry in generate_projection(REGISTRY)["entities"])

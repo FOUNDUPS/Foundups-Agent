@@ -23,7 +23,7 @@
   },
   "owner_id": "012",
   "token_symbol": null,
-  "category": "community-transport",
+  "category": "community",
   "launch_readiness": "discoverable_only",
   "created_at": "2026-12-11T00:00:00Z",
   "build_contract": {

@@ -15,3 +15,27 @@ Use a fictitious merchant, catalog, checkout, courier and payment receipt. Begin
 One proposed plan charges a one-time setup fee and a 20% commission on settled store sales. An illustrative 80/20 split of that commission gives the builder 16 and FoundUps 4 per 100 of qualifying sales, before costs. Record processing, refunds, setup, support, delivery receipts and operator costs separately. Lifetime support obligations and the allocation of payment processing remain open. Locale, capacity, terms and funded unit economics need validation before launch.
 
 Shop reuses Fractal Mall commerce and owner-approved AutoPost drafts. Kosei retains its local modernization work. Ride owns passenger transportation. Use the [manifest](foundup_manifest.json) for declarative build gates.
+
+## Route Namespace
+
+The manifest reserves `/f/shop` for future Mall integration.
+
+## App Mount
+
+The incubating service has no app mount. The introductory document is available in the project Kitchen.
+
+## AI Capability Hooks
+
+The manifest declares empty capability and agent-route lists. Document merchant approval and simulated checkout outcomes.
+
+## DAEmon Outputs
+
+The design phase produces synthetic pilot evidence. Real-time operator or merchant telemetry requires a separate implementation review.
+
+## Data / Telemetry Namespace
+
+The manifest reserves `idb_shop`. Keep synthetic fixtures free of direct identifiers.
+
+## WSP References
+
+WSP 91 governs runtime observability. WSP 104 governs route and data namespaces. The [FoundUp surface contract](../docs/FOUNDUP_AI_HOOKS_AND_DAEMON_SURFACE_CONTRACT.md) defines the integration review.

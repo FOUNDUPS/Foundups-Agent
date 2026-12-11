@@ -15,3 +15,27 @@ Before carrying passengers in Japan, the organizer needs a written operating cla
 ## Interfaces and release
 
 Ride owns passenger requests and trip consent. GetK owns vehicle-marketplace intake. Shop owns goods orders and delivery. Use the [manifest](foundup_manifest.json) for build gates. A release requires operator approval, insurance evidence, privacy and accessibility review, funded support and an exercised incident procedure.
+
+## Route Namespace
+
+The manifest reserves `/f/ride` for future Mall integration.
+
+## App Mount
+
+The incubating service has no app mount. The introductory document is available in the project Kitchen.
+
+## AI Capability Hooks
+
+The manifest declares empty capability and agent-route lists. Document driver consent and simulated dispatch outcomes.
+
+## DAEmon Outputs
+
+The design phase produces synthetic pilot evidence. Real-time operator or merchant telemetry requires a separate implementation review.
+
+## Data / Telemetry Namespace
+
+The manifest reserves `idb_ride`. Keep synthetic fixtures free of direct identifiers.
+
+## WSP References
+
+WSP 91 governs runtime observability. WSP 104 governs route and data namespaces. The [FoundUp surface contract](../docs/FOUNDUP_AI_HOOKS_AND_DAEMON_SURFACE_CONTRACT.md) defines the integration review.
