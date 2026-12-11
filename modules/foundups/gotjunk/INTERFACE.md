@@ -383,3 +383,8 @@ analysis. It accepts no blob, exact location, message or credential fields,
 makes no service calls, and emits only counts/conflict reasons and a digest of
 opaque idempotency keys. See [MIGRATION_INVENTORY_README.md](MIGRATION_INVENTORY_README.md).
 This tool does not establish a verified production provider or cutover.
+
+## GotJunk 2 reversible Mall adapter (`GOTJUNK-REFACTOR-20261211`) — 2026-12-11
+
+- `src/mall_adapter.py`: provides `GotJunkMallAdapter` (`mode = "gotjunk1_fallback"` default, `enable_adapter()`, `rollback_to_legacy()`), `project_public_listings()` delegating to `modules/foundups/pfmall/listing_discovery.py` (#2117 allowlist), `project_owner_items()` / `get_owner_item()` enforcing strict owner and `gotjunk_001` isolation, `OfflineAdapterQueue` with deterministic deduplication and #2119 `plan_inventory()` parity, and `verify_legacy_adapter_equivalence()` across `pfmall.shell_core.resolve_route` and manifest identity.
+- `public/member/js/gotjunk-mall-adapter.js`: opt-in member preview adapter (`?adapter=gotjunk2` on `/member/foundup.html?id=gotjunk_001`) defaulting to `gotjunk1_fallback` with 44px touch controls, category filters, owner isolation in synthetic fixture projection, offline queue checks, and one-click rollback restoring the legacy entry fallback.

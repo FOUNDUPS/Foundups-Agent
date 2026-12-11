@@ -1,0 +1,144 @@
+{
+  "fixture_version": "gotjunk2_synthetic_fixture.v1",
+  "synthetic_only": true,
+  "foundup_id": "gotjunk_001",
+  "records": [
+    {
+      "item_id": "item-alice-desk",
+      "owner_uid": "owner_alice",
+      "foundup_id": "gotjunk_001",
+      "source_system": "gotjunk_firestore",
+      "classification": "free",
+      "status": "listed",
+      "title": "Synthetic oak desk",
+      "content_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "latitude": 35.6762,
+      "longitude": 139.6503,
+      "price": 0,
+      "blob_ref": "synthetic://blob/alice-desk",
+      "updated_at": "2026-12-11T01:00:00Z"
+    },
+    {
+      "item_id": "item-alice-draft",
+      "owner_uid": "owner_alice",
+      "foundup_id": "gotjunk_001",
+      "source_system": "gotjunk_indexeddb",
+      "classification": "discount",
+      "status": "draft",
+      "title": "Synthetic private lamp draft",
+      "content_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "latitude": 35.6895,
+      "longitude": 139.6917,
+      "price": 1200,
+      "blob_ref": "synthetic://blob/alice-draft-1",
+      "updated_at": "2026-12-11T01:05:00Z"
+    },
+    {
+      "item_id": "item-alice-offline-1",
+      "owner_uid": "owner_alice",
+      "foundup_id": "gotjunk_001",
+      "source_system": "gotjunk_indexeddb",
+      "classification": "share",
+      "status": "draft",
+      "title": "Synthetic offline ladder capture",
+      "content_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "latitude": 35.6812,
+      "longitude": 139.7671,
+      "price": 0,
+      "blob_ref": "synthetic://blob/alice-offline-1",
+      "updated_at": "2026-12-11T01:10:00Z"
+    },
+    {
+      "item_id": "item-alice-alert",
+      "owner_uid": "owner_alice",
+      "foundup_id": "gotjunk_001",
+      "source_system": "gotjunk_firestore",
+      "classification": "police",
+      "status": "listed",
+      "title": "Synthetic civic patrol alert",
+      "content_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "latitude": 35.6580,
+      "longitude": 139.7016,
+      "updated_at": "2026-12-11T01:12:00Z"
+    },
+    {
+      "item_id": "item-bob-drill",
+      "owner_uid": "owner_bob",
+      "foundup_id": "gotjunk_001",
+      "source_system": "gotjunk_firestore",
+      "classification": "share",
+      "status": "listed",
+      "title": "Synthetic cordless drill",
+      "content_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "latitude": 35.6938,
+      "longitude": 139.7034,
+      "price": 500,
+      "blob_ref": "synthetic://blob/bob-drill",
+      "updated_at": "2026-12-11T01:15:00Z"
+    },
+    {
+      "item_id": "item-bob-private",
+      "owner_uid": "owner_bob",
+      "foundup_id": "gotjunk_001",
+      "source_system": "gotjunk_indexeddb",
+      "classification": "bid",
+      "status": "draft",
+      "title": "Synthetic private bike draft",
+      "content_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+      "latitude": 35.6284,
+      "longitude": 139.7387,
+      "price": 4500,
+      "blob_ref": "synthetic://blob/bob-private",
+      "updated_at": "2026-12-11T01:20:00Z"
+    },
+    {
+      "item_id": "item-getk-1",
+      "owner_uid": "owner_alice",
+      "foundup_id": "getk_001",
+      "source_system": "gotjunk_firestore",
+      "classification": "discount",
+      "status": "listed",
+      "title": "Cross-tenant GetK listing",
+      "content_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+      "updated_at": "2026-12-11T01:25:00Z"
+    }
+  ],
+  "approvals": {
+    "item-alice-desk": {
+      "foundup_id": "gotjunk_001",
+      "owner_uid": "owner_alice",
+      "state": "approved_public",
+      "public_title": "Synthetic oak desk",
+      "public_category": "reuse",
+      "privacy_reviewed": true,
+      "field_allowlist_version": "public_listing_v1"
+    },
+    "item-alice-alert": {
+      "foundup_id": "gotjunk_001",
+      "owner_uid": "owner_alice",
+      "state": "approved_public",
+      "public_title": "Synthetic civic patrol alert",
+      "public_category": "alert",
+      "privacy_reviewed": true,
+      "field_allowlist_version": "public_listing_v1"
+    },
+    "item-bob-drill": {
+      "foundup_id": "gotjunk_001",
+      "owner_uid": "owner_bob",
+      "state": "approved_public",
+      "public_title": "Synthetic cordless drill",
+      "public_category": "share",
+      "privacy_reviewed": true,
+      "field_allowlist_version": "public_listing_v1"
+    },
+    "item-getk-1": {
+      "foundup_id": "getk_001",
+      "owner_uid": "owner_alice",
+      "state": "approved_public",
+      "public_title": "Cross-tenant GetK listing",
+      "public_category": "reuse",
+      "privacy_reviewed": true,
+      "field_allowlist_version": "public_listing_v1"
+    }
+  }
+}

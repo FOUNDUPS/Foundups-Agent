@@ -6,6 +6,12 @@ GotJunk is planned as a domain workflow inside the existing Play FoundUps Mall. 
 
 A confirmed GotJunk report is distinct from a reuse, giveaway, or sale listing. Report submission, administrator notification, and public status display are planned capabilities, not implemented services. The receiving organization and accepted intake channel remain to be identified. See the [current roadmap](ROADMAP.md) and [Mall migration handoff](PFMALL_MIGRATION_HANDOFF.md).
 
+## GotJunk 2 -> Mall reversible adapter slice (`GOTJUNK-REFACTOR-20261211`) — 2026-12-11
+
+- Added bounded, disabled-by-default adapter `src/mall_adapter.py` (`gotjunk1_fallback` default; explicit `gotjunk2_adapter` activation and instant rollback) plus member entry opt-in helper `public/member/js/gotjunk-mall-adapter.js` (`?adapter=gotjunk2` on `/member/foundup.html?id=gotjunk_001`).
+- Preserves stable `gotjunk_001`, `/f/gotjunk_001`, legacy Cloud Run `entry_url`, `got-junk-pwa` / `captured_items`, PR `#2117` public allowlist enforcement, PR `#2119` metadata-only inventory dry-run parity, and PR `#2430` intelligent-camera direction.
+- Verified with synthetic fixtures only (equivalence, owner isolation, offline retry/conflict queue, local HTTP preview, and rollback). Zero live migration, cloud writes, or production cutover.
+
 ## Mall migration evidence stage — 2026-10-12
 
 GotJunk remains an **offline-first** source. Its actual browser database is

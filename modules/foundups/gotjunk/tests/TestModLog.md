@@ -1,5 +1,11 @@
 # GotJunk test inventory
 
+## 2026-12-11 — GotJunk 2 Mall adapter synthetic acceptance (`GOTJUNK-REFACTOR-20261211`)
+
+- `test_mall_adapter.py` (`fixtures/gotjunk2_synthetic_fixture.json`): verifies default `gotjunk1_fallback` mode and zero-write rollback preserving `got-junk-pwa`/`captured_items`, legacy/adapter equivalence across `#2117` `search_gotjunk_public_listings`, `pfmall.shell_core.resolve_route`, manifest metadata, and `#2119` `plan_inventory`, strict owner/cross-FoundUp isolation, alert exclusion, offline deduplication/conflict rejection, and fail-closed `ListingProviderUnavailable`.
+- `public/member/tests/gotjunk_mall_adapter_vm.mjs`: Node VM verification of default-OFF fallback, `?adapter=gotjunk2` opt-in mount for `gotjunk_001` only, 44px mobile controls, category filter, owner isolation, offline queueing, and UI rollback click.
+- Ambient `.venv` limitation recorded transparently: `test_backend_security.py::test_patched_form_parser_and_multipart_upload` requires an isolated backend environment matching `backend/requirements.txt` (`python-multipart==0.0.31`); all other tests pass against synthetic fixtures with zero cloud access.
+
 ## 2026-10-19 — Multipart parser security upgrade
 
 - `test_backend_security.py`: offline Firebase identity/configuration failures,
