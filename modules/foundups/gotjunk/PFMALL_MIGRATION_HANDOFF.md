@@ -3,6 +3,10 @@
 Date: 2026-10-12 (JST). Status: approved architectural direction; migration NOT implemented.
 Source reviewed: main `4095ad9ee6042f4e9b5668bf4f6bf50c493c5964`.
 
+## December 2026 Shop integration update
+
+Shop is the common destination for browsing eligible GotJunk offers and approved merchant products. GotJunk continues to own capture history, offer terms, availability and pickup. Project one reference to the source listing, propagate withdrawals, and keep private reporting in its own workflow. The [Shop member journey and combined fixture](../shop/README.md#how-the-earlier-shop-work-fits) define what the refactor should preserve.
+
 ## Operator decision
 
 GotJunk predates Play FoundUps. Rework it as a FoundUp using the shared

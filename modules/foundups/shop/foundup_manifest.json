@@ -3,7 +3,7 @@
   "foundup_id": "shop",
   "name": "Shop",
   "version": "0.1.0",
-  "description": "Member-built merchant storefronts with optional grocery delivery.",
+  "description": "Fractal Mall shopping for member items, owner-approved GotJunk offers and merchant storefronts with optional grocery delivery.",
   "tagline": "Member-built merchant storefronts with optional grocery delivery.",
   "tier": "F0_DAE",
   "lifecycle_stage": "incubating",
