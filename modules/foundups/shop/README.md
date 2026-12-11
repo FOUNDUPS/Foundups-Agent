@@ -22,6 +22,8 @@ Reuse the source FoundUp ID and listing ID together as the item identity. If a c
 
 For the first combined fixture, browse a merchant item and a free GotJunk chair, filter for the chair, open it and return to the same position. Withdraw the source offer and verify it disappears from Shop. Repeat with an unapproved photo and a dumping report and verify neither appears. Keep the current GotJunk app and its offline captures available during the trial. Production interoperability is pending.
 
+Try [the prepared-order pickup preview](../ride/preview/index.html?source=shop). Self-pickup keeps the order in Shop. The delivery choice requires requester consent before Ride accepts a transport proposal. The source order ID accompanies the synthetic receipt.
+
 ## First pilot
 
 Use a fictitious merchant, catalog, checkout, courier and payment receipt. Begin with store-prepared pickup. Model grocery delivery separately, including failed handoff, substitution refusal, cancellation, duplicate callbacks and refund of unused authorization. Show the delivery price and operator compensation before confirmation. Protect order and delivery addresses. Review food handling, merchant terms, payment authorization, refunds and courier coverage before enabling a real order.

@@ -3,7 +3,7 @@
   "foundup_id": "ride",
   "name": "Ride",
   "version": "0.1.0",
-  "description": "FoundUps member coordination for volunteer passenger rides.",
+  "description": "Member coordination for volunteer passenger rides and item pickups. Local synthetic preview.",
   "tagline": "FoundUps member coordination for volunteer passenger rides.",
   "tier": "F0_DAE",
   "lifecycle_stage": "incubating",
@@ -113,5 +113,14 @@
   "proposed_hostname": "ride.foundups.com",
   "implementation_status": "SPECIFIED",
   "runtime_status": "NO_RUNTIME",
-  "next_slice": "RIDE_LOCAL_OPERATOR_AND_COVERAGE_REVIEW"
+  "next_slice": "RIDE_LOCAL_OPERATOR_AND_COVERAGE_REVIEW",
+  "local_preview": {
+    "path": "modules/foundups/ride/preview/index.html",
+    "sources": [
+      "ride",
+      "gotjunk",
+      "shop"
+    ],
+    "mode": "offline_synthetic"
+  }
 }

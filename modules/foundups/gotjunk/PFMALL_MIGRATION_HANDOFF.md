@@ -110,3 +110,7 @@ Lexical Holo retrieval returned UNKNOWN freshness with an index gap; direct
 source reads resolved noisy results and stale documentation. No semantic
 freshness claim is made. WSP00 used the documented torch-free formula fallback;
 no detector measurement is claimed. No production settings or data changed.
+
+## Transport and ownership preview
+
+[Try a synthetic chair request](../ride/preview/index.html?source=gotjunk). The source owner authorizes the image and chooses either “move for me” or “the operator keeps it.” The quote records any hauling charge and item purchase price independently. Ownership changes on confirmed completion only for the latter case. Real listing approval and discovery evidence remain with GotJunk. This isolated preview uses its own synthetic item ID.

@@ -113,5 +113,9 @@
   "proposed_hostname": "shop.foundups.com",
   "implementation_status": "SPECIFIED",
   "runtime_status": "NO_RUNTIME",
-  "next_slice": "SHOP_MEMBER_STOREFRONT_FIXTURE"
+  "next_slice": "SHOP_MEMBER_STOREFRONT_FIXTURE",
+  "delivery_preview": {
+    "path": "modules/foundups/ride/preview/index.html?source=shop",
+    "mode": "offline_synthetic"
+  }
 }
