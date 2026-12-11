@@ -6,6 +6,10 @@
 **Owners:** external AutoPost for capture; existing p.fMALL services for admitted attachment and presentation; owning FoundUp for item/business state.  
 **WSP references:** WSP 22, WSP 50, WSP 83, WSP 84, WSP 97.
 
+## December 2026 continuation
+
+The [Shop project recipe](../shop/README.md#how-the-earlier-shop-work-fits) places owner-approved member items, eligible GotJunk offers and approved merchant products in one shopping destination. The October private-draft and media ownership rules below continue to apply. The new decision identifies where approved items should be browsed. The private transfer, admission and production rollout still need implementation evidence.
+
 ## 1. Outcome and current decision
 
 012's 2026-10-23 direction is to photograph clothing with AutoPost and assemble
