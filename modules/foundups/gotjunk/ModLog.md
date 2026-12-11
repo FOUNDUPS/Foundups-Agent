@@ -1,3 +1,12 @@
+## 2026-12-11 — Bounded reversible GotJunk 2 Mall adapter slice (`GOTJUNK-REFACTOR-20261211`)
+
+WSP 00/22/50/84/97; base `ec6c816876f43a746d0611f05bf08db45fed561e`.
+
+- Added `src/mall_adapter.py` and `tests/fixtures/gotjunk2_synthetic_fixture.json` implementing a disabled-by-default (`gotjunk1_fallback`) reversible adapter preserving `gotjunk_001`, `/f/gotjunk_001`, legacy `entry_url`, and `got-junk-pwa` / `captured_items`.
+- Reused `modules/foundups/pfmall/listing_discovery.py` (#2117), `modules/foundups/pfmall/shell_core.py`, and `src/migration_inventory.py` (#2119) while enforcing owner isolation, cross-FoundUp denial, alert exclusion, offline deduplication/conflict blocking, and instant rollback receipts.
+- Added opt-in member preview hook in `public/member/foundup.html` and `public/member/js/gotjunk-mall-adapter.js` (`?adapter=gotjunk2`), keeping `gotjunk_001` default entry behavior unchanged when inactive.
+- No live migration, cloud writes, Kitchen edits, or changes to `frontend/**`, `foundup_manifest.json`, `#2517`, or `MALL-POPUP-GOTJUNK-001-20261210`. See `tests/TestModLog.md` for synthetic test and local preview evidence.
+
 ## 2026-11-19 — Intelligent camera and Mall convergence roadmap
 
 WSP 22/50/97. Documentation-only update recording the direction that AutoPost

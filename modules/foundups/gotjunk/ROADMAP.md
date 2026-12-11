@@ -19,6 +19,11 @@ AutoPost owns the reusable camera, capture, media, and perception pipeline. The 
 
 **Open dependencies:** AutoPost destination delivery is not established. Authenticated shared identity, private media transfer/report writer, and the production listing provider remain unresolved. No verified Fukui City or land-administrator intake integration has been identified. Resolve these owners before the affected implementation sprint.
 
+### Reversible adapter checkpoint (`GOTJUNK-REFACTOR-20261211`) — 2026-12-11
+
+- Implemented bounded synthetic adapter layer (`src/mall_adapter.py`, `public/member/js/gotjunk-mall-adapter.js`) preserving `gotjunk_001`, `/f/gotjunk_001`, legacy `got-junk-pwa` / `captured_items`, legacy Cloud Run fallback, `#2117` public allowlist discovery, `#2119` metadata-only inventory export, and `#2430` intelligent-camera boundaries.
+- Verified with synthetic fixtures only (equivalence, owner isolation, offline queueing, mobile UI touch targets, local HTTP preview, and rollback); live production providers, storage migration, and Cloud Run cutover remain gated.
+
 ## Historical standalone roadmap
 
 The phase-based PoC/Prototype/MVP material below records the legacy standalone application. Its pricing, AI, cloud-sync, monetization, and deployment milestones are historical and do not supersede the intelligent-camera/Mall direction above. Retain as implementation history until individually reconciled.

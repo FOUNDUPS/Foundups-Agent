@@ -580,6 +580,9 @@
         }
         document.title = 'FoundUps Mall | ' + (item.name || item.title || item.entity || item.foundup_id);
         renderEntry(item);
+        if (window.gotJunkMallAdapter && typeof window.gotJunkMallAdapter.maybeMount === 'function') {
+          window.gotJunkMallAdapter.maybeMount(container, item);
+        }
         populateConciergeContext(item);
       })
       .catch(err => {
@@ -899,5 +902,6 @@
   </script>
   <script src="js/shell-bridge-interceptor.js"></script>
   <script src="js/red-dog-concierge.js"></script>
+  <script src="js/gotjunk-mall-adapter.js"></script>
 </body>
 </html>
