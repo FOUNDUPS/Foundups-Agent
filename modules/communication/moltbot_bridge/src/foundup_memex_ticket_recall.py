@@ -69,9 +69,27 @@ def ticket_history(
     return tuple(history)
 
 
+def _readback_empty_recipients(readback: Mapping[str, Any]) -> bool:
+    for field in ("recipients", "to", "cc", "bcc", "To", "Cc", "Bcc"):
+        val = readback.get(field)
+        if val is None:
+            continue
+        if isinstance(val, str):
+            if val.strip():
+                return False
+        elif isinstance(val, (list, tuple, set)):
+            if any(str(item).strip() for item in val):
+                return False
+        else:
+            return False
+    return True
+
+
 def reconcile_ticket(
     view: FoundUpBrainView, history: tuple[dict[str, str], ...], *,
     ticket_id: str, work_order_id: str, expected_outcome_id: str | None = None,
+    consumed_receipt_ids: Sequence[str] = (),
+    work_order_readback: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Join by explicit work-order binding, never by task similarity or owner name."""
     _identifier(work_order_id)
@@ -90,8 +108,40 @@ def reconcile_ticket(
     status = history[-1]["status"]
     # A work-order id can outlive an attempt. The trusted caller binds the
     # current revision to its independently verified outcome, never the row.
-    current_proofs = tuple(p for p in proofs if expected_outcome_id and p["outcome_id"] == expected_outcome_id)
+    consumed = {cid for cid in consumed_receipt_ids if isinstance(cid, str) and cid}
+    reopen_times = [
+        datetime.fromisoformat(entry["observed_at"])
+        for entry in history
+        if entry.get("status") == "REOPENED"
+    ]
+    latest_reopen = max(reopen_times) if reopen_times else None
+    raw_current_proofs = tuple(
+        p for p in proofs if expected_outcome_id and p["outcome_id"] == expected_outcome_id
+    )
+    current_proofs_list = []
+    replayed_detected = False
+    stale_detected = False
+    for proof in raw_current_proofs:
+        if proof["verification_receipt_id"] in consumed or proof["held_out_receipt_id"] in consumed:
+            replayed_detected = True
+            continue
+        if latest_reopen is not None:
+            try:
+                verified_dt = datetime.fromisoformat(str(proof["verified_at"]))
+                if verified_dt.utcoffset() is None or verified_dt < latest_reopen:
+                    stale_detected = True
+                    continue
+            except ValueError:
+                stale_detected = True
+                continue
+        current_proofs_list.append(proof)
+    current_proofs = tuple(current_proofs_list)
+
     conflicts = []
+    if replayed_detected:
+        conflicts.append("replayed_outcome_receipt")
+    if stale_detected:
+        conflicts.append("stale_outcome_receipt")
     if status in ("DONE", "CANCELLED") and (active or queued):
         conflicts.append("terminal_ticket_with_outstanding_work")
     if status == "DONE" and not current_proofs:
@@ -102,6 +152,20 @@ def reconcile_ticket(
         conflicts.append("multiple_claims")
     if len({p["head_sha"] for p in proofs}) > 1:
         conflicts.append("multiple_verified_heads")
+    if work_order_readback is not None:
+        rb_ok = (
+            isinstance(work_order_readback, Mapping)
+            and work_order_readback.get("is_draft") is True
+            and _readback_empty_recipients(work_order_readback)
+            and work_order_readback.get("ticket_id") == ticket_id
+            and work_order_readback.get("work_order_id") == work_order_id
+            and (
+                "revision" not in work_order_readback
+                or work_order_readback.get("revision") == history[-1]["revision"]
+            )
+        )
+        if not rb_ok:
+            conflicts.append("admission_readback_mismatch")
     return {
         "foundup_id": view.foundup_id, "ticket_id": ticket_id, "work_order_id": work_order_id,
         "holoindex_query": "ticket:" + work_order_id,

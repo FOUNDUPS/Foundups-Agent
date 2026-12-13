@@ -308,3 +308,92 @@ def test_unchanged_revision_poll_does_not_duplicate_work_while_conflicts_stay_di
         "multiple_claims",
         "multiple_verified_heads",
     )
+
+
+def test_replayed_and_stale_outcome_receipts_and_readback_mismatch_fail_closed():
+    from types import SimpleNamespace
+    from modules.communication.moltbot_bridge.src.foundup_memex_ticket_recall import reconcile_ticket
+
+    def proof(outcome_id, receipt_id, verified_at):
+        return dict(
+            foundup_id=FOUNDUP_ID,
+            work_order_id="work-1",
+            scope_origin="verified_capability",
+            accepted=True,
+            held_out_passed=True,
+            head_sha="head-a",
+            outcome_id=outcome_id,
+            verification_receipt_id=receipt_id,
+            held_out_receipt_id="gate-" + receipt_id,
+            verified_at=verified_at,
+        )
+
+    done_history = recall(event("r2", "DONE"))["history"]
+    reopened_history = recall(
+        event("r0", "DONE", 30),
+        event("r1", "REOPENED", 10),
+        event("r2", "DONE", 0),
+    )["history"]
+
+    # Replayed receipt_id is rejected even when expected_outcome_id matches.
+    view_replayed = SimpleNamespace(
+        current_state=dict(active_work=[], queued_work=[], work_state_revision="r"),
+        foundup_id=FOUNDUP_ID,
+        snapshot_id="s",
+        foundup_brain_view_id="v",
+        verified_outcomes=(proof("o-cur", "rcpt-used", VALID_NOW),),
+    )
+    replayed = reconcile_ticket(
+        view_replayed,
+        done_history,
+        ticket_id="TEST-12",
+        work_order_id="work-1",
+        expected_outcome_id="o-cur",
+        consumed_receipt_ids=("rcpt-used",),
+    )
+    assert replayed["current_revision_outcomes"] == ()
+    assert replayed["review_reasons"] == (
+        "replayed_outcome_receipt",
+        "completion_without_verified_outcome",
+    )
+
+    # Outcome verified before latest REOPENED event is rejected as stale.
+    view_stale = SimpleNamespace(
+        current_state=dict(active_work=[], queued_work=[], work_state_revision="r"),
+        foundup_id=FOUNDUP_ID,
+        snapshot_id="s",
+        foundup_brain_view_id="v",
+        verified_outcomes=(proof("o-stale", "rcpt-fresh", (NOW - timedelta(seconds=20)).isoformat()),),
+    )
+    stale = reconcile_ticket(
+        view_stale,
+        reopened_history,
+        ticket_id="TEST-12",
+        work_order_id="work-1",
+        expected_outcome_id="o-stale",
+    )
+    assert stale["current_revision_outcomes"] == ()
+    assert stale["review_reasons"] == (
+        "stale_outcome_receipt",
+        "completion_without_verified_outcome",
+    )
+
+    # Reciprocal work-order readback passes when valid draft matches, and flags mismatch otherwise.
+    valid_readback = {
+        "is_draft": True,
+        "recipients": [],
+        "ticket_id": "TEST-12",
+        "work_order_id": "work-1",
+        "revision": "r2",
+    }
+    clean = recall(
+        event("r2", "OPEN"),
+        work_order_readback=valid_readback,
+    )
+    assert clean["review_reasons"] == ()
+
+    bad_readback = recall(
+        event("r2", "OPEN"),
+        work_order_readback={**valid_readback, "revision": "r1"},
+    )
+    assert bad_readback["review_reasons"] == ("admission_readback_mismatch",)
