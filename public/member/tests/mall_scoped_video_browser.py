@@ -2084,11 +2084,43 @@ def verify_public_entry(browser_type):
             def private_requests(start):
                 return [url for url in requested[start:] if 'clerk' in url or 'firebase' in url]
             def settled_guest_requests():
-                # The first tile can paint before discovery posters and WebKit
-                # blob requests arrive. Measure the disabled click only after
-                # the guest collection and its intercepted media have settled.
-                page.evaluate("async () => { await window.mallWelcomeMounted; }")
+                # The first tile can paint before discovery posters, async
+                # footer assets, and WebKit blob requests arrive. Measure the
+                # disabled click only after the guest collection, images, and
+                # intercepted requests have settled across animation frames.
+                page.evaluate("""async () => {
+                  await window.mallWelcomeMounted;
+                  if (!document.documentElement.dataset.mallVideoScope) {
+                    const deadline = Date.now() + 1500;
+                    while (!document.getElementById('mallApprovedFooter') && Date.now() < deadline) {
+                      await new Promise(resolve => setTimeout(resolve, 25));
+                    }
+                  }
+                  const pendingImages = Array.from(document.images, img =>
+                    img.complete ? Promise.resolve() : new Promise(resolve => {
+                      const timer = setTimeout(resolve, 1500);
+                      const done = () => { clearTimeout(timer); resolve(); };
+                      img.addEventListener('load', done, { once: true });
+                      img.addEventListener('error', done, { once: true });
+                    })
+                  );
+                  await Promise.all(pendingImages);
+                  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                }""")
                 page.wait_for_load_state('networkidle')
+                stable = 0
+                previous = len(requested)
+                for _ in range(15):
+                    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+                    page.wait_for_load_state('networkidle')
+                    current = len(requested)
+                    if current == previous:
+                        stable += 1
+                        if stable >= 2:
+                            break
+                    else:
+                        stable = 0
+                        previous = current
                 assert private_requests(guest_start)==[],private_requests(guest_start)
                 return list(requested)
             try:
