@@ -17058,6 +17058,21 @@
       "description": "Real RSA/HTTP draft-intake contracts; no live Clerk identity or deployment."
     },
     {
+      "id": "test::modules::foundups::pfmall::tests::test_deck_score_propagation",
+      "path": "modules/foundups/pfmall/tests/test_deck_score_propagation.py",
+      "owner": "modules/foundups/pfmall",
+      "suite_class": "unit",
+      "shard_id": "modules-foundups-pfmall-unit",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Cross-surface dynamic score propagation tests: Simulator + Member Popup + Overview Deck."
+    },
+    {
       "id": "test::modules::foundups::pfmall::tests::test_fractal_tile_graph",
       "path": "modules/foundups/pfmall/tests/test_fractal_tile_graph.py",
       "owner": "modules/foundups/pfmall",
