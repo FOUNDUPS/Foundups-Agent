@@ -266,7 +266,17 @@ class TestFractalSourceFileIndexProvenance:
         assert any("git_revision" in err for err in validate_source_file_index(bad_git, pub_graph))
 
 
-EXCLUDED_HIDDEN_IDS = {"detect_ai", "getk", "layer_command", "memory_horizon", "ride", "shield", "shop"}
+EXCLUDED_HIDDEN_IDS = {
+    "cc_chicken",
+    "detect_ai",
+    "getk",
+    "layer_command",
+    "memory_horizon",
+    "ride",
+    "shield",
+    "shop",
+    "teachme",
+}
 EXPECTED_ELIGIBLE_IDS = {
     "classaction",
     "antifafm_001",

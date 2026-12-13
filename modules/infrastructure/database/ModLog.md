@@ -1,5 +1,11 @@
 # Database Module - ModLog
 
+## Entry: WSP 62 R2 AgentDB Schema/Query Decomposition
+**Date**: 2026-12-14
+**What Changed**: Extracted DDL schema bootstrap (`_CORE_DDL_STATEMENTS`, `_ASSURANCE_AND_MODULE_DDL_STATEMENTS`, `init_agent_db_tables`), legacy table migration (`migrate_legacy_agent_db_tables`), and cross-surface recursive CTE query (`query_cross_surface_activity`) into `src/agent_db_schema.py` (412 lines, all functions <= 50 lines).
+**Impact**: `src/agent_db.py` shrank `3,080 -> 2,634` lines (`AgentDB` `2,958 -> 2,507`), eliminating 3 oversized functions (`_init_tables`, `_migrate_legacy_tables`, `get_cross_surface_activity`); tightened `wsp_62_exemptions.yaml` ceilings strictly downward while keeping all public `AgentDB` compatibility entrypoints intact.
+**WSP References**: WSP 22, WSP 50, WSP 62, WSP 78, WSP 97
+
 ## Entry: HoloIndex Post-Merge v2 Claim Integrity and Completion Fence
 **Date**: 2026-08-28
 **What Changed**: Extracted a bounded claim-contract module, bound claim ID,

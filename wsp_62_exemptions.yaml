@@ -18,33 +18,25 @@ exemptions:
   - file: "main.py"
     reason: >-
       Legacy application entrypoint and RedDog preflight integration boundary.
-      This focused repair retains only the existing explicit 160 KiB signer
-      request budget and conversation-authentication bootstrap calls;
-      decomposing unrelated startup and queue control flows here would expand
-      the security review surface.
-    threshold_override: 4978
-    function_threshold_override: 954
+      The 2026-12-14 R2 slice reduced main.py from 4772 to 4235 lines by
+      extracting startup preflights and CLI HoloIndex search into bounded
+      modules/infrastructure/cli/src/startup_preflights.py and
+      startup_wre_preflights.py while preserving explicit dashboard_alerts
+      wiring in run_wre_dashboard_preflight(), monitor_youtube(), and the
+      RedDog signer/queue-control preflights. Next decomposition milestone:
+      extract run_reddog_* preflight orchestrators and
+      bootstrap_runtime_dae_launches/run_headless.
+    threshold_override: 4235
+    function_threshold_override: 862
     functions:
       - "monitor_youtube"
-      - "run_ironclaw_runtime_preflight"
-      - "run_dependency_security_preflight"
-      - "run_env_hygiene_preflight"
-      - "run_brain_artifact_preflight"
-      - "run_connect_wre"
-      - "run_wre_dashboard_preflight"
-      - "run_wsp_framework_preflight"
-      - "run_git_main_merge_sentinel_preflight"
       - "run_reddog_readonly_operational_bootstrap_preflight"
       - "run_reddog_authoritative_work_state_refresh_preflight"
-      - "run_reddog_wre_queue_consumer_preflight"
       - "_run_reddog_startup_blocker_diagnostic"
       - "run_reddog_architect_fix_promotion_preflight"
       - "run_reddog_resident_queue_orchestration_plan_preflight"
       - "run_reddog_resident_queue_next_stage_dispatch_preflight"
       - "run_reddog_resident_queue_serial_loop_preflight"
-      - "_reddog_record_queue_control_result"
-      - "run_reddog_resident_queue_control_loop_preflight"
-      - "run_reddog_openclaw_signed_worker_claim_loop_preflight"
       - "bootstrap_runtime_dae_launches"
       - "main"
       - "run_headless"
@@ -58,10 +50,10 @@ exemptions:
     architect_reviewer: "0102 Technical Architect"
     expires_on: "2026-09-30"
     no_growth_ceiling:
-      file_lines: 4978
+      file_lines: 4235
       functions:
-        run_reddog_wre_queue_consumer_preflight: 60
-        run_reddog_resident_queue_next_stage_dispatch_preflight: 84
+        run_reddog_wre_queue_consumer_preflight: 44
+        run_reddog_resident_queue_next_stage_dispatch_preflight: 83
         run_reddog_resident_queue_serial_loop_preflight: 617
 
   - file: "ModLog.md"

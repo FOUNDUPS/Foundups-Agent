@@ -1,3 +1,8 @@
+## 2026-12-14 — WSP 62 R2 OpenClawSupervisor non-auth decomposition & exemption tightening
+
+- Extracted non-auth telemetry, continuity, nudge, git summary, self-audit event reader, idle skill-evolution reporting, and autonomous/maintenance verification helpers from `src/openclaw_supervisor.py` (`3419 -> 3016` lines) into `src/openclaw_supervisor_telemetry.py` (314 lines) and `src/openclaw_supervisor_maintenance_verify.py` (278 lines), all functions <= 50 lines.
+- Preserved signed-worker claim paths and AST-pinned methods (`_init_unified_components`, `_observe`), tightened `wsp_62_exemptions.yaml` ceiling for `src/openclaw_supervisor.py` (`3419 -> 3016`), and retained the expired `"2026-09-30"` boundaries transparently per WSP 62 Section 5.1.3. WSP 22/50/62/97.
+
 ## 2026-12-13 — WSP 62 decomposition & narrow monolith exception audit (PR #2554)
 
 - Decomposed `tests/test_reddog_provider_call_evidence.py` from 742 to 638 lines (`<= 717` ceiling) by extracting shared precall/metadata/failure-store fixtures into `tests/reddog_provider_call_evidence_test_helpers.py` (83 lines), preserving all 24 test cases and assertions; tightened `wsp_62_exemptions.yaml` ceiling to `638`.
