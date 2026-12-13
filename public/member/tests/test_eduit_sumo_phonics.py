@@ -79,8 +79,54 @@ def test_single_stage_player_and_field_wiring():
     assert "stopInteractiveAudio" in player_js
     assert "disposeInteractiveCanvas" in player_js
     assert "admittedCanvasLeaf('interactive')" in player_js
+    assert "admittedCanvasLeaf('interactive', 'games')" in player_js
+    assert "mountGames" in player_js
     assert "eduit:sumophonics" in field_js
+    assert "eduit:games" in field_js
+    assert "kids_episodes" in field_js
     assert "mall-tile-interactive-launch" in field_js
+
+
+def test_eduit_games_container_prevents_duplicate_records():
+    registry = json.loads(
+        (REPO_ROOT / "modules" / "foundups" / "foundup_registry.json").read_text(encoding="utf-8")
+    )
+    reg_entries = registry if isinstance(registry, list) else registry.get("entities", [])
+    reg_ids = [item.get("foundup_id") for item in reg_entries if isinstance(item, dict)]
+    assert reg_ids.count("eduit") == 1
+    assert reg_ids.count("kids_episodes") == 1
+    assert "games" not in reg_ids
+    assert "storytime" not in reg_ids
+    assert "sumophonics" not in reg_ids
+
+    discovery = json.loads((MEMBER_DIR / "discovery" / "catalog.json").read_text(encoding="utf-8"))
+    disc_entries = discovery.get("items") or discovery.get("foundups") or []
+    assert isinstance(disc_entries, list) and disc_entries
+    disc_ids = [item.get("foundup_id") for item in disc_entries if isinstance(item, dict)]
+    assert disc_ids.count("eduit") <= 1
+    assert disc_ids.count("kids_episodes") <= 1
+    assert "games" not in disc_ids
+    assert "storytime" not in disc_ids
+    assert "sumophonics" not in disc_ids
+
+
+def test_eduit_games_binds_storytime_and_separates_adult_sources():
+    storytime_html = REPO_ROOT / "public" / "eduit" / "storytime" / "index.html"
+    storytime_js = REPO_ROOT / "public" / "eduit" / "storytime" / "game.js"
+    assert storytime_html.is_file()
+    assert storytime_js.is_file()
+    assert "embed" in storytime_js.read_text(encoding="utf-8")
+
+    src = (MEMBER_DIR / "js" / "eduit-sumo-phonics.js").read_text(encoding="utf-8")
+    assert "identityId: 'kids_episodes'" in src
+    assert "embedRoute: '/eduit/storytime/?embed=1'" in src
+    assert "eduit-grownup-notes" in src
+    assert "validateGamesLeaf" in src
+    assert "mountGames" in src
+
+    css = (MEMBER_DIR / "css" / "mall-video-player.css").read_text(encoding="utf-8")
+    assert ".eduit-games-card" in css
+    assert ".eduit-storytime-frame" in css
 
 
 def test_eduit_sumo_phonics_vm_suite():
@@ -98,4 +144,4 @@ def test_eduit_sumo_phonics_vm_suite():
         timeout=30,
     )
     assert proc.returncode == 0, proc.stdout + "\n" + proc.stderr
-    assert "eduit_sumo_phonics_vm.mjs: 7 passed." in proc.stdout
+    assert "eduit_sumo_phonics_vm.mjs: 10 passed." in proc.stdout

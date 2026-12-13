@@ -476,4 +476,168 @@ check('mall-video-player back/close/returnToMall cancels interactive audio and r
   assert.equal(ctx.interactiveEntry, null);
 });
 
+check('validates eduit:games container bound to kids_episodes and sumophonics leaf, rejects non-eduit', () => {
+  const { api } = createBootedSumoContext();
+  const validGames = {
+    kind: 'interactive',
+    activityId: 'games',
+    foundupId: 'eduit',
+    tileId: 'eduit:games',
+    rootScope: 'mall',
+    storytime: {
+      identityId: 'kids_episodes',
+      route: '/eduit/storytime/',
+      embedRoute: '/eduit/storytime/?embed=1'
+    },
+    leaves: ['storytime', 'sumophonics']
+  };
+  assert.equal(api.validateGamesLeaf(validGames), true);
+  assert.equal(api.validateGamesLeaf({ ...validGames, foundupId: 'kids_episodes' }), false);
+  assert.equal(api.validateGamesLeaf({
+    ...validGames,
+    storytime: { ...validGames.storytime, identityId: 'other' }
+  }), false);
+  assert.equal(api.validateGamesLeaf({ ...validGames, leaves: ['sumophonics'] }), false);
+});
+
+check('canvasLeafProvider and admittedCanvasLeaf emit and admit eduit:games only for eduit', () => {
+  const eduitRecord = {
+    foundup_id: 'eduit',
+    canonical_foundup_id: 'eduit',
+    videos: [{ video_id: 'v1', title: 'EDUIT' }]
+  };
+  const kidsRecord = {
+    foundup_id: 'kids_episodes',
+    canonical_foundup_id: 'kids_episodes',
+    videos: [{ video_id: 'k1', title: 'Kids' }]
+  };
+  const ctx = createContext({
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    selectionEpoch: 1,
+    catalogEpoch: 1,
+    currentProjection: 'default',
+    currentFieldScope: null,
+    fixedVideoField: false,
+    mallCatalog: [eduitRecord, kidsRecord]
+  });
+  runInContext(extractActualFn(fieldSource, 'canvasLeafProvider'), ctx);
+
+  const eduitGames = ctx.canvasLeafProvider(eduitRecord)('v1', eduitRecord.videos[0], 'games');
+  assert.equal(eduitGames.tileId, 'eduit:games');
+  assert.equal(eduitGames.activityId, 'games');
+  assert.equal(eduitGames.storytime.identityId, 'kids_episodes');
+  assert.equal(eduitGames.storytime.embedRoute, '/eduit/storytime/?embed=1');
+  assert.deepEqual(Array.from(eduitGames.leaves), ['storytime', 'sumophonics']);
+  assert.equal(ctx.canvasLeafProvider(kidsRecord)('k1', kidsRecord.videos[0], 'games'), null);
+
+  const { api } = createBootedSumoContext();
+  const playerCtx = createContext({
+    Set,
+    Map,
+    Array,
+    Object,
+    String,
+    Boolean,
+    isOpen: true,
+    tucked: false,
+    mallHidden: false,
+    currentIndex: 0,
+    currentQueue: [eduitRecord.videos[0]],
+    currentFoundUpId: 'eduit',
+    window: { eduitSumoPhonics: api },
+    getCanvasLeaf: (id, video, kind) => ctx.canvasLeafProvider(eduitRecord)(id, video, kind)
+  });
+  runInContext(extractActualFn(playerSource, 'admittedCanvasLeaf'), playerCtx);
+
+  const admittedGames = playerCtx.admittedCanvasLeaf('interactive', 'games');
+  assert.equal(admittedGames?.tileId, 'eduit:games');
+  playerCtx.currentFoundUpId = 'kids_episodes';
+  assert.equal(playerCtx.admittedCanvasLeaf('interactive', 'games'), null);
+});
+
+check('mountGames provides one-stage Storytime & Sumo Phonics play, preserves selection/state, separates adult notes, and exits cleanly', () => {
+  const { ctx, api, getCancelCount } = createBootedSumoContext();
+  const host = ctx.document.createElement('div');
+  let exitPayload = null;
+  let lastState = null;
+
+  const controller = api.mountGames(host, {
+    onStateChange: (s) => { lastState = s; },
+    onExit: (meta) => { exitPayload = meta; }
+  });
+
+  const stage = host.children[0];
+  assert.equal(stage.dataset.eduitGamesHome, 'true');
+  assert.equal(stage.dataset.eduitGamesView, 'home');
+
+  const storyCard = stage.querySelector('[data-eduit-activity="storytime"]');
+  const sumoCard = stage.querySelector('[data-eduit-activity="sumophonics"]');
+  assert.ok(storyCard);
+  assert.ok(sumoCard);
+  assert.equal(storyCard.dataset.storytimeIdentity, 'kids_episodes');
+  assert.equal(sumoCard.dataset.sumoTileId, 'eduit:sumophonics');
+
+  const adultNotes = stage.querySelector('.eduit-grownup-notes');
+  assert.ok(adultNotes);
+  assert.equal(adultNotes.tagName, 'DETAILS');
+  assert.equal(Boolean(adultNotes.open), false);
+
+  // Track focus restoration when returning from Storytime.
+  let storyFocusCalls = 0;
+  storyCard.click();
+  assert.equal(stage.dataset.eduitGamesView, 'storytime');
+  const frame = stage.querySelector('.eduit-storytime-frame');
+  assert.ok(frame);
+  assert.equal(frame.getAttribute('src'), '/eduit/storytime/?embed=1');
+
+  const returnBtn = stage.querySelector('[data-eduit-games-return="true"]');
+  assert.ok(returnBtn);
+  const origQuery = stage.querySelector.bind(stage);
+  stage.querySelector = function (sel) {
+    const found = origQuery(sel);
+    if (sel === '[data-eduit-activity="storytime"]' && found) {
+      const origFocus = found.focus.bind(found);
+      found.focus = () => { storyFocusCalls++; origFocus(); };
+    }
+    return found;
+  };
+  returnBtn.click();
+  assert.equal(frame.getAttribute('src'), 'about:blank');
+  assert.equal(stage.dataset.eduitGamesView, 'home');
+  assert.equal(lastState.selectedActivity, 'storytime');
+  assert.equal(storyFocusCalls, 1);
+  assert.equal(stage.querySelector('[data-eduit-activity="storytime"]').dataset.selected, 'true');
+  stage.querySelector = origQuery;
+
+  // Enter Sumo Phonics, solve first phoneme (/m/), and Escape back to Games home.
+  stage.querySelector('[data-eduit-activity="sumophonics"]').click();
+  assert.equal(stage.dataset.eduitGamesView, 'sumophonics');
+  const mBtn = stage.querySelectorAll('.sumo-letter-btn').find(b => b.dataset.sumoLetter === 'M');
+  assert.ok(mBtn);
+  mBtn.click();
+  assert.equal(lastState.sumoState.roundIndex, 1);
+
+  const cancelBeforeEscape = getCancelCount();
+  stage.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.ok(getCancelCount() > cancelBeforeEscape);
+  assert.equal(stage.dataset.eduitGamesView, 'home');
+  assert.equal(exitPayload, null);
+  assert.equal(stage.querySelector('[data-eduit-activity="sumophonics"]').dataset.selected, 'true');
+
+  // Re-entering Sumo Phonics preserves round 1 (/s/) in-memory state.
+  stage.querySelector('[data-eduit-activity="sumophonics"]').click();
+  const sBtn = stage.querySelectorAll('.sumo-letter-btn').find(b => b.dataset.sumoLetter === 'S');
+  assert.ok(sBtn);
+  stage.dispatchEvent({ type: 'keydown', key: 'Escape' });
+
+  // Back on Games home invokes onExit to leave EDUIT Games stage.
+  stage.querySelector('.eduit-games-back-btn').click();
+  assert.equal(exitPayload.reason, 'back');
+  controller.dispose();
+});
+
 console.log(`eduit_sumo_phonics_vm.mjs: ${checks} passed.`);
