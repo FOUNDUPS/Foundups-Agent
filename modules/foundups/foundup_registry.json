@@ -1216,6 +1216,38 @@
       "website_url": null,
       "portfolio_ready": false,
       "notes": "Location-first marketplace PoC for independent teachers and learners. Phase 1 scaffold only: declarative contracts, manifest, and hidden registry row; no live venue consent, bookings, payments, AutoPost API, or public domain deployment."
+    },
+    {
+      "foundup_id": "cc_chicken",
+      "project_ticker": "CHUCK",
+      "display_name": "Chuck Chuck Chickens",
+      "entity_type": "foundup",
+      "module_path": "modules/foundups/cc_chicken",
+      "stage": "incubating",
+      "tier": "F0_DAE",
+      "implementation_status": "SPECIFIED",
+      "public_surface_status": "hidden",
+      "poc_status": "poc",
+      "prototype_gate_status": "pending",
+      "manifest_status": "exists",
+      "manifest_path": "modules/foundups/cc_chicken/foundup_manifest.json",
+      "hermes_openclaw_build_status": "scaffold",
+      "token_status": "TOKEN_DEFERRED",
+      "token_symbol": null,
+      "evidence_docs": [
+        "modules/foundups/cc_chicken/README.md"
+      ],
+      "next_slice": "CC_CHICKEN_ROUTE_PROTOTYPE",
+      "public_url_or_route": null,
+      "mall_entry_status": "not_listed",
+      "invite_required": true,
+      "notes": "Local simulation. Synthetic orders only. No live pilot.",
+      "audit_date": "2026-12-13",
+      "auditor": "0102-ANTIGRAVITY",
+      "portfolio_status": "not_portfolio",
+      "portfolio_ready": false,
+      "poc_landing_status": "none",
+      "public_summary": "A neighborhood egg route that counts volunteer time and host credits."
     }
   ]
 }
