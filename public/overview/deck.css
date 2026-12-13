@@ -20,8 +20,13 @@ button, summary { font: inherit; cursor: pointer; }
   gap: 18px;
   padding: 12px var(--page-pad);
 }
-.mast { justify-content: space-between; position: relative; z-index: 2; border-bottom: 1px solid var(--rule); }
+.mast { justify-content: space-between; position: relative; z-index: 2; border-bottom: 1px solid var(--rule); flex-wrap: wrap; gap: 10px 16px; }
 .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 780; text-decoration: none; font-size: 21px; letter-spacing: -.06em; }
+.deck-score-badge { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 999px; background: rgba(255,255,255,.55); color: var(--muted); font-size: 12px; line-height: 1.25; }
+.deck-score-label { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; color: var(--ink); }
+.deck-score-status { font-weight: 750; color: var(--ink); }
+.deck-score-metrics { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
+.deck-score-metrics b { color: var(--ink); font-weight: 650; }
 .brand img { width: 42px; height: auto; }
 .sources summary { padding: 12px 0 12px 8px; font-size: 15px; font-weight: 600; }
 .source-list {

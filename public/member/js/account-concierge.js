@@ -412,12 +412,103 @@
   var conversationAccountBinding = '';
   var conversationAccessBinding = '';
   var memberPresentationAdmitted = false;
+  var storedClerkUser = null;
+  var storedUserData = null;
+  var memberAuthSession = null;
+  var memberMallPromptEl = null;
 
   function updateConversationAccountBinding(clerkUser) {
     var next = clerkUser && typeof clerkUser.id === 'string' ? clerkUser.id : '';
     if (next === conversationAccountBinding) return;
     conversationAccountBinding = next;
     conversationBindingRevision++;
+  }
+
+  function syncAuthenticatedMemberSession() {
+    var userId = storedClerkUser && typeof storedClerkUser.id === 'string' ? storedClerkUser.id.trim() : '';
+    if (!memberPresentationAdmitted || !userId || (productDiscovery && !discoveryAdmitted)) {
+      memberAuthSession = null;
+    } else {
+      var handle = (storedUserData && typeof storedUserData.username === 'string' && storedUserData.username.trim())
+        ? storedUserData.username.trim()
+        : (storedClerkUser && typeof storedClerkUser.username === 'string' ? storedClerkUser.username.trim() : '');
+      memberAuthSession = {
+        authenticated: true,
+        owner: userId,
+        tenant: 'tenant:' + userId,
+        handle: handle
+      };
+    }
+    if (window.mallTileField && typeof window.mallTileField.setAuthenticatedMemberSession === 'function') {
+      window.mallTileField.setAuthenticatedMemberSession(memberAuthSession);
+    }
+    renderMemberMallPrompt();
+    return memberAuthSession;
+  }
+
+  function ensureTileFieldSessionSynced() {
+    if (!window.mallTileField || typeof window.mallTileField.setAuthenticatedMemberSession !== 'function') return false;
+    var active = typeof window.mallTileField.getAuthenticatedMemberSession === 'function'
+      ? window.mallTileField.getAuthenticatedMemberSession()
+      : null;
+    var activeOwner = active ? active.owner : '';
+    var expectedOwner = memberAuthSession ? memberAuthSession.owner : '';
+    var activeTenant = active ? active.tenant : '';
+    var expectedTenant = memberAuthSession ? memberAuthSession.tenant : '';
+    if (Boolean(active) !== Boolean(memberAuthSession) || activeOwner !== expectedOwner || activeTenant !== expectedTenant) {
+      window.mallTileField.setAuthenticatedMemberSession(memberAuthSession);
+    }
+    return true;
+  }
+
+  function ensureMemberMallPromptEl() {
+    if (memberMallPromptEl) return memberMallPromptEl;
+    var conciergeHost = plane.querySelector('[data-reddog-concierge]');
+    if (!conciergeHost) return null;
+    memberMallPromptEl = document.createElement('section');
+    memberMallPromptEl.className = 'reddog-member-mall-prompt';
+    memberMallPromptEl.setAttribute('data-reddog-member-mall-prompt', '');
+    memberMallPromptEl.hidden = true;
+    conciergeHost.appendChild(memberMallPromptEl);
+    return memberMallPromptEl;
+  }
+
+  function renderMemberMallPrompt() {
+    var host = memberMallPromptEl || ensureMemberMallPromptEl();
+    if (!host) return;
+    var tf = window.mallTileField;
+    var pending = tf && typeof tf.getPendingMemberMallRequest === 'function' ? tf.getPendingMemberMallRequest() : null;
+    if (!pending || !memberAuthSession) {
+      host.hidden = true;
+      host.innerHTML = '';
+      return;
+    }
+    host.hidden = false;
+    var actionTitle = pending.alreadyExists ? 'Open Existing Private Mall?' : 'Create Private Member Mall?';
+    var lineageText = Array.isArray(pending.civic_parent_lineage) ? pending.civic_parent_lineage.join(' -> ') : 'hpc';
+    host.innerHTML = '<div class="reddog-member-mall-card">'
+      + '<div class="reddog-member-mall-heading">' + esc(actionTitle) + '</div>'
+      + '<div class="reddog-member-mall-detail">'
+      + '<span><strong>' + esc(pending.title) + '</strong></span>'
+      + '<span>Owner: ' + esc(pending.owner) + ' · Parent lineage: ' + esc(lineageText) + '</span>'
+      + '</div>'
+      + '<div class="reddog-member-mall-actions">'
+      + '<button type="button" class="reddog-tool-pill" data-reddog-member-mall-confirm="' + esc(pending.token) + '">Confirm</button>'
+      + '<button type="button" class="reddog-tool-pill" data-reddog-member-mall-cancel="' + esc(pending.token) + '">Cancel</button>'
+      + '</div>'
+      + '</div>';
+    var confirmBtn = host.querySelector('[data-reddog-member-mall-confirm]');
+    var cancelBtn = host.querySelector('[data-reddog-member-mall-cancel]');
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', function () {
+        api.confirmMemberMall({ token: pending.token });
+      });
+    }
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        api.cancelMemberMall({ token: pending.token });
+      });
+    }
   }
 
   function getConversationContext() {
@@ -772,7 +863,10 @@
     signOutBtn.addEventListener('click', async function () {
       if (productDiscovery && !discoveryAdmitted) return;
       memberPresentationAdmitted = false;
+      storedClerkUser = null;
+      storedUserData = null;
       updateConversationAccountBinding(null);
+      syncAuthenticatedMemberSession();
       try {
         if (window.Clerk) await window.Clerk.signOut();
       } finally {
@@ -1927,6 +2021,7 @@
     injectChannels();
     injectSavedVideos();
     injectWatchHistory();
+    renderMemberMallPrompt();
   };
 
   // ---- public API: window.redDog ----
@@ -1956,7 +2051,12 @@
     isPresentationAdmitted: () => memberPresentationAdmitted,
     setMemberAdmission: function (admitted) {
       memberPresentationAdmitted = admitted === true;
-      if (!memberPresentationAdmitted) updateConversationAccountBinding(null);
+      if (!memberPresentationAdmitted) {
+        storedClerkUser = null;
+        storedUserData = null;
+        updateConversationAccountBinding(null);
+      }
+      syncAuthenticatedMemberSession();
       renderConversationSurface();
       return memberPresentationAdmitted;
     },
@@ -1994,6 +2094,123 @@
       injectChannels();
       toggleSearchInput(true);
     },
+    getAuthenticatedMemberSession: function () {
+      return memberAuthSession ? Object.assign({}, memberAuthSession) : null;
+    },
+    handleSpokenRequest: function (utterance, options) {
+      options = options || {};
+      var channel = options.channel === 'text' ? 'text' : 'voice';
+      ensureTileFieldSessionSynced();
+      var dispatcher = window.pfmallControlDispatcher;
+      var outcome;
+      if (dispatcher && typeof dispatcher.dispatch === 'function') {
+        var dispPayload = Object.assign({}, options, { input: utterance, channel: channel });
+        var dispRes = dispatcher.dispatch('voice_or_text_intent', dispPayload);
+        outcome = dispRes && dispRes.status === 'ok' && dispRes.result && dispRes.result.intent
+          ? dispRes.result.intent
+          : {
+            action: 'member_mall_denied',
+            ok: false,
+            error: (dispRes && dispRes.error) || { code: 'request_failed', message: 'Spoken request failed' }
+          };
+      } else if (window.mallTileField && typeof window.mallTileField.applyVoiceOrTextIntent === 'function') {
+        outcome = window.mallTileField.applyVoiceOrTextIntent(utterance, channel, options);
+      } else {
+        outcome = { action: 'unavailable', ok: false, error: { code: 'api_unavailable', message: 'mallTileField unavailable' } };
+      }
+      if (outcome && outcome.action === 'member_mall_confirm_required') {
+        emitRedDogCommand('member_mall_create_requested', {
+          token: outcome.token,
+          proposal: outcome.proposal,
+          channel: channel
+        });
+        renderMemberMallPrompt();
+      } else if (outcome && (outcome.action === 'member_mall_created' || outcome.action === 'member_mall_idempotent')) {
+        emitRedDogCommand('member_mall_create_confirmed', {
+          mall: outcome.mall,
+          created: !!outcome.created,
+          idempotent: !!outcome.idempotent
+        });
+        renderMemberMallPrompt();
+      } else if (outcome && outcome.action === 'member_mall_cancelled') {
+        emitRedDogCommand('member_mall_create_cancelled', { cancelled: true });
+        renderMemberMallPrompt();
+      }
+      return outcome;
+    },
+    confirmMemberMall: function (options) {
+      ensureTileFieldSessionSynced();
+      var dispatcher = window.pfmallControlDispatcher;
+      var res;
+      if (dispatcher && typeof dispatcher.dispatch === 'function') {
+        var dRes = dispatcher.dispatch('confirm_member_mall', options || {});
+        res = dRes.status === 'ok' ? dRes.result : { ok: false, status: 'error', error: dRes.error };
+      } else if (window.mallTileField && typeof window.mallTileField.confirmMemberMallCreate === 'function') {
+        res = window.mallTileField.confirmMemberMallCreate(options || {});
+      } else {
+        res = { ok: false, status: 'error', error: { code: 'api_unavailable', message: 'mallTileField unavailable' } };
+      }
+      renderMemberMallPrompt();
+      if (res && res.ok) {
+        emitRedDogCommand('member_mall_create_confirmed', {
+          mall: res.mall,
+          created: !!res.created,
+          idempotent: !!res.idempotent
+        });
+      }
+      return res;
+    },
+    cancelMemberMall: function (options) {
+      ensureTileFieldSessionSynced();
+      var dispatcher = window.pfmallControlDispatcher;
+      var res;
+      if (dispatcher && typeof dispatcher.dispatch === 'function') {
+        var dRes = dispatcher.dispatch('cancel_member_mall', options || {});
+        res = dRes.status === 'ok' ? dRes.result : { ok: false, status: 'error', error: dRes.error };
+      } else if (window.mallTileField && typeof window.mallTileField.cancelMemberMallCreate === 'function') {
+        res = window.mallTileField.cancelMemberMallCreate(options || {});
+      } else {
+        res = { ok: false, status: 'error', error: { code: 'api_unavailable', message: 'mallTileField unavailable' } };
+      }
+      renderMemberMallPrompt();
+      if (res && res.ok) {
+        emitRedDogCommand('member_mall_create_cancelled', { cancelled: true });
+      }
+      return res;
+    },
+    getMemberMalls: function (options) {
+      ensureTileFieldSessionSynced();
+      if (!window.mallTileField || typeof window.mallTileField.getMemberMalls !== 'function') return [];
+      return window.mallTileField.getMemberMalls(options || {});
+    },
+    openMemberMall: function (mallId, options) {
+      ensureTileFieldSessionSynced();
+      if (!window.mallTileField || typeof window.mallTileField.openMemberMall !== 'function') {
+        return { ok: false, status: 'error', error: { code: 'api_unavailable', message: 'mallTileField unavailable' } };
+      }
+      var res = window.mallTileField.openMemberMall(mallId, options || {});
+      if (res && res.ok) {
+        emitRedDogCommand('open_member_mall', { mallId: res.mall && res.mall.mall_id });
+      }
+      return res;
+    },
+    returnToCaller: function (options) {
+      ensureTileFieldSessionSynced();
+      var dispatcher = window.pfmallControlDispatcher;
+      var res;
+      if (dispatcher && typeof dispatcher.dispatch === 'function') {
+        var dRes = dispatcher.dispatch('return_member_mall_caller', options || {});
+        res = dRes.status === 'ok' ? dRes.result : { ok: false, status: 'error', error: dRes.error };
+      } else if (window.mallTileField && typeof window.mallTileField.returnToCaller === 'function') {
+        res = window.mallTileField.returnToCaller(options || {});
+      } else {
+        res = { ok: false, status: 'error', error: { code: 'api_unavailable', message: 'mallTileField unavailable' } };
+      }
+      if (res && res.ok) {
+        emitRedDogCommand('member_mall_return_to_caller', { surface: res.surface });
+      }
+      return res;
+    },
     // Saved Videos
     openSaved: function () { injectSavedVideos(); executeMode('saved'); },
     refreshSaved: function () { renderSavedVideos(); },
@@ -2023,7 +2240,10 @@
       var avatarPlaceholder = plane.querySelector('[data-account-avatar-placeholder]');
       var nameEl = plane.querySelector('[data-account-name]');
       var handleEl = plane.querySelector('[data-account-handle]');
+      storedClerkUser = clerkUser || null;
+      storedUserData = userData || null;
       updateConversationAccountBinding(clerkUser);
+      syncAuthenticatedMemberSession();
       renderConversationSurface();
 
       // Avatar: use Clerk profile image if available
@@ -2288,7 +2508,10 @@
       attachedChannels = {};
       verificationAlerts = {};
       verificationAlertCount = 0;
+      storedClerkUser = null;
+      storedUserData = null;
       updateConversationAccountBinding(null);
+      syncAuthenticatedMemberSession();
       currentMode = 'idle';
       clearTimeout(tapTimer);
       clearTimeout(holdTimer);

@@ -93,6 +93,14 @@
     if (Math.abs(dx) >= 56 && Math.abs(dx) > 2 * Math.abs(dy)) { lastSwipe = performance.now(); go(current + (dx < 0 ? 1 : -1)); }
   }, {passive: true});
 
+  if (typeof window !== 'undefined' && window.foundupDeckScore && typeof window.foundupDeckScore.mount === 'function') {
+    window.foundupDeckScore.mount({
+      container: document.querySelector('.mast'),
+      main: document.querySelector('main[data-foundup-id]'),
+      insertBefore: sources,
+      document: document
+    });
+  }
   document.body.classList.add('presenting');
   controls.hidden = false;
   render();

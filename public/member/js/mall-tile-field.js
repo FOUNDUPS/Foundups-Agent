@@ -46,6 +46,14 @@
   var currentFieldScope = null;  // null = all, 'personal' = 012 lanes only
   var fullCatalog = [];  // Unscoped catalog reference
 
+  // Authenticated Private Member Mall state (MALL-REDDOG-MEMBER-CREATE-20261208)
+  var MEMBER_MALL_STORAGE_PREFIX = 'pfmall_member_malls_v1:';
+  var MEMBER_MALL_CALLER_PREFIX = 'pfmall_member_mall_caller_v1:';
+  var memberAuthSession = null;
+  var pendingMemberMallRequest = null;
+  var activeMemberMallCaller = null;
+  var memberMallTokenCounter = 0;
+
   // Optional spatial projection. The catalog still has one owner; rows contain
   // stable listing IDs, never independent Mall instances or synthetic FoundUps.
   var groupDefinitions = null;
@@ -2789,7 +2797,8 @@
     if (append && end <= start) return;
     if (!append) activeFlippedTile = null;
     var phoneLazyPosters = isPhonePatchViewport();
-    var grouped = groupDefinitions !== null && expandedFoundUp === null;
+    var grouped = groupDefinitions !== null && expandedFoundUp === null &&
+      !(currentFieldScope && currentFieldScope.type === 'member_mall');
     var memberPlayer = usesMemberVideoPlayer();
     var desktopGrid = memberPlayer && desktopPosterBrowsing && layoutMode === 'grid';
     visibleGroups = grouped ? resolveGroups() : [];
@@ -3029,6 +3038,36 @@
         var existingTail = tileField.querySelector('.mall-video-grid-tail');
         if (existingTail) tileField.insertBefore(addDocBtn, existingTail);
         else tileField.appendChild(addDocBtn);
+      }
+    }
+    if (!append && currentFieldScope && currentFieldScope.type === 'member_mall') {
+      var activeOwned = readMemberMallsForSession();
+      var currentMall = activeOwned.find(function(item) {
+        return !currentFieldScope.mallId || item.mall_id === currentFieldScope.mallId;
+      }) || activeOwned[0] || null;
+      if (currentMall) {
+        var existingMemberBanner = tileField.querySelector('[data-member-mall-view]');
+        if (existingMemberBanner) existingMemberBanner.remove();
+        var memberBanner = document.createElement('div');
+        memberBanner.className = 'mall-member-mall-banner';
+        memberBanner.setAttribute('data-member-mall-view', 'true');
+        memberBanner.setAttribute('data-member-mall-id', currentMall.mall_id);
+        memberBanner.setAttribute('data-member-mall-owner', currentMall.owner);
+        memberBanner.setAttribute('data-member-mall-tenant', currentMall.tenant);
+        memberBanner.setAttribute('data-member-mall-parent', currentMall.parent_foundup_id || 'hpc');
+        memberBanner.innerHTML =
+          '<div class="mall-member-mall-meta">' +
+            '<strong class="mall-member-mall-title">' + escapeHtml(currentMall.title || 'My Private Mall') + '</strong>' +
+            '<span class="mall-member-mall-badge">Private · ' + escapeHtml(currentMall.creator_display || currentMall.owner) +
+              ' · Civic parent: ' + escapeHtml(String(currentMall.parent_foundup_id || 'hpc').toUpperCase()) + '</span>' +
+          '</div>' +
+          '<button type="button" class="mall-member-return-btn" data-member-mall-return="true">&larr; Return to Mall</button>';
+        var returnBtn = memberBanner.querySelector('[data-member-mall-return]');
+        if (returnBtn) {
+          returnBtn.addEventListener('click', function() { returnToCaller(); });
+        }
+        if (tileField.firstChild) tileField.insertBefore(memberBanner, tileField.firstChild);
+        else tileField.appendChild(memberBanner);
       }
     }
     syncDesktopBlockNav();
@@ -5125,11 +5164,36 @@
     }
 
     if (scope.type === 'personal') {
-      // Filter to 012 lanes only
+      // Filter to 012 lanes only, plus authenticated member's own private Malls if any
       var personal = fullCatalog.filter(function(item) {
         return item.creator === '012' || item.tags?.includes('012-lane');
       });
+      var ownedMalls = readMemberMallsForSession();
+      if (ownedMalls.length) {
+        var seenOwned = Object.create(null);
+        personal.forEach(function(item) {
+          if (item && item.foundup_id) seenOwned[item.foundup_id] = true;
+        });
+        ownedMalls.forEach(function(m) {
+          if (!seenOwned[m.foundup_id]) personal.push(m);
+        });
+      }
       return sortScopedResults(personal);
+    }
+
+    if (scope.type === 'member_mall') {
+      if (!memberAuthSession || memberAuthSession.authenticated !== true) {
+        return [];
+      }
+      var memberOwned = readMemberMallsForSession();
+      if (scope.mallId) {
+        return memberOwned.filter(function(item) {
+          return item.mall_id === scope.mallId &&
+            item.owner === memberAuthSession.owner &&
+            item.tenant === memberAuthSession.tenant;
+        });
+      }
+      return memberOwned;
     }
 
     if (scope.type === 'creator' && scope.query) {
@@ -5199,6 +5263,20 @@
       clearFieldScope();
       return;
     }
+    if (options.type === 'member_mall') {
+      if (!memberAuthSession || memberAuthSession.authenticated !== true) {
+        clearFieldScope();
+        return false;
+      }
+      var ownedList = readMemberMallsForSession();
+      var matchedOwned = options.mallId
+        ? ownedList.filter(function(item) { return item.mall_id === options.mallId; })
+        : ownedList;
+      if (!matchedOwned.length) {
+        clearFieldScope();
+        return false;
+      }
+    }
     if (fractalGraph) {
       exitFractalMode({ skipRender: true });
     }
@@ -5208,9 +5286,12 @@
     mallCatalog = filterByScope(options);
     originalOrder = mallCatalog.slice();
     currentProjection = 'default';
-    renderTiles();
-    bindInteractions();
-    updateProjectionChips();
+    if (tileField) {
+      renderTiles();
+      bindInteractions();
+      updateProjectionChips();
+    }
+    return true;
   }
 
   /**
@@ -5283,9 +5364,11 @@
     mallCatalog = fullCatalog.slice();
     originalOrder = mallCatalog.slice();
     currentProjection = 'default';
-    renderTiles();
-    bindInteractions();
-    updateProjectionChips();
+    if (tileField) {
+      renderTiles();
+      bindInteractions();
+      updateProjectionChips();
+    }
   }
 
   /**
@@ -5294,6 +5377,624 @@
    */
   function getFieldScope() {
     return currentFieldScope;
+  }
+
+  // ========== Authenticated Private Member Mall Creation (MALL-REDDOG-MEMBER-CREATE-20261208) ==========
+
+  function cloneJsonSafe(val) {
+    if (val === null || val === undefined) return null;
+    try {
+      return JSON.parse(JSON.stringify(val));
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function stableMemberHash(input) {
+    var str = String(input || '');
+    var hash = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = (hash + (hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24)) >>> 0;
+    }
+    return hash.toString(16).padStart(8, '0');
+  }
+
+  function memberMallStorageKey(tenant) {
+    return MEMBER_MALL_STORAGE_PREFIX + encodeURIComponent(String(tenant || ''));
+  }
+
+  function memberMallCallerKey(tenant) {
+    return MEMBER_MALL_CALLER_PREFIX + encodeURIComponent(String(tenant || ''));
+  }
+
+  function safeStorageGet(storageObj, key) {
+    try {
+      if (!storageObj || typeof storageObj.getItem !== 'function') return null;
+      return storageObj.getItem(key);
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function safeStorageSet(storageObj, key, val) {
+    try {
+      if (!storageObj || typeof storageObj.setItem !== 'function') return false;
+      storageObj.setItem(key, val);
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function safeStorageRemove(storageObj, key) {
+    try {
+      if (!storageObj || typeof storageObj.removeItem !== 'function') return false;
+      storageObj.removeItem(key);
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function sanitizeMemberMallTitle(rawTitle, handle) {
+    if (typeof rawTitle === 'string') {
+      var cleaned = rawTitle.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (cleaned) return cleaned;
+    }
+    if (handle) {
+      var cleanHandle = String(handle).replace(/^@+/, '').replace(/[^\w.-]/g, '').slice(0, 40);
+      if (cleanHandle) return '@' + cleanHandle + ' Private Mall';
+    }
+    return 'My Private Mall';
+  }
+
+  function verifyMemberSessionAndPayload(payload) {
+    if (!memberAuthSession || memberAuthSession.authenticated !== true ||
+        typeof memberAuthSession.owner !== 'string' || !memberAuthSession.owner ||
+        typeof memberAuthSession.tenant !== 'string' || !memberAuthSession.tenant) {
+      return {
+        ok: false,
+        status: 'error',
+        error: {
+          code: 'unauthenticated',
+          message: 'Signed-in member session required for private Mall operations.'
+        }
+      };
+    }
+    if (payload && typeof payload === 'object') {
+      var ownerFields = ['owner', 'owner_id', 'ownerId', 'principalId', 'principal_id'];
+      for (var i = 0; i < ownerFields.length; i++) {
+        var oVal = payload[ownerFields[i]];
+        if (oVal !== undefined && oVal !== null && String(oVal).trim() !== '' &&
+            String(oVal).trim() !== memberAuthSession.owner) {
+          return {
+            ok: false,
+            status: 'error',
+            error: {
+              code: 'owner_tenant_mismatch',
+              message: 'Caller owner does not match authenticated session.'
+            }
+          };
+        }
+      }
+      var tenantFields = ['tenant', 'tenant_id', 'tenantId'];
+      for (var j = 0; j < tenantFields.length; j++) {
+        var tVal = payload[tenantFields[j]];
+        if (tVal !== undefined && tVal !== null && String(tVal).trim() !== '' &&
+            String(tVal).trim() !== memberAuthSession.tenant) {
+          return {
+            ok: false,
+            status: 'error',
+            error: {
+              code: 'owner_tenant_mismatch',
+              message: 'Caller tenant does not match authenticated session.'
+            }
+          };
+        }
+      }
+    }
+    return { ok: true, session: memberAuthSession };
+  }
+
+  function isValidOwnedMemberMall(item, session) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+    if (!session || session.authenticated !== true) return false;
+    return typeof item.mall_id === 'string' && /^member_mall_[a-f0-9]{8}$/.test(item.mall_id) &&
+      item.owner === session.owner &&
+      item.tenant === session.tenant &&
+      item.visibility === 'private' &&
+      item.entity_type === 'member_mall' &&
+      item.parent_foundup_id === 'hpc';
+  }
+
+  function readMemberMallsForSession() {
+    if (!memberAuthSession || memberAuthSession.authenticated !== true) return [];
+    var store = typeof localStorage !== 'undefined' ? localStorage : null;
+    var raw = safeStorageGet(store, memberMallStorageKey(memberAuthSession.tenant));
+    if (!raw || raw.length > 65536) return [];
+    try {
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function(item) {
+        return isValidOwnedMemberMall(item, memberAuthSession);
+      }).map(cloneJsonSafe).filter(Boolean);
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  function writeMemberMallsForSession(list) {
+    if (!memberAuthSession || memberAuthSession.authenticated !== true) return false;
+    var store = typeof localStorage !== 'undefined' ? localStorage : null;
+    var safeList = (Array.isArray(list) ? list : []).filter(function(item) {
+      return isValidOwnedMemberMall(item, memberAuthSession);
+    });
+    return safeStorageSet(store, memberMallStorageKey(memberAuthSession.tenant), JSON.stringify(safeList));
+  }
+
+  function getHpcReferenceBlueprint() {
+    var hpcEntry = null;
+    for (var i = 0; i < fullCatalog.length; i++) {
+      if (fullCatalog[i] && fullCatalog[i].foundup_id === 'hpc') {
+        hpcEntry = fullCatalog[i];
+        break;
+      }
+    }
+    var parentLineage = ['voteballots', 'hpc'];
+    if (hpcEntry && typeof hpcEntry.parent_foundup_id === 'string' && hpcEntry.parent_foundup_id) {
+      parentLineage = [hpcEntry.parent_foundup_id, 'hpc'];
+    }
+    return {
+      reference_architecture: 'hpc',
+      parent_foundup_id: 'hpc',
+      civic_parent_lineage: parentLineage,
+      tier: (hpcEntry && hpcEntry.tier) || 'F0_DAE',
+      theme: (hpcEntry && hpcEntry.theme) || 'civic',
+      category: 'member_mall'
+    };
+  }
+
+  function setAuthenticatedMemberSession(session) {
+    var prevTenant = memberAuthSession ? memberAuthSession.tenant : null;
+    if (!session || session.authenticated !== true ||
+        typeof session.owner !== 'string' || !session.owner.trim() ||
+        typeof session.tenant !== 'string' || !session.tenant.trim()) {
+      memberAuthSession = null;
+      pendingMemberMallRequest = null;
+      activeMemberMallCaller = null;
+      if (currentFieldScope && currentFieldScope.type === 'member_mall') {
+        clearFieldScope();
+      }
+      return null;
+    }
+    var nextOwner = session.owner.trim();
+    var nextTenant = session.tenant.trim();
+    var nextHandle = typeof session.handle === 'string' ? session.handle.trim() : '';
+    memberAuthSession = {
+      authenticated: true,
+      owner: nextOwner,
+      tenant: nextTenant,
+      handle: nextHandle
+    };
+    if (prevTenant !== nextTenant) {
+      pendingMemberMallRequest = null;
+      activeMemberMallCaller = null;
+      if (currentFieldScope && currentFieldScope.type === 'member_mall') {
+        clearFieldScope();
+      }
+    }
+    return cloneJsonSafe(memberAuthSession);
+  }
+
+  function getAuthenticatedMemberSession() {
+    return memberAuthSession ? cloneJsonSafe(memberAuthSession) : null;
+  }
+
+  function parseMemberMallSpokenIntent(rawInput) {
+    if (typeof rawInput !== 'string') return { matched: false, title: null };
+    var normalized = rawInput.trim().replace(/\s+/g, ' ');
+    if (!normalized || normalized.length > 300) return { matched: false, title: null };
+    var lower = normalized.toLowerCase();
+    var match = lower.match(/^(?:please\s+)?(?:hey\s+red\s*dog[,:\s]+|red\s*dog[,:\s]+)?(?:create|make|build|start|launch|open\s+a\s+new)\s+(?:my\s+|a\s+|an\s+|new\s+|private\s+|member\s+|personal\s+){1,3}mall(?:\s+(?:called|named|for)\s+(.+))?$/i);
+    if (!match) return { matched: false, title: null };
+    var rawTitle = null;
+    if (match[1]) {
+      var origSuffix = normalized.slice(normalized.length - match[1].length).trim().replace(/^["']|["']$/g, '').replace(/[.!?]+$/, '').trim();
+      if (origSuffix) rawTitle = origSuffix.slice(0, 80);
+    }
+    return { matched: true, title: rawTitle };
+  }
+
+  function captureCallerSnapshot(extra) {
+    if (currentFieldScope && currentFieldScope.type === 'member_mall' && activeMemberMallCaller) {
+      return activeMemberMallCaller;
+    }
+    var wrapper = tileFieldWrapper;
+    var scrollTop = wrapper && Number.isFinite(wrapper.scrollTop) ? wrapper.scrollTop : 0;
+    var scrollLeft = wrapper && Number.isFinite(wrapper.scrollLeft) ? wrapper.scrollLeft : 0;
+    var snap = {
+      fieldScope: cloneJsonSafe(currentFieldScope),
+      projection: currentProjection || 'default',
+      layoutMode: layoutMode || 'rows',
+      scrollTop: scrollTop,
+      scrollLeft: scrollLeft,
+      fractalActive: !!fractalGraph,
+      fractalState: fractalGraph ? cloneJsonSafe(getFractalState()) : null,
+      fractalGraph: fractalGraph || null,
+      fractalOptions: fractalGraph ? {
+        allowArchitect: fractalAllowArchitect,
+        sessionScope: fractalSessionScope
+      } : null,
+      surface: extra && typeof extra.callerSurface === 'string' ? extra.callerSurface : (fractalGraph ? 'fractal_mall' : 'flat_mall'),
+      capturedAt: Date.now()
+    };
+    return snap;
+  }
+
+  function persistCallerSnapshot(session, snap) {
+    if (!session || !snap) return;
+    activeMemberMallCaller = snap;
+    var serializable = {
+      fieldScope: snap.fieldScope,
+      projection: snap.projection,
+      layoutMode: snap.layoutMode,
+      scrollTop: snap.scrollTop,
+      scrollLeft: snap.scrollLeft,
+      surface: snap.surface,
+      capturedAt: snap.capturedAt
+    };
+    var sessStore = typeof sessionStorage !== 'undefined' ? sessionStorage : null;
+    safeStorageSet(sessStore, memberMallCallerKey(session.tenant), JSON.stringify(serializable));
+  }
+
+  function loadPersistedCallerSnapshot(session) {
+    if (activeMemberMallCaller) return activeMemberMallCaller;
+    if (!session) return null;
+    var sessStore = typeof sessionStorage !== 'undefined' ? sessionStorage : null;
+    var raw = safeStorageGet(sessStore, memberMallCallerKey(session.tenant));
+    if (!raw || raw.length > 8192) return null;
+    try {
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function clearPersistedCallerSnapshot(session) {
+    activeMemberMallCaller = null;
+    if (!session) return;
+    var sessStore = typeof sessionStorage !== 'undefined' ? sessionStorage : null;
+    safeStorageRemove(sessStore, memberMallCallerKey(session.tenant));
+  }
+
+  function requestMemberMallCreate(payload) {
+    payload = payload || {};
+    var guard = verifyMemberSessionAndPayload(payload);
+    if (!guard.ok) return guard;
+    var session = guard.session;
+
+    var existingList = readMemberMallsForSession();
+    var existing = existingList.length ? existingList[0] : null;
+    var canonicalMallId = 'member_mall_' + stableMemberHash(session.owner + '|' + session.tenant);
+    var blueprint = getHpcReferenceBlueprint();
+    var proposedTitle = existing
+      ? existing.title
+      : sanitizeMemberMallTitle(payload.title || parseMemberMallSpokenIntent(payload.utterance || '').title, session.handle);
+    var channel = payload.channel === 'voice' ? 'voice' : 'text';
+
+    memberMallTokenCounter += 1;
+    var token = 'mmc_' + stableMemberHash(session.owner + '|' + session.tenant) + '_' + memberMallTokenCounter;
+    var callerSnap = captureCallerSnapshot(payload);
+
+    pendingMemberMallRequest = {
+      token: token,
+      owner: session.owner,
+      tenant: session.tenant,
+      handle: session.handle,
+      mall_id: existing ? existing.mall_id : canonicalMallId,
+      title: proposedTitle,
+      channel: channel,
+      utterance: typeof payload.utterance === 'string' ? payload.utterance.slice(0, 300) : '',
+      parent_foundup_id: blueprint.parent_foundup_id,
+      civic_parent_lineage: blueprint.civic_parent_lineage.slice(),
+      alreadyExists: !!existing,
+      callerSnapshot: callerSnap,
+      createdAt: Date.now()
+    };
+
+    return {
+      ok: true,
+      status: 'confirmation_required',
+      pending: true,
+      alreadyExists: !!existing,
+      existingMallId: existing ? existing.mall_id : null,
+      token: token,
+      proposal: {
+        mall_id: pendingMemberMallRequest.mall_id,
+        title: pendingMemberMallRequest.title,
+        owner: session.owner,
+        tenant: session.tenant,
+        visibility: 'private',
+        parent_foundup_id: blueprint.parent_foundup_id,
+        civic_parent_lineage: blueprint.civic_parent_lineage.slice(),
+        reference_architecture: blueprint.reference_architecture
+      }
+    };
+  }
+
+  function confirmMemberMallCreate(options) {
+    options = options || {};
+    var guard = verifyMemberSessionAndPayload(options);
+    if (!guard.ok) return guard;
+    var session = guard.session;
+
+    var existingList = readMemberMallsForSession();
+    var existing = existingList.length ? existingList[0] : null;
+
+    if (!pendingMemberMallRequest) {
+      if (existing) {
+        if (!currentFieldScope || currentFieldScope.type !== 'member_mall') {
+          persistCallerSnapshot(session, captureCallerSnapshot(options));
+          setFieldScope({ type: 'member_mall', mallId: existing.mall_id });
+          window.mallStateRestore?.save?.();
+        }
+        return {
+          ok: true,
+          status: 'ok',
+          created: false,
+          idempotent: true,
+          mall: cloneJsonSafe(existing),
+          mallCount: existingList.length
+        };
+      }
+      return {
+        ok: false,
+        status: 'error',
+        error: {
+          code: 'no_pending_request',
+          message: 'No pending private Mall creation request to confirm.'
+        }
+      };
+    }
+
+    if (pendingMemberMallRequest.owner !== session.owner ||
+        pendingMemberMallRequest.tenant !== session.tenant ||
+        (options.token && options.token !== pendingMemberMallRequest.token)) {
+      return {
+        ok: false,
+        status: 'error',
+        error: {
+          code: 'confirmation_mismatch',
+          message: 'Confirmation token or session does not match pending private Mall request.'
+        }
+      };
+    }
+
+    var pending = pendingMemberMallRequest;
+    pendingMemberMallRequest = null;
+
+    if (existing) {
+      if (!currentFieldScope || currentFieldScope.type !== 'member_mall') {
+        persistCallerSnapshot(session, pending.callerSnapshot || captureCallerSnapshot(options));
+        setFieldScope({ type: 'member_mall', mallId: existing.mall_id });
+        window.mallStateRestore?.save?.();
+      }
+      return {
+        ok: true,
+        status: 'ok',
+        created: false,
+        idempotent: true,
+        mall: cloneJsonSafe(existing),
+        mallCount: existingList.length
+      };
+    }
+
+    var blueprint = getHpcReferenceBlueprint();
+    var record = {
+      mall_id: pending.mall_id,
+      foundup_id: pending.mall_id,
+      title: pending.title,
+      name: pending.title,
+      entity: pending.title,
+      owner: session.owner,
+      tenant: session.tenant,
+      creator: session.owner,
+      creator_display: session.handle ? '@' + session.handle.replace(/^@+/, '') : session.owner,
+      visibility: 'private',
+      privacy: 'private_member_owned',
+      entity_type: 'member_mall',
+      parent_foundup_id: blueprint.parent_foundup_id,
+      reference_architecture: blueprint.reference_architecture,
+      civic_parent_lineage: blueprint.civic_parent_lineage.slice(),
+      mall_entry_status: 'private_member_owned',
+      category: blueprint.category,
+      theme: blueprint.theme,
+      tier: blueprint.tier,
+      source_type: 'member_mall',
+      status: 'active',
+      launch_readiness: 'private_member_owned',
+      tags: ['member-mall', 'private', 'hpc-lineage'],
+      videos: [],
+      video_count: 0,
+      created_at: new Date().toISOString(),
+      request_channel: pending.channel
+    };
+
+    if (!writeMemberMallsForSession([record])) {
+      return {
+        ok: false,
+        status: 'error',
+        error: {
+          code: 'storage_unavailable',
+          message: 'Unable to persist private Mall for authenticated member.'
+        }
+      };
+    }
+
+    persistCallerSnapshot(session, pending.callerSnapshot || captureCallerSnapshot(options));
+    setFieldScope({ type: 'member_mall', mallId: record.mall_id });
+    window.mallStateRestore?.save?.();
+
+    return {
+      ok: true,
+      status: 'ok',
+      created: true,
+      idempotent: false,
+      mall: cloneJsonSafe(record),
+      mallCount: 1
+    };
+  }
+
+  function cancelMemberMallCreate(options) {
+    options = options || {};
+    var guard = verifyMemberSessionAndPayload(options);
+    if (!guard.ok) {
+      pendingMemberMallRequest = null;
+      return guard;
+    }
+    if (pendingMemberMallRequest && options.token && options.token !== pendingMemberMallRequest.token) {
+      return {
+        ok: false,
+        status: 'error',
+        error: {
+          code: 'confirmation_mismatch',
+          message: 'Cancellation token does not match pending request.'
+        }
+      };
+    }
+    pendingMemberMallRequest = null;
+    return {
+      ok: true,
+      status: 'cancelled',
+      cancelled: true,
+      created: false,
+      mallCount: readMemberMallsForSession().length
+    };
+  }
+
+  function getPendingMemberMallRequest() {
+    if (!pendingMemberMallRequest || !memberAuthSession || memberAuthSession.authenticated !== true) return null;
+    if (pendingMemberMallRequest.owner !== memberAuthSession.owner ||
+        pendingMemberMallRequest.tenant !== memberAuthSession.tenant) return null;
+    return cloneJsonSafe({
+      token: pendingMemberMallRequest.token,
+      mall_id: pendingMemberMallRequest.mall_id,
+      title: pendingMemberMallRequest.title,
+      owner: pendingMemberMallRequest.owner,
+      tenant: pendingMemberMallRequest.tenant,
+      parent_foundup_id: pendingMemberMallRequest.parent_foundup_id,
+      civic_parent_lineage: pendingMemberMallRequest.civic_parent_lineage,
+      alreadyExists: pendingMemberMallRequest.alreadyExists
+    });
+  }
+
+  function getMemberMalls(options) {
+    var guard = verifyMemberSessionAndPayload(options);
+    if (!guard.ok) return [];
+    return readMemberMallsForSession();
+  }
+
+  function openMemberMall(mallId, options) {
+    options = options || {};
+    var guard = verifyMemberSessionAndPayload(options);
+    if (!guard.ok) return guard;
+    var session = guard.session;
+    var owned = readMemberMallsForSession();
+    var target = null;
+    if (typeof mallId === 'string' && mallId.trim()) {
+      for (var i = 0; i < owned.length; i++) {
+        if (owned[i].mall_id === mallId.trim() && owned[i].owner === session.owner && owned[i].tenant === session.tenant) {
+          target = owned[i];
+          break;
+        }
+      }
+    } else if (owned.length) {
+      target = owned[0];
+    }
+    if (!target) {
+      return {
+        ok: false,
+        status: 'error',
+        error: {
+          code: 'not_found_or_forbidden',
+          message: 'Private Mall does not exist in authenticated member tenant.'
+        }
+      };
+    }
+    if (!currentFieldScope || currentFieldScope.type !== 'member_mall') {
+      persistCallerSnapshot(session, captureCallerSnapshot(options));
+    }
+    setFieldScope({ type: 'member_mall', mallId: target.mall_id });
+    window.mallStateRestore?.save?.();
+    return {
+      ok: true,
+      status: 'ok',
+      mall: cloneJsonSafe(target)
+    };
+  }
+
+  function returnToCaller(options) {
+    options = options || {};
+    var guard = verifyMemberSessionAndPayload(options);
+    if (!guard.ok) return guard;
+    var session = guard.session;
+    var snap = loadPersistedCallerSnapshot(session);
+    clearPersistedCallerSnapshot(session);
+
+    if (snap && snap.fractalActive && snap.fractalGraph) {
+      currentFieldScope = snap.fieldScope && snap.fieldScope.type !== 'member_mall' ? snap.fieldScope : null;
+      mallCatalog = fullCatalog.slice();
+      originalOrder = mallCatalog.slice();
+      loadFractalGraph(snap.fractalGraph, snap.fractalOptions || {});
+      if (snap.fractalState) {
+        restoreFractalNavigationState(snap.fractalState);
+      }
+      if (tileFieldWrapper && typeof snap.scrollTop === 'number') {
+        tileFieldWrapper.scrollTop = snap.scrollTop;
+        tileFieldWrapper.scrollLeft = snap.scrollLeft || 0;
+      }
+      window.mallStateRestore?.save?.();
+      return {
+        ok: true,
+        status: 'ok',
+        restored: true,
+        surface: 'fractal_mall',
+        caller: cloneJsonSafe(snap.fractalState)
+      };
+    }
+
+    if (snap && snap.fieldScope && snap.fieldScope.type && snap.fieldScope.type !== 'member_mall') {
+      setFieldScope(snap.fieldScope);
+    } else {
+      clearFieldScope();
+    }
+    if (snap && snap.projection && snap.projection !== 'default') {
+      setProjection(snap.projection, { preserveScope: true });
+    }
+    if (snap && snap.layoutMode && ['rows', 'grid'].indexOf(snap.layoutMode) !== -1) {
+      layoutMode = snap.layoutMode;
+      if (tileField) renderTiles();
+    }
+    if (tileFieldWrapper && snap) {
+      if (typeof snap.scrollTop === 'number') tileFieldWrapper.scrollTop = snap.scrollTop;
+      if (typeof snap.scrollLeft === 'number') tileFieldWrapper.scrollLeft = snap.scrollLeft;
+    }
+    window.mallStateRestore?.save?.();
+    return {
+      ok: true,
+      status: 'ok',
+      restored: true,
+      surface: 'flat_mall',
+      caller: snap ? {
+        fieldScope: cloneJsonSafe(snap.fieldScope),
+        projection: snap.projection || 'default',
+        layoutMode: snap.layoutMode || 'rows',
+        scrollTop: snap.scrollTop || 0,
+        scrollLeft: snap.scrollLeft || 0
+      } : null
+    };
   }
 
   // ========== Fractal Tile Field Engine (§9.5 & §9.6) ==========
@@ -10446,7 +11147,76 @@
     return true;
   }
 
-  function applyVoiceOrTextIntent(rawInput, channel) {
+  function applyVoiceOrTextIntent(rawInput, channel, options) {
+    var normalizedChannel = channel === 'voice' ? 'voice' : 'text';
+    var memberIntent = parseMemberMallSpokenIntent(rawInput);
+    if (memberIntent.matched) {
+      var reqRes = requestMemberMallCreate(Object.assign({}, options || {}, {
+        utterance: rawInput,
+        title: memberIntent.title,
+        channel: normalizedChannel
+      }));
+      if (!reqRes.ok) {
+        return {
+          action: 'member_mall_denied',
+          navigated: false,
+          ok: false,
+          error: reqRes.error,
+          normalizedQuery: String(rawInput || '').trim().toLowerCase(),
+          channel: normalizedChannel
+        };
+      }
+      return {
+        action: 'member_mall_confirm_required',
+        navigated: false,
+        ok: true,
+        pending: true,
+        alreadyExists: reqRes.alreadyExists,
+        existingMallId: reqRes.existingMallId,
+        token: reqRes.token,
+        proposal: reqRes.proposal,
+        normalizedQuery: String(rawInput || '').trim().toLowerCase(),
+        channel: normalizedChannel
+      };
+    }
+
+    if (pendingMemberMallRequest && typeof rawInput === 'string') {
+      var trimmedLower = rawInput.trim().toLowerCase();
+      if (/^(?:yes|confirm|confirm\s+create|create\s+it)$/.test(trimmedLower)) {
+        var confRes = confirmMemberMallCreate(Object.assign({}, options || {}, {
+          token: pendingMemberMallRequest.token
+        }));
+        return {
+          action: confRes.ok ? (confRes.idempotent ? 'member_mall_idempotent' : 'member_mall_created') : 'member_mall_denied',
+          navigated: !!confRes.ok,
+          ok: !!confRes.ok,
+          created: !!confRes.created,
+          idempotent: !!confRes.idempotent,
+          mall: confRes.mall || null,
+          mallCount: confRes.mallCount || 0,
+          error: confRes.error || null,
+          normalizedQuery: trimmedLower,
+          channel: normalizedChannel
+        };
+      }
+      if (/^(?:no|cancel|stop|never\s*mind)$/.test(trimmedLower)) {
+        var cancelRes = cancelMemberMallCreate(Object.assign({}, options || {}, {
+          token: pendingMemberMallRequest.token
+        }));
+        return {
+          action: cancelRes.ok ? 'member_mall_cancelled' : 'member_mall_denied',
+          navigated: false,
+          ok: !!cancelRes.ok,
+          cancelled: !!cancelRes.cancelled,
+          created: false,
+          mallCount: cancelRes.mallCount || 0,
+          error: cancelRes.error || null,
+          normalizedQuery: trimmedLower,
+          channel: normalizedChannel
+        };
+      }
+    }
+
     var client = getGraphClient();
     if (!fractalGraph || !client) return { action: 'unavailable', navigated: false };
     var intent = client.resolveNavigationIntent(fractalGraph, rawInput, channel);
@@ -11406,7 +12176,7 @@
     getProjection: getProjection,
     resetProjection: resetProjection,
 
-    // Field Scope (My Mall + Search)
+    // Field Scope (My Mall + Search + Authenticated Private Member Mall)
     projectPersonalMall: projectPersonalMall,
     setFieldScope: setFieldScope,
     clearFieldScope: clearFieldScope,
@@ -11415,6 +12185,16 @@
     filterByCategory: filterByCategory,
     filterByTag: filterByTag,
     filterBySourceGroup: filterBySourceGroup,
+    setAuthenticatedMemberSession: setAuthenticatedMemberSession,
+    getAuthenticatedMemberSession: getAuthenticatedMemberSession,
+    parseMemberMallSpokenIntent: parseMemberMallSpokenIntent,
+    requestMemberMallCreate: requestMemberMallCreate,
+    confirmMemberMallCreate: confirmMemberMallCreate,
+    cancelMemberMallCreate: cancelMemberMallCreate,
+    getPendingMemberMallRequest: getPendingMemberMallRequest,
+    getMemberMalls: getMemberMalls,
+    openMemberMall: openMemberMall,
+    returnToCaller: returnToCaller,
 
     // Intelligent Grid Loading (PFM11B)
     getTileLoadState: getTileLoadState,

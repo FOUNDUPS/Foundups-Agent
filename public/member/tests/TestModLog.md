@@ -1,3 +1,8 @@
+## 2026-12-14 — Private member Mall creation & tenant isolation VM checks (`MALL-REDDOG-MEMBER-CREATE-20261208`)
+
+- Added `public/member/tests/mall_reddog_member_create_vm.mjs` (8 deterministic Node VM checks with synthetic identities `usr_syn_w4_alpha_001` & `usr_syn_w4_beta_002`): verifies fail-closed guest/spoofed-owner guards, first-view spoken request + explicit confirm with `hpc` civic parent preservation, cross-reload persistence via shared backing storage, repeat-request create-exactly-once idempotency, strict unrelated-member tenant isolation, zero-mutation cancellation, return-to-caller across Flat Mall & Fractal Mall callers, and unchanged `hpc` catalog/registry state.
+WSP 22/50/97.
+
 ## 2026-12-13 — Windows discovery LF parity, expanded dock clearance & 18-card TV check (`MALL-PLAY-MOBILE-20261210`)
 
 - Reconciled `public/member/tests/mall_public_tv_browser.py` (`load_all_cards`) to the 18-card catalog (`total == 18`), added `test_expanded_play_grid_clears_bottom_dock` in `public/member/tests/test_mobile_blockers.py`, and verified `public/member/tests` pytest + `mall_public_tv_browser.py` + `mall_mobile_catalog_browser.py` after pinning `public/member/discovery/** text eol=lf` in `.gitattributes`.

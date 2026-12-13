@@ -1,0 +1,395 @@
+/* Apex Discovery Shelf + Shared WikiTube Deck Reader */
+.discovery-section {
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(12, 12, 26, 0.94), rgba(8, 8, 15, 0.98));
+}
+
+.discovery-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.discovery-summary {
+  margin: 0.35rem 0 0;
+  color: var(--text-dim);
+  font-size: 0.92rem;
+}
+
+.discovery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.discovery-filter-btn {
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.discovery-filter-btn.is-active {
+  border-color: var(--cyan);
+  background: rgba(0, 229, 255, 0.12);
+  color: var(--text);
+}
+
+.discovery-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.discovery-stage-card {
+  min-width: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.discovery-stage-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.discovery-stage-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.discovery-stage-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.apex-voice-badge,
+.apex-routing-badge,
+.apex-tile-gate {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.apex-voice-badge {
+  background: rgba(124, 92, 252, 0.16);
+  border: 1px solid rgba(124, 92, 252, 0.35);
+  color: #dcd4ff;
+}
+
+.apex-gate-public-guest {
+  background: rgba(74, 222, 128, 0.14);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  color: #bbf7d0;
+}
+
+.apex-gate-member-only {
+  background: rgba(255, 215, 0, 0.14);
+  border: 1px solid rgba(255, 215, 0, 0.35);
+  color: #fef08a;
+}
+
+.apex-gate-discovery-only {
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  color: #bae6fd;
+}
+
+.apex-slide-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 1rem;
+  align-items: center;
+  padding: 0.95rem;
+  border-radius: 12px;
+  background: rgba(8, 8, 15, 0.72);
+  border: 1px solid var(--border);
+}
+
+.apex-slide-copy {
+  min-width: 0;
+}
+
+.apex-slide-eyebrow {
+  margin: 0 0 0.35rem;
+  color: var(--cyan);
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.apex-slide-heading {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.2rem, 2.3vw, 1.65rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.apex-slide-words {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.apex-slide-stage.hide-words .apex-slide-words {
+  display: none;
+}
+
+.apex-slide-art-wrap {
+  min-width: 0;
+}
+
+.apex-slide-art {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #b6a087;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.apex-slide-progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.apex-playback-status,
+.apex-gate-note,
+.apex-gate-status {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-dim);
+  min-height: 1.1em;
+}
+
+.apex-stage-controls,
+.apex-stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.apex-ctrl-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-hover);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.apex-ctrl-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.apex-ctrl-primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
+
+.apex-slide-count {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  margin-inline: 0.25rem;
+}
+
+.apex-docs-panel {
+  border-top: 1px solid var(--border);
+  padding-top: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.apex-docs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.apex-doc-tab {
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.apex-doc-tab.is-active {
+  border-color: var(--cyan);
+  color: var(--text);
+  background: rgba(0, 229, 255, 0.1);
+}
+
+.apex-docs-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.apex-doc-badge {
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  background: rgba(0, 229, 255, 0.12);
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+.apex-doc-source-link {
+  color: var(--cyan);
+  text-underline-offset: 0.2em;
+}
+
+.apex-docs-body {
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: rgba(8, 8, 15, 0.65);
+  border: 1px solid var(--border);
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.apex-doc-overview p,
+.apex-doc-section p {
+  margin: 0 0 0.5rem;
+}
+
+.apex-doc-section h4 {
+  margin: 0.6rem 0 0.25rem;
+  color: var(--text);
+  font-size: 0.92rem;
+}
+
+.apex-docs-empty {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-dim);
+}
+
+.apex-discovery-shelf {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 0.65rem;
+  max-height: 680px;
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.apex-discovery-tile {
+  min-height: 86px;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.4rem;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.apex-discovery-tile:hover {
+  border-color: var(--border-hover);
+}
+
+.apex-discovery-tile.is-selected {
+  border-color: var(--cyan);
+  background: rgba(0, 229, 255, 0.08);
+}
+
+.apex-tile-meta {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+.apex-tile-title {
+  font-size: 0.94rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 920px) {
+  .discovery-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .apex-slide-stage {
+    grid-template-columns: 1fr;
+  }
+  .apex-discovery-shelf {
+    grid-template-columns: 1fr 1fr;
+    max-height: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .apex-discovery-shelf {
+    grid-template-columns: 1fr;
+  }
+}

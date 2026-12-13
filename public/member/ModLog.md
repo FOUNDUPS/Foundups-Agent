@@ -1,5 +1,13 @@
 # Member Area Module Change Log
 
+## 2026-12-14 — Authenticated spoken Red Dog private member Mall creation (`MALL-REDDOG-MEMBER-CREATE-20261208`)
+
+- Extended `public/member/js/mall-tile-field.js` with session-bound private member Mall creation (`setAuthenticatedMemberSession`, `getAuthenticatedMemberSession`, `parseMemberMallSpokenIntent`, `requestMemberMallCreate`, `confirmMemberMallCreate`, `cancelMemberMallCreate`, `getPendingMemberMallRequest`, `getMemberMalls`, `openMemberMall`, `returnToCaller`) and `member_mall` scope filtering + banner/return button rendering, preserving `hpc` / `foundup_registry.json` (`parent_foundup_id: "hpc"`, `civic_parent_lineage: ["voteballots", "hpc"]`) without mutating HPC.
+- Bound `owner` and `tenant` strictly from verified Clerk admission + identity in `public/member/js/account-concierge.js` (`handleSpokenRequest`, `confirmMemberMall`, `cancelMemberMall`, `getMemberMalls`, `openMemberMall`, `returnToCaller`, `[data-reddog-member-mall-prompt]`), failing closed on guest/unauthenticated requests or spoofed owner/tenant payloads.
+- Added dispatcher routes (`request_member_mall`, `confirm_member_mall`, `cancel_member_mall`, `open_member_mall`, `return_member_mall_caller` plus spoken member-Mall handling in `voice_or_text_intent`) in `public/member/js/pfmall-control-dispatcher.js`, and ensured `public/member/js/mall-state-restore.js` does not falsely mark rejected foreign `member_mall` scopes as restored.
+- Enforces create-exactly-once idempotency on repeat requests, tenant-partitioned `localStorage` persistence (`pfmall_member_malls_v1:<tenant>`), zero storage/scope mutation on cancel, and caller restoration across both Flat Mall scope/scroll and Fractal Mall focus/lens.
+WSP 11/15/22/50/97/99.
+
 ## 2026-12-13 — Expanded-mode dock clearance & discovery LF attribute (`MALL-PLAY-MOBILE-20261210`)
 
 - Added `[data-mall-open-landing="play"] .mall-tile-field.expanded-mode { padding-bottom: calc(104px + var(--safe-bottom, 0px)); }` in `public/member/css/mall-tile-field.css` so expanded FoundUp video grids and `Load more videos` scroll clear of the floating bottom Search Dock on mobile viewports.
