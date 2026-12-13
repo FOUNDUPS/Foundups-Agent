@@ -1,5 +1,12 @@
 # Member Area Module Change Log
 
+## 2026-12-13 — Expanded-mode dock clearance & discovery LF attribute (`MALL-PLAY-MOBILE-20261210`)
+
+- Added `[data-mall-open-landing="play"] .mall-tile-field.expanded-mode { padding-bottom: calc(104px + var(--safe-bottom, 0px)); }` in `public/member/css/mall-tile-field.css` so expanded FoundUp video grids and `Load more videos` scroll clear of the floating bottom Search Dock on mobile viewports.
+- Added `public/member/discovery/** text eol=lf` in `.gitattributes` so Windows checkouts materialize exact LF bytes matching `test_refresh_catalog_safety.py::TestPublicDiscoveryPages`.
+- Updated `public/member/tests/mall_public_tv_browser.py` (`load_all_cards`) to read `total` from `/member/discovery/catalog.json` (`18`) rather than hardcoding `17`, and added a CSS regression assertion in `public/member/tests/test_mobile_blockers.py`.
+WSP 15/22/50/97.
+
 ## 2026-12-11 — Opt-in reversible GotJunk 2 adapter preview on entry page (`GOTJUNK-REFACTOR-20261211`)
 
 - Added `public/member/js/gotjunk-mall-adapter.js` (`window.gotJunkMallAdapter`) and minimal hook in `public/member/foundup.html` (`?adapter=gotjunk2`), keeping `gotjunk1_fallback` as the default so unmodified `/member/foundup.html?id=gotjunk_001` preserves prior behavior verbatim.

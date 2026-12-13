@@ -1,3 +1,8 @@
+## 2026-12-13 — Windows discovery LF parity, expanded dock clearance & 18-card TV check (`MALL-PLAY-MOBILE-20261210`)
+
+- Reconciled `public/member/tests/mall_public_tv_browser.py` (`load_all_cards`) to the 18-card catalog (`total == 18`), added `test_expanded_play_grid_clears_bottom_dock` in `public/member/tests/test_mobile_blockers.py`, and verified `public/member/tests` pytest + `mall_public_tv_browser.py` + `mall_mobile_catalog_browser.py` after pinning `public/member/discovery/** text eol=lf` in `.gitattributes`.
+WSP 22/50/97.
+
 ## 2026-12-11 — Opt-in reversible GotJunk 2 adapter VM & preview checks (`GOTJUNK-REFACTOR-20261211`)
 
 - Added `public/member/tests/gotjunk_mall_adapter_vm.mjs`: verifies `foundup.html` integration preserves `/f/` route-truth guards, `gotjunk1_fallback` default stays unmounted, `?adapter=gotjunk2` mounts on `gotjunk_001` only with `44px` touch styles, filters synthetic categories, enforces owner/cross-FoundUp isolation, queues/deduplicates offline captures while preserving `got-junk-pwa`/`captured_items`, and restores `gotjunk1_fallback` cleanly on rollback click.

@@ -168,6 +168,12 @@ class TestThumbZoneRefinement:
         css = _read("css/member.css")
         assert "calc(0.5rem + var(--safe-top))" in css
 
+    def test_expanded_play_grid_clears_bottom_dock(self):
+        """Expanded video grid on Play reserves bottom clearance above the Search Dock."""
+        css = _read("css/mall-tile-field.css")
+        assert '[data-mall-open-landing="play"] .mall-tile-field.expanded-mode' in css
+        assert "padding-bottom: calc(104px + var(--safe-bottom, 0px));" in css
+
 
 class TestNoRegression:
     """Test existing shell behaviors are preserved."""
