@@ -1,5 +1,11 @@
 # WSP Module ModLog: Shared Utilities
 
+## 2026-12-13 — WSP 62 decomposition of runtime_artifact_safety.py
+
+- Extracted bounded text/value redaction into `runtime_text_redaction.py` (162 lines) and path confinement validation into `runtime_path_confinement.py` (149 lines).
+- Consolidated duplicated locked-descriptor write boilerplate in `runtime_artifact_safety.py` (reduced from 703 to 443 lines, all functions <= 50 lines) while preserving 100% public and test-monkeypatch symbol re-exports (`__all__` unchanged).
+- Cleared the expired `runtime_artifact_safety.py` entry from `wsp_62_exemptions.yaml` (`exemptions: []`). WSP 22/50/62/97.
+
 ## 2026-11-14 — Exact activity polling policy; shared route blocked
 
 WSP00/10/11/15/22/34/50/84/97/99. Owner: 0102/Codex bounded worker,

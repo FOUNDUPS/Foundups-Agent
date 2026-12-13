@@ -395,9 +395,9 @@ exemptions:
   - <<: *reddog_security_repair
     file: "tests/test_reddog_provider_call_evidence.py"
     reason: "Adversarial provider-identity and post-invocation evidence regressions."
-    threshold_override: 717
+    threshold_override: 638
     remediation: "modules/communication/moltbot_bridge/ROADMAP.md#reddog-provider-call-evidence-follow-ups"
-    no_growth_ceiling: {file_lines: 717, functions: {}}
+    no_growth_ceiling: {file_lines: 638, functions: {}}
 
   - <<: *reddog_security_repair
     file: "tests/test_reddog_fusion_progress_receipt.py"

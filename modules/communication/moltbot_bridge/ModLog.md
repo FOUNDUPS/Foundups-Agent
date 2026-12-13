@@ -1,3 +1,9 @@
+## 2026-12-13 — WSP 62 decomposition & narrow monolith exception audit (PR #2554)
+
+- Decomposed `tests/test_reddog_provider_call_evidence.py` from 742 to 638 lines (`<= 717` ceiling) by extracting shared precall/metadata/failure-store fixtures into `tests/reddog_provider_call_evidence_test_helpers.py` (83 lines), preserving all 24 test cases and assertions; tightened `wsp_62_exemptions.yaml` ceiling to `638`.
+- Updated `tests/test_reddog_wsp62_security_repair_exemptions.py::test_runtime_artifact_safety_has_exact_no_growth_remediation` after `modules/infrastructure/shared_utilities/runtime_artifact_safety.py` was decomposed to 443 lines with `wsp_62_exemptions.yaml` cleared (`exemptions: []`).
+- Audited remaining expired `"2026-09-30"` platform monoliths (`main.py` 4,772 lines, `modules/infrastructure/database/src/agent_db.py` 3,080 lines across 127 callers, `modules/communication/moltbot_bridge/src/openclaw_supervisor.py` 3,419 lines across 89 callers + 40 legacy `moltbot_bridge` exemptions): full decomposition spans outside PR #2554 (`RD-WORKER-WSP-20261210`) and CI `test (3.12)` gates only `test_interface_contract_pages_need_no_size_exemption`, so those legacy ceilings/expiries remain untouched under a documented narrow scope exception. WSP 22/50/62/97.
+
 ## 2026-12-10 - Read-only worker contract
 
 The bounded model prompt now uses the WRE envelope and WSP 97 contract.
