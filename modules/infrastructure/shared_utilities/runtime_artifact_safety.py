@@ -2,124 +2,105 @@
 
 from __future__ import annotations
 
-import hashlib
 import os
-import re
 import stat
 import sys
-import tempfile
-import unicodedata
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterator, Mapping
+from typing import Callable, Iterator
 
 from .runtime_operation_locking import (
     exclusive_runtime_lock as _exclusive_lock,
     validated_lock_timeout as _validated_lock_timeout,
     windows_runtime_mutex_name as _windows_runtime_mutex_name,
 )
-
-
-_WINDOWS_RESERVED_NAMES = {
-    "CON",
-    "PRN",
-    "AUX",
-    "NUL",
-    *(f"COM{index}" for index in range(1, 10)),
-    *(f"LPT{index}" for index in range(1, 10)),
-}
-_UNSAFE_RUNTIME_NAMESPACE = re.compile(r"^(?://|/\?\?/|GLOBALROOT/)", re.IGNORECASE)
-_PRIVATE_KEY_BLOCK = re.compile(
-    r"-----BEGIN [^-\r\n]*PRIVATE KEY-----.*?"
-    r"(?:-----END [^-\r\n]*PRIVATE KEY-----|\Z)",
-    re.IGNORECASE | re.DOTALL,
+from .runtime_path_confinement import (
+    _UNSAFE_RUNTIME_NAMESPACE,
+    _contains_link_component,
+    _is_relative_to,
+    _resolve_runtime_path,
+    _runtime_open_path,
+    _validate_path_components,
+    _without_windows_extended_prefix,
+    validate_runtime_artifact_path,
+    validate_runtime_root_path,
 )
-_SENSITIVE_ASSIGNMENT = re.compile(
-    r"(?i)\b((?:(?:[a-z0-9]+[_-])*(?:api[_-]?key|access[_-]?token|"
-    r"refresh[_-]?token|auth(?:orization)?|password|passwd|secret|private[_-]?key|"
-    r"client[_-]?secret|cookie|session[_-]?id)(?:[_-][a-z0-9]+)*|token|"
-    r"(?:[a-z0-9]+[_-])*(?:id|auth|session|oauth|csrf)[_-]?token))"
-    r"\b\s*[:=](?!\s*\[REDACTED(?:_[A-Z]+)?\])\s*"
-    r"(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\s,;]+)"
-)
-_QUERY_SECRET = re.compile(
-    r"(?i)([?&](?:api[_-]?key|access[_-]?token|token|auth|password|secret|signature)=)"
-    r"(?!\[REDACTED\])[^&#\s]+"
-)
-_AUTH_HEADER = re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]+")
-_COOKIE_HEADER = re.compile(
-    r"(?i)\b(set-cookie|cookie)\s*:(?!\s*\[REDACTED\])\s*[^\r\n]+"
-)
-_CREDENTIAL_URL = re.compile(
-    r"(?i)\b([a-z][a-z0-9+.-]*://[^\s/:@]+:)(?!\[REDACTED\])[^\s/@]+(@)"
-)
-_KNOWN_TOKEN = re.compile(
-    r"(?i)\b(?:sk-[a-z0-9_-]{12,}|gh[opusr]_[a-z0-9_]{12,}|"
-    r"ya29\.[a-z0-9_-]{12,}|AKIA[0-9A-Z]{16}|AIza[a-z0-9_-]{20,}|"
-    r"xox[baprs]-[a-z0-9-]{12,})\b"
-)
-_JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
-_SENSITIVE_MAPPING_KEY = re.compile(
-    r"(?i)(?:(?:^|_)(?:api_key|access_token|refresh_token|authorization|password|"
-    r"passwd|secret|private_key|client_secret|cookie|session_id|sovereign_token)"
-    r"(?:$|_)|^token$|(?:^|_)(?:id|auth|session|oauth|csrf)_?token$)"
+from .runtime_text_redaction import (
+    RuntimeTextRedaction,
+    _contains_secret_shape,
+    redact_runtime_text,
+    redact_runtime_value,
 )
 
 
-@dataclass(frozen=True)
-class RuntimeTextRedaction:
-    text: str
-    replacements: int
-    truncated: bool
-
-
-def validate_runtime_artifact_path(
+def _prepare_runtime_target(
     path: Path | str,
     *,
     repo_root: Path | str,
-    allowed_root: Path | str | None = None,
+    allowed_root: Path | str | None,
+    dir_mode: int | None = None,
 ) -> Path:
-    """Resolve a writable artifact path outside source and within its runtime root."""
-
-    raw = str(path or "").strip()
-    if not raw or "\x00" in raw or _UNSAFE_RUNTIME_NAMESPACE.match(raw.replace("\\", "/")):
-        raise ValueError("runtime_artifact_path_invalid")
-    _validate_path_components(raw)
-
-    repo = Path(repo_root).resolve()
-    allowed = Path(allowed_root).resolve() if allowed_root else None
-    candidate = Path(raw).expanduser()
-    if not candidate.is_absolute():
-        if allowed is None:
-            raise ValueError("runtime_artifact_path_not_absolute")
-        candidate = allowed / candidate
-    if _contains_link_component(candidate):
-        raise ValueError("runtime_artifact_path_link_rejected")
-    resolved = candidate.resolve()
-
-    if resolved.parent == resolved:
-        raise ValueError("runtime_artifact_path_filesystem_root")
-    if _is_relative_to(resolved, repo):
-        raise ValueError("runtime_artifact_path_inside_repo")
-    if allowed is not None:
-        if _is_relative_to(allowed, repo):
-            raise ValueError("runtime_artifact_root_inside_repo")
-        if _is_relative_to(repo, allowed):
-            raise ValueError("runtime_artifact_root_contains_repo")
-        if not _is_relative_to(resolved, allowed):
-            raise ValueError("runtime_artifact_path_outside_runtime_root")
-    return _without_windows_extended_prefix(resolved)
-
-
-def validate_runtime_root_path(path: Path | str, *, repo_root: Path | str) -> Path:
-    """Validate that a runtime root is neither source nor an ancestor of source."""
-
-    return validate_runtime_artifact_path(
-        path,
-        repo_root=repo_root,
-        allowed_root=path,
+    target = validate_runtime_artifact_path(
+        path, repo_root=repo_root, allowed_root=allowed_root,
     )
+    if dir_mode is None:
+        target.parent.mkdir(parents=True, exist_ok=True)
+    else:
+        target.parent.mkdir(mode=dir_mode, parents=True, exist_ok=True)
+    return validate_runtime_artifact_path(
+        target, repo_root=repo_root, allowed_root=allowed_root,
+    )
+
+
+def _write_descriptor_bytes(
+    descriptor: int, payload: bytes, error_message: str
+) -> None:
+    remaining = memoryview(payload)
+    while remaining:
+        written = os.write(descriptor, remaining)
+        if written <= 0:
+            raise OSError(error_message)
+        remaining = remaining[written:]
+
+
+def _write_locked_runtime_file(
+    path: Path | str,
+    *,
+    repo_root: Path | str,
+    allowed_root: Path | str | None,
+    write_action: Callable[[int, os.stat_result], None],
+) -> Path:
+    target = _prepare_runtime_target(
+        path, repo_root=repo_root, allowed_root=allowed_root,
+    )
+    with _exclusive_lock(target):
+        target = validate_runtime_artifact_path(
+            path, repo_root=repo_root, allowed_root=allowed_root,
+        )
+        descriptor, created = _open_runtime_file(target)
+        final_path: Path | None = None
+        opened_stat: os.stat_result | None = None
+        cleanup_created = False
+        try:
+            opened_stat = os.fstat(descriptor)
+            _require_private_regular_file(opened_stat)
+            final_path = _descriptor_final_path(descriptor)
+            _verify_descriptor_path(
+                final_path,
+                expected=target,
+                repo_root=repo_root,
+                allowed_root=allowed_root,
+            )
+            write_action(descriptor, opened_stat)
+            os.fsync(descriptor)
+        except Exception:
+            cleanup_created = created and final_path is not None
+            raise
+        finally:
+            os.close(descriptor)
+            if cleanup_created and final_path is not None and opened_stat is not None:
+                _remove_created_file(final_path, opened_stat)
+    return target
 
 
 def secure_append_runtime_text(
@@ -133,61 +114,26 @@ def secure_append_runtime_text(
 ) -> Path:
     """Append text under a cross-process lock with link and descriptor checks."""
 
-    target = validate_runtime_artifact_path(
+    encoded = text.encode("utf-8")
+
+    def _append(descriptor: int, opened_stat: os.stat_result) -> None:
+        if opened_stat.st_size > max_existing_bytes:
+            raise ValueError("runtime_artifact_retention_limit_exceeded")
+        os.lseek(descriptor, 0, os.SEEK_SET)
+        existing = _read_descriptor_text(descriptor, opened_stat.st_size)
+        if validate_existing is not None:
+            validate_existing(existing)
+        os.lseek(descriptor, 0, os.SEEK_END)
+        _write_descriptor_bytes(
+            descriptor, encoded, "runtime_artifact_append_incomplete",
+        )
+
+    return _write_locked_runtime_file(
         path,
         repo_root=repo_root,
         allowed_root=allowed_root,
+        write_action=_append,
     )
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target = validate_runtime_artifact_path(
-        target,
-        repo_root=repo_root,
-        allowed_root=allowed_root,
-    )
-    encoded = text.encode("utf-8")
-
-    with _exclusive_lock(target):
-        target = validate_runtime_artifact_path(
-            path,
-            repo_root=repo_root,
-            allowed_root=allowed_root,
-        )
-        descriptor, created = _open_runtime_file(target)
-        final_path: Path | None = None
-        opened_stat: os.stat_result | None = None
-        cleanup_created = False
-        try:
-            opened_stat = os.fstat(descriptor)
-            _require_private_regular_file(opened_stat)
-            final_path = _descriptor_final_path(descriptor)
-            _verify_descriptor_path(
-                final_path,
-                expected=target,
-                repo_root=repo_root,
-                allowed_root=allowed_root,
-            )
-            if opened_stat.st_size > max_existing_bytes:
-                raise ValueError("runtime_artifact_retention_limit_exceeded")
-            os.lseek(descriptor, 0, os.SEEK_SET)
-            existing = _read_descriptor_text(descriptor, opened_stat.st_size)
-            if validate_existing is not None:
-                validate_existing(existing)
-            os.lseek(descriptor, 0, os.SEEK_END)
-            remaining = memoryview(encoded)
-            while remaining:
-                written = os.write(descriptor, remaining)
-                if written <= 0:
-                    raise OSError("runtime_artifact_append_incomplete")
-                remaining = remaining[written:]
-            os.fsync(descriptor)
-        except Exception:
-            cleanup_created = created and final_path is not None
-            raise
-        finally:
-            os.close(descriptor)
-            if cleanup_created and final_path is not None and opened_stat is not None:
-                _remove_created_file(final_path, opened_stat)
-    return target
 
 
 def secure_replace_runtime_text(
@@ -199,54 +145,21 @@ def secure_replace_runtime_text(
 ) -> Path:
     """Replace a runtime artifact through a verified file descriptor."""
 
-    target = validate_runtime_artifact_path(
+    encoded = text.encode("utf-8")
+
+    def _replace(descriptor: int, _opened_stat: os.stat_result) -> None:
+        os.ftruncate(descriptor, 0)
+        os.lseek(descriptor, 0, os.SEEK_SET)
+        _write_descriptor_bytes(
+            descriptor, encoded, "runtime_artifact_replace_incomplete",
+        )
+
+    return _write_locked_runtime_file(
         path,
         repo_root=repo_root,
         allowed_root=allowed_root,
+        write_action=_replace,
     )
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target = validate_runtime_artifact_path(
-        target,
-        repo_root=repo_root,
-        allowed_root=allowed_root,
-    )
-    with _exclusive_lock(target):
-        target = validate_runtime_artifact_path(
-            path,
-            repo_root=repo_root,
-            allowed_root=allowed_root,
-        )
-        descriptor, created = _open_runtime_file(target)
-        final_path: Path | None = None
-        opened_stat: os.stat_result | None = None
-        cleanup_created = False
-        try:
-            opened_stat = os.fstat(descriptor)
-            _require_private_regular_file(opened_stat)
-            final_path = _descriptor_final_path(descriptor)
-            _verify_descriptor_path(
-                final_path,
-                expected=target,
-                repo_root=repo_root,
-                allowed_root=allowed_root,
-            )
-            os.ftruncate(descriptor, 0)
-            os.lseek(descriptor, 0, os.SEEK_SET)
-            remaining = memoryview(text.encode("utf-8"))
-            while remaining:
-                written = os.write(descriptor, remaining)
-                if written <= 0:
-                    raise OSError("runtime_artifact_replace_incomplete")
-                remaining = remaining[written:]
-            os.fsync(descriptor)
-        except Exception:
-            cleanup_created = created and final_path is not None
-            raise
-        finally:
-            os.close(descriptor)
-            if cleanup_created and final_path is not None and opened_stat is not None:
-                _remove_created_file(final_path, opened_stat)
-    return target
 
 
 @contextmanager
@@ -264,6 +177,28 @@ def runtime_operation_lock(
 
 
 @contextmanager
+def _lock_open_descriptor(descriptor: int) -> Iterator[None]:
+    os.lseek(descriptor, 0, os.SEEK_SET)
+    if os.name == "nt":
+        import msvcrt
+
+        msvcrt.locking(descriptor, msvcrt.LK_LOCK, 1)
+        try:
+            yield
+        finally:
+            os.lseek(descriptor, 0, os.SEEK_SET)
+            msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
+        return
+    import fcntl
+
+    fcntl.flock(descriptor, fcntl.LOCK_EX)
+    try:
+        yield
+    finally:
+        fcntl.flock(descriptor, fcntl.LOCK_UN)
+
+
+@contextmanager
 def confined_runtime_operation_lock(
     path: Path | str,
     *,
@@ -272,16 +207,8 @@ def confined_runtime_operation_lock(
 ) -> Iterator[None]:
     """Lock one canonical runtime file after confinement and descriptor checks."""
 
-    target = validate_runtime_artifact_path(
-        path,
-        repo_root=repo_root,
-        allowed_root=allowed_root,
-    )
-    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    target = validate_runtime_artifact_path(
-        target,
-        repo_root=repo_root,
-        allowed_root=allowed_root,
+    target = _prepare_runtime_target(
+        path, repo_root=repo_root, allowed_root=allowed_root, dir_mode=0o700,
     )
     initialization_lock = _exclusive_lock(target) if os.name == "nt" else nullcontext()
     with initialization_lock:
@@ -299,68 +226,10 @@ def confined_runtime_operation_lock(
             if opened_stat.st_size == 0:
                 os.write(descriptor, b"\0")
                 os.fsync(descriptor)
-            os.lseek(descriptor, 0, os.SEEK_SET)
-            if os.name == "nt":
-                import msvcrt
-
-                msvcrt.locking(descriptor, msvcrt.LK_LOCK, 1)
-                try:
-                    yield
-                finally:
-                    os.lseek(descriptor, 0, os.SEEK_SET)
-                    msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
-            else:
-                import fcntl
-
-                fcntl.flock(descriptor, fcntl.LOCK_EX)
-                try:
-                    yield
-                finally:
-                    fcntl.flock(descriptor, fcntl.LOCK_UN)
+            with _lock_open_descriptor(descriptor):
+                yield
         finally:
             os.close(descriptor)
-
-
-def redact_runtime_text(value: object, *, max_chars: int = 4096) -> RuntimeTextRedaction:
-    """Normalize, bound, and redact secret-shaped text before runtime persistence."""
-
-    raw = unicodedata.normalize("NFKC", str(value or ""))
-    normalized = "".join(
-        char
-        for char in raw
-        if char in "\t\r\n" or unicodedata.category(char) not in {"Cc", "Cf"}
-    )
-    limit = max(int(max_chars), 0)
-    processing_limit = max(limit * 16, 64 * 1024)
-    processing_truncated = len(normalized) > processing_limit
-    text = normalized[:processing_limit]
-    replacements = 0
-
-    def replace(pattern: re.Pattern[str], replacement: str | object) -> None:
-        nonlocal text, replacements
-        text, count = pattern.subn(replacement, text)
-        replacements += count
-
-    replace(_PRIVATE_KEY_BLOCK, "[REDACTED_PRIVATE_KEY]")
-    replace(_COOKIE_HEADER, lambda match: f"{match.group(1)}: [REDACTED]")
-    replace(_AUTH_HEADER, lambda match: f"{match.group(1)} [REDACTED]")
-    replace(
-        _SENSITIVE_ASSIGNMENT,
-        lambda match: f"{match.group(1)}=[REDACTED]",
-    )
-    replace(_QUERY_SECRET, lambda match: f"{match.group(1)}[REDACTED]")
-    replace(_CREDENTIAL_URL, lambda match: f"{match.group(1)}[REDACTED]{match.group(2)}")
-    replace(_KNOWN_TOKEN, "[REDACTED_TOKEN]")
-    replace(_JWT, "[REDACTED_JWT]")
-    if _contains_secret_shape(text):
-        text = "[REDACTION_FAILED]"
-        replacements += 1
-    truncated = processing_truncated or len(text) > limit
-    return RuntimeTextRedaction(
-        text=text[:limit],
-        replacements=replacements,
-        truncated=truncated,
-    )
 
 
 def secure_read_confined_bytes(
@@ -381,14 +250,9 @@ def secure_read_confined_bytes(
     )
 
 
-def secure_read_confined_text(
-    path: Path | str,
-    *,
-    allowed_root: Path | str,
-    max_bytes: int = 8 * 1024 * 1024,
-) -> str:
-    """Read bounded UTF-8 text from one verified, stable file descriptor."""
-
+def _resolve_confined_read_paths(
+    path: Path | str, allowed_root: Path | str, max_bytes: int
+) -> tuple[Path, Path, int]:
     raw = str(path or "").strip()
     limit = int(max_bytes)
     if (
@@ -409,14 +273,37 @@ def secure_read_confined_text(
         expected_candidate
     ):
         raise ValueError("confined_read_path_link_rejected")
-
     root = _without_windows_extended_prefix(root_candidate.resolve(strict=True))
     expected = _without_windows_extended_prefix(
         expected_candidate.resolve(strict=True)
     )
     if not _is_relative_to(expected, root):
         raise ValueError("confined_read_path_outside_root")
+    return root, expected, limit
 
+
+def _descriptor_stability_key(metadata: os.stat_result) -> tuple[int, ...]:
+    return (
+        metadata.st_dev,
+        metadata.st_ino,
+        metadata.st_size,
+        int(getattr(metadata, "st_nlink", 1)),
+        int(getattr(metadata, "st_mtime_ns", 0)),
+        int(getattr(metadata, "st_ctime_ns", 0)),
+    )
+
+
+def secure_read_confined_text(
+    path: Path | str,
+    *,
+    allowed_root: Path | str,
+    max_bytes: int = 8 * 1024 * 1024,
+) -> str:
+    """Read bounded UTF-8 text from one verified, stable file descriptor."""
+
+    root, expected, limit = _resolve_confined_read_paths(
+        path, allowed_root, max_bytes,
+    )
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     descriptor = os.open(expected, flags)
     try:
@@ -430,148 +317,17 @@ def secure_read_confined_text(
             raise ValueError("confined_read_descriptor_outside_root")
         if os.path.normcase(str(final_resolved)) != os.path.normcase(str(expected)):
             raise ValueError("confined_read_descriptor_path_mismatch")
-
         os.lseek(descriptor, 0, os.SEEK_SET)
         payload = _read_descriptor_text(descriptor, before.st_size)
         after = os.fstat(descriptor)
         if (
             len(payload.encode("utf-8")) != before.st_size
-            or (
-                after.st_dev,
-                after.st_ino,
-                after.st_size,
-                int(getattr(after, "st_nlink", 1)),
-                int(getattr(after, "st_mtime_ns", 0)),
-                int(getattr(after, "st_ctime_ns", 0)),
-            )
-            != (
-                before.st_dev,
-                before.st_ino,
-                before.st_size,
-                1,
-                int(getattr(before, "st_mtime_ns", 0)),
-                int(getattr(before, "st_ctime_ns", 0)),
-            )
+            or _descriptor_stability_key(after) != _descriptor_stability_key(before)
         ):
             raise ValueError("confined_read_target_changed")
         return payload
     finally:
         os.close(descriptor)
-
-
-def redact_runtime_value(
-    value: Any,
-    *,
-    max_depth: int = 8,
-    max_items: int = 128,
-    max_text_chars: int = 4096,
-) -> Any:
-    """Recursively redact nested runtime reports before persistence or feedback."""
-
-    def walk(item: Any, depth: int) -> Any:
-        if depth > max_depth:
-            return "[REDACTED_DEPTH_LIMIT]"
-        if isinstance(item, Mapping):
-            result: dict[str, Any] = {}
-            for index, (raw_key, raw_value) in enumerate(item.items()):
-                if index >= max_items:
-                    result["_truncated"] = True
-                    break
-                key = redact_runtime_text(raw_key, max_chars=128).text
-                if _SENSITIVE_MAPPING_KEY.search(key.replace("-", "_")):
-                    result[key] = "[REDACTED]"
-                else:
-                    result[key] = walk(raw_value, depth + 1)
-            return result
-        if isinstance(item, tuple):
-            return tuple(walk(entry, depth + 1) for entry in item[:max_items])
-        if isinstance(item, list):
-            return [walk(entry, depth + 1) for entry in item[:max_items]]
-        if isinstance(item, (set, frozenset)):
-            return [walk(entry, depth + 1) for entry in list(item)[:max_items]]
-        if isinstance(item, str):
-            return redact_runtime_text(item, max_chars=max_text_chars).text
-        if item is None or isinstance(item, (bool, int, float)):
-            return item
-        return redact_runtime_text(item, max_chars=max_text_chars).text
-
-    return walk(value, 0)
-
-
-def _contains_secret_shape(text: str) -> bool:
-    return any(
-        pattern.search(text)
-        for pattern in (
-            _PRIVATE_KEY_BLOCK,
-            _COOKIE_HEADER,
-            _AUTH_HEADER,
-            _SENSITIVE_ASSIGNMENT,
-            _QUERY_SECRET,
-            _CREDENTIAL_URL,
-            _KNOWN_TOKEN,
-            _JWT,
-        )
-    )
-
-
-def _is_relative_to(path: Path, parent: Path) -> bool:
-    candidate = Path(
-        os.path.normcase(str(_without_windows_extended_prefix(path)))
-    )
-    root = Path(
-        os.path.normcase(str(_without_windows_extended_prefix(parent)))
-    )
-    return candidate.is_relative_to(root) if os.name == "nt" else (
-        candidate.anchor == root.anchor
-        and candidate.parts[:len(root.parts)] == root.parts
-    )
-
-
-def _without_windows_extended_prefix(path: Path) -> Path:
-    raw = str(path)
-    normalized = raw.replace("\\", "/")
-    if normalized.startswith("//?/UNC/"):
-        return Path("//" + normalized[8:])
-    if normalized.startswith("//?/"):
-        return Path(normalized[4:])
-    return path
-
-
-def _validate_path_components(raw: str) -> None:
-    candidate = Path(raw)
-    anchor = candidate.anchor
-    for component in candidate.parts:
-        if component == anchor:
-            continue
-        if component.endswith((" ", ".")):
-            raise ValueError("runtime_artifact_path_ambiguous_component")
-        basename = component.split(".", 1)[0].upper()
-        if basename in _WINDOWS_RESERVED_NAMES:
-            raise ValueError("runtime_artifact_path_reserved_name")
-        if ":" in component:
-            raise ValueError("runtime_artifact_path_alternate_stream")
-
-
-def _contains_link_component(path: Path) -> bool:
-    current = Path(path.anchor) if path.is_absolute() else Path()
-    for component in path.parts:
-        if component == path.anchor:
-            continue
-        current = current / component
-        if not current.exists():
-            continue
-        metadata = os.lstat(current)
-        reparse = bool(
-            getattr(metadata, "st_file_attributes", 0)
-            & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
-        )
-        if (
-            stat.S_ISLNK(metadata.st_mode)
-            or reparse
-            or bool(getattr(current, "is_junction", lambda: False)())
-        ):
-            return True
-    return False
 
 
 def _require_private_regular_file(metadata: os.stat_result) -> None:
@@ -595,22 +351,6 @@ def _open_runtime_file(path: Path) -> tuple[int, bool]:
             ), True
         except FileExistsError:
             return os.open(open_path, common), False
-
-
-def _runtime_open_path(path: Path) -> Path | str:
-    if os.name != "nt":
-        return path
-    raw = os.path.abspath(path)
-    if raw.startswith("\\\\?\\"):
-        return raw
-    if raw.startswith("\\\\"):
-        return "\\\\?\\UNC\\" + raw[2:]
-    return "\\\\?\\" + raw
-
-
-def _resolve_runtime_path(path: Path, *, strict: bool) -> Path:
-    candidate = Path(_runtime_open_path(path))
-    return _without_windows_extended_prefix(candidate.resolve(strict=strict))
 
 
 def _descriptor_final_path(descriptor: int) -> Path:
