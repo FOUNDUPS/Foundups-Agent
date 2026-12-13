@@ -26253,6 +26253,21 @@
       "description": "Localhost Dev Harness Tests\n\nTests for the localhost-only Mall dev harness that bypasses\nClerk/Firestore auth for local development.\n\nGating rules:\n  - MUST be localhost or 127.0.0.1\n  - MUST have ?devMall=1 query parameter\n  - Production domains NEVER bypass auth\n\nHarness provides:\n  - Mock member identity\n  - Mock invite codes\n  - Real catalog from mall-catalog.json\n  - Full Mall shell access"
     },
     {
+      "id": "test::public::member::tests::test_mall_approved_footer",
+      "path": "public/member/tests/test_mall_approved_footer.py",
+      "owner": "public",
+      "suite_class": "unit",
+      "shard_id": "public-unit",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Tests for the approved-public-entries-only Check out our FoundUps Mall footer."
+    },
+    {
       "id": "test::public::member::tests::test_mall_fractal_tile_graph",
       "path": "public/member/tests/test_mall_fractal_tile_graph.py",
       "owner": "public",
