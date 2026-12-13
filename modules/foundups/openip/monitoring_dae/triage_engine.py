@@ -1,4 +1,4 @@
-"""Feed normalization, FoundUp schema matching, WSP 15 scoring, and JP PCT window math."""
+"""Feed normalization, FoundUp schema matching, WSP 15 scoring, and JP PCT route/window assessment."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from .schemas import (
     FoundUpSchemaProfile,
+    JpPctAssessment,
+    JpPctRouteStatus,
     PatentFiling,
     PatentStatus,
     TriageDecision,
@@ -16,11 +18,12 @@ from .schemas import (
 
 
 def compute_jp_pct_window(priority_date: date, as_of_date: date) -> tuple[date, int]:
-    """Compute the standard 30-month Japan PCT national-phase entry deadline.
+    """Compute the standard 30-month Japan PCT national-phase entry calendar estimate.
 
     Uses exact calendar-month arithmetic (priority_date + 30 months, clamping
     day-of-month to the target month's last valid day, e.g., Aug 31 + 30 months
-    -> Feb 28/29). Returns (deadline_date, days_remaining_from_as_of_date).
+    -> Feb 28/29). Returns (estimated_deadline_date, days_remaining_from_as_of_date).
+    This calendar calculation is non-authoritative and not a rights determination.
     """
     total_months = (priority_date.year * 12 + (priority_date.month - 1)) + 30
     target_year, zero_based_month = divmod(total_months, 12)
@@ -31,13 +34,93 @@ def compute_jp_pct_window(priority_date: date, as_of_date: date) -> tuple[date, 
     return deadline, days_remaining
 
 
+def assess_jp_pct_route(filing: PatentFiling, as_of_date: date) -> JpPctAssessment:
+    """Classify JP PCT route and compute a non-authoritative window estimate when eligible.
+
+    Rules enforced:
+    1. Missing/unconfirmed route, unconfirmed filing status, unverified priority date,
+       or conflicting domestic-vs-PCT indicators -> ``NEEDS_VERIFICATION``.
+    2. Confirmed domestic-only non-PCT filing -> ``NOT_APPLICABLE``.
+    3. Eligible known PCT route -> ``UPCOMING_ESTIMATE`` if days_left >= 0 else
+       ``ELAPSED_ESTIMATE``.
+    4. Never equates an estimate with an independently verified national-phase status
+       or statutory deadline action / rights determination.
+    """
+    verified_status = filing.verified_jp_status.strip() or "UNVERIFIED"
+    has_pct_number = bool((filing.pct_application_number or "").strip())
+
+    if filing.status == PatentStatus.UNCONFIRMED or not filing.priority_date_verified:
+        return JpPctAssessment(
+            route_status=JpPctRouteStatus.NEEDS_VERIFICATION,
+            estimated_deadline=None,
+            days_until_estimated_deadline=None,
+            verified_national_phase_status=verified_status,
+        )
+
+    if filing.is_domestic_only is True:
+        # Conflicting PCT metadata on an ostensibly domestic-only filing fails closed.
+        if (
+            has_pct_number
+            or filing.status == PatentStatus.PCT_PUBLISHED
+            or filing.pct_route_confirmed is True
+        ):
+            return JpPctAssessment(
+                route_status=JpPctRouteStatus.NEEDS_VERIFICATION,
+                estimated_deadline=None,
+                days_until_estimated_deadline=None,
+                verified_national_phase_status=verified_status,
+            )
+        return JpPctAssessment(
+            route_status=JpPctRouteStatus.NOT_APPLICABLE,
+            estimated_deadline=None,
+            days_until_estimated_deadline=None,
+            verified_national_phase_status=verified_status,
+        )
+
+    route_known_eligible = (
+        has_pct_number
+        and filing.is_domestic_only is not True
+        and (
+            filing.pct_route_confirmed is True
+            or (
+                filing.status == PatentStatus.PCT_PUBLISHED
+                and filing.pct_route_confirmed is not False
+            )
+        )
+    )
+    if not route_known_eligible:
+        return JpPctAssessment(
+            route_status=JpPctRouteStatus.NEEDS_VERIFICATION,
+            estimated_deadline=None,
+            days_until_estimated_deadline=None,
+            verified_national_phase_status=verified_status,
+        )
+
+    deadline, days_left = compute_jp_pct_window(filing.priority_date, as_of_date)
+    route_status = (
+        JpPctRouteStatus.UPCOMING_ESTIMATE
+        if days_left >= 0
+        else JpPctRouteStatus.ELAPSED_ESTIMATE
+    )
+    return JpPctAssessment(
+        route_status=route_status,
+        estimated_deadline=deadline,
+        days_until_estimated_deadline=days_left,
+        verified_national_phase_status=verified_status,
+    )
+
+
 def compute_wsp15_score(
     overlap_score: float,
-    days_until_jp_deadline: int,
+    days_until_jp_deadline: int | None,
     matched_foundup_count: int,
     claim_count: int,
+    jp_route_status: JpPctRouteStatus | None = None,
 ) -> WSP15Score:
-    """Compute deterministic WSP 15 MPS score (C + I + D + Im) for a filing."""
+    """Compute deterministic WSP 15 MPS score (C + I + D + Im) for a filing.
+
+    Elapsed, inapplicable, or unverified JP PCT windows NEVER increase due-soon urgency.
+    """
     # Complexity (1-5): scales with claim breadth and cross-FoundUp surface
     if claim_count >= 15 or matched_foundup_count >= 3:
         complexity = 4
@@ -56,8 +139,18 @@ def compute_wsp15_score(
     else:
         importance = 1
 
-    # Deferability (1-5): higher score = less deferrable (tighter JP PCT window)
-    if days_until_jp_deadline <= 90:
+    # Deferability (1-5): due-soon urgency applies ONLY to UPCOMING_ESTIMATE (>= 0 days).
+    # Elapsed windows (< 0 days), NOT_APPLICABLE, and NEEDS_VERIFICATION never inflate urgency.
+    if jp_route_status in (
+        JpPctRouteStatus.NOT_APPLICABLE,
+        JpPctRouteStatus.ELAPSED_ESTIMATE,
+    ):
+        deferability = 1
+    elif jp_route_status == JpPctRouteStatus.NEEDS_VERIFICATION:
+        deferability = 2
+    elif days_until_jp_deadline is None or days_until_jp_deadline < 0:
+        deferability = 1
+    elif days_until_jp_deadline <= 90:
         deferability = 5
     elif days_until_jp_deadline <= 180:
         deferability = 4
@@ -103,6 +196,8 @@ class PatentFeedNormalizer:
             "granted_patent": PatentStatus.GRANTED_PATENT,
             "grant": PatentStatus.GRANTED_PATENT,
             "pct_published": PatentStatus.PCT_PUBLISHED,
+            "unconfirmed": PatentStatus.UNCONFIRMED,
+            "unknown": PatentStatus.UNCONFIRMED,
         }
         if normalized not in mapping:
             raise ValueError(f"Unsupported patent status: {raw_status!r}")
@@ -118,10 +213,16 @@ class PatentFeedNormalizer:
         results: list[PatentFiling] = []
 
         for rec in raw_records:
+            raw_domestic = rec.get("is_domestic_only")
+            is_domestic_only = bool(raw_domestic) if raw_domestic is not None else None
+            raw_pct_confirmed = rec.get("pct_route_confirmed")
+            pct_route_confirmed = (
+                bool(raw_pct_confirmed) if raw_pct_confirmed is not None else None
+            )
             filing = PatentFiling(
                 publication_number=str(rec["publication_number"]).strip(),
                 jurisdiction=str(rec["jurisdiction"]).strip().upper(),
-                status=self._parse_status(str(rec["status"])),
+                status=self._parse_status(str(rec.get("status", "unconfirmed"))),
                 title=str(rec["title"]).strip(),
                 abstract=str(rec.get("abstract", "")).strip(),
                 assignee=str(rec.get("assignee", "UNKNOWN")).strip(),
@@ -139,6 +240,11 @@ class PatentFeedNormalizer:
                     str(rec["family_id"]).strip() if rec.get("family_id") else None
                 ),
                 source_url=str(rec.get("source_url", "")).strip(),
+                is_domestic_only=is_domestic_only,
+                pct_route_confirmed=pct_route_confirmed,
+                priority_date_verified=bool(rec.get("priority_date_verified", True)),
+                verified_jp_status=str(rec.get("verified_jp_status", "UNVERIFIED")).strip()
+                or "UNVERIFIED",
             )
             key = filing.canonical_dedup_key
             if key in dedup_set:
@@ -161,7 +267,7 @@ class FoundUpSchemaMatcher:
         self._sweep_threshold = sweep_threshold
 
     def evaluate(self, filing: PatentFiling, as_of_date: date) -> TriageDecision:
-        """Score schema overlap, JP PCT deadline, and WSP 15 priority."""
+        """Score schema overlap, JP PCT route/estimate, and WSP 15 priority."""
         searchable_text = " ".join(
             [filing.title, filing.abstract, *filing.claims]
         ).lower()
@@ -209,12 +315,13 @@ class FoundUpSchemaMatcher:
                 all_matched_cpcs.update(cpc_hits)
                 best_profile_score = max(best_profile_score, profile_score)
 
-        jp_deadline, days_left = compute_jp_pct_window(filing.priority_date, as_of_date)
+        assessment = assess_jp_pct_route(filing, as_of_date)
         wsp15 = compute_wsp15_score(
             overlap_score=best_profile_score,
-            days_until_jp_deadline=days_left,
+            days_until_jp_deadline=assessment.days_until_estimated_deadline,
             matched_foundup_count=len(matched_foundups),
             claim_count=len(filing.claims),
+            jp_route_status=assessment.route_status,
         )
 
         return TriageDecision(
@@ -225,7 +332,8 @@ class FoundUpSchemaMatcher:
             matched_keywords=tuple(sorted(all_matched_keywords)),
             matched_cpc=tuple(sorted(all_matched_cpcs)),
             wsp15=wsp15,
-            jp_pct_deadline=jp_deadline,
-            days_until_jp_deadline=days_left,
+            jp_pct_deadline=assessment.estimated_deadline,
+            days_until_jp_deadline=assessment.days_until_estimated_deadline,
             requires_prior_art_sweep=bool(matched_foundups),
+            jp_pct_assessment=assessment,
         )
