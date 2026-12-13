@@ -48,6 +48,23 @@ from .holoindex_postmerge_supervisor_policy import (
     maintenance_candidates,
     verified_maintenance_task_status,
 )
+from .openclaw_supervisor_maintenance_verify import (
+    collect_skill_evolution_reports as _collect_skill_evolution_reports,
+    get_pending_self_audit_event as _get_pending_self_audit_event_helper,
+    verify_autonomous_task as _verify_autonomous_task_helper,
+    verify_maintenance_task as _verify_maintenance_task_helper,
+)
+from .openclaw_supervisor_telemetry import (
+    build_supervisor_metrics as _build_supervisor_metrics,
+    collect_git_summary as _collect_git_summary,
+    create_continuity_context as _create_continuity_context_helper,
+    emit_supervisor_nudge as _emit_supervisor_nudge_helper,
+    record_continuity_breadcrumb as _record_continuity_breadcrumb_helper,
+    remember_supervisor_cycle as _remember_supervisor_cycle_helper,
+    report_escalation_nudge as _report_escalation_nudge_helper,
+    report_verify_failure_nudge as _report_verify_failure_nudge_helper,
+    resolve_and_link_origin_continuity as _resolve_and_link_origin_continuity_helper,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -2000,20 +2017,7 @@ class OpenClawSupervisor:
 
     def get_metrics(self) -> Dict[str, Any]:
         """Return telemetry metrics (WSP 91 observability)."""
-        return {
-            "state": self.current_state.value,
-            "cycles_completed": self.metrics.cycles_completed,
-            "events_observed": self.metrics.events_observed,
-            "tasks_executed": self.metrics.tasks_executed,
-            "tasks_succeeded": self.metrics.tasks_succeeded,
-            "escalations_triggered": self.metrics.escalations_triggered,
-            "uptime_seconds": time.time() - self.metrics.last_state_change,
-            "restart_budget": {
-                "max_attempts": self.max_restart_attempts,
-                "window_sec": self.restart_window_sec,
-                "attempts_in_window": self._attempts_in_window(),
-            },
-        }
+        return _build_supervisor_metrics(self)
 
     def run_forever(self) -> Dict[str, Any]:
         while not self._stop_event.is_set():
@@ -2030,53 +2034,12 @@ class OpenClawSupervisor:
     def _report_escalation_nudge(
         self, reason: str, triage: Mapping[str, Any], observation: Mapping[str, Any]
     ) -> None:
-        high_value = {
-            "resident_openclaw_restart_budget_exhausted",
-            "broker_or_observer_unavailable",
-            "openclaw_runtime_not_registered",
-        }
-        if self._holoindex_postmerge_only or reason not in high_value:
-            return
-        self._emit_supervisor_nudge(
-            trigger_type="supervisor_escalation",
-            title=f"Supervisor escalation: {reason}",
-            summary=(
-                f"Supervisor reached ESCALATE state due to: {reason}. "
-                f"Restart budget: {triage.get('restart_budget', {})}. "
-                "Manual intervention may be required."
-            ),
-            priority="P0" if "budget_exhausted" in reason else "P1",
-            details={
-                "escalation_reason": reason,
-                "restart_budget": triage.get("restart_budget"),
-                "observation_keys": list(observation.keys()),
-            },
-        )
+        _report_escalation_nudge_helper(self, reason, triage, observation)
 
     def _report_verify_failure_nudge(
         self, plan: Mapping[str, Any], verify: Mapping[str, Any]
     ) -> None:
-        if self._holoindex_postmerge_only:
-            return
-        task = plan.get("task")
-        task_id = task.get("task_id") if isinstance(task, Mapping) else None
-        error = verify.get("error", "unknown")
-        suffix = f" [{task_id}]" if task_id else ""
-        suffix += f" ({error})" if error != "unknown" else ""
-        self._emit_supervisor_nudge(
-            trigger_type="supervisor_verify_failure",
-            title=f"Task verify failed: {plan.get('action', 'unknown')}{suffix}",
-            summary=(
-                f"Execution of {plan.get('action')} completed but verification failed. "
-                f"Error: {error}. Reason: {plan.get('reason', '')}"
-            ),
-            priority="P1",
-            details={
-                "plan_action": plan.get("action"), "plan_reason": plan.get("reason"),
-                "verify_error": error, "task_id": task_id,
-                "fidelity": verify.get("fidelity"),
-            },
-        )
+        _report_verify_failure_nudge_helper(self, plan, verify)
 
     def run_cycle(self, parent_context=None) -> Dict[str, Any]:
         """Run one supervisor cycle.
@@ -2295,45 +2258,8 @@ class OpenClawSupervisor:
             self._self_audit_loop = None
 
     def _get_pending_self_audit_event(self) -> Optional[Dict[str, Any]]:
-        """Read first pending self-audit event from JSONL.
-
-        Returns event where auto_fix_attempted is False and recommended_fix
-        is in the allowed fixes list (has a real executor).
-        """
-        if self._self_audit_loop is None:
-            return None
-
-        task_log_path = getattr(self._self_audit_loop, "task_log_path", None)
-        if task_log_path is None or not Path(task_log_path).exists():
-            return None
-
-        # Get allowed fixes from the loop (these have real executors)
-        allowed_fixes = getattr(self._self_audit_loop, "allowed_fixes", set())
-        if not allowed_fixes:
-            return None
-
-        try:
-            # Read last N lines (recent events) to avoid scanning entire file
-            lines = Path(task_log_path).read_text(encoding="utf-8").strip().split("\n")
-            # Process most recent first (last 50 lines)
-            for line in reversed(lines[-50:]):
-                if not line.strip():
-                    continue
-                try:
-                    event = json.loads(line)
-                    # Skip already-attempted fixes
-                    if event.get("auto_fix_attempted", False):
-                        continue
-                    # Only return events with executable fixes
-                    fix = event.get("recommended_fix", "")
-                    if fix.lower() in allowed_fixes:
-                        return event
-                except json.JSONDecodeError:
-                    continue
-        except Exception as exc:
-            logger.debug("[SUPERVISOR] Failed to read self-audit JSONL: %s", exc)
-
-        return None
+        """Read first pending self-audit event from JSONL."""
+        return _get_pending_self_audit_event_helper(self._self_audit_loop, logger=logger)
 
     # ------------------------------------------------------------------ #
     #  OBSERVE — poll broker, observer, git, self-audit                   #
@@ -2564,65 +2490,9 @@ class OpenClawSupervisor:
                     "source_file": pending_event.get("source_file", ""),
                 }
 
-        # Skill Evolution Loop — Phase 1: report surface (idle path only, lowest priority)
-        # Build/write report as idle-path observability; do not create a new action branch
-        skill_evolution_report: Dict[str, Any] | None = None
-        skill_evolution_enabled = os.getenv("OPENCLAW_SKILL_EVOLUTION_ENABLED", "0") == "1"
-        if skill_evolution_enabled and self._pattern_memory:
-            try:
-                from .openclaw_skill_evolution import (
-                    build_skill_evolution_report,
-                    skill_evolution_report_due,
-                    write_skill_evolution_report,
-                )
-
-                if skill_evolution_report_due(self.repo_root):
-                    report = build_skill_evolution_report(self._pattern_memory)
-                    report_path = write_skill_evolution_report(self.repo_root, report)
-                    skill_evolution_report = {
-                        "report_path": str(report_path),
-                        "skills_evaluated": report.get("skills_evaluated", 0),
-                        "candidate_count": report.get("candidate_count", 0),
-                        "generated_on": report.get("generated_on"),
-                    }
-                    logger.info(
-                        "[SUPERVISOR] Skill evolution report generated: %d skills, %d candidates",
-                        skill_evolution_report["skills_evaluated"],
-                        skill_evolution_report["candidate_count"],
-                    )
-            except Exception as exc:
-                logger.debug("[SUPERVISOR] Skill evolution report skipped: %s", exc)
-
-        # Skill Evolution Loop — Phase 2: mutation surface (idle path only, gated)
-        # Surfaces mutation eligibility/readiness but does NOT mutate
-        mutation_surface_report: Dict[str, Any] | None = None
-        mutation_surface_enabled = os.getenv("OPENCLAW_MUTATION_SURFACE_ENABLED", "0") == "1"
-        if mutation_surface_enabled and self._pattern_memory:
-            try:
-                from .openclaw_skill_evolution import (
-                    build_mutation_surface_report,
-                    mutation_surface_report_due,
-                    write_mutation_surface_report,
-                )
-
-                if mutation_surface_report_due(self.repo_root):
-                    report = build_mutation_surface_report(self._pattern_memory)
-                    report_path = write_mutation_surface_report(self.repo_root, report)
-                    mutation_surface_report = {
-                        "report_path": str(report_path),
-                        "enabled": report.get("enabled", False),
-                        "skills_evaluated": report.get("skills_evaluated", 0),
-                        "summary": report.get("summary", {}),
-                        "gates": report.get("gates", {}),
-                        "generated_on": report.get("generated_on"),
-                    }
-                    logger.info(
-                        "[SUPERVISOR] Mutation surface report generated: %d skills, summary=%s",
-                        mutation_surface_report["skills_evaluated"],
-                        mutation_surface_report["summary"],
-                    )
-            except Exception as exc:
-                logger.debug("[SUPERVISOR] Mutation surface report skipped: %s", exc)
+        skill_evolution_report, mutation_surface_report = _collect_skill_evolution_reports(
+            self.repo_root, self._pattern_memory, logger=logger
+        )
 
         idle_result: Dict[str, Any] = {"kind": "idle", "reason": "resident_openclaw_healthy"}
         if skill_evolution_report:
@@ -3031,124 +2901,16 @@ class OpenClawSupervisor:
             }
 
         if plan["action"] == "execute_autonomous_task":
-            task = plan.get("task", {})
-            task_id = task.get("task_id")
-            task_status = None
-
-            try:
-                from modules.infrastructure.database.src.agent_db import AgentDB
-
-                db = AgentDB()
-                completed_tasks = db.get_autonomous_tasks(status="completed", limit=100)
-                if task_id and any(item.get("task_id") == task_id for item in completed_tasks):
-                    task_status = "completed"
-            except Exception as exc:
-                logger.debug("[SUPERVISOR] VERIFY: task status check skipped: %s", exc)
-
-            ok = bool(action_result.get("ok", False) and task_status == "completed")
-            fidelity = 0.85  # Default
-
-            # Gemma fidelity validation (unified from Supervisor24x7)
-            if ok and self._libido_monitor and hasattr(self._libido_monitor, "validate_step_fidelity"):
-                try:
-                    validation = self._libido_monitor.validate_step_fidelity(
-                        step_description=f"Task: {plan.get('task', {}).get('task_id', 'unknown')}",
-                        step_output=str(action_result)[:500],
-                    )
-                    if isinstance(validation, dict):
-                        fidelity = validation.get("fidelity", 0.85)
-                    elif isinstance(validation, (int, float)):
-                        fidelity = float(validation)
-                    logger.debug("[SUPERVISOR] VERIFY: Gemma fidelity = %.3f", fidelity)
-                except Exception as e:
-                    logger.debug("[SUPERVISOR] VERIFY: Gemma validation skipped: %s", e)
-
-            error = action_result.get("error", "")
-            if not ok and not error and task_status != "completed":
-                error = "task_not_completed"
-
-            return {
-                "ok": ok,
-                "status": action_result,
-                "task_status": task_status,
-                "error": error,
-                "fidelity": fidelity,
-            }
+            return _verify_autonomous_task_helper(self, plan, action_result, logger=logger)
 
         if plan["action"] == "execute_maintenance_task":
-            # Bounded maintenance task verification (WSP 77/87/97)
-            task = plan.get("task", {})
-            task_id = task.get("task_id")
-            family = task.get("family", "unknown")
-            task_status = None
-
-            try:
-                from modules.infrastructure.database.src.agent_db import AgentDB
-
-                db = AgentDB()
-                task_status = verified_maintenance_task_status(db, task_id, family)
-            except Exception as exc:
-                logger.debug("[SUPERVISOR] VERIFY: maintenance task status check skipped: %s", exc)
-
-            ok = bool(action_result.get("ok", False) and task_status == "completed")
-            fidelity = 0.85  # Default for maintenance tasks
-
-            # Gemma fidelity validation for maintenance tasks
-            if ok and self._libido_monitor and hasattr(self._libido_monitor, "validate_step_fidelity"):
-                try:
-                    validation = self._libido_monitor.validate_step_fidelity(
-                        step_description=f"Maintenance [{family}]: {task_id}",
-                        step_output=str(action_result)[:500],
-                    )
-                    if isinstance(validation, dict):
-                        fidelity = validation.get("fidelity", 0.85)
-                    elif isinstance(validation, (int, float)):
-                        fidelity = float(validation)
-                    logger.debug("[SUPERVISOR] VERIFY: Maintenance fidelity = %.3f", fidelity)
-                except Exception as e:
-                    logger.debug("[SUPERVISOR] VERIFY: Maintenance Gemma validation skipped: %s", e)
-
-            error = action_result.get("error", "")
-            if not ok and not error and task_status != "completed":
-                error = "maintenance_task_not_completed"
-
-            # Write maintenance report artifact
-            try:
-                from .openclaw_maintenance_selector import (
-                    MaintenanceSelectionResult,
-                    MaintenanceTask,
-                    write_maintenance_report,
-                )
-
-                selection = plan.get("maintenance_selection", {})
-                selection_result = MaintenanceSelectionResult(
-                    selected_task=MaintenanceTask(
-                        task_id=task_id or "",
-                        family=family,
-                        description=task.get("description", "")[:200],
-                        source=task.get("source", ""),
-                        risk_level="low",
-                    ) if task_id else None,
-                    candidates_evaluated=selection.get("candidates_evaluated", 0),
-                    selection_reason=selection.get("selection_reason", "maintenance"),
-                    bundle_used=selection.get("bundle_used", False),
-                )
-                verify_result = {"ok": ok, "fidelity": fidelity, "error": error}
-                report_path = write_maintenance_report(
-                    selection_result, action_result, verify_result, self.repo_root
-                )
-                logger.info("[SUPERVISOR] VERIFY: Maintenance report: %s", report_path.name)
-            except Exception as exc:
-                logger.debug("[SUPERVISOR] VERIFY: Maintenance report write failed: %s", exc)
-
-            return {
-                "ok": ok,
-                "status": action_result,
-                "task_status": task_status,
-                "error": error,
-                "fidelity": fidelity,
-                "family": family,
-            }
+            return _verify_maintenance_task_helper(
+                self,
+                plan,
+                action_result,
+                verified_maintenance_status_fn=verified_maintenance_task_status,
+                logger=logger,
+            )
 
         status = broker.get_runtime_status(plan["target"])
         running_states = {"starting", "running", "degraded"}
@@ -3173,113 +2935,26 @@ class OpenClawSupervisor:
         action_result: Dict[str, Any],
         verify: Dict[str, Any],
     ) -> None:
-        # Update metrics
-        self.metrics.cycles_completed += 1
-        if action_result.get("ok"):
-            self.metrics.tasks_executed += 1
-            if verify.get("ok"):
-                self.metrics.tasks_succeeded += 1
-
-        safe_plan = redact_runtime_value(plan_or_triage)
-        safe_action_result = redact_runtime_value(action_result)
-        safe_verify = redact_runtime_value(verify)
-
-        # Report to daemon
-        self._action_reporter(
-            "supervisor_cycle",
-            "recorded",
-            {
-                "state": self.current_state.value,
-                "reason": self.last_reason,
-                "plan": safe_plan,
-                "action_result": safe_action_result,
-                "verify": safe_verify,
-                "git": observation.get("git", {}),
-                "restart_budget": observation.get("restart_budget", {}),
-                "openclaw_follow": observation.get("openclaw_follow", {}),
-            },
+        _remember_supervisor_cycle_helper(
+            self,
+            observation,
+            plan_or_triage,
+            action_result,
+            verify,
+            redact_value=redact_runtime_value,
+            record_breadcrumb=self._record_continuity_breadcrumb,
+            logger=logger,
         )
 
-        # Store to PatternMemory using proper SkillOutcome dataclass
-        if self._pattern_memory and action_result.get("ok"):
-            try:
-                from modules.infrastructure.wre_core.src.pattern_memory import SkillOutcome
-
-                skill_name = safe_plan.get("action", "unknown")
-                fidelity = float(verify.get("fidelity", 0.85))
-                outcome = SkillOutcome(
-                    execution_id=f"supervisor_{uuid.uuid4().hex[:12]}",
-                    skill_name=skill_name,
-                    agent="openclaw_supervisor",
-                    timestamp=datetime.now().isoformat(),
-                    input_context=json.dumps(safe_plan, default=str)[:2000],
-                    output_result=json.dumps(safe_action_result, default=str)[:2000],
-                    success=bool(verify.get("ok", False)),
-                    pattern_fidelity=fidelity,
-                    outcome_quality=1.0 if verify.get("ok") else 0.0,
-                    execution_time_ms=int(action_result.get("execution_time_ms", 0)),
-                    step_count=1,
-                    notes=f"Supervisor cycle: {safe_plan.get('reason', '')}",
-                )
-                self._pattern_memory.store_outcome(outcome)
-                logger.debug(
-                    "[SUPERVISOR] REMEMBER: Stored SkillOutcome for %s (fidelity=%.3f)",
-                    skill_name,
-                    fidelity,
-                )
-            except Exception as e:
-                logger.debug("[SUPERVISOR] REMEMBER: PatternMemory storage skipped: %s", e)
-
-        follow = observation.get("openclaw_follow", {})
-        self._event_cursor = int(follow.get("next_cursor", self._event_cursor) or self._event_cursor)
-
-        # Gateway Continuity Layer: Record breadcrumb with continuity metadata
-        self._record_continuity_breadcrumb(safe_plan, safe_action_result, safe_verify)
-
     def _create_continuity_context(self, cycle_id: str, parent_context=None) -> Any:
-        """Create continuity context for a supervisor cycle.
-
-        Args:
-            cycle_id: Identifier for this supervisor cycle.
-            parent_context: Optional parent continuity context for cross-surface lineage.
-                           If provided, the supervisor context will be forked as a child.
-        """
-        try:
-            from modules.communication.moltbot_bridge.src.continuity_context import (
-                ContinuityManager,
-            )
-            return ContinuityManager.from_supervisor(
-                cycle_id=cycle_id,
-                state=self.current_state.value,
-                parent_context=parent_context,
-            )
-        except Exception as exc:
-            logger.debug("[SUPERVISOR] Continuity context creation failed: %s", exc)
-            return None
+        """Create continuity context for a supervisor cycle."""
+        return _create_continuity_context_helper(
+            self, cycle_id, parent_context, logger=logger
+        )
 
     def _resolve_and_link_origin_continuity(self, task: Dict[str, Any]) -> None:
-        """Resolve origin continuity from task and link to current cycle context.
-
-        When supervisor executes a task that was discovered by prior work,
-        this establishes lineage back to the originating continuity.
-        """
-        try:
-            from modules.communication.moltbot_bridge.src.continuity_context import (
-                ContinuityManager,
-            )
-            origin_ctx = ContinuityManager.resolve_origin_continuity_from_task(task)
-            if origin_ctx and self._continuity_context:
-                # Link current cycle to the original work
-                self._continuity_context.parent_continuity_id = origin_ctx.continuity_id
-                self._continuity_context.surface_metadata["origin_task_id"] = task.get("task_id")
-                self._continuity_context.surface_metadata["origin_resolution"] = "autonomous_task"
-                logger.info(
-                    "[SUPERVISOR] Linked to origin continuity: %s (task=%s)",
-                    origin_ctx.continuity_id,
-                    task.get("task_id"),
-                )
-        except Exception as exc:
-            logger.debug("[SUPERVISOR] Origin continuity resolution failed: %s", exc)
+        """Resolve origin continuity from task and link to current cycle context."""
+        _resolve_and_link_origin_continuity_helper(self, task, logger=logger)
 
     def _record_continuity_breadcrumb(
         self,
@@ -3288,57 +2963,16 @@ class OpenClawSupervisor:
         verify: Dict[str, Any],
     ) -> None:
         """Record a breadcrumb with continuity metadata for cross-surface tracking."""
-        continuity_ctx = getattr(self, "_continuity_context", None)
-        if continuity_ctx is None:
-            return
-
-        try:
-            from modules.infrastructure.database.src.agent_db import AgentDB
-
-            action = plan_or_triage.get("action", plan_or_triage.get("kind", "unknown"))
-            db = AgentDB()
-            db.add_breadcrumb(
-                session_id=continuity_ctx.session_id,
-                action=f"supervisor_{action}",
-                agent_id="openclaw_supervisor",
-                data={
-                    "state": self.current_state.value,
-                    "reason": plan_or_triage.get("reason", ""),
-                    "success": bool(verify.get("ok", False)),
-                    "action_ok": bool(action_result.get("ok", False)),
-                },
-                continuity_id=continuity_ctx.continuity_id,
-                runtime_surface=continuity_ctx.surface.value,
-                sender_normalized="supervisor",
-                parent_continuity_id=continuity_ctx.parent_continuity_id,
-            )
-            logger.debug(
-                "[SUPERVISOR] Breadcrumb recorded | continuity_id=%s surface=%s",
-                continuity_ctx.continuity_id,
-                continuity_ctx.surface.value,
-            )
-        except Exception as exc:
-            logger.debug("[SUPERVISOR] Failed to record continuity breadcrumb: %s", exc)
+        _record_continuity_breadcrumb_helper(
+            self, plan_or_triage, action_result, verify, logger=logger
+        )
 
     # ------------------------------------------------------------------ #
     #  Utility helpers                                                    #
     # ------------------------------------------------------------------ #
 
     def _git_summary(self) -> Dict[str, Any]:
-        try:
-            result = subprocess.run(
-                ["git", "status", "--porcelain", "--branch"],
-                cwd=self.repo_root,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            lines = result.stdout.splitlines()
-            branch = lines[0].strip() if lines else "unknown"
-            dirty_files = max(len(lines) - 1, 0)
-            return {"branch": branch, "dirty_files": dirty_files}
-        except Exception as exc:
-            return {"branch": "unknown", "dirty_files": -1, "error": str(exc)[:200]}
+        return _collect_git_summary(self.repo_root)
 
     def _attempts_in_window(self) -> int:
         now = time.time()
@@ -3370,50 +3004,13 @@ class OpenClawSupervisor:
         priority: str,
         details: Dict[str, Any],
     ) -> bool:
-        """
-        Emit a memory nudge for high-value supervisor events.
-
-        Emits nudges for:
-        - supervisor_verify_failure: Task execution verification failed
-        - supervisor_escalation: Budget exhausted, broker unavailable, etc.
-
-        Returns True if nudge was emitted (not deduplicated).
-        """
-        try:
-            from modules.communication.moltbot_bridge.src.memory_nudge_engine import (
-                MemoryNudgeEngine,
-                NudgeEvent,
-            )
-
-            event = NudgeEvent(
-                trigger_type=trigger_type,
-                title=title,
-                summary=summary,
-                provenance="openclaw_supervisor",
-                priority=priority,
-                details=details,
-            )
-
-            engine = MemoryNudgeEngine(repo_root=self.repo_root)
-            created = engine.emit_nudges([event], record_breadcrumbs=True)
-
-            if created:
-                logger.info(
-                    "[SUPERVISOR] Emitted memory nudge: %s (%s)",
-                    title[:50],
-                    trigger_type,
-                )
-                return True
-            else:
-                logger.debug(
-                    "[SUPERVISOR] Nudge deduplicated: %s",
-                    event.signature,
-                )
-                return False
-
-        except ImportError:
-            logger.debug("[SUPERVISOR] MemoryNudgeEngine not available")
-            return False
-        except Exception as exc:
-            logger.debug("[SUPERVISOR] Failed to emit nudge: %s", exc)
-            return False
+        """Emit a memory nudge for high-value supervisor events."""
+        return _emit_supervisor_nudge_helper(
+            self.repo_root,
+            trigger_type=trigger_type,
+            title=title,
+            summary=summary,
+            priority=priority,
+            details=details,
+            logger=logger,
+        )

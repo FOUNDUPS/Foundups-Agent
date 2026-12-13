@@ -2,6 +2,11 @@
 
 **WSP Compliance**: WSP 22 (ModLog Updates)
 
+## 2026-12-14 — Startup preflight extraction from main.py (WSP 62)
+
+- Extracted `search_with_holoindex`, `run_openclaw_security_preflight`, `run_ironclaw_runtime_preflight`, `run_dependency_security_preflight`, `run_env_hygiene_preflight`, and `run_brain_artifact_preflight` into `src/startup_preflights.py` (383 lines) and `run_connect_wre`, `run_wre_dashboard_preflight`, and `run_wsp_framework_preflight` into `src/startup_wre_preflights.py` (323 lines), all functions <= 50 lines.
+- Preserved thin public wrappers in `main.py` (`4772 -> 4207` lines) and tightened root `wsp_62_exemptions.yaml` (`4978 -> 4207`). WSP 22/50/62/97.
+
 ## 2026-11-06 — Connect WRE readiness truth
 
 Use shared readiness policy; UNKNOWN coverage no longer claims READY or a

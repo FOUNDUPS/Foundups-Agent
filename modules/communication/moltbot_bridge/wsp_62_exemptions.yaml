@@ -11,12 +11,15 @@ exemptions:
   - <<: *reddog_security_repair
     file: "src/openclaw_supervisor.py"
     reason: >-
-      Inherited OpenClaw supervisor host. This slice removes growth while
-      routing signed-worker claim authentication through the bounded
-      claim-admission module; full supervisor decomposition is a separate
-      compatibility migration.
-    threshold_override: 3419
-    no_growth_ceiling: {file_lines: 3419, functions: {}}
+      Inherited OpenClaw supervisor host. The 2026-12-14 R2 slice reduced this
+      file from 3419 to 3016 lines by extracting non-auth telemetry, continuity,
+      nudge, self-audit reader, skill-evolution, and autonomous/maintenance
+      verification helpers into openclaw_supervisor_telemetry.py and
+      openclaw_supervisor_maintenance_verify.py while keeping signed-worker
+      claim paths and AST-pinned methods intact. Next milestone: separate
+      signed-worker claim helpers and _triage/_execute state handlers.
+    threshold_override: 3016
+    no_growth_ceiling: {file_lines: 3016, functions: {}}
 
   - <<: *reddog_security_repair
     file: "src/foundup_job_contract.py"
