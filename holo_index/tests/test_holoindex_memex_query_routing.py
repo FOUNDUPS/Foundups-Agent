@@ -195,3 +195,37 @@ def test_exact_ticket_query_ignores_prose_and_partial_ids():
         assert receipt["per_target_retrieval_verdicts"][0]["verdict"] == verdict
     malformed = build_memex_projection_query_receipt(query="ticket:JOB-123 other", projection=projection)
     assert not malformed["ok"]
+
+
+def test_exact_ticket_query_matches_verified_outcome_work_order_id():
+    projection = project_foundup_memex_to_holoindex_shadow(
+        memex_view={
+            "schema_version": "foundup_brain_current_state.v1",
+            "foundup_brain_view_id": "sha256:brain-view",
+            "foundup_id": "foundups-agent",
+            "snapshot_id": "snapshot-1",
+            "snapshot_content_digest": "sha256:snapshot",
+            "identity": {"foundup_id": "foundups-agent", "name": "Foundups Agent"},
+            "current_state": {"selected_slice": "S1", "active_work": []},
+            "roadmap_state": {"roadmap_id": "r1"},
+            "verified_outcomes": [
+                {
+                    "outcome_id": "o-wo",
+                    "work_order_id": "JOB-999",
+                    "accepted": True,
+                    "finding": "JOB-99 partial prose should not match.",
+                }
+            ],
+        },
+        source_scope="foundup:foundups-agent",
+        source_revision="abc123",
+        allowed_foundup_ids=("foundups-agent",),
+        holoindex_generation_id="generation-1",
+        now_iso=FIXED_NOW,
+    )
+    hit = build_memex_projection_query_receipt(query="ticket:JOB-999", projection=projection)
+    miss = build_memex_projection_query_receipt(query="ticket:JOB-99", projection=projection)
+    assert hit["retrieval_verdict"] == "FOUND"
+    assert len(hit["hits"]) == 1
+    assert hit["hits"][0]["evidence_ref"].endswith(":verified_outcome:0")
+    assert miss["retrieval_verdict"] == "MISS"

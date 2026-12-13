@@ -222,3 +222,89 @@ def test_old_outcome_cannot_verify_reopened_attempt():
     view.verified_outcomes += (proof("new"),)
     assert not check()["review_reasons"]
     assert [p["outcome_id"] for p in check()["current_revision_outcomes"]] == ["new"]
+
+
+def test_reopened_ticket_cannot_be_closed_by_stale_revision_binding_in_recall():
+    reopened = recall(
+        event("r0", "DONE", 20),
+        event("r1", "REOPENED", 10),
+        expected_revision="r1",
+        revision_outcomes={("DEMO", "TEST-12", "r0"): "old"},
+    )
+    assert reopened["reported_status"] == "REOPENED"
+    assert reopened["current_revision_outcomes"] == ()
+    assert not reopened["review_reasons"]
+
+    reclosed = recall(
+        event("r0", "DONE", 20),
+        event("r1", "REOPENED", 10),
+        event("r2", "DONE"),
+        expected_revision="r2",
+        revision_outcomes={("DEMO", "TEST-12", "r0"): "old"},
+    )
+    assert reclosed["reported_status"] == "DONE"
+    assert reclosed["current_revision_outcomes"] == ()
+    assert reclosed["review_reasons"] == ("completion_without_verified_outcome",)
+
+
+def test_unchanged_revision_poll_does_not_duplicate_work_while_conflicts_stay_distinct():
+    from types import SimpleNamespace
+    from modules.communication.moltbot_bridge.src.foundup_memex_ticket_recall import reconcile_ticket
+
+    snapshot = _snapshot(queue_items=[
+        {"foundup_id": FOUNDUP_ID, "work_order_id": "work-1", "queue_item_id": "item-1"},
+    ])
+    res = recall(
+        event("r1", "OPEN", 20),
+        event("r1", "OPEN", 5),
+        event("r2", "CLAIMED", owner="demo-worker"),
+        snapshot=snapshot,
+    )
+    assert [e["revision"] for e in res["history"]] == ["r1", "r2"]
+    assert res["history"][0]["observed_at"] == (NOW - timedelta(seconds=20)).isoformat()
+    assert res["queued_count"] == 1
+    assert res["active_claim_count"] == 0
+    assert res["review_reasons"] == ()
+
+    with pytest.raises(ValueError, match="contradictory_ticket_revision"):
+        recall(
+            event("r2", "CLAIMED", 5, owner="worker-a"),
+            event("r2", "CLAIMED", owner="worker-b"),
+        )
+
+    missing_owner = recall(event("r2", "CLAIMED"))
+    assert missing_owner["review_reasons"] == ("claim_owner_missing",)
+
+    def proof(outcome_id, head_sha):
+        return dict(
+            foundup_id=FOUNDUP_ID, work_order_id="work-1", scope_origin="verified_capability",
+            accepted=True, held_out_passed=True, head_sha=head_sha, outcome_id=outcome_id,
+            verification_receipt_id="verifier", held_out_receipt_id="gate", verified_at=VALID_NOW,
+        )
+
+    conflict_view = SimpleNamespace(
+        current_state=dict(
+            active_work=[
+                {"work_order_id": "work-1", "claim_id": "c1"},
+                {"work_order_id": "work-1", "claim_id": "c2"},
+            ],
+            queued_work=[],
+            work_state_revision="r",
+        ),
+        foundup_id=FOUNDUP_ID,
+        snapshot_id="s",
+        foundup_brain_view_id="v",
+        verified_outcomes=(proof("o1", "head-a"), proof("o2", "head-b")),
+    )
+    conflict = reconcile_ticket(
+        conflict_view,
+        recall(event("r2", "DONE"))["history"],
+        ticket_id="TEST-12",
+        work_order_id="work-1",
+        expected_outcome_id="o2",
+    )
+    assert conflict["review_reasons"] == (
+        "terminal_ticket_with_outstanding_work",
+        "multiple_claims",
+        "multiple_verified_heads",
+    )
