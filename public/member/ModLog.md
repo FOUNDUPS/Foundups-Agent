@@ -1,5 +1,11 @@
 # Member Area Module Change Log
 
+## 2026-12-11 — Opt-in reversible GotJunk 2 adapter preview on entry page (`GOTJUNK-REFACTOR-20261211`)
+
+- Added `public/member/js/gotjunk-mall-adapter.js` (`window.gotJunkMallAdapter`) and minimal hook in `public/member/foundup.html` (`?adapter=gotjunk2`), keeping `gotjunk1_fallback` as the default so unmodified `/member/foundup.html?id=gotjunk_001` preserves prior behavior verbatim.
+- Preserves `gotjunk_001`, `/f/gotjunk_001`, legacy Cloud Run fallback URL, and `got-junk-pwa` / `captured_items`; exposes mobile 44px filter/rollback controls, synthetic public-vs-owner projection isolation, offline capture queue deduplication/conflict blocking, and instant rollback to GotJunk 1 fallback.
+- Synthetic verification and bounded local HTTP preview only; no live Firestore/IndexedDB access, no deployment, and no changes to `MALL-POPUP-GOTJUNK-001-20261210`. WSP 22/50/97.
+
 ## 2026-12-10 — Mobile navigation, canonical alias resolution, child tags & unavailable state (`MALL-PLAY-MOBILE-20261210`)
 
 Reconciled Play FoundUps Mall tiles against Kitchen Menu `1a9XeCsXYXoZcEGEO-6oVLHqm1wBUR3Fn` without mutating `modules/foundups/foundup_registry.json`, duplicating PR `#2549`'s welcome overlay, or exposing hidden/restricted items (`the_affair` remains gated by `PROTOTYPE_GATE.md`; `holoindex_prod_01` keeps its public preview while index data stays private and no new public route is added; `getk` keeps its live HTTPS landing under registry gating with no unapproved public card):
