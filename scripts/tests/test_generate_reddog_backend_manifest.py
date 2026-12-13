@@ -262,9 +262,9 @@ def test_checked_in_manifest_matches_independent_generation(
     generated = generated_manifest
 
     assert checked_in == generated
-    assert generator.MANIFEST_PATH.stat().st_size <= 334 * 1024
+    assert generator.MANIFEST_PATH.stat().st_size <= 336 * 1024
     lf_bytes = generator.MANIFEST_PATH.read_bytes().replace(b"\r\n", b"\n")
-    assert len(lf_bytes.replace(b"\n", b"\r\n")) <= 334 * 1024
+    assert len(lf_bytes.replace(b"\n", b"\r\n")) <= 336 * 1024
     assert "modules/platform_integration/social_media_orchestrator/src/petition_campaign.py" in generated["required_runtime_files"]
     _assert_registry_and_builder_runtime_files(generated)
     _assert_signer_and_memex_runtime_files(generated)
@@ -300,7 +300,7 @@ def _assert_manifest_digest_pin(generated: dict[str, object]) -> None:
         'modules/infrastructure/idle_automation/src/resident_reconcile_schedule_adapter.py',
     ):
         assert resident_member in generated['required_runtime_files']
-    assert digest == "3c87fc47f3e359829d5f227b8e606a60393e21fdd29301efdc8747dd33f43787"
+    assert digest == "0d7520a68d2be3462e2e1aa70b0d5116684a06c1d360db47800cb13ec2c7f3c2"
     constants = (
         REPO_ROOT / "extensions/reddog/backend_compatibility_constants.js"
     ).read_text(encoding="utf-8")

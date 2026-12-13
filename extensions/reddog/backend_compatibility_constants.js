@@ -4,11 +4,11 @@ const BACKEND_MANIFEST_SCHEMA = 'reddog_backend_manifest.v3';
 const BACKEND_PRODUCT = 'foundups-agent-reddog-backend';
 const BACKEND_API_VERSION = 2;
 const BACKEND_MANIFEST_PATH = 'scripts/reddog_backend_manifest.json';
-const EXPECTED_MANIFEST_SHA256 = '3c87fc47f3e359829d5f227b8e606a60393e21fdd29301efdc8747dd33f43787';
+const EXPECTED_MANIFEST_SHA256 = '0d7520a68d2be3462e2e1aa70b0d5116684a06c1d360db47800cb13ec2c7f3c2';
 const RUNTIME_DEPENDENCY_GRAPH_VERSION = 2;
-const MAX_MANIFEST_BYTES = 334 * 1024;
+const MAX_MANIFEST_BYTES = 336 * 1024;
 const MAX_RUNTIME_FILE_BYTES = 2 * 1024 * 1024;
-const MAX_RUNTIME_FILES = 1498;
+const MAX_RUNTIME_FILES = 1504;
 const MAX_RUNTIME_TOTAL_BYTES = 32 * 1024 * 1024;
 const REQUIRED_BRIDGE_FILES = Object.freeze([
   'scripts/advisory_model_once.py',

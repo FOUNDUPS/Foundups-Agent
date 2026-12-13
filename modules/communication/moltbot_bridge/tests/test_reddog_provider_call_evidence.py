@@ -20,16 +20,19 @@ from modules.communication.moltbot_bridge.src import (
     reddog_backend_architect_determination_runtime as architect_runtime,
     reddog_readonly_0102_audit_worker_runtime as audit_runtime,
 )
-from modules.communication.moltbot_bridge.tests.model_runtime_binding_receipt_test_helpers import (
-    model_runtime_binding_receipt,
-)
 from modules.communication.moltbot_bridge.src.reddog_fusion_progress_receipt import (
     FusionProgressRecorder,
     validate_fusion_progress_receipt,
 )
-
-DIGEST_A = "sha256:" + "a" * 64
-DIGEST_B = "sha256:" + "b" * 64
+from modules.communication.moltbot_bridge.tests.reddog_provider_call_evidence_test_helpers import (
+    DIGEST_A,
+    DIGEST_B,
+    RaisingText,
+    TerminalWriteAndRecoveryReadFailureStore,
+    configured_fusion_topology,
+    precall as _precall,
+    served_metadata as _metadata,
+)
 
 
 def test_telemetry_projection_does_not_upgrade_legacy_or_local_evidence():
@@ -55,37 +58,6 @@ def test_telemetry_projection_does_not_upgrade_legacy_or_local_evidence():
                    {**original, "call_id": "reddog_provider_call:" + "f" * 64}):
         with pytest.raises(TelemetryError, match="^invalid_provider_evidence$"):
             project_provider_evidence(legacy, validator=validate_provider_call_evidence)
-
-
-def _precall(
-    *,
-    started_at_ms: int = 100,
-    requested_provider: str = "openrouter",
-    requested_model: str = "test/model",
-):
-    return create_precall_evidence(
-        surface="governed_repo_audit",
-        task_id="task-1",
-        work_order_id="work-1",
-        queue_item_id="queue-1",
-        run_id="run-1",
-        cycle_id=None,
-        requested_provider=requested_provider,
-        requested_model=requested_model,
-        redacted_input_digest=DIGEST_A,
-        model_runtime_binding_receipt_id="binding-1",
-        model_runtime_binding_digest=DIGEST_B,
-        request_metadata={"timeout_seconds": 30, "max_tokens": 100},
-        started_at_ms=started_at_ms,
-    )
-
-
-def _metadata():
-    return {
-        "served_provider": "synthetic-provider",
-        "served_model": "synthetic/model",
-        "usage": {"input_tokens": 3, "output_tokens": 5, "total_tokens": 8},
-    }
 
 
 @pytest.mark.parametrize(
@@ -409,30 +381,19 @@ def test_direct_fusion_surfaces_emit_same_canonical_evidence(monkeypatch) -> Non
     def fake_fusion(*args):
         return {"ok": True, "content": "{}", "provider_call_metadata": metadata}
 
-    monkeypatch.setenv("REDDOG_READONLY_AUDIT_RUNTIME_MODE", "foundups_fusion")
-    monkeypatch.setenv("REDDOG_BACKEND_ARCHITECT_RUNTIME_MODE", "foundups_fusion")
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.setattr(audit_runtime, "_load_foundups_fusion_runner", lambda: fake_fusion)
-    monkeypatch.setattr(
-        architect_runtime, "_load_foundups_fusion_runner", lambda: fake_fusion
-    )
-    audit_binding = model_runtime_binding_receipt(
-        runtime_surface=audit_runtime.RUNTIME_SURFACE_READONLY_AUDIT
-    )
-    architect_binding = model_runtime_binding_receipt(
-        runtime_surface=architect_runtime.RUNTIME_SURFACE_BACKEND_ARCHITECT
-    )
-    audit_reasons: list[str] = []
-    architect_reasons: list[str] = []
-    audit_topology = audit_runtime._model_runtime_binding(
-        audit_binding,
-        audit_reasons,
+    audit_topology, audit_reasons = configured_fusion_topology(
+        monkeypatch,
+        audit_runtime,
+        env_var="REDDOG_READONLY_AUDIT_RUNTIME_MODE",
         expected_surface=audit_runtime.RUNTIME_SURFACE_READONLY_AUDIT,
+        runner=fake_fusion,
     )
-    architect_topology = architect_runtime._model_runtime_binding(
-        architect_binding,
-        architect_reasons,
+    architect_topology, architect_reasons = configured_fusion_topology(
+        monkeypatch,
+        architect_runtime,
+        env_var="REDDOG_BACKEND_ARCHITECT_RUNTIME_MODE",
         expected_surface=architect_runtime.RUNTIME_SURFACE_BACKEND_ARCHITECT,
+        runner=fake_fusion,
     )
 
     audit_result = audit_runtime.FoundupsFusionRepoAuditModelRunner(
@@ -465,22 +426,13 @@ def test_direct_fusion_surfaces_emit_same_canonical_evidence(monkeypatch) -> Non
 
 def test_direct_audit_surface_without_store_makes_zero_provider_calls(monkeypatch) -> None:
     calls = []
-    monkeypatch.setenv("REDDOG_READONLY_AUDIT_RUNTIME_MODE", "foundups_fusion")
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.delenv("REDDOG_PROVIDER_CALL_EVIDENCE_STORE_PATH", raising=False)
-    monkeypatch.setattr(
+    topology, _ = configured_fusion_topology(
+        monkeypatch,
         audit_runtime,
-        "_load_foundups_fusion_runner",
-        lambda: lambda *args: calls.append(args),
-    )
-    binding_receipt = model_runtime_binding_receipt(
-        runtime_surface=audit_runtime.RUNTIME_SURFACE_READONLY_AUDIT
-    )
-    reasons: list[str] = []
-    topology = audit_runtime._model_runtime_binding(
-        binding_receipt,
-        reasons,
+        env_var="REDDOG_READONLY_AUDIT_RUNTIME_MODE",
         expected_surface=audit_runtime.RUNTIME_SURFACE_READONLY_AUDIT,
+        runner=lambda *args: calls.append(args),
     )
 
     result = audit_runtime.FoundupsFusionRepoAuditModelRunner().run_repo_code_audit(
@@ -502,19 +454,12 @@ def test_direct_architect_terminal_store_failure_blocks_result(monkeypatch) -> N
         calls.append(args)
         return {"ok": True, "content": "{}"}
 
-    monkeypatch.setenv("REDDOG_BACKEND_ARCHITECT_RUNTIME_MODE", "foundups_fusion")
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.setattr(
-        architect_runtime, "_load_foundups_fusion_runner", lambda: fake_fusion
-    )
-    binding_receipt = model_runtime_binding_receipt(
-        runtime_surface=architect_runtime.RUNTIME_SURFACE_BACKEND_ARCHITECT
-    )
-    reasons: list[str] = []
-    topology = architect_runtime._model_runtime_binding(
-        binding_receipt,
-        reasons,
+    topology, _ = configured_fusion_topology(
+        monkeypatch,
+        architect_runtime,
+        env_var="REDDOG_BACKEND_ARCHITECT_RUNTIME_MODE",
         expected_surface=architect_runtime.RUNTIME_SURFACE_BACKEND_ARCHITECT,
+        runner=fake_fusion,
     )
     result = architect_runtime.FoundupsFusionArchitectModelRunner(
         provider_call_evidence_store=InMemoryProviderCallEvidenceStore(
@@ -533,23 +478,6 @@ def test_direct_architect_terminal_store_failure_blocks_result(monkeypatch) -> N
     assert len(calls) == 1
 
 
-class _TerminalWriteAndRecoveryReadFailureStore(
-    InMemoryProviderCallEvidenceStore
-):
-    def __init__(self) -> None:
-        super().__init__(fail_on_transition=2)
-        self.load_calls = 0
-
-    def load(self, call_id: str):
-        self.load_calls += 1
-        raise RuntimeError("store_load_failed")
-
-
-class _RaisingText:
-    def __str__(self) -> str:
-        raise RuntimeError("synthetic_extraction_failure")
-
-
 def test_direct_audit_preserves_attempted_lineage_when_terminal_and_load_fail(
     monkeypatch,
 ) -> None:
@@ -559,21 +487,14 @@ def test_direct_audit_preserves_attempted_lineage_when_terminal_and_load_fail(
         calls.append(args)
         raise RuntimeError("synthetic_provider_failure")
 
-    monkeypatch.setenv("REDDOG_READONLY_AUDIT_RUNTIME_MODE", "foundups_fusion")
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.setattr(
-        audit_runtime, "_load_foundups_fusion_runner", lambda: failing_fusion
-    )
-    binding_receipt = model_runtime_binding_receipt(
-        runtime_surface=audit_runtime.RUNTIME_SURFACE_READONLY_AUDIT
-    )
-    reasons: list[str] = []
-    topology = audit_runtime._model_runtime_binding(
-        binding_receipt,
-        reasons,
+    topology, _ = configured_fusion_topology(
+        monkeypatch,
+        audit_runtime,
+        env_var="REDDOG_READONLY_AUDIT_RUNTIME_MODE",
         expected_surface=audit_runtime.RUNTIME_SURFACE_READONLY_AUDIT,
+        runner=failing_fusion,
     )
-    store = _TerminalWriteAndRecoveryReadFailureStore()
+    store = TerminalWriteAndRecoveryReadFailureStore()
 
     result = audit_runtime.FoundupsFusionRepoAuditModelRunner(
         provider_call_evidence_store=store
@@ -594,7 +515,7 @@ def test_direct_audit_preserves_attempted_lineage_when_terminal_and_load_fail(
     assert len(calls) == 1
 
 
-def test_direct_architect_preserves_attempted_lineage_when_terminal_and_load_fail(
+def test_direct_architect_preserves_lineage_when_terminal_and_load_fail(
     monkeypatch,
 ) -> None:
     calls = []
@@ -603,21 +524,14 @@ def test_direct_architect_preserves_attempted_lineage_when_terminal_and_load_fai
         calls.append(args)
         raise RuntimeError("synthetic_provider_failure")
 
-    monkeypatch.setenv("REDDOG_BACKEND_ARCHITECT_RUNTIME_MODE", "foundups_fusion")
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.setattr(
-        architect_runtime, "_load_foundups_fusion_runner", lambda: failing_fusion
-    )
-    binding_receipt = model_runtime_binding_receipt(
-        runtime_surface=architect_runtime.RUNTIME_SURFACE_BACKEND_ARCHITECT
-    )
-    reasons: list[str] = []
-    topology = architect_runtime._model_runtime_binding(
-        binding_receipt,
-        reasons,
+    topology, _ = configured_fusion_topology(
+        monkeypatch,
+        architect_runtime,
+        env_var="REDDOG_BACKEND_ARCHITECT_RUNTIME_MODE",
         expected_surface=architect_runtime.RUNTIME_SURFACE_BACKEND_ARCHITECT,
+        runner=failing_fusion,
     )
-    store = _TerminalWriteAndRecoveryReadFailureStore()
+    store = TerminalWriteAndRecoveryReadFailureStore()
 
     result = architect_runtime.FoundupsFusionArchitectModelRunner(
         provider_call_evidence_store=store
@@ -641,25 +555,16 @@ def test_direct_architect_preserves_attempted_lineage_when_terminal_and_load_fai
 def test_direct_audit_preserves_lineage_when_response_extraction_raises(
     monkeypatch,
 ) -> None:
-    monkeypatch.setenv("REDDOG_READONLY_AUDIT_RUNTIME_MODE", "foundups_fusion")
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.setattr(
+    topology, _ = configured_fusion_topology(
+        monkeypatch,
         audit_runtime,
-        "_load_foundups_fusion_runner",
-        lambda: lambda *args: {"ok": True, "content": _RaisingText()},
-    )
-    binding_receipt = model_runtime_binding_receipt(
-        runtime_surface=audit_runtime.RUNTIME_SURFACE_READONLY_AUDIT
-    )
-    reasons: list[str] = []
-    topology = audit_runtime._model_runtime_binding(
-        binding_receipt,
-        reasons,
+        env_var="REDDOG_READONLY_AUDIT_RUNTIME_MODE",
         expected_surface=audit_runtime.RUNTIME_SURFACE_READONLY_AUDIT,
+        runner=lambda *args: {"ok": True, "content": RaisingText()},
     )
 
     result = audit_runtime.FoundupsFusionRepoAuditModelRunner(
-        provider_call_evidence_store=_TerminalWriteAndRecoveryReadFailureStore()
+        provider_call_evidence_store=TerminalWriteAndRecoveryReadFailureStore()
     ).run_repo_code_audit(
         prompt="Return JSON.",
         context="public evidence",
@@ -676,25 +581,16 @@ def test_direct_audit_preserves_lineage_when_response_extraction_raises(
 def test_direct_architect_preserves_lineage_when_response_extraction_raises(
     monkeypatch,
 ) -> None:
-    monkeypatch.setenv("REDDOG_BACKEND_ARCHITECT_RUNTIME_MODE", "foundups_fusion")
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.setattr(
+    topology, _ = configured_fusion_topology(
+        monkeypatch,
         architect_runtime,
-        "_load_foundups_fusion_runner",
-        lambda: lambda *args: {"ok": True, "content": _RaisingText()},
-    )
-    binding_receipt = model_runtime_binding_receipt(
-        runtime_surface=architect_runtime.RUNTIME_SURFACE_BACKEND_ARCHITECT
-    )
-    reasons: list[str] = []
-    topology = architect_runtime._model_runtime_binding(
-        binding_receipt,
-        reasons,
+        env_var="REDDOG_BACKEND_ARCHITECT_RUNTIME_MODE",
         expected_surface=architect_runtime.RUNTIME_SURFACE_BACKEND_ARCHITECT,
+        runner=lambda *args: {"ok": True, "content": RaisingText()},
     )
 
     result = architect_runtime.FoundupsFusionArchitectModelRunner(
-        provider_call_evidence_store=_TerminalWriteAndRecoveryReadFailureStore()
+        provider_call_evidence_store=TerminalWriteAndRecoveryReadFailureStore()
     ).run_architect_determination(
         prompt="Return JSON.",
         context="public evidence",
