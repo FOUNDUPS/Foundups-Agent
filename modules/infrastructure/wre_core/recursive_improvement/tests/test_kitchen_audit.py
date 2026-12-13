@@ -12,6 +12,9 @@ from modules.infrastructure.wre_core.recursive_improvement.src.kitchen_audit imp
     emit_trash_can_learning_to_engine,
     enforce_claim_integrity,
     main,
+    reconcile_merged_pr_vs_kitchen_tickets,
+    verify_claim_mirror_recovery,
+    verify_recipe_draft_binding,
     verify_work_order_admission,
 )
 from modules.infrastructure.wre_core.recursive_improvement.src.learning import RecursiveLearningEngine
@@ -357,3 +360,150 @@ async def test_trash_can_structured_learning_emission_reuses_recursive_engine(tm
     assert len(improvements) == len(patterns)
     assert all(imp.applied is False for imp in improvements)
     assert engine.metrics["errors_processed"] == len(patterns)
+
+
+def test_reconcile_merged_pr_vs_kitchen_tickets_models_real_discrepancies(snapshot):
+    work_rows = [
+        {
+            "Ticket": "RD-MEMEX-2560",
+            "Status": "OPEN",
+            "pr": 2560,
+            "failure_tags": ["CI_FAILED_SCOPE_GATE"],
+        },
+        {
+            "Ticket": "MALL-PLAY-MOBILE-2565",
+            "Status": "CLAIMED",
+            "Owner": "agent-1",
+            "pr": 2565,
+            "failure_tags": ["HOLD_DO_NOT_MERGE"],
+            "held_scopes": ["physical_iphone_acceptance"],
+        },
+        {
+            "Ticket": "RD-WORKER-2554",
+            "Status": "CLAIMED",
+            "Owner": "agent-2",
+            "pr": 2554,
+            "held_scopes": ["platform_wsp62_monoliths"],
+        },
+        {
+            "Ticket": "EDUIT-TILE-2571",
+            "Status": "OPEN",
+            "pr": 2571,
+            "failure_tags": ["SECURITY_GATE_BLOCKED_UNVERIFIED"],
+        },
+    ]
+    prs = [
+        {"number": 2560, "state": "MERGED", "main_verified": True, "independent_review_verified": True, "headRefOid": "a" * 40},
+        {"number": 2565, "state": "MERGED", "main_verified": True, "independent_review_verified": True, "headRefOid": "b" * 40},
+        {"number": 2554, "state": "MERGED", "main_verified": True, "independent_review_verified": True, "headRefOid": "c" * 40},
+        {"number": 2571, "state": "MERGED", "main_verified": False, "independent_review_verified": False, "headRefOid": "d" * 40},
+    ]
+    results = {r["ticket_id"]: r for r in reconcile_merged_pr_vs_kitchen_tickets(work_rows, prs)}
+
+    # #2560 stale CI_FAILED_SCOPE_GATE after verified merge
+    assert results["RD-MEMEX-2560"]["codes"] == ("stale_kitchen_after_verified_merge",)
+    assert results["RD-MEMEX-2560"]["auto_close_allowed"] is False
+    assert results["RD-MEMEX-2560"]["work_authority"] is False
+
+    # #2565 and #2554 preserve held_scopes fail-closed
+    for ticket_id, expected_hold in (
+        ("MALL-PLAY-MOBILE-2565", ("physical_iphone_acceptance",)),
+        ("RD-WORKER-2554", ("platform_wsp62_monoliths",)),
+    ):
+        assert results[ticket_id]["codes"] == ("stale_kitchen_after_verified_merge",)
+        assert results[ticket_id]["held_scopes"] == expected_hold
+        assert results[ticket_id]["reconciliation_action"] == "record_merge_receipt_preserve_holds"
+        assert results[ticket_id]["auto_close_allowed"] is False
+        assert results[ticket_id]["closure_allowed"] is False
+        assert results[ticket_id]["work_authority"] is False
+
+    # #2571 unverified main CI blocks closure, then verified rerun flags stale row
+    assert results["EDUIT-TILE-2571"]["codes"] == ("post_merge_main_ci_unverified",)
+    assert results["EDUIT-TILE-2571"]["closure_allowed"] is False
+    prs[3].update(main_verified=True, independent_review_verified=True)
+    rerun = {r["ticket_id"]: r for r in reconcile_merged_pr_vs_kitchen_tickets(work_rows, prs)}
+    assert rerun["EDUIT-TILE-2571"]["codes"] == ("stale_kitchen_after_verified_merge",)
+
+    # Wired into audit() without leaking raw ticket IDs or tags
+    snapshot["work"].extend(work_rows)
+    snapshot["claims"] = [{"Ticket": "MALL-PLAY-MOBILE-2565", "Owner": "agent-1"}, {"Ticket": "RD-WORKER-2554", "Owner": "agent-2"}]
+    snapshot["prs"].extend(prs)
+    audit_patterns = audit(snapshot)
+    audit_codes = {p.error_message for p in audit_patterns}
+    assert "stale_kitchen_after_verified_merge" in audit_codes
+    serialized = json.dumps([p.to_dict() for p in audit_patterns])
+    assert "RD-MEMEX-2560" not in serialized and "CI_FAILED_SCOPE_GATE" not in serialized
+
+
+def test_verify_recipe_draft_binding_and_claim_mirror_recovery():
+    # Edit-in-place rotates message_id on the same stable draft_id -> single recipe, 0 duplicates.
+    edited = verify_recipe_draft_binding(
+        [
+            {"draft_id": "r-stable-1", "message_id": "msg-1", "ticket_id": "K-1", "owner": "0102-TERTIA", "status": "DRAFT"},
+            {"draft_id": "r-stable-1", "message_id": "msg-2", "ticket_id": "K-1", "owner": "0102-TERTIA", "status": "DRAFT"},
+        ],
+        expected_draft_id="r-stable-1",
+        expected_ticket_id="K-1",
+        expected_owner="0102-TERTIA",
+        previous_message_id="msg-1",
+    )
+    assert edited["valid"] is True
+    assert edited["decision"] == "ADMITTED"
+    assert edited["message_id"] == "msg-2"
+    assert edited["message_id_rotated"] is True
+    assert edited["recipe_count"] == 1
+    assert edited["duplicate_dispatches"] == 0
+
+    # Predecessor-only owner/order mismatch -> HOLD_FOR_CORRECTION.
+    predecessor = verify_recipe_draft_binding(
+        [{"draft_id": "r-old", "message_id": "msg-old", "ticket_id": "ONBOARD-1", "owner": "GENERIC", "predecessor_only": True, "status": "DRAFT"}],
+        expected_draft_id="r-old",
+        expected_ticket_id="BUILD-2",
+        expected_owner="0102-TERTIA",
+    )
+    assert predecessor["valid"] is False
+    assert predecessor["decision"] == "HOLD_FOR_CORRECTION"
+    assert {"predecessor_only_draft", "order_mismatch", "owner_mismatch"} <= set(predecessor["reasons"])
+
+    # Multi-recipient draft fails closed.
+    multi_rcpt = verify_recipe_draft_binding(
+        [{"draft_id": "r-rcpt", "message_id": "msg-9", "ticket_id": "K-2", "owner": "0102-W3", "To": ["a@example.invalid", "b@example.invalid"]}],
+        expected_draft_id="r-rcpt",
+        expected_ticket_id="K-2",
+        expected_owner="0102-W3",
+    )
+    assert multi_rcpt["valid"] is False
+    assert "multi_recipient_or_external_draft" in multi_rcpt["reasons"]
+
+    # Simultaneous new claim attempts: strictly single winner.
+    cas = verify_claim_mirror_recovery(
+        [
+            {"actor": "worker-1", "claim_revision": "rev-10"},
+            {"actor": "worker-2", "claim_revision": "rev-10"},
+        ],
+        root_drive_row={"ticket_id": "K-1", "status": "OPEN", "revision": "rev-10"},
+        required_revision="rev-10",
+    )
+    assert cas["accepted"] is True
+    assert cas["winners"] == ("worker-1",)
+    assert cas["rejected"] == ({"actor": "worker-2", "reason": "claim_already_active"},)
+
+    # Legacy mirror recovery requires unique unreleased Gmail claim + required_revision + readback.
+    mirror_ok = verify_claim_mirror_recovery(
+        root_drive_row={"ticket_id": "HS-1", "status": "OPEN", "assigned_owner": "0102-TERTIA", "revision": "rev-5"},
+        required_revision="rev-5",
+        legacy_gmail_claim={"ticket_id": "HS-1", "owner": "0102-TERTIA", "released": False, "unique": True},
+        readback_row={"ticket_id": "HS-1", "owner": "0102-TERTIA", "status": "CLAIMED", "revision": "rev-6"},
+        action="mirror",
+    )
+    assert mirror_ok["accepted"] is True
+    assert mirror_ok["mirror_count"] == 1
+
+    mirror_forged_rel = verify_claim_mirror_recovery(
+        root_drive_row={"ticket_id": "HS-1", "status": "CLAIMED", "owner": "0102-TERTIA", "revision": "rev-6"},
+        required_revision="rev-6",
+        action="release",
+        actor="impostor",
+    )
+    assert mirror_forged_rel["accepted"] is False
+    assert mirror_forged_rel["reasons"] == ("forged_owner_release",)

@@ -1916,7 +1916,7 @@
     "modules/communication/moltbot_bridge/src/foundup_brain_current_state.py": "82f6453086a8bff9238795bc5580d427f43753b40e508081cfd405ba379f79cd",
     "modules/communication/moltbot_bridge/src/foundup_job_contract.py": "fc3fead2e3cb381b9b848b642d8ececfa73027d66dd8ca6a31a4819e26952693",
     "modules/communication/moltbot_bridge/src/foundup_memex_current_state.py": "48725a836d0ccd249d1651b4f3a1c31d1e80e97ce56abf6756dce014924badc5",
-    "modules/communication/moltbot_bridge/src/foundup_memex_ticket_recall.py": "ef7a9abf4a63d7c83ff75239670ae3ffff67be59d48c434b908a2861320627df",
+    "modules/communication/moltbot_bridge/src/foundup_memex_ticket_recall.py": "e94bc74bdfd3b88f033e30025de7755ca69b512e1b6e40d91e7dddd99011354a",
     "modules/communication/moltbot_bridge/src/foundup_memex_verified_outcome_authenticity.py": "4c40dac1b6f4714ba6222d401071fcb41bbb93e148a785c2c0e39003ceadd0c4",
     "modules/communication/moltbot_bridge/src/foundup_memex_verified_outcome_publisher.py": "40f3f20100169a59a7051f91758a7f762009a1516431feb908c638cc8eba43d9",
     "modules/communication/moltbot_bridge/src/foundup_memex_verified_outcome_queue_binding.py": "3abff0ba91e938c086875dc8cfda5eac10e7c4866f8f4d4201b85356d74474fc",

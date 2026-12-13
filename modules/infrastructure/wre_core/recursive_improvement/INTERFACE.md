@@ -46,6 +46,20 @@ The audit does not connect to providers or infer approval from account access.
   structured Trash Can (`CAN-20261213-001`) failure-to-regression learning
   records (`dispatch_authority=False`, `deletion_action=False`, `learning_only=True`)
   bridged into `RecursiveLearningEngine` proposals (still non-applying until verified).
+* `reconcile_merged_pr_vs_kitchen_tickets(...)` (also wired into `audit()`):
+  reconciles merged PRs (`main_verified`, `independent_review_verified`) against
+  Kitchen `work` rows, flagging `stale_kitchen_after_verified_merge` and
+  `post_merge_main_ci_unverified` while preserving separate `held_scopes`
+  (`physical_iphone_acceptance`, `runtime_activation`, `platform_wsp62_monoliths`,
+  `apex_footer_scope`) fail-closed (`reconciliation_action="record_merge_receipt_preserve_holds"`,
+  `auto_close_allowed=False`, `work_authority=False`).
+* `verify_recipe_draft_binding(...)`: parent `KITCHEN-SCHEMA-RSI-20261212` validator
+  resolving by stable `draft_id` across rotating `message_id`s, issuing
+  `HOLD_FOR_CORRECTION` on predecessor-only/owner/order mismatch, keeping edit-in-place
+  single-recipe (`duplicate_dispatches=0`), and rejecting multi-recipient drafts.
+* `verify_claim_mirror_recovery(...)`: enforces simultaneous new-claim single-winner
+  CAS, single legacy mirror recovery with `required_revision` + readback, ambiguous
+  claim refusal, and forged/stale release rejection.
 
 Exit 0 means no exceptions were detected in the supplied snapshot. Exit 1
 returns aggregate WRE ErrorPattern records. Exit 2 rejects malformed input.
