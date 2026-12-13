@@ -9,6 +9,7 @@ It never mutates Memex or HoloIndex.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import asdict, is_dataclass
 from typing import Any, Mapping, Sequence
@@ -91,7 +92,34 @@ def _normalize_projection(
 
 
 def _query_terms(query: str) -> tuple[str, ...]:
+    if query.casefold().startswith("ticket:"):
+        identifier = query.partition(":")[2].strip()
+        return (f"ticket:{identifier}",) if re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", identifier) else ()
     return tuple(dict.fromkeys(match.group(0).lower() for match in _TERM_RE.finditer(query)))
+
+
+def _matches(record: MemexProjectionRecord, term: str) -> bool:
+    if not term.startswith("ticket:"):
+        return term in f"{record.title}\n{record.text}".lower()
+    # Canonical sections are JSON. Never treat a mention in prose as a binding.
+    try:
+        payload = json.loads(record.text)
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(payload, dict):
+        return False
+    section = record.metadata.get("section", "")
+    target = term.partition(":")[2]
+    if str(section).startswith("verified_outcome:"):
+        return payload.get("work_order_id") == target
+    if section != "current_state":
+        return False
+    return any(
+        isinstance(row, dict) and target in (row.get("ticket_id"), row.get("work_order_id"))
+        for field in ("active_work", "queued_work")
+        if isinstance(payload.get(field), list)
+        for row in payload[field]
+    )
 
 
 def _rank_records(
@@ -102,8 +130,7 @@ def _rank_records(
 ) -> list[dict[str, Any]]:
     ranked = []
     for record in records:
-        haystack = f"{record.title}\n{record.text}".lower()
-        matched = tuple(term for term in terms if term in haystack)
+        matched = tuple(term for term in terms if _matches(record, term))
         if not matched:
             continue
         score = len(matched) / max(1, len(terms))
@@ -132,8 +159,7 @@ def _per_target_verdicts(
     for term in terms:
         matched_refs = []
         for record in records:
-            haystack = f"{record.title}\n{record.text}".lower()
-            if term not in haystack:
+            if not _matches(record, term):
                 continue
             matched_refs.append(_record_evidence_ref(record))
         verdicts.append(
