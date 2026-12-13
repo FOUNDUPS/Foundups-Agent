@@ -69,6 +69,7 @@
   var roomUnsubscribe = null, contentGeometry = null;
   var documentCanvases = new Map();
   var imageCanvas = null, imageReturn = null, imageLoadAbort = null, imageLoadEpoch = 0;
+  var interactiveEntry = null, interactiveStates = new Map(), eduitModulePromise = null;
   var sharedDockGeometryObserver = null;
 
   var inline = false;
@@ -390,6 +391,33 @@
     try { ytPlayer?.pauseVideo?.(); } catch (e) { /* provider not ready */ }
     stage?.querySelector('video')?.pause();
     memberAnimation?.pause();
+    if (typeof stopInteractiveAudio === 'function') stopInteractiveAudio();
+  }
+
+  function stopInteractiveAudio() {
+    interactiveEntry?.controller?.stopAudio?.();
+  }
+
+  function disposeInteractiveCanvas() {
+    if (!interactiveEntry) return;
+    stopInteractiveAudio();
+    interactiveEntry.controller?.dispose?.();
+    interactiveEntry = null;
+  }
+
+  function loadEduitSumoPhonics() {
+    if (typeof window !== 'undefined' && window.eduitSumoPhonics?.mount) return Promise.resolve(window.eduitSumoPhonics);
+    if (eduitModulePromise) return eduitModulePromise;
+    if (typeof document === 'undefined' || !document.createElement || !document.head) return Promise.resolve(null);
+    eduitModulePromise = new Promise(function (resolve) {
+      var script = document.createElement('script');
+      script.src = '/member/js/eduit-sumo-phonics.js?v=30';
+      script.async = true;
+      script.onload = function () { resolve(window.eduitSumoPhonics || null); };
+      script.onerror = function () { eduitModulePromise = null; resolve(null); };
+      document.head.appendChild(script);
+    });
+    return eduitModulePromise;
   }
 
   function playNativeMedia() {
@@ -577,6 +605,9 @@
       '    <button type="button" class="video-player-btn" data-action="expand" aria-label="Open WikiTube" title="Open WikiTube" hidden>',
       '      <svg viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-6 6M10 20H4v-6m0 6 6-6"/></svg>',
       '    </button>',
+      '    <button type="button" class="video-player-btn video-player-interactive-btn" data-action="interactive" aria-label="Play Sumo Phonics" title="Play Sumo Phonics" hidden>',
+      '      Sumo Phonics',
+      '    </button>',
       '    <button type="button" class="video-player-btn video-player-enter-btn" data-action="enter" aria-label="Enter FoundUp">',
       '      <svg viewBox="0 0 24 24"><path d="M15 3h6v6M14 10l6.1-6.1M9 21H3v-6M10 14l-6.1 6.1"/></svg>',
       '    </button>',
@@ -609,6 +640,7 @@
     ].join('\n');
 
     document.body.appendChild(container);
+    loadEduitSumoPhonics();
 
     tuckHandle = document.createElement('button');
     tuckHandle.type = 'button';
@@ -932,8 +964,14 @@
     var floatBtn = topBar.querySelector('[data-action="float"]');
     var prevBtn = topBar.querySelector('[data-action="prev"]');
     var nextBtn = topBar.querySelector('[data-action="next"]');
+    var interactiveBtn = topBar.querySelector('[data-action="interactive"]');
     var hasMultiQueue = currentQueue.length > 1;
     topBar.querySelector('[data-action="enter"]').hidden = scopedPlayer || !currentEntryId();
+    if (interactiveBtn) {
+      var hasInteractive = !!admittedCanvasLeaf('interactive');
+      interactiveBtn.hidden = !hasInteractive;
+      interactiveBtn.setAttribute('aria-pressed', (contentView === 'canvas' && !!interactiveEntry) ? 'true' : 'false');
+    }
 
     if (theater) {
       backBtn.hidden = true;
@@ -1274,7 +1312,7 @@
     refreshQueue();
     // Browser Forward is a paused restoration. An intentional selection may
     // play through the existing provider guard, without reloading the iframe.
-    autoplayRequested = !imageCanvas && options?.autoplay === true;
+    autoplayRequested = !imageCanvas && !interactiveEntry && options?.autoplay === true;
     if (autoplayRequested) {
       if (requestYouTubePlay) requestYouTubePlay();
       else playNativeMedia()?.catch(function() {});
@@ -1587,6 +1625,9 @@
 
     if (keepParked) tuck();
     renderVideo(currentQueue[currentIndex], false);
+    if (resumeOpts?.interactiveId && admittedCanvasLeaf('interactive')) {
+      setContentView('canvas', { interactiveId: resumeOpts.interactiveId, directInteractive: true });
+    }
     syncFloatingGeometry();
 
     updateSaveButtonState(isVideoSaved(currentFoundUpId, currentQueue[currentIndex]));
@@ -1627,6 +1668,8 @@
     closeChat({ restore: false });
     hudControlsOpen = false;
     container.removeAttribute('data-hud-open');
+    disposeInteractiveCanvas();
+    interactiveStates.clear();
     resetContentView(true);
     documentCanvases.forEach(function (entry) { entry.dispose?.(); });
     documentCanvases.clear();
@@ -2372,6 +2415,12 @@
           image.gitBlob === 'a7a299914be689411c97e4ec6c9361371e9b6869' &&
           image.sha256 === '12dc9f3e88bc60f9367d4d9290d67cc7881631ab62446d69e9f86397293933f9' ? leaf : null;
       }
+      if (kind === 'interactive') {
+        return !mallHidden && leaf?.kind === 'interactive' && leaf.foundupId === currentFoundUpId &&
+          leaf.foundupId === 'eduit' && leaf.activityId === 'sumophonics' &&
+          leaf.tileId === 'eduit:sumophonics' && ['mall', 'eduit'].includes(leaf.rootScope) &&
+          (!window.eduitSumoPhonics || window.eduitSumoPhonics.validateInteractiveLeaf(leaf)) ? leaf : null;
+      }
       return leaf?.kind === 'about' && leaf.foundupId === currentFoundUpId && leaf.tileId === id &&
         typeof leaf.rootScope === 'string' && leaf.content && typeof leaf.content === 'object' &&
         !Array.isArray(leaf.content) ? leaf : null;
@@ -2475,6 +2524,7 @@
 
   function resetContentView(clear) {
     cancelImageLoad(); imageCanvas = null; imageReturn = null;
+    if (typeof disposeInteractiveCanvas === 'function') disposeInteractiveCanvas();
     contentView = 'tv';
     canvasResumePlayback = false;
     if (!canvasPane) return;
@@ -2529,7 +2579,8 @@
       if (imageCanvas) leaveImageCanvas(!currentImageValid());
     }
     if (view === 'tv' && !stage.querySelector('iframe, video, .member-card-animation')) return false;
-    if (view === 'canvas' && !imageEntry && !isPublicDocItem(currentQueue[currentIndex]) && !retainedContent && !admittedCanvasLeaf()) return false;
+    var wantInteractive = view === 'canvas' && Boolean(options?.interactiveId);
+    if (view === 'canvas' && !imageEntry && !wantInteractive && !isPublicDocItem(currentQueue[currentIndex]) && !retainedContent && !admittedCanvasLeaf()) return false;
     if (contentView === 'chat') closeChat({ restore: false });
     if (view === 'tv') {
       if (!stage.querySelector('iframe, video, .member-card-animation')) return false;
@@ -2539,28 +2590,59 @@
       }
       var resume = !container.classList.contains('video-player-media-alongside') && canvasResumePlayback;
       resetContentView(false);
+      if (typeof syncTopBarButtons === 'function') syncTopBarButtons();
       if (resume && hudControlsOpen) hudResumePlayback = true;
       else if (resume) resumeMountedMedia();
       window.dispatchEvent(new CustomEvent('mallContentViewChange', { detail: { view: contentView } }));
       return true;
     }
-    if (!imageEntry && !isPublicDocItem(currentQueue[currentIndex]) && retainedContent) { rememberMountedMedia(); restoreSelectionOwner(retainedContent); }
+    if (!imageEntry && !wantInteractive && !isPublicDocItem(currentQueue[currentIndex]) && retainedContent) { rememberMountedMedia(); restoreSelectionOwner(retainedContent); }
     var selected = currentQueue[currentIndex];
     var leaf = null;
     if (imageEntry) {
+      if (typeof disposeInteractiveCanvas === 'function') disposeInteractiveCanvas();
       canvasPane.replaceChildren(imageEntry.node); docCanvasState = null; canvasLeafKey = imageEntry.key;
       canvasPane.dataset.rootScope = imageEntry.leaf.rootScope;
       canvasPane.dataset.foundupId = imageEntry.leaf.foundupId;
       canvasPane.dataset.tileId = imageEntry.leaf.tileId;
       if (memberQueueDock) memberQueueDock.input.value = imageEntry.query;
       queueSearch.value = imageEntry.query;
+    } else if (wantInteractive) {
+      var interactiveLeaf = admittedCanvasLeaf('interactive');
+      if (!interactiveLeaf || interactiveLeaf.activityId !== options.interactiveId) return false;
+      if (!window.eduitSumoPhonics?.mount) {
+        if (typeof loadEduitSumoPhonics === 'function') {
+          loadEduitSumoPhonics().then(function (mod) {
+            if (mod?.mount && isOpen && !tucked && admittedCanvasLeaf('interactive')?.activityId === options.interactiveId) {
+              setContentView('canvas', options);
+            }
+          });
+        }
+        return false;
+      }
+      var iKey = ['interactive', interactiveLeaf.rootScope, interactiveLeaf.foundupId, interactiveLeaf.tileId].join('|');
+      disposeInteractiveCanvas();
+      holdContentGeometry();
+      var controller = window.eduitSumoPhonics.mount(canvasPane, {
+        state: interactiveStates.get(iKey),
+        onStateChange: function (nextState) { interactiveStates.set(iKey, nextState); },
+        onExit: function () { performAction('back'); }
+      });
+      if (!controller) return false;
+      interactiveEntry = { leaf: interactiveLeaf, key: iKey, direct: options.directInteractive === true, controller: controller };
+      canvasLeafKey = iKey; docCanvasState = null;
+      canvasPane.dataset.rootScope = interactiveLeaf.rootScope;
+      canvasPane.dataset.foundupId = interactiveLeaf.foundupId;
+      canvasPane.dataset.tileId = interactiveLeaf.tileId;
     } else if (isPublicDocItem(selected)) {
+      if (typeof disposeInteractiveCanvas === 'function') disposeInteractiveCanvas();
       holdContentGeometry();
       if (docCanvasState?.docId !== selected.public_doc.doc_id ||
           docCanvasState?.foundupId !== selected.public_doc.foundup_id || !canvasPane.firstChild) createPublicDocCanvas(selected);
       canvasPane.dataset.foundupId = selected.public_doc.foundup_id || currentFoundUpId;
       canvasPane.dataset.tileId = selected.public_doc.doc_id;
     } else {
+      if (typeof disposeInteractiveCanvas === 'function') disposeInteractiveCanvas();
       leaf = admittedCanvasLeaf();
       if (!leaf || !window.mallPlanes?.createAboutContent) return false;
       var key = [leaf.rootScope, leaf.foundupId, leaf.tileId].join('|');
@@ -2590,7 +2672,9 @@
     stage.hidden = !alongside; stage.inert = !alongside;
     canvasPane.hidden = false; chatPane.hidden = true;
     syncCanvasPresentationControls();
-    canvasPane.focus({ preventScroll: true });
+    if (typeof syncTopBarButtons === 'function') syncTopBarButtons();
+    if (typeof interactiveEntry !== 'undefined' && interactiveEntry?.controller?.node) interactiveEntry.controller.node.focus({ preventScroll: true });
+    else canvasPane.focus({ preventScroll: true });
     if (imageEntry) { renderRail(); updateRailSelection(); updateFrameGripLabel(); }
     if (alongside && canvasResumePlayback) resumeMountedMedia();
     window.dispatchEvent(new CustomEvent('mallContentViewChange', { detail: { view: contentView, alongside: alongside } }));
@@ -2647,6 +2731,10 @@
       foundupId: imageCanvas.leaf.foundupId, tileId: imageCanvas.leaf.tileId,
       level: selectionScopeContext.level, sourceRevision: imageCanvas.leaf.sourceRevision
     }) : null;
+    if (typeof interactiveEntry !== 'undefined' && interactiveEntry && contentView === 'canvas') return normalizeSelectionContext({
+      foundupId: interactiveEntry.leaf.foundupId, tileId: interactiveEntry.leaf.tileId,
+      level: selectionScopeContext ? selectionScopeContext.level : 2
+    });
     if (contentView === 'chat' && chatContext) return normalizeSelectionContext(chatContext);
     if (!selectionScopeContext) return null;
     var item = currentQueue[currentIndex], doc = isPublicDocItem(item) ? item.public_doc : null;
@@ -3736,13 +3824,28 @@
   }
 
   function performAction(action, options) {
-    if (!isOpen || !['back', 'expand', 'fullscreen', 'float', 'tuck', 'prev', 'next', 'enter', 'save', 'share', 'more'].includes(action)) return false;
+    if (!isOpen || !['back', 'expand', 'fullscreen', 'float', 'tuck', 'prev', 'next', 'enter', 'save', 'share', 'more', 'interactive'].includes(action)) return false;
     resetChromeTimer();
 
     switch (action) {
+      case 'interactive':
+        if (typeof interactiveEntry !== 'undefined' && interactiveEntry && contentView === 'canvas') {
+          if (typeof stopInteractiveAudio === 'function') stopInteractiveAudio();
+          return setContentView('tv');
+        }
+        return setContentView('canvas', { interactiveId: options?.interactiveId || 'sumophonics' });
       case 'back':
         if (container.classList.contains('video-player-full-video')) applyWikiTubePresentation(false);
         else if (contentView === 'chat') closeChat();
+        else if (typeof interactiveEntry !== 'undefined' && interactiveEntry) {
+          if (typeof stopInteractiveAudio === 'function') stopInteractiveAudio();
+          var wasDirectInteractive = interactiveEntry.direct;
+          if (!wasDirectInteractive && stage.querySelector('iframe, video, .member-card-animation')) {
+            setContentView('tv');
+          } else if (!returnToMall()) {
+            close();
+          }
+        }
         else if (imageCanvas) {
           if (!currentImageValid()) {
             leaveImageCanvas(true);
@@ -4050,6 +4153,13 @@
     } : null; },
     canOpenCanvas: function () { return !!retainedContent || isPublicDocItem(currentQueue[currentIndex]) ||
       (!!admittedCanvasLeaf() && !!window.mallPlanes?.createAboutContent); },
+    canOpenInteractive: function () { return !!admittedCanvasLeaf('interactive') && !!window.eduitSumoPhonics?.mount; },
+    openInteractiveTile: function (activityId) {
+      return setContentView('canvas', { interactiveId: activityId || 'sumophonics' });
+    },
+    getInteractiveState: function () {
+      return interactiveEntry ? interactiveEntry.controller.getState() : null;
+    },
     openChat: openChat,
     closeChat: closeChat,
     getChatContext: function () { return chatContext && { ...chatContext }; },
