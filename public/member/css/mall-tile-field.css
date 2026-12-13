@@ -39,6 +39,9 @@
   min-height: 0;
   padding-bottom: calc(104px + var(--safe-bottom, 0px));
 }
+[data-mall-open-landing="play"] .mall-tile-field.expanded-mode {
+  padding-bottom: calc(104px + var(--safe-bottom, 0px));
+}
 
 .mall-tile-field.mall-entity-portrait-grid[data-density] > :is(.mall-tile, .mall-grid-add-video) { aspect-ratio: 9 / 16; }
 .mall-entity-portrait-grid .mall-tile-inner {

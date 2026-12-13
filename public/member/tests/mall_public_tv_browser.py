@@ -239,14 +239,16 @@ def metadata_record(identifier):
     raise AssertionError('Missing metadata record '+identifier)
 
 def load_all_cards(page):
+    total=local_json('/member/discovery/catalog.json')['total']
+    assert total==18,total
     field=page.locator('#mallTileField')
     for _ in range(4):
         count=field.locator('.mall-tile').count()
-        if count==17: return
-        assert count<17,count
+        if count==total: return
+        assert count<total,count
         page.get_by_role('button',name='Load more cards',exact=True).click()
         page.wait_for_function('n=>document.querySelectorAll("#mallTileField .mall-tile").length>n',arg=count)
-    expect(field.locator('.mall-tile')).to_have_count(17)
+    expect(field.locator('.mall-tile')).to_have_count(total)
 
 def dispatch_tile_pinch(locator, start, end):
     # The general gesture engine computes its final distance from touchend;
