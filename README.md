@@ -1,5 +1,7 @@
 # FoundUps - Compute Focus Network
 
+[Architecture papers](WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) · Fractal Mall, Red Dog and the FoundUps ecosystem.
+
 **System roadmap:** [RSI completion gates and next work](ROADMAP.md). For current completion claims, start there and follow the dated audit evidence; the vision below is not proof of production readiness.
 
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

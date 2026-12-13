@@ -132,8 +132,10 @@ body.surface-open {
 }
 
 .mall-brand-minimal {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  min-width: 44px;
+  min-height: 44px;
   text-decoration: none;
   opacity: 0.9;
   transition: opacity 0.15s ease;
@@ -153,9 +155,10 @@ body.surface-open {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 10px;
   color: rgba(228, 226, 236, 0.72);
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.1);

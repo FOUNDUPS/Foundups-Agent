@@ -487,7 +487,7 @@
   function openFoundUpById(foundupId) {
     if (!foundupId) return;
     for (var i = 0; i < catalog.length; i++) {
-      if ((catalog[i].foundup_id || catalog[i].id) === foundupId) {
+      if ((catalog[i].foundup_id || catalog[i].id) === foundupId || catalog[i].canonical_foundup_id === foundupId) {
         openFoundUp(i);
         return;
       }

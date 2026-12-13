@@ -1,0 +1,5 @@
+    .play-entry {display:inline-flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:700;margin-bottom:1rem}
+    .project-search {position:fixed;bottom:calc(1.5rem + var(--safe-bottom));right:calc(86px + env(safe-area-inset-right,0px));display:flex;background:#171924;color:white;align-items:center;border:1px solid #ffffff36;border-radius:28px;height:52px;width:min(400px,calc(100% - 104px));z-index:10;padding:5px 8px 5px 16px;box-sizing:border-box}
+    .project-search input {min-width:0;flex:1;font-size:16px;border:none;color:inherit;background:none}
+    .project-search button {padding:10px;border:none;border-radius:22px;background:#393853;color:white;cursor:pointer}
+.entry-footer { padding-bottom: 100px; }

@@ -1,5 +1,27 @@
 # Member Area Module Change Log
 
+## 2026-12-13 — Expanded-mode dock clearance & discovery LF attribute (`MALL-PLAY-MOBILE-20261210`)
+
+- Added `[data-mall-open-landing="play"] .mall-tile-field.expanded-mode { padding-bottom: calc(104px + var(--safe-bottom, 0px)); }` in `public/member/css/mall-tile-field.css` so expanded FoundUp video grids and `Load more videos` scroll clear of the floating bottom Search Dock on mobile viewports.
+- Added `public/member/discovery/** text eol=lf` in `.gitattributes` so Windows checkouts materialize exact LF bytes matching `test_refresh_catalog_safety.py::TestPublicDiscoveryPages`.
+- Updated `public/member/tests/mall_public_tv_browser.py` (`load_all_cards`) to read `total` from `/member/discovery/catalog.json` (`18`) rather than hardcoding `17`, and added a CSS regression assertion in `public/member/tests/test_mobile_blockers.py`.
+WSP 15/22/50/97.
+
+## 2026-12-11 — Opt-in reversible GotJunk 2 adapter preview on entry page (`GOTJUNK-REFACTOR-20261211`)
+
+- Added `public/member/js/gotjunk-mall-adapter.js` (`window.gotJunkMallAdapter`) and minimal hook in `public/member/foundup.html` (`?adapter=gotjunk2`), keeping `gotjunk1_fallback` as the default so unmodified `/member/foundup.html?id=gotjunk_001` preserves prior behavior verbatim.
+- Preserves `gotjunk_001`, `/f/gotjunk_001`, legacy Cloud Run fallback URL, and `got-junk-pwa` / `captured_items`; exposes mobile 44px filter/rollback controls, synthetic public-vs-owner projection isolation, offline capture queue deduplication/conflict blocking, and instant rollback to GotJunk 1 fallback.
+- Synthetic verification and bounded local HTTP preview only; no live Firestore/IndexedDB access, no deployment, and no changes to `MALL-POPUP-GOTJUNK-001-20261210`. WSP 22/50/97.
+
+## 2026-12-10 — Mobile navigation, canonical alias resolution, child tags & unavailable state (`MALL-PLAY-MOBILE-20261210`)
+
+Reconciled Play FoundUps Mall tiles against Kitchen Menu `1a9XeCsXYXoZcEGEO-6oVLHqm1wBUR3Fn` without mutating `modules/foundups/foundup_registry.json`, duplicating PR `#2549`'s welcome overlay, or exposing hidden/restricted items (`the_affair` remains gated by `PROTOTYPE_GATE.md`; `holoindex_prod_01` keeps its public preview while index data stays private and no new public route is added; `getk` keeps its live HTTPS landing under registry gating with no unapproved public card):
+- Added child discovery tags to `public/member/mall-video-catalog.json` (`eduit`: `storytime`, `sumophonics`; `kids_episodes`: `storytime`; `voteballots`: `oversight`; `esingularity_001`: `yumori-me`) without creating separate tenant tiles, regenerated `public/member/discovery/` (`d31c2ec3f25b0db6510acdc81e9568d46d0abb731e6e4560a3244aedca73da22`), and tracked all emitted discovery shards including `videos/undaodu/` (`git add -f`).
+- Updated `public/member/js/mall-tile-field.js` (`matchesFoundUpId`, `focusEntityCard`, `openEntityById`, `matchesCatalogQuery`, and clearing `#mallUnavailableBanner` on `searchCatalog`) and `public/member/js/mall-planes.js` (`openFoundUpById`) so canonical aliases (`antifafm_001` -> `antifafm`, `science_swarm_hub` -> `science_swarm`) and child tags resolve cleanly without duplicate cards while preserving zero-video lookup semantics.
+- Updated `public/member/js/mall-video-projection.js` (`mountOpenMall`) and `public/member/css/mall-tile-field.css` so valid `?foundup=<id>` deep links open or reveal the card, unknown/unavailable `?foundup=` renders `#mallUnavailableBanner` with a `>= 44x44px` `Browse all FoundUps` recovery button, and zero-match search renders `Clear search` (`.mall-empty-reset`).
+- Fixed sub-44px header, scoped banner, and unavailable return touch targets in `public/member/css/member.css` (`.mall-brand-minimal`, `.mall-brand-ln`), `public/member/css/mall-video-projection.css` (`[data-mall-video-scope="hpc"] .mall-hpc-banner-link` `min-height: 44px` flex container for `320px` WebKit), and `public/member/foundup.html` (`.entry-back`, `.entry-return-btn`, `renderNotFound()`), plus `bottom: 3.15rem` clearance for `.mall-tile-queue-count` under `@media (max-width: 380px)`.
+WSP 15/22/50/97/104.
+
 ## 2026-12-05 — Keep provider guidance clear of the floating rail
 
 Hosted481e6ad6 passed functional browser checks, but independent screenshots

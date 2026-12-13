@@ -1,6 +1,7 @@
 {
   "$schema": "https://foundups.org/schemas/foundup-manifest/v1.json",
   "foundup_id": "move2japan",
+  "project_ticker": "M2J",
   "name": "Move2Japan",
   "version": "0.3.0",
   "description": "English discovery of source-listed Japanese homes inside the existing Foundups Mall shell. Public housing POC only; account-linked publishing and paid services remain future stages.",

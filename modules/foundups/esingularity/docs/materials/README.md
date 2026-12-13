@@ -7,6 +7,7 @@ Status: **PARTIAL CONSOLIDATION / REVIEW REQUIRED**. This folder belongs to the 
 1. [Source registry](source_registry.json): every document in the supplied CCP v2 packet, its language, read coverage and disposition; existing output IDs and known unread project records.
 2. [CCP v2 audit](YUMORI_CCP_V2_AUDIT.md): contradictions, limited primary-source checks, arithmetic and what belongs in 03.
 3. [03 integration source](YUMORI_03_RESEARCH_INTEGRATION.md): Japanese-first proposed text with an English review version. It is an addition, **not the complete source of 03**, and has not been published to Drive.
+4. [Friday 0102 research archive](../../../../../docs/external_research/friday_0102/README.md): Section A holds engineering leads for the feasibility case. Review before promotion into 03 or JHR.
 
 ## Authority and existing owners
 

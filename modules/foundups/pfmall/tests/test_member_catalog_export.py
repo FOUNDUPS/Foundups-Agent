@@ -266,7 +266,7 @@ class TestFractalSourceFileIndexProvenance:
         assert any("git_revision" in err for err in validate_source_file_index(bad_git, pub_graph))
 
 
-EXCLUDED_HIDDEN_IDS = {"detect_ai", "getk", "layer_command", "memory_horizon", "shield"}
+EXCLUDED_HIDDEN_IDS = {"detect_ai", "getk", "layer_command", "memory_horizon", "ride", "shield", "shop"}
 EXPECTED_ELIGIBLE_IDS = {
     "classaction",
     "antifafm_001",
@@ -289,7 +289,7 @@ class TestLegacyMallEligibilityBoundary:
 
     def test_excludes_not_listed_and_hidden_registry_entries(self):
         internal_ids = {t["foundup_id"] for t in list_foundups()}
-        assert len(internal_ids) == 18
+        assert internal_ids == EXCLUDED_HIDDEN_IDS | EXPECTED_ELIGIBLE_IDS
         assert "progressive_execution_agent" not in internal_ids
         assert get_foundup("progressive_execution_agent") is None
         assert EXCLUDED_HIDDEN_IDS.issubset(internal_ids)

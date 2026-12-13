@@ -237,6 +237,11 @@
         "token_status": {
           "$ref": "#/$defs/TokenStatus"
         },
+        "project_ticker": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{1,15}$",
+          "description": "Stable project label independent of token issuance."
+        },
         "token_symbol": {
           "type": ["string", "null"],
           "pattern": "^[A-Z]+$",

@@ -43,3 +43,6 @@ modules/infrastructure/wre_core/skillz/auto_test_registry_audit/SKILL_MANIFEST.j
 # OpenClaw's existing workspace manifest also verifies exact committed bytes.
 modules/communication/moltbot_bridge/workspace/skills/**/SKILL.md text eol=lf
 modules/communication/moltbot_bridge/workspace/skills/SKILL_MANIFEST.json text eol=lf
+
+# Public discovery pages are byte-compared against LF-canonical JSON.
+public/member/discovery/** text eol=lf

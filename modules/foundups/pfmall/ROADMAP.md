@@ -1,5 +1,7 @@
 # p.fMALL Roadmap
 
+The [Fractal Mall build guide](../../../WSP_knowledge/docs/Papers/Fractal_Mall.md#build) links the shared player, routing and navigation contracts that apply across these milestones.
+
 ## 2026-12-08 — My Mall addresses and name reservations
 
 **Specified for the engine.** Keep `play.foundups.com` as the shared entrance.

@@ -839,4 +839,41 @@ assert.equal(listenerCounts(), listenersBefore, 'paged search adds no page liste
 sb.mallTileField.updateCatalog([]);
 assert.equal(searchPager.hasMore, false, 'replacing the catalog closes the old pager');
 
-console.log('Mall property runtime: geographic/category projections, queries, both drag axes, stable indexes, restore, density, source facts, focus, URLs, and video compatibility passed.');
+// Canonical alias search, child discovery tags, empty-state Clear search, and mallPlanes alias lookup
+const aliasCatalog = [
+  { foundup_id: 'antifafm', canonical_foundup_id: 'antifafm_001', title: 'antifaFM', category: 'media', tags: ['radio'], videos: [] },
+  { foundup_id: 'science_swarm', canonical_foundup_id: 'science_swarm_hub', title: 'Science Swarm Hub', category: 'science', tags: ['pqn'], videos: [] },
+  { foundup_id: 'eduit', canonical_foundup_id: 'eduit', title: 'EDUIT', category: 'ai-education', tags: ['storytime', 'sumophonics'], videos: [] },
+  { foundup_id: 'voteballots', canonical_foundup_id: 'voteballots', title: 'Vote/Ballots', category: 'civic', tags: ['oversight'], videos: [] },
+  { foundup_id: 'esingularity_001', canonical_foundup_id: 'esingularity_001', title: 'eSingularity.ai', category: 'community', tags: ['yumori-me'], videos: [] }
+];
+sb.mallTileField.updateCatalog(aliasCatalog);
+for (const [query, expected] of [
+  ['antifafm_001', 'antifafm'],
+  ['science_swarm_hub', 'science_swarm'],
+  ['storytime', 'eduit'],
+  ['sumophonics', 'eduit'],
+  ['oversight', 'voteballots'],
+  ['yumori-me', 'esingularity_001']
+]) {
+  sb.mallTileField.searchCatalog(query);
+  assert.deepEqual(tiles().map(t => t.dataset.foundupId), [expected], 'canonical/child search: ' + query);
+}
+sb.mallTileField.searchCatalog('unmatched_filter_zzz');
+assert.equal(tiles().length, 0);
+const resetBtn = field.innerHTML.includes('mall-empty-reset') && field.children?.[0]?.children?.find?.(c => c.classList?.contains?.('mall-empty-reset'));
+assert.ok(resetBtn, 'empty search state renders Clear search button');
+resetBtn.fire('click');
+assert.equal(sb.mallTileField.getFieldScope(), null, 'Clear search resets active field scope');
+assert.equal(tiles().length, aliasCatalog.length, 'Clear search restores catalog');
+
+sb.mallPlanes.setCatalog(aliasCatalog);
+sb.mallPlanes.openFoundUpById('antifafm_001');
+assert.equal(sb.mallPlanes.isOpen(), true);
+assert.equal(sb.mallPlanes.getActiveIndex(), 0, 'mallPlanes resolves canonical alias antifafm_001 -> antifafm');
+sb.mallPlanes.closeView();
+sb.mallPlanes.openFoundUpById('science_swarm_hub');
+assert.equal(sb.mallPlanes.getActiveIndex(), 1, 'mallPlanes resolves canonical alias science_swarm_hub -> science_swarm');
+sb.mallPlanes.closeView();
+
+console.log('Mall property runtime: geographic/category projections, queries, both drag axes, stable indexes, restore, density, source facts, focus, URLs, aliases, and video compatibility passed.');
