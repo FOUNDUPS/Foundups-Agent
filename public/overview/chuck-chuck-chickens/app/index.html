@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#184635">
+<title>Coop planner | Chuck Chuck Chickens</title>
+<link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest">
+<script defer src="app.js"></script></head>
+<body><main>
+<header><a href="../../">← Play FoundUps</a><a href="../">Read the story</a></header>
+<section class="hero">
+<div><small>Chuck Chuck Chickens · Local demo</small><h1>A week of eggs</h1>
+<p>Pool three backyard harvests and price a delivery route. Try a different mix to see what covers the work.</p>
+<b>No real orders, payments or personal details.</b></div>
+<img src="../../art/farm.webp" alt="An illustrated neighborhood farm"></section>
+<form id="plan">
+<div class="grid">
+<section id="mesh"><small>01 / Coop mesh</small><h2>Eggs collected</h2>
+<p>Each yard keeps three hens. Enter this week’s count.</p>
+<div id="yards"></div><p id="stock"></p></section>
+<section id="order"><small>02 / Orders</small><h2>Build the route</h2>
+<div id="orders"></div><p id="price"></p>
+<button type="submit">Add demo order</button>
+<button id="repeat" type="button" disabled>Repeat last</button></section>
+<section id="ledger"><small>03 / True cost</small><h2>Weekly expenses</h2>
+<p>Include the value of volunteer time. All amounts are in US cents.</p>
+<div id="costs"></div><p id="labor"></p></section>
+<section><small>04 / Results</small><h2>Can it pay its way?</h2>
+<div id="results" aria-live="polite"></div>
+<p>Preview includes the next order. Added orders keep their original prices.</p></section>
+<section id="care"><small>05 / Care &amp; delivery</small><h2>On duty</h2>
+<div id="rota"></div><button type="button" id="rotate">Rotate crew</button></section>
+<section id="pit"><small>06 / Inverted Mosh Pit</small><h2>Latest first</h2>
+<ol id="history"></ol><p>Demo activity clears on reload.</p>
+<button type="reset">Reset week</button></section>
+</div></form></main></body></html>

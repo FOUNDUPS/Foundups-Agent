@@ -1,3 +1,14 @@
+## 2026-12-13 — Provider-call test helper extraction & WSP 62 exemption sync
+
+- Extracted shared fixture/topology helpers from `tests/test_reddog_provider_call_evidence.py` into `tests/reddog_provider_call_evidence_test_helpers.py` (638 lines vs 717 ceiling; 60 passed).
+- Synced `tests/test_reddog_wsp62_security_repair_exemptions.py::test_runtime_artifact_safety_has_exact_no_growth_remediation` to assert `shared_utilities/wsp_62_exemptions.yaml` is empty and all 3 runtime safety modules are `<= 500` lines with functions `<= 50` lines.
+
+## 2026-12-10 - Worker prompt coverage
+
+`test_reddog_readonly_worker_prompt.py` exercises the injected audit runner,
+canonical WRE actions and stages, principal privacy and rejection before the
+provider call. Keep the signed dispatch and WSP 62 ceiling suites in review.
+
 ## 2026-12-09 — Interaction cost review binding
 
 - `test_interaction_cost_review_reaches_the_bound_verifier_prompt` checks exact verifier-role discovery, procedure content and authority through the existing prompt loader.
