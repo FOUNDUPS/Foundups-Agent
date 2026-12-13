@@ -9,18 +9,29 @@ from typing import Tuple
 
 
 class PatentStatus(str, Enum):
-    """Explicitly distinguishes publication, application, and granted patent."""
+    """Explicitly distinguishes publication, application, granted patent, and unconfirmed."""
 
     PUBLISHED_APPLICATION = "published_application"
     PENDING_APPLICATION = "pending_application"
     GRANTED_PATENT = "granted_patent"
     PCT_PUBLISHED = "pct_published"
+    UNCONFIRMED = "unconfirmed"
+
+
+class JpPctRouteStatus(str, Enum):
+    """Explicit classification for JP PCT national-phase route and window estimates."""
+
+    NOT_APPLICABLE = "NOT_APPLICABLE"
+    NEEDS_VERIFICATION = "NEEDS_VERIFICATION"
+    UPCOMING_ESTIMATE = "UPCOMING_ESTIMATE"
+    ELAPSED_ESTIMATE = "ELAPSED_ESTIMATE"
 
 
 class EvidenceClass(str, Enum):
-    """Classification produced by the strict pre-priority and privacy gate."""
+    """Classification produced by the non-exhaustive pre-priority and privacy screen."""
 
     RETROACTIVE_PRIOR_ART = "retroactive_prior_art"
+    COUNSEL_REVIEW = "counsel_review"
     FORWARD_DEFENSIVE_PUBLICATION = "forward_defensive_publication"
     REJECTED_POST_PRIORITY = "rejected_post_priority"
     REJECTED_PRIVATE_LEAK = "rejected_private_leak"
@@ -44,6 +55,10 @@ class PatentFiling:
     pct_application_number: str | None = None
     family_id: str | None = None
     source_url: str = ""
+    is_domestic_only: bool | None = None
+    pct_route_confirmed: bool | None = None
+    priority_date_verified: bool = True
+    verified_jp_status: str = "UNVERIFIED"
 
     @property
     def canonical_dedup_key(self) -> str:
@@ -52,6 +67,22 @@ class PatentFiling:
         jur = self.jurisdiction.strip().upper()
         pub = self.publication_number.strip().upper()
         return f"{jur}:{pub}:{fam}"
+
+
+@dataclass(frozen=True)
+class JpPctAssessment:
+    """Non-authoritative JP PCT route classification and 30-month window estimate."""
+
+    route_status: JpPctRouteStatus
+    estimated_deadline: date | None
+    days_until_estimated_deadline: int | None
+    is_estimate: bool = True
+    is_authoritative_deadline: bool = False
+    verified_national_phase_status: str = "UNVERIFIED"
+    non_authoritative_notice: str = (
+        "NON-AUTHORITATIVE CALENDAR ESTIMATE ONLY: Not a statutory deadline action "
+        "or rights determination; verify independently via J-PlatPat/WIPO and counsel."
+    )
 
 
 @dataclass(frozen=True)
@@ -79,6 +110,20 @@ class PriorArtReference:
     language: str = "en"
     is_public: bool = True
     contains_private_markers: bool = False
+    filing_date: date | None = None
+
+
+@dataclass(frozen=True)
+class PriorArtScreenResult:
+    """Result of non-exhaustive pre-priority and privacy screening."""
+
+    evidence_class: EvidenceClass
+    requires_counsel_review: bool
+    is_exhaustive_search: bool = False
+    is_legal_determination: bool = False
+    screen_disclaimer: str = (
+        "NON-EXHAUSTIVE SCREEN ONLY: Never a novelty, validity, or exclusion decision."
+    )
 
 
 @dataclass(frozen=True)
@@ -140,14 +185,15 @@ class TriageDecision:
     matched_keywords: Tuple[str, ...]
     matched_cpc: Tuple[str, ...]
     wsp15: WSP15Score
-    jp_pct_deadline: date
-    days_until_jp_deadline: int
+    jp_pct_deadline: date | None
+    days_until_jp_deadline: int | None
     requires_prior_art_sweep: bool
+    jp_pct_assessment: JpPctAssessment | None = None
 
 
 @dataclass(frozen=True)
 class DefensivePublicationRecord:
-    """Forward-looking timestamped technical disclosure (non-retroactive)."""
+    """Forward-looking technical disclosure draft or verified release (non-retroactive)."""
 
     disclosure_id: str
     title_en: str
@@ -161,6 +207,14 @@ class DefensivePublicationRecord:
     retroactive_prior_art_claim: bool = False
     human_review_required: bool = True
     autonomous_publication_allowed: bool = False
+    publication_status: str = "DRAFT"
+    digest_purpose: str = "CONTENT_INTEGRITY_ONLY"
+    bars_future_claims: bool = False
+    is_publicly_accessible: bool = False
+    public_artifact_url: str | None = None
+    matched_artifact_sha256: str | None = None
+    independent_availability_date: date | None = None
+    counsel_publication_approved: bool = False
 
 
 @dataclass(frozen=True)
@@ -172,7 +226,7 @@ class BilingualDossier:
     target_publication_number: str
     target_status: PatentStatus
     target_priority_date: date
-    jp_pct_deadline: date
+    jp_pct_deadline: date | None
     retroactive_prior_art: Tuple[PriorArtReference, ...]
     rejected_post_priority_refs: Tuple[str, ...]
     rejected_private_refs: Tuple[str, ...]
@@ -185,3 +239,5 @@ class BilingualDossier:
     autonomous_filing_allowed: bool = False
     satire_separated: bool = True
     review_state: str = field(default="PENDING_HUMAN_AND_COUNSEL_REVIEW")
+    jp_pct_assessment: JpPctAssessment | None = None
+    counsel_review_refs: Tuple[PriorArtReference, ...] = ()

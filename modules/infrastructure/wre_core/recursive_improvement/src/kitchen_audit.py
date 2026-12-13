@@ -17,6 +17,20 @@ _ACTIVE_WORK_STATUSES = frozenset({"OPEN", "CLAIMED", "BLOCKED", "REOPENED", "PE
 _TERMINAL_WORK_STATUSES = frozenset({"DONE", "CANCELLED"})
 _ACTIVE_WORK_ORDER_STATUSES = frozenset({"OPEN", "CLAIMED", "ACTIVE", "DRAFT", "PENDING_REVIEW"})
 _ACTIVE_QUEUE_SECTIONS = frozenset({"active_queue", "ACTIVE_QUEUE"})
+STALE_PR_FAILURE_TAGS = frozenset({
+    "CI_FAILED_SCOPE_GATE",
+    "HOLD_DO_NOT_MERGE",
+    "SECURITY_GATE_BLOCKED_UNVERIFIED",
+    "BLOCKED_UNVERIFIED",
+    "CI_FAILED",
+    "MERGE_CONFLICT",
+})
+KNOWN_HELD_SCOPES = frozenset({
+    "physical_iphone_acceptance",
+    "runtime_activation",
+    "platform_wsp62_monoliths",
+    "apex_footer_scope",
+})
 
 
 def _number(value):
@@ -268,6 +282,7 @@ def audit(snapshot: dict) -> list[ErrorPattern]:
         _check_work_row_placement(row, status, counts)
 
     _audit_work_orders(snapshot, work, counts)
+    reconcile_merged_pr_vs_kitchen_tickets(work, prs, counts=counts)
 
     for rows in menu.values():
         if len(rows) != 1:
@@ -561,6 +576,410 @@ async def emit_trash_can_learning_to_engine(
         improvement = await engine.process_error(err, record)
         improvements.append(improvement)
     return improvements
+
+
+def _extract_stale_tags(row: Mapping[str, Any]) -> tuple[str, ...]:
+    collected: list[str] = []
+    for field in ("failure_tags", "stale_tags", "tags", "status_tags"):
+        raw = row.get(field)
+        if raw is None:
+            continue
+        items = [raw] if isinstance(raw, str) else (list(raw) if isinstance(raw, (list, tuple, set)) else [])
+        for item in items:
+            tag = str(item).strip().upper()
+            if tag in STALE_PR_FAILURE_TAGS or tag.startswith(("CI_FAILED", "HOLD_DO_NOT_MERGE", "SECURITY_GATE_BLOCKED")):
+                collected.append(tag)
+    return tuple(sorted(set(collected)))
+
+
+def _extract_held_scopes(row: Mapping[str, Any]) -> tuple[str, ...]:
+    raw = row.get("held_scopes", ())
+    if isinstance(raw, str):
+        items = [raw]
+    elif isinstance(raw, (list, tuple, set)):
+        items = list(raw)
+    else:
+        return ()
+    return tuple(sorted({str(item).strip() for item in items if isinstance(item, str) and item.strip()}))
+
+
+def _row_pr_numbers(row: Mapping[str, Any]) -> tuple[str, ...]:
+    numbers: list[str] = []
+    if row.get("pr") is not None:
+        numbers.append(_number(row["pr"]))
+    raw_prs = row.get("prs", ())
+    if isinstance(raw_prs, (list, tuple)):
+        for entry in raw_prs:
+            if isinstance(entry, Mapping) and entry.get("pr") is not None:
+                numbers.append(_number(entry["pr"]))
+            elif entry is not None:
+                numbers.append(_number(entry))
+    return tuple(dict.fromkeys(numbers))
+
+
+def reconcile_merged_pr_vs_kitchen_tickets(
+    work_rows: Sequence[Mapping[str, Any]] | Mapping[str, Sequence[Mapping[str, Any]]],
+    prs: Sequence[Mapping[str, Any]] | Mapping[str, Sequence[Mapping[str, Any]]],
+    *,
+    counts: Counter | None = None,
+) -> list[dict[str, Any]]:
+    """Reconcile merged GitHub PR receipts against Kitchen work rows without auto-closing holds."""
+    rows: list[Mapping[str, Any]] = []
+    if isinstance(work_rows, Mapping):
+        for group in work_rows.values():
+            rows.extend(group)
+    else:
+        rows.extend(work_rows)
+
+    pr_index: Mapping[str, Sequence[Mapping[str, Any]]]
+    if isinstance(prs, Mapping):
+        pr_index = prs
+    else:
+        pr_index = _index(list(prs), "number")
+
+    findings: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        pr_numbers = _row_pr_numbers(row)
+        if not pr_numbers:
+            continue
+        ticket_id = _extract_ticket_id(row) or ""
+        status = str(row.get("Status", "")).strip()
+        if re.fullmatch(r"CLAIMED:\S+ \d{4}-\d{2}-\d{2} \d{2}:\d{2} JST", status):
+            status = "CLAIMED"
+        stale_tags = _extract_stale_tags(row)
+        held_scopes = _extract_held_scopes(row)
+
+        for number in pr_numbers:
+            matches = pr_index.get(number, ())
+            if len(matches) != 1:
+                continue
+            pr = matches[0]
+            if pr.get("state") != "MERGED":
+                continue
+
+            main_verified = pr.get("main_verified") is True
+            review_verified = pr.get("independent_review_verified") is True
+            if not main_verified:
+                if counts is not None:
+                    counts["post_merge_main_ci_unverified"] += 1
+                findings.append({
+                    "ticket_id": ticket_id,
+                    "pr": int(number),
+                    "codes": ("post_merge_main_ci_unverified",),
+                    "stale_tags": stale_tags,
+                    "held_scopes": held_scopes,
+                    "closure_allowed": False,
+                    "auto_close_allowed": False,
+                    "reconciliation_action": "hold_pending_main_ci_verification",
+                    "work_authority": False,
+                })
+                continue
+
+            if not review_verified:
+                if counts is not None:
+                    counts["independent_review_unverified"] += 1
+                findings.append({
+                    "ticket_id": ticket_id,
+                    "pr": int(number),
+                    "codes": ("independent_review_unverified",),
+                    "stale_tags": stale_tags,
+                    "held_scopes": held_scopes,
+                    "closure_allowed": False,
+                    "auto_close_allowed": False,
+                    "reconciliation_action": "hold_pending_independent_review",
+                    "work_authority": False,
+                })
+                continue
+
+            is_stale = status in {"OPEN", "CLAIMED", "REOPENED", "PENDING_REVIEW"} or bool(stale_tags)
+            if is_stale:
+                if counts is not None:
+                    counts["stale_kitchen_after_verified_merge"] += 1
+                action = (
+                    "record_merge_receipt_preserve_holds"
+                    if held_scopes
+                    else "record_merge_receipt_eligible_for_closure_review"
+                )
+                findings.append({
+                    "ticket_id": ticket_id,
+                    "pr": int(number),
+                    "codes": ("stale_kitchen_after_verified_merge",),
+                    "stale_tags": stale_tags,
+                    "held_scopes": held_scopes,
+                    "closure_allowed": not held_scopes,
+                    "auto_close_allowed": False,
+                    "reconciliation_action": action,
+                    "work_authority": False,
+                })
+            elif held_scopes:
+                findings.append({
+                    "ticket_id": ticket_id,
+                    "pr": int(number),
+                    "codes": (),
+                    "stale_tags": (),
+                    "held_scopes": held_scopes,
+                    "closure_allowed": False,
+                    "auto_close_allowed": False,
+                    "reconciliation_action": "record_merge_receipt_preserve_holds",
+                    "work_authority": False,
+                })
+
+    return findings
+
+
+def verify_recipe_draft_binding(
+    drafts: Sequence[Mapping[str, Any]],
+    *,
+    expected_draft_id: str,
+    expected_ticket_id: str,
+    expected_owner: str,
+    expected_message_id: str | None = None,
+    expected_stage: str | None = None,
+    previous_message_id: str | None = None,
+) -> dict[str, Any]:
+    """Validate KITCHEN-SCHEMA-RSI-20261212 recipe binding by stable draft_id."""
+    if not all(_valid_key(v) for v in (expected_draft_id, expected_ticket_id, expected_owner)):
+        return {
+            "valid": False,
+            "decision": "REJECTED",
+            "reasons": ("unkeyed_row",),
+            "draft_id": "",
+            "message_id": "",
+            "message_id_rotated": False,
+            "recipe_count": 0,
+            "duplicate_dispatches": 0,
+            "work_authority": False,
+        }
+
+    competing_draft_ids = {
+        str(d.get("draft_id", ""))
+        for d in drafts
+        if isinstance(d, Mapping)
+        and (_extract_ticket_id(d) or d.get("order_id")) == expected_ticket_id
+        and (expected_stage is None or d.get("stage") == expected_stage)
+        and d.get("status", "DRAFT") == "DRAFT"
+        and _valid_key(d.get("draft_id"))
+        and d.get("draft_id") != expected_draft_id
+    }
+
+    matching = [
+        d for d in drafts
+        if isinstance(d, Mapping) and d.get("draft_id") == expected_draft_id
+    ]
+    if not matching:
+        return {
+            "valid": False,
+            "decision": "REJECTED",
+            "reasons": ("missing_recipe_draft",),
+            "draft_id": expected_draft_id,
+            "message_id": "",
+            "message_id_rotated": False,
+            "recipe_count": 0,
+            "duplicate_dispatches": 0,
+            "work_authority": False,
+        }
+
+    # Edit-in-place preserves one stable draft_id across rotating message_ids.
+    latest = matching[-1]
+    observed_msg_ids = tuple(
+        dict.fromkeys(str(m.get("message_id")) for m in matching if _valid_key(m.get("message_id")))
+    )
+    current_msg_id = str(latest.get("message_id", "")).strip()
+    message_id_rotated = bool(
+        (previous_message_id is not None and current_msg_id and current_msg_id != previous_message_id)
+        or len(observed_msg_ids) > 1
+    )
+
+    hold_reasons: list[str] = []
+    reject_reasons: list[str] = []
+
+    if competing_draft_ids:
+        reject_reasons.append("duplicate_recipe_draft")
+    if latest.get("status", "DRAFT") != "DRAFT" or latest.get("is_draft", True) is not True:
+        reject_reasons.append("non_draft_work_order")
+    if not _recipients_empty(latest):
+        reject_reasons.append("multi_recipient_or_external_draft")
+    if expected_message_id is not None and current_msg_id != expected_message_id:
+        reject_reasons.append("message_id_mismatch")
+
+    if latest.get("predecessor_only") is True:
+        hold_reasons.append("predecessor_only_draft")
+    draft_ticket = _extract_ticket_id(latest) or latest.get("order_id")
+    if draft_ticket != expected_ticket_id:
+        hold_reasons.append("order_mismatch")
+    if latest.get("owner") != expected_owner:
+        hold_reasons.append("owner_mismatch")
+    if expected_stage is not None and latest.get("stage") != expected_stage:
+        hold_reasons.append("stage_mismatch")
+
+    all_reasons = tuple(sorted(set([*hold_reasons, *reject_reasons])))
+    if hold_reasons:
+        decision = "HOLD_FOR_CORRECTION"
+    elif reject_reasons:
+        decision = "REJECTED"
+    else:
+        decision = "ADMITTED"
+
+    return {
+        "valid": decision == "ADMITTED",
+        "decision": decision,
+        "reasons": all_reasons,
+        "draft_id": expected_draft_id,
+        "message_id": current_msg_id,
+        "message_id_rotated": message_id_rotated,
+        "recipe_count": 1,
+        "duplicate_dispatches": 0,
+        "work_authority": False,
+    }
+
+
+def verify_claim_mirror_recovery(
+    claim_attempts: Sequence[Mapping[str, Any]] = (),
+    *,
+    root_drive_row: Mapping[str, Any],
+    required_revision: str,
+    legacy_gmail_claim: Mapping[str, Any] | None = None,
+    readback_row: Mapping[str, Any] | None = None,
+    action: str = "claim",
+    actor: str | None = None,
+) -> dict[str, Any]:
+    """Enforce KITCHEN-SCHEMA-RSI-20261212 single-winner claim CAS and legacy mirror recovery."""
+    if not isinstance(root_drive_row, Mapping) or not _valid_key(required_revision):
+        return {
+            "accepted": False,
+            "reasons": ("invalid_claim_recovery_input",),
+            "winners": (),
+            "rejected": (),
+            "mirror_count": 0,
+            "preserved_owner": None,
+            "work_authority": False,
+        }
+
+    ticket_id = _extract_ticket_id(root_drive_row) or ""
+    row_status = str(root_drive_row.get("status", "")).strip()
+    row_owner = root_drive_row.get("owner")
+    row_rev = root_drive_row.get("revision")
+
+    if action == "release":
+        if row_status != "CLAIMED" or not _valid_key(row_owner):
+            return {
+                "accepted": False,
+                "reasons": ("no_active_claim",),
+                "winners": (),
+                "rejected": (),
+                "mirror_count": 0,
+                "preserved_owner": row_owner,
+                "work_authority": False,
+            }
+        reasons: list[str] = []
+        if not _valid_key(actor) or actor != row_owner:
+            reasons.append("forged_owner_release")
+        if row_rev != required_revision:
+            reasons.append("stale_owner_release")
+        return {
+            "accepted": not reasons,
+            "reasons": tuple(sorted(set(reasons))),
+            "winners": (),
+            "rejected": (),
+            "mirror_count": 0,
+            "preserved_owner": row_owner,
+            "work_authority": False,
+        }
+
+    if action == "mirror":
+        reasons = []
+        if not isinstance(legacy_gmail_claim, Mapping):
+            reasons.append("missing_legacy_claim")
+        else:
+            legacy_owner = legacy_gmail_claim.get("owner")
+            legacy_ticket = _extract_ticket_id(legacy_gmail_claim)
+            if legacy_gmail_claim.get("unique") is not True or legacy_gmail_claim.get("released") is not False:
+                reasons.append("ambiguous_or_released_legacy_claim")
+            if not _valid_key(legacy_ticket) or legacy_ticket != ticket_id:
+                reasons.append("ambiguous_claim_ticket_mismatch")
+            if not _valid_key(legacy_owner):
+                reasons.append("invalid_claim_actor")
+            assigned_owner = root_drive_row.get("assigned_owner")
+            if _valid_key(assigned_owner) and assigned_owner != legacy_owner:
+                reasons.append("conflicting_claim_owner")
+            if row_status == "CLAIMED":
+                if row_owner != legacy_owner:
+                    reasons.append("claim_already_active")
+                else:
+                    reasons.append("already_mirrored")
+            if row_rev != required_revision:
+                reasons.append("required_revision_mismatch")
+            rb_ok = (
+                isinstance(readback_row, Mapping)
+                and _extract_ticket_id(readback_row) == ticket_id
+                and readback_row.get("owner") == legacy_owner
+                and readback_row.get("status") == "CLAIMED"
+                and _valid_key(readback_row.get("revision"))
+            )
+            if not rb_ok:
+                reasons.append("missing_or_mismatched_readback")
+
+        unique_reasons = tuple(sorted(set(reasons)))
+        return {
+            "accepted": not unique_reasons,
+            "reasons": unique_reasons,
+            "winners": (legacy_gmail_claim["owner"],) if not unique_reasons and isinstance(legacy_gmail_claim, Mapping) else (),
+            "rejected": (),
+            "mirror_count": 1 if not unique_reasons else 0,
+            "preserved_owner": row_owner if row_status == "CLAIMED" else (
+                legacy_gmail_claim.get("owner") if not unique_reasons and isinstance(legacy_gmail_claim, Mapping) else None
+            ),
+            "work_authority": False,
+        }
+
+    # Default action == "claim": simultaneous new claim single-winner CAS enforcement.
+    winners: list[str] = []
+    rejected: list[dict[str, str]] = []
+    global_reasons: list[str] = []
+    if row_status == "CLAIMED":
+        global_reasons.append("claim_already_active")
+    elif row_rev != required_revision:
+        global_reasons.append("required_revision_mismatch")
+
+    for attempt in claim_attempts:
+        att_actor = str(attempt.get("actor", "")).strip() if isinstance(attempt, Mapping) else ""
+        att_rev = attempt.get("claim_revision") if isinstance(attempt, Mapping) else None
+        att_obs = attempt.get("observed_revision", att_rev) if isinstance(attempt, Mapping) else None
+        if not _valid_key(att_actor):
+            rejected.append({"actor": att_actor, "reason": "invalid_claim_actor"})
+            continue
+        if row_status == "CLAIMED" or winners:
+            rejected.append({"actor": att_actor, "reason": "claim_already_active"})
+            continue
+        if row_rev != required_revision or att_rev != required_revision or att_obs != required_revision:
+            rejected.append({"actor": att_actor, "reason": "stale_claim_revision"})
+            continue
+        if readback_row is not None:
+            rb_ok = (
+                isinstance(readback_row, Mapping)
+                and _extract_ticket_id(readback_row) == ticket_id
+                and readback_row.get("owner") == att_actor
+                and readback_row.get("status") == "CLAIMED"
+                and _valid_key(readback_row.get("revision"))
+            )
+            if not rb_ok:
+                rejected.append({"actor": att_actor, "reason": "missing_or_mismatched_readback"})
+                global_reasons.append("missing_or_mismatched_readback")
+                continue
+        winners.append(att_actor)
+
+    unique_reasons = tuple(sorted(set(global_reasons)))
+    return {
+        "accepted": bool(winners) and not unique_reasons,
+        "reasons": unique_reasons,
+        "winners": tuple(winners),
+        "rejected": tuple(rejected),
+        "mirror_count": 0,
+        "preserved_owner": winners[0] if winners else row_owner,
+        "work_authority": False,
+    }
 
 
 def main():

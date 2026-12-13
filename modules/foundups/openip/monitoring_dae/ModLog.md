@@ -1,5 +1,11 @@
 # ModLog — `modules/foundups/openip/monitoring_dae/`
 
+## 2026-12-13 — Offline Acceptance Hardening (`OPENIP-MONITOR-DAE-20261213`)
+- `JP_PCT_ROUTE_AND_DATE` (`schemas.py`, `triage_engine.py`, `dossier_builder.py`): Added explicit `JpPctRouteStatus` (`NOT_APPLICABLE`, `NEEDS_VERIFICATION`, `UPCOMING_ESTIMATE`, `ELAPSED_ESTIMATE`) and `JpPctAssessment` keeping non-authoritative 30-month calendar estimates separate from independently verified JP status; ensured elapsed windows (`< 0` days) never inflate due-soon WSP 15 urgency (`deferability=1`).
+- `DRAFT_IS_NOT_PUBLICATION` (`schemas.py`, `dossier_builder.py`): Kept `build_forward_defensive_publication()` records at `publication_status="DRAFT"` with `digest_purpose="CONTENT_INTEGRITY_ONLY"` and `bars_future_claims=False` in both EN and JP dossier outputs; added `verify_defensive_publication_release()` requiring a version-matched publicly accessible artifact, independently evidenced availability date, and human/counsel approval before `PUBLISHED` status.
+- `PRE_PRIORITY_SCREEN_NOT_EXHAUSTIVE` (`schemas.py`, `prior_art_guard.py`, `dossier_builder.py`): Added `EvidenceClass.COUNSEL_REVIEW`, `PriorArtReference.filing_date`, and `screen_prior_art_candidate()` preserving strict `publication_date < target_priority_date` for ordinary public evidence while routing earlier-filed / later-published candidates to `COUNSEL_REVIEW` (Section A2 in EN/JP) and marking screening non-exhaustive (never a novelty, validity, or exclusion decision).
+- Extended `tests/test_openip_monitoring_dae.py` to cover all 3 offline acceptance criteria and negative cases.
+
 ## 2026-12-13 — Initial Prototype Absorption (`OPENIP-MONITOR-DAE-20261213`)
 - Absorbed verified OpenIP Monitoring DAE & `defensive_publication` Python prototype (`openip_monitoring_dae_prototype.zip`, SHA-256 `a11c138fdf997705f496a6393da5488ed16f9201d98c386149d4747d82d2b3d6`) under `modules/foundups/openip/monitoring_dae/`.
 - Added WSP 49/104 module documentation (`README.md`, `INTERFACE.md`, `ModLog.md`, `ROADMAP.md`, `SKILLz.md`, `tests/TestModLog.md`) while keeping strictly disjoint from PR #2548 (`docs/foundups/intake/openip/` and `modules/ai_intelligence/ai_overseer/`).

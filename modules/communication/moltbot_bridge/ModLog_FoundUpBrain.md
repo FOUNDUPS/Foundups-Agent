@@ -1,5 +1,9 @@
 # ModLog Supplement - FoundUps Memex
 
+## 2026-12-13: Merged PR vs Kitchen ticket & held-scope reconciliation (Phase 2)
+
+- Added `reconcile_merged_pr_vs_kitchen_tickets()` and optional `merged_pr` / `held_scopes` / `stale_tags` parameters on `reconcile_ticket()` in `src/foundup_memex_ticket_recall.py`, plus discrepancy tests (`#2560`, `#2565`, `#2554`, `#2571`) in `tests/test_foundup_memex_current_state.py`.
+
 ## 2026-12-13: Work-order integrity & stale/replayed receipt rejection (RD-WORKORDER-INTEGRITY-20261213)
 
 - Extended `reconcile_ticket` in `src/foundup_memex_ticket_recall.py` (and passthrough in `src/foundup_memex_current_state.py`) with optional `consumed_receipt_ids` replay rejection (`replayed_outcome_receipt`), reopen-timestamp stale receipt rejection (`stale_outcome_receipt`), and `work_order_readback` verification (`admission_readback_mismatch`).

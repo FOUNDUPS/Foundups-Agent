@@ -397,3 +397,62 @@ def test_replayed_and_stale_outcome_receipts_and_readback_mismatch_fail_closed()
         work_order_readback={**valid_readback, "revision": "r1"},
     )
     assert bad_readback["review_reasons"] == ("admission_readback_mismatch",)
+
+
+def test_memex_ticket_reconcile_merged_pr_and_preserved_holds():
+    from types import SimpleNamespace
+    from modules.communication.moltbot_bridge.src.foundup_memex_ticket_recall import (
+        reconcile_merged_pr_vs_kitchen_tickets,
+        reconcile_ticket,
+    )
+
+    pr_2560 = {"number": 2560, "state": "MERGED", "main_verified": True, "independent_review_verified": True}
+    pr_2565 = {"number": 2565, "state": "MERGED", "main_verified": True, "independent_review_verified": True}
+    pr_2554 = {"number": 2554, "state": "MERGED", "main_verified": True, "independent_review_verified": True}
+    pr_2571_unverified = {"number": 2571, "state": "MERGED", "main_verified": False, "independent_review_verified": False}
+    pr_2571_verified = {"number": 2571, "state": "MERGED", "main_verified": True, "independent_review_verified": True}
+
+    res_2560 = reconcile_merged_pr_vs_kitchen_tickets(
+        {"Ticket": "RD-MEMEX-2560", "Status": "OPEN", "failure_tags": ["CI_FAILED_SCOPE_GATE"]},
+        pr_2560,
+    )
+    assert res_2560["reasons"] == ("stale_kitchen_after_verified_merge",)
+    assert res_2560["auto_close_allowed"] is False
+
+    res_2565 = reconcile_merged_pr_vs_kitchen_tickets(
+        {"Ticket": "MALL-PLAY-MOBILE-2565", "Status": "CLAIMED", "held_scopes": ["physical_iphone_acceptance"]},
+        pr_2565,
+    )
+    assert res_2565["reconciliation_action"] == "record_merge_receipt_preserve_holds"
+    assert res_2565["held_scopes"] == ("physical_iphone_acceptance",)
+    assert res_2565["closure_allowed"] is False and res_2565["auto_close_allowed"] is False
+
+    res_2554 = reconcile_merged_pr_vs_kitchen_tickets(
+        {"Ticket": "RD-WORKER-2554", "Status": "CLAIMED", "held_scopes": ["platform_wsp62_monoliths"]},
+        pr_2554,
+    )
+    assert res_2554["reconciliation_action"] == "record_merge_receipt_preserve_holds"
+    assert res_2554["held_scopes"] == ("platform_wsp62_monoliths",)
+
+    assert reconcile_merged_pr_vs_kitchen_tickets({"Ticket": "EDUIT-2571", "Status": "OPEN"}, pr_2571_unverified)["reasons"] == (
+        "post_merge_main_ci_unverified",
+    )
+    assert reconcile_merged_pr_vs_kitchen_tickets({"Ticket": "EDUIT-2571", "Status": "OPEN"}, pr_2571_verified)["reasons"] == (
+        "stale_kitchen_after_verified_merge",
+    )
+
+    view = SimpleNamespace(
+        current_state=dict(active_work=[], queued_work=[], work_state_revision="r"),
+        foundup_id=FOUNDUP_ID, snapshot_id="s", foundup_brain_view_id="v", verified_outcomes=(),
+    )
+    rec = reconcile_ticket(
+        view,
+        recall(event("r2", "OPEN"))["history"],
+        ticket_id="TEST-12",
+        work_order_id="work-1",
+        merged_pr=pr_2565,
+        held_scopes=("physical_iphone_acceptance",),
+        stale_tags=("HOLD_DO_NOT_MERGE",),
+    )
+    assert "stale_kitchen_after_verified_merge" in rec["review_reasons"]
+    assert rec["work_authority"] is False
