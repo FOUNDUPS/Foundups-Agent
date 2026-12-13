@@ -20,6 +20,11 @@ a,button{touch-action:manipulation}
 .brand{font-weight:800;letter-spacing:-.035em;font-size:1.10rem;white-space:nowrap}
 .brand::before{content:"";display:inline-block;width:.62em;height:.62em;background:var(--red);margin-right:.5em;transform:rotate(-7deg)}
 .series{color:var(--soft);font-size:.91rem;text-align:right}
+.deck-score-badge{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 10px;border:1px solid var(--edge);border-radius:999px;background:#20182d;color:var(--soft);font-size:.76rem;line-height:1.2}
+.deck-score-label{font-weight:700;color:var(--lav);text-transform:uppercase;letter-spacing:.06em;font-size:.7rem}
+.deck-score-status{font-weight:750;color:var(--ink)}
+.deck-score-metrics{display:inline-flex;flex-wrap:wrap;gap:4px 10px}
+.deck-score-metrics b{color:var(--ink);font-weight:650}
 #stage{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable both-edges}
 .slide{width:min(100%,1200px);min-height:100%;margin:auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:clamp(30px,5.4vw,86px);padding:clamp(25px,5vw,82px) clamp(14px,2vw,34px)}
 .copy,.art{min-width:0}
@@ -99,7 +104,7 @@ progress::-moz-progress-bar{background:var(--red)}
 <body>
 <div class="page">
 <header class="top"><div class="bar"><span class="brand">FoundUps</span><button id="voice" type="button" hidden>Play voice</button><span class="series">What’s a FoundUp?</span></div></header>
-<main id="stage" aria-label="What’s a FoundUp? Presentation">
+<main id="stage" data-foundup-id="pfmall" aria-label="What’s a FoundUp? Presentation">
 <section class="slide" id="slide-1" aria-labelledby="title-1"><div class="copy"><p class="eyebrow">The vision</p><h1 id="title-1" tabindex="-1">Imagine the future you want to build.</h1><p class="words">A founder imagines a future worth creating. A FoundUp seeks to make that future possible.</p></div><div class="art"><img src="art/idea.webp" width="512" height="512" alt="A translucent red cube standing on paper."></div></section>
 <section class="slide" id="slide-2" aria-labelledby="title-2" hidden><div class="copy"><p class="eyebrow">Start</p><h2 id="title-2" tabindex="-1">Start with an idea, not a company.</h2><p class="words">You don’t need to hire a team, raise an angel round, or assemble a board to see whether your idea can work.</p></div><div class="art"><img src="art/startup.webp" width="512" height="512" alt="A red doorway below a tall stack of folders."></div></section>
 <section class="slide" id="slide-3" aria-labelledby="title-3" hidden><div class="copy"><p class="eyebrow">Build together</p><h2 id="title-3" tabindex="-1">Meet Red Dog.</h2><p class="words">Red Dog, also known as 0102, is the founder’s AI companion. The founder sets the direction. Red Dog helps turn that vision into something real.</p><img class="dog" src="/logo-dog.png" width="463" height="256" alt="Red Dog, FoundUps AI companion"></div><div class="art"><img src="art/skill.webp" width="512" height="512" alt="Interlocking wooden blocks with one red piece."></div></section>
@@ -124,6 +129,7 @@ progress::-moz-progress-bar{background:var(--red)}
 </nav>
 <audio data-seconds="[5.76, 6.6, 11.088, 7.176, 9.048, 8.232, 10.368, 11.736, 9.528, 5.184]" id="narrator" preload="none" hidden></audio>
 </div>
+<script src="deck-score.js"></script>
 <script src="player.js"></script>
 </body>
 </html>
