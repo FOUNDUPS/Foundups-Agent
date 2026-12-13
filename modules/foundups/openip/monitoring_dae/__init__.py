@@ -18,7 +18,7 @@ from .dossier_builder import (
     build_bilingual_dossier,
     build_forward_defensive_publication,
 )
-from .prior_art_gate import (
+from .prior_art_guard import (
     PrivateLeakageError,
     assert_public_projection_clean,
     classify_evidence,

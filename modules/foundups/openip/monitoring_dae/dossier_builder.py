@@ -7,7 +7,7 @@ import json
 from datetime import date
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-from .prior_art_gate import assert_public_projection_clean, classify_evidence
+from .prior_art_guard import assert_public_projection_clean, classify_evidence
 from .schemas import (
     BilingualDossier,
     ClaimElementMapping,
