@@ -2267,7 +2267,8 @@
         syncSelectedControls();
         openDesktopVideo(selectedIndex, options?.immersive === true, {
           autoplay: options?.autoplay !== false, queueQuery: options?.queueQuery,
-          tileActivation: options?.tileActivation === true, caller: caller
+          tileActivation: options?.tileActivation === true, caller: caller,
+          interactiveId: options?.interactiveId
         });
         window.mallStateRestore?.save?.();
         return true;
@@ -2580,6 +2581,7 @@
       (candidate && item.public_plan_url === 'https://github.com/FOUNDUPS/Foundups-Agent/blob/72a3182c70974f0523be91d5ce4bd32808d824bc/modules/foundups/docs/PFMALL_OPPORTUNITY_INSTANCE_MODEL.md'
         ? '<a class="mall-card-plan" href="' + escapeAttr(item.public_plan_url) + '" target="_blank" rel="noopener noreferrer">Read public plan (new tab)</a>' : '') +
       ((watchInMall || item.videos?.length || item.video_pages?.catalog) ? '<button type="button" class="mall-tile-osp-play"' + (watchInMall ? ' data-watch-in-mall="hpc"' : '') + '>' + (watchInMall ? 'Watch in Mall' : 'Play queue') + '</button>' : '') +
+      (canonical === 'eduit' ? '<button type="button" class="mall-tile-interactive-launch" data-interactive-foundup="eduit" data-interactive-id="sumophonics">Play Sumo Phonics</button>' : '') +
       (publicUrl ? '<a class="mall-card-public-launch" data-public-launch-id="' + escapeAttr(item.foundup_id || '') +
         '" href="' + escapeAttr(publicUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(publicLaunchLabel(item)) + '</a>' : '') +
       (canonical ? '<button type="button" class="mall-card-enter" data-canonical-foundup-id="' +
@@ -3338,6 +3340,21 @@
             }
           });
         }
+        var interactiveLaunch = tile.querySelector('.mall-tile-interactive-launch');
+        if (interactiveLaunch) {
+          interactiveLaunch.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (tapGuardActive) return;
+            var idx = Number(tile.dataset.index || 0);
+            var activityId = interactiveLaunch.dataset.interactiveId || 'sumophonics';
+            setCardFlipped(tile, false, { focus: false });
+            if (entityPortraitField && expandedFoundUp === null) {
+              openEntityVideos(idx, { tileActivation: true, autoplay: false, interactiveId: activityId });
+            } else {
+              openDesktopVideo(idx, false, { tileActivation: true, autoplay: false, interactiveId: activityId });
+            }
+          });
+        }
       }
       if (typeof tile.querySelectorAll === 'function') {
         tile.querySelectorAll('.mall-card-expand-detail').forEach(function(detailBtn) {
@@ -3941,6 +3958,7 @@
       getCanvasLeaf: canvasLeafProvider(lane),
       ...returnOptions,
       tileActivation: opts?.tileActivation === true,
+      interactiveId: opts?.interactiveId,
       floating: !immersive && !wantTheater,
       theater: wantTheater,
       onQueueEnd: selectedScope ? async function() {
@@ -4012,6 +4030,17 @@
               sha256: '12dc9f3e88bc60f9367d4d9290d67cc7881631ab62446d69e9f86397293933f9',
               title: 'HPC banner artwork', alt: 'Existing HPC public banner artwork'
             }
+          };
+        }
+        if (requestedKind === 'interactive') {
+          if (foundupId !== 'eduit' || (record.canonical_foundup_id && record.canonical_foundup_id !== 'eduit')) return null;
+          return {
+            kind: 'interactive',
+            activityId: 'sumophonics',
+            tileId: 'eduit:sumophonics',
+            foundupId: foundupId,
+            rootScope: fixedVideoField ? foundupId : 'mall',
+            title: 'Sumo Phonics'
           };
         }
         if (requestedKind && requestedKind !== 'about') return null;

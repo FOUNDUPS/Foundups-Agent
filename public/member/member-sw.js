@@ -37,6 +37,7 @@ const SHELL_ASSETS = [
   '/member/js/mall-discovery-pager.js?v=30',
   '/member/js/mall-tile-graph-client.js?v=30',
   '/member/js/mall-wave-rooms.js?v=30',
+  '/member/js/eduit-sumo-phonics.js?v=30',
   '/member/js/mall-tile-field.js?v=30',
   '/member/js/mall-video-player.js?v=30',
   '/member/js/mall-video-projection.js?v=30',

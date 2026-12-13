@@ -1366,3 +1366,107 @@
   .video-player-content-active .video-player-doc-meta { font-size: .65rem; }
   .video-player-content-active .video-player-doc-chapters { padding: .3rem .5rem; }
 }
+
+/* EDUIT Sumo Phonics interactive tile (EDUIT-TILE-20261209) */
+.video-player-interactive-btn:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffe074;
+  background: rgba(255, 224, 116, 0.14);
+  border: 1px solid rgba(255, 224, 116, 0.45);
+  border-radius: 999px;
+}
+.sumo-phonics-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  max-width: 36rem;
+  margin: 0 auto;
+  color: #f8fafc;
+}
+.sumo-phonics-tile:focus { outline: none; }
+.sumo-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.sumo-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sumo-round-pill {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 224, 116, 0.16);
+  color: #ffe074;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.sumo-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.sumo-ctrl-btn, .sumo-letter-btn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0.5rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sumo-ctrl-btn:focus-visible, .sumo-letter-btn:focus-visible, .sumo-grownup-explainer summary:focus-visible {
+  outline: 2px solid #ffe074;
+  outline-offset: 2px;
+}
+.sumo-cue-card {
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: rgba(25, 56, 70, 0.75);
+  border: 1px solid rgba(255, 224, 116, 0.35);
+}
+.sumo-phoneme-badge {
+  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #ffe074;
+}
+.sumo-cue-text { margin: 0 0 0.25rem; font-weight: 600; }
+.sumo-hint-text { margin: 0; font-size: 0.85rem; color: #cbd5e1; }
+.sumo-feedback { margin: 0; min-height: 1.4em; font-size: 0.92rem; color: #e2e8f0; }
+.sumo-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.sumo-letter-btn {
+  min-height: 64px;
+  font-size: 1.6rem;
+  background: rgba(255, 224, 116, 0.14);
+  border-color: rgba(255, 224, 116, 0.5);
+}
+.sumo-letter-btn.is-retry {
+  border-color: #fda4af;
+  background: rgba(244, 63, 94, 0.18);
+}
+.sumo-grownup-explainer {
+  margin-top: 0.4rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 0.84rem;
+  color: #cbd5e1;
+}
+.sumo-grownup-explainer a { color: #ffe074; }
+
