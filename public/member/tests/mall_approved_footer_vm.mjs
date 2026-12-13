@@ -143,7 +143,7 @@ await check('renders committed approved public catalog with Check out our FoundU
 
   const tiles = footer.querySelectorAll('.mall-approved-footer-tile');
   assert.equal(tiles.length, publicCatalog.entities.length);
-  const renderedIds = tiles.map(t => t.dataset.foundupId);
+  const renderedIds = tiles.map(t => t.dataset.approvedFoundupId);
   assert.deepEqual(renderedIds, publicCatalog.entities.map(e => e.foundup_id));
 
   for (const tile of tiles) {

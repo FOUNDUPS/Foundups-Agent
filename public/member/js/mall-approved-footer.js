@@ -263,7 +263,7 @@
       const tile = doc.createElement('button');
       tile.type = 'button';
       tile.className = 'mall-approved-footer-tile';
-      tile.dataset.foundupId = entry.foundup_id;
+      tile.dataset.approvedFoundupId = entry.foundup_id;
 
       const top = doc.createElement('div');
       top.className = 'mall-approved-footer-tile-top';
