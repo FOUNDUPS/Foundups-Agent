@@ -1,5 +1,6 @@
 {
   "foundup_id": "layer_command",
+  "project_ticker": "LAYERCMD",
   "manifest_version": "1.0.0",
   "display_name": "Layer Command",
   "name": "Layer Command",

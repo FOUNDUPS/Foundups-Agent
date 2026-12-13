@@ -1,5 +1,18 @@
 # Digital Twin Module - Modification Log
 
+## 2026-12-09 — Specify and test quiet voice-turn admission
+
+- Added a pure, mirrored JS/Python admission contract for a future owned voice
+  adapter: silence on partial speech, hold, stale/duplicate epochs or invalid
+  input; literal `0` for the exact command; foreground-only disclosure; and
+  existing capability gates for grounded requests. `CHAT` prompt guidance
+  now rejects filler and invented work, and asks for real evidence when
+  requested. No live/native voice routing, provider, or authority changed.
+- Shared synthetic fixtures cover both policy implementations. WSP_73 now
+  separates adapter-owned floor state, intent, depth, authority and legacy
+  semantic triplets. Independent PR review and real-device qualification are
+  separate from these tests (WSP_22, WSP_62, WSP_73, WSP_97).
+
 ## 2026-11-16 — Audit and offline hardening of VoiceLoRATrainer (including direct-loader admission boundary closure)
 
 - **Code-seam audit findings (`877878402`, pre-delta `d9d8d4450`, and pre-boundary `879e761f`, strictly separated from on-disk artifact inspection)**:

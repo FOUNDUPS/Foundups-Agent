@@ -252,6 +252,8 @@ Nested interaction requirement:
 
 ## 8A. Mall / FoundUp Runtime Boundary
 
+The [Fractal Mall build guide](../../WSP_knowledge/docs/Papers/Fractal_Mall.md#build) connects this boundary to the routing contracts and return tests.
+
 **One Fractal Mall player is the required presentation architecture for every
 existing and future FoundUp.** Play opens the Mall root. A registered product
 hostname opens its FoundUp scope in that same player. A host selects the entry

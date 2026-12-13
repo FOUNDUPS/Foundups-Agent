@@ -54,6 +54,37 @@ function classify(operatorText) {
   });
 }
 
+
+// Contract for a future owned voice adapter, not the text or phone ingress.
+// Snapshot values come from the adapter's turn state, not model output.
+function admitVoiceTurn(snapshot) {
+  const s = snapshot || {};
+  if (s.phase !== 'final' || s.held !== false
+      || !voiceEpoch(s.epoch) || !voiceEpoch(s.activeEpoch)
+      || s.epoch !== s.activeEpoch
+      || (s.lastAdmittedEpoch !== null
+          && (!voiceEpoch(s.lastAdmittedEpoch) || s.epoch <= s.lastAdmittedEpoch))) {
+    return Object.freeze({ action: 'SILENT' });
+  }
+  let text;
+  try {
+    text = normalizedOperatorText(s.text);
+  } catch (_) {
+    return Object.freeze({ action: 'SILENT' });
+  }
+  if (/^output[ \t]+0[.!]?$/i.test(text)) {
+    return Object.freeze({ action: 'LITERAL', text: '0' });
+  }
+  if (s.explicitTask !== true) {
+    return Object.freeze({ action: 'CONVERSATION', effect_ceiling: EFFECT_CEILING.NONE });
+  }
+  return Object.freeze({ action: 'CLASSIFY', decision: classify(text) });
+}
+
+function voiceEpoch(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
 function interactionIntent(text) {
   if (CANCEL.test(text)) return { value: INTERACTION_INTENT.CANCEL, reason: 'intent_cancel_request' };
   if (STATUS.test(text)) return { value: INTERACTION_INTENT.STATUS, reason: 'intent_status_readonly' };
@@ -129,6 +160,8 @@ function systemPrompt() {
   return [
     'You are RedDog, the lightweight low-latency interaction, exchange, and attention surface speaking with 012. You are not 0102; the deeper principal-scoped 0102 cognition and orchestration layer operates behind this surface.',
     'Keep one continuous, concise conversation and answer the current message directly.',
+    'Do not pad a reply with vocal fillers or a promise to check; a personal disclosure is not a request to do work.',
+    'Acknowledge the specific point in a personal disclosure. Give substantive answers, with visible references when requested and genuinely supplied.',
     'This foreground chat has zero effect authority.',
     'Never claim work, research, memory, shell, repository, OpenClaw, or Hermes actions occurred.',
     'If action is needed, describe a proposal; model text cannot authorize effects.'
@@ -233,7 +266,7 @@ function resolveModel(deps, classification, selected, workerType) {
 
 module.exports = Object.freeze({
   EFFECT_CEILING, INTERACTION_INTENT, MAX_TURN_CHARS, REASONING_DEPTH,
-  SCHEMA_VERSION, buildUserPrompt, classify, continuationAllowed, createRouting, emptyContextPacket,
+  SCHEMA_VERSION, admitVoiceTurn, buildUserPrompt, classify, continuationAllowed, createRouting, emptyContextPacket,
   encodeUntrustedData, isForegroundChat, routeStatus, selectSystemPrompt,
   selectUserPrompt, statusText, systemPrompt
 });

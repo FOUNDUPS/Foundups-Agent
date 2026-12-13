@@ -1,0 +1,250 @@
+[
+  {
+    "name": "speech_active_never_dispatches",
+    "snapshot": {
+      "phase": "speaking",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "Investigate the routing policy.",
+      "explicitTask": true
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "asr_partial_never_dispatches",
+    "snapshot": {
+      "phase": "partial",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "Investigate the routing policy.",
+      "explicitTask": true
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "explicit_hold_wins_over_research",
+    "snapshot": {
+      "phase": "final",
+      "held": true,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "Investigate the routing policy.",
+      "explicitTask": true
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "missing_hold_state_fails_closed",
+    "snapshot": {
+      "phase": "final",
+      "held": null,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "Investigate the routing policy.",
+      "explicitTask": true
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "stale_after_barge_in",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 4,
+      "lastAdmittedEpoch": 2,
+      "text": "Investigate the routing policy.",
+      "explicitTask": true
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "replayed_epoch",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 3,
+      "text": "Investigate the routing policy.",
+      "explicitTask": true
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "out_of_order_epoch",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 4,
+      "text": "Investigate the routing policy.",
+      "explicitTask": true
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "boolean_epoch_invalid",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": true,
+      "activeEpoch": true,
+      "lastAdmittedEpoch": 2,
+      "text": "Investigate the routing policy.",
+      "explicitTask": true
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "missing_admission_history",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "text": "Investigate the routing policy.",
+      "explicitTask": true
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "invalid_transcript_controls",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "Hi\u0000there",
+      "explicitTask": true
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "finished_disclosure_not_regex_routed",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "I'm frustrated. I wish this didn't take work to fix.",
+      "explicitTask": false
+    },
+    "action": "CONVERSATION",
+    "effect_ceiling": "NONE"
+  },
+  {
+    "name": "affect_or_semantic_state_has_no_authority",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "I feel panicked about the production deploy.",
+      "explicitTask": "true",
+      "tone": "urgent",
+      "semanticState": "222",
+      "requestedDepth": "PANEL"
+    },
+    "action": "CONVERSATION",
+    "effect_ceiling": "NONE"
+  },
+  {
+    "name": "exact_literal_bypasses_model",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "Output 0.",
+      "explicitTask": false
+    },
+    "action": "LITERAL",
+    "text": "0"
+  },
+  {
+    "name": "quote_is_not_literal",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "I saw the phrase output 0 just now",
+      "explicitTask": false
+    },
+    "action": "CONVERSATION",
+    "effect_ceiling": "NONE"
+  },
+  {
+    "name": "settled_explicit_research",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "Investigate the routing policy.",
+      "explicitTask": true
+    },
+    "action": "CLASSIFY",
+    "interaction_intent": "RESEARCH",
+    "effect_ceiling": "READ_ONLY"
+  },
+  {
+    "name": "settled_explicit_proposal",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "Implement the bounded adapter.",
+      "explicitTask": true
+    },
+    "action": "CLASSIFY",
+    "interaction_intent": "PROPOSE",
+    "effect_ceiling": "PROPOSAL"
+  },
+  {
+    "name": "authorization_phrase_still_requires_bound_authority",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "Authorize the proposal.",
+      "explicitTask": true
+    },
+    "action": "CLASSIFY",
+    "interaction_intent": "AUTHORIZE",
+    "effect_ceiling": "PROPOSAL"
+  },
+  {
+    "name": "vague_consent_still_has_no_authority",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 3,
+      "activeEpoch": 3,
+      "lastAdmittedEpoch": 2,
+      "text": "Go ahead.",
+      "explicitTask": true
+    },
+    "action": "CLASSIFY",
+    "interaction_intent": "CHAT",
+    "effect_ceiling": "NONE"
+  }
+]

@@ -474,3 +474,6 @@ private/patents/
 # WSP 85: keep new temporary work and handoff prompts out of the root.
 /tmp_*
 /.prompt_*.md
+
+# Generated from the Vote-owned release allowlist
+/public/member/vote/

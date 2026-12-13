@@ -1875,8 +1875,48 @@
       });
       if (!initialEntityId) {
         window.mallStateRestore?.restore?.();
-        const creator = new URLSearchParams(window.location.search).getAll('creator');
-        if (creator.length === 1 && creator[0] === 'move2japan') {
+        const searchParams = new URLSearchParams(window.location.search);
+        const requestedFoundups = searchParams.getAll('foundup');
+        const creator = searchParams.getAll('creator');
+        if (requestedFoundups.length === 1 && requestedFoundups[0] !== 'mall' && requestedFoundups[0] !== 'move2japan') {
+          const requestedId = validFoundUpId(requestedFoundups[0]);
+          let handled = false;
+          if (requestedId) {
+            const opened = await window.mallTileField?.openEntityById?.(requestedId, { directEntry: true, pushHistory: false });
+            if (opened) {
+              handled = true;
+            } else {
+              const loaded = window.mallTileField?.getLoadedCatalog?.() || [];
+              if (loaded.some(item => item.foundup_id === requestedId || item.canonical_foundup_id === requestedId)) {
+                handled = Boolean(window.mallTileField?.focusEntityCard?.(requestedId));
+              }
+            }
+          }
+          if (!handled) {
+            let banner = element('mallUnavailableBanner');
+            if (!banner) {
+              banner = document.createElement('div');
+              banner.id = 'mallUnavailableBanner';
+              banner.className = 'mall-unavailable-banner';
+              banner.setAttribute('role', 'status');
+              const text = document.createElement('span');
+              text.textContent = 'Requested FoundUp is unavailable right now.';
+              const browseAll = document.createElement('button');
+              browseAll.type = 'button';
+              browseAll.className = 'mall-empty-reset';
+              browseAll.textContent = 'Browse all FoundUps';
+              browseAll.addEventListener('click', () => {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('foundup');
+                window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+                banner.remove();
+                window.mallTileField?.searchCatalog?.('');
+              });
+              banner.append(text, browseAll);
+              document.querySelector('.mall-main')?.prepend(banner);
+            }
+          }
+        } else if (creator.length === 1 && creator[0] === 'move2japan') {
           await window.mallTileField?.openEntityById?.('move2japan');
         }
       } else {
@@ -1922,6 +1962,24 @@
   }
 
   async function mount(scope) {
+    if (typeof HTMLDialogElement !== 'undefined' && !document.getElementById('mallWelcome')) {
+      try {
+        const styles = document.createElement('link');
+        styles.rel = 'stylesheet';
+        styles.href = '/member/css/mall-welcome.css';
+        document.head.append(styles);
+        await import('/member/js/mall-welcome.js');
+        const memberId = window.redDog?.isPresentationAdmitted?.() && window.Clerk?.user?.id;
+        await window.mallWelcome(scope, memberId);
+      } catch (error) {
+        console.warn('[Mall] Introduction unavailable', error);
+      }
+    }
+    window.mallWelcomeMounted = mountCollection(scope);
+    return window.mallWelcomeMounted;
+  }
+
+  async function mountCollection(scope) {
     const memberCards = scope === 'voteballots';
     if (scope === 'mall') {
       await mountOpenMall();

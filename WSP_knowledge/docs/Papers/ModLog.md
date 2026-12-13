@@ -3,7 +3,11 @@
 **Module**: WSP_knowledge/docs/Papers/
 **WSP Compliance**: [U+2705] ACTIVE
 **Purpose**: Research papers, patent documentation, and scientific materials
-**Last Update**: 2026-12-05 (FoundUps architecture source index)
+**Last Update**: 2026-12-11 (paper navigation)
+
+## [2026-12-11] Connect the three guides to their implementation sources
+
+Added a [reading guide](README.md#foundups-architecture-and-research-papers) for Mall navigation, Red Dog authority and ecosystem evidence. Kept the second edition pins unchanged and restricted manuscript locations out of public navigation.
 
 ## [2026-12-05] Index the three FoundUps architecture and research topics
 

@@ -1,6 +1,7 @@
 {
   "manifest_version": "1.0.0",
   "foundup_id": "kids_episodes",
+  "project_ticker": "KIDSEP",
   "display_name": "Kids Episodes",
   "description": "Turn a story into linked 15-second educational music and activity episodes in the EDUIT context. Autonomous story production is planned; a local editor/renderer component exists.",
   "module_path": "modules/foundups/kids_episodes",

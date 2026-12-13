@@ -799,6 +799,7 @@
       box-shadow: 0 2px 6px rgba(255,0,127,0.2);
     }
   </style>
+  <link rel="stylesheet" href="/member/css/project-links.css">
 </head>
 <body>
   <div class="entry-shell">
@@ -939,7 +940,7 @@
     var container = document.getElementById('entryContent');
     // Initialize index state before its asynchronous fetch and early return.
     var showcaseEntities = [];
-    var showcaseFilter = { query: '', readiness: '' };
+    var showcaseFilter = { query: (new URLSearchParams(window.location.search).get('q') || '').slice(0,80), readiness: '' };
 
     // WSP 104: Parse foundup_id from pathname, not query params
     var path = window.location.pathname;
@@ -1314,6 +1315,8 @@
 
       var html = '';
 
+      html += '<a class="play-entry" href="https://foundups.com/"><img width="32" height="32" src="/logo-dog.png" alt="">Enter Play FoundUps</a>';
+      html += '<form role="search" class="project-search" action="/f/"><input type="search" name="q" aria-label="Search public FoundUps" placeholder="Search FoundUps" maxlength="80" required><button>Search</button></form>';
       // Canonical route indicator
       html += '<div class="entry-canonical-route">Canonical: /f/' + esc(foundupId) + '</div>';
 

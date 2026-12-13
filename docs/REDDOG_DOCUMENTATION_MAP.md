@@ -11,6 +11,8 @@ not mean RedDog has 376 canonical specifications.
 
 ## Read order
 
+[Paper 1 · Red Dog](../WSP_knowledge/docs/Papers/Red_Dog.md) introduces the agent’s scope and links to the extension and host contracts.
+
 | Need | Canonical entry | Authority |
 |---|---|---|
 | What RedDog is becoming | `docs/REDDOG_OUTCOME_VISION.md` | Product North Star; future statements are not implementation claims |
@@ -76,6 +78,8 @@ The Lick runs at the RedDog engagement boundary. AutoPost can supply a
 permissioned capture event, but it does not decide identity or grant authority.
 
 ## Historical and generated material
+
+[Friday 0102 research archive](external_research/friday_0102/README.md) — Section B tracks orchestration, recovery, routing and memory experiments. These are external findings, not runtime behavior.
 
 Treat these as evidence, not entry points:
 

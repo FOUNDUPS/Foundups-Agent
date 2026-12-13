@@ -1113,3 +1113,15 @@ queue selection. `save()`, `share()` and `enterFoundUp()` delegate to existing
 control owners. `canEnterFoundUp()` is a UI hint, not an authorization grant.
 The local-activity module exposes an in-memory Window-bound monitor and view;
 its feed is observed browser events, not a server/agent execution receipt.
+
+### Mall introductions and Vote release
+The member shell waits for the welcome dialog before starting playback. Guest
+dismissal lasts for this page load. Auto-entry is local to an admitted member
+and scope on this browser. About opens the introduction again. The preference
+does not authorize access. The header links to FoundUps, while the dock opens
+the existing conversation. Public entry search accepts a bounded q on /f/.
+
+Firebase Hosting runs python scripts/stage_vote_collection.py before deploy.
+For a separate static build, run the same command before copying public/.
+Verify /member/vote/congressional-cards.json returns JSON and both cards open
+and return on /member/?foundup=voteballots before changing any domain.

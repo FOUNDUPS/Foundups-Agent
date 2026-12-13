@@ -1,6 +1,7 @@
 {
   "$schema": "https://foundups.org/schemas/foundup-manifest/v1.json",
   "foundup_id": "classaction",
+  "project_ticker": "CLASSACTION",
   "name": "ClassAction",
   "version": "0.1.0",
   "description": "Public legal research, governed case proposals, and counsel entry POC inside p.fMALL. Stage 1 uses public-approved sources and synthetic demo flows only; not a law firm and provides no legal advice.",

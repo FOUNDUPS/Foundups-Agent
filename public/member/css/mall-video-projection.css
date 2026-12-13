@@ -145,11 +145,12 @@
 }
 
 [data-mall-video-scope="hpc"] .mall-hpc-banner-link {
-  display: block;
+  display: flex;
+  align-items: center;
   order: 0;
   width: 100%;
   min-width: 0;
-  min-height: 0;
+  min-height: 44px;
   opacity: 1;
 }
 

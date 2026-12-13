@@ -1,3 +1,11 @@
+## 2026-12-11 — Exercise passenger and goods pickup in the local member preview
+
+Added source-linked fictional requests for Ride, Shop and GotJunk. The chair example distinguishes retained ownership, gifts, purchase prices and hauling fees. Local tests cover selection, pickup, completion and replay.
+
+## 2026-12-11 — Register Ride and Shop member projects
+
+Registered the two incubating specifications and reserved unique project tickers for registry projects and candidates. Their manifest readiness gates support static checks.
+
 ## 2026-12-09 — Connect the founder record to Red Dog
 
 - [x] Index the renamed FoundUps — Founder’s Historical Record from the master

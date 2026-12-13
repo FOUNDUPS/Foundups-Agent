@@ -214,6 +214,8 @@ See: [docs/mcp/README.md](mcp/README.md)
 
 See: [docs/external_research/](external_research/)
 
+[Friday 0102 research archive](external_research/friday_0102/README.md) — joint eSingularity / YUMORI and FoundUps Agent / Red Dog engineering briefs.
+
 ---
 
 ## How to Use This Index

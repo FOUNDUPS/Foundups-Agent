@@ -10862,7 +10862,9 @@
       "esingularity",
       "education",
       "autonomous-learning",
-      "hapticsign"
+      "hapticsign",
+      "storytime",
+      "sumophonics"
     ],
     "topic_family": "ai-education",
     "geo": "Global",
@@ -11313,7 +11315,8 @@
       "esingularity",
       "fukui",
       "onsen",
-      "yumori"
+      "yumori",
+      "yumori-me"
     ],
     "topic_family": "startup",
     "geo": "Fukui, Japan",
@@ -11399,7 +11402,8 @@
       "elections",
       "transparency",
       "governance",
-      "vote"
+      "vote",
+      "oversight"
     ],
     "topic_family": "resistance",
     "geo": "United States",
@@ -11525,7 +11529,8 @@
       "stories",
       "music",
       "episodes",
-      "eduit"
+      "eduit",
+      "storytime"
     ],
     "topic_family": "ai-education",
     "geo": "Global",

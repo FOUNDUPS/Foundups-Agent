@@ -1,48 +1,129 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f1ea">
-  <title>Chuck Chuck Chickens · The FoundUps deck</title>
-  <meta name="description" content="How three backyard hens could get a whole neighborhood sharing eggs. A FoundUp in ten slides.">
-  <link rel="canonical" href="https://foundups.com/overview/">
-  <link rel="icon" href="/favicon-32x32.png">
-  <link rel="stylesheet" href="deck.css?v=flip1">
-  <script src="deck.js?v=flip1" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://foundups.com/overview/">
+<title>What’s a FoundUp? · FoundUps</title>
+<style>
+:root{color-scheme:dark;--bg:#141320;--ink:#fff9ed;--soft:#e0d9ea;--lav:#cebafe;--edge:#4c405c;--red:#ff805e;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 100% 0,#322243 0,transparent 58%),var(--bg)}
+a,button{touch-action:manipulation}
+:focus-visible{outline:3px solid #f6cbb0;outline-offset:3px}
+[hidden]{display:none!important}
+.page{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100vh;height:100dvh;overflow:hidden}
+.top,.controls{padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+.top{padding-top:max(12px,env(safe-area-inset-top))}
+.bar{width:min(100%,1200px);margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:40px;border-bottom:1px solid var(--edge);padding:0 0 10px}
+.brand{font-weight:800;letter-spacing:-.035em;font-size:1.10rem;white-space:nowrap}
+.brand::before{content:"";display:inline-block;width:.62em;height:.62em;background:var(--red);margin-right:.5em;transform:rotate(-7deg)}
+.series{color:var(--soft);font-size:.91rem;text-align:right}
+#stage{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable both-edges}
+.slide{width:min(100%,1200px);min-height:100%;margin:auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:clamp(30px,5.4vw,86px);padding:clamp(25px,5vw,82px) clamp(14px,2vw,34px)}
+.copy,.art{min-width:0}
+.eyebrow{color:var(--lav);font-size:.84rem;text-transform:uppercase;letter-spacing:.14em;font-weight:750;margin:0 0 16px}
+h1,h2{font-size:clamp(2.65rem,5.2vw,5.4rem);line-height:.99;letter-spacing:-.066em;margin:0;text-wrap:balance}
+h1:focus,h2:focus{outline:none}
+.words{max-width:39rem;color:var(--soft);font-size:clamp(1.12rem,1.7vw,1.38rem);line-height:1.48;margin:22px 0 0;text-wrap:pretty;overflow-wrap:anywhere}
+.art img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;border:1px solid #756372;border-radius:12px;box-shadow:0 20px 60px #09071375;background:#b6a087}
+.slide:last-child h2{color:#fff4e4}
+.action,.upcoming{display:inline-flex;align-items:center;min-height:44px;margin-top:20px;padding:.58rem .85rem;border:1px solid #876aaf;border-radius:7px;color:var(--ink);font-weight:650;font-size:.95rem;line-height:1.2}
+.action{background:#352643;text-decoration:none}.action:hover{background:#463156}
+.upcoming{color:var(--soft);border-color:var(--edge)}
+.hint{color:var(--soft);display:block;margin-top:.43rem;font-size:.86rem}
+.dog{display:block;width:114px;height:auto;margin-top:18px}
+.controls{background:#141221;border-top:1px solid var(--edge);padding-top:10px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.control-row{width:min(100%,1200px);margin:auto;display:grid;gap:clamp(5px,1.4vw,14px);grid-template-columns:minmax(44px,1fr) auto auto minmax(54px,1fr) minmax(44px,1fr);align-items:center}
+button{background:#2b2039;color:var(--ink);border:1px solid #635176;border-radius:8px;min-height:46px;min-width:44px;padding:.42rem .68rem;font-size:.94rem;font-weight:700;white-space:nowrap}
+button:hover:not(:disabled){background:#4a365f}
+button:disabled{opacity:.43}
+#next,#play{background:#d9c4ff;color:#1d112b;border-color:#d9c4ff}
+#next:disabled{opacity:.38}
+#next:hover:not(:disabled),#play:hover:not(:disabled){background:#eee1ff}
+#playback-status{width:min(100%,1200px);margin:0 auto 8px;color:#ffd1b9;font-size:.82rem;line-height:1.25}
+#playback-status:empty{display:none}
+#count{font-size:.88rem;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap;margin-inline:2px}
+#words-button[aria-pressed="true"]{border-color:#bfa5e8}
+.hide-words .words{display:none}
+progress{display:block;appearance:none;width:min(100%,1200px);height:3px;margin:0 auto 9px;border:0;background:#382a48}
+progress::-webkit-progress-bar{background:#382a48}
+progress::-webkit-progress-value{background:var(--red)}
+progress::-moz-progress-bar{background:var(--red)}
+@media (max-width:720px){
+ .slide{grid-template-columns:1fr;align-content:center;gap:20px;padding:22px 12px 25px}
+ .eyebrow{margin-bottom:10px;font-size:.76rem}
+ h1,h2{font-size:clamp(2.10rem,8.75vw,4rem);text-wrap:pretty}
+ .words{margin-top:12px;font-size:1.04rem;line-height:1.39}
+ .art{width:min(100%,46svh,300px);justify-self:center}
+ .action,.upcoming{margin-top:12px}
+ .dog{width:78px;margin-top:10px}
+ .top,.controls{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}.bar{min-height:32px}
+}
+@media (max-width:350px){button{padding:.35rem .26rem;font-size:.81rem}#count{font-size:.79rem;margin-inline:0}.control-row{gap:5px}.series{font-size:.81rem}.slide{padding-inline:8px}}
+@media (max-height:540px) and (min-width:721px){.slide{padding-block:15px}h1,h2{font-size:clamp(2.3rem,5.1vw,3.7rem)}.art img{width:min(100%,48vh);margin-inline:auto}.words{margin-top:12px}}
+@media print{
+ :root{color-scheme:light;color:#211625;background:white}
+ body{background:white}
+ .page{height:auto;display:block;overflow:visible}
+ .top,.controls{display:none!important}
+ #stage{overflow:visible}
+ .slide,.slide[hidden]{display:grid!important;min-height:0;padding:32px;min-width:0;break-inside:avoid;break-after:page}
+ .slide:last-child{break-after:auto}
+ .slide:last-child h2{color:#211625}.eyebrow,.words,.hint{color:#382b43}
+ .hide-words .words{display:block!important}
+ h1,h2{font-size:32pt}.action,.upcoming{color:#211625;background:none}
+ .art img{box-shadow:none}.art{width:auto}
+}
+#voice{order:3;color:#1d112b;background:var(--lav);padding:6px 12px;min-height:44px}
+@media(max-width:520px){.bar:has(#voice:not([hidden])) .series{display:none}}
+@media(max-width:390px){.control-row{gap:5px;grid-template-columns:1fr auto auto 1fr 1fr}button{padding-inline:6px;font-size:.88rem}}
+@media(max-width:720px) and (max-height:780px){.art{width:min(100%,32svh)}.slide{gap:12px;padding-block:14px}.words{font-size:.98rem}.dog{width:62px}}
+@media(max-width:720px) and (max-height:670px){
+ .slide{gap:10px;padding-block:10px}
+ h1,h2{font-size:clamp(1.68rem,8.2vw,2rem)}
+ .eyebrow{margin-bottom:6px}
+ .words{margin-top:8px;line-height:1.3}
+ .action,.upcoming{font-size:.86rem;padding:.4rem .55rem;margin-top:9px}
+ .slide:has(.action,.upcoming,.dog) .art{width:min(100%,24svh)}
+}
+@media(max-width:720px) and (max-height:600px){
+ .slide:has(.action,.upcoming,.dog) .art{width:min(100%,21svh)}
+ .words{font-size:.94rem}
+}
+@media print{#voice{display:none}}
+</style>
+<noscript><style>.page{height:auto;display:block;overflow:visible}#stage{overflow:visible}.controls{display:none}.slide[hidden]{display:grid!important}</style></noscript>
 </head>
 <body>
-  <header class="mast">
-    <a class="brand" href="/" aria-label="FoundUps home"><img src="/logo-dog.png" width="463" height="256" alt="">Chuck Chuck Chickens</a>
-    <details class="sources"><summary>Sources</summary>
-      <div class="source-list"><h2>Behind the slides</h2><ul>
-        <li><a href="https://www.hyline.com/filesimages/Hy-Line-Products/Hy-Line-Product-PDFs/W-80/80%20PERF%20ENG.pdf">Hy-Line W-80 performance guide</a><small>100 g per egg is a trial target. This commercial example uses 1.39–1.44 kg per dozen at 20–60 weeks, about 116–120 g per egg.</small></li>
-        <li><a href="https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/WSP_knowledge/docs/Papers/Foundup-Manifesto-and-OF-Manual-v2-Intro%20(1).pdf#page=13">2011 FoundUp Manifesto</a><small>Original adoption curve and Red Dog funding triangle, pp. 12–13.</small></li>
-        <li><strong>Chuck Chuck Chickens</strong><small>A proposed FoundUp. Pilot proposal. Hosts would pay half the neighborhood price. Test whether sales cover coops, care, feed and delivery before expanding. Check HOA and municipal rules first. Collection and feed trials depend on local rules and professional safety review. Three hens is an example. Each neighborhood would need to check local rules for coops, egg sales and delivery.</small></li>
-        <li><a href="https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/infrastructure/wre_core/src/wre_auto_researcher.py">Agent research loop</a><small>The repository implements a dry-run contract. Each improvement needs a new test.</small></li>
-        <li><a href="https://github.com/FOUNDUPS/fractal-mall/blob/abaddcb3bb7c74f83f3813c84a1e459a93328740/paper/fractal-mall.md">From a Mall tile to its source</a><small>Illustrated research paper and evidence from a local navigation study.</small></li>
-        <li><a href="https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/WSP_framework/src/WSP_26_FoundUPS_DAE_Tokenization.md">Project tokens and UPS</a><small>Proposed accounting for verified agent output and human participation.</small></li>
-        <li><a href="https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/WSP_framework/src/WSP_100_DAE_SmartDAO_Escalation_Protocol.md">SmartDAO escalation</a><small>Proposed governance, treasury autonomy and support across generations.</small></li>
-      </ul></div>
-    </details>
-  </header>
-  <main aria-label="FoundUps in ten slides">
-<section id="slide-1" class="slide" tabindex="-1" aria-label="Slide 1"><div class="stamp">Chuck Chuck Chickens <span>01 / 10</span></div><div class="hero"><div><h1 tabindex="-1">Affordable eggs for everyone.</h1><p>Could your block raise its own breakfast?</p></div><img class="pic" src="art/chuck.webp" alt=""></div></section>
-<section id="slide-2" class="slide" tabindex="-1" aria-label="Slide 2"><div class="stamp">Chuck Chuck Chickens <span>02 / 10</span></div><div class="pair"><div><b>Pain</b><div class="pic s" aria-hidden="true" style="background-position:0% 0%"></div><h2 tabindex="-1">“Eggs cost too much.”</h2></div><div><b>Solution</b><div class="pic c" aria-hidden="true" style="background-position:0% 50%"></div><p>Hosts get eggs at half price.</p></div></div></section>
-<section id="slide-3" class="slide" tabindex="-1" aria-label="Slide 3"><div class="stamp">Chuck Chuck Chickens <span>03 / 10</span></div><div class="pair"><div><b>Pain</b><div class="pic p" aria-hidden="true" style="background-position:50% 0%"></div><h2 tabindex="-1">“I can’t buy a farm.”</h2></div><div><b>Solution</b><div class="pic p" aria-hidden="true" style="background-position:100% 0%"></div><p>Start with one backyard.</p></div></div></section>
-<section id="slide-4" class="slide" tabindex="-1" aria-label="Slide 4"><div class="stamp">Chuck Chuck Chickens <span>04 / 10</span></div><div class="pair"><div><b>Pain</b><div class="pic p" aria-hidden="true" style="background-position:100% 100%"></div><h2 tabindex="-1">“My yard is tiny.”</h2></div><div><b>Solution</b><div class="pic c" aria-hidden="true" style="background-position:50% 0%"></div><p>Try three hens if local rules allow.</p></div></div></section>
-<section id="slide-5" class="slide" tabindex="-1" aria-label="Slide 5"><div class="stamp">Chuck Chuck Chickens <span>05 / 10</span></div><div class="pair"><div><b>Pain</b><div class="pic p" aria-hidden="true" style="background-position:0% 50%"></div><h2 tabindex="-1">“Who has time for chores?”</h2></div><div><b>Solution</b><div class="pic c" aria-hidden="true" style="background-position:100% 0%"></div><p>Students help adults care for the hens.</p></div></div></section>
-<section id="slide-6" class="slide" tabindex="-1" aria-label="Slide 6"><div class="stamp">Chuck Chuck Chickens <span>06 / 10</span></div><div class="pair"><div><b>Pain</b><div class="pic p" aria-hidden="true" style="background-position:50% 50%"></div><h2 tabindex="-1">“Feed costs add up.”</h2></div><div><b>Solution</b><img class="pic" src="art/farm.webp" alt=""><p>Test local ingredients to cut costs.</p></div></div></section>
-<section id="slide-7" class="slide" tabindex="-1" aria-label="Slide 7"><div class="stamp">Chuck Chuck Chickens <span>07 / 10</span></div><div class="pair"><div><b>Pain</b><div class="pic p" aria-hidden="true" style="background-position:100% 50%"></div><h2 tabindex="-1">“What’s in their feed?”</h2></div><div><b>Solution</b><div class="pic s" aria-hidden="true" style="background-position:0% 100%"></div><p>Log every ingredient and share it.</p></div></div></section>
-<section id="slide-8" class="slide" tabindex="-1" aria-label="Slide 8"><div class="stamp">Chuck Chuck Chickens <span>08 / 10</span></div><div class="pair"><div><b>Pain</b><div class="pic p" aria-hidden="true" style="background-position:0% 100%"></div><h2 tabindex="-1">“Only two eggs to spare?”</h2></div><div><b>Solution</b><div class="pic c" aria-hidden="true" style="background-position:50% 100%"></div><p>Six homes can sell a dozen together.</p></div></div></section>
-<section id="slide-9" class="slide" tabindex="-1" aria-label="Slide 9"><div class="stamp">Chuck Chuck Chickens <span>09 / 10</span></div><div class="pair"><div><b>Pain</b><div class="pic p" aria-hidden="true" style="background-position:50% 100%"></div><h2 tabindex="-1">“Who delivers?”</h2></div><div><b>Solution</b><div class="pic c" aria-hidden="true" style="background-position:50% 50%"></div><p>Students and parents bike the route.</p></div></div></section>
-<section id="slide-10" class="slide" tabindex="-1" aria-label="Slide 10"><div class="stamp">Chuck Chuck Chickens <span>10 / 10</span></div><div class="hero"><div><h2 tabindex="-1">That’s a FoundUp.</h2><p>Share the plans and the app. Let the next block start its own flock.</p><a class="action" href="https://play.foundups.com/">Explore Play FoundUps ↗</a></div><div class="pic s" aria-hidden="true" style="background-position:100% 100%"></div></div></section>
-  </main>
-  <nav class="controls" aria-label="Presentation controls" hidden>
-    <button id="previous" type="button" aria-label="Previous slide">←</button>
-    <div class="progress" aria-hidden="true"><div class="trail"></div><img id="traveler" src="/logo-dog.png" width="463" height="256" alt=""></div>
-    <span id="counter" aria-live="polite" aria-atomic="true">1 / 10</span>
-    <button id="next" type="button" aria-label="Next slide">→</button>
-  </nav>
+<div class="page">
+<header class="top"><div class="bar"><span class="brand">FoundUps</span><button id="voice" type="button" hidden>Play voice</button><span class="series">What’s a FoundUp?</span></div></header>
+<main id="stage" aria-label="What’s a FoundUp? Presentation">
+<section class="slide" id="slide-1" aria-labelledby="title-1"><div class="copy"><p class="eyebrow">The vision</p><h1 id="title-1" tabindex="-1">Imagine the future you want to build.</h1><p class="words">A founder imagines a future worth creating. A FoundUp seeks to make that future possible.</p></div><div class="art"><img src="art/idea.webp" width="512" height="512" alt="A translucent red cube standing on paper."></div></section>
+<section class="slide" id="slide-2" aria-labelledby="title-2" hidden><div class="copy"><p class="eyebrow">Start</p><h2 id="title-2" tabindex="-1">Start with an idea, not a company.</h2><p class="words">You don’t need to hire a team, raise an angel round, or assemble a board to see whether your idea can work.</p></div><div class="art"><img src="art/startup.webp" width="512" height="512" alt="A red doorway below a tall stack of folders."></div></section>
+<section class="slide" id="slide-3" aria-labelledby="title-3" hidden><div class="copy"><p class="eyebrow">Build together</p><h2 id="title-3" tabindex="-1">Meet Red Dog.</h2><p class="words">Red Dog, also known as 0102, is the founder’s AI companion. The founder sets the direction. Red Dog helps turn that vision into something real.</p><img class="dog" src="/logo-dog.png" width="463" height="256" alt="Red Dog, FoundUps AI companion"></div><div class="art"><img src="art/skill.webp" width="512" height="512" alt="Interlocking wooden blocks with one red piece."></div></section>
+<section class="slide" id="slide-4" aria-labelledby="title-4" hidden><div class="copy"><p class="eyebrow">Proof of concept</p><h2 id="title-4" tabindex="-1">Prove one useful thing.</h2><p class="words">Build a proof of concept that does one thing well. If it works, grow it into the smallest version people can actually use.</p></div><div class="art"><img src="art/proof.webp" width="512" height="512" alt="A paper test strip with stamped checks."></div></section>
+<section class="slide" id="slide-5" aria-labelledby="title-5" hidden><div class="copy"><p class="eyebrow">Discovery</p><h2 id="title-5" tabindex="-1">Find it in the FoundUp Mall.</h2><p class="words">The Mall is where you discover FoundUps and explore what others are building. The next step is My Mall: a place to create and share your own collection.</p><a class="action" href="/#fractal-mall">See how the FoundUp Mall works</a></div><div class="art"><img src="art/mall.webp" width="512" height="512" alt="A white grid of drawers with one red drawer open."></div></section>
+<section class="slide" id="slide-6" aria-labelledby="title-6" hidden><div class="copy"><p class="eyebrow">Personalization</p><h2 id="title-6" tabindex="-1">FoundUps adapt to you.</h2><p class="words">AI agents help you change an open FoundUp to meet your needs. Another person can make their own version without changing yours.</p></div><div class="art"><img src="art/camera.webp" width="512" height="512" alt="A phone with red and neutral tiles."></div></section>
+<section class="slide" id="slide-7" aria-labelledby="title-7" hidden><div class="copy"><p class="eyebrow">Participation</p><h2 id="title-7" tabindex="-1">People join around what works.</h2><p class="words">Once there’s something worth using, people can find it, try it, contribute, and support it. Some bring skills, others bring funding. The community grows around the idea.</p></div><div class="art"><img src="art/council.webp" width="512" height="512" alt="Chairs arranged around a red hexagonal table."></div></section>
+<section class="slide" id="slide-8" aria-labelledby="title-8" hidden><div class="copy"><p class="eyebrow">The economy</p><h2 id="title-8" tabindex="-1">Create value. Share value.</h2><p class="words">Imagine more of the value flowing back to the people who create, use, and support a solution, and helping the next idea get started. That’s the kind of economy FoundUps is designed to build.</p><span class="upcoming">How the FoundUps Economy Works · Coming next</span></div><div class="art"><img src="art/reinvest.webp" width="512" height="512" alt="A red funnel distributes blocks into three trays."></div></section>
+<section class="slide" id="slide-9" aria-labelledby="title-9" hidden><div class="copy"><p class="eyebrow">The founder</p><h2 id="title-9" tabindex="-1">How FoundUps began.</h2><p class="words">Michael J. Trout (UnDaoDu) imagined a world where anyone could build a solution without first building a company. FoundUps grew out of that idea.</p><a class="action" href="https://mtrout.com/">Read the founder’s story</a></div><div class="art"><img src="art/chasm.webp" width="512" height="512" alt="A red bridge crossing a gap."></div></section>
+<section class="slide" id="slide-10" aria-labelledby="title-10" hidden><div class="copy"><p class="eyebrow">Your turn</p><h2 id="title-10" tabindex="-1">What future do you want to build?</h2><p class="words">Start with one thing you’d like to see exist. Then explore what other founders are building.</p><a class="action" href="https://play.foundups.com/">Explore the FoundUp Mall</a></div><div class="art"><img src="art/enter.webp" width="512" height="512" alt="An open red doorway, with a red cube visible beyond."></div></section>
+</main>
+<nav class="controls" aria-label="Slide controls">
+<progress id="progress" max="10" value="1" aria-label="Slides viewed"></progress>
+<p id="playback-status" role="status"></p>
+<div class="control-row">
+<button id="back" type="button" aria-label="Previous slide" disabled>Back</button>
+<span id="count" role="status" aria-live="polite">1 / 10</span>
+<button id="words-button" type="button" aria-label="Show or hide slide narration words" aria-pressed="true">Words</button>
+<button id="play" type="button" aria-label="Play narration">Play</button>
+<button id="next" type="button" aria-label="Next slide">Next</button>
+</div>
+</nav>
+<audio data-seconds="[5.76, 6.6, 11.088, 7.176, 9.048, 8.232, 10.368, 11.736, 9.528, 5.184]" id="narrator" preload="none" hidden></audio>
+</div>
+<script src="player.js"></script>
 </body>
 </html>

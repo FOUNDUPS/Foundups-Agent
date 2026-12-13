@@ -1,3 +1,36 @@
+## 2026-12-13 — Windows discovery LF parity, expanded dock clearance & 18-card TV check (`MALL-PLAY-MOBILE-20261210`)
+
+- Reconciled `public/member/tests/mall_public_tv_browser.py` (`load_all_cards`) to the 18-card catalog (`total == 18`), added `test_expanded_play_grid_clears_bottom_dock` in `public/member/tests/test_mobile_blockers.py`, and verified `public/member/tests` pytest + `mall_public_tv_browser.py` + `mall_mobile_catalog_browser.py` after pinning `public/member/discovery/** text eol=lf` in `.gitattributes`.
+WSP 22/50/97.
+
+## 2026-12-11 — Opt-in reversible GotJunk 2 adapter VM & preview checks (`GOTJUNK-REFACTOR-20261211`)
+
+- Added `public/member/tests/gotjunk_mall_adapter_vm.mjs`: verifies `foundup.html` integration preserves `/f/` route-truth guards, `gotjunk1_fallback` default stays unmounted, `?adapter=gotjunk2` mounts on `gotjunk_001` only with `44px` touch styles, filters synthetic categories, enforces owner/cross-FoundUp isolation, queues/deduplicates offline captures while preserving `got-junk-pwa`/`captured_items`, and restores `gotjunk1_fallback` cleanly on rollback click.
+- Re-verified `public/member/tests/test_foundup_entry_shell.py`, `test_reddog_foundup_entry_alignment_phase7.py`, and `test_mobile_blockers.py` alongside bounded local HTTP preview and rollback drill. Synthetic fixtures only; no live cloud writes or production cutover. WSP 22/50/97.
+
+## 2026-12-10 — Mobile 320/390/430/1440 px & catalog alias qualification (`MALL-PLAY-MOBILE-20261210`)
+
+- Added `public/member/tests/mall_mobile_catalog_browser.py` covering `320x568`, `390x844`, `430x932` (Chromium Android Chrome mobile emulation & WebKit iOS Safari mobile emulation), and `1440x900` desktop across guest and separate `@devmember` authorized member views, verifying zero horizontal overflow, `>= 44x44px` touch targets, all 18 deduplicated cards with blocked/private exclusions, canonical/child search + `Clear search`, flip/quick-view/scoped Back navigation, deep links (`?foundup=antifafm_001`, `?foundup=science_swarm_hub`, `?foundup=nonexistent_tile_404`, `foundup.html?id=...`, `?enter=gotjunk_001`), and `?admission=resume`. Physical mobile devices and live Firebase/Clerk auth remain `UNEXECUTED`.
+- Extended `public/member/tests/mall_property_listing_vm.mjs` with Node VM assertions for canonical ID & child-tag search (`antifafm_001`, `science_swarm_hub`, `storytime`, `sumophonics`, `oversight`, `yumori-me`), `.mall-empty-reset` recovery, and `mallPlanes.openFoundUpById` alias resolution.
+WSP 22/50/97.
+
+## 2026-12-10 - Settle the public collection before guest request checks
+
+Job 148836770806 failed in the request snapshot, before the phone return test.
+Wait for the collection mount and intercepted network to settle before each
+disabled Add probe. Keep exact request-list equality including blob URLs and
+check the entire guest interval for Clerk and Firebase requests. Public entry
+passed at 390, 414, 402 and 1366 CSS pixels in Chromium and WebKit locally.
+
+## 2026-12-10 - Floating phone caller setup (WSP 97)
+
+CI job 148756141650 saw the Move2Japan tile above the field on WebKit 402x874.
+Reproduced the geometry locally by scrolling the field until the tile cleared
+its top. Establish a visible tile before taking the return-position snapshot.
+Keep the actual touch, field bounds, focus, scroll and preference checks.
+Chromium and WebKit passed at 402x874 and 414x896. The deliberately scrolled
+WebKit case also passed at 402x874. These are browser fixtures only.
+
 ## 2026-12-05 — Retain the hosted provider-message obstruction
 
 Both hosted481e6ad6 browser owners completed successfully across desktop and
