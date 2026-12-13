@@ -1,0 +1,1 @@
+"""Pure, deterministic simulation functions."""

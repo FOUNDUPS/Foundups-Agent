@@ -30,6 +30,23 @@ The audit does not connect to providers or infer approval from account access.
   with boolean `main_verified` after independently checking the landed change.
   Include every open PR in the monitored repository.
 
+* `work_orders` (optional) contains projected work-order/draft bindings with
+  `work_order_id`/`draft_id`, `Ticket`/`ticket_id`, `status`, optional `revision`,
+  `owner`, and `readback` (`is_draft`, empty recipients, matching IDs/revision).
+  `audit()` flags `orphan_work_order`, `stale_active_work_order`, `duplicate_work_order`,
+  `work_order_owner_mismatch`, `missing_reciprocal_readback`, `admission_readback_mismatch`,
+  `misplaced_open_row`, `misplaced_terminal_row`, and `unkeyed_row` without
+  exposing raw values.
+* `verify_work_order_admission(...)`: deterministic fail-closed admission guard
+  requiring reciprocal draft readback, duplicate-key/revision prevention, and
+  stale/replayed receipt rejection (`work_authority=False`).
+* `enforce_claim_integrity(...)`: preserves active claims against competing
+  claims and rejects forged or stale owner releases.
+* `build_trash_can_learning_records(...)` / `emit_trash_can_learning_to_engine(...)`:
+  structured Trash Can (`CAN-20261213-001`) failure-to-regression learning
+  records (`dispatch_authority=False`, `deletion_action=False`, `learning_only=True`)
+  bridged into `RecursiveLearningEngine` proposals (still non-applying until verified).
+
 Exit 0 means no exceptions were detected in the supplied snapshot. Exit 1
 returns aggregate WRE ErrorPattern records. Exit 2 rejects malformed input.
 The caller can inspect counts and revisit the source privately. The command

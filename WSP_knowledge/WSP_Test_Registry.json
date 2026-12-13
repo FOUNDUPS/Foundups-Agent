@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1950,
+  "total_tests": 1956,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -3298,6 +3298,21 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Test Script: Daemon Monitoring Witness Loop (Option A)\n=====================================================\n\nDemonstrates complete autonomous monitoring workflow:\n1. Read bash output from YouTube daemon (56046d)\n2. Gemma detects Unicode error patterns\n3. Qwen classifies with WSP 15 MPS scoring\n4. Live chat announcements generated (012's vision!)\n5. Complete witness loop validation\n\nWSP Compliance: WSP 77 (Coordination), WSP 15 (MPS), WSP 96 (Skills)"
+    },
+    {
+      "id": "test::modules::ai_intelligence::ai_overseer::tests::test_defensive_publication_contract",
+      "path": "modules/ai_intelligence/ai_overseer/tests/test_defensive_publication_contract.py",
+      "owner": "modules/ai_intelligence/ai_overseer",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-ai-overseer-unit",
+      "capabilities": [
+        "network"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline WSP 95/109 contract tests. No executor or live search."
     },
     {
       "id": "test::modules::ai_intelligence::ai_overseer::tests::test_execution",
@@ -15845,6 +15860,19 @@
       "description": "Desired persistence-only verification acceptance; synthetic disposable fixtures."
     },
     {
+      "id": "test::modules::foundups::cc_chicken::tests::test_cc_chicken",
+      "path": "modules/foundups/cc_chicken/tests/test_cc_chicken.py",
+      "owner": "modules/foundups/cc_chicken",
+      "suite_class": "unit",
+      "shard_id": "modules-foundups-cc-chicken-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": ""
+    },
+    {
       "id": "test::modules::foundups::entity_management::tests::test_corp_mgmt",
       "path": "modules/foundups/entity_management/tests/test_corp_mgmt.py",
       "owner": "modules/foundups/entity_management",
@@ -16976,6 +17004,19 @@
       "description": "Run the actual browser-independent search adapter through the Node harness."
     },
     {
+      "id": "test::modules::foundups::openip::monitoring_dae::tests::test_openip_monitoring_dae",
+      "path": "modules/foundups/openip/monitoring_dae/tests/test_openip_monitoring_dae.py",
+      "owner": "modules/foundups/openip",
+      "suite_class": "unit",
+      "shard_id": "modules-foundups-openip-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline deterministic synthetic tests for OpenIP Monitoring DAE.\n\nStrictly uses synthetic fixtures (zero private Drive IDs or private ledger data).\nCompatible with both `python -m unittest` and `pytest`."
+    },
+    {
       "id": "test::modules::foundups::pfmall::tests::test_api",
       "path": "modules/foundups/pfmall/tests/test_api.py",
       "owner": "modules/foundups/pfmall",
@@ -17900,6 +17941,32 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Tests for Social Twin FoundUp contracts."
+    },
+    {
+      "id": "test::modules::foundups::teachme::tests::test_teachme_contracts",
+      "path": "modules/foundups/teachme/tests/test_teachme_contracts.py",
+      "owner": "modules/foundups/teachme",
+      "suite_class": "unit",
+      "shard_id": "modules-foundups-teachme-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Teach Me PoC contract tests -- pure, offline, deterministic, no PII."
+    },
+    {
+      "id": "test::modules::foundups::teachme::tests::test_teachme_manifest",
+      "path": "modules/foundups/teachme/tests/test_teachme_manifest.py",
+      "owner": "modules/foundups/teachme",
+      "suite_class": "unit",
+      "shard_id": "modules-foundups-teachme-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Teach Me manifest + registry-entry contract tests."
     },
     {
       "id": "test::modules::foundups::tests::test_foundup_ai_hooks_daemon_contract_compliance",
@@ -26251,6 +26318,21 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Localhost Dev Harness Tests\n\nTests for the localhost-only Mall dev harness that bypasses\nClerk/Firestore auth for local development.\n\nGating rules:\n  - MUST be localhost or 127.0.0.1\n  - MUST have ?devMall=1 query parameter\n  - Production domains NEVER bypass auth\n\nHarness provides:\n  - Mock member identity\n  - Mock invite codes\n  - Real catalog from mall-catalog.json\n  - Full Mall shell access"
+    },
+    {
+      "id": "test::public::member::tests::test_mall_approved_footer",
+      "path": "public/member/tests/test_mall_approved_footer.py",
+      "owner": "public",
+      "suite_class": "unit",
+      "shard_id": "public-unit",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Tests for the approved-public-entries-only Check out our FoundUps Mall footer."
     },
     {
       "id": "test::public::member::tests::test_mall_fractal_tile_graph",

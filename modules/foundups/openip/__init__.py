@@ -1,0 +1,1 @@
+"""OpenIP FoundUp module namespace."""
