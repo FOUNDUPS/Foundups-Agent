@@ -1,3 +1,9 @@
+## 2026-12-09: OpenIP research intake
+
+Added the WSP 95 defensive_publication prototype and an eight-document
+WSP 109 proposal under docs/foundups/intake/openip. The synthetic chart
+stops at human review. No executor, registry entry or license change.
+
 ## 2026-11-20: Company article preparation follows scheduled release
 
 - Replace the legacy article helper's two immediate-publication messages with

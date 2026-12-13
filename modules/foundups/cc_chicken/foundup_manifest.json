@@ -1,0 +1,153 @@
+{
+  "$schema": "https://foundups.org/schemas/foundup-manifest/v1.json",
+  "foundup_id": "cc_chicken",
+  "name": "Chuck Chuck Chickens",
+  "version": "0.1.0",
+  "description": "Simulate a weekly route across small neighborhood coops.",
+  "tagline": "A FoundUp of FoundUps",
+  "tier": "F0_DAE",
+  "lifecycle_stage": "incubating",
+  "entry_url": "/overview/chuck-chuck-chickens/app/",
+  "routing_prefix": "/f/cc_chicken",
+  "icon_url": null,
+  "required_subscription_tier": "free",
+  "is_invite_only": true,
+  "capabilities": [
+    "offline"
+  ],
+  "agent_routes": [
+    "openclaw_query"
+  ],
+  "holo_collections": [],
+  "data_namespace": "idb_cc_chicken",
+  "cabr_contract": {
+    "v1_gate": "default",
+    "v2_proof": "default",
+    "v3_score_min": 0.5
+  },
+  "owner_id": "012",
+  "project_ticker": "CHUCK",
+  "token_symbol": null,
+  "token_status": "TOKEN_DEFERRED",
+  "category": "community",
+  "launch_readiness": "discoverable_only",
+  "created_at": "2026-12-08T22:59:00Z",
+  "build_contract": {
+    "contract_version": "0.1.0",
+    "foundup_id": "cc_chicken",
+    "module_path": "modules/foundups/cc_chicken",
+    "owner_lane": "WRE",
+    "status": "BASELINE_DECLARATIVE_ONLY",
+    "build": {
+      "mode": "no_build",
+      "command": null,
+      "notes": "Baseline contract only; no autonomous build enabled."
+    },
+    "test": {
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "modules/foundups/cc_chicken/tests"
+      ],
+      "required": true,
+      "notes": "Baseline test contract; does not imply build readiness."
+    },
+    "dry_run": {
+      "required": true,
+      "default": true,
+      "command": null,
+      "notes": "Dry-run required before any real execution."
+    },
+    "safe_mutation_surface": [
+      "modules/foundups/cc_chicken/**"
+    ],
+    "forbidden_paths": [
+      ".env",
+      ".env.*",
+      "main.py",
+      "**/*_dae.py",
+      "**/vendor/**",
+      "**/wallet/**",
+      "**/token/**",
+      "**/reward/**",
+      "**/payout/**",
+      "**/cabr/**",
+      "**/blockchain/**",
+      "**/credentials*",
+      "**/secrets*",
+      "modules/foundups/foundup_registry.json"
+    ],
+    "required_gates": [
+      "genesis_gate",
+      "manifest_gate",
+      "dry_run_gate",
+      "test_gate",
+      "destructive_action_guard_d0_d6",
+      "typed_exec_boundary",
+      "no_live_launch",
+      "policy_required_sovereign_valve_for_non_dry_run"
+    ],
+    "evidence_output": {
+      "path": "modules/foundups/cc_chicken/evidence/",
+      "redaction_required": true,
+      "notes": "Evidence path declaration only; no evidence emitted in this slice."
+    },
+    "readiness": {
+      "manifest_ready": false,
+      "build_ready": false,
+      "autonomous_execution_ready": false,
+      "reason": "Local simulation only. Shared player registration and all live operations remain disabled."
+    }
+  },
+  "execution_routing": {
+    "orchestrator": "openclaw",
+    "executor": "hermes",
+    "auditor": "ai_overseer",
+    "wre_coordinator": true,
+    "external_agent_allowed": false,
+    "external_agent_contract_required": true,
+    "declarative_only": true,
+    "can_self_authorize": false,
+    "build_plan_source": "modules/foundups/agent/src/build_plan_generator.py",
+    "job_contract_source": "modules/communication/moltbot_bridge/src/foundup_job_contract.py",
+    "notes": "Routing declaration only. Does not grant execution permission or bypass WRE gates."
+  },
+  "signature": "",
+  "tiles": [
+    {
+      "label": "Overview",
+      "href": "/overview/chuck-chuck-chickens/",
+      "status": "prototype"
+    },
+    {
+      "label": "Order & Coop Mesh",
+      "href": "/overview/chuck-chuck-chickens/app/#mesh",
+      "status": "prototype"
+    },
+    {
+      "label": "Care & Delivery Queue",
+      "href": "/overview/chuck-chuck-chickens/app/#care",
+      "status": "prototype"
+    },
+    {
+      "label": "True-Cost Economics",
+      "href": "/overview/chuck-chuck-chickens/app/#ledger",
+      "status": "prototype"
+    },
+    {
+      "label": "Inverted Mosh Pit",
+      "href": "/overview/chuck-chuck-chickens/app/#pit",
+      "status": "prototype"
+    }
+  ],
+  "proposed_relationships": {
+    "uses_skill": [
+      "AutoPost",
+      "WikiTube"
+    ],
+    "derived_from": [
+      "CABR"
+    ]
+  }
+}

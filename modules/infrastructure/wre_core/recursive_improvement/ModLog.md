@@ -10,6 +10,19 @@ Track development progress and changes for the WSP 48 Recursive Self-Improvement
 
 ## Change Log
 
+### 2026-12-13 - RD-WORKORDER-INTEGRITY-20261213
+
+- Extended `src/kitchen_audit.py` with work-order reconciliation (`work_orders`,
+  `orphan_work_order`, `stale_active_work_order`, `misplaced_open_row`,
+  `misplaced_terminal_row`, `unkeyed_row`, `duplicate_work_order`,
+  `work_order_owner_mismatch`, `missing_reciprocal_readback`,
+  `admission_readback_mismatch` per `CAN-20261213-001`).
+- Added fail-closed `verify_work_order_admission()`, `enforce_claim_integrity()`,
+  and structured Trash Can learning helpers `build_trash_can_learning_records()`
+  / `emit_trash_can_learning_to_engine()` reusing `RecursiveLearningEngine`.
+- Added 4 regression test cases in `tests/test_kitchen_audit.py` (30 total passing).
+- Reconciled `INTERFACE.md` and `ModLog.md`. (WSP 22/48/50/97)
+
 ### 2026-12-10 - MALL-RSI-20261210
 
 Review correction: distinguish PR monitoring from per-project dependencies,

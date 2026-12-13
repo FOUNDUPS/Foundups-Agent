@@ -1,0 +1,86 @@
+{
+  "synthetic": true,
+  "scope": {
+    "question": "Which parts of the fixture describe a folding stand?",
+    "corpus": [
+      "demo"
+    ],
+    "jurisdiction": "TEST",
+    "claim": "1",
+    "comparison_date": "2010-01-01",
+    "item_budget": 1,
+    "reviewer": "fixture reviewer"
+  },
+  "document": {
+    "jurisdiction": "TEST",
+    "publication": "demo-publication",
+    "kind": "published application",
+    "family": "demo-family",
+    "revision": "v1",
+    "effective_priority": "2010-01-01",
+    "filing": "2010-02-01",
+    "publication_date": "2011-07-01",
+    "grant": null
+  },
+  "source": {
+    "key": "demo",
+    "url": "https://example.invalid/stand",
+    "edition": "v1",
+    "available": "2009-10-01",
+    "proof": "Synthetic library accession record, line 2",
+    "accessed": "2012-01-01",
+    "rights": "synthetic",
+    "pinpoint": "page 2, paragraph 1",
+    "passage": "The stand folds at the hinge."
+  },
+  "chart": [
+    {
+      "claim": "1",
+      "element": "hinged stand",
+      "reference": "demo",
+      "status": "direct"
+    },
+    {
+      "claim": "1",
+      "element": "locking catch",
+      "reference": null,
+      "status": "gap"
+    }
+  ],
+  "ranked_keys": [
+    "demo"
+  ],
+  "contribution": {
+    "intent": "submission",
+    "status": "quarantined",
+    "reason": "consent unverified"
+  },
+  "fork": {
+    "parent_foundup_id": "demo_parent",
+    "fork_type": "community_fork",
+    "fork_reason": "Accessible workshop instructions",
+    "differentiation_summary": "Tactile diagrams",
+    "lineage_notes": "Derived from the demo stand",
+    "shared_assets": [
+      "stand diagram"
+    ],
+    "independent_assets": [
+      "tactile overlay"
+    ],
+    "governance_boundary": "independent",
+    "token_boundary": "none inherited",
+    "repository": "https://example.invalid/stand-source",
+    "revision": "demo-immutable-v1",
+    "license": "CC0-1.0",
+    "attribution": "Synthetic Workshop",
+    "upstream": "https://example.invalid/stand-source/demo-immutable-v1",
+    "benefit_receipt": "fixture reviewer verified diagram reuse",
+    "consent": true
+  },
+  "receipt": {
+    "observed": "hinge",
+    "inferred": "possible match",
+    "unresolved": "locking catch",
+    "disposition": "private_review"
+  }
+}

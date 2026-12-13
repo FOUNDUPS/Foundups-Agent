@@ -78,6 +78,8 @@ def recall_foundup_memex_ticket(
     snapshot: OperationalContextSnapshot, identity: Mapping[str, Any],
     roadmap_state: Mapping[str, Any], now: datetime, verified_outcomes: Sequence[Any] = (),
     revision_outcomes: Mapping[tuple[str, str, str], str] | None = None,
+    consumed_receipt_ids: Sequence[str] = (),
+    work_order_readback: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Read a bounded ticket timeline, never dispatch or modify the assembled view.
 
@@ -102,4 +104,6 @@ def recall_foundup_memex_ticket(
     return reconcile_ticket(
         result.view, history, ticket_id=ticket_id, work_order_id=work_order_id,
         expected_outcome_id=(revision_outcomes or {}).get((project, ticket_id, expected_revision)),
+        consumed_receipt_ids=consumed_receipt_ids,
+        work_order_readback=work_order_readback,
     )

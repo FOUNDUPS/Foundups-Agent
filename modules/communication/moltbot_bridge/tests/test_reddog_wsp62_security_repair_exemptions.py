@@ -363,22 +363,18 @@ def test_inherited_agent_db_monolith_has_exact_no_growth_remediation() -> None:
 
 
 def test_runtime_artifact_safety_has_exact_no_growth_remediation() -> None:
-    items = _exemptions(SHARED_UTILITIES_ROOT / "wsp_62_exemptions.yaml")
-    assert len(items) == 1
-    item = items[0]
-    assert item["file"] == "runtime_artifact_safety.py"
-    assert item["temporary"] is True
-    assert item["architect_reviewer"] == "0102 Technical Architect"
-    assert date.fromisoformat(item["expires_on"]) == date(2026, 9, 30)
-    assert item["remediation"].endswith("#runtime-artifact-safety-decomposition")
-    _assert_exact_temporary_exemption(item, SHARED_UTILITIES_ROOT)
-    target = SHARED_UTILITIES_ROOT / item["file"]
-    assert item["threshold_override"] == len(
-        target.read_text(encoding="utf-8").splitlines()
+    payload = yaml.safe_load(
+        (SHARED_UTILITIES_ROOT / "wsp_62_exemptions.yaml").read_text(encoding="utf-8")
     )
-    assert item["no_growth_ceiling"]["functions"] == (
-        _oversized_function_sizes(target, threshold=50)
-    )
+    assert payload["exemptions"] == []
+    for filename in (
+        "runtime_artifact_safety.py",
+        "runtime_text_redaction.py",
+        "runtime_path_confinement.py",
+    ):
+        target = SHARED_UTILITIES_ROOT / filename
+        assert len(target.read_text(encoding="utf-8").splitlines()) <= 500
+        assert _oversized_function_sizes(target, threshold=50) == {}
 
 
 def test_new_signed_worker_result_modules_are_bounded_without_exemption() -> None:

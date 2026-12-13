@@ -283,13 +283,13 @@ function assertRuntimeFileCountBoundary() {
     candidate.required_runtime_files.push(member);
     candidate.required_runtime_sha256[member] = '0'.repeat(64);
   };
-  while (candidate.required_runtime_files.length < 1498) {
+  while (candidate.required_runtime_files.length < 1504) {
     addMember(candidate.required_runtime_files.length);
   }
-  assert.strictEqual(candidate.required_runtime_files.length, 1498);
+  assert.strictEqual(candidate.required_runtime_files.length, 1504);
   assert.deepStrictEqual(validator.validateManifest(candidate), []);
-  addMember(1498);
-  assert.strictEqual(candidate.required_runtime_files.length, 1499);
+  addMember(1504);
+  assert.strictEqual(candidate.required_runtime_files.length, 1505);
   assert.deepStrictEqual(validator.validateManifest(candidate), [
     'backend_runtime_file_contract_mismatch'
   ]);
