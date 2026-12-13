@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1954,
+  "total_tests": 1955,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -17002,6 +17002,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Run the actual browser-independent search adapter through the Node harness."
+    },
+    {
+      "id": "test::modules::foundups::openip::monitoring_dae::tests::test_openip_monitoring_dae",
+      "path": "modules/foundups/openip/monitoring_dae/tests/test_openip_monitoring_dae.py",
+      "owner": "modules/foundups/openip",
+      "suite_class": "unit",
+      "shard_id": "modules-foundups-openip-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline deterministic synthetic tests for OpenIP Monitoring DAE.\n\nStrictly uses synthetic fixtures (zero private Drive IDs or private ledger data).\nCompatible with both `python -m unittest` and `pytest`."
     },
     {
       "id": "test::modules::foundups::pfmall::tests::test_api",
