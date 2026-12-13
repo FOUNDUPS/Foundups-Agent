@@ -1,7 +1,7 @@
 {
   "$schema": "./foundup_registry.schema.json",
   "schema_version": "1.0.0",
-  "last_updated": "2026-12-11T04:46:00Z",
+  "last_updated": "2026-12-13T11:15:00Z",
   "entities": [
     {
       "foundup_id": "getk",
@@ -1186,6 +1186,36 @@
       "portfolio_status": "not_portfolio",
       "portfolio_ready": false,
       "notes": "Member-built merchant storefronts with optional grocery delivery."
+    },
+    {
+      "foundup_id": "teachme",
+      "project_ticker": "TEACHME",
+      "display_name": "Teach Me",
+      "entity_type": "foundup",
+      "module_path": "modules/foundups/teachme",
+      "stage": "incubating",
+      "tier": "F0_DAE",
+      "implementation_status": "SPECIFIED",
+      "public_surface_status": "hidden",
+      "poc_status": "idea",
+      "prototype_gate_status": "pending",
+      "manifest_status": "exists",
+      "manifest_path": "modules/foundups/teachme/foundup_manifest.json",
+      "hermes_openclaw_build_status": "scaffold",
+      "token_status": "TOKEN_DEFERRED",
+      "token_symbol": null,
+      "evidence_docs": [
+        "modules/foundups/teachme/README.md"
+      ],
+      "next_slice": "TEACHME_MONOREPO_POC_BOOTSTRAP_PHASE1",
+      "public_url_or_route": null,
+      "mall_entry_status": "not_listed",
+      "invite_required": true,
+      "portfolio_status": "not_portfolio",
+      "poc_landing_status": "none",
+      "website_url": null,
+      "portfolio_ready": false,
+      "notes": "Location-first marketplace PoC for independent teachers and learners. Phase 1 scaffold only: declarative contracts, manifest, and hidden registry row; no live venue consent, bookings, payments, AutoPost API, or public domain deployment."
     }
   ]
 }
