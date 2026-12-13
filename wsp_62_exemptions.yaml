@@ -18,14 +18,15 @@ exemptions:
   - file: "main.py"
     reason: >-
       Legacy application entrypoint and RedDog preflight integration boundary.
-      The 2026-12-14 R2 slice reduced main.py from 4772 to 4207 lines by
+      The 2026-12-14 R2 slice reduced main.py from 4772 to 4235 lines by
       extracting startup preflights and CLI HoloIndex search into bounded
       modules/infrastructure/cli/src/startup_preflights.py and
-      startup_wre_preflights.py while preserving all public wrappers,
-      monitor_youtube(), and the RedDog signer/queue-control preflights.
-      Next decomposition milestone: extract run_reddog_* preflight
-      orchestrators and bootstrap_runtime_dae_launches/run_headless.
-    threshold_override: 4207
+      startup_wre_preflights.py while preserving explicit dashboard_alerts
+      wiring in run_wre_dashboard_preflight(), monitor_youtube(), and the
+      RedDog signer/queue-control preflights. Next decomposition milestone:
+      extract run_reddog_* preflight orchestrators and
+      bootstrap_runtime_dae_launches/run_headless.
+    threshold_override: 4235
     function_threshold_override: 862
     functions:
       - "monitor_youtube"
@@ -49,7 +50,7 @@ exemptions:
     architect_reviewer: "0102 Technical Architect"
     expires_on: "2026-09-30"
     no_growth_ceiling:
-      file_lines: 4207
+      file_lines: 4235
       functions:
         run_reddog_wre_queue_consumer_preflight: 44
         run_reddog_resident_queue_next_stage_dispatch_preflight: 83

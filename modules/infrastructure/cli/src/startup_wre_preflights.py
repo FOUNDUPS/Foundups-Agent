@@ -111,64 +111,18 @@ def _dispatch_preflight_failure(
         logger.debug(f"[{tag}] dispatch skipped: {exc}")
 
 
-def run_wre_dashboard_preflight(
-    repo_root: Path,
-    *,
-    interactive_menu: bool = True,
-    auto_enforce_fn: Callable[..., bool],
-    logger: logging.Logger,
-) -> bool:
-    """Run WRE dashboard preflight and advisory research display at startup."""
-    _ = repo_root
-    if os.getenv("WRE_DASHBOARD_PREFLIGHT", "1") == "0":
-        logger.info("[WRE-DASHBOARD] Startup preflight disabled")
-        return True
-
-    manual_enforced = os.getenv("WRE_DASHBOARD_PREFLIGHT_ENFORCED", "0") != "0"
-    auto_enforce = auto_enforce_fn(interactive_menu=interactive_menu)
-
-    try:
-        from modules.infrastructure.wre_core.src.dashboard_alerts import (
-            DashboardAlertMonitor,
-            check_dashboard_health,
-            print_research_report_summary,
-        )
-        from modules.infrastructure.wre_core.src.dae_preflight import dashboard_readiness
-
-        print_research_report_summary()
-        monitor = DashboardAlertMonitor()
-        health = check_dashboard_health() or {}
-        in_watch = monitor.is_in_watch_period()
-        policy = dashboard_readiness(
-            health, in_watch=in_watch, interactive_menu=interactive_menu
-        )
-        return _evaluate_wre_dashboard_health(
-            health,
-            in_watch=in_watch,
-            policy=policy,
-            manual_enforced=manual_enforced,
-            logger=logger,
-        )
-    except Exception as exc:
-        logger.error(f"[WRE-DASHBOARD] Startup preflight failed: {exc}")
-        if manual_enforced or auto_enforce:
-            print(f"[WRE-DASHBOARD] Preflight FAILED: {exc}")
-            return False
-        print(f"[WRE-DASHBOARD] Preflight warning: {exc}")
-        return True
-
-
 def _handle_insufficient_dashboard_data(
     *,
     total_executions: int,
     min_samples: int,
     in_watch: bool,
     allowed: bool,
+    emit_status: Callable[[str], None],
     logger: logging.Logger,
 ) -> bool:
     watch_label = "WATCH" if in_watch else "STABLE"
-    print(
-        f"[WRE-DASHBOARD] preflight=UNKNOWN ({watch_label}, INSUFFICIENT_DATA) "
+    emit_status(
+        f"UNKNOWN ({watch_label}, INSUFFICIENT_DATA) "
         f"per-metric minimum={min_samples}; historical executions={total_executions}"
     )
     _dispatch_preflight_failure(
@@ -191,14 +145,18 @@ def _handle_insufficient_dashboard_data(
     return allowed
 
 
-def _evaluate_wre_dashboard_health(
+def evaluate_wre_dashboard_health(
     health: Mapping[str, Any],
     *,
     in_watch: bool,
     policy: Mapping[str, Any],
     manual_enforced: bool,
+    emit_preflight_status: Callable[[str], None] | None = None,
     logger: logging.Logger,
 ) -> bool:
+    emit_status = emit_preflight_status or (
+        lambda detail: print(f"[WRE-DASHBOARD] preflight={detail}")
+    )
     total_executions = int(health.get("total_executions", 0))
     min_samples = int(health.get("min_samples", 25))
     if bool(health.get("insufficient_data", False)) and not health.get("alerts"):
@@ -207,6 +165,7 @@ def _evaluate_wre_dashboard_health(
             min_samples=min_samples,
             in_watch=in_watch,
             allowed=bool(policy["allowed"]),
+            emit_status=emit_status,
             logger=logger,
         )
 
@@ -215,8 +174,8 @@ def _evaluate_wre_dashboard_health(
     warning_count = sum(1 for a in alerts if a.get("severity") == "warning")
     auto_enforced = policy["auto_enforced"]
     mode_label = "WATCH" if in_watch else ("STABLE, ENFORCED" if auto_enforced else "STABLE")
-    print(
-        f"[WRE-DASHBOARD] preflight={policy['status']} ({mode_label}) "
+    emit_status(
+        f"{policy['status']} ({mode_label}) "
         f"critical={critical_count} warnings={warning_count} "
         f"samples={total_executions}/{min_samples}"
     )

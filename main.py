@@ -605,16 +605,44 @@ def _wre_dashboard_auto_enforce_enabled(*, interactive_menu: bool = False) -> bo
 
 def run_wre_dashboard_preflight(repo_root: Path, *, interactive_menu: bool = True) -> bool:
     """Run WRE dashboard preflight and advisory research display at startup."""
-    from modules.infrastructure.cli.src.startup_wre_preflights import (
-        run_wre_dashboard_preflight as _run_wre_dashboard_preflight,
-    )
+    _ = repo_root
+    if os.getenv("WRE_DASHBOARD_PREFLIGHT", "1") == "0":
+        logger.info("[WRE-DASHBOARD] Startup preflight disabled")
+        return True
 
-    return _run_wre_dashboard_preflight(
-        repo_root,
-        interactive_menu=interactive_menu,
-        auto_enforce_fn=_wre_dashboard_auto_enforce_enabled,
-        logger=logger,
-    )
+    manual_enforced = os.getenv("WRE_DASHBOARD_PREFLIGHT_ENFORCED", "0") != "0"
+    auto_enforce = _wre_dashboard_auto_enforce_enabled(interactive_menu=interactive_menu)
+    try:
+        from modules.infrastructure.wre_core.src.dashboard_alerts import (
+            DashboardAlertMonitor,
+            check_dashboard_health,
+            print_research_report_summary,
+        )
+        from modules.infrastructure.wre_core.src.dae_preflight import dashboard_readiness
+        from modules.infrastructure.cli.src.startup_wre_preflights import (
+            evaluate_wre_dashboard_health,
+        )
+
+        print_research_report_summary()
+        monitor = DashboardAlertMonitor()
+        health = check_dashboard_health() or {}
+        in_watch = monitor.is_in_watch_period()
+        policy = dashboard_readiness(health, in_watch=in_watch, interactive_menu=interactive_menu)
+        return evaluate_wre_dashboard_health(
+            health,
+            in_watch=in_watch,
+            policy=policy,
+            manual_enforced=manual_enforced,
+            emit_preflight_status=lambda detail: print(f"[WRE-DASHBOARD] preflight={detail}"),
+            logger=logger,
+        )
+    except Exception as exc:
+        logger.error(f"[WRE-DASHBOARD] Startup preflight failed: {exc}")
+        if manual_enforced or auto_enforce:
+            print(f"[WRE-DASHBOARD] Preflight FAILED: {exc}")
+            return False
+        print(f"[WRE-DASHBOARD] Preflight warning: {exc}")
+        return True
 
 
 def run_wsp_framework_preflight(repo_root: Path, overseer: Any | None = None) -> bool:
