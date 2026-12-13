@@ -499,28 +499,12 @@ async def monitor_all_platforms():
 
 
 def search_with_holoindex(query: str):
-    """
-    Use HoloIndex for semantic code search (WSP 87).
-    MANDATORY before any code modifications to prevent vibecoding.
-    """
-    try:
-        import subprocess
-        ssd_path = os.getenv("HOLO_SSD_PATH", "E:/HoloIndex")
-        cmd = [
-            sys.executable,
-            "holo_index.py",
-            "--search", query,
-            "--ssd", ssd_path,
-            "--top-k", "10"
-        ]
-        result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
-        if result.returncode == 0:
-            print(result.stdout)
-        else:
-            print(f"[ERROR] HoloIndex search failed:")
-            print(result.stderr or result.stdout)
-    except Exception as e:
-        print(f"[ERROR] HoloIndex search failed: {e}")
+    """Use HoloIndex for semantic code search (WSP 87)."""
+    from modules.infrastructure.cli.src.startup_preflights import (
+        search_with_holoindex as _search_with_holoindex,
+    )
+
+    _search_with_holoindex(query)
 
 
 def _create_ai_overseer_for_preflight(repo_root: Path) -> Any:
@@ -535,484 +519,99 @@ def _create_ai_overseer_for_preflight(repo_root: Path) -> Any:
 
 
 def run_openclaw_security_preflight(repo_root: Path, overseer: Any | None = None) -> bool:
-    """
-    Run OpenClaw security preflight via AI Overseer sentinel.
-
-    Env controls:
-      OPENCLAW_SECURITY_PREFLIGHT=1         Enable preflight at startup (default on)
-      OPENCLAW_SECURITY_PREFLIGHT_ENFORCED=1  Block startup on failed check
-      OPENCLAW_SECURITY_PREFLIGHT_FORCE=0   Bypass TTL cache and force re-scan
-      OPENCLAW_24X7=1                       Apply strict defaults (enforced=1, force=1)
-    """
-    enabled = os.getenv("OPENCLAW_SECURITY_PREFLIGHT", "1") != "0"
-    if not enabled:
-        logger.info("[SECURITY] OpenClaw startup preflight disabled")
-        return True
-
-    runtime_24x7 = os.getenv("OPENCLAW_24X7", "0") != "0"
-    enforced_default = "1" if runtime_24x7 else "0"
-    force_default = "1" if runtime_24x7 else "0"
-    # Default remains dev-friendly unless OPENCLAW_24X7 is enabled.
-    enforced = os.getenv("OPENCLAW_SECURITY_PREFLIGHT_ENFORCED", enforced_default) != "0"
-    force = os.getenv("OPENCLAW_SECURITY_PREFLIGHT_FORCE", force_default) == "1"
-
-    try:
-        if overseer is None:
-            overseer = _create_ai_overseer_for_preflight(repo_root)
-        status = overseer.monitor_openclaw_security(force=force)
-    except Exception as exc:
-        logger.error(f"[SECURITY] OpenClaw preflight execution failed: {exc}")
-        if enforced:
-            print(f"[SECURITY] OpenClaw preflight FAILED: {exc}")
-            return False
-        print(f"[SECURITY] OpenClaw preflight warning: {exc}")
-        return True
-
-    passed = bool(status.get("passed", False))
-    message = status.get("message", "no message")
-    cache_state = "cached" if status.get("cached") else "fresh"
-    print(
-        f"[SECURITY] OpenClaw preflight: {'PASS' if passed else 'FAIL'} "
-        f"({cache_state}) - {message}"
+    """Run OpenClaw security preflight via AI Overseer sentinel."""
+    from modules.infrastructure.cli.src.startup_preflights import (
+        run_openclaw_security_preflight as _run_openclaw_security_preflight,
     )
 
-    if not passed and enforced:
-        print("[SECURITY] Startup blocked by OPENCLAW_SECURITY_PREFLIGHT_ENFORCED=1")
-        return False
-    return True
+    return _run_openclaw_security_preflight(
+        repo_root,
+        overseer=overseer,
+        overseer_factory=_create_ai_overseer_for_preflight,
+        logger=logger,
+    )
 
 
 def run_ironclaw_runtime_preflight(repo_root: Path) -> bool:
-    """
-    Validate IronClaw runtime readiness before startup when IronClaw is the active backend.
-
-    Env controls:
-      OPENCLAW_IRONCLAW_PREFLIGHT=1           Enable runtime readiness check (default on)
-      OPENCLAW_IRONCLAW_PREFLIGHT_ALWAYS=0    Check even when backend is not `ironclaw`
-      OPENCLAW_IRONCLAW_PREFLIGHT_ENFORCED    Explicitly block startup on failed readiness
-
-    Default enforcement:
-      - enabled automatically when `OPENCLAW_CONVERSATION_BACKEND=ironclaw`
-      - and `OPENCLAW_IRONCLAW_ALLOW_LOCAL_FALLBACK=0`
-    """
-    _ = repo_root  # kept for signature parity with other startup preflights
-
-    enabled = os.getenv("OPENCLAW_IRONCLAW_PREFLIGHT", "1") != "0"
-    if not enabled:
-        logger.info("[IRONCLAW] Startup preflight disabled")
-        return True
-
-    backend = (os.getenv("OPENCLAW_CONVERSATION_BACKEND", "openclaw").strip().lower() or "openclaw")
-    always = os.getenv("OPENCLAW_IRONCLAW_PREFLIGHT_ALWAYS", "0") != "0"
-    if backend != "ironclaw" and not always:
-        print(f"[IRONCLAW] preflight=SKIP backend={backend}")
-        return True
-
-    allow_local_fallback = os.getenv("OPENCLAW_IRONCLAW_ALLOW_LOCAL_FALLBACK", "0") != "0"
-    enforced_default = "1" if backend == "ironclaw" and not allow_local_fallback else "0"
-    enforced = os.getenv("OPENCLAW_IRONCLAW_PREFLIGHT_ENFORCED", enforced_default) != "0"
-
-    try:
-        from modules.communication.moltbot_bridge.src.ironclaw_gateway_client import (
-            IronClawGatewayClient,
-        )
-
-        status = IronClawGatewayClient().startup_probe()
-    except Exception as exc:
-        logger.error(f"[IRONCLAW] Startup preflight execution failed: {exc}")
-        if enforced:
-            print(f"[IRONCLAW] preflight=FAIL backend={backend} error={type(exc).__name__}")
-            print("[IRONCLAW] Startup blocked by OPENCLAW_IRONCLAW_PREFLIGHT_ENFORCED=1")
-            return False
-        print(f"[IRONCLAW] preflight=WARN backend={backend} error={type(exc).__name__}")
-        return True
-
-    passed = bool(status.get("ok", False))
-    runtime_backend = str(status.get("backend") or "none")
-    detail = str(status.get("detail") or "no-detail")
-    print(
-        f"[IRONCLAW] preflight={'PASS' if passed else 'FAIL'} "
-        f"backend={backend} resolved={runtime_backend} detail={detail}"
+    """Validate IronClaw runtime readiness before startup when active."""
+    from modules.infrastructure.cli.src.startup_preflights import (
+        run_ironclaw_runtime_preflight as _run_ironclaw_runtime_preflight,
     )
 
-    remediation = status.get("remediation") or []
-    if remediation and not passed:
-        print(f"[IRONCLAW] next={str(remediation[0])[:200]}")
-
-    if not passed and enforced:
-        print("[IRONCLAW] Startup blocked by OPENCLAW_IRONCLAW_PREFLIGHT_ENFORCED=1")
-        return False
-    return True
+    return _run_ironclaw_runtime_preflight(repo_root, logger=logger)
 
 
 def run_dependency_security_preflight(repo_root: Path) -> bool:
-    """
-    Run dependency/CVE preflight at startup.
+    """Run dependency/CVE preflight at startup."""
+    from modules.infrastructure.cli.src.startup_preflights import (
+        run_dependency_security_preflight as _run_dependency_security_preflight,
+    )
 
-    Env controls:
-      OPENCLAW_DEP_SECURITY_PREFLIGHT=1            Enable check at startup (default on)
-      OPENCLAW_DEP_SECURITY_PREFLIGHT_ENFORCED=0   Block startup on failures
-      OPENCLAW_DEP_SECURITY_PREFLIGHT_FORCE=0      Ignore cache and re-run now
-      OPENCLAW_DEP_SECURITY_PREFLIGHT_TTL_SEC=21600
-      OPENCLAW_DEP_SECURITY_REQUIRE_TOOLS=0|1      Require pip-audit/npm/cargo-audit availability
-      OPENCLAW_DEP_SECURITY_MAX_CRITICAL=0         Max tolerated critical vulns
-      OPENCLAW_DEP_SECURITY_MAX_HIGH=0             Max tolerated high vulns
-    """
-    enabled = os.getenv("OPENCLAW_DEP_SECURITY_PREFLIGHT", "1") != "0"
-    if not enabled:
-        logger.info("[DEP-SECURITY] Startup preflight disabled")
-        return True
-
-    runtime_24x7 = os.getenv("OPENCLAW_24X7", "0") != "0"
-    enforced_default = "1" if runtime_24x7 else "0"
-    enforced = os.getenv("OPENCLAW_DEP_SECURITY_PREFLIGHT_ENFORCED", enforced_default) != "0"
-    force = os.getenv("OPENCLAW_DEP_SECURITY_PREFLIGHT_FORCE", "0") == "1"
-
-    try:
-        from modules.infrastructure.wre_core.src.dependency_security_preflight import (
-            run_dependency_security_preflight as run_dep_preflight,
-        )
-
-        status = run_dep_preflight(repo_root=repo_root, force=force)
-    except Exception as exc:
-        logger.error(f"[DEP-SECURITY] Startup preflight execution failed: {exc}")
-        if enforced:
-            print(f"[DEP-SECURITY] Preflight FAILED: {exc}")
-            return False
-        print(f"[DEP-SECURITY] Preflight warning: {exc}")
-        return True
-
-    return _report_dependency_security_status(status, enforced=enforced)
+    return _run_dependency_security_preflight(repo_root, logger=logger)
 
 
 def _report_dependency_security_status(
     status: Mapping[str, Any], *, enforced: bool,
 ) -> bool:
-    totals = status.get("totals", {})
-    critical = int(totals.get("critical", 0) or 0)
-    high = int(totals.get("high", 0) or 0)
-    unknown = int(totals.get("unknown", 0) or 0)
-    tool_failures = int(status.get("tool_failures", 0) or 0)
-    evidence_failures = int(status.get("evidence_failures", 0) or 0)
-    cached = bool(status.get("cached", False))
-    passed = bool(status.get("passed", False))
-    degraded = bool(status.get("degraded", False))
-    cache_state = "cached" if cached else "fresh"
-    decision = "PASS" if passed else ("WARN" if degraded else "FAIL")
-    findings = (
-        "counts=WITHHELD"
-        if status.get("counts_withheld", False)
-        else f"critical={critical} high={high} unknown={unknown}"
-    )
-    print(
-        f"[DEP-SECURITY] preflight={decision} ({cache_state}) "
-        f"{findings} "
-        f"tool_failures={tool_failures} evidence_failures={evidence_failures}"
+    from modules.infrastructure.cli.src.startup_preflights import (
+        report_dependency_security_status,
     )
 
-    if not passed:
-        try:
-            from modules.ai_intelligence.ai_overseer.src.preflight_resolution import (
-                on_preflight_fail,
-            )
-
-            severity, payload = _dependency_failure_payload(
-                status, critical=critical, high=high, unknown=unknown,
-                tool_failures=tool_failures, evidence_failures=evidence_failures,
-                cache_state=cache_state, enforced=enforced,
-            )
-            on_preflight_fail(
-                component="dep_security",
-                severity=severity,
-                payload=payload,
-                source="main.py:run_dep_security_preflight",
-            )
-        except Exception as exc:
-            logger.debug(f"[DEP-SECURITY] preflight dispatch failed: {exc}")
-
-    if not passed and enforced:
-        print("[DEP-SECURITY] Startup blocked by OPENCLAW_DEP_SECURITY_PREFLIGHT_ENFORCED=1")
-        return False
-    return True
+    return report_dependency_security_status(status, enforced=enforced, logger=logger)
 
 
 def _dependency_failure_payload(
     status: Mapping[str, Any], **values: object,
 ) -> tuple[str, dict[str, object]]:
-    payload = dict(values)
-    if bool(status.get("counts_withheld", False)):
-        payload.pop("critical", None)
-        payload.pop("high", None)
-        payload.pop("unknown", None)
-        payload["counts_withheld"] = True
-        payload["cache_authority"] = str(status.get("cache_authority", "ADVISORY_ONLY"))
-        return "medium", payload
-    critical = int(payload.get("critical", 0) or 0)
-    high = int(payload.get("high", 0) or 0)
-    return ("critical" if critical > 0 else "high" if high > 0 else "medium"), payload
+    from modules.infrastructure.cli.src.startup_preflights import (
+        dependency_failure_payload,
+    )
+
+    return dependency_failure_payload(status, **values)
 
 
 def run_env_hygiene_preflight(repo_root: Path) -> bool:
-    """
-    Run startup env-hygiene preflight based on managed-env parser stats.
-
-    Env controls:
-      FOUNDUPS_ENV_PREFLIGHT=1            Enable startup warning checks (default on)
-      FOUNDUPS_ENV_PREFLIGHT_ENFORCED=0   Block startup when duplicates/orphans exist
-    """
-    enabled = os.getenv("FOUNDUPS_ENV_PREFLIGHT", "1") != "0"
-    if not enabled:
-        logger.info("[ENV-HYGIENE] Startup preflight disabled")
-        return True
-
-    enforced = os.getenv("FOUNDUPS_ENV_PREFLIGHT_ENFORCED", "0") != "0"
-
-    def _int_env(name: str, default: int = 0) -> int:
-        raw = os.getenv(name, str(default))
-        try:
-            return int(raw or default)
-        except (TypeError, ValueError):
-            return default
-
-    duplicate_keys = _int_env("FOUNDUPS_ENV_DUPLICATE_KEYS", 0)
-    duplicate_overwrites = _int_env("FOUNDUPS_ENV_DUPLICATE_OVERWRITES", 0)
-    orphan_lines = _int_env("FOUNDUPS_ENV_ORPHAN_LINES", 0)
-    env_mode = os.getenv("FOUNDUPS_ENV_MODE", "legacy")
-    active_file = os.getenv("FOUNDUPS_ENV_ACTIVE_FILE", str(repo_root / ".env"))
-    active_name = Path(active_file).name if active_file else ".env"
-
-    # Fallback: if managed stats are not present (legacy dotenv path),
-    # perform a lightweight local parse so hygiene checks still work.
-    stats_missing = (
-        "FOUNDUPS_ENV_DUPLICATE_KEYS" not in os.environ
-        and "FOUNDUPS_ENV_ORPHAN_LINES" not in os.environ
-    )
-    env_path = Path(active_file) if active_file else repo_root / ".env"
-    if stats_missing and env_path.exists():
-        try:
-            from modules.infrastructure.shared_utilities.env_managed import _parse_env_lines
-
-            text = env_path.read_text(encoding="utf-8", errors="replace")
-            values, _order, orphan_rows, duplicate_counts = _parse_env_lines(text.splitlines())
-            duplicate_keys = len(duplicate_counts)
-            duplicate_overwrites = sum(duplicate_counts.values())
-            orphan_lines = len(orphan_rows)
-            env_mode = "legacy_scan"
-        except Exception:
-            # Emergency parser if shared utility is unavailable.
-            seen: set[str] = set()
-            duplicate_key_set: set[str] = set()
-            fallback_orphans = 0
-            fallback_overwrites = 0
-            for raw in env_path.read_text(encoding="utf-8", errors="replace").splitlines():
-                stripped = raw.strip()
-                if not stripped or stripped.startswith("#"):
-                    continue
-                if "=" not in raw:
-                    fallback_orphans += 1
-                    continue
-                key = raw.split("=", 1)[0].strip()
-                if not key:
-                    fallback_orphans += 1
-                    continue
-                if key in seen:
-                    duplicate_key_set.add(key)
-                    fallback_overwrites += 1
-                else:
-                    seen.add(key)
-
-            duplicate_keys = len(duplicate_key_set)
-            duplicate_overwrites = fallback_overwrites
-            orphan_lines = fallback_orphans
-            env_mode = "legacy_scan"
-
-    has_hygiene_issues = duplicate_keys > 0 or orphan_lines > 0
-    status = "WARN" if has_hygiene_issues else "PASS"
-    print(
-        f"[ENV-HYGIENE] preflight={status} mode={env_mode} "
-        f"duplicates={duplicate_keys} orphan={orphan_lines} "
-        f"overwrites={duplicate_overwrites} file={active_name}"
+    """Run startup env-hygiene preflight based on managed-env parser stats."""
+    from modules.infrastructure.cli.src.startup_preflights import (
+        run_env_hygiene_preflight as _run_env_hygiene_preflight,
     )
 
-    if has_hygiene_issues and enforced:
-        print("[ENV-HYGIENE] Startup blocked by FOUNDUPS_ENV_PREFLIGHT_ENFORCED=1")
-        return False
-    return True
+    return _run_env_hygiene_preflight(repo_root, logger=logger)
 
 
 def run_brain_artifact_preflight(repo_root: Path) -> bool:
-    """
-    Refresh brain-artifact memory only when the upstream brain signature changes.
-
-    Env controls:
-      BRAIN_ARTIFACT_PREFLIGHT=1              Enable startup refresh check (default on)
-      BRAIN_ARTIFACT_PREFLIGHT_ENFORCED=0     Block startup on extractor failures
-      BRAIN_ARTIFACT_PREFLIGHT_FORCE=0        Ignore cached signature and refresh now
-    """
-    enabled = os.getenv("BRAIN_ARTIFACT_PREFLIGHT", "1") != "0"
-    if not enabled:
-        logger.info("[BRAIN-MEMORY] Startup preflight disabled")
-        return True
-
-    enforced = os.getenv("BRAIN_ARTIFACT_PREFLIGHT_ENFORCED", "0") != "0"
-    force = os.getenv("BRAIN_ARTIFACT_PREFLIGHT_FORCE", "0") == "1"
-
-    try:
-        from modules.infrastructure.wre_core.scripts.extract_brain_artifacts import (
-            DEFAULT_BRAIN_DIR,
-            DEFAULT_OUTPUT_DIR,
-            refresh_artifacts_if_needed,
-        )
-
-        if not DEFAULT_BRAIN_DIR.exists():
-            print(f"[BRAIN-MEMORY] preflight=PASS (missing) dir={DEFAULT_BRAIN_DIR}")
-            return True
-
-        status = refresh_artifacts_if_needed(
-            brain_dir=DEFAULT_BRAIN_DIR,
-            output_dir=DEFAULT_OUTPUT_DIR,
-            force=force,
-            copy_files=False,
-        )
-    except Exception as exc:
-        logger.error(f"[BRAIN-MEMORY] Startup preflight failed: {exc}")
-        if enforced:
-            print(f"[BRAIN-MEMORY] preflight=FAIL error={exc}")
-            return False
-        print(f"[BRAIN-MEMORY] preflight=WARN error={exc}")
-        return True
-
-    if not status.get("ran"):
-        signature = status.get("signature", {})
-        print(
-            f"[BRAIN-MEMORY] preflight=PASS (unchanged) "
-            f"conversations={signature.get('conversation_count', 0)} "
-            f"revisions={signature.get('revision_files', 0)}"
-        )
-        return True
-
-    summary = status.get("summary", {})
-    print(
-        f"[BRAIN-MEMORY] preflight=PASS ({status.get('reason', 'updated')}) "
-        f"artifacts={summary.get('total_artifacts', 0)} "
-        f"dpo={summary.get('dpo_pairs', 0)} "
-        f"sft={summary.get('sft_examples', 0)}"
+    """Refresh brain-artifact memory only when the upstream brain signature changes."""
+    from modules.infrastructure.cli.src.startup_preflights import (
+        run_brain_artifact_preflight as _run_brain_artifact_preflight,
     )
-    return True
+
+    return _run_brain_artifact_preflight(repo_root, logger=logger)
 
 
 def run_connect_wre(repo_root: Path) -> dict:
-    """
-    WSP 97 Section 4.6: --connect-wre CLI hook.
+    """WSP 97 Section 4.6: --connect-wre CLI hook."""
+    from modules.infrastructure.cli.src.startup_wre_preflights import (
+        run_connect_wre as _run_connect_wre,
+    )
 
-    Verify WRE preflight connection and enforcement mode.
-
-    Returns structured status:
-        coded: YES (command is wired in CLI)
-        connection: CHECKED | PARTIAL | DISCONNECTED (diagnostic, not runtime admission)
-        readiness: READY | UNKNOWN | DEGRADED | BLOCKED | DISABLED
-        admission_allowed: existing cold-start/critical policy; not a security receipt
-        manual_enforced: bool
-        auto_enforced_now: bool
-        sample_coverage: int (executions vs min_samples)
-        alert_counts: {critical: int, warning: int}
-    """
-    result = {
-        "coded": "YES",
-        "connection": "DISCONNECTED",
-        "readiness": "DISABLED",
-        "admission_allowed": False,
-        "manual_enforced": False,
-        "auto_enforced_now": False,
-        "sample_coverage": 0,
-        "total_executions": 0,
-        "metric_samples": {},
-        "telemetry_scope": "database_lifetime",
-        "current_readiness": "UNKNOWN",
-        "historical_critical_count": 0,
-        "unattended_work_allowed": False,
-        "alert_counts": {"critical": 0, "warning": 0},
-    }
-
-    # Check WRE dashboard health
-    try:
-        from modules.infrastructure.wre_core.src.dashboard_alerts import (
-            DashboardAlertMonitor,
-            check_dashboard_health,
-        )
-        from modules.infrastructure.wre_core.src.dae_preflight import dashboard_readiness
-
-        monitor = DashboardAlertMonitor()
-        health = check_dashboard_health() or {}
-
-        insufficient_data = bool(health.get("insufficient_data", False))
-        total_executions = int(health.get("total_executions", 0))
-        min_samples = int(health.get("min_samples", 25))
-        in_watch = monitor.is_in_watch_period()
-
-        policy = dashboard_readiness(health, in_watch=in_watch)
-
-        alerts = health.get("alerts", []) if isinstance(health.get("alerts"), list) else []
-        critical_count = sum(1 for a in alerts if a.get("severity") == "critical")
-        warning_count = sum(1 for a in alerts if a.get("severity") == "warning")
-        healthy = bool(health.get("healthy", True))
-        metric_samples = health.get("metric_samples") if isinstance(health.get("metric_samples"), dict) else {}
-
-        result["connection"] = "CHECKED"
-        result["manual_enforced"] = policy["manual_enforced"]
-        result["auto_enforced_now"] = policy["auto_enforced"]
-        result["admission_allowed"] = (policy["evidence_valid"] and policy["enabled"]
-                                       and policy["readiness"] in {"READY", "UNKNOWN"})
-        result["sample_coverage"] = total_executions
-        result["total_executions"] = total_executions
-        result["metric_samples"] = metric_samples
-        result["telemetry_scope"] = str(health.get("telemetry_scope", "database_lifetime"))
-        result["current_readiness"] = policy["current_readiness"]
-        result["historical_critical_count"] = policy["historical_critical"]
-        result["unattended_work_allowed"] = policy["unattended_work_allowed"]
-        result["alert_counts"] = {"critical": critical_count, "warning": warning_count}
-
-        result["readiness"] = policy["readiness"]
-        result["unknown_metrics"] = health.get("unknown_metrics", [])
-
-    except ImportError:
-        result["connection"] = "PARTIAL"
-        result["readiness"] = "UNKNOWN"
-    except Exception as exc:
-        logger.error(f"[WRE] connect-wre check failed: {exc}")
-        result["connection"] = "PARTIAL"
-        result["readiness"] = "UNKNOWN"
-
-    return result
+    return _run_connect_wre(repo_root, logger=logger)
 
 
 def _wre_dashboard_auto_enforce_enabled(*, interactive_menu: bool = False) -> bool:
     """Default dashboard auto-enforcement to autonomous runtimes, not menu startup."""
-
     from modules.infrastructure.wre_core.src.dae_preflight import dashboard_auto_enforce_enabled
     return dashboard_auto_enforce_enabled(interactive_menu=interactive_menu)
 
 
 def run_wre_dashboard_preflight(repo_root: Path, *, interactive_menu: bool = True) -> bool:
-    """
-    Run WRE dashboard preflight and advisory research display at startup.
-    This mirrors DAE-level enforcement logic so `python main.py` has the same
-    health gate semantics as individual DAE launchers.
-
-    Env controls:
-      WRE_DASHBOARD_PREFLIGHT=1             Enable startup warning checks
-      WRE_DASHBOARD_PREFLIGHT_ENFORCED=0    Manual override to block startup
-      WRE_DASHBOARD_AUTO_ENFORCE            Explicit override to auto-block on criticals
-      Action startup defaults to enforced; interactive menu display defaults advisory.
-    """
-    enabled = os.getenv("WRE_DASHBOARD_PREFLIGHT", "1") != "0"
-    if not enabled:
+    """Run WRE dashboard preflight and advisory research display at startup."""
+    _ = repo_root
+    if os.getenv("WRE_DASHBOARD_PREFLIGHT", "1") == "0":
         logger.info("[WRE-DASHBOARD] Startup preflight disabled")
         return True
 
     manual_enforced = os.getenv("WRE_DASHBOARD_PREFLIGHT_ENFORCED", "0") != "0"
     auto_enforce = _wre_dashboard_auto_enforce_enabled(interactive_menu=interactive_menu)
-
     try:
         from modules.infrastructure.wre_core.src.dashboard_alerts import (
             DashboardAlertMonitor,
@@ -1020,88 +619,23 @@ def run_wre_dashboard_preflight(repo_root: Path, *, interactive_menu: bool = Tru
             print_research_report_summary,
         )
         from modules.infrastructure.wre_core.src.dae_preflight import dashboard_readiness
+        from modules.infrastructure.cli.src.startup_wre_preflights import (
+            evaluate_wre_dashboard_health,
+        )
+
         print_research_report_summary()
         monitor = DashboardAlertMonitor()
         health = check_dashboard_health() or {}
-        insufficient_data = bool(health.get("insufficient_data", False))
-        total_executions = int(health.get("total_executions", 0))
-        min_samples = int(health.get("min_samples", 25))
         in_watch = monitor.is_in_watch_period()
         policy = dashboard_readiness(health, in_watch=in_watch, interactive_menu=interactive_menu)
-        auto_enforced = policy["auto_enforced"]
-        enforced = policy["enforced"]
-
-        if insufficient_data and not health.get("alerts"):
-            watch_label = "WATCH" if in_watch else "STABLE"
-            print(
-                f"[WRE-DASHBOARD] preflight=UNKNOWN ({watch_label}, INSUFFICIENT_DATA) "
-                f"per-metric minimum={min_samples}; historical executions={total_executions}"
-            )
-            # DJ2-A: Dispatch insufficient_data as warning tier (WSP 97 truth distinction)
-            try:
-                from modules.ai_intelligence.ai_overseer.src.preflight_resolution import (
-                    on_preflight_fail,
-                )
-                on_preflight_fail(
-                    component="wre_dashboard",
-                    severity="medium",
-                    payload={
-                        "samples": total_executions,
-                        "min_samples": min_samples,
-                        "insufficient_data": True,
-                        "likely_cause": "cold_start_or_telemetry_drop",
-                        "in_watch": in_watch,
-                        "automation_candidate": True,
-                    },
-                    source="main:run_wre_dashboard_preflight",
-                )
-            except Exception as dispatch_exc:
-                logger.debug(f"[WRE-DASHBOARD] dispatch skipped: {dispatch_exc}")
-            if not policy["allowed"]:
-                print("[WRE-DASHBOARD] Startup blocked: enforced readiness requires measured evidence")
-            return policy["allowed"]
-
-        alerts = health.get("alerts", []) if isinstance(health.get("alerts"), list) else []
-        critical_count = sum(1 for a in alerts if a.get("severity") == "critical")
-        warning_count = sum(1 for a in alerts if a.get("severity") == "warning")
-        healthy = bool(health.get("healthy", True))
-        status = policy["status"]
-        mode_label = "WATCH" if in_watch else ("STABLE, ENFORCED" if auto_enforced else "STABLE")
-        print(
-            f"[WRE-DASHBOARD] preflight={status} ({mode_label}) "
-            f"critical={critical_count} warnings={warning_count} "
-            f"samples={total_executions}/{min_samples}"
+        return evaluate_wre_dashboard_health(
+            health,
+            in_watch=in_watch,
+            policy=policy,
+            manual_enforced=manual_enforced,
+            emit_preflight_status=lambda detail: print(f"[WRE-DASHBOARD] preflight={detail}"),
+            logger=logger,
         )
-
-        if not policy["allowed"]:
-            try:
-                from modules.ai_intelligence.ai_overseer.src.preflight_resolution import (
-                    on_preflight_fail,
-                )
-
-                on_preflight_fail(
-                    component="wre_dashboard",
-                    severity="critical",
-                    payload={
-                        "critical": critical_count,
-                        "warnings": warning_count,
-                        "samples": total_executions,
-                        "min_samples": min_samples,
-                        "healthy": healthy,
-                        "in_watch": in_watch,
-                        "auto_enforced": auto_enforced,
-                        "manual_enforced": manual_enforced,
-                        "enforced": enforced,
-                        "automation_candidate": True,
-                    },
-                    source="main:run_wre_dashboard_preflight",
-                )
-            except Exception as dispatch_exc:
-                logger.debug(f"[WRE-DASHBOARD] dispatch skipped: {dispatch_exc}")
-            enforce_source = "AUTO" if auto_enforced else "MANUAL"
-            print(f"[WRE-DASHBOARD] Startup blocked by {enforce_source} enforcement")
-            return False
-        return True
     except Exception as exc:
         logger.error(f"[WRE-DASHBOARD] Startup preflight failed: {exc}")
         if manual_enforced or auto_enforce:
@@ -1112,88 +646,17 @@ def run_wre_dashboard_preflight(repo_root: Path, *, interactive_menu: bool = Tru
 
 
 def run_wsp_framework_preflight(repo_root: Path, overseer: Any | None = None) -> bool:
-    """
-    Run WSP framework drift preflight via AI Overseer sentinel.
-
-    Env controls:
-      WSP_FRAMEWORK_PREFLIGHT=1                  Enable preflight at startup (default on)
-      WSP_FRAMEWORK_PREFLIGHT_ENFORCED=0         Block startup on canonical drift (default warn)
-      WSP_FRAMEWORK_PREFLIGHT_FORCE=0            Bypass TTL cache and force re-scan
-      WSP_FRAMEWORK_PREFLIGHT_ALLOW_BACKUP_ONLY=1  Allow backup-only knowledge files
-    """
-    enabled = os.getenv("WSP_FRAMEWORK_PREFLIGHT", "1") != "0"
-    if not enabled:
-        logger.info("[WSP-FRAMEWORK] Startup preflight disabled")
-        return True
-
-    enforced = os.getenv("WSP_FRAMEWORK_PREFLIGHT_ENFORCED", "0") != "0"
-    force = os.getenv("WSP_FRAMEWORK_PREFLIGHT_FORCE", "0") == "1"
-    allow_backup_only = os.getenv("WSP_FRAMEWORK_PREFLIGHT_ALLOW_BACKUP_ONLY", "1") != "0"
-
-    try:
-        if overseer is None:
-            overseer = _create_ai_overseer_for_preflight(repo_root)
-        status = overseer.monitor_wsp_framework(force=force, emit_alert=False)
-    except Exception as exc:
-        logger.error(f"[WSP-FRAMEWORK] Startup preflight execution failed: {exc}")
-        if enforced:
-            print(f"[WSP-FRAMEWORK] Preflight FAILED: {exc}")
-            return False
-        print(f"[WSP-FRAMEWORK] Preflight warning: {exc}")
-        return True
-
-    available = bool(status.get("available", False))
-    drift_count = int(status.get("drift_count", 0) or 0)
-    framework_only_count = len(status.get("framework_only") or [])
-    knowledge_only_count = len(status.get("knowledge_only") or [])
-    index_issue_count = len(status.get("index_issues") or [])
-    canonical_fail = (
-        (not available)
-        or drift_count > 0
-        or framework_only_count > 0
-        or index_issue_count > 0
-        or (knowledge_only_count > 0 and not allow_backup_only)
-    )
-    cache_state = "cached" if status.get("cached") else "fresh"
-
-    print(
-        "[WSP-FRAMEWORK] preflight="
-        f"{'PASS' if not canonical_fail else 'FAIL'} ({cache_state}) "
-        f"drift={drift_count} framework_only={framework_only_count} "
-        f"knowledge_only={knowledge_only_count} index_issues={index_issue_count}"
+    """Run WSP framework drift preflight via AI Overseer sentinel."""
+    from modules.infrastructure.cli.src.startup_wre_preflights import (
+        run_wsp_framework_preflight as _run_wsp_framework_preflight,
     )
 
-    if canonical_fail:
-        try:
-            from modules.ai_intelligence.ai_overseer.src.preflight_resolution import (
-                on_preflight_fail,
-            )
-
-            severity = (
-                "high" if (drift_count > 0 or framework_only_count > 0 or index_issue_count > 0) else "medium"
-            )
-            on_preflight_fail(
-                component="wsp_framework",
-                severity=severity,
-                payload={
-                    "available": available,
-                    "drift_count": drift_count,
-                    "framework_only_count": framework_only_count,
-                    "knowledge_only_count": knowledge_only_count,
-                    "index_issue_count": index_issue_count,
-                    "cache_state": cache_state,
-                    "enforced": enforced,
-                    "allow_backup_only": allow_backup_only,
-                },
-                source="main.py:run_wsp_framework_preflight",
-            )
-        except Exception as exc:
-            logger.debug(f"[WSP-FRAMEWORK] preflight dispatch failed: {exc}")
-
-    if canonical_fail and enforced:
-        print("[WSP-FRAMEWORK] Startup blocked by WSP_FRAMEWORK_PREFLIGHT_ENFORCED=1")
-        return False
-    return True
+    return _run_wsp_framework_preflight(
+        repo_root,
+        overseer=overseer,
+        overseer_factory=_create_ai_overseer_for_preflight,
+        logger=logger,
+    )
 
 
 def run_git_main_merge_sentinel_preflight(repo_root: Path) -> bool:
