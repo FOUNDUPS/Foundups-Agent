@@ -104,15 +104,20 @@ an ID, invokes `lms`, evicts an existing model, or falls back implicitly.
 
 ### Runtime Artifact Safety Decomposition
 
-`runtime_artifact_safety.py` is an inherited compatibility host for path
-validation, descriptor-confined I/O, cross-process locking, and telemetry
-redaction. New consumers must reuse its public API rather than add parallel
-safety policies. A dedicated parity migration must separate redaction,
-confined reads/writes, and remaining policy seams; the platform lock backend is
-now extracted to `runtime_operation_locking.py` while preserving Windows
-extended-length paths, Linux descriptor verification, and the existing public
-imports. Its temporary exact WSP 62 no-growth ceiling is recorded in
-`wsp_62_exemptions.yaml`.
+`runtime_artifact_safety.py` is the compatibility host for descriptor-confined
+runtime I/O and cross-process locking, re-exporting its full public API while
+delegating cohesive seams to bounded sibling modules:
+- `runtime_operation_locking.py`: cross-process lock backend (preserving Windows
+  extended-length paths and POSIX owner-private lock roots).
+- `runtime_text_redaction.py`: bounded NFKC normalization and secret-shape
+  redaction (`RuntimeTextRedaction`, `redact_runtime_text`,
+  `redact_runtime_value`).
+- `runtime_path_confinement.py`: path/component/link confinement validation
+  (`validate_runtime_artifact_path`, `validate_runtime_root_path`).
+
+All three core files (`runtime_artifact_safety.py`, `runtime_text_redaction.py`,
+`runtime_path_confinement.py`) stay `<= 500` lines with functions `<= 50` lines
+and require no WSP 62 exemption in `wsp_62_exemptions.yaml`.
 
 `runtime_artifact_confined_byte_reader.py` also exposes a bounded streaming
 digest proof for callers that already hold an expected file identity. It uses
