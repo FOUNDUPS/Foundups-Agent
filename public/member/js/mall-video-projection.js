@@ -1926,6 +1926,22 @@
       window.mallPlanesSync = function () {};
       window.mallPlanes?.setCatalog(window.mallTileField?.getLoadedCatalog?.() || catalog);
       window.mallStateRestore?.bindAutoSave?.();
+      void (async () => {
+        try {
+          if (!document.querySelector('link[href^="/member/css/mall-approved-footer.css"]')) {
+            const footerStyles = document.createElement('link');
+            footerStyles.rel = 'stylesheet';
+            footerStyles.href = '/member/css/mall-approved-footer.css?v=30';
+            document.head?.append?.(footerStyles);
+          }
+          if (!window.mallApprovedFooter) {
+            await import('/member/js/mall-approved-footer.js?v=30');
+          }
+          await window.mallApprovedFooter?.mount?.();
+        } catch (err) {
+          console.warn('[Mall] Approved footer unavailable:', err);
+        }
+      })();
 
       element('overlayScrim')?.addEventListener('click', () => {
         window.redDog?.close?.();

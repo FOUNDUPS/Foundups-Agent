@@ -138,6 +138,10 @@
         <button id="gateToggleWaitlist" class="toggle-btn" style="flex:1;padding:0.75rem;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:rgba(228,226,236,0.7);cursor:pointer;">Join the Waitlist</button>
       </div>
 
+      <div id="gateWaitlistAlert" role="alert" style="display:none;background:rgba(255,107,107,0.1);border:1px solid rgba(255,107,107,0.35);border-radius:10px;padding:0.75rem;margin-bottom:1rem;font-size:0.85rem;color:#ff8f8f;">
+        Waitlist registration could not be confirmed. Open "Join the Waitlist" to retry.
+      </div>
+
       <!-- Invite Code Panel -->
       <div id="gateInvitePanel">
         <input type="text" id="gateInviteInput" placeholder="FUP-XXXX-XXXX" maxlength="14"
@@ -148,11 +152,20 @@
 
       <!-- Waitlist Panel -->
       <div id="gateWaitlistPanel" style="display:none;">
-        <div style="font-size:2.5rem;margin-bottom:1rem;">✅</div>
-        <p style="color:#00d4aa;font-size:1.1rem;font-weight:600;margin-bottom:0.5rem;">You're on the Waitlist!</p>
-        <p style="color:rgba(228,226,236,0.7);font-size:0.9rem;margin-bottom:1rem;">Since you've signed in, you're automatically on our waitlist.</p>
-        <div style="background:rgba(0,212,170,0.1);border:1px solid rgba(0,212,170,0.3);border-radius:12px;padding:1rem;margin-bottom:1rem;">
-          <p style="color:#00d4aa;font-size:0.9rem;margin:0;">We'll notify you at <strong id="gateUserEmail">your email</strong> when a spot opens up.</p>
+        <div id="gateWaitlistConfirmed">
+          <div style="font-size:2.5rem;margin-bottom:1rem;">✅</div>
+          <p style="color:#00d4aa;font-size:1.1rem;font-weight:600;margin-bottom:0.5rem;">You're on the Waitlist!</p>
+          <p style="color:rgba(228,226,236,0.7);font-size:0.9rem;margin-bottom:1rem;">Since you've signed in, you're automatically on our waitlist.</p>
+          <div id="gateWaitlistNotice" style="background:rgba(0,212,170,0.1);border:1px solid rgba(0,212,170,0.3);border-radius:12px;padding:1rem;margin-bottom:1rem;">
+            <p id="gateWaitlistEmailText" style="color:#00d4aa;font-size:0.9rem;margin:0;">We'll notify you at <strong id="gateUserEmail">your email</strong> when a spot opens up.</p>
+            <p id="gateWaitlistNoEmailText" style="display:none;color:#00d4aa;font-size:0.9rem;margin:0;">Your account is recorded on the waitlist, though no email address was provided by your sign-in profile.</p>
+          </div>
+        </div>
+        <div id="gateWaitlistError" role="alert" style="display:none;background:rgba(255,107,107,0.08);border:1px solid rgba(255,107,107,0.35);border-radius:12px;padding:1rem;margin-bottom:1rem;">
+          <div style="font-size:2rem;margin-bottom:0.5rem;">⚠️</div>
+          <p style="color:#ff6b6b;font-size:1.05rem;font-weight:600;margin-bottom:0.5rem;">Waitlist registration failed</p>
+          <p id="gateWaitlistErrorMsg" style="color:rgba(228,226,236,0.8);font-size:0.9rem;margin-bottom:0.9rem;">We couldn't save your waitlist entry. Please retry before leaving this page.</p>
+          <button id="gateWaitlistRetryBtn" type="button" style="width:100%;padding:0.85rem;background:linear-gradient(135deg,#7c5cfc,#00d4aa);border:none;border-radius:10px;color:#fff;font-weight:600;font-size:0.95rem;cursor:pointer;">Retry Waitlist Registration</button>
         </div>
         <p style="color:rgba(228,226,236,0.5);font-size:0.8rem;margin-bottom:1rem;">Got an invite code? Switch to "I Have an Invite" above.</p>
         <button id="gateSignOutBtn" style="width:100%;padding:0.75rem;background:transparent;border:1px solid rgba(255,255,255,0.2);border-radius:8px;color:rgba(228,226,236,0.7);cursor:pointer;">Sign Out</button>
@@ -469,6 +482,56 @@
 
     let currentClerkUser = null;
     let mallCatalog = [];
+    let lastWaitlistState = {
+      status: 'pending',
+      error: null,
+      email: ''
+    };
+
+    function getClerkPrimaryEmail(clerkUser) {
+      const raw = clerkUser?.primaryEmailAddress?.emailAddress;
+      return typeof raw === 'string' ? raw.trim() : '';
+    }
+
+    function renderWaitlistStatus(state, clerkUser) {
+      const email = state?.email ?? getClerkPrimaryEmail(clerkUser);
+      const gateUserEmail = document.getElementById('gateUserEmail');
+      const gateWaitlistEmailText = document.getElementById('gateWaitlistEmailText');
+      const gateWaitlistNoEmailText = document.getElementById('gateWaitlistNoEmailText');
+      const gateWaitlistConfirmed = document.getElementById('gateWaitlistConfirmed');
+      const gateWaitlistError = document.getElementById('gateWaitlistError');
+      const gateWaitlistErrorMsg = document.getElementById('gateWaitlistErrorMsg');
+      const gateWaitlistRetryBtn = document.getElementById('gateWaitlistRetryBtn');
+      const gateWaitlistAlert = document.getElementById('gateWaitlistAlert');
+
+      if (gateUserEmail) {
+        gateUserEmail.textContent = email || 'your email';
+      }
+      if (gateWaitlistEmailText) {
+        gateWaitlistEmailText.style.display = email ? 'block' : 'none';
+      }
+      if (gateWaitlistNoEmailText) {
+        gateWaitlistNoEmailText.style.display = email ? 'none' : 'block';
+      }
+
+      const isError = state?.status === 'error';
+      if (gateWaitlistConfirmed) {
+        gateWaitlistConfirmed.style.display = isError ? 'none' : 'block';
+      }
+      if (gateWaitlistError) {
+        gateWaitlistError.style.display = isError ? 'block' : 'none';
+      }
+      if (gateWaitlistAlert) {
+        gateWaitlistAlert.style.display = isError ? 'block' : 'none';
+      }
+      if (gateWaitlistErrorMsg && isError) {
+        gateWaitlistErrorMsg.textContent = state.error || "We couldn't save your waitlist entry. Please retry before leaving this page.";
+      }
+      if (gateWaitlistRetryBtn) {
+        gateWaitlistRetryBtn.disabled = false;
+        gateWaitlistRetryBtn.textContent = 'Retry Waitlist Registration';
+      }
+    }
 
     // ─── CLERK AUTH CHECK ───
     // Wait for Clerk to load, then check auth
@@ -513,10 +576,7 @@
 
       if (!hasValidInvite) {
         inviteGate.style.display = 'flex';
-        const gateUserEmail = document.getElementById('gateUserEmail');
-        if (gateUserEmail) {
-          gateUserEmail.textContent = user.primaryEmailAddress?.emailAddress || 'your email';
-        }
+        renderWaitlistStatus(lastWaitlistState, user);
         return;
       }
 
@@ -535,6 +595,7 @@
 
     // Check if user has a valid invite in Firestore
     async function checkInviteStatus(clerkUserId, clerkUser) {
+      const email = getClerkPrimaryEmail(clerkUser);
       try {
         const userRef = doc(db, 'users', clerkUserId);
         const userDoc = await getDoc(userRef);
@@ -542,12 +603,18 @@
         if (userDoc.exists()) {
           const userData = userDoc.data();
           // User has access if inviteValidated is true OR they have an inviteCode
-          return userData.inviteValidated === true || !!userData.usedInviteCode;
+          const admitted = userData.inviteValidated === true || !!userData.usedInviteCode;
+          lastWaitlistState = {
+            status: admitted ? 'admitted' : 'confirmed',
+            error: null,
+            email: email || (typeof userData.email === 'string' ? userData.email.trim() : '')
+          };
+          return admitted;
         } else {
           // New user - create record and add to waitlist
           const newUserData = {
             clerkUserId: clerkUserId,
-            email: clerkUser.primaryEmailAddress?.emailAddress || '',
+            email: email,
             createdAt: new Date().toISOString(),
             inviteCodes: [],
             upsBalance: 0,
@@ -556,10 +623,20 @@
           };
           await setDoc(userRef, newUserData);
           console.log('Created new waitlist user:', clerkUserId);
+          lastWaitlistState = {
+            status: 'confirmed',
+            error: null,
+            email: email
+          };
           return false;
         }
       } catch (error) {
         console.error('Error checking invite status:', error);
+        lastWaitlistState = {
+          status: 'error',
+          error: "We couldn't confirm or save your waitlist entry. Please retry.",
+          email: email
+        };
         return false;
       }
     }
@@ -1007,6 +1084,48 @@
       gateToggleInvite.classList.remove('active');
       gateWaitlistPanel.style.display = 'block';
       gateInvitePanel.style.display = 'none';
+      renderWaitlistStatus(lastWaitlistState, currentClerkUser);
+    });
+
+    const gateWaitlistRetryBtn = document.getElementById('gateWaitlistRetryBtn');
+    gateWaitlistRetryBtn?.addEventListener('click', async () => {
+      if (!currentClerkUser) {
+        renderWaitlistStatus({
+          status: 'error',
+          error: 'Sign-in session unavailable. Please sign out and sign in again.',
+          email: ''
+        }, null);
+        return;
+      }
+
+      gateWaitlistRetryBtn.disabled = true;
+      gateWaitlistRetryBtn.textContent = 'Retrying...';
+
+      const hasValidInvite = await checkInviteStatus(currentClerkUser.id, currentClerkUser);
+      if (hasValidInvite) {
+        try {
+          const userRef = doc(db, 'users', currentClerkUser.id);
+          const userDoc = await getDoc(userRef);
+          const userData = userDoc.exists() ? userDoc.data() : {};
+          inviteGate.style.display = 'none';
+          if (!userData.username) {
+            document.getElementById('usernameModal').style.display = 'flex';
+            return;
+          }
+          memberArea.style.display = 'block';
+          await initializeMall(currentClerkUser.id, userData, currentClerkUser);
+          return;
+        } catch (error) {
+          console.error('Error completing retry admission:', error);
+          lastWaitlistState = {
+            status: 'error',
+            error: "We couldn't load your account profile. Please retry.",
+            email: getClerkPrimaryEmail(currentClerkUser)
+          };
+        }
+      }
+
+      renderWaitlistStatus(lastWaitlistState, currentClerkUser);
     });
 
     // Verify invite code
