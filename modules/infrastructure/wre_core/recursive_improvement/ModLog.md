@@ -10,6 +10,20 @@ Track development progress and changes for the WSP 48 Recursive Self-Improvement
 
 ## Change Log
 
+### 2026-12-13 - RD-WORKORDER-INTEGRITY-20261213 + KITCHEN-SCHEMA-RSI-20261212 (Phase 2)
+
+- Added `reconcile_merged_pr_vs_kitchen_tickets()` in `src/kitchen_audit.py` and
+  wired it into `audit()` to detect `stale_kitchen_after_verified_merge` and
+  `post_merge_main_ci_unverified` while preserving separate `held_scopes`
+  (`physical_iphone_acceptance`, `runtime_activation`, `platform_wsp62_monoliths`,
+  `apex_footer_scope`) fail-closed (`auto_close_allowed=False`, `work_authority=False`).
+- Added parent `KITCHEN-SCHEMA-RSI-20261212` validators `verify_recipe_draft_binding()`
+  and `verify_claim_mirror_recovery()`.
+- Added regression fixtures in `tests/test_kitchen_audit.py` modeling `#2560`,
+  `#2565`, `#2554`, `#2571` unverified vs verified rerun, edit-in-place draft rotation,
+  and single-winner CAS/mirror recovery (32 total passing).
+- Reconciled `INTERFACE.md` and `ModLog.md`. (WSP 22/48/50/97)
+
 ### 2026-12-13 - RD-WORKORDER-INTEGRITY-20261213
 
 - Extended `src/kitchen_audit.py` with work-order reconciliation (`work_orders`,

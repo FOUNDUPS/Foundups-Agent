@@ -85,11 +85,87 @@ def _readback_empty_recipients(readback: Mapping[str, Any]) -> bool:
     return True
 
 
+_STALE_FAILURE_TAGS = frozenset({
+    "CI_FAILED_SCOPE_GATE",
+    "HOLD_DO_NOT_MERGE",
+    "SECURITY_GATE_BLOCKED_UNVERIFIED",
+    "BLOCKED_UNVERIFIED",
+    "CI_FAILED",
+    "MERGE_CONFLICT",
+})
+
+
+def reconcile_merged_pr_vs_kitchen_tickets(
+    ticket_row: Mapping[str, Any],
+    pr_receipt: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Fail-closed PR merge reconciliation for one Kitchen ticket while preserving held scopes."""
+    status = str(ticket_row.get("Status", ticket_row.get("status", ""))).strip()
+    if re.fullmatch(r"CLAIMED:\S+ \d{4}-\d{2}-\d{2} \d{2}:\d{2} JST", status):
+        status = "CLAIMED"
+    raw_tags = ticket_row.get("failure_tags", ticket_row.get("stale_tags", ()))
+    tags = [raw_tags] if isinstance(raw_tags, str) else list(raw_tags or ())
+    stale_tags = tuple(
+        sorted({
+            str(t).strip().upper()
+            for t in tags
+            if str(t).strip().upper() in _STALE_FAILURE_TAGS
+            or str(t).strip().upper().startswith(("CI_FAILED", "HOLD_DO_NOT_MERGE", "SECURITY_GATE_BLOCKED"))
+        })
+    )
+    raw_holds = ticket_row.get("held_scopes", ())
+    holds = [raw_holds] if isinstance(raw_holds, str) else list(raw_holds or ())
+    held_scopes = tuple(sorted({str(h).strip() for h in holds if isinstance(h, str) and h.strip()}))
+
+    state = pr_receipt.get("state")
+    main_verified = pr_receipt.get("main_verified") is True
+    review_verified = pr_receipt.get("independent_review_verified") is True
+    reasons: list[str] = []
+    if state == "MERGED":
+        if not main_verified:
+            reasons.append("post_merge_main_ci_unverified")
+            action = "hold_pending_main_ci_verification"
+            closure_allowed = False
+        elif not review_verified:
+            reasons.append("independent_review_unverified")
+            action = "hold_pending_independent_review"
+            closure_allowed = False
+        elif status in {"OPEN", "CLAIMED", "REOPENED", "PENDING_REVIEW"} or stale_tags:
+            reasons.append("stale_kitchen_after_verified_merge")
+            action = (
+                "record_merge_receipt_preserve_holds"
+                if held_scopes
+                else "record_merge_receipt_eligible_for_closure_review"
+            )
+            closure_allowed = not held_scopes
+        else:
+            action = "record_merge_receipt_preserve_holds" if held_scopes else "none"
+            closure_allowed = not held_scopes
+    else:
+        action = "pending_merge"
+        closure_allowed = False
+
+    return {
+        "ticket_id": str(ticket_row.get("Ticket", ticket_row.get("ticket_id", ""))),
+        "pr": pr_receipt.get("number"),
+        "reasons": tuple(reasons),
+        "stale_tags": stale_tags,
+        "held_scopes": held_scopes,
+        "closure_allowed": closure_allowed,
+        "auto_close_allowed": False,
+        "reconciliation_action": action,
+        "work_authority": False,
+    }
+
+
 def reconcile_ticket(
     view: FoundUpBrainView, history: tuple[dict[str, str], ...], *,
     ticket_id: str, work_order_id: str, expected_outcome_id: str | None = None,
     consumed_receipt_ids: Sequence[str] = (),
     work_order_readback: Mapping[str, Any] | None = None,
+    merged_pr: Mapping[str, Any] | None = None,
+    held_scopes: Sequence[str] = (),
+    stale_tags: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Join by explicit work-order binding, never by task similarity or owner name."""
     _identifier(work_order_id)
@@ -166,6 +242,19 @@ def reconcile_ticket(
         )
         if not rb_ok:
             conflicts.append("admission_readback_mismatch")
+    if merged_pr is not None:
+        pr_reconcile = reconcile_merged_pr_vs_kitchen_tickets(
+            {
+                "ticket_id": ticket_id,
+                "status": status,
+                "held_scopes": tuple(held_scopes),
+                "stale_tags": tuple(stale_tags),
+            },
+            merged_pr,
+        )
+        for reason in pr_reconcile["reasons"]:
+            if reason not in conflicts:
+                conflicts.append(reason)
     return {
         "foundup_id": view.foundup_id, "ticket_id": ticket_id, "work_order_id": work_order_id,
         "holoindex_query": "ticket:" + work_order_id,
