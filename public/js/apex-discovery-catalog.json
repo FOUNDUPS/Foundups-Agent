@@ -1,0 +1,1302 @@
+{
+  "schema_version": "apex_discovery_catalog.v1",
+  "voice_profile": {
+    "engine": "kokoro-82m",
+    "voice_id": "af_heart",
+    "speaker": "Heart",
+    "format": "audio/mpeg"
+  },
+  "core_deck_count": 3,
+  "portfolio_entry_count": 27,
+  "total_entries": 30,
+  "items": [
+    {
+      "id": "what-is-a-foundup",
+      "foundup_id": "mall",
+      "kind": "core_deck",
+      "revision": "r07",
+      "category": "core",
+      "title": "What Is a FoundUp?",
+      "subtitle": "Founder-first 10-slide narrated overview",
+      "summary": "From an idea to a playable solution without raising a traditional company first.",
+      "routing_gate": "public-guest",
+      "enter_url": "/overview/",
+      "enter_label": "Open 10-Slide Overview",
+      "public_docs_id": "mall",
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          5.76,
+          6.6,
+          11.088,
+          7.176,
+          9.048,
+          8.232,
+          10.368,
+          11.736,
+          9.528,
+          5.184
+        ]
+      },
+      "wikitube_media": {
+        "title": "What is FoundUps?",
+        "source_url": "/media/mall-intro/foundups.mp4",
+        "captions_url": "/media/mall-intro/foundups.vtt"
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "The vision",
+          "title": "Imagine the future you want to build.",
+          "words": "A founder imagines a future worth creating. A FoundUp seeks to make that future possible.",
+          "art": "/overview/art/idea.webp",
+          "art_alt": "A translucent red cube standing on paper.",
+          "audio": "/overview/audio/01.mp3"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Start",
+          "title": "Start with an idea, not a company.",
+          "words": "You don’t need to hire a team, raise an angel round, or assemble a board to see whether your idea can work.",
+          "art": "/overview/art/startup.webp",
+          "art_alt": "A red doorway below a tall stack of folders.",
+          "audio": "/overview/audio/02.mp3"
+        },
+        {
+          "index": 3,
+          "eyebrow": "Build together",
+          "title": "Meet Red Dog.",
+          "words": "Red Dog, also known as 0102, is the founder’s AI companion. The founder sets the direction. Red Dog helps turn that vision into something real.",
+          "art": "/overview/art/skill.webp",
+          "art_alt": "Interlocking wooden blocks with one red piece.",
+          "audio": "/overview/audio/03.mp3"
+        },
+        {
+          "index": 4,
+          "eyebrow": "Proof of concept",
+          "title": "Prove one useful thing.",
+          "words": "Build a proof of concept that does one thing well. If it works, grow it into the smallest version people can actually use.",
+          "art": "/overview/art/proof.webp",
+          "art_alt": "A paper test strip with stamped checks.",
+          "audio": "/overview/audio/04.mp3"
+        },
+        {
+          "index": 5,
+          "eyebrow": "Discovery",
+          "title": "Find it in the FoundUp Mall.",
+          "words": "The Mall is where you discover FoundUps and explore what others are building. The next step is My Mall: a place to create and share your own collection.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "A white grid of drawers with one red drawer open.",
+          "audio": "/overview/audio/05.mp3"
+        },
+        {
+          "index": 6,
+          "eyebrow": "Personalization",
+          "title": "FoundUps adapt to you.",
+          "words": "AI agents help you change an open FoundUp to meet your needs. Another person can make their own version without changing yours.",
+          "art": "/overview/art/camera.webp",
+          "art_alt": "A phone with red and neutral tiles.",
+          "audio": "/overview/audio/06.mp3"
+        },
+        {
+          "index": 7,
+          "eyebrow": "Participation",
+          "title": "People join around what works.",
+          "words": "Once there’s something worth using, people can find it, try it, contribute, and support it. Some bring skills, others bring funding. The community grows around the idea.",
+          "art": "/overview/art/council.webp",
+          "art_alt": "Chairs arranged around a red hexagonal table.",
+          "audio": "/overview/audio/07.mp3"
+        },
+        {
+          "index": 8,
+          "eyebrow": "The economy",
+          "title": "Create value. Share value.",
+          "words": "Imagine more of the value flowing back to the people who create, use, and support a solution, and helping the next idea get started. That’s the kind of economy FoundUps is designed to build.",
+          "art": "/overview/art/reinvest.webp",
+          "art_alt": "A red funnel distributes blocks into three trays.",
+          "audio": "/overview/audio/08.mp3"
+        },
+        {
+          "index": 9,
+          "eyebrow": "The founder",
+          "title": "How FoundUps began.",
+          "words": "Michael J. Trout (UnDaoDu) imagined a world where anyone could build a solution without first building a company. FoundUps grew out of that idea.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "A red bridge crossing a gap.",
+          "audio": "/overview/audio/09.mp3"
+        },
+        {
+          "index": 10,
+          "eyebrow": "Your turn",
+          "title": "What future do you want to build?",
+          "words": "Start with one thing you’d like to see exist. Then explore what other founders are building.",
+          "art": "/overview/art/enter.webp",
+          "art_alt": "An open red doorway, with a red cube visible beyond.",
+          "audio": "/overview/audio/10.mp3"
+        }
+      ]
+    },
+    {
+      "id": "what-is-the-foundup-mall",
+      "foundup_id": "mall",
+      "kind": "core_deck",
+      "revision": "r02",
+      "category": "core",
+      "title": "What Is the FoundUp Mall?",
+      "subtitle": "Fractal Mall tile, shared player & My Mall",
+      "summary": "One tile opens five inner surfaces while sharing one WikiTube player and preserving your return path.",
+      "routing_gate": "public-guest",
+      "enter_url": "https://play.foundups.com/",
+      "enter_label": "Open Play FoundUps Mall",
+      "public_docs_id": "mall",
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          9.0,
+          9.0,
+          9.0,
+          9.0
+        ]
+      },
+      "wikitube_media": {
+        "title": "The Fractal Mall",
+        "source_url": "/media/mall-intro/mall.mp4",
+        "captions_url": "/media/mall-intro/mall.vtt"
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "The Mall · r02",
+          "title": "A FoundUp starts as one tile.",
+          "words": "Open a tile to explore its people, code, tools, media, and documentation without losing where you came from.",
+          "art": "/media/fractal-mall/cube-children.jpg",
+          "art_alt": "One Mall cube opening into five inner tiles"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Shared Stage",
+          "title": "One WikiTube player across projects.",
+          "words": "Two FoundUps can share a single media and document stage while following attribution back to the originating project.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "Grid of drawers with one red drawer open"
+        },
+        {
+          "index": 3,
+          "eyebrow": "Adaptation",
+          "title": "Personalize without breaking the original.",
+          "words": "Open FoundUps let participants adapt workflows for local communities while keeping provenance intact.",
+          "art": "/overview/art/camera.webp",
+          "art_alt": "Phone with red and neutral tiles"
+        },
+        {
+          "index": 4,
+          "eyebrow": "Next Step",
+          "title": "Enter Play FoundUps when ready.",
+          "words": "Discovery stays safe and read-only here until you choose Enter FoundUp to open the Mall.",
+          "art": "/overview/art/enter.webp",
+          "art_alt": "Open red doorway"
+        }
+      ]
+    },
+    {
+      "id": "foundups-economic-engine",
+      "foundup_id": "mall",
+      "kind": "core_deck",
+      "revision": "r05",
+      "category": "core",
+      "title": "FoundUps Economic Engine",
+      "subtitle": "Return on Compute & CABR architecture",
+      "summary": "Compute funds verified work; CABR measures contribution; ROC tracks earned participation.",
+      "routing_gate": "public-guest",
+      "enter_url": "/litepaper.html",
+      "enter_label": "Read FoundUps Litepaper",
+      "public_docs_id": "mall",
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          10.0,
+          10.0,
+          10.0
+        ]
+      },
+      "wikitube_media": {
+        "title": "Inside the Kitchen",
+        "source_url": "/media/mall-intro/kitchen.mp4",
+        "captions_url": "/media/mall-intro/kitchen.vtt"
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Compute Engine · r05",
+          "title": "Point compute at validated ideas.",
+          "words": "FoundUps replaces closed startup gatekeeping with bounded agent work and transparent protocol verification.",
+          "art": "/overview/art/reinvest.webp",
+          "art_alt": "Red funnel distributing blocks into trays"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Verification",
+          "title": "Work is measured before rewards.",
+          "words": "CABR tracks verified contribution across code, research, media, and testing without speculative financial promises.",
+          "art": "/overview/art/council.webp",
+          "art_alt": "Chairs around a red hexagonal table"
+        },
+        {
+          "index": 3,
+          "eyebrow": "Access Boundary",
+          "title": "Individual participation under explicit terms.",
+          "words": "Access gates distinguish public discovery from member-only entry and private team or prospectus review.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Red bridge crossing a gap"
+        }
+      ]
+    },
+    {
+      "id": "classaction",
+      "foundup_id": "classaction",
+      "kind": "portfolio_entry",
+      "category": "civic",
+      "title": "ClassAction",
+      "subtitle": "Public legal research, governed proposals, and counsel entry",
+      "summary": "Public legal research, governed case proposals, and counsel entry POC inside p.fMALL. Stage 1 uses public-approved sources and synthetic demo flows only; not a law firm and provides no legal advice.",
+      "routing_gate": "public-guest",
+      "invite_required": false,
+      "enter_url": "/member/?foundup=classaction",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": "classaction",
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · civic",
+          "title": "ClassAction",
+          "words": "Public legal research, governed case proposals, and counsel entry POC inside p.fMALL. Stage 1 uses public-approved sources and synthetic demo flows only; not a law firm and provides no legal advice.",
+          "art": "/overview/art/council.webp",
+          "art_alt": "ClassAction illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Public Guest",
+          "words": "Public guest access is open through the explicit Enter FoundUp action.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "esingularity_001",
+      "foundup_id": "esingularity_001",
+      "kind": "portfolio_entry",
+      "category": "community",
+      "title": "eSingularity.ai",
+      "subtitle": "温泉を守る。福井のAIの未来をつくる。",
+      "summary": "Regional AI infrastructure FoundUp for Fukui: AI Koban, three-site feasibility, Japan Hyperscaler Report research, and the YUMORI public-asset/community-reuse program.",
+      "routing_gate": "public-guest",
+      "invite_required": false,
+      "enter_url": "https://esingularity.ai/",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · community",
+          "title": "eSingularity.ai",
+          "words": "Regional AI infrastructure FoundUp for Fukui: AI Koban, three-site feasibility, Japan Hyperscaler Report research, and the YUMORI public-asset/community-reuse program.",
+          "art": "/overview/art/science.webp",
+          "art_alt": "eSingularity.ai illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Public Guest",
+          "words": "Public guest access is open through the explicit Enter FoundUp action.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "hpc",
+      "foundup_id": "hpc",
+      "kind": "portfolio_entry",
+      "category": "media",
+      "title": "Hasan Piker Coalition",
+      "subtitle": "Independent political commentary and satire",
+      "summary": "A curated political-media FoundUp starting with the SchumerOUT collection of Move2Japan Shorts.",
+      "routing_gate": "public-guest",
+      "invite_required": false,
+      "enter_url": "https://hpc.foundups.com/",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · media",
+          "title": "Hasan Piker Coalition",
+          "words": "A curated political-media FoundUp starting with the SchumerOUT collection of Move2Japan Shorts.",
+          "art": "/overview/art/problems.webp",
+          "art_alt": "Hasan Piker Coalition illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Public Guest",
+          "words": "Public guest access is open through the explicit Enter FoundUp action.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "move2japan",
+      "foundup_id": "move2japan",
+      "kind": "portfolio_entry",
+      "category": "travel",
+      "title": "Move2Japan",
+      "subtitle": "Find Japanese homes in English",
+      "summary": "English discovery of source-listed Japanese homes inside the existing Foundups Mall shell. Public housing POC only; account-linked publishing and paid services remain future stages.",
+      "routing_gate": "public-guest",
+      "invite_required": false,
+      "enter_url": "/f/move2japan",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · travel",
+          "title": "Move2Japan",
+          "words": "English discovery of source-listed Japanese homes inside the existing Foundups Mall shell. Public housing POC only; account-linked publishing and paid services remain future stages.",
+          "art": "/overview/art/farm.webp",
+          "art_alt": "Move2Japan illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Public Guest",
+          "words": "Public guest access is open through the explicit Enter FoundUp action.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "holoindex_prod_01",
+      "foundup_id": "holoindex_prod_01",
+      "kind": "portfolio_entry",
+      "category": "infrastructure",
+      "title": "HoloIndex",
+      "subtitle": "System Knowledge Retrieval",
+      "summary": "Enterprise-grade artifact and memory retrieval system for the p.fMALL shell.",
+      "routing_gate": "public-guest",
+      "invite_required": false,
+      "enter_url": "/f/holoindex_prod_01",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · infrastructure",
+          "title": "HoloIndex",
+          "words": "Enterprise-grade artifact and memory retrieval system for the p.fMALL shell.",
+          "art": "/overview/art/skill.webp",
+          "art_alt": "HoloIndex illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Public Guest",
+          "words": "Public guest access is open through the explicit Enter FoundUp action.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "autopost",
+      "foundup_id": "autopost",
+      "kind": "portfolio_entry",
+      "category": "media",
+      "title": "AutoPost",
+      "subtitle": "Media FoundUp",
+      "summary": "AutoPost discovery entry.",
+      "routing_gate": "public-guest",
+      "invite_required": false,
+      "enter_url": "https://foundup-japan-ai-autopost-camera-56566376153.us-west1.run.app/",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · media",
+          "title": "AutoPost",
+          "words": "AutoPost discovery entry.",
+          "art": "/overview/art/camera.webp",
+          "art_alt": "AutoPost illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Public Guest",
+          "words": "Public guest access is open through the explicit Enter FoundUp action.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "gotjunk_001",
+      "foundup_id": "gotjunk_001",
+      "kind": "portfolio_entry",
+      "category": "marketplace",
+      "title": "GotJunk",
+      "subtitle": "Turn your junk into someone's treasure",
+      "summary": "Peer-to-peer marketplace for selling unwanted items. List it, price it, move it.",
+      "routing_gate": "member-only",
+      "invite_required": true,
+      "enter_url": "/member/foundup.html?id=gotjunk_001",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · marketplace",
+          "title": "GotJunk",
+          "words": "Peer-to-peer marketplace for selling unwanted items. List it, price it, move it.",
+          "art": "/overview/art/proof.webp",
+          "art_alt": "GotJunk illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Member Only",
+          "words": "Member admission and terms acceptance are required before entering this FoundUp.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "kosei",
+      "foundup_id": "kosei",
+      "kind": "portfolio_entry",
+      "category": "media",
+      "title": "Kosei AI Systems",
+      "subtitle": "AI content automation for businesses",
+      "summary": "AI content automation service for businesses. Audit funnel, onboarding, client workspace, white-label config.",
+      "routing_gate": "member-only",
+      "invite_required": true,
+      "enter_url": "/member/foundup.html?id=kosei",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · media",
+          "title": "Kosei AI Systems",
+          "words": "AI content automation service for businesses. Audit funnel, onboarding, client workspace, white-label config.",
+          "art": "/overview/art/startup.webp",
+          "art_alt": "Kosei AI Systems illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Member Only",
+          "words": "Member admission and terms acceptance are required before entering this FoundUp.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "voteballots",
+      "foundup_id": "voteballots",
+      "kind": "portfolio_entry",
+      "category": "civic",
+      "title": "Vote/Ballots",
+      "subtitle": "Follow the money. Know your candidates.",
+      "summary": "AI-native political transparency application. Exposes campaign funding sources, dark money trails, and attack ad origins with explicit evidence labeling.",
+      "routing_gate": "member-only",
+      "invite_required": true,
+      "enter_url": "/member/foundup.html?id=voteballots",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · civic",
+          "title": "Vote/Ballots",
+          "words": "AI-native political transparency application. Exposes campaign funding sources, dark money trails, and attack ad origins with explicit evidence labeling.",
+          "art": "/overview/art/council.webp",
+          "art_alt": "Vote/Ballots illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Member Only",
+          "words": "Member admission and terms acceptance are required before entering this FoundUp.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "trade",
+      "foundup_id": "trade",
+      "kind": "portfolio_entry",
+      "category": "trading",
+      "title": "Trade",
+      "subtitle": "Compute into market intelligence",
+      "summary": "Autonomous trading intelligence and execution FoundUp. Market-adapter driven, chain-agnostic.",
+      "routing_gate": "member-only",
+      "invite_required": true,
+      "enter_url": "/member/foundup.html?id=trade",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · trading",
+          "title": "Trade",
+          "words": "Autonomous trading intelligence and execution FoundUp. Market-adapter driven, chain-agnostic.",
+          "art": "/overview/art/reinvest.webp",
+          "art_alt": "Trade illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Member Only",
+          "words": "Member admission and terms acceptance are required before entering this FoundUp.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "magadoom_001",
+      "foundup_id": "magadoom_001",
+      "kind": "portfolio_entry",
+      "category": "games",
+      "title": "MAGADOOM",
+      "subtitle": "Gamified moderation for live streams",
+      "summary": "Gamified moderation engine. Quake-style fragging XP from YouTube live chat timeouts.",
+      "routing_gate": "member-only",
+      "invite_required": true,
+      "enter_url": "/member/foundup.html?id=magadoom_001",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · games",
+          "title": "MAGADOOM",
+          "words": "Gamified moderation engine. Quake-style fragging XP from YouTube live chat timeouts.",
+          "art": "/overview/art/chuck.webp",
+          "art_alt": "MAGADOOM illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Member Only",
+          "words": "Member admission and terms acceptance are required before entering this FoundUp.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "antifafm_001",
+      "foundup_id": "antifafm_001",
+      "kind": "portfolio_entry",
+      "category": "media",
+      "title": "antifaFM",
+      "subtitle": "24/7 resistance radio",
+      "summary": "24/7 headless radio broadcaster with visual layers. Bridges Icecast to YouTube Live via FFmpeg.",
+      "routing_gate": "member-only",
+      "invite_required": true,
+      "enter_url": "/member/foundup.html?id=antifafm_001",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · media",
+          "title": "antifaFM",
+          "words": "24/7 headless radio broadcaster with visual layers. Bridges Icecast to YouTube Live via FFmpeg.",
+          "art": "/overview/art/problems.webp",
+          "art_alt": "antifaFM illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Member Only",
+          "words": "Member admission and terms acceptance are required before entering this FoundUp.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "kids_episodes",
+      "foundup_id": "kids_episodes",
+      "kind": "portfolio_entry",
+      "category": "ai-education",
+      "title": "Kids Episodes",
+      "subtitle": "Stories become short learning episodes",
+      "summary": "Turn a story into linked 15-second educational music and activity episodes in the EDUIT context. Autonomous story production is planned; a local editor/renderer component exists.",
+      "routing_gate": "member-only",
+      "invite_required": true,
+      "enter_url": "/member/foundup.html?id=kids_episodes",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · ai-education",
+          "title": "Kids Episodes",
+          "words": "Turn a story into linked 15-second educational music and activity episodes in the EDUIT context. Autonomous story production is planned; a local editor/renderer component exists.",
+          "art": "/overview/art/chickens.webp",
+          "art_alt": "Kids Episodes illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Member Only",
+          "words": "Member admission and terms acceptance are required before entering this FoundUp.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "eduit",
+      "foundup_id": "eduit",
+      "kind": "portfolio_entry",
+      "category": "ai-education",
+      "title": "EDUIT",
+      "subtitle": "Ai-Education FoundUp",
+      "summary": "Education Using Information Technology: autonomous browser-first learning through play, with Play EDUIT as the first proposed module.",
+      "routing_gate": "member-only",
+      "invite_required": true,
+      "enter_url": "/member/foundup.html?id=eduit",
+      "enter_label": "Enter FoundUp",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · ai-education",
+          "title": "EDUIT",
+          "words": "Education Using Information Technology: autonomous browser-first learning through play, with Play EDUIT as the first proposed module.",
+          "art": "/overview/art/idea.webp",
+          "art_alt": "EDUIT illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Member Only",
+          "words": "Member admission and terms acceptance are required before entering this FoundUp.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "science_swarm_hub",
+      "foundup_id": "science_swarm_hub",
+      "kind": "portfolio_entry",
+      "category": "science",
+      "title": "Science Swarm Hub",
+      "subtitle": "Science FoundUp",
+      "summary": "Science Swarm Hub discovery entry.",
+      "routing_gate": "discovery-only",
+      "invite_required": false,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          8.0,
+          8.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Portfolio · science",
+          "title": "Science Swarm Hub",
+          "words": "Science Swarm Hub discovery entry.",
+          "art": "/overview/art/science.webp",
+          "art_alt": "Science Swarm Hub illustration"
+        },
+        {
+          "index": 2,
+          "eyebrow": "Access Gate",
+          "title": "Discovery Only",
+          "words": "Discovery-only stage: explore overview material in place; no live workspace route is open yet.",
+          "art": "/overview/art/mall.webp",
+          "art_alt": "FoundUp Mall drawer grid illustration"
+        }
+      ]
+    },
+    {
+      "id": "staged-portfolio-01",
+      "foundup_id": "staged-portfolio-01",
+      "kind": "portfolio_entry",
+      "category": "staged",
+      "title": "Staged Portfolio Entry 01",
+      "subtitle": "Private discovery staging slot",
+      "summary": "Held behind private discovery staging until registry public-surface approval.",
+      "routing_gate": "discovery-only",
+      "invite_required": true,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": false,
+      "staged_private": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          6.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Private Discovery Staging",
+          "title": "Staged Portfolio Entry 01",
+          "words": "This incubating slot is staged privately and excluded from public navigation until approved.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Private staging boundary illustration"
+        }
+      ]
+    },
+    {
+      "id": "staged-portfolio-02",
+      "foundup_id": "staged-portfolio-02",
+      "kind": "portfolio_entry",
+      "category": "staged",
+      "title": "Staged Portfolio Entry 02",
+      "subtitle": "Private discovery staging slot",
+      "summary": "Held behind private discovery staging until registry public-surface approval.",
+      "routing_gate": "discovery-only",
+      "invite_required": true,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": false,
+      "staged_private": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          6.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Private Discovery Staging",
+          "title": "Staged Portfolio Entry 02",
+          "words": "This incubating slot is staged privately and excluded from public navigation until approved.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Private staging boundary illustration"
+        }
+      ]
+    },
+    {
+      "id": "staged-portfolio-03",
+      "foundup_id": "staged-portfolio-03",
+      "kind": "portfolio_entry",
+      "category": "staged",
+      "title": "Staged Portfolio Entry 03",
+      "subtitle": "Private discovery staging slot",
+      "summary": "Held behind private discovery staging until registry public-surface approval.",
+      "routing_gate": "discovery-only",
+      "invite_required": true,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": false,
+      "staged_private": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          6.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Private Discovery Staging",
+          "title": "Staged Portfolio Entry 03",
+          "words": "This incubating slot is staged privately and excluded from public navigation until approved.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Private staging boundary illustration"
+        }
+      ]
+    },
+    {
+      "id": "staged-portfolio-04",
+      "foundup_id": "staged-portfolio-04",
+      "kind": "portfolio_entry",
+      "category": "staged",
+      "title": "Staged Portfolio Entry 04",
+      "subtitle": "Private discovery staging slot",
+      "summary": "Held behind private discovery staging until registry public-surface approval.",
+      "routing_gate": "discovery-only",
+      "invite_required": true,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": false,
+      "staged_private": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          6.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Private Discovery Staging",
+          "title": "Staged Portfolio Entry 04",
+          "words": "This incubating slot is staged privately and excluded from public navigation until approved.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Private staging boundary illustration"
+        }
+      ]
+    },
+    {
+      "id": "staged-portfolio-05",
+      "foundup_id": "staged-portfolio-05",
+      "kind": "portfolio_entry",
+      "category": "staged",
+      "title": "Staged Portfolio Entry 05",
+      "subtitle": "Private discovery staging slot",
+      "summary": "Held behind private discovery staging until registry public-surface approval.",
+      "routing_gate": "discovery-only",
+      "invite_required": true,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": false,
+      "staged_private": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          6.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Private Discovery Staging",
+          "title": "Staged Portfolio Entry 05",
+          "words": "This incubating slot is staged privately and excluded from public navigation until approved.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Private staging boundary illustration"
+        }
+      ]
+    },
+    {
+      "id": "staged-portfolio-06",
+      "foundup_id": "staged-portfolio-06",
+      "kind": "portfolio_entry",
+      "category": "staged",
+      "title": "Staged Portfolio Entry 06",
+      "subtitle": "Private discovery staging slot",
+      "summary": "Held behind private discovery staging until registry public-surface approval.",
+      "routing_gate": "discovery-only",
+      "invite_required": true,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": false,
+      "staged_private": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          6.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Private Discovery Staging",
+          "title": "Staged Portfolio Entry 06",
+          "words": "This incubating slot is staged privately and excluded from public navigation until approved.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Private staging boundary illustration"
+        }
+      ]
+    },
+    {
+      "id": "staged-portfolio-07",
+      "foundup_id": "staged-portfolio-07",
+      "kind": "portfolio_entry",
+      "category": "staged",
+      "title": "Staged Portfolio Entry 07",
+      "subtitle": "Private discovery staging slot",
+      "summary": "Held behind private discovery staging until registry public-surface approval.",
+      "routing_gate": "discovery-only",
+      "invite_required": true,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": false,
+      "staged_private": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          6.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Private Discovery Staging",
+          "title": "Staged Portfolio Entry 07",
+          "words": "This incubating slot is staged privately and excluded from public navigation until approved.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Private staging boundary illustration"
+        }
+      ]
+    },
+    {
+      "id": "staged-portfolio-08",
+      "foundup_id": "staged-portfolio-08",
+      "kind": "portfolio_entry",
+      "category": "staged",
+      "title": "Staged Portfolio Entry 08",
+      "subtitle": "Private discovery staging slot",
+      "summary": "Held behind private discovery staging until registry public-surface approval.",
+      "routing_gate": "discovery-only",
+      "invite_required": true,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": false,
+      "staged_private": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          6.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Private Discovery Staging",
+          "title": "Staged Portfolio Entry 08",
+          "words": "This incubating slot is staged privately and excluded from public navigation until approved.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Private staging boundary illustration"
+        }
+      ]
+    },
+    {
+      "id": "staged-portfolio-09",
+      "foundup_id": "staged-portfolio-09",
+      "kind": "portfolio_entry",
+      "category": "staged",
+      "title": "Staged Portfolio Entry 09",
+      "subtitle": "Private discovery staging slot",
+      "summary": "Held behind private discovery staging until registry public-surface approval.",
+      "routing_gate": "discovery-only",
+      "invite_required": true,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": false,
+      "staged_private": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          6.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Private Discovery Staging",
+          "title": "Staged Portfolio Entry 09",
+          "words": "This incubating slot is staged privately and excluded from public navigation until approved.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Private staging boundary illustration"
+        }
+      ]
+    },
+    {
+      "id": "staged-portfolio-10",
+      "foundup_id": "staged-portfolio-10",
+      "kind": "portfolio_entry",
+      "category": "staged",
+      "title": "Staged Portfolio Entry 10",
+      "subtitle": "Private discovery staging slot",
+      "summary": "Held behind private discovery staging until registry public-surface approval.",
+      "routing_gate": "discovery-only",
+      "invite_required": true,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": false,
+      "staged_private": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          6.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Private Discovery Staging",
+          "title": "Staged Portfolio Entry 10",
+          "words": "This incubating slot is staged privately and excluded from public navigation until approved.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Private staging boundary illustration"
+        }
+      ]
+    },
+    {
+      "id": "staged-portfolio-11",
+      "foundup_id": "staged-portfolio-11",
+      "kind": "portfolio_entry",
+      "category": "staged",
+      "title": "Staged Portfolio Entry 11",
+      "subtitle": "Private discovery staging slot",
+      "summary": "Held behind private discovery staging until registry public-surface approval.",
+      "routing_gate": "discovery-only",
+      "invite_required": true,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": false,
+      "staged_private": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          6.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Private Discovery Staging",
+          "title": "Staged Portfolio Entry 11",
+          "words": "This incubating slot is staged privately and excluded from public navigation until approved.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Private staging boundary illustration"
+        }
+      ]
+    },
+    {
+      "id": "staged-portfolio-12",
+      "foundup_id": "staged-portfolio-12",
+      "kind": "portfolio_entry",
+      "category": "staged",
+      "title": "Staged Portfolio Entry 12",
+      "subtitle": "Private discovery staging slot",
+      "summary": "Held behind private discovery staging until registry public-surface approval.",
+      "routing_gate": "discovery-only",
+      "invite_required": true,
+      "enter_url": null,
+      "enter_label": "Discovery Only",
+      "public_docs_id": null,
+      "public_visible": false,
+      "staged_private": true,
+      "narration": {
+        "engine": "kokoro-82m",
+        "voice_id": "af_heart",
+        "speaker": "Heart",
+        "durations": [
+          6.0
+        ]
+      },
+      "slides": [
+        {
+          "index": 1,
+          "eyebrow": "Private Discovery Staging",
+          "title": "Staged Portfolio Entry 12",
+          "words": "This incubating slot is staged privately and excluded from public navigation until approved.",
+          "art": "/overview/art/chasm.webp",
+          "art_alt": "Private staging boundary illustration"
+        }
+      ]
+    }
+  ]
+}
