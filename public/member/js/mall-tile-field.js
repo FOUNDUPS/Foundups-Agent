@@ -2592,7 +2592,7 @@
       (candidate && item.public_plan_url === 'https://github.com/FOUNDUPS/Foundups-Agent/blob/72a3182c70974f0523be91d5ce4bd32808d824bc/modules/foundups/docs/PFMALL_OPPORTUNITY_INSTANCE_MODEL.md'
         ? '<a class="mall-card-plan" href="' + escapeAttr(item.public_plan_url) + '" target="_blank" rel="noopener noreferrer">Read public plan (new tab)</a>' : '') +
       ((watchInMall || item.videos?.length || item.video_pages?.catalog) ? '<button type="button" class="mall-tile-osp-play"' + (watchInMall ? ' data-watch-in-mall="hpc"' : '') + '>' + (watchInMall ? 'Watch in Mall' : 'Play queue') + '</button>' : '') +
-      (canonical === 'eduit' ? '<button type="button" class="mall-tile-interactive-launch" data-interactive-foundup="eduit" data-interactive-id="sumophonics">Play Sumo Phonics</button>' : '') +
+      (canonical === 'eduit' ? '<button type="button" class="mall-tile-interactive-launch" data-interactive-foundup="eduit" data-interactive-id="games">Open EDUIT Games</button><button type="button" class="mall-tile-interactive-launch" data-interactive-foundup="eduit" data-interactive-id="sumophonics">Play Sumo Phonics</button>' : '') +
       (publicUrl ? '<a class="mall-card-public-launch" data-public-launch-id="' + escapeAttr(item.foundup_id || '') +
         '" href="' + escapeAttr(publicUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(publicLaunchLabel(item)) + '</a>' : '') +
       (canonical ? '<button type="button" class="mall-card-enter" data-canonical-foundup-id="' +
@@ -3362,8 +3362,7 @@
             }
           });
         }
-        var interactiveLaunch = tile.querySelector('.mall-tile-interactive-launch');
-        if (interactiveLaunch) {
+        tile.querySelectorAll('.mall-tile-interactive-launch').forEach(function(interactiveLaunch) {
           interactiveLaunch.addEventListener('click', function(e) {
             e.stopPropagation();
             if (tapGuardActive) return;
@@ -3376,7 +3375,7 @@
               openDesktopVideo(idx, false, { tileActivation: true, autoplay: false, interactiveId: activityId });
             }
           });
-        }
+        });
       }
       if (typeof tile.querySelectorAll === 'function') {
         tile.querySelectorAll('.mall-card-expand-detail').forEach(function(detailBtn) {
@@ -4063,6 +4062,24 @@
             foundupId: foundupId,
             rootScope: fixedVideoField ? foundupId : 'mall',
             title: 'Sumo Phonics'
+          };
+        }
+        if (requestedKind === 'games') {
+          if (foundupId !== 'eduit' || (record.canonical_foundup_id && record.canonical_foundup_id !== 'eduit')) return null;
+          return {
+            kind: 'interactive',
+            activityId: 'games',
+            tileId: 'eduit:games',
+            foundupId: foundupId,
+            rootScope: fixedVideoField ? foundupId : 'mall',
+            title: 'EDUIT Games',
+            storytime: {
+              identityId: 'kids_episodes',
+              route: '/eduit/storytime/',
+              embedRoute: '/eduit/storytime/?embed=1',
+              title: 'Storytime · Little Shrew'
+            },
+            leaves: ['storytime', 'sumophonics']
           };
         }
         if (requestedKind && requestedKind !== 'about') return null;

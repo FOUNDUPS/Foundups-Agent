@@ -68,6 +68,17 @@
 
   var VALID_LETTERS = new Set(PHONEME_ROUNDS.map(function (r) { return r.letter; }));
 
+  var STORYTIME_CONFIG = Object.freeze({
+    identityId: 'kids_episodes',
+    activityId: 'storytime',
+    tileId: 'eduit:storytime',
+    foundupId: 'eduit',
+    title: 'Storytime · Little Shrew',
+    subtitle: 'Listen and guide the woodland family home.',
+    route: '/eduit/storytime/',
+    embedRoute: '/eduit/storytime/?embed=1'
+  });
+
   function validateInteractiveLeaf(leaf) {
     if (!leaf || typeof leaf !== 'object' || Array.isArray(leaf)) return false;
     return leaf.kind === 'interactive' &&
@@ -75,6 +86,36 @@
       leaf.foundupId === 'eduit' &&
       leaf.tileId === 'eduit:sumophonics' &&
       ['mall', 'eduit'].includes(leaf.rootScope);
+  }
+
+  function validateStorytimeLeaf(leaf) {
+    if (!leaf || typeof leaf !== 'object' || Array.isArray(leaf)) return false;
+    return leaf.identityId === STORYTIME_CONFIG.identityId &&
+      leaf.foundupId === 'eduit' &&
+      leaf.route === STORYTIME_CONFIG.route &&
+      leaf.embedRoute === STORYTIME_CONFIG.embedRoute;
+  }
+
+  function validateGamesLeaf(leaf) {
+    if (!leaf || typeof leaf !== 'object' || Array.isArray(leaf)) return false;
+    var hasStorytime = Boolean(
+      leaf.storytime &&
+      validateStorytimeLeaf({
+        identityId: leaf.storytime.identityId,
+        foundupId: leaf.foundupId,
+        route: leaf.storytime.route,
+        embedRoute: leaf.storytime.embedRoute
+      })
+    );
+    var leaves = Array.isArray(leaf.leaves) ? leaf.leaves : [];
+    return leaf.kind === 'interactive' &&
+      leaf.activityId === 'games' &&
+      leaf.foundupId === 'eduit' &&
+      leaf.tileId === 'eduit:games' &&
+      ['mall', 'eduit'].includes(leaf.rootScope) &&
+      hasStorytime &&
+      leaves.includes('storytime') &&
+      leaves.includes('sumophonics');
   }
 
   function cloneState(state) {
@@ -494,10 +535,303 @@
     };
   }
 
+  function mountGames(hostEl, options) {
+    if (!hostEl) return null;
+    options = options || {};
+    var onExit = typeof options.onExit === 'function' ? options.onExit : null;
+    var onStateChange = typeof options.onStateChange === 'function' ? options.onStateChange : null;
+
+    var initial = options.state && typeof options.state === 'object' ? options.state : {};
+    var state = {
+      view: (initial.view === 'storytime' || initial.view === 'sumophonics') ? initial.view : 'home',
+      selectedActivity: (initial.selectedActivity === 'storytime' || initial.selectedActivity === 'sumophonics')
+        ? initial.selectedActivity
+        : null,
+      sumoState: initial.sumoState && typeof initial.sumoState === 'object' ? cloneState(initial.sumoState) : null
+    };
+
+    var root = document.createElement('section');
+    root.className = 'eduit-games-stage';
+    root.setAttribute('role', 'region');
+    root.setAttribute('aria-label', 'EDUIT Games');
+    root.tabIndex = -1;
+
+    var activeSumoController = null;
+    var activeStoryFrame = null;
+    var disposed = false;
+
+    function cloneGamesState() {
+      return {
+        view: state.view,
+        selectedActivity: state.selectedActivity,
+        sumoState: state.sumoState ? cloneState(state.sumoState) : null
+      };
+    }
+
+    function notifyGamesState() {
+      if (onStateChange) onStateChange(cloneGamesState());
+    }
+
+    function stopChildActivities() {
+      if (activeSumoController) {
+        try { activeSumoController.dispose(); } catch (e) { /* already stopped */ }
+        activeSumoController = null;
+      }
+      if (activeStoryFrame) {
+        try { activeStoryFrame.setAttribute('src', 'about:blank'); } catch (e) { /* ignore */ }
+        activeStoryFrame = null;
+      }
+    }
+
+    function focusActivityCard(activityId) {
+      if (!activityId) return;
+      var card = root.querySelector('[data-eduit-activity="' + activityId + '"]');
+      if (card && typeof card.focus === 'function') card.focus();
+    }
+
+    function openActivity(activityId) {
+      if (disposed) return false;
+      if (activityId !== 'storytime' && activityId !== 'sumophonics') return false;
+      stopChildActivities();
+      state.selectedActivity = activityId;
+      state.view = activityId;
+      notifyGamesState();
+      renderView();
+      return true;
+    }
+
+    function returnToGamesHome(meta) {
+      if (disposed) return;
+      var previous = state.selectedActivity || state.view;
+      stopChildActivities();
+      state.view = 'home';
+      if (previous === 'storytime' || previous === 'sumophonics') {
+        state.selectedActivity = previous;
+      }
+      if (meta && meta.state) state.sumoState = cloneState(meta.state);
+      notifyGamesState();
+      renderView();
+      focusActivityCard(state.selectedActivity);
+    }
+
+    function renderHome() {
+      root.dataset.eduitGamesHome = 'true';
+      root.dataset.eduitGamesView = 'home';
+
+      var head = document.createElement('div');
+      head.className = 'eduit-games-head';
+
+      var headText = document.createElement('div');
+      var title = document.createElement('h3');
+      title.className = 'eduit-games-title';
+      title.textContent = 'EDUIT Games';
+      var subtitle = document.createElement('p');
+      subtitle.className = 'eduit-games-subtitle';
+      subtitle.textContent = 'Choose a story or a sound game.';
+      headText.appendChild(title);
+      headText.appendChild(subtitle);
+
+      var backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.className = 'sumo-btn eduit-games-back-btn';
+      backBtn.textContent = 'Back';
+      backBtn.setAttribute('aria-label', 'Back to Mall');
+      backBtn.addEventListener('click', function () {
+        stopChildActivities();
+        if (onExit) onExit({ reason: 'back', state: cloneGamesState() });
+      });
+
+      head.appendChild(headText);
+      head.appendChild(backBtn);
+
+      var cards = document.createElement('div');
+      cards.className = 'eduit-games-cards';
+      cards.setAttribute('role', 'list');
+
+      var storyCard = document.createElement('button');
+      storyCard.type = 'button';
+      storyCard.className = 'sumo-btn eduit-games-card';
+      storyCard.dataset.eduitActivity = 'storytime';
+      storyCard.dataset.storytimeIdentity = STORYTIME_CONFIG.identityId;
+      storyCard.dataset.storytimeRoute = STORYTIME_CONFIG.route;
+      if (state.selectedActivity === 'storytime') {
+        storyCard.dataset.selected = 'true';
+        storyCard.setAttribute('aria-current', 'true');
+      }
+      var storyHeading = document.createElement('span');
+      storyHeading.className = 'eduit-games-card-title';
+      storyHeading.textContent = 'Storytime';
+      var storyDesc = document.createElement('span');
+      storyDesc.className = 'eduit-games-card-desc';
+      storyDesc.textContent = 'Little Shrew woodland story adventure.';
+      storyCard.appendChild(storyHeading);
+      storyCard.appendChild(storyDesc);
+      storyCard.addEventListener('click', function () { openActivity('storytime'); });
+
+      var sumoCard = document.createElement('button');
+      sumoCard.type = 'button';
+      sumoCard.className = 'sumo-btn eduit-games-card';
+      sumoCard.dataset.eduitActivity = 'sumophonics';
+      sumoCard.dataset.sumoTileId = 'eduit:sumophonics';
+      if (state.selectedActivity === 'sumophonics') {
+        sumoCard.dataset.selected = 'true';
+        sumoCard.setAttribute('aria-current', 'true');
+      }
+      var sumoHeading = document.createElement('span');
+      sumoHeading.className = 'eduit-games-card-title';
+      sumoHeading.textContent = 'Sumo Phonics';
+      var sumoDesc = document.createElement('span');
+      sumoDesc.className = 'eduit-games-card-desc';
+      sumoDesc.textContent = 'Listen and match letter sounds.';
+      sumoCard.appendChild(sumoHeading);
+      sumoCard.appendChild(sumoDesc);
+      sumoCard.addEventListener('click', function () { openActivity('sumophonics'); });
+
+      cards.appendChild(storyCard);
+      cards.appendChild(sumoCard);
+
+      var grownup = document.createElement('details');
+      grownup.className = 'sumo-grownup-explainer eduit-grownup-notes';
+      var summary = document.createElement('summary');
+      summary.textContent = 'For grown-ups (history & sources stay apart from play)';
+      var noteP = document.createElement('p');
+      noteP.textContent = 'Child play stays inside Storytime and Sumo Phonics with no accounts, no profiles, and no recording. Adult video history, development logs, and project references live separately in the Watch TV lane.';
+      var storyLink = document.createElement('a');
+      storyLink.href = STORYTIME_CONFIG.route;
+      storyLink.target = '_blank';
+      storyLink.rel = 'noopener noreferrer';
+      storyLink.textContent = 'Open standalone Storytime page';
+      grownup.appendChild(summary);
+      grownup.appendChild(noteP);
+      grownup.appendChild(storyLink);
+
+      root.replaceChildren(head, cards, grownup);
+    }
+
+    function renderStorytime() {
+      root.dataset.eduitGamesHome = 'false';
+      root.dataset.eduitGamesView = 'storytime';
+
+      var pane = document.createElement('div');
+      pane.className = 'eduit-storytime-stage';
+      pane.dataset.eduitStorytimeStage = 'true';
+      pane.dataset.storytimeIdentity = STORYTIME_CONFIG.identityId;
+
+      var toolbar = document.createElement('div');
+      toolbar.className = 'eduit-storytime-bar';
+
+      var returnBtn = document.createElement('button');
+      returnBtn.type = 'button';
+      returnBtn.className = 'sumo-btn eduit-games-return-btn';
+      returnBtn.dataset.eduitGamesReturn = 'true';
+      returnBtn.textContent = 'Back to Games';
+      returnBtn.setAttribute('aria-label', 'Back to EDUIT Games');
+      returnBtn.addEventListener('click', function () { returnToGamesHome({ reason: 'back' }); });
+
+      var heading = document.createElement('span');
+      heading.className = 'eduit-storytime-title';
+      heading.textContent = STORYTIME_CONFIG.title;
+
+      var fullLink = document.createElement('a');
+      fullLink.className = 'eduit-storytime-link';
+      fullLink.href = STORYTIME_CONFIG.route;
+      fullLink.target = '_blank';
+      fullLink.rel = 'noopener noreferrer';
+      fullLink.textContent = 'Open page';
+
+      toolbar.appendChild(returnBtn);
+      toolbar.appendChild(heading);
+      toolbar.appendChild(fullLink);
+
+      var frame = document.createElement('iframe');
+      frame.className = 'eduit-storytime-frame';
+      frame.src = STORYTIME_CONFIG.embedRoute;
+      frame.setAttribute('src', STORYTIME_CONFIG.embedRoute);
+      frame.title = STORYTIME_CONFIG.title;
+      frame.setAttribute('title', STORYTIME_CONFIG.title);
+      frame.setAttribute('allow', 'autoplay');
+      activeStoryFrame = frame;
+
+      pane.appendChild(toolbar);
+      pane.appendChild(frame);
+      root.replaceChildren(pane);
+    }
+
+    function renderSumoPhonics() {
+      root.dataset.eduitGamesHome = 'false';
+      root.dataset.eduitGamesView = 'sumophonics';
+
+      var slot = document.createElement('div');
+      slot.className = 'eduit-games-sumo-slot';
+      root.replaceChildren(slot);
+
+      activeSumoController = mount(slot, {
+        state: state.sumoState,
+        onStateChange: function (nextSumoState) {
+          state.sumoState = cloneState(nextSumoState);
+          notifyGamesState();
+        },
+        onExit: function (meta) {
+          returnToGamesHome(meta);
+        }
+      });
+    }
+
+    function renderView() {
+      if (state.view === 'storytime') {
+        renderStorytime();
+      } else if (state.view === 'sumophonics') {
+        renderSumoPhonics();
+      } else {
+        renderHome();
+      }
+    }
+
+    function onKeyDown(event) {
+      if (!event || event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (state.view === 'home') {
+        stopChildActivities();
+        if (onExit) onExit({ reason: 'escape', state: cloneGamesState() });
+      } else {
+        returnToGamesHome({ reason: 'escape' });
+      }
+    }
+
+    root.addEventListener('keydown', onKeyDown);
+    renderView();
+    hostEl.replaceChildren(root);
+
+    return {
+      node: root,
+      openActivity: openActivity,
+      returnToHome: returnToGamesHome,
+      stopAudio: stopChildActivities,
+      getState: cloneGamesState,
+      dispose: function () {
+        disposed = true;
+        stopChildActivities();
+        root.removeEventListener('keydown', onKeyDown);
+      }
+    };
+  }
+
   window.eduitSumoPhonics = {
     PHONEME_ROUNDS: PHONEME_ROUNDS,
+    STORYTIME_CONFIG: STORYTIME_CONFIG,
     validateInteractiveLeaf: validateInteractiveLeaf,
+    validateStorytimeLeaf: validateStorytimeLeaf,
+    validateGamesLeaf: validateGamesLeaf,
     createSession: createSession,
-    mount: mount
+    mount: mount,
+    mountGames: mountGames
+  };
+
+  window.eduitGames = {
+    STORYTIME_CONFIG: STORYTIME_CONFIG,
+    validateStorytimeLeaf: validateStorytimeLeaf,
+    validateGamesLeaf: validateGamesLeaf,
+    mount: mountGames
   };
 })();

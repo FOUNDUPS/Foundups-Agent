@@ -1470,3 +1470,107 @@
 }
 .sumo-grownup-explainer a { color: #ffe074; }
 
+.eduit-games-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-height: 100%;
+  padding: 1rem 1.1rem;
+  color: #f8fafc;
+  background: radial-gradient(circle at top right, #193846, #0f172a 70%);
+}
+.eduit-games-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.eduit-games-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #ffe074;
+}
+.eduit-games-subtitle {
+  margin: 0.15rem 0 0;
+  font-size: 0.92rem;
+  color: #e2e8f0;
+}
+.eduit-games-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.8rem;
+}
+.eduit-games-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 84px;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  border-radius: 14px;
+  background: rgba(25, 56, 70, 0.78);
+  border: 1px solid rgba(255, 224, 116, 0.38);
+}
+.eduit-games-card[data-selected="true"] {
+  border-color: #ffe074;
+  background: rgba(255, 224, 116, 0.16);
+}
+.eduit-games-card:focus-visible,
+.eduit-games-back-btn:focus-visible,
+.eduit-games-return-btn:focus-visible,
+.eduit-storytime-link:focus-visible {
+  outline: 2px solid #ffe074;
+  outline-offset: 2px;
+}
+.eduit-games-card-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #ffe074;
+}
+.eduit-games-card-desc {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #e2e8f0;
+}
+.eduit-storytime-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-height: 100%;
+  flex: 1 1 auto;
+}
+.eduit-storytime-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.eduit-storytime-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #ffe074;
+}
+.eduit-storytime-link {
+  color: #ffe074;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.eduit-storytime-frame {
+  width: 100%;
+  min-height: 420px;
+  flex: 1 1 auto;
+  border: 1px solid rgba(255, 224, 116, 0.3);
+  border-radius: 14px;
+  background: #0f172a;
+}
+.eduit-games-sumo-slot {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
