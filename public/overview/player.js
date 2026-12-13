@@ -146,6 +146,13 @@
     show(move[e.key], {focus:true});
   });
   // A link to a specific slide is a reading position, including a return from chapter 2.
+  if (typeof window !== 'undefined' && window.foundupDeckScore && typeof window.foundupDeckScore.mount === 'function') {
+    window.foundupDeckScore.mount({
+      container: document.querySelector('.bar'),
+      main: stage,
+      document: document
+    });
+  }
   show(fromHash(), {write:false});
   if (!document.hidden && !/^#slide-\d+$/.test(location.hash)) start();
 })();
