@@ -1,5 +1,6 @@
 {
   "foundup_id": "shield",
+  "project_ticker": "SHIELD",
   "manifest_version": "1.0.0",
   "name": "Shield",
   "display_name": "Shield",

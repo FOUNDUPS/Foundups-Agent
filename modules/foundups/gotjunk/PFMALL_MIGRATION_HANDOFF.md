@@ -3,6 +3,10 @@
 Date: 2026-10-12 (JST). Status: approved architectural direction; migration NOT implemented.
 Source reviewed: main `4095ad9ee6042f4e9b5668bf4f6bf50c493c5964`.
 
+## December 2026 Shop integration update
+
+Shop is the common destination for browsing eligible GotJunk offers and approved merchant products. GotJunk continues to own capture history, offer terms, availability and pickup. Project one reference to the source listing, propagate withdrawals, and keep private reporting in its own workflow. The [Shop member journey and combined fixture](../shop/README.md#how-the-earlier-shop-work-fits) define what the refactor should preserve.
+
 ## Operator decision
 
 GotJunk predates Play FoundUps. Rework it as a FoundUp using the shared
@@ -106,3 +110,7 @@ Lexical Holo retrieval returned UNKNOWN freshness with an index gap; direct
 source reads resolved noisy results and stale documentation. No semantic
 freshness claim is made. WSP00 used the documented torch-free formula fallback;
 no detector measurement is claimed. No production settings or data changed.
+
+## Transport and ownership preview
+
+[Try a synthetic chair request](../ride/preview/index.html?source=gotjunk). The source owner authorizes the image and chooses either “move for me” or “the operator keeps it.” The quote records any hauling charge and item purchase price independently. Ownership changes on confirmed completion only for the latter case. Real listing approval and discovery evidence remain with GotJunk. This isolated preview uses its own synthetic item ID.

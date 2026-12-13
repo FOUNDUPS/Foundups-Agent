@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pickup preview · FoundUps</title>
+<link rel="stylesheet" href="preview.css">
+<script defer src="pickup.js"></script>
+<script defer src="interface.js"></script>
+</head>
+<body><main>
+<header><span>FoundUps · Offline preview</span><h1>Arrange a pickup</h1></header>
+<nav aria-label="Sample requests"><a href="?source=ride">Passenger ride</a><a href="?source=gotjunk">GotJunk item</a><a href="?source=shop">Shop delivery</a></nav>
+<article><div id="photo" hidden><img src="chair-fixture.jpg" width="720" height="480" alt="Illustration of the oak chair in this sample listing"><small>Sample listing image</small></div>
+<h2 id="title"></h2><p id="detail"></p>
+<div id="content" aria-live="polite"></div>
+<p id="error" role="alert"></p></article>
+<footer>Fictional members and approximate locations. This preview keeps its state in this page. Reload to start again.</footer>
+<noscript>Enable JavaScript to interact with the sample requests.</noscript>
+</main></body></html>

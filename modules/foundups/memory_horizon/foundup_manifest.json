@@ -1,5 +1,6 @@
 {
   "foundup_id": "memory_horizon",
+  "project_ticker": "MEMH",
   "manifest_version": "1.0.0",
   "name": "Memory Horizon",
   "display_name": "Memory Horizon",
