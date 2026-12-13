@@ -717,8 +717,7 @@
 
     // Restore field scope first (it resets projection to default)
     if (state.fieldScope && typeof tf.setFieldScope === 'function') {
-      tf.setFieldScope(state.fieldScope);
-      restored = true;
+      if (tf.setFieldScope(state.fieldScope) !== false) restored = true;
     } else if (!state.fieldScope && typeof tf.clearFieldScope === 'function') {
       tf.clearFieldScope();
     }

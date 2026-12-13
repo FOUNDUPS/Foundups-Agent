@@ -1,5 +1,19 @@
 # Member Area Interface
 
+## 2026-12-14 — Spoken Red Dog private member Mall creation (`MALL-REDDOG-MEMBER-CREATE-20261208`)
+
+### Session-Bound Ownership & Tenant Isolation
+- `window.mallTileField.setAuthenticatedMemberSession(session)` / `getAuthenticatedMemberSession()` and `window.redDog` (`setMemberAdmission(true)` + `setIdentity(clerkUser, userData)`) bind `owner` (`clerkUser.id`) and `tenant` (`tenant:<clerkUser.id>`) strictly from the authenticated session.
+- Unauthenticated/guest calls and any payload supplying mismatched `owner`, `owner_id`, `ownerId`, `tenant`, `tenant_id`, `tenantId`, `principalId`, or `principal_id` fail closed (`unauthenticated` / `owner_tenant_mismatch`) with zero state mutation.
+- Private member Malls persist under tenant-partitioned storage (`pfmall_member_malls_v1:<encodeURIComponent(tenant)>`) and reject records whose `owner` or `tenant` mismatches the active authenticated session.
+
+### Spoken Request -> Confirmation/Cancellation -> Exactly-Once Creation -> Return to Caller
+- Spoken requests (`"create my mall"`, `"create a private mall called <title>"`, etc.) via `window.redDog.handleSpokenRequest(utterance, { channel })`, `window.mallTileField.applyVoiceOrTextIntent(...)`, or `window.pfmallControlDispatcher.dispatch('voice_or_text_intent' | 'request_member_mall', ...)` capture the caller state (Flat Mall `fieldScope`/`projection`/`layoutMode`/`scrollTop`/`scrollLeft` or Fractal Mall `fractalGraph`/`navigationStack`/`currentFocusTileId`/`lens`) and stage an in-memory confirmation request without mutating `localStorage` or catalog state.
+- Explicit confirmation (`window.redDog.confirmMemberMall`, `confirm_member_mall`, `[data-reddog-member-mall-confirm]`, or spoken `"confirm"`/`"yes"` while pending) creates at most one private member-owned Mall inheriting HPC civic parent lineage (`parent_foundup_id: "hpc"`, `civic_parent_lineage: ["voteballots", "hpc"]`, `reference_architecture: "hpc"`, `visibility: "private"`) without mutating `hpc` or `modules/foundups/foundup_registry.json`.
+- Repeat creation requests and repeat confirmations return `{ ok: true, created: false, idempotent: true, mallCount: 1 }` referencing the member's existing private Mall.
+- Explicit cancellation (`window.redDog.cancelMemberMall`, `cancel_member_mall`, `[data-reddog-member-mall-cancel]`, or spoken `"cancel"`/`"no"` while pending) clears pending state with zero storage or scope mutation.
+- `window.redDog.returnToCaller()` / `window.mallTileField.returnToCaller()` / `return_member_mall_caller` / `[data-member-mall-return]` restores the captured caller Flat Mall or Fractal Mall state.
+
 ## 2026-12-05 — Pinned public HPC image Canvas candidate
 
 The existing Images HUD choice admits one already-public HPC banner through

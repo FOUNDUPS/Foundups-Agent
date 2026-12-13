@@ -722,13 +722,117 @@
     if (!tf || typeof tf.applyVoiceOrTextIntent !== 'function') {
       return { status: 'error', error: { code: 'api_unavailable', message: 'mallTileField.applyVoiceOrTextIntent not available' } };
     }
-    var intent = safeCall(function() { return tf.applyVoiceOrTextIntent(input, channel); });
+    var intent = safeCall(function() { return tf.applyVoiceOrTextIntent(input, channel, payload); });
     if (!intent || typeof intent !== 'object') {
       return { status: 'error', error: { code: 'runtime_failure', message: 'applyVoiceOrTextIntent returned no valid outcome' } };
+    }
+    if (intent.action === 'member_mall_denied') {
+      return {
+        status: 'error',
+        error: intent.error || { code: 'member_mall_denied', message: 'Authenticated member session required.' },
+        result: { applied: false, intent: intent }
+      };
+    }
+    if (intent.action === 'member_mall_confirm_required' ||
+        intent.action === 'member_mall_created' ||
+        intent.action === 'member_mall_idempotent' ||
+        intent.action === 'member_mall_cancelled') {
+      var scopeState = safeCall(function() { return typeof tf.getFieldScope === 'function' ? tf.getFieldScope() : null; });
+      emitEvent('state_changed', {
+        change: intent.action,
+        channel: channel,
+        intent: intent,
+        fieldScope: scopeState
+      });
+      return {
+        status: 'ok',
+        result: {
+          applied: intent.action !== 'member_mall_cancelled',
+          pending: intent.action === 'member_mall_confirm_required',
+          intent: intent,
+          fieldScope: scopeState
+        }
+      };
     }
     var state = safeCall(function() { return typeof tf.getFractalState === 'function' ? tf.getFractalState() : null; });
     emitEvent('state_changed', { change: 'fractal_intent', channel: channel, intent: intent, state: state });
     return { status: 'ok', result: { applied: !!intent.navigated, intent: intent, state: state } };
+  }
+
+  function cmdRequestMemberMall(payload) {
+    payload = payload || {};
+    var tf = (typeof window !== 'undefined') ? window.mallTileField : null;
+    if (!tf || typeof tf.requestMemberMallCreate !== 'function') {
+      return { status: 'error', error: { code: 'api_unavailable', message: 'mallTileField.requestMemberMallCreate not available' } };
+    }
+    var res = safeCall(function() { return tf.requestMemberMallCreate(payload); });
+    if (!res || res.ok !== true) {
+      return { status: 'error', error: (res && res.error) || { code: 'member_mall_denied', message: 'Unable to request private Mall creation' } };
+    }
+    emitEvent('state_changed', { change: 'member_mall_confirm_required', proposal: res.proposal, token: res.token });
+    return { status: 'ok', result: res };
+  }
+
+  function cmdConfirmMemberMall(payload) {
+    payload = payload || {};
+    var tf = (typeof window !== 'undefined') ? window.mallTileField : null;
+    if (!tf || typeof tf.confirmMemberMallCreate !== 'function') {
+      return { status: 'error', error: { code: 'api_unavailable', message: 'mallTileField.confirmMemberMallCreate not available' } };
+    }
+    var res = safeCall(function() { return tf.confirmMemberMallCreate(payload); });
+    if (!res || res.ok !== true) {
+      return { status: 'error', error: (res && res.error) || { code: 'member_mall_denied', message: 'Unable to confirm private Mall creation' } };
+    }
+    emitEvent('state_changed', {
+      change: res.idempotent ? 'member_mall_idempotent' : 'member_mall_created',
+      mall: res.mall,
+      created: res.created,
+      idempotent: res.idempotent
+    });
+    return { status: 'ok', result: res };
+  }
+
+  function cmdCancelMemberMall(payload) {
+    payload = payload || {};
+    var tf = (typeof window !== 'undefined') ? window.mallTileField : null;
+    if (!tf || typeof tf.cancelMemberMallCreate !== 'function') {
+      return { status: 'error', error: { code: 'api_unavailable', message: 'mallTileField.cancelMemberMallCreate not available' } };
+    }
+    var res = safeCall(function() { return tf.cancelMemberMallCreate(payload); });
+    if (!res || res.ok !== true) {
+      return { status: 'error', error: (res && res.error) || { code: 'member_mall_denied', message: 'Unable to cancel private Mall creation' } };
+    }
+    emitEvent('state_changed', { change: 'member_mall_cancelled', cancelled: true });
+    return { status: 'ok', result: res };
+  }
+
+  function cmdOpenMemberMall(payload) {
+    payload = payload || {};
+    var tf = (typeof window !== 'undefined') ? window.mallTileField : null;
+    if (!tf || typeof tf.openMemberMall !== 'function') {
+      return { status: 'error', error: { code: 'api_unavailable', message: 'mallTileField.openMemberMall not available' } };
+    }
+    var mallId = payload.mall_id || payload.mallId || null;
+    var res = safeCall(function() { return tf.openMemberMall(mallId, payload); });
+    if (!res || res.ok !== true) {
+      return { status: 'error', error: (res && res.error) || { code: 'not_found_or_forbidden', message: 'Private Mall unavailable for authenticated member' } };
+    }
+    emitEvent('state_changed', { change: 'member_mall_opened', mall: res.mall });
+    return { status: 'ok', result: res };
+  }
+
+  function cmdReturnMemberMallCaller(payload) {
+    payload = payload || {};
+    var tf = (typeof window !== 'undefined') ? window.mallTileField : null;
+    if (!tf || typeof tf.returnToCaller !== 'function') {
+      return { status: 'error', error: { code: 'api_unavailable', message: 'mallTileField.returnToCaller not available' } };
+    }
+    var res = safeCall(function() { return tf.returnToCaller(payload); });
+    if (!res || res.ok !== true) {
+      return { status: 'error', error: (res && res.error) || { code: 'member_mall_denied', message: 'Unable to return to caller' } };
+    }
+    emitEvent('state_changed', { change: 'member_mall_returned', surface: res.surface, caller: res.caller });
+    return { status: 'ok', result: res };
   }
 
   function cmdStartWikiTube(payload) {
@@ -774,7 +878,12 @@
     navigate_fractal: cmdNavigateFractal,
     set_fractal_lens: cmdSetFractalLens,
     voice_or_text_intent: cmdVoiceOrTextIntent,
-    start_wikitube: cmdStartWikiTube
+    start_wikitube: cmdStartWikiTube,
+    request_member_mall: cmdRequestMemberMall,
+    confirm_member_mall: cmdConfirmMemberMall,
+    cancel_member_mall: cmdCancelMemberMall,
+    open_member_mall: cmdOpenMemberMall,
+    return_member_mall_caller: cmdReturnMemberMallCaller
   };
 
   function executeCommand(command, payload) {
