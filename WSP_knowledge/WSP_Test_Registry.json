@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1948,
+  "total_tests": 1949,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -26281,6 +26281,21 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Mall Tile Field Tests\n\nTests for the low-chrome tile discovery surface.\nSoftProto mount point: #mallTileField[data-softproto-mount=\"tile-field\"]\n\nGestures tested:\n  - Tap tile: Show inspector overlay\n  - Double-tap tile: Enter FoundUp view\n  - Escape: Close inspector"
+    },
+    {
+      "id": "test::public::member::tests::test_mall_waitlist",
+      "path": "public/member/tests/test_mall_waitlist.py",
+      "owner": "public",
+      "suite_class": "unit",
+      "shard_id": "public-unit",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Tests for member inviteGate waitlist write verification and retry behavior."
     },
     {
       "id": "test::public::member::tests::test_mobile_blockers",
