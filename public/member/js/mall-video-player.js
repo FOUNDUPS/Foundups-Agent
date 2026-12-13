@@ -69,7 +69,7 @@
   var roomUnsubscribe = null, contentGeometry = null;
   var documentCanvases = new Map();
   var imageCanvas = null, imageReturn = null, imageLoadAbort = null, imageLoadEpoch = 0;
-  var interactiveEntry = null, interactiveStates = new Map();
+  var interactiveEntry = null, interactiveStates = new Map(), eduitModulePromise = null;
   var sharedDockGeometryObserver = null;
 
   var inline = false;
@@ -405,6 +405,21 @@
     interactiveEntry = null;
   }
 
+  function loadEduitSumoPhonics() {
+    if (typeof window !== 'undefined' && window.eduitSumoPhonics?.mount) return Promise.resolve(window.eduitSumoPhonics);
+    if (eduitModulePromise) return eduitModulePromise;
+    if (typeof document === 'undefined' || !document.createElement || !document.head) return Promise.resolve(null);
+    eduitModulePromise = new Promise(function (resolve) {
+      var script = document.createElement('script');
+      script.src = '/member/js/eduit-sumo-phonics.js?v=30';
+      script.async = true;
+      script.onload = function () { resolve(window.eduitSumoPhonics || null); };
+      script.onerror = function () { eduitModulePromise = null; resolve(null); };
+      document.head.appendChild(script);
+    });
+    return eduitModulePromise;
+  }
+
   function playNativeMedia() {
     if (memberAnimation) { memberAnimation.play(); return Promise.resolve(); }
     return stage?.querySelector('video')?.play();
@@ -625,6 +640,7 @@
     ].join('\n');
 
     document.body.appendChild(container);
+    loadEduitSumoPhonics();
 
     tuckHandle = document.createElement('button');
     tuckHandle.type = 'button';
@@ -2593,7 +2609,17 @@
       queueSearch.value = imageEntry.query;
     } else if (wantInteractive) {
       var interactiveLeaf = admittedCanvasLeaf('interactive');
-      if (!interactiveLeaf || interactiveLeaf.activityId !== options.interactiveId || !window.eduitSumoPhonics?.mount) return false;
+      if (!interactiveLeaf || interactiveLeaf.activityId !== options.interactiveId) return false;
+      if (!window.eduitSumoPhonics?.mount) {
+        if (typeof loadEduitSumoPhonics === 'function') {
+          loadEduitSumoPhonics().then(function (mod) {
+            if (mod?.mount && isOpen && !tucked && admittedCanvasLeaf('interactive')?.activityId === options.interactiveId) {
+              setContentView('canvas', options);
+            }
+          });
+        }
+        return false;
+      }
       var iKey = ['interactive', interactiveLeaf.rootScope, interactiveLeaf.foundupId, interactiveLeaf.tileId].join('|');
       disposeInteractiveCanvas();
       holdContentGeometry();

@@ -50,8 +50,9 @@ def test_sumo_phonics_asset_loaded_and_cached_at_current_sw_version():
     version = re.search(r"const CACHE_NAME = 'pfmall-member-v(\d+)';", sw_text).group(1)
     assert f"'/member/js/eduit-sumo-phonics.js?v={version}'" in sw_text
 
-    index_html = (MEMBER_DIR / "index.html").read_text(encoding="utf-8")
-    assert f'<script src="js/eduit-sumo-phonics.js?v={version}"></script>' in index_html
+    player_js = (MEMBER_DIR / "js" / "mall-video-player.js").read_text(encoding="utf-8")
+    assert f"'/member/js/eduit-sumo-phonics.js?v={version}'" in player_js
+    assert "loadEduitSumoPhonics" in player_js
 
 
 def test_sumo_phonics_zero_mic_camera_pii_and_accessible_targets():
