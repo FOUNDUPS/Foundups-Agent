@@ -1,0 +1,20 @@
+{
+  "name": "cc_chicken",
+  "version": "0.1.0",
+  "type": "foundup",
+  "description": "Synthetic coop route simulator and unit economics",
+  "domain": "foundups",
+  "wsp_compliance": [
+    "WSP_4",
+    "WSP_49",
+    "WSP_97",
+    "WSP_102"
+  ],
+  "entry_points": {
+    "cli": "__main__.py"
+  },
+  "dependencies": [],
+  "lifecycle_stage": "incubating",
+  "no_money_mode": true,
+  "dry_run_mode": true
+}
