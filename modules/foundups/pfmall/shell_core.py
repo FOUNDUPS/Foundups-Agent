@@ -112,6 +112,7 @@ class FoundUpStateOverlay:
     last_updated_at: str = ""
     state_provider: str = "none"
     freshness_ttl: int = 0
+    score_overlay: Optional[Dict[str, Any]] = None
 
 
 class StateOverlayProvider(Protocol):
@@ -235,10 +236,18 @@ class FoundUpTile:
     state_provider: str = "none"
     freshness_ttl: int = 0
     last_updated_at: str = ""
+    score_overlay: Optional[Dict[str, Any]] = None
+
+    def get_score_view(self) -> Dict[str, Any]:
+        """Return advisory score overlay or explicit unknown record."""
+        if self.score_overlay is not None:
+            return dict(self.score_overlay)
+        from .score_overlay import unknown_score_view
+        return unknown_score_view(self.foundup_id)
 
     def to_dict(self) -> Dict[str, Any]:
         """Deterministic dict serialization of tile fields."""
-        return {
+        payload: Dict[str, Any] = {
             "foundup_id": self.foundup_id,
             "name": self.name,
             "tagline": self.tagline,
@@ -262,6 +271,9 @@ class FoundUpTile:
             "freshness_ttl": self.freshness_ttl,
             "last_updated_at": self.last_updated_at,
         }
+        if self.score_overlay is not None:
+            payload["score_overlay"] = dict(self.score_overlay)
+        return payload
 
 
 # ---------------------------------------------------------------------------
@@ -304,6 +316,8 @@ class ShellConfig:
     search_paths: List[Path] = field(default_factory=list)
     state_provider: Optional[Any] = None
     default_route: str = "/discover"
+    score_catalog: Optional[Any] = None
+    score_catalog_path: Optional[Union[str, Path]] = None
 
 
 # ---------------------------------------------------------------------------
@@ -579,6 +593,12 @@ def build_foundup_tile(
         tile.state_provider = overlay.state_provider
         tile.freshness_ttl = overlay.freshness_ttl
         tile.last_updated_at = overlay.last_updated_at
+        if getattr(overlay, "score_overlay", None) is not None:
+            score_copy = dict(overlay.score_overlay)
+            score_copy["advisory_only"] = True
+            score_copy["grants_promotion"] = False
+            score_copy["grants_token_or_access"] = False
+            tile.score_overlay = score_copy
 
     return tile
 
@@ -604,6 +624,12 @@ class PfmallShell:
         self._config = config or ShellConfig()
         self._catalog = ShellCatalog()
         self._state_provider = self._config.state_provider
+        self._score_catalog = self._config.score_catalog
+        self._score_catalog_path = (
+            Path(self._config.score_catalog_path)
+            if self._config.score_catalog_path
+            else None
+        )
         self._booted = False
 
     @property
@@ -625,6 +651,15 @@ class PfmallShell:
         """Set or replace the state overlay provider."""
         self._state_provider = provider
         logger.info("[PFMALL-SHELL] Provider configured: %s", getattr(provider, "provider_id", "unknown"))
+
+    def configure_score_catalog(self, catalog_or_path: Any) -> None:
+        """Configure versioned score overlay catalog or JSON path."""
+        if isinstance(catalog_or_path, (str, Path)):
+            self._score_catalog = None
+            self._score_catalog_path = Path(catalog_or_path)
+        else:
+            self._score_catalog = catalog_or_path
+            self._score_catalog_path = None
 
     def discover_foundups(self) -> List[FoundUpManifest]:
         """Discover and load all manifests from configured search paths.
@@ -664,7 +699,15 @@ class PfmallShell:
         if manifest is None:
             return None
         overlay = self._get_overlay(foundup_id)
-        return build_foundup_tile(manifest, overlay)
+        tile = build_foundup_tile(manifest, overlay)
+        if tile.score_overlay is None and (
+            self._score_catalog is not None or self._score_catalog_path is not None
+        ):
+            from .score_overlay import load_safe_score_map, unknown_score_view
+            source = self._score_catalog if self._score_catalog is not None else self._score_catalog_path
+            safe_map = load_safe_score_map(source)
+            tile.score_overlay = dict(safe_map.get(foundup_id) or unknown_score_view(foundup_id))
+        return tile
 
     def _get_overlay(self, foundup_id: str) -> Optional[FoundUpStateOverlay]:
         """Get state overlay with graceful degradation."""

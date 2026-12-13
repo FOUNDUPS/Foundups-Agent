@@ -430,3 +430,59 @@
   letter-spacing: 0.1em;
   margin: 0;
 }
+
+.fv-score-block {
+  margin: 0.65rem 0;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(184, 164, 255, 0.25);
+  background: rgba(25, 20, 42, 0.68);
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+.fv-score-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+
+.fv-score-title {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.62rem;
+  color: rgba(243, 241, 248, 0.72);
+}
+
+.fv-score-status {
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 700;
+}
+
+.fv-score-assessed { background: rgba(0, 229, 208, 0.2); color: #8ff7eb; }
+.fv-score-unreviewed { background: rgba(167, 139, 250, 0.2); color: #d6c8ff; }
+.fv-score-stale { background: rgba(255, 180, 90, 0.22); color: #ffd49c; }
+.fv-score-unknown { background: rgba(255, 255, 255, 0.12); color: rgba(243, 241, 248, 0.72); }
+
+.fv-score-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  color: rgba(243, 241, 248, 0.9);
+}
+
+.fv-score-metrics b {
+  font-weight: 600;
+  color: rgba(243, 241, 248, 0.6);
+}
+
+.fv-score-meta {
+  margin: 0.3rem 0 0;
+  font-size: 0.64rem;
+  color: rgba(243, 241, 248, 0.62);
+}
