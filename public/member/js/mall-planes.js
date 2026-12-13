@@ -32,6 +32,11 @@
   var gestureRef = null;
   var returnFocusId = null;  // foundup_id for focus return (stable across projections)
   var returnFocusListingId = null;  // listing identity within that FoundUp
+  var SCORE_CATALOG_URL = '/member/discovery/foundup-scores.json';
+  var SCORE_RUBRIC_FALLBACK = 'ecosystem_scope_4factor_draft_v1';
+  var scoreRecordsById = Object.create(null);
+  var scoreCatalogReferenceDate = null;
+  var scoreLoadPromise = null;
 
   var READINESS_LABELS = {
     ready: 'Ready',
@@ -244,6 +249,7 @@
       sourceContext +
       '<p class="fv-tagline">' + esc(displayTagline) + esc(videoHint) + '</p>' +
       ospHtml +
+      (typeof formatScoreSummaryHtml === 'function' ? formatScoreSummaryHtml(entryId || item.foundup_id) : '') +
       '<div class="fv-actions">' +
         primaryCtaHtml +
       '</div>' +
@@ -265,13 +271,191 @@
     return ospHtml;
   }
 
+  function unknownScoreRecord(foundupId) {
+    return {
+      foundup_id: typeof foundupId === 'string' ? foundupId : '',
+      parent_id: null,
+      eligibility: 'unknown',
+      wsp15_mps: null,
+      rubric_version: SCORE_RUBRIC_FALLBACK,
+      scope_rubric: { rubric_id: 'ecosystem_scope_4factor', version: SCORE_RUBRIC_FALLBACK, is_draft: true, is_default_policy: false },
+      assessed_inputs: null,
+      cabr_score: null,
+      f_stage: null,
+      reviewer: null,
+      as_of: null,
+      ttl_days: 30,
+      status: 'unknown',
+      display_status: 'Unknown',
+      evidence_scope: 'public_safe',
+      advisory_only: true,
+      grants_promotion: false,
+      grants_token_or_access: false
+    };
+  }
+
+  function parseIsoDayMs(raw) {
+    if (typeof raw !== 'string' || !raw.trim()) return NaN;
+    var parsed = Date.parse(raw.trim().slice(0, 10) + 'T00:00:00Z');
+    return Number.isFinite(parsed) ? parsed : NaN;
+  }
+
+  function resolveEffectiveScoreStatus(record, referenceDate) {
+    if (!record || typeof record !== 'object') return 'unknown';
+    var st = record.status;
+    if (st !== 'assessed' && st !== 'unreviewed' && st !== 'stale' && st !== 'unknown') return 'unknown';
+    if (st === 'assessed' && referenceDate) {
+      var refMs = parseIsoDayMs(referenceDate);
+      var asOfMs = parseIsoDayMs(record.as_of);
+      var ttlDays = typeof record.ttl_days === 'number' && Number.isFinite(record.ttl_days) && record.ttl_days >= 0 ? record.ttl_days : 30;
+      if (!Number.isFinite(refMs) || !Number.isFinite(asOfMs)) return 'stale';
+      if (((refMs - asOfMs) / 86400000) > ttlDays) return 'stale';
+    }
+    return st;
+  }
+
+  function scoreDisplayStatusLabel(status, assessedInputs) {
+    if (status === 'assessed') {
+      var total = assessedInputs && typeof assessedInputs === 'object' ? assessedInputs.total : null;
+      if (typeof total === 'number' && Number.isFinite(total)) {
+        return 'Assessed (' + total + ')';
+      }
+      return 'Assessed';
+    }
+    if (status === 'unreviewed') return 'Unreviewed';
+    if (status === 'stale') return 'Stale';
+    return 'Unknown';
+  }
+
+  function setFoundUpScores(payload, options) {
+    scoreRecordsById = Object.create(null);
+    scoreCatalogReferenceDate = (options && options.referenceDate) || (payload && typeof payload.as_of === 'string' && payload.as_of) || null;
+    if (!payload || typeof payload !== 'object') return false;
+    var rawList = Array.isArray(payload.records) ? payload.records :
+      (payload.scores && typeof payload.scores === 'object' ? Object.values(payload.scores) : null);
+    if (!Array.isArray(rawList)) return false;
+
+    for (var i = 0; i < rawList.length; i++) {
+      var rec = rawList[i];
+      if (!rec || typeof rec !== 'object' || typeof rec.foundup_id !== 'string' || !rec.foundup_id.trim()) continue;
+      // Fail-closed: never admit private_hold, registry_only, or non-public_safe records.
+      if (rec.eligibility === 'private_hold' || rec.eligibility === 'registry_only' || rec.evidence_scope !== 'public_safe') continue;
+      var st = rec.status;
+      if (st !== 'assessed' && st !== 'unreviewed' && st !== 'stale' && st !== 'unknown') continue;
+      // Reject fabricated numeric assessed_inputs on unreviewed/unknown entries.
+      var safeInputs = (st === 'assessed' || st === 'stale') && rec.assessed_inputs && typeof rec.assessed_inputs === 'object'
+        ? Object.assign({}, rec.assessed_inputs) : null;
+      if ((st === 'unreviewed' || st === 'unknown') && rec.assessed_inputs != null) continue;
+
+      var normalized = {
+        foundup_id: rec.foundup_id,
+        parent_id: typeof rec.parent_id === 'string' ? rec.parent_id : null,
+        eligibility: rec.eligibility || 'member_catalog',
+        wsp15_mps: typeof rec.wsp15_mps === 'number' && Number.isFinite(rec.wsp15_mps) ? rec.wsp15_mps : null,
+        rubric_version: typeof rec.rubric_version === 'string' ? rec.rubric_version : SCORE_RUBRIC_FALLBACK,
+        scope_rubric: rec.scope_rubric && typeof rec.scope_rubric === 'object' ? Object.assign({}, rec.scope_rubric) : null,
+        assessed_inputs: safeInputs,
+        cabr_score: typeof rec.cabr_score === 'number' && Number.isFinite(rec.cabr_score) ? rec.cabr_score : null,
+        f_stage: typeof rec.f_stage === 'string' ? rec.f_stage : null,
+        reviewer: typeof rec.reviewer === 'string' ? rec.reviewer : null,
+        as_of: typeof rec.as_of === 'string' ? rec.as_of : null,
+        ttl_days: typeof rec.ttl_days === 'number' && Number.isFinite(rec.ttl_days) ? rec.ttl_days : 30,
+        status: st,
+        evidence_scope: 'public_safe',
+        aliases: Array.isArray(rec.aliases) ? rec.aliases.slice() : [],
+        advisory_only: true,
+        grants_promotion: false,
+        grants_token_or_access: false
+      };
+      scoreRecordsById[rec.foundup_id] = normalized;
+      for (var j = 0; j < normalized.aliases.length; j++) {
+        var alias = normalized.aliases[j];
+        if (typeof alias === 'string' && alias && !scoreRecordsById[alias]) scoreRecordsById[alias] = normalized;
+      }
+    }
+    if (isOpen && activeIndex >= 0 && catalog[activeIndex]) {
+      renderView(catalog[activeIndex]);
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('mallFoundUpScoresUpdated', { detail: { asOf: scoreCatalogReferenceDate } }));
+    }
+    return true;
+  }
+
+  function getFoundUpScore(foundupId, referenceDate) {
+    if (typeof foundupId !== 'string' || !foundupId.trim()) return unknownScoreRecord('');
+    var rec = scoreRecordsById[foundupId];
+    if (!rec) return unknownScoreRecord(foundupId);
+    var effStatus = resolveEffectiveScoreStatus(rec, referenceDate || scoreCatalogReferenceDate);
+    return Object.assign({}, rec, {
+      status: effStatus,
+      display_status: scoreDisplayStatusLabel(effStatus, rec.assessed_inputs),
+      advisory_only: true,
+      grants_promotion: false,
+      grants_token_or_access: false
+    });
+  }
+
+  function formatScoreSummaryHtml(foundupId, referenceDate) {
+    var score = getFoundUpScore(foundupId, referenceDate);
+    var st = score.status;
+    var scopeText = (st === 'assessed' && score.assessed_inputs && typeof score.assessed_inputs.total === 'number')
+      ? String(score.assessed_inputs.total)
+      : scoreDisplayStatusLabel(st, null);
+    var mpsText = typeof score.wsp15_mps === 'number' ? String(score.wsp15_mps) : '\u2014';
+    var cabrText = typeof score.cabr_score === 'number' ? String(score.cabr_score) : '\u2014';
+    var stageText = score.f_stage || '\u2014';
+    var metaParts = [];
+    if (score.reviewer) metaParts.push('Reviewer: ' + score.reviewer);
+    if (score.as_of) metaParts.push('As of: ' + score.as_of);
+    metaParts.push('Draft rubric');
+    return '<div class="fv-score-block" data-score-foundup-id="' + esc(score.foundup_id) +
+      '" data-score-status="' + esc(st) + '">' +
+      '<div class="fv-score-head">' +
+        '<span class="fv-score-title">Scope Overlay</span>' +
+        '<span class="fv-score-status fv-score-' + esc(st) + '">' + esc(score.display_status) + '</span>' +
+      '</div>' +
+      '<div class="fv-score-metrics">' +
+        '<span><b>WSP15 MPS</b> ' + esc(mpsText) + '</span>' +
+        '<span><b>Scope Draft</b> ' + esc(scopeText) + '</span>' +
+        '<span><b>CABR</b> ' + esc(cabrText) + '</span>' +
+        '<span><b>F-Stage</b> ' + esc(stageText) + '</span>' +
+      '</div>' +
+      '<p class="fv-score-meta">' + esc(metaParts.join(' \u00b7 ')) + '</p>' +
+    '</div>';
+  }
+
+  function loadFoundUpScores(options) {
+    var fetcher = (options && typeof options.fetcher === 'function')
+      ? options.fetcher
+      : (typeof fetch === 'function' ? fetch : null);
+    if (!fetcher) return Promise.resolve(false);
+    var force = options && options.force === true;
+    if (scoreLoadPromise && !force) return scoreLoadPromise;
+    scoreLoadPromise = Promise.resolve().then(function () {
+      return fetcher(SCORE_CATALOG_URL, { credentials: 'omit', cache: 'no-cache' });
+    }).then(function (resp) {
+      if (!resp || !resp.ok) return false;
+      return resp.json();
+    }).then(function (payload) {
+      if (!payload) return false;
+      return setFoundUpScores(payload, options);
+    }).catch(function () {
+      return false;
+    });
+    return scoreLoadPromise;
+  }
+
   function createAboutContent(item) {
     if (!item || typeof item.name !== 'string' || !item.name.trim()) return null;
     var article = document.createElement('article');
     article.className = 'fv-about-content';
+    var fid = typeof item.foundupId === 'string' && item.foundupId ? item.foundupId
+      : (typeof item.foundup_id === 'string' && item.foundup_id ? item.foundup_id : '');
     article.innerHTML = '<h2>' + esc(item.name) + '</h2>' +
       (item.tagline ? '<p>' + esc(item.tagline) + '</p>' : '') +
-      outcomeSolutionPainHtml(item);
+      outcomeSolutionPainHtml(item) +
+      (fid ? formatScoreSummaryHtml(fid) : '');
     return article;
   }
 
@@ -516,8 +700,16 @@
     openListingById: openListingById,
     createAboutContent: createAboutContent,
     createImageContent: createImageContent,
+    loadFoundUpScores: loadFoundUpScores,
+    setFoundUpScores: setFoundUpScores,
+    getFoundUpScore: getFoundUpScore,
+    formatScoreSummaryHtml: formatScoreSummaryHtml,
     closeView: closeView,
     isOpen: function () { return isOpen; },
     getActiveIndex: function () { return activeIndex; }
   };
+
+  if (typeof fetch === 'function') {
+    loadFoundUpScores();
+  }
 })();

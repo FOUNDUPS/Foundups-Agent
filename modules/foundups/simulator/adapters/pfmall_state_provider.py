@@ -24,7 +24,8 @@ import logging
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, TYPE_CHECKING
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Union, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from ..state_store import StateStore, SimulatorState, FoundUpTile
@@ -68,6 +69,7 @@ class FoundUpStateOverlay:
     last_updated_at: str = ""
     state_provider: str = "none"
     freshness_ttl: int = 0
+    score_overlay: Optional[Dict[str, Any]] = None
 
 
 # ---------------------------------------------------------------------------
@@ -98,17 +100,65 @@ class SimulatorStateProvider:
         self,
         state_store: Optional["StateStore"] = None,
         default_ttl: int = 60,
+        score_catalog: Optional[Any] = None,
+        score_catalog_path: Optional[Union[str, Path]] = None,
+        reference_date: Optional[str] = None,
     ):
         """Initialize simulator state provider.
 
         Args:
             state_store: StateStore instance (lazy-loaded if None)
             default_ttl: Default freshness TTL in seconds
+            score_catalog: Optional FoundUpScoreCatalog (safe view filtered)
+            score_catalog_path: Optional path to versioned score JSON (reloaded dynamically)
+            reference_date: Optional ISO date for deterministic staleness checks
         """
         self._state_store = state_store
         self._default_ttl = default_ttl
         self._last_state_time = time.time()
         self._cabr_history: Dict[str, List[float]] = {}
+        self._score_catalog = score_catalog
+        self._score_catalog_path = Path(score_catalog_path) if score_catalog_path else None
+        self._reference_date = reference_date
+
+    def set_score_catalog(
+        self,
+        score_catalog: Optional[Any] = None,
+        score_catalog_path: Optional[Union[str, Path]] = None,
+        reference_date: Optional[str] = None,
+    ) -> None:
+        """Attach or refresh a versioned score overlay source."""
+        self._score_catalog = score_catalog
+        self._score_catalog_path = Path(score_catalog_path) if score_catalog_path else None
+        if reference_date is not None:
+            self._reference_date = reference_date
+
+    def _load_safe_scores(self) -> Dict[str, Dict[str, Any]]:
+        """Load strictly public-safe score overlays (never private evidence)."""
+        source = self._score_catalog if self._score_catalog is not None else self._score_catalog_path
+        if source is None:
+            return {}
+        try:
+            from modules.foundups.pfmall.score_overlay import load_safe_score_map
+            return load_safe_score_map(source, reference_date=self._reference_date)
+        except Exception as exc:
+            logger.warning("[SIM-PROVIDER] Failed to load safe score catalog: %s", exc)
+            return {}
+
+    def get_score_overlay(self, foundup_id: str) -> Dict[str, Any]:
+        """Return advisory score overlay for foundup_id or explicit unknown record."""
+        from modules.foundups.pfmall.score_overlay import unknown_score_view
+        if not foundup_id:
+            return unknown_score_view("")
+        safe_map = self._load_safe_scores()
+        entry = safe_map.get(foundup_id)
+        if entry is None:
+            return unknown_score_view(foundup_id)
+        result = dict(entry)
+        result["advisory_only"] = True
+        result["grants_promotion"] = False
+        result["grants_token_or_access"] = False
+        return result
 
     @property
     def provider_id(self) -> str:
@@ -247,6 +297,12 @@ class SimulatorStateProvider:
         seconds_stale = ticks_since_update
         ttl = max(0, self._default_ttl - seconds_stale)
 
+        score_overlay = (
+            self.get_score_overlay(tile.foundup_id)
+            if (self._score_catalog is not None or self._score_catalog_path is not None)
+            else None
+        )
+
         return FoundUpStateOverlay(
             foundup_id=tile.foundup_id,
             health_status=health,
@@ -272,6 +328,7 @@ class SimulatorStateProvider:
             last_updated_at=datetime.now(timezone.utc).isoformat(),
             state_provider=self.provider_id,
             freshness_ttl=ttl,
+            score_overlay=score_overlay,
         )
 
     def get_foundup_state(self, foundup_id: str) -> Optional[FoundUpStateOverlay]:

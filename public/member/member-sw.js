@@ -210,7 +210,7 @@ self.addEventListener('fetch', function(event) {
 
   // Cache only requested public bounded pages. Never prefetch all videos.
   // Generation-bound cursors reject mixed cached generations in the pager.
-  if (!url.search && /^\/member\/discovery\/(?:catalog\.json|[a-f0-9]{64}\/(?:catalog|videos\/[a-z0-9][a-z0-9_-]{0,63}\/catalog)\/\d{4}\.json)$/.test(url.pathname)) {
+  if (!url.search && /^\/member\/discovery\/(?:catalog\.json|foundup-scores\.json|[a-f0-9]{64}\/(?:catalog|videos\/[a-z0-9][a-z0-9_-]{0,63}\/catalog)\/\d{4}\.json)$/.test(url.pathname)) {
     event.respondWith(networkFirst(event.request, CACHE_NAME, url.pathname, 'json', function() {
       return new Response('{"error":"public_discovery_page_unavailable"}', {
         status: 503, headers: { 'Content-Type': 'application/json', 'X-Offline-Fallback': '1' }

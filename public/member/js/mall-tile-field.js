@@ -833,6 +833,8 @@
 
     // Bind resize handler for adaptive density
     window.addEventListener('resize', handleResize);
+    window.addEventListener('mallFoundUpScoresUpdated', function() { refreshCardScoreViews(); });
+    window.mallPlanes?.loadFoundUpScores?.();
 
     // Enable desktop drag-to-scroll
     bindDragScroll();
@@ -2560,6 +2562,14 @@
     var stage = canonical || candidate ? 'Stage: ' + (item.lifecycle_stage || 'not supplied') +
       ' · ' + (item.launch_readiness || 'readiness not supplied').replace(/_/g, ' ') : '';
     var publicUrl = (!candidate) ? (validPublicHttpUrl(item.external_url) || validPublicHttpUrl(item.public_poc_url)) : '';
+    var scoreTargetId = canonical || (typeof item.foundup_id === 'string' ? item.foundup_id : '');
+    var scoreHtml = scoreTargetId
+      ? '<div class="mall-card-score" data-score-foundup-id="' + escapeAttr(scoreTargetId) + '">' +
+          (window.mallPlanes?.formatScoreSummaryHtml
+            ? window.mallPlanes.formatScoreSummaryHtml(scoreTargetId)
+            : '<div class="fv-score-block" data-score-foundup-id="' + escapeAttr(scoreTargetId) + '" data-score-status="unknown"><div class="fv-score-head"><span class="fv-score-title">Scope Overlay</span><span class="fv-score-status fv-score-unknown">Unknown</span></div></div>') +
+        '</div>'
+      : '';
     var backExpandBtn = (!candidate && !cardHasVideos)
       ? '<button type="button" class="mall-card-expand-detail" data-expand-foundup="1" aria-label="' +
         escapeAttr('Expand ' + name + ' full details') + '" title="Expand full details (or pinch out)">\u2922</button>'
@@ -2576,6 +2586,7 @@
       '<p class="mall-card-pitch"><strong>Pitch</strong> ' + escapeHtml(pitch) + '</p>' +
       '<p>' + escapeHtml(description) + '</p>' +
       osp +
+      scoreHtml +
       (stage ? '<p class="mall-card-stage">' + escapeHtml(stage) + '</p>' : '') +
       (item.entry_copy ? '<p>' + escapeHtml(item.entry_copy) + '</p>' : '') +
       (candidate && item.public_plan_url === 'https://github.com/FOUNDUPS/Foundups-Agent/blob/72a3182c70974f0523be91d5ce4bd32808d824bc/modules/foundups/docs/PFMALL_OPPORTUNITY_INSTANCE_MODEL.md'
@@ -2589,6 +2600,16 @@
       '</section>';
   }
 
+  function refreshCardScoreViews(root) {
+    var container = root || tileField;
+    if (!container || typeof container.querySelectorAll !== 'function' || !window.mallPlanes?.formatScoreSummaryHtml) return;
+    var nodes = container.querySelectorAll('.mall-card-score[data-score-foundup-id]');
+    for (var i = 0; i < nodes.length; i++) {
+      var fid = nodes[i].getAttribute?.('data-score-foundup-id') || nodes[i].dataset?.scoreFoundupId || '';
+      if (fid) nodes[i].innerHTML = window.mallPlanes.formatScoreSummaryHtml(fid);
+    }
+  }
+
   function setCardFlipped(tile, flipped, options) {
     if (!tile || typeof tile.querySelector !== 'function') return false;
     var front = tile.querySelector('.mall-card-front');
@@ -2598,6 +2619,7 @@
     if (flipped && activeFlippedTile && activeFlippedTile !== tile) {
       setCardFlipped(activeFlippedTile, false, { focus: false });
     }
+    if (flipped) refreshCardScoreViews(tile);
     if (tile.classList) tile.classList.toggle('is-card-flipped', flipped);
     if (tile.dataset) {
       if (flipped && options && options.pinned) tile.dataset.flipPinned = '1';
@@ -4049,6 +4071,7 @@
           kind: 'about', tileId: videoId, foundupId: foundupId,
           rootScope: fixedVideoField ? foundupId : 'mall',
           content: {
+            foundupId: foundupId,
             name: text(video.title, 500) || text(record.name || record.title, 500) || foundupId,
             tagline: [record.name || record.title || foundupId, video.source_label,
               video.editorial_label, text(video.timestamp, 10)].filter(function(value) {
