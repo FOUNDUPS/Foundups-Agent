@@ -10,7 +10,10 @@ from pathlib import Path
 import pytest
 
 from modules.foundups.teachme.src.teachme_contracts import (
+    AUTOPOST_GEOSNAP_FOLLOWUP_SLICE,
     PRIVACY_DISALLOWED_PUBLIC_FIELDS,
+    TEACHME_REUSE_BOUNDARY,
+    VENUE_NON_ENDORSEMENT_NOTICE,
     AvailabilitySlot,
     BenefitReceipt,
     BookingRegistry,
@@ -20,7 +23,12 @@ from modules.foundups.teachme.src.teachme_contracts import (
     TeachMeActionGate,
     TeachMeContractError,
     Venue,
+    VenueConsentRecord,
+    build_private_preview_projection,
     build_public_offer_projection,
+    build_real_offer_projection,
+    reconcile_teachme_roster_snapshot,
+    validate_real_offer_venue_consent,
 )
 
 CONTRACTS_SRC = (
@@ -40,7 +48,7 @@ def _approved_teacher() -> TeacherProfile:
     )
 
 
-def _approved_venue() -> Venue:
+def _approved_venue(*, claims_endorsement: bool = False) -> Venue:
     return Venue(
         venue_id="ven_001",
         public_name="Sakai Community Cafe (Sample)",
@@ -48,24 +56,59 @@ def _approved_venue() -> Venue:
         permission_status="APPROVED",
         accessibility="Step-free entrance",
         terms_evidence_ref="private_consent_ref_001",
+        claims_endorsement=claims_endorsement,
     )
 
 
-def _approved_offer() -> LessonOffer:
+def _approved_offer(
+    *,
+    price_minor: int = 1500,
+    is_recurring: bool = False,
+    visibility: str = "PUBLIC_DISCOVERY",
+    venue_id: str = "ven_001",
+) -> LessonOffer:
     return LessonOffer(
         offer_id="off_001",
         teacher_id="tch_001",
-        venue_id="ven_001",
+        venue_id=venue_id,
         language="en",
         level="beginner",
         modality="in_person",
         duration_minutes=60,
         capacity=2,
-        price_minor=1500,
+        price_minor=price_minor,
         currency="JPY",
         cancellation_terms="24h notice",
-        visibility="PUBLIC_DISCOVERY",
+        visibility=visibility,
         status="APPROVED",
+        is_recurring=is_recurring,
+    )
+
+
+def _venue_consent(
+    *,
+    venue_id: str = "ven_001",
+    consent_scope: str = "ONE_OFF_FREE",
+    allows_paid: bool = False,
+    allows_recurring: bool = False,
+    granted_at_utc: str = "2026-12-01T00:00:00Z",
+    expires_at_utc: str = "2026-12-31T23:59:59Z",
+    revoked: bool = False,
+    revoked_at_utc: str | None = None,
+    endorsement_granted: bool = False,
+) -> VenueConsentRecord:
+    return VenueConsentRecord(
+        consent_id="cns_001",
+        venue_id=venue_id,
+        granted_at_utc=granted_at_utc,
+        expires_at_utc=expires_at_utc,
+        consent_scope=consent_scope,
+        allows_paid=allows_paid,
+        allows_recurring=allows_recurring,
+        revoked=revoked,
+        revoked_at_utc=revoked_at_utc,
+        endorsement_granted=endorsement_granted,
+        evidence_ref="private_signed_consent_001",
     )
 
 
@@ -77,7 +120,8 @@ def test_action_gate_fail_closed_and_role_gated():
     assert gate.allows("request_slot", is_member=False) is False
     assert gate.allows("request_slot", is_member=True) is True
     assert gate.allows("create_offer", is_member=True, is_verified_teacher=True, is_venue_approved=False) is False
-    assert gate.allows("create_offer", is_member=True, is_verified_teacher=True, is_venue_approved=True) is True
+    assert gate.allows("create_offer", is_member=True, is_verified_teacher=True, is_venue_approved=True, has_valid_venue_consent=False) is False
+    assert gate.allows("create_offer", is_member=True, is_verified_teacher=True, is_venue_approved=True, has_valid_venue_consent=True) is True
     assert gate.allows("unknown_admin_override", is_member=True, is_verified_teacher=True, is_venue_approved=True) is False
 
 
@@ -115,6 +159,204 @@ def test_unapproved_venue_and_unconsented_teacher_denied():
     )
     with pytest.raises(TeachMeContractError):
         build_public_offer_projection(no_consent_teacher, _approved_venue(), _approved_offer())
+
+
+def test_real_offer_venue_consent_gate_fail_closed():
+    now_utc = "2026-12-13T12:00:00Z"
+    venue = _approved_venue()
+    teacher = _approved_teacher()
+    free_one_off_offer = _approved_offer(price_minor=0, is_recurring=False)
+    paid_offer = _approved_offer(price_minor=1500, is_recurring=False)
+    recurring_free_offer = _approved_offer(price_minor=0, is_recurring=True)
+
+    # Missing consent fails closed.
+    with pytest.raises(TeachMeContractError):
+        validate_real_offer_venue_consent(venue, free_one_off_offer, None, now_utc=now_utc)
+    with pytest.raises(TeachMeContractError):
+        build_public_offer_projection(teacher, venue, free_one_off_offer, require_venue_consent=True, now_utc=now_utc)
+
+    # Mismatched venue consent denied.
+    with pytest.raises(TeachMeContractError):
+        validate_real_offer_venue_consent(
+            venue,
+            free_one_off_offer,
+            _venue_consent(venue_id="ven_other"),
+            now_utc=now_utc,
+        )
+
+    # Expired or not-yet-active consent denied.
+    with pytest.raises(TeachMeContractError):
+        validate_real_offer_venue_consent(
+            venue,
+            free_one_off_offer,
+            _venue_consent(expires_at_utc="2026-12-13T12:00:00Z"),
+            now_utc=now_utc,
+        )
+    with pytest.raises(TeachMeContractError):
+        validate_real_offer_venue_consent(
+            venue,
+            free_one_off_offer,
+            _venue_consent(granted_at_utc="2026-12-14T00:00:00Z"),
+            now_utc=now_utc,
+        )
+
+    # Revoked consent (flag or timestamp <= now) denied.
+    with pytest.raises(TeachMeContractError):
+        validate_real_offer_venue_consent(
+            venue,
+            free_one_off_offer,
+            _venue_consent(revoked=True),
+            now_utc=now_utc,
+        )
+    with pytest.raises(TeachMeContractError):
+        validate_real_offer_venue_consent(
+            venue,
+            free_one_off_offer,
+            _venue_consent(revoked_at_utc="2026-12-13T11:59:59Z"),
+            now_utc=now_utc,
+        )
+
+    # One-off free approval authorizes one-off free offer, NEVER paid or recurring use.
+    one_off_free_consent = _venue_consent(consent_scope="ONE_OFF_FREE")
+    proj = build_real_offer_projection(
+        teacher,
+        venue,
+        free_one_off_offer,
+        venue_consent=one_off_free_consent,
+        now_utc=now_utc,
+    )
+    assert proj["venue_endorsement"] is False
+    assert proj["venue_non_endorsement_notice"] == VENUE_NON_ENDORSEMENT_NOTICE
+    with pytest.raises(TeachMeContractError):
+        build_real_offer_projection(
+            teacher,
+            venue,
+            paid_offer,
+            venue_consent=one_off_free_consent,
+            now_utc=now_utc,
+        )
+    with pytest.raises(TeachMeContractError):
+        build_real_offer_projection(
+            teacher,
+            venue,
+            recurring_free_offer,
+            venue_consent=one_off_free_consent,
+            now_utc=now_utc,
+        )
+
+    # Scope construction guards prevent malformed ONE_OFF_FREE / RECURRING_FREE / PAID_SINGLE records.
+    with pytest.raises(TeachMeContractError):
+        _venue_consent(consent_scope="ONE_OFF_FREE", allows_paid=True)
+    with pytest.raises(TeachMeContractError):
+        _venue_consent(consent_scope="ONE_OFF_FREE", allows_recurring=True)
+    with pytest.raises(TeachMeContractError):
+        _venue_consent(consent_scope="RECURRING_FREE", allows_paid=True)
+    with pytest.raises(TeachMeContractError):
+        _venue_consent(consent_scope="PAID_SINGLE", allows_recurring=True)
+
+    # Paid and recurring consent authorizes paid recurring offers.
+    paid_rec_consent = _venue_consent(
+        consent_scope="PAID_AND_RECURRING",
+        allows_paid=True,
+        allows_recurring=True,
+    )
+    paid_rec_proj = build_real_offer_projection(
+        teacher,
+        venue,
+        _approved_offer(price_minor=2000, is_recurring=True),
+        venue_consent=paid_rec_consent,
+        now_utc=now_utc,
+    )
+    assert paid_rec_proj["price_minor"] == 2000
+    assert paid_rec_proj["is_recurring"] is True
+
+
+def test_venue_non_endorsement_boundary_enforced():
+    now_utc = "2026-12-13T12:00:00Z"
+    teacher = _approved_teacher()
+    offer = _approved_offer(price_minor=0)
+
+    claiming_venue = _approved_venue(claims_endorsement=True)
+    with pytest.raises(TeachMeContractError):
+        claiming_venue.to_public_dict()
+    with pytest.raises(TeachMeContractError):
+        build_public_offer_projection(teacher, claiming_venue, offer)
+    with pytest.raises(TeachMeContractError):
+        validate_real_offer_venue_consent(
+            _approved_venue(),
+            offer,
+            _venue_consent(endorsement_granted=True),
+            now_utc=now_utc,
+        )
+
+
+def test_private_preview_projection_and_reuse_framing():
+    now_utc = "2026-12-13T12:00:00Z"
+    preview_offer = _approved_offer(price_minor=0, visibility="PRIVATE_PREVIEW")
+    preview = build_private_preview_projection(
+        _approved_teacher(),
+        _approved_venue(),
+        preview_offer,
+        venue_consent=_venue_consent(),
+        now_utc=now_utc,
+        require_venue_consent=True,
+    )
+    assert preview["visibility"] == "PRIVATE_PREVIEW"
+    assert preview["preview_only"] is True
+    assert preview["public_release"] is False
+    assert preview["venue_endorsement"] is False
+    for key in PRIVACY_DISALLOWED_PUBLIC_FIELDS:
+        assert key not in preview
+        assert key not in preview["teacher"]
+        assert key not in preview["venue"]
+
+    assert set(TEACHME_REUSE_BOUNDARY.keys()) == {"getk", "autopost", "pfmall"}
+    assert "GetK" in TEACHME_REUSE_BOUNDARY["getk"]
+    assert AUTOPOST_GEOSNAP_FOLLOWUP_SLICE in TEACHME_REUSE_BOUNDARY["autopost"]
+    assert "/f/teachme" in TEACHME_REUSE_BOUNDARY["pfmall"]
+
+
+def test_roster_consistency_snapshot_rejects_public_drift():
+    manifest = {
+        "foundup_id": "teachme",
+        "project_ticker": "TEACHME",
+        "routing_prefix": "/f/teachme",
+        "data_namespace": "idb_teachme",
+        "token_status": "TOKEN_DEFERRED",
+        "token_symbol": None,
+    }
+    registry_row = {
+        "foundup_id": "teachme",
+        "project_ticker": "TEACHME",
+        "public_surface_status": "hidden",
+        "mall_entry_status": "not_listed",
+        "portfolio_ready": False,
+        "token_status": "TOKEN_DEFERRED",
+        "token_symbol": None,
+    }
+    score_row = {
+        "foundup_id": "teachme",
+        "eligibility": "registry_only",
+        "advisory_only": True,
+        "grants_promotion": False,
+        "grants_token_or_access": False,
+    }
+    report = reconcile_teachme_roster_snapshot(manifest, registry_row, score_row)
+    assert report.is_public_excluded is True
+    assert report.public_surface_status == "hidden"
+
+    with pytest.raises(TeachMeContractError):
+        reconcile_teachme_roster_snapshot(
+            manifest,
+            {**registry_row, "public_surface_status": "listed"},
+            score_row,
+        )
+    with pytest.raises(TeachMeContractError):
+        reconcile_teachme_roster_snapshot(
+            manifest,
+            registry_row,
+            {**score_row, "eligibility": "public_catalog"},
+        )
 
 
 def test_public_projection_strips_private_identity_and_evidence_refs():
