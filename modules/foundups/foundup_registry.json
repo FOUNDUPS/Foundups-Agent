@@ -1248,6 +1248,37 @@
       "portfolio_ready": false,
       "poc_landing_status": "none",
       "public_summary": "A neighborhood egg route that counts volunteer time and host credits."
+    },
+    {
+      "foundup_id": "hapticsign",
+      "project_ticker": "HAPTIC",
+      "display_name": "HapticSign",
+      "entity_type": "foundup",
+      "module_path": "modules/foundups/hapticsign",
+      "stage": "incubating",
+      "tier": "F0_DAE",
+      "implementation_status": "SPECIFIED",
+      "public_surface_status": "hidden",
+      "poc_status": "poc",
+      "prototype_gate_status": "pending",
+      "manifest_status": "exists",
+      "manifest_path": "modules/foundups/hapticsign/foundup_manifest.json",
+      "hermes_openclaw_build_status": "scaffold",
+      "token_status": "TOKEN_DEFERRED",
+      "token_symbol": null,
+      "evidence_docs": [
+        "modules/foundups/hapticsign/README.md",
+        "WSP_knowledge/docs/Papers/HapticSign_Dyadic_Neuralese_Architecture.md"
+      ],
+      "next_slice": "HAPTICSIGN_OFFLINE_TRUST_BOUNDARY_AND_PAPERS_PR1",
+      "public_url_or_route": null,
+      "mall_entry_status": "not_listed",
+      "invite_required": true,
+      "portfolio_status": "not_portfolio",
+      "poc_landing_status": "none",
+      "website_url": null,
+      "portfolio_ready": false,
+      "notes": "Harmonic HapticSign v2 PoC. Horizon 1 offline 18-case trust-boundary engine and architecture paper only; traces 2023 EDUIT provenance lineage while kept independent; zero clinical, adult tactile, or live animal trials."
     }
   ]
 }

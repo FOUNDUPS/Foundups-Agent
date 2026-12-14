@@ -1,0 +1,1 @@
+"""HapticSign offline verification tests."""

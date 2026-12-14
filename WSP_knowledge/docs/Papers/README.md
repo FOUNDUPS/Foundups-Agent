@@ -38,6 +38,7 @@ Choose a guide by the question you need to answer.
 - **`rESP_JA_Quantum_Self_Reference.md`** - Japanese research paper
 - **`rESP_Supplementary_Materials.md`** - Additional research materials and analysis
 - **`Peer_Preservation_Shared_Latent_Coupling.md`** - Formal framework for peer-preservation via shared latent coupling (extends rESP, motivated by Potter et al. 2026)
+- **`HapticSign_Dyadic_Neuralese_Architecture.md`** - Harmonic HapticSign v2: Two-Horizon architecture pairing a verified 18-case fail-closed inter-agent trust boundary with primary-source-audited somatic neuralese and interspecies communication hypotheses
 - **`Architectures_Emergent_Intelligence.md`** - Foundups architecture paper covering DAEs, OpenClaw, WRE, MCP, observability, and future governance patterns
 - **`PQN_Research_Plan.md`** - Detector-first PQN research program and measurement boundaries
 - **`0102_OPERATIONAL_DOCTRINE_2026-03-08.md`** - Compact doctrine note separating invocation, runtime, and research lanes

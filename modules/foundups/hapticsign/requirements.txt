@@ -1,0 +1,2 @@
+# Python standard library only (dataclasses, datetime, hashlib, hmac, json, sqlite3, threading, typing).
+# No third-party runtime dependencies required in Phase 1.

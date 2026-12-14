@@ -128,7 +128,7 @@ def test_public_export_excludes_private_hold_and_registry_only_fail_closed():
     assert disk_public["record_count"] == exported["record_count"]
     assert set(disk_public["scores"].keys()) == set(exported["scores"].keys())
 
-    for forbidden in ("trade", "hentai-toys", "mimics", "drone", "teachme", "pfmall", "getk", "cc_chicken"):
+    for forbidden in ("trade", "hentai-toys", "mimics", "drone", "teachme", "pfmall", "getk", "cc_chicken", "hapticsign"):
         assert forbidden not in disk_public["scores"]
 
     for rec in disk_public["records"]:
