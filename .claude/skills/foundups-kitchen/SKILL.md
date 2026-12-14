@@ -18,3 +18,10 @@ For a guarded workbook replacement, require the writer to reject a stale base
 on the server. Preserve the candidate and record the blocker if it cannot.
 
 For an admitted local build, continue through [FoundUps work](../foundups-work/SKILL.md).
+
+When auditing skill discovery on PC, run `scripts/generate_codex_tooling_projection.py --check`
+with the repository interpreter and `node extensions/reddog/tests/test_work_skill_discovery.js`
+on the implementation checkout. Check both a normal Kitchen request and an
+unrelated request. Compare the command Rolodex with its source scan when
+checking CLI coverage. Record the tested revision and host. A catalog entry
+alone grants no permission to execute a command.

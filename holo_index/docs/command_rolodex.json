@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-07-25T16:42:28.175402",
-  "total_cli_entrypoints": 717,
-  "wre_connected_count": 126,
-  "registered_skillz_count": 126,
-  "orphan_count": 591,
+  "generated_at": "2026-12-15T08:47:21.060943",
+  "total_cli_entrypoints": 761,
+  "wre_connected_count": 124,
+  "registered_skillz_count": 167,
+  "orphan_count": 637,
   "commands": [
     {
       "path": "modules\\ai_intelligence\\ai_overseer\\src\\ai_overseer.py",
@@ -11,7 +11,7 @@
       "has_json_flag": false,
       "wre_connected": true,
       "skillz_md_path": "modules\\ai_intelligence\\ai_overseer\\src\\SKILLz.md",
-      "line_count": 3576,
+      "line_count": 3481,
       "category": "ai",
       "orphan_class": "connected"
     },
@@ -136,16 +136,6 @@
       "orphan_class": "connected"
     },
     {
-      "path": "modules\\ai_intelligence\\video_indexer\\skillz\\transcript_ask\\executor.py",
-      "module_name": "modules.ai_intelligence.video_indexer.skillz.transcript_ask.executor",
-      "has_json_flag": false,
-      "wre_connected": true,
-      "skillz_md_path": "modules\\ai_intelligence\\video_indexer\\skillz\\transcript_ask\\SKILLz.md",
-      "line_count": 315,
-      "category": "ai",
-      "orphan_class": "connected"
-    },
-    {
       "path": "modules\\ai_intelligence\\video_indexer\\skillz\\transcript_ask\\validator.py",
       "module_name": "modules.ai_intelligence.video_indexer.skillz.transcript_ask.validator",
       "has_json_flag": false,
@@ -161,7 +151,7 @@
       "has_json_flag": false,
       "wre_connected": true,
       "skillz_md_path": "modules\\communication\\livechat\\src\\SKILLz.md",
-      "line_count": 2677,
+      "line_count": 2750,
       "category": "communication",
       "orphan_class": "connected"
     },
@@ -231,7 +221,7 @@
       "has_json_flag": false,
       "wre_connected": true,
       "skillz_md_path": "modules\\communication\\livechat\\src\\SKILLz.md",
-      "line_count": 764,
+      "line_count": 939,
       "category": "communication",
       "orphan_class": "connected"
     },
@@ -291,7 +281,7 @@
       "has_json_flag": true,
       "wre_connected": true,
       "skillz_md_path": "modules\\communication\\video_comments\\skillz\\tars_like_heart_reply\\SKILLz.md",
-      "line_count": 473,
+      "line_count": 486,
       "category": "communication",
       "orphan_class": "connected"
     },
@@ -321,7 +311,7 @@
       "has_json_flag": false,
       "wre_connected": true,
       "skillz_md_path": "modules\\infrastructure\\browser_actions\\src\\SKILLz.md",
-      "line_count": 2827,
+      "line_count": 2819,
       "category": "infrastructure",
       "orphan_class": "connected"
     },
@@ -371,7 +361,7 @@
       "has_json_flag": false,
       "wre_connected": true,
       "skillz_md_path": "modules\\infrastructure\\cli\\src\\SKILLz.md",
-      "line_count": 1655,
+      "line_count": 1669,
       "category": "infrastructure",
       "orphan_class": "connected"
     },
@@ -411,7 +401,7 @@
       "has_json_flag": false,
       "wre_connected": true,
       "skillz_md_path": "modules\\infrastructure\\wre_core\\skillz\\security_scan\\SKILLz.md",
-      "line_count": 546,
+      "line_count": 578,
       "category": "infrastructure",
       "orphan_class": "connected"
     },
@@ -581,7 +571,7 @@
       "has_json_flag": false,
       "wre_connected": true,
       "skillz_md_path": "modules\\platform_integration\\antifafm_broadcaster\\scripts\\SKILLz.md",
-      "line_count": 975,
+      "line_count": 983,
       "category": "platform",
       "orphan_class": "connected"
     },
@@ -601,7 +591,7 @@
       "has_json_flag": false,
       "wre_connected": true,
       "skillz_md_path": "modules\\platform_integration\\antifafm_broadcaster\\src\\SKILLz.md",
-      "line_count": 643,
+      "line_count": 633,
       "category": "platform",
       "orphan_class": "connected"
     },
@@ -896,16 +886,6 @@
       "orphan_class": "connected"
     },
     {
-      "path": "modules\\platform_integration\\youtube_shorts_scheduler\\skillz\\ffcpln_title_enhance\\executor.py",
-      "module_name": "modules.platform_integration.youtube_shorts_scheduler.skillz.ffcpln_title_enhance.executor",
-      "has_json_flag": false,
-      "wre_connected": true,
-      "skillz_md_path": "modules\\platform_integration\\youtube_shorts_scheduler\\skillz\\ffcpln_title_enhance\\SKILLz.md",
-      "line_count": 322,
-      "category": "platform",
-      "orphan_class": "connected"
-    },
-    {
       "path": "modules\\platform_integration\\youtube_shorts_scheduler\\skillz\\gemma_content_type_classifier\\executor.py",
       "module_name": "modules.platform_integration.youtube_shorts_scheduler.skillz.gemma_content_type_classifier.executor",
       "has_json_flag": false,
@@ -1081,7 +1061,7 @@
       "has_json_flag": false,
       "wre_connected": true,
       "skillz_md_path": "holo_index\\qwen_advisor\\SKILLz.md",
-      "line_count": 275,
+      "line_count": 361,
       "category": "holoindex",
       "orphan_class": "connected"
     },
@@ -1266,12 +1246,34 @@
       "orphan_class": "connected"
     },
     {
+      "path": "modules\\foundups\\pfmall\\fractal_tile_graph.py",
+      "module_name": "modules.foundups.pfmall.fractal_tile_graph",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 4377,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\database\\src\\agent_db.py",
+      "module_name": "modules.infrastructure.database.src.agent_db",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 2634,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "holo_index\\_cli_main.py",
       "module_name": "holo_index._cli_main",
       "has_json_flag": true,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 1874,
+      "line_count": 1916,
       "category": "holoindex",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
@@ -1288,15 +1290,15 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\wre_core\\wre_master_orchestrator\\src\\wre_master_orchestrator.py",
-      "module_name": "modules.infrastructure.wre_core.wre_master_orchestrator.src.wre_master_orchestrator",
+      "path": "modules\\platform_integration\\youtube_shorts_scheduler\\scripts\\launch.py",
+      "module_name": "modules.platform_integration.youtube_shorts_scheduler.scripts.launch",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 1814,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "wre_internal"
+      "line_count": 1732,
+      "category": "platform",
+      "suggested_trigger": "event:platform_trigger",
+      "orphan_class": "candidate"
     },
     {
       "path": "modules\\platform_integration\\youtube_shorts_scheduler\\src\\scheduler.py",
@@ -1304,32 +1306,21 @@
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 1562,
+      "line_count": 1581,
       "category": "platform",
       "suggested_trigger": "event:platform_trigger",
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\database\\src\\agent_db.py",
-      "module_name": "modules.infrastructure.database.src.agent_db",
+      "path": "tools\\modular_audit\\modular_audit.py",
+      "module_name": "tools.modular_audit.modular_audit",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 1542,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\platform_integration\\youtube_shorts_scheduler\\scripts\\launch.py",
-      "module_name": "modules.platform_integration.youtube_shorts_scheduler.scripts.launch",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 1536,
-      "category": "platform",
-      "suggested_trigger": "event:platform_trigger",
-      "orphan_class": "candidate"
+      "line_count": 1570,
+      "category": "other",
+      "suggested_trigger": "cadence:daily",
+      "orphan_class": "developer_tool"
     },
     {
       "path": "modules\\infrastructure\\wre_core\\src\\pattern_memory.py",
@@ -1337,7 +1328,7 @@
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 1452,
+      "line_count": 1542,
       "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "wre_internal"
@@ -1348,7 +1339,7 @@
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 1444,
+      "line_count": 1457,
       "category": "infrastructure",
       "suggested_trigger": "cadence:continuous",
       "orphan_class": "candidate"
@@ -1359,7 +1350,7 @@
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 1407,
+      "line_count": 1422,
       "category": "platform",
       "suggested_trigger": "event:stream_start",
       "orphan_class": "developer_tool"
@@ -1370,7 +1361,7 @@
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 1357,
+      "line_count": 1374,
       "category": "platform",
       "suggested_trigger": "event:platform_trigger",
       "orphan_class": "candidate"
@@ -1387,6 +1378,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\foundups\\simulator\\economics\\ten_year_projection.py",
+      "module_name": "modules.foundups.simulator.economics.ten_year_projection",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 1272,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "research"
+    },
+    {
       "path": "modules\\platform_integration\\x_twitter\\src\\x_anti_detection_poster.py",
       "module_name": "modules.platform_integration.x_twitter.src.x_anti_detection_poster",
       "has_json_flag": false,
@@ -1396,17 +1398,6 @@
       "category": "platform",
       "suggested_trigger": "event:content_ready",
       "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\foundups\\simulator\\economics\\ten_year_projection.py",
-      "module_name": "modules.foundups.simulator.economics.ten_year_projection",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 1218,
-      "category": "other",
-      "suggested_trigger": "manual",
-      "orphan_class": "research"
     },
     {
       "path": "holo_index\\adaptive_learning\\breadcrumb_tracer.py",
@@ -1420,26 +1411,37 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\dependency_launcher\\src\\dae_dependencies.py",
-      "module_name": "modules.infrastructure.dependency_launcher.src.dae_dependencies",
+      "path": "modules\\infrastructure\\wre_core\\wre_master_orchestrator\\src\\wre_master_orchestrator.py",
+      "module_name": "modules.infrastructure.wre_core.wre_master_orchestrator.src.wre_master_orchestrator",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 1068,
+      "line_count": 1196,
       "category": "infrastructure",
-      "suggested_trigger": "cadence:continuous",
-      "orphan_class": "candidate"
+      "suggested_trigger": "manual",
+      "orphan_class": "wre_internal"
     },
     {
-      "path": "tools\\modular_audit\\modular_audit.py",
-      "module_name": "tools.modular_audit.modular_audit",
-      "has_json_flag": true,
+      "path": "modules\\infrastructure\\wre_core\\recursive_improvement\\src\\learning.py",
+      "module_name": "modules.infrastructure.wre_core.recursive_improvement.src.learning",
+      "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 1057,
-      "category": "other",
-      "suggested_trigger": "cadence:daily",
-      "orphan_class": "developer_tool"
+      "line_count": 1175,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "wre_internal"
+    },
+    {
+      "path": "modules\\ai_intelligence\\video_indexer\\src\\gemini_video_analyzer.py",
+      "module_name": "modules.ai_intelligence.video_indexer.src.gemini_video_analyzer",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 1077,
+      "category": "ai",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
     },
     {
       "path": "holo_index\\temp\\main_head.py",
@@ -1464,13 +1466,13 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\ai_intelligence\\video_indexer\\src\\gemini_video_analyzer.py",
-      "module_name": "modules.ai_intelligence.video_indexer.src.gemini_video_analyzer",
+      "path": "modules\\infrastructure\\idle_automation\\src\\self_research_refresh.py",
+      "module_name": "modules.infrastructure.idle_automation.src.self_research_refresh",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 1043,
-      "category": "ai",
+      "line_count": 1024,
+      "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -1483,17 +1485,6 @@
       "line_count": 1023,
       "category": "infrastructure",
       "suggested_trigger": "cadence:continuous",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\infrastructure\\idle_automation\\src\\self_research_refresh.py",
-      "module_name": "modules.infrastructure.idle_automation.src.self_research_refresh",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 1017,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
     {
@@ -1530,6 +1521,50 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\infrastructure\\wre_core\\recursive_improvement\\src\\kitchen_audit.py",
+      "module_name": "modules.infrastructure.wre_core.recursive_improvement.src.kitchen_audit",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 996,
+      "category": "infrastructure",
+      "suggested_trigger": "cadence:daily",
+      "orphan_class": "wre_internal"
+    },
+    {
+      "path": "modules\\infrastructure\\foundups_vision\\src\\ui_tars_bridge.py",
+      "module_name": "modules.infrastructure.foundups_vision.src.ui_tars_bridge",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 995,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\dependency_launcher\\src\\dae_dependencies.py",
+      "module_name": "modules.infrastructure.dependency_launcher.src.dae_dependencies",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 971,
+      "category": "infrastructure",
+      "suggested_trigger": "cadence:continuous",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\pfmall\\member_catalog_export.py",
+      "module_name": "modules.foundups.pfmall.member_catalog_export",
+      "has_json_flag": true,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 970,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\ai_intelligence\\pqn_alignment\\src\\pqn_alignment_dae.py",
       "module_name": "modules.ai_intelligence.pqn_alignment.src.pqn_alignment_dae",
       "has_json_flag": false,
@@ -1539,6 +1574,17 @@
       "category": "ai",
       "suggested_trigger": "cadence:continuous",
       "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\simulator\\sse_server.py",
+      "module_name": "modules.foundups.simulator.sse_server",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 965,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "research"
     },
     {
       "path": "modules\\ai_intelligence\\post_meeting_feedback\\src\\post_meeting_feedback.py",
@@ -1563,6 +1609,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\infrastructure\\wre_core\\src\\dashboard_alerts.py",
+      "module_name": "modules.infrastructure.wre_core.src.dashboard_alerts",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 949,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "wre_internal"
+    },
+    {
       "path": "modules\\ai_intelligence\\pqn_alignment\\src\\simon_says_artifact_detector.py",
       "module_name": "modules.ai_intelligence.pqn_alignment.src.simon_says_artifact_detector",
       "has_json_flag": false,
@@ -1570,17 +1627,6 @@
       "skillz_md_path": null,
       "line_count": 941,
       "category": "ai",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\infrastructure\\foundups_vision\\src\\ui_tars_bridge.py",
-      "module_name": "modules.infrastructure.foundups_vision.src.ui_tars_bridge",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 933,
-      "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -1596,23 +1642,12 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\foundups\\simulator\\sse_server.py",
-      "module_name": "modules.foundups.simulator.sse_server",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 923,
-      "category": "other",
-      "suggested_trigger": "manual",
-      "orphan_class": "research"
-    },
-    {
       "path": "modules\\foundups\\simulator\\economics\\dynamic_fee_taper.py",
       "module_name": "modules.foundups.simulator.economics.dynamic_fee_taper",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 895,
+      "line_count": 906,
       "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "research"
@@ -1640,6 +1675,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\infrastructure\\wre_core\\src\\security_control_hooks.py",
+      "module_name": "modules.infrastructure.wre_core.src.security_control_hooks",
+      "has_json_flag": true,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 889,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "wre_internal"
+    },
+    {
       "path": "modules\\infrastructure\\wre_core\\recursive_improvement\\src\\memory_preflight.py",
       "module_name": "modules.infrastructure.wre_core.recursive_improvement.src.memory_preflight",
       "has_json_flag": false,
@@ -1651,15 +1697,26 @@
       "orphan_class": "wre_internal"
     },
     {
-      "path": "modules\\infrastructure\\wre_core\\src\\security_control_hooks.py",
-      "module_name": "modules.infrastructure.wre_core.src.security_control_hooks",
-      "has_json_flag": true,
+      "path": "holo_index\\core\\holo_index.py",
+      "module_name": "holo_index.core.holo_index",
+      "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 864,
+      "line_count": 875,
+      "category": "holoindex",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\foundups_mcp_bridge\\scripts\\launch.py",
+      "module_name": "modules.infrastructure.foundups_mcp_bridge.scripts.launch",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 871,
       "category": "infrastructure",
       "suggested_trigger": "manual",
-      "orphan_class": "wre_internal"
+      "orphan_class": "candidate"
     },
     {
       "path": "modules\\foundups\\simulator\\economics\\investor_staking.py",
@@ -1684,6 +1741,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\communication\\video_comments\\skillz\\tars_account_swapper\\account_swapper_skill.py",
+      "module_name": "modules.communication.video_comments.skillz.tars_account_swapper.account_swapper_skill",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 853,
+      "category": "communication",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\infrastructure\\instance_lock\\src\\instance_manager.py",
       "module_name": "modules.infrastructure.instance_lock.src.instance_manager",
       "has_json_flag": false,
@@ -1695,15 +1763,15 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\communication\\video_comments\\skillz\\tars_account_swapper\\account_swapper_skill.py",
-      "module_name": "modules.communication.video_comments.skillz.tars_account_swapper.account_swapper_skill",
+      "path": "modules\\foundups\\simulator\\economics\\fee_revenue_tracker.py",
+      "module_name": "modules.foundups.simulator.economics.fee_revenue_tracker",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 831,
-      "category": "communication",
+      "line_count": 816,
+      "category": "other",
       "suggested_trigger": "manual",
-      "orphan_class": "candidate"
+      "orphan_class": "research"
     },
     {
       "path": "modules\\infrastructure\\monitoring\\src\\wsp_00_zen_state_tracker.py",
@@ -1717,15 +1785,26 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\foundups\\simulator\\economics\\fee_revenue_tracker.py",
-      "module_name": "modules.foundups.simulator.economics.fee_revenue_tracker",
+      "path": "tools\\wsp_compliance_guardian.py",
+      "module_name": "tools.wsp_compliance_guardian",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 804,
+      "line_count": 802,
       "category": "other",
       "suggested_trigger": "manual",
-      "orphan_class": "research"
+      "orphan_class": "developer_tool"
+    },
+    {
+      "path": "modules\\infrastructure\\wre_core\\skillz\\wre_skills_discovery.py",
+      "module_name": "modules.infrastructure.wre_core.skillz.wre_skills_discovery",
+      "has_json_flag": true,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 801,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "wre_internal"
     },
     {
       "path": "holo_index\\adaptive_learning\\llm_response_optimizer.py",
@@ -1761,17 +1840,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\wre_core\\skillz\\wre_skills_discovery.py",
-      "module_name": "modules.infrastructure.wre_core.skillz.wre_skills_discovery",
-      "has_json_flag": true,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 786,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "wre_internal"
-    },
-    {
       "path": "holo_index\\feedback_learner.py",
       "module_name": "holo_index.feedback_learner",
       "has_json_flag": false,
@@ -1794,17 +1862,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "holo_index\\core\\holo_index.py",
-      "module_name": "holo_index.core.holo_index",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 779,
-      "category": "holoindex",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "modules\\foundups\\simulator\\render\\cube_view.py",
       "module_name": "modules.foundups.simulator.render.cube_view",
       "has_json_flag": false,
@@ -1816,17 +1873,6 @@
       "orphan_class": "research"
     },
     {
-      "path": "tools\\wsp_compliance_guardian.py",
-      "module_name": "tools.wsp_compliance_guardian",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 760,
-      "category": "other",
-      "suggested_trigger": "manual",
-      "orphan_class": "developer_tool"
-    },
-    {
       "path": "modules\\infrastructure\\orchestration_switchboard\\src\\orchestration_switchboard.py",
       "module_name": "modules.infrastructure.orchestration_switchboard.src.orchestration_switchboard",
       "has_json_flag": false,
@@ -1834,6 +1880,17 @@
       "skillz_md_path": null,
       "line_count": 758,
       "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\ai_intelligence\\ai_gateway\\src\\ai_gateway.py",
+      "module_name": "modules.ai_intelligence.ai_gateway.src.ai_gateway",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 755,
+      "category": "ai",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -1849,12 +1906,23 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\wre_core\\recursive_improvement\\src\\learning.py",
-      "module_name": "modules.infrastructure.wre_core.recursive_improvement.src.learning",
+      "path": "modules\\foundups\\pfmall\\score_overlay.py",
+      "module_name": "modules.foundups.pfmall.score_overlay",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 755,
+      "line_count": 750,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\wre_core\\skillz\\wre_skills_loader.py",
+      "module_name": "modules.infrastructure.wre_core.skillz.wre_skills_loader",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 742,
       "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "wre_internal"
@@ -1893,6 +1961,28 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "holo_index\\core\\video_search.py",
+      "module_name": "holo_index.core.video_search",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 729,
+      "category": "holoindex",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\communication\\moltbot_bridge\\src\\reddog_resident_live_canary.py",
+      "module_name": "modules.communication.moltbot_bridge.src.reddog_resident_live_canary",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 728,
+      "category": "communication",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\platform_integration\\utilities\\oauth_management\\src\\oauth_manager.py",
       "module_name": "modules.platform_integration.utilities.oauth_management.src.oauth_manager",
       "has_json_flag": false,
@@ -1904,17 +1994,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\communication\\moltbot_bridge\\src\\reddog_resident_live_canary.py",
-      "module_name": "modules.communication.moltbot_bridge.src.reddog_resident_live_canary",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 714,
-      "category": "communication",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "modules\\platform_integration\\linkedin_agent\\src\\engagement\\connection_manager.py",
       "module_name": "modules.platform_integration.linkedin_agent.src.engagement.connection_manager",
       "has_json_flag": false,
@@ -1923,17 +2002,6 @@
       "line_count": 714,
       "category": "platform",
       "suggested_trigger": "event:platform_trigger",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\ai_intelligence\\ai_gateway\\src\\ai_gateway.py",
-      "module_name": "modules.ai_intelligence.ai_gateway.src.ai_gateway",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 708,
-      "category": "ai",
-      "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
     {
@@ -1981,17 +2049,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "holo_index\\core\\video_search.py",
-      "module_name": "holo_index.core.video_search",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 698,
-      "category": "holoindex",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "holo_index\\missions\\selenium_run_history.py",
       "module_name": "holo_index.missions.selenium_run_history",
       "has_json_flag": false,
@@ -2025,17 +2082,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\wre_core\\skillz\\wre_skills_loader.py",
-      "module_name": "modules.infrastructure.wre_core.skillz.wre_skills_loader",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 675,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "wre_internal"
-    },
-    {
       "path": "modules\\infrastructure\\doc_dae\\src\\doc_dae.py",
       "module_name": "modules.infrastructure.doc_dae.src.doc_dae",
       "has_json_flag": false,
@@ -2055,17 +2101,6 @@
       "line_count": 673,
       "category": "platform",
       "suggested_trigger": "event:platform_trigger",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "holo_index\\scripts\\diagnose_index_docs_pipeline.py",
-      "module_name": "holo_index.scripts.diagnose_index_docs_pipeline",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 669,
-      "category": "holoindex",
-      "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
     {
@@ -2091,15 +2126,15 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\communication\\moltbot_bridge\\scripts\\run_task.py",
-      "module_name": "modules.communication.moltbot_bridge.scripts.run_task",
+      "path": "modules\\infrastructure\\wre_core\\src\\wre_auto_researcher.py",
+      "module_name": "modules.infrastructure.wre_core.src.wre_auto_researcher",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 659,
-      "category": "communication",
+      "line_count": 656,
+      "category": "infrastructure",
       "suggested_trigger": "manual",
-      "orphan_class": "candidate"
+      "orphan_class": "wre_internal"
     },
     {
       "path": "modules\\ai_intelligence\\rESP_o1o2\\src\\rESP_patent_system.py",
@@ -2109,6 +2144,17 @@
       "skillz_md_path": null,
       "line_count": 652,
       "category": "ai",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\communication\\moltbot_bridge\\scripts\\run_task.py",
+      "module_name": "modules.communication.moltbot_bridge.scripts.run_task",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 649,
+      "category": "communication",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -2124,8 +2170,30 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\ai_intelligence\\ai_gateway\\src\\model_registry.py",
+      "module_name": "modules.ai_intelligence.ai_gateway.src.model_registry",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 642,
+      "category": "ai",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "holo_index\\output_composer.py",
       "module_name": "holo_index.output_composer",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 642,
+      "category": "holoindex",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "holo_index\\scripts\\diagnose_index_docs_pipeline.py",
+      "module_name": "holo_index.scripts.diagnose_index_docs_pipeline",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
@@ -2212,6 +2280,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "holo_index\\isolated_collection_snapshot_probe.py",
+      "module_name": "holo_index.isolated_collection_snapshot_probe",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 601,
+      "category": "holoindex",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\communication\\youtube_shorts\\src\\veo3_generator.py",
       "module_name": "modules.communication.youtube_shorts.src.veo3_generator",
       "has_json_flag": false,
@@ -2232,6 +2311,28 @@
       "category": "ai",
       "suggested_trigger": "cadence:continuous",
       "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\wre_core\\wre_gateway\\src\\dae_gateway.py",
+      "module_name": "modules.infrastructure.wre_core.wre_gateway.src.dae_gateway",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 593,
+      "category": "infrastructure",
+      "suggested_trigger": "cadence:continuous",
+      "orphan_class": "wre_internal"
+    },
+    {
+      "path": "modules\\infrastructure\\wre_core\\src\\codeact_executor.py",
+      "module_name": "modules.infrastructure.wre_core.src.codeact_executor",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 592,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "wre_internal"
     },
     {
       "path": "modules\\foundups\\simulator\\economics\\unified_sustainability.py",
@@ -2300,6 +2401,17 @@
       "orphan_class": "developer_tool"
     },
     {
+      "path": "modules\\foundups\\layer_command\\src\\native_runtime.py",
+      "module_name": "modules.foundups.layer_command.src.native_runtime",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 584,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\development\\wre_interface_extension\\src\\sub_agent_coordinator.py",
       "module_name": "modules.development.wre_interface_extension.src.sub_agent_coordinator",
       "has_json_flag": false,
@@ -2329,17 +2441,6 @@
       "skillz_md_path": null,
       "line_count": 577,
       "category": "communication",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\infrastructure\\foundups_mcp_bridge\\src\\holo_query_service.py",
-      "module_name": "modules.infrastructure.foundups_mcp_bridge.src.holo_query_service",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 576,
-      "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -2388,17 +2489,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\wre_core\\src\\codeact_executor.py",
-      "module_name": "modules.infrastructure.wre_core.src.codeact_executor",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 567,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "wre_internal"
-    },
-    {
       "path": "modules\\ai_intelligence\\0102_orchestrator\\src\\personality_engine.py",
       "module_name": "modules.ai_intelligence.0102_orchestrator.src.personality_engine",
       "has_json_flag": false,
@@ -2410,15 +2500,15 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\ai_intelligence\\ai_gateway\\src\\model_registry.py",
-      "module_name": "modules.ai_intelligence.ai_gateway.src.model_registry",
+      "path": "modules\\foundups\\simulator\\economics\\smartdao_spawning.py",
+      "module_name": "modules.foundups.simulator.economics.smartdao_spawning",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 555,
-      "category": "ai",
+      "line_count": 564,
+      "category": "other",
       "suggested_trigger": "manual",
-      "orphan_class": "candidate"
+      "orphan_class": "research"
     },
     {
       "path": "modules\\infrastructure\\foundups_selenium\\src\\foundups_driver.py",
@@ -2443,17 +2533,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\wre_core\\wre_gateway\\src\\dae_gateway.py",
-      "module_name": "modules.infrastructure.wre_core.wre_gateway.src.dae_gateway",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 551,
-      "category": "infrastructure",
-      "suggested_trigger": "cadence:continuous",
-      "orphan_class": "wre_internal"
-    },
-    {
       "path": "tools\\wsp97_execution_validator.py",
       "module_name": "tools.wsp97_execution_validator",
       "has_json_flag": false,
@@ -2461,6 +2540,17 @@
       "skillz_md_path": null,
       "line_count": 547,
       "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\ai_intelligence\\digital_twin\\src\\voice_memory.py",
+      "module_name": "modules.ai_intelligence.digital_twin.src.voice_memory",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 546,
+      "category": "ai",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -2474,6 +2564,17 @@
       "category": "infrastructure",
       "suggested_trigger": "cadence:daily",
       "orphan_class": "developer_tool"
+    },
+    {
+      "path": "modules\\communication\\youtube_shorts\\src\\shorts_orchestrator.py",
+      "module_name": "modules.communication.youtube_shorts.src.shorts_orchestrator",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 543,
+      "category": "communication",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
     },
     {
       "path": "modules\\communication\\chat_rules\\src\\database.py",
@@ -2506,17 +2607,6 @@
       "line_count": 533,
       "category": "ai",
       "suggested_trigger": "event:stream_start",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\communication\\youtube_shorts\\src\\shorts_orchestrator.py",
-      "module_name": "modules.communication.youtube_shorts.src.shorts_orchestrator",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 533,
-      "category": "communication",
-      "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
     {
@@ -2606,6 +2696,17 @@
       "category": "holoindex",
       "suggested_trigger": "cadence:daily",
       "orphan_class": "developer_tool"
+    },
+    {
+      "path": "modules\\infrastructure\\foundups_mcp_bridge\\src\\holo_query_service.py",
+      "module_name": "modules.infrastructure.foundups_mcp_bridge.src.holo_query_service",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 523,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
     },
     {
       "path": "modules\\development\\cursor_multi_agent_bridge\\src\\cursor_subagent_integration.py",
@@ -2707,6 +2808,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\ai_intelligence\\digital_twin\\src\\comment_drafter.py",
+      "module_name": "modules.ai_intelligence.digital_twin.src.comment_drafter",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 511,
+      "category": "ai",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\infrastructure\\shared_utilities\\block_orchestrator\\src\\block_orchestrator.py",
       "module_name": "modules.infrastructure.shared_utilities.block_orchestrator.src.block_orchestrator",
       "has_json_flag": false,
@@ -2729,6 +2841,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\foundups\\layer_command\\src\\recursive_microcycle.py",
+      "module_name": "modules.foundups.layer_command.src.recursive_microcycle",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 507,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\infrastructure\\wre_core\\scripts\\extract_brain_artifacts.py",
       "module_name": "modules.infrastructure.wre_core.scripts.extract_brain_artifacts",
       "has_json_flag": true,
@@ -2738,6 +2861,17 @@
       "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "wre_internal"
+    },
+    {
+      "path": "modules\\platform_integration\\social_media_orchestrator\\src\\autonomous_action_scheduler.py",
+      "module_name": "modules.platform_integration.social_media_orchestrator.src.autonomous_action_scheduler",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 507,
+      "category": "platform",
+      "suggested_trigger": "event:platform_trigger",
+      "orphan_class": "candidate"
     },
     {
       "path": "modules\\infrastructure\\dae_components\\dae_prompting\\src\\dae_envelope_system.py",
@@ -2751,17 +2885,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\ai_intelligence\\digital_twin\\src\\voice_memory.py",
-      "module_name": "modules.ai_intelligence.digital_twin.src.voice_memory",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 505,
-      "category": "ai",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "modules\\infrastructure\\dae_components\\dae_recursive_exchange\\src\\recursive_exchange_protocol.py",
       "module_name": "modules.infrastructure.dae_components.dae_recursive_exchange.src.recursive_exchange_protocol",
       "has_json_flag": false,
@@ -2771,17 +2894,6 @@
       "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\infrastructure\\wre_core\\wre_monitor.py",
-      "module_name": "modules.infrastructure.wre_core.wre_monitor",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 504,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "wre_internal"
     },
     {
       "path": "modules\\infrastructure\\dae_infrastructure\\foundups_vision_dae\\src\\vision_dae.py",
@@ -2892,17 +3004,6 @@
       "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "wre_internal"
-    },
-    {
-      "path": "modules\\ai_intelligence\\video_indexer\\src\\dataset_builder.py",
-      "module_name": "modules.ai_intelligence.video_indexer.src.dataset_builder",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 479,
-      "category": "ai",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
     },
     {
       "path": "modules\\ai_intelligence\\ric_dae\\src\\gemma_adaptive_routing_system.py",
@@ -3026,6 +3127,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\ai_intelligence\\video_indexer\\src\\audio_analyzer.py",
+      "module_name": "modules.ai_intelligence.video_indexer.src.audio_analyzer",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 464,
+      "category": "ai",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\ai_intelligence\\video_indexer\\src\\youtube_transcript_scraper.py",
       "module_name": "modules.ai_intelligence.video_indexer.src.youtube_transcript_scraper",
       "has_json_flag": false,
@@ -3048,15 +3160,15 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\foundups\\simulator\\economics\\smartdao_spawning.py",
-      "module_name": "modules.foundups.simulator.economics.smartdao_spawning",
+      "path": "modules\\communication\\moltbot_bridge\\src\\webhook_receiver.py",
+      "module_name": "modules.communication.moltbot_bridge.src.webhook_receiver",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 462,
-      "category": "other",
+      "line_count": 463,
+      "category": "communication",
       "suggested_trigger": "manual",
-      "orphan_class": "research"
+      "orphan_class": "candidate"
     },
     {
       "path": "modules\\foundups\\simulator\\economics\\startup_cost_validation.py",
@@ -3114,17 +3226,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\platform_integration\\social_media_orchestrator\\src\\autonomous_action_scheduler.py",
-      "module_name": "modules.platform_integration.social_media_orchestrator.src.autonomous_action_scheduler",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 457,
-      "category": "platform",
-      "suggested_trigger": "event:platform_trigger",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "modules\\infrastructure\\shared_utilities\\log_monitor\\src\\log_monitor_agent.py",
       "module_name": "modules.infrastructure.shared_utilities.log_monitor.src.log_monitor_agent",
       "has_json_flag": false,
@@ -3136,17 +3237,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\communication\\moltbot_bridge\\src\\webhook_receiver.py",
-      "module_name": "modules.communication.moltbot_bridge.src.webhook_receiver",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 455,
-      "category": "communication",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "holo_index\\adaptive_learning\\code_health_scorer.py",
       "module_name": "holo_index.adaptive_learning.code_health_scorer",
       "has_json_flag": false,
@@ -3154,6 +3244,17 @@
       "skillz_md_path": null,
       "line_count": 455,
       "category": "holoindex",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\ai_intelligence\\digital_twin\\src\\lora_trainer.py",
+      "module_name": "modules.ai_intelligence.digital_twin.src.lora_trainer",
+      "has_json_flag": true,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 454,
+      "category": "ai",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -3202,26 +3303,15 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\wre_core\\src\\wre_auto_researcher.py",
-      "module_name": "modules.infrastructure.wre_core.src.wre_auto_researcher",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 452,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "wre_internal"
-    },
-    {
-      "path": "modules\\ai_intelligence\\digital_twin\\src\\comment_drafter.py",
-      "module_name": "modules.ai_intelligence.digital_twin.src.comment_drafter",
+      "path": "modules\\infrastructure\\wre_core\\wre_gateway\\src\\mlestar_dae_integration.py",
+      "module_name": "modules.infrastructure.wre_core.wre_gateway.src.mlestar_dae_integration",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
       "line_count": 451,
-      "category": "ai",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
+      "category": "infrastructure",
+      "suggested_trigger": "cadence:continuous",
+      "orphan_class": "wre_internal"
     },
     {
       "path": "modules\\ai_intelligence\\post_meeting_summarizer\\src\\post_meeting_summarizer.py",
@@ -3244,6 +3334,17 @@
       "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\simulator\\economics\\ecosystem_revenue.py",
+      "module_name": "modules.foundups.simulator.economics.ecosystem_revenue",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 449,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "research"
     },
     {
       "path": "modules\\infrastructure\\dae_components\\dae_sub_agents\\verification\\posting_monitor_agent.py",
@@ -3290,23 +3391,23 @@
       "orphan_class": "wre_internal"
     },
     {
-      "path": "modules\\ai_intelligence\\video_indexer\\src\\audio_analyzer.py",
-      "module_name": "modules.ai_intelligence.video_indexer.src.audio_analyzer",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 445,
-      "category": "ai",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "modules\\platform_integration\\social_media_orchestrator\\src\\multi_account_manager.py",
       "module_name": "modules.platform_integration.social_media_orchestrator.src.multi_account_manager",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
       "line_count": 445,
+      "category": "platform",
+      "suggested_trigger": "event:platform_trigger",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\platform_integration\\social_media_orchestrator\\src\\unified_x_interface.py",
+      "module_name": "modules.platform_integration.social_media_orchestrator.src.unified_x_interface",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 444,
       "category": "platform",
       "suggested_trigger": "event:platform_trigger",
       "orphan_class": "candidate"
@@ -3323,15 +3424,15 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\foundups\\simulator\\economics\\ecosystem_revenue.py",
-      "module_name": "modules.foundups.simulator.economics.ecosystem_revenue",
+      "path": "modules\\infrastructure\\wre_core\\wre_monitor.py",
+      "module_name": "modules.infrastructure.wre_core.wre_monitor",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 439,
-      "category": "other",
+      "line_count": 440,
+      "category": "infrastructure",
       "suggested_trigger": "manual",
-      "orphan_class": "research"
+      "orphan_class": "wre_internal"
     },
     {
       "path": "modules\\foundups\\simulator\\economics\\genesis_btc_model.py",
@@ -3576,6 +3677,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\foundups\\layer_command\\src\\experiment.py",
+      "module_name": "modules.foundups.layer_command.src.experiment",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 419,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\infrastructure\\foundups_selenium\\src\\gcp_console_automator.py",
       "module_name": "modules.infrastructure.foundups_selenium.src.gcp_console_automator",
       "has_json_flag": false,
@@ -3585,17 +3697,6 @@
       "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\infrastructure\\wre_core\\wre_gateway\\src\\mlestar_dae_integration.py",
-      "module_name": "modules.infrastructure.wre_core.wre_gateway.src.mlestar_dae_integration",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 419,
-      "category": "infrastructure",
-      "suggested_trigger": "cadence:continuous",
-      "orphan_class": "wre_internal"
     },
     {
       "path": "modules\\communication\\intent_manager\\src\\intent_manager.py",
@@ -3664,6 +3765,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\infrastructure\\shared_utilities\\local_model_selection.py",
+      "module_name": "modules.infrastructure.shared_utilities.local_model_selection",
+      "has_json_flag": true,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 407,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\communication\\auto_meeting_orchestrator\\src\\heartbeat_service.py",
       "module_name": "modules.communication.auto_meeting_orchestrator.src.heartbeat_service",
       "has_json_flag": false,
@@ -3671,6 +3783,17 @@
       "skillz_md_path": null,
       "line_count": 405,
       "category": "communication",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\codex_hooks\\src\\codex_hooks.py",
+      "module_name": "modules.infrastructure.codex_hooks.src.codex_hooks",
+      "has_json_flag": true,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 404,
+      "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -3752,6 +3875,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\infrastructure\\foundups_selenium\\src\\wre_visual_runner.py",
+      "module_name": "modules.infrastructure.foundups_selenium.src.wre_visual_runner",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 399,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\infrastructure\\wre_core\\dae_cube_assembly\\src\\dae_cube_assembler.py",
       "module_name": "modules.infrastructure.wre_core.dae_cube_assembly.src.dae_cube_assembler",
       "has_json_flag": false,
@@ -3785,17 +3919,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\wre_core\\wre_master_orchestrator\\src\\plugins\\holoindex_plugin.py",
-      "module_name": "modules.infrastructure.wre_core.wre_master_orchestrator.src.plugins.holoindex_plugin",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 397,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "wre_internal"
-    },
-    {
       "path": "modules\\infrastructure\\module_integration_orchestrator.py",
       "module_name": "modules.infrastructure.module_integration_orchestrator",
       "has_json_flag": false,
@@ -3805,6 +3928,17 @@
       "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\wre_core\\src\\git_lifecycle.py",
+      "module_name": "modules.infrastructure.wre_core.src.git_lifecycle",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 395,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "wre_internal"
     },
     {
       "path": "tools\\monitors\\auto_stream_monitor_dae.py",
@@ -3889,10 +4023,43 @@
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 380,
+      "line_count": 381,
       "category": "ai",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\foundups_mcp_bridge\\src\\mcp_server.py",
+      "module_name": "modules.infrastructure.foundups_mcp_bridge.src.mcp_server",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 381,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\foundups_mcp_bridge\\src\\holo_query_service_http.py",
+      "module_name": "modules.infrastructure.foundups_mcp_bridge.src.holo_query_service_http",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 380,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\wre_core\\wre_master_orchestrator\\src\\plugins\\holoindex_plugin.py",
+      "module_name": "modules.infrastructure.wre_core.wre_master_orchestrator.src.plugins.holoindex_plugin",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 378,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "wre_internal"
     },
     {
       "path": "modules\\platform_integration\\linkedin_agent\\src\\content\\article_scraper.py",
@@ -3906,6 +4073,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\platform_integration\\stream_resolver\\src\\periodic_stream_monitor.py",
+      "module_name": "modules.platform_integration.stream_resolver.src.periodic_stream_monitor",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 378,
+      "category": "platform",
+      "suggested_trigger": "event:stream_start",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\ai_intelligence\\multi_agent_system\\src\\social_media_orchestrator.py",
       "module_name": "modules.ai_intelligence.multi_agent_system.src.social_media_orchestrator",
       "has_json_flag": false,
@@ -3913,39 +4091,6 @@
       "skillz_md_path": null,
       "line_count": 377,
       "category": "ai",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\platform_integration\\social_media_orchestrator\\src\\unified_x_interface.py",
-      "module_name": "modules.platform_integration.social_media_orchestrator.src.unified_x_interface",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 377,
-      "category": "platform",
-      "suggested_trigger": "event:platform_trigger",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\platform_integration\\stream_resolver\\src\\periodic_stream_monitor.py",
-      "module_name": "modules.platform_integration.stream_resolver.src.periodic_stream_monitor",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 375,
-      "category": "platform",
-      "suggested_trigger": "event:stream_start",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\infrastructure\\foundups_selenium\\src\\wre_visual_runner.py",
-      "module_name": "modules.infrastructure.foundups_selenium.src.wre_visual_runner",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 374,
-      "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -4027,6 +4172,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\communication\\youtube_shorts\\src\\kids_episode.py",
+      "module_name": "modules.communication.youtube_shorts.src.kids_episode",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 367,
+      "category": "communication",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\ai_intelligence\\banter_engine\\src\\agentic_sentiment_0102.py",
       "module_name": "modules.ai_intelligence.banter_engine.src.agentic_sentiment_0102",
       "has_json_flag": false,
@@ -4036,28 +4192,6 @@
       "category": "ai",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\infrastructure\\shared_utilities\\local_model_selection.py",
-      "module_name": "modules.infrastructure.shared_utilities.local_model_selection",
-      "has_json_flag": true,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 366,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\infrastructure\\wre_core\\src\\dashboard_alerts.py",
-      "module_name": "modules.infrastructure.wre_core.src.dashboard_alerts",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 365,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "wre_internal"
     },
     {
       "path": "modules\\communication\\liberty_alert\\src\\liberty_alert_orchestrator.py",
@@ -4181,17 +4315,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\foundups_mcp_bridge\\src\\holo_query_service_http.py",
-      "module_name": "modules.infrastructure.foundups_mcp_bridge.src.holo_query_service_http",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 351,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "holo_index\\intent_classifier.py",
       "module_name": "holo_index.intent_classifier",
       "has_json_flag": false,
@@ -4267,6 +4390,17 @@
       "category": "ai",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\wre_core\\src\\wre_research_evaluator.py",
+      "module_name": "modules.infrastructure.wre_core.src.wre_research_evaluator",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 341,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "wre_internal"
     },
     {
       "path": "modules\\ai_intelligence\\video_indexer\\src\\indexer_config.py",
@@ -4412,6 +4546,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\communication\\moltbot_bridge\\src\\fusion_alias_live.py",
+      "module_name": "modules.communication.moltbot_bridge.src.fusion_alias_live",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 324,
+      "category": "communication",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\platform_integration\\foundups_sdk\\src\\foundups_sdk.py",
       "module_name": "modules.platform_integration.foundups_sdk.src.foundups_sdk",
       "has_json_flag": false,
@@ -4432,28 +4577,6 @@
       "category": "platform",
       "suggested_trigger": "event:platform_trigger",
       "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\communication\\youtube_shorts\\src\\youtube_uploader.py",
-      "module_name": "modules.communication.youtube_shorts.src.youtube_uploader",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 322,
-      "category": "communication",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\infrastructure\\wre_core\\src\\git_main_merge_sentinel.py",
-      "module_name": "modules.infrastructure.wre_core.src.git_main_merge_sentinel",
-      "has_json_flag": true,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 321,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "wre_internal"
     },
     {
       "path": "modules\\platform_integration\\youtube_auth\\scripts\\quota_dashboard.py",
@@ -4489,6 +4612,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\foundups\\layer_command\\src\\local_web.py",
+      "module_name": "modules.foundups.layer_command.src.local_web",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 317,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\ai_intelligence\\ric_dae\\src\\wsp_adaptive_router_integration.py",
       "module_name": "modules.ai_intelligence.ric_dae.src.wsp_adaptive_router_integration",
       "has_json_flag": false,
@@ -4507,17 +4641,6 @@
       "skillz_md_path": null,
       "line_count": 312,
       "category": "ai",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\communication\\moltbot_bridge\\src\\fusion_alias_live.py",
-      "module_name": "modules.communication.moltbot_bridge.src.fusion_alias_live",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 311,
-      "category": "communication",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -4621,6 +4744,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\infrastructure\\foundups_mcp_bridge\\src\\bridge_server.py",
+      "module_name": "modules.infrastructure.foundups_mcp_bridge.src.bridge_server",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 299,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "tools\\update_missing_documentation.py",
       "module_name": "tools.update_missing_documentation",
       "has_json_flag": false,
@@ -4643,6 +4777,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\communication\\moltbot_bridge\\src\\reddog_grant_authority_service.py",
+      "module_name": "modules.communication.moltbot_bridge.src.reddog_grant_authority_service",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 296,
+      "category": "communication",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\development\\unicode_tools\\src\\auto_cleaner.py",
       "module_name": "modules.development.unicode_tools.src.auto_cleaner",
       "has_json_flag": false,
@@ -4659,7 +4804,7 @@
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 295,
+      "line_count": 294,
       "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "wre_internal"
@@ -4674,17 +4819,6 @@
       "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "research"
-    },
-    {
-      "path": "modules\\infrastructure\\foundups_mcp_bridge\\src\\bridge_server.py",
-      "module_name": "modules.infrastructure.foundups_mcp_bridge.src.bridge_server",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 293,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
     },
     {
       "path": "tools\\demo_wsp_compliance.py",
@@ -4729,17 +4863,6 @@
       "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "research"
-    },
-    {
-      "path": "holo_index\\isolated_collection_snapshot_probe.py",
-      "module_name": "holo_index.isolated_collection_snapshot_probe",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 286,
-      "category": "holoindex",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
     },
     {
       "path": "modules\\communication\\livechat\\src\\core\\message_router.py",
@@ -4813,7 +4936,7 @@
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 277,
+      "line_count": 279,
       "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "wre_internal"
@@ -4874,6 +4997,28 @@
       "orphan_class": "developer_tool"
     },
     {
+      "path": "modules\\platform_integration\\youtube_shorts_scheduler\\cli.py",
+      "module_name": "modules.platform_integration.youtube_shorts_scheduler.cli",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 274,
+      "category": "platform",
+      "suggested_trigger": "event:platform_trigger",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\voteballots\\oversight\\scripts\\build_public_release.py",
+      "module_name": "modules.foundups.voteballots.oversight.scripts.build_public_release",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 271,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "holo_index\\core\\circuit_breaker.py",
       "module_name": "holo_index.core.circuit_breaker",
       "has_json_flag": false,
@@ -4892,6 +5037,17 @@
       "skillz_md_path": null,
       "line_count": 269,
       "category": "holoindex",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\ai_intelligence\\video_indexer\\cli.py",
+      "module_name": "modules.ai_intelligence.video_indexer.cli",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 265,
+      "category": "ai",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -4951,6 +5107,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\infrastructure\\foundups_mcp_bridge\\src\\draft_server.py",
+      "module_name": "modules.infrastructure.foundups_mcp_bridge.src.draft_server",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 263,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "tools\\wsp34_validator.py",
       "module_name": "tools.wsp34_validator",
       "has_json_flag": false,
@@ -4970,6 +5137,17 @@
       "line_count": 260,
       "category": "platform",
       "suggested_trigger": "event:platform_trigger",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\layer_command\\src\\offline_openclaw_fixture.py",
+      "module_name": "modules.foundups.layer_command.src.offline_openclaw_fixture",
+      "has_json_flag": true,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 259,
+      "category": "other",
+      "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
     {
@@ -5017,6 +5195,28 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\infrastructure\\secrets_mcp\\src\\windows_pilot_credentials.py",
+      "module_name": "modules.infrastructure.secrets_mcp.src.windows_pilot_credentials",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 252,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\system_health_monitor\\src\\wsp_85_validator.py",
+      "module_name": "modules.infrastructure.system_health_monitor.src.wsp_85_validator",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 252,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "tools\\_archive\\guided_dev_protocol.py",
       "module_name": "tools._archive.guided_dev_protocol",
       "has_json_flag": false,
@@ -5024,17 +5224,6 @@
       "skillz_md_path": null,
       "line_count": 252,
       "category": "other",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\ai_intelligence\\digital_twin\\src\\lora_trainer.py",
-      "module_name": "modules.ai_intelligence.digital_twin.src.lora_trainer",
-      "has_json_flag": true,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 250,
-      "category": "ai",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -5127,17 +5316,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\system_health_monitor\\src\\wsp_85_validator.py",
-      "module_name": "modules.infrastructure.system_health_monitor.src.wsp_85_validator",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 237,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "modules\\platform_integration\\antifafm_broadcaster\\main.py",
       "module_name": "modules.platform_integration.antifafm_broadcaster.main",
       "has_json_flag": false,
@@ -5166,6 +5344,17 @@
       "wre_connected": false,
       "skillz_md_path": null,
       "line_count": 234,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\layer_command\\src\\commander_lab.py",
+      "module_name": "modules.foundups.layer_command.src.commander_lab",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 232,
       "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
@@ -5215,6 +5404,17 @@
       "orphan_class": "developer_tool"
     },
     {
+      "path": "modules\\foundups\\gotjunk\\backend\\api.py",
+      "module_name": "modules.foundups.gotjunk.backend.api",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 226,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\infrastructure\\complete_module_loader.py",
       "module_name": "modules.infrastructure.complete_module_loader",
       "has_json_flag": false,
@@ -5237,14 +5437,25 @@
       "orphan_class": "developer_tool"
     },
     {
-      "path": "modules\\foundups\\gotjunk\\backend\\api.py",
-      "module_name": "modules.foundups.gotjunk.backend.api",
+      "path": "modules\\foundups\\layer_command\\src\\policy_diagnostics.py",
+      "module_name": "modules.foundups.layer_command.src.policy_diagnostics",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
       "line_count": 222,
       "category": "other",
       "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\communication\\youtube_shorts\\src\\shorts_dae.py",
+      "module_name": "modules.communication.youtube_shorts.src.shorts_dae",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 219,
+      "category": "communication",
+      "suggested_trigger": "cadence:continuous",
       "orphan_class": "candidate"
     },
     {
@@ -5270,17 +5481,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\communication\\youtube_shorts\\src\\shorts_dae.py",
-      "module_name": "modules.communication.youtube_shorts.src.shorts_dae",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 215,
-      "category": "communication",
-      "suggested_trigger": "cadence:continuous",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "modules\\infrastructure\\instance_monitoring\\scripts\\status_check.py",
       "module_name": "modules.infrastructure.instance_monitoring.scripts.status_check",
       "has_json_flag": false,
@@ -5301,6 +5501,17 @@
       "category": "platform",
       "suggested_trigger": "event:platform_trigger",
       "orphan_class": "developer_tool"
+    },
+    {
+      "path": "modules\\infrastructure\\shared_utilities\\delay_utils.py",
+      "module_name": "modules.infrastructure.shared_utilities.delay_utils",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 213,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
     },
     {
       "path": "modules\\platform_integration\\linkedin_agent\\scripts\\linkedin_action_cli.py",
@@ -5325,6 +5536,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\foundups\\simulator\\scenario_runner.py",
+      "module_name": "modules.foundups.simulator.scenario_runner",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 212,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "research"
+    },
+    {
       "path": "modules\\ai_intelligence\\pqn_alignment\\src\\wsp_verification.py",
       "module_name": "modules.ai_intelligence.pqn_alignment.src.wsp_verification",
       "has_json_flag": false,
@@ -5345,17 +5567,6 @@
       "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\infrastructure\\wre_core\\src\\wre_research_evaluator.py",
-      "module_name": "modules.infrastructure.wre_core.src.wre_research_evaluator",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 210,
-      "category": "infrastructure",
-      "suggested_trigger": "manual",
-      "orphan_class": "wre_internal"
     },
     {
       "path": "modules\\platform_integration\\youtube_auth\\scripts\\show_project_status.py",
@@ -5424,15 +5635,15 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\foundups\\simulator\\scenario_runner.py",
-      "module_name": "modules.foundups.simulator.scenario_runner",
+      "path": "modules\\communication\\moltbot_bridge\\src\\reddog_signer_system_service_entrypoint.py",
+      "module_name": "modules.communication.moltbot_bridge.src.reddog_signer_system_service_entrypoint",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 205,
-      "category": "other",
+      "line_count": 204,
+      "category": "communication",
       "suggested_trigger": "manual",
-      "orphan_class": "research"
+      "orphan_class": "candidate"
     },
     {
       "path": "tools\\development\\create_module.py",
@@ -5477,6 +5688,17 @@
       "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\esingularity\\src\\yumori_fin_projection.py",
+      "module_name": "modules.foundups.esingularity.src.yumori_fin_projection",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 197,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "research"
     },
     {
       "path": "modules\\platform_integration\\youtube_proxy\\scripts\\manual_tools\\troubleshoot_vision.py",
@@ -5534,6 +5756,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\ai_intelligence\\ai_overseer\\src\\foundup_genesis\\github_nomination_review.py",
+      "module_name": "modules.ai_intelligence.ai_overseer.src.foundup_genesis.github_nomination_review",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 192,
+      "category": "ai",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\ai_intelligence\\ric_dae\\src\\wsp_compliant_surgical_augmentation.py",
       "module_name": "modules.ai_intelligence.ric_dae.src.wsp_compliant_surgical_augmentation",
       "has_json_flag": false,
@@ -5567,17 +5800,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\ai_intelligence\\video_indexer\\cli.py",
-      "module_name": "modules.ai_intelligence.video_indexer.cli",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 189,
-      "category": "ai",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "modules\\ai_intelligence\\pqn_alignment\\src\\run_multi_model_campaign.py",
       "module_name": "modules.ai_intelligence.pqn_alignment.src.run_multi_model_campaign",
       "has_json_flag": false,
@@ -5600,6 +5822,17 @@
       "orphan_class": "developer_tool"
     },
     {
+      "path": "modules\\foundups\\layer_command\\src\\offline_hermes_fixture.py",
+      "module_name": "modules.foundups.layer_command.src.offline_hermes_fixture",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 183,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\infrastructure\\git_push_dae\\scripts\\launch.py",
       "module_name": "modules.infrastructure.git_push_dae.scripts.launch",
       "has_json_flag": false,
@@ -5618,17 +5851,6 @@
       "skillz_md_path": null,
       "line_count": 182,
       "category": "ai",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\infrastructure\\shared_utilities\\delay_utils.py",
-      "module_name": "modules.infrastructure.shared_utilities.delay_utils",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 182,
-      "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -5762,6 +5984,17 @@
       "line_count": 174,
       "category": "platform",
       "suggested_trigger": "event:platform_trigger",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\communication\\youtube_shorts\\src\\kids_editor_server.py",
+      "module_name": "modules.communication.youtube_shorts.src.kids_editor_server",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 173,
+      "category": "communication",
+      "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
     {
@@ -5919,6 +6152,28 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\foundups\\layer_command\\src\\replay_export.py",
+      "module_name": "modules.foundups.layer_command.src.replay_export",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 161,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\infrastructure\\git_push_dae\\scripts\\post_commit_social_runner.py",
+      "module_name": "modules.infrastructure.git_push_dae.scripts.post_commit_social_runner",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 161,
+      "category": "infrastructure",
+      "suggested_trigger": "event:content_ready",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\platform_integration\\youtube_proxy\\scripts\\manual_tools\\like_comments_context_aware.py",
       "module_name": "modules.platform_integration.youtube_proxy.scripts.manual_tools.like_comments_context_aware",
       "has_json_flag": false,
@@ -5996,17 +6251,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\infrastructure\\git_push_dae\\scripts\\post_commit_social_runner.py",
-      "module_name": "modules.infrastructure.git_push_dae.scripts.post_commit_social_runner",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 156,
-      "category": "infrastructure",
-      "suggested_trigger": "event:content_ready",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "modules\\platform_integration\\social_media_orchestrator\\scripts\\validate.py",
       "module_name": "modules.platform_integration.social_media_orchestrator.scripts.validate",
       "has_json_flag": false,
@@ -6060,6 +6304,17 @@
       "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\voteballots\\oversight\\scripts\\verify_snapshot.py",
+      "module_name": "modules.foundups.voteballots.oversight.scripts.verify_snapshot",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 152,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "developer_tool"
     },
     {
       "path": "modules\\infrastructure\\shared_utilities\\llm_client\\src\\client.py",
@@ -6216,6 +6471,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\foundups\\esingularity\\tools\\ai_koban_official_asset_scan.py",
+      "module_name": "modules.foundups.esingularity.tools.ai_koban_official_asset_scan",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 133,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "developer_tool"
+    },
+    {
       "path": "modules\\platform_integration\\youtube_proxy\\scripts\\manual_tools\\like_comments_manual.py",
       "module_name": "modules.platform_integration.youtube_proxy.scripts.manual_tools.like_comments_manual",
       "has_json_flag": false,
@@ -6271,13 +6537,13 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\communication\\moltbot_bridge\\src\\reddog_signer_socket_service_runtime_cli.py",
-      "module_name": "modules.communication.moltbot_bridge.src.reddog_signer_socket_service_runtime_cli",
+      "path": "modules\\foundups\\layer_command\\src\\arena_replay_export.py",
+      "module_name": "modules.foundups.layer_command.src.arena_replay_export",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 127,
-      "category": "communication",
+      "line_count": 128,
+      "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -6290,17 +6556,6 @@
       "line_count": 126,
       "category": "ai",
       "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
-      "path": "modules\\platform_integration\\youtube_shorts_scheduler\\cli.py",
-      "module_name": "modules.platform_integration.youtube_shorts_scheduler.cli",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 126,
-      "category": "platform",
-      "suggested_trigger": "event:platform_trigger",
       "orphan_class": "candidate"
     },
     {
@@ -6322,6 +6577,17 @@
       "skillz_md_path": null,
       "line_count": 123,
       "category": "holoindex",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\gotjunk\\src\\migration_inventory.py",
+      "module_name": "modules.foundups.gotjunk.src.migration_inventory",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 121,
+      "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -6458,6 +6724,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\foundups\\voteballots\\scripts\\build_contact_roster.py",
+      "module_name": "modules.foundups.voteballots.scripts.build_contact_roster",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 110,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "modules\\platform_integration\\youtube_auth\\scripts\\authorize_set2.py",
       "module_name": "modules.platform_integration.youtube_auth.scripts.authorize_set2",
       "has_json_flag": false,
@@ -6485,7 +6762,7 @@
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 107,
+      "line_count": 108,
       "category": "infrastructure",
       "suggested_trigger": "manual",
       "orphan_class": "wre_internal"
@@ -6511,6 +6788,17 @@
       "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "research"
+    },
+    {
+      "path": "modules\\communication\\livechat\\scripts\\operator_manifest.py",
+      "module_name": "modules.communication.livechat.scripts.operator_manifest",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 105,
+      "category": "communication",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
     },
     {
       "path": "modules\\development\\cursor_multi_agent_bridge\\src\\demo_subagents.py",
@@ -6579,17 +6867,6 @@
       "orphan_class": "candidate"
     },
     {
-      "path": "modules\\foundups\\pfmall\\member_catalog_export.py",
-      "module_name": "modules.foundups.pfmall.member_catalog_export",
-      "has_json_flag": false,
-      "wre_connected": false,
-      "skillz_md_path": null,
-      "line_count": 97,
-      "category": "other",
-      "suggested_trigger": "manual",
-      "orphan_class": "candidate"
-    },
-    {
       "path": "modules\\infrastructure\\feed_integration\\scripts\\integrate_feeds_to_holoindex.py",
       "module_name": "modules.infrastructure.feed_integration.scripts.integrate_feeds_to_holoindex",
       "has_json_flag": false,
@@ -6608,6 +6885,28 @@
       "skillz_md_path": null,
       "line_count": 94,
       "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\communication\\moltbot_bridge\\src\\foundup_verified_outcome_root_authority_service_entrypoint.py",
+      "module_name": "modules.communication.moltbot_bridge.src.foundup_verified_outcome_root_authority_service_entrypoint",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 92,
+      "category": "communication",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\communication\\moltbot_bridge\\src\\reddog_signer_socket_service_runtime_cli.py",
+      "module_name": "modules.communication.moltbot_bridge.src.reddog_signer_socket_service_runtime_cli",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 92,
+      "category": "communication",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -6700,6 +6999,28 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\communication\\youtube_shorts\\src\\little_shrew_preview.py",
+      "module_name": "modules.communication.youtube_shorts.src.little_shrew_preview",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 84,
+      "category": "communication",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\communication\\moltbot_bridge\\src\\foundup_verified_outcome_root_authority_provision_entrypoint.py",
+      "module_name": "modules.communication.moltbot_bridge.src.foundup_verified_outcome_root_authority_provision_entrypoint",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 83,
+      "category": "communication",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
       "path": "tools\\documentation\\latex_rendering_fix.py",
       "module_name": "tools.documentation.latex_rendering_fix",
       "has_json_flag": false,
@@ -6728,6 +7049,17 @@
       "wre_connected": false,
       "skillz_md_path": null,
       "line_count": 81,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\layer_command\\src\\run_native_campaign.py",
+      "module_name": "modules.foundups.layer_command.src.run_native_campaign",
+      "has_json_flag": true,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 80,
       "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
@@ -6773,6 +7105,28 @@
       "skillz_md_path": null,
       "line_count": 78,
       "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\layer_command\\src\\fleet_experiment.py",
+      "module_name": "modules.foundups.layer_command.src.fleet_experiment",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 76,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\layer_command\\src\\run_local_campaign.py",
+      "module_name": "modules.foundups.layer_command.src.run_local_campaign",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 74,
+      "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
     },
@@ -6827,6 +7181,17 @@
       "wre_connected": false,
       "skillz_md_path": null,
       "line_count": 68,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "candidate"
+    },
+    {
+      "path": "modules\\foundups\\eduit\\render_story_preview.py",
+      "module_name": "modules.foundups.eduit.render_story_preview",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 66,
       "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "candidate"
@@ -6942,6 +7307,17 @@
       "orphan_class": "candidate"
     },
     {
+      "path": "modules\\infrastructure\\wre_core\\src\\git_main_merge_sentinel.py",
+      "module_name": "modules.infrastructure.wre_core.src.git_main_merge_sentinel",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 55,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "wre_internal"
+    },
+    {
       "path": "modules\\platform_integration\\youtube_proxy\\scripts\\manual_tools\\verify_holo_integration.py",
       "module_name": "modules.platform_integration.youtube_proxy.scripts.manual_tools.verify_holo_integration",
       "has_json_flag": false,
@@ -6975,19 +7351,19 @@
       "orphan_class": "developer_tool"
     },
     {
-      "path": "modules\\communication\\livechat\\scripts\\run_youtube_clean.py",
-      "module_name": "modules.communication.livechat.scripts.run_youtube_clean",
+      "path": "modules\\communication\\moltbot_bridge\\src\\reddog_execution_valve_environment_supply_cli.py",
+      "module_name": "modules.communication.moltbot_bridge.src.reddog_execution_valve_environment_supply_cli",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
-      "line_count": 47,
+      "line_count": 52,
       "category": "communication",
       "suggested_trigger": "manual",
-      "orphan_class": "trivial"
+      "orphan_class": "candidate"
     },
     {
-      "path": "modules\\communication\\moltbot_bridge\\src\\reddog_execution_valve_environment_supply_cli.py",
-      "module_name": "modules.communication.moltbot_bridge.src.reddog_execution_valve_environment_supply_cli",
+      "path": "modules\\communication\\livechat\\scripts\\run_youtube_clean.py",
+      "module_name": "modules.communication.livechat.scripts.run_youtube_clean",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
@@ -7261,6 +7637,17 @@
       "orphan_class": "trivial"
     },
     {
+      "path": "modules\\foundups\\hornet_hunter\\frontend\\restore_public_assets.py",
+      "module_name": "modules.foundups.hornet_hunter.frontend.restore_public_assets",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 43,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "trivial"
+    },
+    {
       "path": "modules\\ai_intelligence\\rESP_o1o2\\scripts\\validate.py",
       "module_name": "modules.ai_intelligence.rESP_o1o2.scripts.validate",
       "has_json_flag": false,
@@ -7437,6 +7824,17 @@
       "orphan_class": "trivial"
     },
     {
+      "path": "modules\\foundups\\voteballots\\oversight\\site\\dist\\skills\\00-master-orchestrator\\scripts\\validate_skill_tree.py",
+      "module_name": "modules.foundups.voteballots.oversight.site.dist.skills.00-master-orchestrator.scripts.validate_skill_tree",
+      "has_json_flag": true,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 41,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "trivial"
+    },
+    {
       "path": "modules\\communication\\auto_meeting_orchestrator\\scripts\\launch.py",
       "module_name": "modules.communication.auto_meeting_orchestrator.scripts.launch",
       "has_json_flag": false,
@@ -7448,6 +7846,17 @@
       "orphan_class": "trivial"
     },
     {
+      "path": "modules\\foundups\\eduit\\build_site.py",
+      "module_name": "modules.foundups.eduit.build_site",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 38,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "trivial"
+    },
+    {
       "path": "modules\\infrastructure\\wardrobe_ide\\record_trigger.py",
       "module_name": "modules.infrastructure.wardrobe_ide.record_trigger",
       "has_json_flag": false,
@@ -7455,6 +7864,17 @@
       "skillz_md_path": null,
       "line_count": 38,
       "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "trivial"
+    },
+    {
+      "path": "modules\\foundups\\voteballots\\oversight\\site\\dist\\skills\\00-master-orchestrator\\scripts\\export_portable_skills.py",
+      "module_name": "modules.foundups.voteballots.oversight.site.dist.skills.00-master-orchestrator.scripts.export_portable_skills",
+      "has_json_flag": true,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 37,
+      "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "trivial"
     },
@@ -7494,6 +7914,17 @@
     {
       "path": "modules\\infrastructure\\dae_components\\dae_sub_agents\\enhancement\\wsp74_enhancer.py",
       "module_name": "modules.infrastructure.dae_components.dae_sub_agents.enhancement.wsp74_enhancer",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 33,
+      "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "trivial"
+    },
+    {
+      "path": "modules\\infrastructure\\foundups_mcp_bridge\\scripts\\readiness_once.py",
+      "module_name": "modules.infrastructure.foundups_mcp_bridge.scripts.readiness_once",
       "has_json_flag": false,
       "wre_connected": false,
       "skillz_md_path": null,
@@ -7745,6 +8176,50 @@
       "orphan_class": "trivial"
     },
     {
+      "path": "modules\\foundups\\esingularity\\jhr\\scripts\\launch.py",
+      "module_name": "modules.foundups.esingularity.jhr.scripts.launch",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 25,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "trivial"
+    },
+    {
+      "path": "modules\\foundups\\voteballots\\oversight\\site\\dist\\scripts\\validate_research_queue.py",
+      "module_name": "modules.foundups.voteballots.oversight.site.dist.scripts.validate_research_queue",
+      "has_json_flag": true,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 24,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "trivial"
+    },
+    {
+      "path": "modules\\foundups\\voteballots\\oversight\\site\\dist\\scripts\\validate_document_reviews.py",
+      "module_name": "modules.foundups.voteballots.oversight.site.dist.scripts.validate_document_reviews",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 22,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "trivial"
+    },
+    {
+      "path": "modules\\foundups\\cc_chicken\\__main__.py",
+      "module_name": "modules.foundups.cc_chicken.__main__",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 21,
+      "category": "other",
+      "suggested_trigger": "manual",
+      "orphan_class": "trivial"
+    },
+    {
       "path": "modules\\communication\\livechat\\scripts\\run_youtube_dae.py",
       "module_name": "modules.communication.livechat.scripts.run_youtube_dae",
       "has_json_flag": false,
@@ -7763,6 +8238,17 @@
       "skillz_md_path": null,
       "line_count": 15,
       "category": "infrastructure",
+      "suggested_trigger": "manual",
+      "orphan_class": "trivial"
+    },
+    {
+      "path": "modules\\foundups\\esingularity\\jhr\\__main__.py",
+      "module_name": "modules.foundups.esingularity.jhr.__main__",
+      "has_json_flag": false,
+      "wre_connected": false,
+      "skillz_md_path": null,
+      "line_count": 4,
+      "category": "other",
       "suggested_trigger": "manual",
       "orphan_class": "trivial"
     }
