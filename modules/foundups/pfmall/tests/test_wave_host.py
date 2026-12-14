@@ -356,8 +356,11 @@ def test_postgres_host_failover_and_encrypted_backup_restore_round_trip(tmp_path
         assert c2.post("/api/wave/kitchen/commands", headers=owner_h, json={"command": "create_ticket", "ticket_id": "WAVE-PG-GJ", "expected_revision": 0, "idempotency_key": "pg-gj", "sink_collection": "gotjunk_items", "payload": {"wavelet_uri": wuri, "title": "Blocked"}}).status_code == 403
 
         rt2 = app2.state.wave_host
-        builder_tok = rt2.delegated_authority.issue_token(agent_id="0102-builder", session_id="sess-pg-b", principal_id="agent_pg_builder", delegated_by=owner_pid, tenant_id="kitchen", allowed_wavelets=[wuri], allowed_actions=("READ_ROOM",), policy_revision=rt2.access.policy_revision)
-        auditor_tok = rt2.delegated_authority.issue_token(agent_id="0102-auditor", session_id="sess-pg-a", principal_id="agent_pg_auditor", delegated_by=owner_pid, tenant_id="kitchen", allowed_wavelets=[wuri], allowed_actions=("READ_ROOM",), policy_revision=rt2.access.policy_revision)
+        readonly_tok = rt2.delegated_authority.issue_token(agent_id="0102-reader", session_id="sess-pg-r", principal_id="agent_pg_reader", delegated_by=owner_pid, tenant_id="kitchen", allowed_wavelets=[wuri], allowed_actions=("READ_ROOM",), policy_revision=rt2.access.policy_revision)
+        assert c2.post("/api/wave/kitchen/commands", headers={**owner_h, "X-Wave-Agent-Token": readonly_tok}, json={"command": "claim_ticket", "ticket_id": "WAVE-PG-1", "expected_revision": 1, "idempotency_key": "pg-ro", "payload": {"lease_expires_at": "2026-12-16T12:00:00Z"}}).status_code == 403
+
+        builder_tok = rt2.delegated_authority.issue_token(agent_id="0102-builder", session_id="sess-pg-b", principal_id="agent_pg_builder", delegated_by=owner_pid, tenant_id="kitchen", allowed_wavelets=[wuri], allowed_actions=("READ_ROOM", "POST_BLIP"), policy_revision=rt2.access.policy_revision)
+        auditor_tok = rt2.delegated_authority.issue_token(agent_id="0102-auditor", session_id="sess-pg-a", principal_id="agent_pg_auditor", delegated_by=owner_pid, tenant_id="kitchen", allowed_wavelets=[wuri], allowed_actions=("READ_ROOM", "POST_BLIP"), policy_revision=rt2.access.policy_revision)
         hb, ha = {**owner_h, "X-Wave-Agent-Token": builder_tok}, {**owner_h, "X-Wave-Agent-Token": auditor_tok}
         assert c2.post("/api/wave/kitchen/commands", headers=hb, json={"command": "claim_ticket", "ticket_id": "WAVE-PG-1", "expected_revision": 1, "idempotency_key": "pg-c1", "payload": {"lease_expires_at": "2026-12-16T12:00:00Z"}}).status_code == 200
         assert c2.post("/api/wave/kitchen/commands", headers=hb, json={"command": "submit_build", "ticket_id": "WAVE-PG-1", "expected_revision": 2, "idempotency_key": "pg-b1", "payload": {"evidence_commit_sha": "abcdef1234", "test_summary": "pg ok"}}).status_code == 200
@@ -365,3 +368,67 @@ def test_postgres_host_failover_and_encrypted_backup_restore_round_trip(tmp_path
         assert c2.post("/api/wave/kitchen/commands", headers=ha, json={"command": "record_audit", "ticket_id": "WAVE-PG-1", "expected_revision": 4, "idempotency_key": "pg-a1", "payload": {"verdict": "PASS"}}).status_code == 200
         assert c2.post("/api/wave/kitchen/commands", headers=owner_h, json={"command": "complete_ticket", "ticket_id": "WAVE-PG-1", "expected_revision": 5, "idempotency_key": "pg-comp1", "payload": {"integration_commit_sha": "123456abcd"}}).status_code == 200
         assert c2.get("/api/wave/kitchen/tickets/WAVE-PG-1", headers=owner_h).json()["ticket"]["status"] == "INTEGRATED"
+
+        # Verify persisted PostgreSQL create_direction survives across worker instances.
+        wuri_dir = "wave://kitchen/WAVE-PG-DIR1/steward/main"
+        assert c2.post("/api/wave/kitchen/commands", headers=owner_h, json={"command": "create_direction", "ticket_id": "WAVE-PG-DIR1", "expected_revision": 0, "idempotency_key": "pg-dir1", "payload": {"wavelet_uri": wuri_dir, "direction_text": "Durable PG direction"}}).status_code == 200
+        app3 = create_wave_app(postgres_connection_factory=lambda: _connect(standby_db))
+        with TestClient(app3, base_url=HOST_BASE_URL) as c3:
+            dir_state = c3.get("/api/wave/kitchen/tickets/WAVE-PG-DIR1", headers=owner_h)
+            assert dir_state.status_code == 200 and dir_state.json()["ticket"]["status"] == "DIRECTED"
+            assert c3.post("/api/wave/kitchen/commands", headers=owner_h, json={"command": "create_ticket", "ticket_id": "WAVE-PG-DIR1", "expected_revision": 0, "idempotency_key": "pg-dir-t1", "payload": {"title": "From Durable Direction"}}).status_code == 200
+            assert c3.get("/api/wave/kitchen/tickets/WAVE-PG-DIR1", headers=owner_h).json()["ticket"]["wavelet_uri"] == wuri_dir
+
+
+def test_multi_worker_grant_sync_rejects_stale_bootstrap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rsa_keypair):
+    priv, pub_pem = rsa_keypair
+    policy_file = _write_policy(tmp_path, pub_pem, extra_roles={_principal_for("user_Owner2"): "owner"})
+    monkeypatch.setenv("WAVE_HOST_POLICY_FILE", str(policy_file))
+    w1, w2 = create_wave_app(), create_wave_app()
+    owner1_h = _auth_headers(priv, sub="user_Owner1")
+    owner2_h = _auth_headers(priv, sub="user_Owner2", sid="sess_Owner2")
+    owner1_pid, owner2_pid = _principal_for("user_Owner1"), _principal_for("user_Owner2")
+    wuri = "wave://alpha_hub/tile:alpha_hub:shared/member/main"
+
+    with TestClient(w1, base_url=HOST_BASE_URL) as c1, TestClient(w2, base_url=HOST_BASE_URL) as c2:
+        assert c1.post("/api/wave/grants", headers=owner1_h, json={"wavelet_uri": wuri, "target_principal_id": owner1_pid, "grant_role": "owner"}).status_code == 200
+        # Worker 2 did not create the grant in-memory; it must sync from store and reject ungranted Owner2 bootstrap.
+        assert c2.post("/api/wave/grants", headers=owner2_h, json={"wavelet_uri": wuri, "target_principal_id": owner2_pid, "grant_role": "owner"}).status_code == 403
+
+
+def test_sse_stream_requires_read_deltas_for_catchup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rsa_keypair):
+    priv, pub_pem = rsa_keypair
+    policy_file = _write_policy(tmp_path, pub_pem)
+    monkeypatch.setenv("WAVE_HOST_POLICY_FILE", str(policy_file))
+    app = create_wave_app()
+    rt = app.state.wave_host
+    owner_h = _auth_headers(priv, sub="user_Owner1")
+    owner_pid, contrib_pid = _principal_for("user_Owner1"), _principal_for("user_Contrib1")
+    wuri = "wave://alpha_hub/tile:alpha_hub:sse_scope/member/main"
+
+    with TestClient(app, base_url=HOST_BASE_URL) as client:
+        assert client.post("/api/wave/grants", headers=owner_h, json={"wavelet_uri": wuri, "target_principal_id": owner_pid, "grant_role": "owner"}).status_code == 200
+        assert client.post("/api/wave/grants", headers=owner_h, json={"wavelet_uri": wuri, "target_principal_id": contrib_pid, "grant_role": "contributor"}).status_code == 200
+        sub_only_tok = rt.delegated_authority.issue_token(
+            agent_id="0102-sub", session_id="sess-sub", principal_id=contrib_pid,
+            delegated_by=owner_pid, tenant_id="alpha_hub", allowed_wavelets=[wuri],
+            allowed_actions=("SUBSCRIBE",), policy_revision=rt.access.policy_revision,
+        )
+        sub_h = {**owner_h, "X-Wave-Agent-Token": sub_only_tok}
+        assert client.get("/api/wave/stream", headers=sub_h, params={"wavelet_uri": wuri, "max_events": 1}).status_code == 200
+        assert client.get("/api/wave/stream", headers=sub_h, params={"wavelet_uri": wuri, "since_version": 0, "max_events": 1}).status_code == 403
+
+
+def test_duplicate_origin_and_authorization_headers_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rsa_keypair):
+    priv, pub_pem = rsa_keypair
+    policy_file = _write_policy(tmp_path, pub_pem)
+    monkeypatch.setenv("WAVE_HOST_POLICY_FILE", str(policy_file))
+    app = create_wave_app()
+    tok = _sign_jwt(priv, sub="user_Owner1")
+    wuri = "wave://alpha_hub/tile:alpha_hub:hdrs/member/main"
+
+    with TestClient(app, base_url=HOST_BASE_URL) as client:
+        dup_origin = client.get("/api/wave/rooms", params={"wavelet_uri": wuri}, headers=[("Authorization", f"Bearer {tok}"), ("Origin", ORIGIN), ("origin", ORIGIN)])
+        assert dup_origin.status_code == 403
+        dup_auth = client.get("/api/wave/rooms", params={"wavelet_uri": wuri}, headers=[("Origin", ORIGIN), ("Authorization", f"Bearer {tok}"), ("authorization", f"Bearer {tok}")])
+        assert dup_auth.status_code == 401

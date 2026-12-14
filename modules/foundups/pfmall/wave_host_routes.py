@@ -36,13 +36,27 @@ def _err(runtime: Any, origin: Optional[str], status: int, detail: str, code: st
     return JSONResponse({"detail": detail, "code": code}, status_code=status, headers=_headers(runtime, origin))
 
 
-def _single_header(headers: Mapping[str, str], name: str) -> Optional[str]:
-    vals = [v for k, v in headers.items() if k.lower() == name.lower()]
-    if not vals:
+def _collect_headers(request: Request) -> Dict[str, Any]:
+    """Preserve duplicate HTTP header values as lists for fail-closed edge/auth validation."""
+    collected: Dict[str, Any] = {}
+    for raw_key, raw_val in request.headers.items():
+        key = raw_key.strip().lower()
+        if key not in collected:
+            collected[key] = raw_val
+        elif isinstance(collected[key], list):
+            collected[key].append(raw_val)
+        else:
+            collected[key] = [collected[key], raw_val]
+    return collected
+
+
+def _single_header(headers: Mapping[str, Any], name: str, auth_denied_cls: type[Exception]) -> Optional[str]:
+    val = headers.get(name.lower())
+    if val is None:
         return None
-    if len(vals) > 1:
-        raise ValueError("duplicate_header")
-    return vals[0]
+    if isinstance(val, list):
+        raise auth_denied_cls(f"Duplicate {name!r} headers are forbidden.")
+    return str(val)
 
 
 def _wavelet_from_mapping(wc: Any, data: Mapping[str, Any]) -> Any:
@@ -97,8 +111,11 @@ def register_wave_routes(app: FastAPI, runtime: Any, *, wave_modules: Mapping[st
     wc, wah, weg = wave_modules["contracts"], wave_modules["auth_host"], wave_modules["edge_guard"]
 
     def _safe_origin(request: Request) -> Optional[str]:
-        origin = request.headers.get("origin")
-        return origin if origin and origin in runtime.edge_guard._allowed_origins else None
+        origins = request.headers.getlist("origin")
+        if len(origins) != 1:
+            return None
+        origin = origins[0]
+        return origin if origin in runtime.edge_guard._allowed_origins else None
 
     def _map_exc(request: Request, exc: Exception) -> JSONResponse:
         origin = _safe_origin(request)
@@ -115,7 +132,7 @@ def register_wave_routes(app: FastAPI, runtime: Any, *, wave_modules: Mapping[st
         wavelet_name: Optional[Any] = None, wave_action: Optional[Any] = None,
         history_limit: Optional[int] = None, ot_catchup: Optional[int] = None, consume_quota: bool = True,
     ) -> Tuple[Any, str, Optional[str]]:
-        hdrs, qp = dict(request.headers), dict(request.query_params)
+        hdrs, qp = _collect_headers(request), dict(request.query_params)
         wah.reject_forged_identity_inputs(hdrs, query_params=qp, body=raw_body if raw_body is not None else parsed_body)
         edge = runtime.edge_guard.validate_request(
             request.method, scheme=request.url.scheme, headers=hdrs, body_bytes=raw_body,
@@ -125,7 +142,7 @@ def register_wave_routes(app: FastAPI, runtime: Any, *, wave_modules: Mapping[st
         principal_id, _role, clerk_sid = runtime.auth_policy.authenticate(hdrs)
         ctx = wah.bind_hosted_identity(
             principal_id, delegated_authority=runtime.delegated_authority,
-            agent_token=_single_header(request.headers, "x-wave-agent-token"),
+            agent_token=_single_header(hdrs, "x-wave-agent-token", wc.WaveAuthDenied),
             headers=hdrs, query_params=qp, body=parsed_body, name=wavelet_name,
             action=wave_action, current_policy_revision=runtime.access.policy_revision,
         )
@@ -137,7 +154,7 @@ def register_wave_routes(app: FastAPI, runtime: Any, *, wave_modules: Mapping[st
     def wave_preflight(request: Request, rest: str) -> Response:
         _ = rest
         try:
-            edge = runtime.edge_guard.validate_request("OPTIONS", scheme=request.url.scheme, headers=dict(request.headers))
+            edge = runtime.edge_guard.validate_request("OPTIONS", scheme=request.url.scheme, headers=_collect_headers(request))
             extra = {
                 "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
                 "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Wave-Agent-Token, X-CSRF-Token",
@@ -285,10 +302,11 @@ def register_wave_routes(app: FastAPI, runtime: Any, *, wave_modules: Mapping[st
     @app.get("/api/wave/attachments/{attachment_id}")
     def get_wave_attachment(request: Request, attachment_id: str) -> Response:
         try:
-            wah.reject_forged_identity_inputs(dict(request.headers), query_params=dict(request.query_params))
+            hdrs = _collect_headers(request)
+            wah.reject_forged_identity_inputs(hdrs, query_params=dict(request.query_params))
             token = request.query_params.get("token")
             if token is not None:
-                edge = runtime.edge_guard.validate_request("GET", scheme=request.url.scheme, headers=dict(request.headers))
+                edge = runtime.edge_guard.validate_request("GET", scheme=request.url.scheme, headers=hdrs)
                 asset_netloc = urlsplit(runtime.asset_base_url).netloc.lower()
                 if not asset_netloc or urlsplit(str(request.url)).netloc.lower() != asset_netloc:
                     raise wc.WaveBoundaryViolation("Signed downloads require distinct asset origin.")
@@ -318,6 +336,13 @@ def register_wave_routes(app: FastAPI, runtime: Any, *, wave_modules: Mapping[st
             max_events = int(qp["max_events"]) if "max_events" in qp else None
             since_v = int(qp["since_version"]) if "since_version" in qp else None
             ctx, _sid, origin = _guard_auth(request, wavelet_name=name, wave_action=wc.WaveAction.SUBSCRIBE, ot_catchup=since_v)
+            if since_v is not None:
+                runtime.access.authorize_wave_action(
+                    principal_id=ctx.principal_id, name=name, action=wc.WaveAction.READ_DELTAS,
+                    resource_owner_tenant=qp.get("resource_owner_tenant"),
+                )
+                if ctx.actor_kind == "agent_0102" and wc.WaveAction.READ_DELTAS.value not in ctx.allowed_actions:
+                    raise wc.WaveAuthDenied("Delegated agent token lacks READ_DELTAS for stream catch-up.")
             runtime.edge_guard.acquire_stream(ctx.principal_id, stream_id)
             acquired = True
             loop, queue = asyncio.get_running_loop(), asyncio.Queue(maxsize=128)
@@ -325,7 +350,7 @@ def register_wave_routes(app: FastAPI, runtime: Any, *, wave_modules: Mapping[st
                 ctx.principal_id, name, lambda ev: loop.call_soon_threadsafe(queue.put_nowait, ev),
                 resource_owner_tenant=qp.get("resource_owner_tenant"),
             )
-            _audit_http(runtime, "WAVE_STREAM_OPENED", ctx, name.uri, {"stream_id": stream_id, "headers": dict(request.headers)})
+            _audit_http(runtime, "WAVE_STREAM_OPENED", ctx, name.uri, {"stream_id": stream_id, "headers": _collect_headers(request)})
 
             async def _gen():
                 sent = 0
@@ -333,7 +358,8 @@ def register_wave_routes(app: FastAPI, runtime: Any, *, wave_modules: Mapping[st
                     yield f"event: connected\ndata: {json.dumps({'event': 'connected', 'wavelet_uri': name.uri, 'stream_id': stream_id})}\n\n"
                     sent += 1
                     if since_v is not None and (max_events is None or sent < max_events):
-                        for delta_item in runtime.service.catch_up(ctx.principal_id, name, since_v)["deltas"]:
+                        catch = runtime.service.catch_up(ctx.principal_id, name, since_v, resource_owner_tenant=qp.get("resource_owner_tenant"))
+                        for delta_item in catch["deltas"]:
                             yield f"event: delta\ndata: {json.dumps(delta_item)}\n\n"
                             sent += 1
                             if max_events is not None and sent >= max_events:
@@ -372,7 +398,7 @@ def register_wave_routes(app: FastAPI, runtime: Any, *, wave_modules: Mapping[st
             target_principal = body.get("target_principal_id")
             if not isinstance(target_principal, str) or not target_principal:
                 raise wc.WaveInvalidOperation("target_principal_id is required.")
-            existing = any(uri == name.uri for (_p, _t, uri) in runtime.access._grants)
+            existing = runtime.access.has_wavelet_grants(name.uri)
             ctx, _sid, origin = _guard_auth(
                 request, raw_body=raw, parsed_body=body,
                 wavelet_name=name if existing else None,
@@ -428,6 +454,10 @@ def register_wave_routes(app: FastAPI, runtime: Any, *, wave_modules: Mapping[st
                     w_uri = None
             wname = wc.WaveletName.from_uri(w_uri) if isinstance(w_uri, str) and w_uri else None
             ctx, clerk_sid, origin = _guard_auth(request, raw_body=raw, parsed_body=body, wavelet_name=wname)
+            if ctx.actor_kind == "agent_0102":
+                write_actions = (wc.WaveAction.POST_BLIP.value, wc.WaveAction.EDIT_BLIP.value, wc.WaveAction.MANAGE_MEMBERSHIP.value)
+                if not any(act in ctx.allowed_actions for act in write_actions):
+                    raise wc.WaveAuthDenied("Delegated agent token lacks write action for Kitchen command.")
             receipt = runtime.kitchen.submit_command(
                 command=body.get("command", ""), ticket_id=body.get("ticket_id", ""),
                 actor_principal_id=ctx.principal_id, actor_agent_id=ctx.agent_id or ctx.principal_id,

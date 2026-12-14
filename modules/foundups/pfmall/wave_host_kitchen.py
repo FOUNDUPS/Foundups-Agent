@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import threading
-from typing import Any, Dict, Mapping, Sequence
+from typing import Any, Dict, Mapping, Optional, Sequence
 
 
 class PostgresKitchenWorkflow:
@@ -18,11 +17,8 @@ class PostgresKitchenWorkflow:
     ) -> None:
         self._store = store
         self._wc = wave_modules["contracts"]
-        self._pg = wave_modules["postgres_store"]
         self._k = wave_modules["kitchen"]
         self._authorized_direction_principals = frozenset(authorized_direction_principals)
-        self._lock = threading.RLock()
-        self._directions: Dict[str, Dict[str, Any]] = {}
 
     def submit_command(
         self,
@@ -92,27 +88,15 @@ class PostgresKitchenWorkflow:
             max_len=self._wc.MAX_OP_CHARS,
             allow_newlines=True,
         )
-        now_iso = self._pg._utc_now_iso()
-        with self._lock:
-            if ticket_id in self._directions or self._store.get_kitchen_ticket(ticket_id) is not None:
-                raise self._wc.WaveVersionConflict(f"Direction or ticket already exists: {ticket_id!r}.")
-            entry = {
-                "ticket_id": ticket_id,
-                "status": "DIRECTED",
-                "revision": 0,
-                "wavelet_uri": wavelet.uri,
-                "direction_text": direction_text,
-                "direction_principal_id": principal_id,
-                "created_at": now_iso,
-                "updated_at": now_iso,
-            }
-            self._directions[ticket_id] = entry
-        self._store.append_audit_log(
-            event_type="KITCHEN_DIRECTION_CREATED",
-            principal_id=principal_id,
-            tenant_id=wavelet.tenant_id,
+        direction = self._store.ensure_kitchen_direction(
+            ticket_id=ticket_id,
             wavelet_uri=wavelet.uri,
-            detail={"ticket_id": ticket_id, "idempotency_key": idempotency_key},
+            principal_id=principal_id,
+            agent_id=agent_id,
+            session_id=session_id,
+            direction_text=direction_text,
+            metadata=payload,
+            idempotency_key=idempotency_key,
         )
         return {
             "command": "create_direction",
@@ -120,36 +104,42 @@ class PostgresKitchenWorkflow:
             "from_status": None,
             "status": "DIRECTED",
             "revision": 0,
-            "wavelet_uri": wavelet.uri,
-            "direction_text": direction_text,
+            "wavelet_uri": str(direction.get("wavelet_uri") or wavelet.uri),
+            "direction_text": str(direction.get("direction_text") or direction_text),
             "actor_principal_id": principal_id,
             "actor_agent_id": agent_id,
             "actor_session_id": session_id,
             "idempotency_key": idempotency_key,
-            "recorded_at": now_iso,
+            "recorded_at": str(direction.get("created_at") or ""),
         }
 
     def _create_ticket(
         self, ticket_id: str, principal_id: str, agent_id: str, session_id: str,
         expected_revision: int, idempotency_key: str, payload: Dict[str, Any],
     ) -> Dict[str, Any]:
-        if expected_revision != 0 or self._store.get_kitchen_ticket(ticket_id) is not None:
+        if expected_revision != 0:
             raise self._wc.WaveVersionConflict(f"Ticket {ticket_id!r} version conflict.")
-        with self._lock:
-            direction = self._directions.get(ticket_id)
-        wavelet_uri = direction["wavelet_uri"] if direction else payload.get("wavelet_uri")
-        if payload.get("wavelet_uri") and direction and payload["wavelet_uri"] != direction["wavelet_uri"]:
+        direction = self._store.get_kitchen_direction(ticket_id)
+        dir_uri = direction.get("wavelet_uri") if direction else None
+        wavelet_uri = dir_uri or payload.get("wavelet_uri")
+        if payload.get("wavelet_uri") and dir_uri and payload["wavelet_uri"] != dir_uri:
             raise self._wc.WaveInvalidOperation("Ticket wavelet_uri conflicts with direction.")
-        title = str(payload.get("title") or (direction["direction_text"][:120] if direction else ticket_id))
+        dir_text = str(direction.get("direction_text", "")) if direction else ""
+        dir_principal = direction.get("direction_principal_id") or direction.get("principal_id") if direction else None
+        title = str(payload.get("title") or (dir_text[:120] if dir_text else ticket_id))
         row = self._store.ensure_kitchen_ticket(
             ticket_id=ticket_id,
             title=title,
             wavelet_uri=wavelet_uri,
             wsp15_score=payload.get("wsp15_score"),
             owned_files=payload.get("owned_files", ()),
-            direction_principal_id=direction["direction_principal_id"] if direction else principal_id,
+            direction_principal_id=dir_principal or principal_id,
             metadata={"created_by_principal": principal_id},
             initial_status="READY",
+            idempotency_key=idempotency_key,
+            actor_principal_id=principal_id,
+            actor_agent_id=agent_id,
+            actor_session_id=session_id,
         )
         return {
             "command": "create_ticket",
@@ -273,9 +263,12 @@ class PostgresKitchenWorkflow:
         row = self._store.get_kitchen_ticket(ticket_id)
         if row is not None:
             return row
-        with self._lock:
-            if ticket_id in self._directions:
-                return dict(self._directions[ticket_id])
+        direction = self._store.get_kitchen_direction(ticket_id)
+        if direction is not None:
+            out = dict(direction)
+            out["status"] = "DIRECTED"
+            out["revision"] = 0
+            return out
         raise self._wc.WaveInvalidOperation(f"Unknown Kitchen ticket: {ticket_id!r}.")
 
     def list_ticket_ids(self) -> list[str]:
