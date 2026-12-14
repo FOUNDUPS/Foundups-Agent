@@ -23,9 +23,19 @@ from dataclasses import dataclass
 from typing import Dict, List, Tuple
 import math
 
+from .ups_unit_conversion import (
+    ValuationQuote,
+    sats_to_ups_fraction,
+)
+
 
 SATS_PER_BTC = 100_000_000
-BTC_USD_RATE = 100_000
+BTC_USD_RATE = 100_000  # Display/scenario USD mark only; internal reserve/fee accounting is BTC/sats
+
+
+def to_wsp26_ups(sats_amount: int, quote: ValuationQuote) -> float:
+    """Convert satoshi-denominated revenue into canonical WSP 26 UPS."""
+    return float(sats_to_ups_fraction(sats_amount, quote))
 
 
 @dataclass

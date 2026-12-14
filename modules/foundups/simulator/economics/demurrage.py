@@ -13,8 +13,9 @@ ENHANCED (012-Spec v4.0):
 
 Key Insight: Wallet UPS decays → motivates staking or activity
 
-UPS = SATOSHI TAGGING (012-confirmed):
-- UPS is pegged/tagged to satoshis (BTC smallest unit)
+UPS FLOATING RESERVE MODEL (WSP 26):
+- UPS genesis ratio is 1 BTC = 100,000 UPS (1,000 sats/UPS at genesis only) and
+  floats with BTCReserve thereafter via ups_unit_conversion
 - BTC is LOCKED in reserve (Hotel California - never leaves)
 - UPS decay = UPS REDISTRIBUTED to pools (not burned, not to BTC)
 - Decayed UPS flows back to Network for ecosystem operations
@@ -50,6 +51,11 @@ from typing import Dict, List, Optional, Tuple
 from datetime import datetime
 
 from .btc_reserve import BTCReserve, BTCSourceType, get_btc_reserve
+from .ups_unit_conversion import (
+    RoundingMode,
+    quote_from_btc_reserve,
+    ups_to_sats_at_quote,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -326,8 +332,8 @@ class WalletState:
 class DemurrageEngine:
     """Manages bio-decay for LIQUID UPS tokens (WSP 26 Section 16).
 
-    UPS = SATOSHI TAGGING (012-confirmed):
-    - UPS is tagged to satoshis (BTC smallest unit)
+    UPS FLOATING RESERVE MODEL (WSP 26):
+    - UPS starts at 1,000 sats/UPS at genesis and floats with BTCReserve thereafter
     - BTC is LOCKED in reserve (Hotel California - never leaves)
     - UPS decay = UPS REDISTRIBUTED (not burned, not to BTC)
     - Decayed UPS flows back to ecosystem
@@ -857,6 +863,17 @@ class DemurrageEngine:
             wallet = self.wallets[human_id]
             wallet.ups_balance += amount
             wallet.reset_activity()
+
+    def quote_demurrage_sats(
+        self,
+        ups_amount: float,
+        *,
+        context_id: str = "demurrage.quote",
+        tick: int = 0,
+    ) -> int:
+        """Convert a UPS demurrage amount to integer satoshis via BTCReserve quote."""
+        quote = quote_from_btc_reserve(self.btc_reserve, context_id=context_id, tick=tick)
+        return ups_to_sats_at_quote(ups_amount, quote, rounding=RoundingMode.FLOOR)
 
     def get_decay_warning(self, human_id: str) -> Optional[str]:
         """Get decay warning for a wallet."""

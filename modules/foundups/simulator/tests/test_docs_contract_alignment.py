@@ -76,17 +76,19 @@ def test_tokenomics_genesis_example_matches_btc_reserve_constant() -> None:
     architecture_sats = int(architecture_match.group(1).replace(",", ""))
     assert architecture_sats * genesis_value == 100_000_000
 
-    # A source map must not promote an incompatible forecast unit to chain policy.
+    # Canonical simulator unit convergence is VERIFIED_SIMULATED while chain activation stays BLOCKED.
     matrix = _load_source_of_truth_matrix(root)
     units = next(item for item in matrix["economic_invariants"]
                  if item["id"] == "ups_sat_accounting_unit")
-    assert units["status"] == "CONFLICTING"
+    assert units["status"] == "VERIFIED_SIMULATED"
     assert units["decision_class"] == "D"
     assert units["chain_activation"] == "BLOCKED"
     observations = units["observations"]
+    assert observations["canonical_wsp26_conversion"]["ups_per_btc"] == genesis_value
+    assert observations["canonical_wsp26_conversion"]["satoshis_per_ups"] == architecture_sats
     assert observations["btc_reserve_genesis"]["ups_per_btc"] == genesis_value
     assert observations["btc_reserve_genesis"]["satoshis_per_ups"] == architecture_sats
-    assert observations["projection_accounting"]["satoshis_per_ups"] != architecture_sats
+    assert observations["isolated_legacy_projection"]["satoshis_per_ups"] != architecture_sats
 
 
 def test_governing_economic_protocol_mirrors_match() -> None:

@@ -33,6 +33,20 @@ from typing import Dict, List, Optional, Tuple
 from enum import Enum
 import math
 
+from .btc_reserve import BTCReserve
+from .ups_unit_conversion import (
+    GENESIS_SATS_PER_UPS,
+    GENESIS_UPS_PER_BTC,
+    LEGACY_ONE_SAT_PER_UPS,
+    SATS_PER_BTC,
+    RoundingMode,
+    UnitConvention,
+    ValuationQuote,
+    quote_from_btc_reserve,
+    sats_to_ups_fraction,
+    ups_to_sats_at_quote,
+)
+
 
 class DAOTier(Enum):
     """SmartDAO tier levels (WSP 100 Section 1.3).
@@ -50,10 +64,10 @@ class DAOTier(Enum):
     F5_SYSTEMIC = 5      # Systemic SmartDAO - Global impact
 
 
-# Tier escalation thresholds (012-confirmed 2026-02-17)
-# NOTE: These are GUIDELINES - community decides via 0102 agents
-# S-curve only covers Early Adopters (0-16%), then OPO triggers
-# UPS = 1 satoshi, $100K/BTC assumed
+# Tier escalation thresholds (WSP 26 canonical UPS units: 1 BTC = 100,000 UPS at genesis).
+# NOTE: These are GUIDELINES - community decides via 0102 agents.
+# S-curve only covers Early Adopters (0-16%), then OPO triggers.
+# USD figures ($100K/BTC assumption) are display references only, not internal accounting units.
 TIER_THRESHOLDS = {
     DAOTier.F0_DAE: {
         "adoption_ratio": 0.0,      # Starting point - gated/invite-only
@@ -64,39 +78,52 @@ TIER_THRESHOLDS = {
     },
     DAOTier.F1_OPO: {
         "adoption_ratio": 0.16,     # 16% = END of Early Adopters = OPO trigger
-        "treasury_ups": 100_000_000,  # 100M sats = 1 BTC = $100K
+        "treasury_ups": 100_000,    # 100K UPS = 1 BTC at genesis (100M sats)
         "active_agents": 10,
         "stage": "opo",             # Open Public Offering - becomes DAO Satellite
         "real_world": "YC Graduate ready for public (Series Seed)",
     },
     DAOTier.F2_GROWTH: {
         "adoption_ratio": 0.34,     # Post-OPO growth
-        "treasury_ups": 1_000_000_000,  # 1B sats = 10 BTC = $1M
+        "treasury_ups": 1_000_000,  # 1M UPS = 10 BTC at genesis (1B sats)
         "active_agents": 50,
         "stage": "growth",
         "real_world": "Series A/B company",
     },
     DAOTier.F3_INFRA: {
         "adoption_ratio": 0.50,     # Infrastructure scale
-        "treasury_ups": 10_000_000_000,  # 10B sats = 100 BTC = $10M
+        "treasury_ups": 10_000_000,  # 10M UPS = 100 BTC at genesis (10B sats)
         "active_agents": 200,
         "stage": "infrastructure",
         "real_world": "Infrastructure company (medium scale)",
     },
     DAOTier.F4_MEGA: {
         "adoption_ratio": 0.84,     # Unicorn scale
-        "treasury_ups": 100_000_000_000,  # 100B sats = 1K BTC = $100M
+        "treasury_ups": 100_000_000,  # 100M UPS = 1K BTC at genesis (100B sats)
         "active_agents": 1000,
         "stage": "mega",
         "real_world": "Cisco-scale established tech giant",
     },
     DAOTier.F5_SYSTEMIC: {
         "adoption_ratio": 0.95,     # Global impact
-        "treasury_ups": 1_000_000_000_000,  # 1T sats = 10K BTC = $1B
+        "treasury_ups": 1_000_000_000,  # 1B UPS = 10K BTC at genesis (1T sats)
         "active_agents": 10000,
         "stage": "systemic",
         "real_world": "Apple treasury scale - global infrastructure",
     },
+}
+
+# Isolated historical 1 sat = 1 UPS fixture thresholds (explicit legacy opt-in only).
+LEGACY_ONE_SAT_TIER_THRESHOLDS = {
+    tier: {
+        **cfg,
+        "treasury_ups": (
+            int(cfg["treasury_ups"]) * (GENESIS_SATS_PER_UPS // LEGACY_ONE_SAT_PER_UPS)
+            if cfg["treasury_ups"] > 0
+            else 0
+        ),
+    }
+    for tier, cfg in TIER_THRESHOLDS.items()
 }
 
 # Reserve allocation for SmartDAOs
@@ -105,16 +132,68 @@ SMARTDAO_RESERVE_SPLIT = {
     "spawning_fund": 0.20,  # 20% for spawning new F_0s
 }
 
-# Spawning thresholds (minimum fund to spawn new F_0)
-# DAO Satellites (F1+) can spawn new gated FoundUps
-# ~1% of tier treasury required to spawn, seeds child with 10%
+# Spawning thresholds in canonical WSP 26 UPS units (minimum fund to spawn new F_0).
+# DAO Satellites (F1+) can spawn new gated FoundUps.
+# ~1% of tier treasury required to spawn, seeds child with 10%.
 SPAWN_THRESHOLDS = {
-    DAOTier.F1_OPO: 1_000_000,           # 1M sats = 0.01 BTC = $1K to spawn
-    DAOTier.F2_GROWTH: 10_000_000,       # 10M sats = 0.1 BTC = $10K to spawn
-    DAOTier.F3_INFRA: 100_000_000,       # 100M sats = 1 BTC = $100K to spawn
-    DAOTier.F4_MEGA: 1_000_000_000,      # 1B sats = 10 BTC = $1M to spawn
-    DAOTier.F5_SYSTEMIC: 10_000_000_000, # 10B sats = 100 BTC = $10M to spawn
+    DAOTier.F1_OPO: 1_000,           # 1K UPS = 0.01 BTC at genesis (1M sats)
+    DAOTier.F2_GROWTH: 10_000,       # 10K UPS = 0.1 BTC at genesis (10M sats)
+    DAOTier.F3_INFRA: 100_000,       # 100K UPS = 1 BTC at genesis (100M sats)
+    DAOTier.F4_MEGA: 1_000_000,      # 1M UPS = 10 BTC at genesis (1B sats)
+    DAOTier.F5_SYSTEMIC: 10_000_000, # 10M UPS = 100 BTC at genesis (10B sats)
 }
+
+LEGACY_ONE_SAT_SPAWN_THRESHOLDS = {
+    tier: amount * (GENESIS_SATS_PER_UPS // LEGACY_ONE_SAT_PER_UPS)
+    for tier, amount in SPAWN_THRESHOLDS.items()
+}
+
+
+def get_tier_thresholds(
+    unit_convention: UnitConvention = UnitConvention.WSP26_FLOATING_RESERVE,
+) -> Dict[DAOTier, Dict]:
+    """Return tier thresholds for the explicitly requested unit convention."""
+    if unit_convention == UnitConvention.WSP26_FLOATING_RESERVE:
+        return TIER_THRESHOLDS
+    if unit_convention == UnitConvention.LEGACY_ONE_SAT:
+        return LEGACY_ONE_SAT_TIER_THRESHOLDS
+    raise ValueError(f"Unsupported unit_convention: {unit_convention!r}")
+
+
+def get_spawn_thresholds(
+    unit_convention: UnitConvention = UnitConvention.WSP26_FLOATING_RESERVE,
+) -> Dict[DAOTier, int]:
+    """Return spawn thresholds for the explicitly requested unit convention."""
+    if unit_convention == UnitConvention.WSP26_FLOATING_RESERVE:
+        return SPAWN_THRESHOLDS
+    if unit_convention == UnitConvention.LEGACY_ONE_SAT:
+        return LEGACY_ONE_SAT_SPAWN_THRESHOLDS
+    raise ValueError(f"Unsupported unit_convention: {unit_convention!r}")
+
+
+def tier_treasury_sats(
+    tier: DAOTier,
+    *,
+    quote: Optional[ValuationQuote] = None,
+    reserve: Optional[BTCReserve] = None,
+    unit_convention: UnitConvention = UnitConvention.WSP26_FLOATING_RESERVE,
+) -> int:
+    """Convert a tier's treasury threshold into integer satoshis."""
+    if unit_convention == UnitConvention.LEGACY_ONE_SAT:
+        return int(LEGACY_ONE_SAT_TIER_THRESHOLDS[tier]["treasury_ups"]) * LEGACY_ONE_SAT_PER_UPS
+    active_quote = quote
+    if active_quote is None:
+        active_quote = quote_from_btc_reserve(
+            reserve if reserve is not None else BTCReserve(),
+            context_id="smartdao_spawning.tier_threshold",
+            tick=0,
+        )
+    return ups_to_sats_at_quote(
+        TIER_THRESHOLDS[tier]["treasury_ups"],
+        active_quote,
+        rounding=RoundingMode.FLOOR,
+        unit_convention=unit_convention,
+    )
 
 # Initial seed for spawned F_0
 SPAWN_SEED_RATIO = 0.10  # 10% of spawn_threshold goes to new F_0 as seed
@@ -142,6 +221,7 @@ class SmartDAOState:
     # Adoption metrics
     adoption_ratio: float = 0.0
     active_agents: int = 0
+    unit_convention: UnitConvention = UnitConvention.WSP26_FLOATING_RESERVE
 
     @property
     def total_fi(self) -> float:
@@ -156,7 +236,7 @@ class SmartDAOState:
             return None  # Already at max
 
         next_tier = DAOTier(next_tier_value)
-        thresholds = TIER_THRESHOLDS[next_tier]
+        thresholds = get_tier_thresholds(self.unit_convention)[next_tier]
 
         if (self.adoption_ratio >= thresholds["adoption_ratio"] and
             self.treasury_ups >= thresholds["treasury_ups"] and
@@ -170,7 +250,7 @@ class SmartDAOState:
         if self.tier == DAOTier.F0_DAE:
             return False  # F_0 cannot spawn
 
-        threshold = SPAWN_THRESHOLDS.get(self.tier, float('inf'))
+        threshold = get_spawn_thresholds(self.unit_convention).get(self.tier, float('inf'))
         return self.spawning_fund_ups >= threshold
 
 
@@ -187,7 +267,15 @@ class SpawnEvent:
 class SmartDAOSpawningEngine:
     """Engine for SmartDAO tier escalation and spawning."""
 
-    def __init__(self):
+    def __init__(
+        self,
+        unit_convention: UnitConvention = UnitConvention.WSP26_FLOATING_RESERVE,
+        reserve: Optional[BTCReserve] = None,
+    ):
+        if not isinstance(unit_convention, UnitConvention):
+            raise ValueError(f"Unsupported unit_convention: {unit_convention!r}")
+        self.unit_convention = unit_convention
+        self.reserve = reserve
         self.daos: Dict[str, SmartDAOState] = {}
         self.spawn_history: List[SpawnEvent] = []
         self.network_pool: float = 0.0
@@ -203,6 +291,7 @@ class SmartDAOSpawningEngine:
             foundup_id=foundup_id,
             parent_dao_id=parent_id,
             spawn_tier=spawn_tier,
+            unit_convention=self.unit_convention,
         )
         self.daos[foundup_id] = dao
 
@@ -220,7 +309,8 @@ class SmartDAOSpawningEngine:
         self,
         foundup_id: str,
         overflow_btc: float,
-        btc_to_ups_rate: float = 100_000,  # 1 BTC = 100K UPS
+        btc_to_ups_rate: Optional[float] = None,
+        quote: Optional[ValuationQuote] = None,
     ) -> Tuple[float, float]:
         """Process overflow from a FoundUp.
 
@@ -230,7 +320,19 @@ class SmartDAOSpawningEngine:
             return overflow_btc, 0.0
 
         dao = self.daos[foundup_id]
-        overflow_ups = overflow_btc * btc_to_ups_rate
+        if quote is not None:
+            overflow_sats = max(0, int(round(overflow_btc * SATS_PER_BTC)))
+            overflow_ups = float(sats_to_ups_fraction(overflow_sats, quote))
+        elif btc_to_ups_rate is not None:
+            overflow_ups = overflow_btc * btc_to_ups_rate
+        elif self.reserve is not None and self.unit_convention == UnitConvention.WSP26_FLOATING_RESERVE:
+            active_quote = quote_from_btc_reserve(self.reserve, context_id="smartdao_spawning.overflow", tick=0)
+            overflow_sats = max(0, int(round(overflow_btc * SATS_PER_BTC)))
+            overflow_ups = float(sats_to_ups_fraction(overflow_sats, active_quote))
+        elif self.unit_convention == UnitConvention.LEGACY_ONE_SAT:
+            overflow_ups = overflow_btc * SATS_PER_BTC
+        else:
+            overflow_ups = overflow_btc * float(GENESIS_UPS_PER_BTC)
 
         if dao.tier == DAOTier.F0_DAE:
             # F_0: All overflow goes to Network Pool
@@ -271,7 +373,7 @@ class SmartDAOSpawningEngine:
             return None
 
         # Calculate seed for new F_0
-        threshold = SPAWN_THRESHOLDS[parent.tier]
+        threshold = get_spawn_thresholds(self.unit_convention)[parent.tier]
         seed_ups = threshold * SPAWN_SEED_RATIO
 
         # Deduct from spawning fund
