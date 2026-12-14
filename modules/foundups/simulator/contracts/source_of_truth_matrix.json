@@ -4,27 +4,36 @@
   "economic_invariants": [
     {
       "id": "ups_sat_accounting_unit",
-      "statement": "Projection/fee accounting uses a one-satoshi convention while BTCReserve genesis uses 1000 satoshis per UPS. Neither is a universal funded settlement or redemption guarantee.",
-      "status": "CONFLICTING",
+      "statement": "Canonical simulator economics converge on WSP 26 genesis (1 BTC = 100,000 UPS; 1,000 sats/UPS genesis ratio only, not a permanent peg or unconditional issue/redemption rule) and floating reserve_ratio valuation via BTCReserve and ups_unit_conversion. Legacy one-sat projection fixtures are isolated under UnitConvention.LEGACY_ONE_SAT and rejected by canonical ledger/quote paths.",
+      "status": "VERIFIED_SIMULATED",
       "decision_class": "D",
       "chain_activation": "BLOCKED",
       "observations": {
-        "projection_accounting": {
-          "satoshis_per_ups": 1,
-          "scope": "mesa_model fee conversion and ten_year_projection accounting assumption"
+        "canonical_wsp26_conversion": {
+          "ups_per_btc": 100000,
+          "satoshis_per_ups": 1000,
+          "ups_atoms_per_ups": 1000000,
+          "scope": "ups_unit_conversion, BTCReserve, mesa_model, smartdao_spawning, fee_revenue_tracker, dynamic_fee_taper, demurrage"
         },
         "btc_reserve_genesis": {
           "ups_per_btc": 100000,
           "satoshis_per_ups": 1000,
-          "scope": "tested BTCReserve genesis configuration; later dynamic ratios remain separate"
+          "scope": "tested BTCReserve genesis configuration; floating reserve_ratio applies once total_ups_circulating > 0"
+        },
+        "isolated_legacy_projection": {
+          "satoshis_per_ups": 1,
+          "unit_convention": "UnitConvention.LEGACY_ONE_SAT",
+          "scope": "explicit opt-in legacy fixtures in ten_year_projection and LEGACY_ONE_SAT_* threshold maps; forbidden in canonical paths"
         }
       },
-      "resolution_required": "Versioned unit and conversion decision, exact-accounting simulator transitions and conservation tests, independent review, governing documentation, then chain parity. Do not silently relabel balances.",
+      "resolution_required": "MP-029 governance sign-off, audited legacy balance migration receipts, and chain parity gate remain required before chain_activation.",
       "code_refs": [
+        "modules/foundups/simulator/economics/ups_unit_conversion.py",
+        "modules/foundups/simulator/economics/btc_reserve.py",
+        "modules/foundups/simulator/economics/smartdao_spawning.py",
         "modules/foundups/simulator/mesa_model.py",
         "modules/foundups/simulator/economics/fee_revenue_tracker.py",
-        "modules/foundups/simulator/economics/ten_year_projection.py",
-        "modules/foundups/simulator/economics/btc_reserve.py"
+        "modules/foundups/simulator/economics/ten_year_projection.py"
       ],
       "doc_refs": [
         "modules/foundups/simulator/README.md",

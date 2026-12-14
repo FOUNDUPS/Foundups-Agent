@@ -57,6 +57,15 @@ from .economics.smartdao_spawning import (
     TIER_THRESHOLDS,
     SMARTDAO_RESERVE_SPLIT,
 )
+from .economics.ups_unit_conversion import (
+    RoundingMode,
+    UnitConvention,
+    ValuationQuote,
+    quote_from_btc_reserve,
+    sats_to_ups_fraction,
+    ups_to_sats_at_quote,
+    ups_to_sats_fraction,
+)
 from .economics.cabr_flow_router import CABRFlowInputs, route_cabr_ups_flow
 from .ai.cabr_estimator import CABREstimator, CABRScore, FoundUpIdea, CABR_THRESHOLD
 from .step_pipeline import run_step
@@ -200,7 +209,7 @@ class FoundUpsModel:
         )
 
         # SmartDAO escalation runtime (WSP 100 event wiring)
-        self._smartdao_engine = SmartDAOSpawningEngine()
+        self._smartdao_engine = SmartDAOSpawningEngine(reserve=self._btc_reserve)
         self._smartdao_epoch_interval = 50
         self._smartdao_threshold_scale = 5e-5  # Time-compressed simulator thresholds.
         self._smartdao_min_funding_transfer_ups = 100.0
@@ -1347,7 +1356,16 @@ class FoundUpsModel:
             # - actually tracked fee treasury from FeeRevenueTracker (sats)
             fee_state_for_foundup = self._fee_tracker.get_foundup_state(foundup_id)
             fee_treasury_sats = fee_state_for_foundup.treasury_sats if fee_state_for_foundup else 0
-            mvp_treasury_sats = int(max(0.0, tile.mvp_treasury_injection_ups))
+            mvp_ups = max(0.0, float(tile.mvp_treasury_injection_ups))
+            mvp_treasury_sats = (
+                ups_to_sats_at_quote(
+                    mvp_ups,
+                    self._current_unit_quote("mesa_model.tide_mvp"),
+                    rounding=RoundingMode.FLOOR,
+                )
+                if mvp_ups > 0
+                else 0
+            )
             treasury_sats = max(0, fee_treasury_sats + mvp_treasury_sats)
 
             # Optional creation fee hook (kept conservative by default via zero notional).
@@ -1441,14 +1459,30 @@ class FoundUpsModel:
             if foundup_id not in self._smartdao_engine.daos:
                 self._smartdao_engine.register_foundup(foundup_id)
 
+    def _current_unit_quote(self, context_id: str = "mesa_model.quote") -> ValuationQuote:
+        """Observe canonical WSP 26 floating/genesis sat-per-UPS quote from BTCReserve."""
+        return quote_from_btc_reserve(
+            self._btc_reserve,
+            context_id=context_id,
+            tick=self._tick,
+        )
+
     def _estimate_foundup_treasury_ups(self, foundup_id: str) -> float:
-        """Estimate total treasury balance using canonical UPS==sat accounting."""
+        """Estimate total treasury balance in canonical WSP 26 UPS units."""
         state = self._state_store.get_state()
         tile = state.foundups.get(foundup_id)
         mvp_treasury_ups = float(tile.mvp_treasury_injection_ups) if tile else 0.0
 
         fee_state = self._fee_tracker.get_foundup_state(foundup_id)
-        fee_treasury_ups = float(fee_state.treasury_sats) if fee_state else 0.0
+        if fee_state and fee_state.treasury_sats > 0:
+            fee_treasury_ups = float(
+                sats_to_ups_fraction(
+                    fee_state.treasury_sats,
+                    self._current_unit_quote("mesa_model.smartdao_treasury"),
+                )
+            )
+        else:
+            fee_treasury_ups = 0.0
 
         pool = self._token_econ_engine.foundup_pools.get(foundup_id)
         pool_treasury_ups = float(pool.ups_treasury) if pool else 0.0
@@ -1666,11 +1700,17 @@ class FoundUpsModel:
         volume_ups: float,
         source_ref: Optional[str] = None,
         metadata: Optional[Dict[str, str]] = None,
+        unit_convention: UnitConvention = UnitConvention.WSP26_FLOATING_RESERVE,
     ) -> None:
-        """Record DEX trade fee from market activity."""
-        # Convert UPS volume to sats (1 UPS == 1 sat accounting unit).
-        # Keep float precision so sub-sat fee carry can accumulate correctly.
-        volume_sats = max(0.0, float(volume_ups))
+        """Record DEX trade fee from market activity using canonical BTCReserve quote."""
+        if unit_convention == UnitConvention.LEGACY_ONE_SAT:
+            raise ValueError("UnitConvention.LEGACY_ONE_SAT is forbidden in canonical mesa_model fee recording")
+        raw_ups = max(0.0, float(volume_ups))
+        if raw_ups <= 0:
+            return
+        quote = self._current_unit_quote("mesa_model.dex_fee")
+        # Keep fractional sat precision so sub-sat fee carry accumulates cleanly.
+        volume_sats = float(ups_to_sats_fraction(raw_ups, quote, unit_convention=unit_convention))
         if volume_sats > 0:
             self._fee_tracker.record_dex_trade(
                 tick=self._tick,

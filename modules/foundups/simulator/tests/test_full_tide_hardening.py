@@ -56,9 +56,9 @@ def test_network_pool_delta_sync_uses_new_fees_only(tmp_path) -> None:
 
     initial_network = model._tide_engine.get_network_pool()
 
-    # 1,000,000 sats volume => 20,000 fee => 6,000 network split.
+    # 1,000 UPS (= 1,000,000 sats at genesis 1,000 sats/UPS) => 20,000 sat fee => 6,000 sat network split.
     model._tick = 1
-    model._record_fee_from_trade("f_1", 1_000_000, source_ref="trade_1")
+    model._record_fee_from_trade("f_1", 1_000, source_ref="trade_1")
     assert model._fee_tracker.get_ecosystem_state().network_pool_sats == 6000
 
     model._tick = 100
@@ -94,9 +94,9 @@ def test_tide_support_received_event_emits_for_critical_foundup(tmp_path) -> Non
     assert ok, msg
     assert foundup_id is not None
 
-    # Seed some network pool inflow from fee tracker and keep FoundUp treasury low.
+    # Seed some network pool inflow from fee tracker (100,000 UPS = 1 BTC volume) and keep FoundUp treasury low.
     model._tick = 1
-    model._record_fee_from_trade(foundup_id, 100_000_000, source_ref="seed_trade")
+    model._record_fee_from_trade(foundup_id, 100_000, source_ref="seed_trade")
 
     model._tick = 100
     model._process_tide_epoch()

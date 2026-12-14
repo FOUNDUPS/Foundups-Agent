@@ -38,6 +38,11 @@ from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 import math
 
+from .ups_unit_conversion import (
+    ValuationQuote,
+    sats_to_ups_fraction,
+)
+
 
 # Reserve health thresholds
 CRITICAL_THRESHOLD = 0.10    # <10% = critical, max fees
@@ -71,7 +76,7 @@ MAX_MULTIPLIER = 2.0   # Fees can rise to 200% of base (protect weak reserve)
 # BTC/USD conversion (for display purposes only - math is in sats)
 BTC_USD_RATE = 100_000  # $100K/BTC assumption
 
-# Tier treasury thresholds (UPS = sats, at $100K/BTC)
+# Tier treasury thresholds in satoshis (1 BTC = 100,000,000 sats; USD marks display-only)
 TIER_TREASURY_THRESHOLDS = {
     "F0_DAE": 0,                      # Seed stage
     "F1_OPO": 100_000_000,            # 100M sats = 1 BTC = $100K
@@ -117,8 +122,14 @@ def get_target_btc_per_fi(tier: str) -> float:
 
 
 def get_tier_target_usd(tier: str) -> float:
-    """Get treasury target in USD for a tier (at BTC_USD_RATE)."""
+    """Get treasury target in USD for a tier (display only, at BTC_USD_RATE)."""
     return sats_to_usd(TIER_TREASURY_THRESHOLDS.get(tier, TIER_TREASURY_THRESHOLDS["F1_OPO"]))
+
+
+def get_tier_treasury_ups(tier: str, quote: ValuationQuote) -> float:
+    """Convert a tier's satoshi treasury threshold to canonical WSP 26 UPS."""
+    sats = int(TIER_TREASURY_THRESHOLDS.get(tier, TIER_TREASURY_THRESHOLDS["F1_OPO"]))
+    return float(sats_to_ups_fraction(sats, quote))
 
 
 # Legacy constant for backwards compatibility (use F1_OPO as default)

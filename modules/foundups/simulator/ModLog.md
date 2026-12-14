@@ -1,3 +1,10 @@
+## 2026-12-14 - WSP 26 UPS/Satoshi Unit Conversion Convergence (`FUP-SIM-DISTRIBUTION-20261214` PR 1)
+
+- Added `modules/foundups/simulator/economics/ups_unit_conversion.py` reusing `BTCReserve` and `snapshot_simulator_quote()` from `btc_reserve.py` with exact `Fraction`/`Decimal` arithmetic, typed `SatsAmount`, `UpsAmount`, `ValuationQuote`, `UnitConvention`, `RoundingMode`, `authorized_issuance_capacity(reserve_sats, scenario_sats_per_ups)`, and non-rescaling `migrate_legacy_one_sat_record(...)` (`LegacyMigrationReceipt`).
+- Eliminated `1 UPS = 1 sat` (`1,000x`) drift in canonical `mesa_model.py` (`mvp_treasury_sats`, `_estimate_foundup_treasury_ups`, `_record_fee_from_trade`) and `smartdao_spawning.py` (`TIER_THRESHOLDS` `100_000..1_000_000_000` UPS, `SPAWN_THRESHOLDS` `1_000..10_000_000` UPS, with isolated `LEGACY_ONE_SAT_*` fixtures).
+- Reconciled `fee_revenue_tracker.py`, `dynamic_fee_taper.py`, `ecosystem_revenue.py`, `demurrage.py`, and `ten_year_projection.py` (`LEGACY_ONE_SAT` isolated to opt-in projection fixtures; USD BTC price marks strictly display-only).
+- Updated `contracts/source_of_truth_matrix.json` (`ups_sat_accounting_unit` -> `VERIFIED_SIMULATED`, retaining `chain_activation: "BLOCKED"` and MP-029 holds), `INTERFACE.md`, `README.md`, and `tests/test_ups_sat_unit_convergence.py`.
+
 ## 2026-12-05 - FastAPI native telemetry dependency compatibility
 
 - Reproduced the fresh-install failure with FastAPI 0.165.1 and OpenTelemetry

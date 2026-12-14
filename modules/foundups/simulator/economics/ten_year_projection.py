@@ -65,6 +65,16 @@ from enum import Enum
 from .market_stress import estimate_market_stress
 from .sustainability_scenarios import evaluate_scenario_pack
 from .compute_graph import build_compute_graph_payload
+from .btc_reserve import BTCReserve
+from .ups_unit_conversion import (
+    LegacyMigrationReceipt,
+    SATS_PER_BTC,
+    UnitConvention,
+    ValuationQuote,
+    migrate_legacy_one_sat_record,
+    quote_from_btc_reserve,
+    ups_to_sats_fraction,
+)
 
 
 # ============================================================================
@@ -100,9 +110,11 @@ GROWTH_SCENARIOS = {
 DEX_FEE_RATE = 0.02  # 2%
 EXIT_FEE_AVG = 0.07  # Average exit fee (2-15% range)
 CREATION_FEE_AVG = 0.07  # Average creation fee (3-11% range)
-BTC_PRICE_USD = 100_000
-SATS_PER_USD = 100_000_000 / BTC_PRICE_USD  # 1000 sats/USD @ $100K BTC
-USD_PER_UPS = 1.0 / SATS_PER_USD  # 1 UPS = 1 sat accounting unit
+BTC_PRICE_USD = 100_000  # Display/scenario USD mark only
+SATS_PER_USD = 100_000_000 / BTC_PRICE_USD  # 1000 sats/USD @ $100K BTC display mark
+# Strictly isolated legacy 1 sat = 1 UPS projection constant (explicit opt-in only).
+LEGACY_UNIT_CONVENTION = UnitConvention.LEGACY_ONE_SAT
+USD_PER_UPS = 1.0 / SATS_PER_USD  # Isolated LEGACY_ONE_SAT assumption (never canonical ledger unit)
 
 # Market calibration by growth lane (conservative investor defaults).
 SCENARIO_MARKET_CONDITIONS = {
@@ -459,23 +471,47 @@ def calculate_opo_capacity(angels: int) -> int:
     return int(annual_decisions / participants)
 
 
+def convert_legacy_ups_projection_to_wsp26(
+    legacy_ups_amount: float,
+    *,
+    quote: ValuationQuote,
+    policy_ref: str = "ten_year_projection.legacy_one_sat",
+) -> LegacyMigrationReceipt:
+    """Explicitly migrate an isolated LEGACY_ONE_SAT projection figure to WSP 26 UPS."""
+    return migrate_legacy_one_sat_record(
+        legacy_ups_amount,
+        quote=quote,
+        policy_ref=policy_ref,
+        context_id="ten_year_projection.migration",
+    )
+
+
 def calculate_angel_revenue(
     angels: int,
     opos_this_year: int,
+    *,
+    unit_convention: UnitConvention = UnitConvention.LEGACY_ONE_SAT,
+    quote: Optional[ValuationQuote] = None,
+    btc_price_usd: float = BTC_PRICE_USD,
 ) -> Dict[str, float]:
     """Calculate all Angel-derived revenue streams.
 
     Revenue sources:
-    1. Angel subscriptions ($195/month × angels × 12)
+    1. Angel subscriptions ($195/month x angels x 12)
     2. OPO staking treasury fees (20% of UPS staked per OPO)
     3. Pass fees (Angels who pass still pay 100K UPS)
 
-    Returns:
-        Dict with annual_usd and annual_btc breakdown
+    Defaults to explicit ``UnitConvention.LEGACY_ONE_SAT`` for backward compatibility
+    with historical 10-year fixture projections; pass
+    ``unit_convention=UnitConvention.WSP26_FLOATING_RESERVE`` to evaluate UPS fee
+    flows under canonical WSP 26 ``ValuationQuote`` semantics (strictly invariant to
+    ``btc_price_usd`` display marks).
     """
-    btc_price = 100_000  # $100K/BTC assumption
+    if not isinstance(unit_convention, UnitConvention):
+        raise ValueError(f"Unsupported unit_convention: {unit_convention!r}")
+    btc_price = btc_price_usd if btc_price_usd > 0 else BTC_PRICE_USD
 
-    # 1. Angel subscription revenue
+    # 1. Angel subscription revenue (USD-billed tier converted at external BTC mark)
     angel_sub_annual_usd = angels * ANGEL_TIER_CONFIG["price_usd"] * 12
     angel_sub_annual_btc = angel_sub_annual_usd / btc_price
 
@@ -486,20 +522,30 @@ def calculate_angel_revenue(
     )
 
     # 2. OPO staking treasury fees
-    # Each OPO: participant Angels stake AVG_UPS_STAKED_PER_ANGEL UPS.
-    # 20% goes to treasury.
     ups_staked_per_opo = participants_per_opo * AVG_UPS_STAKED_PER_ANGEL
     treasury_ups_per_opo = ups_staked_per_opo * ANGEL_TIER_CONFIG["opo_treasury_fee"]
-    # Convert UPS to USD from canonical 1 UPS = 1 sat accounting relation.
-    opo_treasury_annual_usd = opos_this_year * treasury_ups_per_opo * USD_PER_UPS
-    opo_treasury_annual_btc = opo_treasury_annual_usd / btc_price
+    opo_treasury_annual_ups = opos_this_year * treasury_ups_per_opo
 
     # 3. Pass fee revenue
-    # PASS_RATE of participating Angels pass on each OPO, paying 100K UPS.
     passes_per_opo = participants_per_opo * PASS_RATE
     pass_ups_annual = opos_this_year * passes_per_opo * ANGEL_TIER_CONFIG["pass_fee_ups"]
-    pass_fees_annual_usd = pass_ups_annual * USD_PER_UPS
-    pass_fees_annual_btc = pass_fees_annual_usd / btc_price
+
+    if unit_convention == UnitConvention.WSP26_FLOATING_RESERVE:
+        active_quote = quote or quote_from_btc_reserve(
+            BTCReserve(),
+            context_id="ten_year_projection.angel",
+            tick=0,
+        )
+        opo_treasury_annual_btc = float(
+            ups_to_sats_fraction(opo_treasury_annual_ups, active_quote)
+        ) / SATS_PER_BTC
+        pass_fees_annual_btc = float(
+            ups_to_sats_fraction(pass_ups_annual, active_quote)
+        ) / SATS_PER_BTC
+    else:
+        # Isolated LEGACY_ONE_SAT projection path (1 UPS = 1 sat accounting assumption).
+        opo_treasury_annual_btc = opo_treasury_annual_ups / SATS_PER_BTC
+        pass_fees_annual_btc = pass_ups_annual / SATS_PER_BTC
 
     total_btc = angel_sub_annual_btc + opo_treasury_annual_btc + pass_fees_annual_btc
 
@@ -731,6 +777,9 @@ def calculate_genesis_staker_ratio(
 def generate_projection(
     scenario: str = "baseline",
     bootstrap_btc: float = 50,
+    *,
+    unit_convention: UnitConvention = UnitConvention.LEGACY_ONE_SAT,
+    quote: Optional[ValuationQuote] = None,
 ) -> TenYearProjection:
     """Generate 10-year financial projection with pre-OPO/post-OPO lifecycle.
 
@@ -825,7 +874,12 @@ def generate_projection(
         annual_sub_revenue_btc = sub_revenue["gross_margin_btc"]
 
         # Angel revenue (separate from regular subscribers)
-        angel_revenue = calculate_angel_revenue(angels, opos_this_year)
+        angel_revenue = calculate_angel_revenue(
+            angels,
+            opos_this_year,
+            unit_convention=unit_convention,
+            quote=quote,
+        )
 
         # COMBINED revenue lanes
         annual_revenue_btc = (  # backward-compatible gross combined lane

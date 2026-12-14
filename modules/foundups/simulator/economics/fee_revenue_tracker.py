@@ -20,11 +20,16 @@ WSP References:
 
 from dataclasses import dataclass, field
 from enum import Enum
+from fractions import Fraction
 import math
 from typing import Dict, List, Optional, Tuple, Callable
 import logging
 
 from .sustainability_scenarios import evaluate_scenario_pack
+from .ups_unit_conversion import (
+    ValuationQuote,
+    sats_to_ups_fraction,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +53,7 @@ class FoundUpTier(Enum):
     F5_SYSTEMIC = "F5_SYSTEMIC" # $1B treasury
 
 
-# Treasury thresholds in satoshis (at $100K/BTC)
+# Treasury thresholds in satoshis (1 BTC = 100,000,000 sats; USD marks display-only)
 TIER_TREASURY_SATS = {
     FoundUpTier.F0_DAE: 0,
     FoundUpTier.F1_OPO: 100_000_000,        # 1 BTC
@@ -745,6 +750,13 @@ class FeeRevenueTracker:
         """Update a FoundUp's tier (affects activity estimates)."""
         foundup = self._get_or_create_foundup(foundup_id)
         foundup.tier = tier
+
+    def get_foundup_treasury_ups(self, foundup_id: str, quote: ValuationQuote) -> Fraction:
+        """Convert a FoundUp's tracked satoshi treasury into canonical WSP 26 UPS."""
+        state = self._foundup_states.get(foundup_id)
+        if state is None or state.treasury_sats <= 0:
+            return Fraction(0, 1)
+        return sats_to_ups_fraction(state.treasury_sats, quote)
 
 
 # Module-level singleton for integration

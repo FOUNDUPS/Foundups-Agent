@@ -91,8 +91,11 @@ Visual simulation of the autonomous FoundUp ecosystem.
 The [WSP26 contract](../../../WSP_framework/src/WSP_26_FoundUPS_DAE_Tokenization.md#12-simulator-first-change-contract)
 requires versioned simulator validation before economic changes reach blockchain
 code. Current passing tests qualify their specific transitions, not every model
-assumption. The [source matrix](contracts/source_of_truth_matrix.json) records the
-one-satoshi projection versus1000-satoshi genesis conflict; activation is blocked.
+assumption. The [source matrix](contracts/source_of_truth_matrix.json) records
+`ups_sat_accounting_unit` as `VERIFIED_SIMULATED` in the simulator (`1 BTC = 100,000 UPS`
+at genesis with floating `reserve_ratio` quotes via `ups_unit_conversion.py` and
+isolated `UnitConvention.LEGACY_ONE_SAT` projection fixtures); chain activation remains
+`BLOCKED` pending MP-029 governance sign-off and chain parity.
 Use [INTERFACE](INTERFACE.md), [tests](tests/README.md), [ROADMAP](ROADMAP.md) and
 the [current audit](../../../docs/architecture/FOUNDUPS_BLOCKCHAIN_RECONCILIATION_SECURITY_20261031.md)
 together. Historical sealed receipts remain evidence of their original sources.

@@ -1,5 +1,13 @@
 # INTERFACE - FoundUps Simulator
 
+## Canonical UPS/Satoshi Unit Convergence — 2026-12-14
+
+**`VERIFIED_SIMULATED` (`chain_activation = "BLOCKED"`, pending MP-029 & chain parity).**
+`economics/ups_unit_conversion.py` introduces the canonical WSP 26 unit layer reusing `BTCReserve` and `snapshot_simulator_quote` (`btc_reserve.py`) with exact rational `Fraction` arithmetic:
+- Constants: `SATS_PER_BTC = 100_000_000`, `GENESIS_UPS_PER_BTC = 100_000`, `GENESIS_SATS_PER_UPS = 1_000` (genesis ratio only, never a permanent peg or unconditional redemption rule), `UPS_ATOMS_PER_UPS = 1_000_000` (precision scale only), `LEGACY_ONE_SAT_PER_UPS = 1` (strictly isolated under `UnitConvention.LEGACY_ONE_SAT`).
+- Types & helpers: `UnitConvention`, `RoundingMode` (`FLOOR`, `CEIL`, `EXACT`), `SatsAmount`, `UpsAmount`, `ValuationQuote`, `LegacyMigrationReceipt`, `quote_from_btc_reserve(...)`, `sats_to_ups_at_quote(...)`, `ups_to_sats_at_quote(...)`, `authorized_issuance_capacity(reserve_sats, scenario_sats_per_ups)` (conservative `floor(B / rho)`, separate from floating `reserve_ratio` and external settlement), and `migrate_legacy_one_sat_record(...)` (explicit audited receipt, never silently rescaling held balances).
+- Canonical consumers (`mesa_model.py`, `smartdao_spawning.py`, `fee_revenue_tracker.py`, `dynamic_fee_taper.py`, `ecosystem_revenue.py`, `demurrage.py`) reject `UnitConvention.LEGACY_ONE_SAT` in canonical quote/ledger paths; `ten_year_projection.py` isolates `LEGACY_ONE_SAT` projection fixtures behind explicit `unit_convention` selection alongside `WSP26_FLOATING_RESERVE`.
+
 ## Opt-in Lego topology fixture adapter — 2026-11-18
 
 **Simulated-only composition readiness projection (`enabled: bool = False` default; `SIMULATED_EVIDENCE_ORIGIN = "SIMULATED_TRANSITION_ONLY"`, `runtime_verification_eligible = False`, `AGI_SCAFFOLDING_HYPOTHESIS_STATUS = "HYPOTHESIS_UNDER_TEST"`).**
