@@ -1,3 +1,9 @@
+## 2026-12-15 — Kitchen WAVE Adapter & wave.v1 Contract Binding (`WAVE-MODULE-20261215`)
+
+- Added `src/kitchen_wave_adapter.py` binding portable `FOUNDUPS/fractal-mall` `engine/wave/{contracts,kitchen}.py` to `AgentDB.add_breadcrumb(..., data={"moshpit": ...})` (`moshpit_projection.py`-compatible `OBSERVED` disclosure views), `work_ledger.schema.json` slice/document projection (read-only, zero duplicate mutable ledger), host `ledger_fence` fail-closed rollback, and strict `denied_prefixes=("gotjunk_",)` sink rejection (`WaveBoundaryViolation`).
+- Preserved `public/member/js/mall-wave-rooms.js` fail-closed production gate byte-identical to `origin/main`, adding `public/member/tests/mall_wave_v1_contract_vm.mjs` (`4/4` PASS alongside `14/14` `mall_wave_rooms_vm.mjs`).
+- Verified `15/15` `test_kitchen_wave_adapter.py` + `87/87` `test_moshpit_projection.py` (`102/102` PASS under `PYTHONTZPATH=C:\Python312\Lib\site-packages\tzdata\zoneinfo`), plus independent `S1`/`S2` read-only sentinel `PASS`. Remote push/merge/deploy held. WSP 11/22/50/71/97.
+
 ## 2026-12-14 — WSP 62 R2 OpenClawSupervisor non-auth decomposition & exemption tightening
 
 - Extracted non-auth telemetry, continuity, nudge, git summary, self-audit event reader, idle skill-evolution reporting, and autonomous/maintenance verification helpers from `src/openclaw_supervisor.py` (`3419 -> 3016` lines) into `src/openclaw_supervisor_telemetry.py` (314 lines) and `src/openclaw_supervisor_maintenance_verify.py` (278 lines), all functions <= 50 lines.
