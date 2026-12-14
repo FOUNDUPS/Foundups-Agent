@@ -1,5 +1,8 @@
 # FoundUps Simulator Test Suite
 
+## R05.1 Closed Economy & OOXML Parity suite — 2026-12-14
+- `test_r05_closed_economy.py` (`43 passed, 0 skipped`): verifies 33 core/persistence R05 ledger & scenario tests (including 1,000 deterministic seeded `model_case()` trials), explicit `R05-AF-01..06` before/after regression gates, 200-step stateful multi-venture `Ledger.valid()` fuzzing, self-contained OOXML 14-scenario (`252` numeric cell + `14` admission + `3` budget) formula parity and mutated fractional/blank/bool/excess `HOLD` verification, and `ups_unit_conversion` / `BTCReserve` integration (`GENESIS_SATS_PER_UPS = 1,000`, floating `reserve_ratio`, USD price mark invariance, `LEGACY_ONE_SAT` rejection).
+
 ## FastAPI native logging compatibility - 2026-12-05
 
 `test_observable_swarm_telemetry.py` includes the default SSE endpoint/auth test

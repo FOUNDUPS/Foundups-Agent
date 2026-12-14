@@ -160,6 +160,31 @@ from .ups_unit_conversion import (
     ups_to_sats_at_quote,
     ups_to_sats_fraction,
 )
+from .r05_closed_economy import (
+    CANONICAL_ORIG_WORKBOOK_SHA256,
+    DEFAULT_SATS_PER_UPS,
+    FOUNDUP_FI_SUPPLY_CAP,
+    HISTORICAL_R05_CANDIDATE_SHA256,
+    AdmissionResult,
+    Budget,
+    Ledger,
+    admit_scenario_inputs,
+    model_case,
+    nat,
+    resolve_sats_per_ups,
+    sha256_file,
+    verify_workbook_sha256,
+)
+from .r05_workbook_parity import (
+    DEFAULT_R05_BUDGETS,
+    DEFAULT_R05_SCENARIOS,
+    WorkbookParityReport,
+    build_synthetic_r05_workbook,
+    extract_workbook_formulas,
+    mutate_workbook_cell,
+    upgrade_r05_workbook,
+    verify_r05_workbook_parity,
+)
 
 from .fi_orderbook import (
     OrderSide,
@@ -684,4 +709,26 @@ __all__ = [
     "ups_to_sats_at_quote",
     "authorized_issuance_capacity",
     "migrate_legacy_one_sat_record",
+    # R05.1 Closed Economy & Workbook Parity (FUP-SIM-DISTRIBUTION-20261214 PR 2)
+    "CANONICAL_ORIG_WORKBOOK_SHA256",
+    "DEFAULT_SATS_PER_UPS",
+    "FOUNDUP_FI_SUPPLY_CAP",
+    "HISTORICAL_R05_CANDIDATE_SHA256",
+    "AdmissionResult",
+    "Budget",
+    "Ledger",
+    "admit_scenario_inputs",
+    "model_case",
+    "nat",
+    "resolve_sats_per_ups",
+    "sha256_file",
+    "verify_workbook_sha256",
+    "DEFAULT_R05_BUDGETS",
+    "DEFAULT_R05_SCENARIOS",
+    "WorkbookParityReport",
+    "build_synthetic_r05_workbook",
+    "extract_workbook_formulas",
+    "mutate_workbook_cell",
+    "upgrade_r05_workbook",
+    "verify_r05_workbook_parity",
 ]
