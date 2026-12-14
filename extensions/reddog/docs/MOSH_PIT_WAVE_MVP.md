@@ -3,10 +3,7 @@
 Status: **LOCAL_GATED_READER / HOST_NOT_WIRED**
 Research and source inspection: 2026-09-09.
 
-Continuation: the existing Site now has a local gated reader/API, official
-Sites sign-in helpers and separate server read approvals. It is not deployed,
-and canonical source authentication/membership plus writes remain unconnected.
-See `modules/foundups/esingularity/docs/MOSH_PIT_GATEWAY.md` for the second layer.
+Continuation (2026-12-15, `WAVE-MODULE-20261215`): the standalone portable `wave.v1` WAVE engine (`FOUNDUPS/fractal-mall` `engine/wave/`) and `modules/communication/moltbot_bridge/src/kitchen_wave_adapter.py` now provide local SQLite-backed `Wavelet`/OT/playback, fail-closed `WaveAccessController` revocation, `AgentDB`/`moshpit_projection.py` breadcrumb persistence, fenced `work_ledger` projection, and explicit `gotjunk_*` storage rejection. Production Site auth/hosting remains `LOCAL_GATED_READER / HOST_NOT_WIRED` (`mall-wave-rooms.js` unchanged); Drive/Gmail remain authoritative until live deployment gates pass.
 
 ## Product decision
 

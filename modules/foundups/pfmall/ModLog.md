@@ -1,3 +1,8 @@
+## 2026-12-15 — WAVE Module Roadmap, Contract Integration & Compliance Docs (`FME-WAVE-MODULE-20261215`)
+
+- Updated `modules/foundups/pfmall/ROADMAP.md` (linking converged `FOUNDUPS/fractal-mall` PR #4 `e70b9ca4e8ba` + PR #5 `a029658cd9a6` portable `engine/wave/` `wave.v1` capability and `Foundups-Agent` Kitchen/VM contract adapter) while keeping `public/member/js/mall-wave-rooms.js` production fail-closed behavior (`unavailable` on `https://play.foundups.com/member/`) byte-identical.
+- Recorded independent `S1`/`S2` verification (`32/32` engine `unittest`, `4/4` Playwright `B4-B7`, `4/4` Playwright `WAVE E2E` Chromium/WebKit, `102/102` bridge pytest, `4/4` `mall_wave_v1_contract_vm.mjs`, `14/14` `mall_wave_rooms_vm.mjs`) and held live Firebase/Clerk/deployment gates explicitly. WSP 22/50/97.
+
 ## 2026-12-10 — PR origin and startup review
 
 Extended the setup pipeline and PR template to separate opening host, builder,

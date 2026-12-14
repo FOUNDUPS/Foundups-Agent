@@ -2,6 +2,14 @@
 
 The [Fractal Mall build guide](../../../WSP_knowledge/docs/Papers/Fractal_Mall.md#build) links the shared player, routing and navigation contracts that apply across these milestones.
 
+## 2026-12-15 — Portable WAVE Engine Capability & Swarm Integration (`FME-WAVE-MODULE-20261215`)
+
+**Status:** Standalone `FOUNDUPS/fractal-mall` engine converged to `main` via PR #4 (`e70b9ca4e8ba`, B0–B7) and PR #5 (`a029658cd9a6`, `engine/wave/` + unified `WaveRoomStore`); `Foundups-Agent` Kitchen/Moshpit/contract integration verified locally. **Hosted/deployed WAVE service remains `UNEXECUTED / HELD_EXTERNAL_AUTHORITY`.**
+
+- **Portable Engine Capability (`FOUNDUPS/fractal-mall`):** Added `engine/wave/` (`contracts.py`, `ot.py`, `model.py`, `store.py`, `access.py`, `service.py`, `kitchen.py`) and contextual DOM drawer (`engine/viewer/wave_panel.{js,css}`) consuming zero-tenant `wave.v1` contracts anchored to Apache Wave (`FOUNDUPS/incubator-retired-wave@e4cb87ffce3b7c65832ffefae22835c64724adbd`) source archaeology.
+- **Boundary & Security Guarantees:** Canonical `wave://<tenant>/<resource>/<audience>/<thread>` isolation, TP1 OT convergence across humans + `0102` agents, full 256-bit SHA-256 `HashedVersion` playback/recovery, fail-closed `reference_only` cross-tenant access, immediate revocation + subscription eviction + draft wipe, zero-`innerHTML` rendering, and storage sink prefix checks (`denied_prefixes=("gotjunk_",)` passed by `kitchen_wave_adapter.py`).
+- **Existing Member Shell Boundary Preserved:** `public/member/js/mall-wave-rooms.js` remains byte-identical on `origin/main`, refusing local adapter registration on `https://play.foundups.com/member/` (`14/14` `mall_wave_rooms_vm.mjs` + `4/4` `mall_wave_v1_contract_vm.mjs` PASS).
+
 ## 2026-12-08 — My Mall addresses and name reservations
 
 **Specified for the engine.** Keep `play.foundups.com` as the shared entrance.

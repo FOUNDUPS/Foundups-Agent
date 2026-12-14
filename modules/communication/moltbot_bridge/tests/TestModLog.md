@@ -1,3 +1,8 @@
+## 2026-12-15 — Kitchen WAVE Adapter & Moshpit Projection Verification (`WAVE-MODULE-20261215`)
+
+- Added `tests/test_kitchen_wave_adapter.py` (`15` tests covering full `012 -> ticket -> claim -> build -> independent audit -> complete` lifecycle -> `AgentDB` -> `project_moshpit` -> `work_ledger.schema.json` validation, `threading.Barrier(2)` concurrent claim race, self-audit agent/session rejection, chat prompt-injection non-execution, `ledger_fence` rollback, and `gotjunk_*` `WaveBoundaryViolation`).
+- Verified `102/102` PASS (`15` `test_kitchen_wave_adapter.py` + `87` `test_moshpit_projection.py`) under `O:\Foundups-Agent\.venv\Scripts\python.exe -B` with `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` and `PYTHONTZPATH=C:\Python312\Lib\site-packages\tzdata\zoneinfo` (documented `.venv` runtime note: bare `.venv` without `PYTHONTZPATH` lacks `tzdata`), plus `4/4` `mall_wave_v1_contract_vm.mjs` and `14/14` `mall_wave_rooms_vm.mjs`. Independent `S1`/`S2` sentinels verified `PASS`.
+
 ## 2026-12-13 — Provider-call test helper extraction & WSP 62 exemption sync
 
 - Extracted shared fixture/topology helpers from `tests/test_reddog_provider_call_evidence.py` into `tests/reddog_provider_call_evidence_test_helpers.py` (638 lines vs 717 ceiling; 60 passed).
