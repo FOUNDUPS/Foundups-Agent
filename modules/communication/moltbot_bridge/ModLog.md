@@ -1,6 +1,6 @@
-## 2026-12-15 — Kitchen WAVE Adapter & wave.v1 Contract Binding (`WAVE-MODULE-20261215`)
+## 2026-12-15 — Kitchen WAVE Adapter & wave.v1 Contract Binding (`FME-WAVE-MODULE-20261215`)
 
-- Added `src/kitchen_wave_adapter.py` binding portable `FOUNDUPS/fractal-mall` `engine/wave/{contracts,kitchen}.py` to `AgentDB.add_breadcrumb(..., data={"moshpit": ...})` (`moshpit_projection.py`-compatible `OBSERVED` disclosure views), `work_ledger.schema.json` slice/document projection (read-only, zero duplicate mutable ledger), host `ledger_fence` fail-closed rollback, and strict `denied_prefixes=("gotjunk_",)` sink rejection (`WaveBoundaryViolation`).
+- Added `src/kitchen_wave_adapter.py` (<= 500 lines WSP 62 compliant, dynamic sibling discovery without hardcoded drive paths) binding converged `FOUNDUPS/fractal-mall` `main` (`a029658cd9a6`, PR #4 + PR #5) `engine/wave/{contracts,kitchen}.py` to `AgentDB.add_breadcrumb(..., data={"moshpit": ...})` (`moshpit_projection.py`-compatible `OBSERVED` disclosure views), `work_ledger.schema.json` slice/document projection (read-only, zero duplicate mutable ledger), host `ledger_fence` fail-closed rollback, and strict `denied_prefixes=("gotjunk_",)` sink rejection (`WaveBoundaryViolation`).
 - Preserved `public/member/js/mall-wave-rooms.js` fail-closed production gate byte-identical to `origin/main`, adding `public/member/tests/mall_wave_v1_contract_vm.mjs` (`4/4` PASS alongside `14/14` `mall_wave_rooms_vm.mjs`).
 - Verified `15/15` `test_kitchen_wave_adapter.py` + `87/87` `test_moshpit_projection.py` (`102/102` PASS under `PYTHONTZPATH=C:\Python312\Lib\site-packages\tzdata\zoneinfo`), plus independent `S1`/`S2` read-only sentinel `PASS`. Remote push/merge/deploy held. WSP 11/22/50/71/97.
 

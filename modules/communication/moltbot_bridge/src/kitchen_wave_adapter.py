@@ -41,9 +41,8 @@ def _load_portable_wave_modules(
                 candidates.append(Path(env_val))
         candidates.extend([
             repo_root / "vendor" / "fractal-mall",
-            repo_root.parent / "fractal-mall-wave-worktree",
             repo_root.parent / "fractal-mall",
-            Path("O:/fractal-mall-wave-worktree"),
+            repo_root.parent.parent / "fractal-mall",
         ])
         for candidate in candidates:
             resolved = candidate.resolve()
@@ -135,14 +134,10 @@ def _to_slice_id(ticket_id: str) -> str:
 
 def _priority_for_score(wsp15_score: Mapping[str, Any]) -> str:
     total = int(wsp15_score.get("total", 4))
-    if total >= 17:
-        return "P0"
-    if total >= 13:
-        return "P1"
-    if total >= 9:
-        return "P2"
-    if total >= 6:
-        return "P3"
+    if total >= 17: return "P0"
+    if total >= 13: return "P1"
+    if total >= 9: return "P2"
+    if total >= 6: return "P3"
     return "P4"
 
 
@@ -411,12 +406,8 @@ class KitchenWaveAdapter:
     ) -> int:
         self.validate_sink(sink_collection)
         moshpit_event = self._build_moshpit_event(
-            command=command,
-            ticket_id=ticket_id,
-            actor_principal_id=actor_principal_id,
-            actor_agent_id=actor_agent_id,
-            actor_session_id=actor_session_id,
-            receipt=receipt,
+            command=command, ticket_id=ticket_id, actor_principal_id=actor_principal_id,
+            actor_agent_id=actor_agent_id, actor_session_id=actor_session_id, receipt=receipt,
         )
         return self.agent_db.add_breadcrumb(
             session_id=actor_session_id,
@@ -424,12 +415,8 @@ class KitchenWaveAdapter:
             agent_id=actor_agent_id,
             contract_id=receipt.get("claim_id") or receipt.get("wavelet_uri"),
             task_id=ticket_id,
-            data={
-                "moshpit": moshpit_event,
-                "sink_collection": sink_collection,
-                "kitchen_status": receipt.get("status"),
-                "kitchen_revision": receipt.get("revision"),
-            },
+            data={"moshpit": moshpit_event, "sink_collection": sink_collection,
+                  "kitchen_status": receipt.get("status"), "kitchen_revision": receipt.get("revision")},
             runtime_surface="kitchen_wave",
             sender_normalized=actor_principal_id,
         )
@@ -495,22 +482,10 @@ class KitchenWaveAdapter:
             "slices": [self.project_work_ledger_slice(tid) for tid in ids],
         }
 
-
 __all__ = [
-    "DEFAULT_DENIED_STORAGE_PREFIXES",
-    "DEFAULT_FENCED_COMMANDS",
-    "KITCHEN_STATES",
-    "KITCHEN_TRANSITIONS",
-    "KitchenAuthorityPort",
-    "KitchenWaveAdapter",
-    "KitchenWaveWorkflow",
-    "LedgerFenceRejected",
-    "WaveAuthDenied",
-    "WaveBoundaryViolation",
-    "WaveError",
-    "WaveIdempotencyConflict",
-    "WaveInvalidOperation",
-    "WaveVersionConflict",
-    "WaveletName",
+    "DEFAULT_DENIED_STORAGE_PREFIXES", "DEFAULT_FENCED_COMMANDS", "KITCHEN_STATES",
+    "KITCHEN_TRANSITIONS", "KitchenAuthorityPort", "KitchenWaveAdapter", "KitchenWaveWorkflow",
+    "LedgerFenceRejected", "WaveAuthDenied", "WaveBoundaryViolation", "WaveError",
+    "WaveIdempotencyConflict", "WaveInvalidOperation", "WaveVersionConflict", "WaveletName",
     "validate_kitchen_storage_sink",
 ]
