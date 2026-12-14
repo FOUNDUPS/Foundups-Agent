@@ -1036,6 +1036,33 @@
       "advisory_only": true,
       "grants_promotion": false,
       "grants_token_or_access": false
+    },
+    {
+      "foundup_id": "hapticsign",
+      "parent_id": null,
+      "eligibility": "registry_only",
+      "wsp15_mps": 16,
+      "rubric_version": "ecosystem_scope_4factor_draft_v1",
+      "scope_rubric": {
+        "rubric_id": "ecosystem_scope_4factor",
+        "version": "ecosystem_scope_4factor_draft_v1",
+        "is_draft": true,
+        "is_default_policy": false
+      },
+      "assessed_inputs": null,
+      "cabr_score": null,
+      "f_stage": "F0_DAE",
+      "reviewer": null,
+      "as_of": null,
+      "ttl_days": 30,
+      "status": "unreviewed",
+      "display_status": "Unreviewed",
+      "evidence_scope": "public_safe",
+      "aliases": [],
+      "summary_note": "",
+      "advisory_only": true,
+      "grants_promotion": false,
+      "grants_token_or_access": false
     }
   ]
 }

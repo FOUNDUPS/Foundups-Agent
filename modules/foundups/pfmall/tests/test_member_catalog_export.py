@@ -270,6 +270,7 @@ EXCLUDED_HIDDEN_IDS = {
     "cc_chicken",
     "detect_ai",
     "getk",
+    "hapticsign",
     "layer_command",
     "memory_horizon",
     "ride",
