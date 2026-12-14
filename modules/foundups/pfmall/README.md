@@ -82,6 +82,16 @@ unverified runtime claims.
   stops startup. It reuses the existing handler and verifier, without publishing
   development catalog/static routes. Container/cloud and real-session
   qualification remain required; no deployed service is established here.
+- `wave_host.py`, `wave_host_routes.py`, `wave_host_kitchen.py`,
+  `Dockerfile.wave`, and `requirements-wave-host.txt` supply the Cloud Run WAVE
+  host adapter (`create_wave_app()` factory). It binds RS256 Clerk sessions via
+  `ClerkWaveAuthPolicy` + `DelegatedAgentTokenAuthority`, enforces
+  `WaveEdgeGuard` (TLS/Origin/CSRF/quotas/SSE stream caps/`redact_audit_event`),
+  quarantines/verifies attachments via `AttachmentQuarantinePipeline`, and wires
+  `PostgresWaveStore` (`WAVE_POSTGRES_DSN` with `require_tls=True`) or
+  `SQLiteWaveStore` alongside `KitchenWaveAdapter` (`denied_prefixes=("gotjunk_",)`).
+  Cloud Run deployment, Cloud SQL, production Clerk keys, and live cutover
+  remain `HELD_EXTERNAL_GATES` (see `docs/audits/architecture/WAVE_HOSTED_PILOT_INFRA_AUDIT_20261215.md`).
 - `member_presentation.py` owns UI-only presentation overrides.
 - `content_load_policy.py` defines bounded load-policy data contracts; it does
   not load content.

@@ -1,5 +1,10 @@
 # p.fMALL Test ModLog
 
+## 2026-12-15 — Cloud Run WAVE Host Contract Suite (`FME-WAVE-HOSTED-PILOT-20261215`)
+
+- Added `tests/test_wave_host.py` verifying fail-closed `WAVE_HOST_POLICY_FILE` loading, `GET /healthz`, CORS preflight & TLS guards, Clerk RS256 auth + forged header/query/body rejection, multi-FoundUp/multi-depth room & draft isolation, attachment quarantine/pixel-bomb/signed-download/revocation, sliding-window `429`, SSE `StreamConnectionTracker` `503` + `redact_audit_event`, and `PostgresWaveStore` + `WaveBackupManager` failover/restore round-trip through the ASGI host.
+- Extended `public/member/tests/mall_wave_v1_contract_vm.mjs` (preserving all existing assertions and keeping `public/member/js/mall-wave-rooms.js` untouched).
+
 ## 2026-12-01 — Retire progressive_execution_agent expected catalog/manifest counts
 
 - Updated `TestLegacyMallEligibilityBoundary` in `test_member_catalog_export.py` to assert `17` internal discovered manifests, `get_foundup("progressive_execution_agent") is None`, and `12` eligible legacy `mall-catalog.json` entries.

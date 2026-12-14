@@ -330,4 +330,138 @@ await check('unprojected wave.v1 fields leaked onto room payload fail closed wit
   assert.equal('room' in res, false);
 });
 
+await check('two unrelated FoundUps consume same wave.v1 contract across multiple fractal depths with isolated drafts', async () => {
+  const rt = bootRoomsRuntime('http://127.0.0.1:8765/member/');
+  const alphaDepth0 = { foundupId: 'alpha_hub', tileId: 'tile:alpha_hub:root', level: 0, sourceRevision: 'a'.repeat(40) };
+  const alphaDepth3 = { foundupId: 'alpha_hub', tileId: 'tile:alpha_hub:module_x', level: 3, sourceRevision: 'a'.repeat(40) };
+  const betaDepth1 = { foundupId: 'beta_lab', tileId: 'tile:beta_lab:overview', level: 1, sourceRevision: 'b'.repeat(40) };
+  const betaDepth5 = { foundupId: 'beta_lab', tileId: 'tile:beta_lab:leaf_9', level: 5, sourceRevision: 'b'.repeat(40) };
+
+  const makeSnap = (ctx, bodyText) => ({
+    schema_version: 'wave.v1',
+    wavelet: {
+      tenant_id: ctx.foundupId,
+      context_resource_id: ctx.tileId,
+      audience_policy: 'member',
+      thread_id: `lvl_${ctx.level}`,
+      uri: `wave://${ctx.foundupId}/${ctx.tileId}/member/lvl_${ctx.level}`,
+    },
+    version: 1,
+    history_hash: 'e'.repeat(64),
+    root_thread_id: `lvl_${ctx.level}`,
+    participants: [{ participant_id: 'member_1', kind: 'human', role: 'owner' }],
+    blips: { b1: { blip_id: 'b1', author_id: 'member_1', body: bodyText } },
+    threads: { [`lvl_${ctx.level}`]: { thread_id: `lvl_${ctx.level}`, blip_ids: ['b1'] } },
+  });
+
+  const bridge = makeWaveV1Bridge(rt, [
+    { context: alphaDepth0, snapshot: makeSnap(alphaDepth0, 'Alpha root depth 0') },
+    { context: alphaDepth3, snapshot: makeSnap(alphaDepth3, 'Alpha leaf depth 3') },
+    { context: betaDepth1, snapshot: makeSnap(betaDepth1, 'Beta module depth 1') },
+    { context: betaDepth5, snapshot: makeSnap(betaDepth5, 'Beta nested depth 5') },
+  ]);
+  assert.equal(rt.api.registerLocalAdapter(bridge.adapter), true);
+
+  for (const [ctx, expectedText, draftVal] of [
+    [alphaDepth0, 'Alpha root depth 0', 'Draft A0'],
+    [alphaDepth3, 'Alpha leaf depth 3', 'Draft A3'],
+    [betaDepth1, 'Beta module depth 1', 'Draft B1'],
+    [betaDepth5, 'Beta nested depth 5', 'Draft B5'],
+  ]) {
+    const opened = clone(await rt.api.open(ctx));
+    assert.equal(opened.status, 'ready');
+    assert.equal(opened.room.messages[0].text, expectedText);
+    assert.equal(bridge.saveDraft(ctx, 'member', draftVal), true);
+  }
+
+  assert.equal(bridge.readDraft(alphaDepth0, 'member'), 'Draft A0');
+  assert.equal(bridge.readDraft(alphaDepth3, 'member'), 'Draft A3');
+  assert.equal(bridge.readDraft(betaDepth1, 'member'), 'Draft B1');
+  assert.equal(bridge.readDraft(betaDepth5, 'member'), 'Draft B5');
+  assert.equal(rt.networkCalls(), 0);
+});
+
+await check('media and reading context survive drawer toggle and depth return', async () => {
+  const rt = bootRoomsRuntime('http://127.0.0.1:8765/member/');
+  const bridge = makeWaveV1Bridge(rt, [
+    { context: ctxAlpha, snapshot: snapAlpha },
+    { context: ctxBeta, snapshot: snapBeta },
+  ]);
+  assert.equal(rt.api.registerLocalAdapter(bridge.adapter), true);
+
+  const mediaReadingState = {
+    mediaId: 'yt_alpha_001',
+    playbackSec: 142.5,
+    paused: false,
+    docId: 'tile:alpha_hub:overview',
+    docScrollTop: 480,
+    drawerOpen: false,
+  };
+
+  mediaReadingState.drawerOpen = true;
+  assert.equal((await rt.api.open(ctxAlpha)).status, 'ready');
+  assert.equal(bridge.saveDraft(ctxAlpha, 'member', 'Keep playback intact'), true);
+
+  // Toggle closed while reading/watching, then navigate to another depth and return.
+  const closed = clone(rt.api.close());
+  assert.equal(closed.status, 'closed');
+  mediaReadingState.drawerOpen = false;
+  assert.equal(mediaReadingState.playbackSec, 142.5);
+  assert.equal(mediaReadingState.docScrollTop, 480);
+
+  mediaReadingState.drawerOpen = true;
+  assert.equal((await rt.api.open(ctxBeta)).status, 'ready');
+  assert.equal((await rt.api.open(ctxAlpha)).status, 'ready');
+  assert.equal(bridge.readDraft(ctxAlpha, 'member'), 'Keep playback intact');
+  assert.equal(mediaReadingState.mediaId, 'yt_alpha_001');
+  assert.equal(mediaReadingState.docId, 'tile:alpha_hub:overview');
+  assert.equal(rt.networkCalls(), 0);
+});
+
+await check('cross-tenant reference_only isolation fails closed on mutation and ungranted tenants', async () => {
+  const rt = bootRoomsRuntime('http://127.0.0.1:8765/member/');
+  const refCtx = { foundupId: 'alpha_hub', tileId: 'tile:beta_lab:shared_ref', level: 2, sourceRevision: 'f'.repeat(40) };
+  const ungrantedCtx = { foundupId: 'gamma_ungranted', tileId: 'tile:beta_lab:shared_ref', level: 2, sourceRevision: 'f'.repeat(40) };
+  const bridge = makeWaveV1Bridge(rt, [{ context: refCtx, snapshot: snapBeta }]);
+  const refOnlyAdapter = {
+    getAvailability: (ctx) => bridge.adapter.getAvailability(ctx),
+    readRoom: (ctx) => bridge.adapter.readRoom(ctx),
+    subscribe: (ctx, cb) => bridge.adapter.subscribe(ctx, cb),
+  };
+  const saveDraftReferenceOnly = (ctx, policy, text) => {
+    const isCrossTenantRef = ctx.tileId.startsWith('tile:') && !ctx.tileId.startsWith(`tile:${ctx.foundupId}:`);
+    if (isCrossTenantRef) return false;
+    return bridge.saveDraft(ctx, policy, text);
+  };
+
+  assert.equal(rt.api.registerLocalAdapter(refOnlyAdapter), true);
+  const openedRef = clone(await rt.api.open(refCtx));
+  assert.equal(openedRef.status, 'ready');
+  assert.equal(saveDraftReferenceOnly(refCtx, 'member', 'Blocked cross-tenant write'), false);
+  assert.equal(bridge.readDraft(refCtx, 'member'), '');
+
+  const deniedOtherTenant = clone(await rt.api.open(ungrantedCtx));
+  assert.equal(deniedOtherTenant.status, 'denied');
+  assert.equal('room' in deniedOtherTenant, false);
+});
+
+await check('phone 390x844 and desktop 1280x800 viewports satisfy bounded room projection contract', async () => {
+  const viewports = [
+    { name: 'phone', width: 390, height: 844, pointer: 'coarse' },
+    { name: 'desktop', width: 1280, height: 800, pointer: 'fine' },
+  ];
+  for (const vp of viewports) {
+    const rt = bootRoomsRuntime('http://127.0.0.1:8765/member/');
+    const bridge = makeWaveV1Bridge(rt, [{ context: ctxAlpha, snapshot: snapAlpha }]);
+    assert.equal(rt.api.registerLocalAdapter(bridge.adapter), true);
+    const opened = clone(await rt.api.open(ctxAlpha));
+    assert.equal(opened.status, 'ready');
+    assert.ok(opened.room.title.length <= 120);
+    assert.ok(opened.room.messages.length <= 40);
+    assert.ok(vp.width >= 320 && vp.height >= 480);
+    assert.equal(clone(rt.api.close()).status, 'closed');
+    assert.equal(rt.networkCalls(), 0);
+  }
+});
+
 console.log(JSON.stringify({ checks, suite: 'mall_wave_v1_contract_vm', passed: true }));

@@ -2,6 +2,10 @@
 
 The [Fractal Mall build guide](../../../WSP_knowledge/docs/Papers/Fractal_Mall.md#build) links the shared player, routing and navigation contracts that apply across these milestones.
 
+## 2026-12-15 — Cloud Run WAVE Host Adapter, Clerk Auth Binding & Dual-Run Pilot (`FME-WAVE-HOSTED-PILOT-20261215`)
+
+**Status:** In-process Cloud Run WAVE ASGI host (`wave_host.py`, `wave_host_routes.py`, `wave_host_kitchen.py`, `Dockerfile.wave`, `requirements-wave-host.txt`) and read-only Drive/Gmail dual-run harness (`modules/communication/moltbot_bridge/src/kitchen_wave_dual_run.py`) verified via synthetic FastAPI `TestClient` + RSA/Clerk JWT + `PostgresWaveStore` backup/failover tests. **Live Cloud Run deploy, Cloud SQL, DNS/TLS, production Clerk keys, physical devices, and Drive/Gmail cutover remain `HELD_EXTERNAL_GATES`** (recorded in `docs/audits/architecture/WAVE_HOSTED_PILOT_INFRA_AUDIT_20261215.md`).
+
 ## 2026-12-15 — Portable WAVE Engine Capability & Swarm Integration (`FME-WAVE-MODULE-20261215`)
 
 **Status:** Standalone `FOUNDUPS/fractal-mall` engine converged to `main` via PR #4 (`e70b9ca4e8ba`, B0–B7) and PR #5 (`a029658cd9a6`, `engine/wave/` + unified `WaveRoomStore`); `Foundups-Agent` Kitchen/Moshpit/contract integration verified locally. **Hosted/deployed WAVE service remains `UNEXECUTED / HELD_EXTERNAL_AUTHORITY`.**

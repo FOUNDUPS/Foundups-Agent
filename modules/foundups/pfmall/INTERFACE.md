@@ -245,6 +245,28 @@ No public deployment is established. The backend policy and real member-token
 smoke test, current membership/revocation, challenge+atomic receipt owner,
 rate/abuse limits and release qualification remain separate prerequisites.
 
+### Cloud Run WAVE host factory — 2026-12-15
+
+`modules.foundups.pfmall.wave_host.create_wave_app()` constructs an isolated,
+fail-closed FastAPI ASGI application from `WAVE_HOST_POLICY_FILE` (absolute
+regular non-symlink file `<= 32 KiB`, unique JSON keys, explicit
+`principal_roles` allowlist over `ClerkIntakePolicy`, and `storage_backend`
+selecting `PostgresWaveStore` with `WAVE_POSTGRES_DSN` `require_tls=True` or
+`SQLiteWaveStore`). Invalid or missing config raises
+`RuntimeError("wave_host_configuration_invalid")`.
+
+Exposes `GET /healthz`, `OPTIONS /api/wave/{rest}`, `GET /api/wave/rooms`,
+`POST /api/wave/deltas`, `GET /api/wave/history`, `GET|POST /api/wave/draft`,
+`POST /api/wave/attachments`, `GET /api/wave/attachments/{attachment_id}`
+(authenticated proxy or distinct asset-origin signed download with `nosniff`,
+`sandbox` CSP, and `Content-Disposition: attachment`), `GET /api/wave/stream`
+(SSE bounded by `StreamConnectionTracker`), `POST /api/wave/grants{,/revoke}`,
+`POST /api/wave/kitchen/commands`, and `GET /api/wave/kitchen/tickets/{ticket_id}`
+(`PostgresKitchenWorkflow` or `KitchenWaveWorkflow` with `denied_prefixes=("gotjunk_",)`).
+Client-asserted identity headers, query params, and body fields are rejected
+fail-closed (`reject_forged_identity_inputs`), and responses emit
+`Cache-Control: private, no-store` and `Vary: Authorization, Origin`.
+
 ### Isolated proposal host factory — 2026-10-26
 
 `modules.foundups.pfmall.intake_host.create_app()` constructs a separate FastAPI

@@ -1,3 +1,7 @@
+## 2026-12-15 — WAVE Dual-Run Operational Pilot Verification (`FME-WAVE-HOSTED-PILOT-20261215`)
+
+- Added `tests/test_kitchen_wave_dual_run.py` verifying end-to-end `012` -> `0102-builder` -> concurrent TP1 OT merge + inline reply + catch-up/playback + attachment quarantine + revocation -> self-audit denial + `0102-auditor` `REQUEST_CHANGES`/`PASS` -> `INTEGRATED` -> read-only Moshpit/WorkLedger/Drive-Gmail snapshot reconciliation (`drive_gmail_mutations == 0`) and `gotjunk_*` sink rejection.
+
 ## 2026-12-15 — Kitchen WAVE Adapter & Moshpit Projection Verification (`WAVE-MODULE-20261215`)
 
 - Added `tests/test_kitchen_wave_adapter.py` (`15` tests covering full `012 -> ticket -> claim -> build -> independent audit -> complete` lifecycle -> `AgentDB` -> `project_moshpit` -> `work_ledger.schema.json` validation, `threading.Barrier(2)` concurrent claim race, self-audit agent/session rejection, chat prompt-injection non-execution, `ledger_fence` rollback, and `gotjunk_*` `WaveBoundaryViolation`).

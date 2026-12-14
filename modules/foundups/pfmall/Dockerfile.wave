@@ -1,0 +1,25 @@
+# Cloud Run WAVE host container (non-root, port-bound ASGI factory).
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=8080 \
+    FRACTAL_MALL_ROOT=/app/vendor/fractal-mall
+
+WORKDIR /app
+
+RUN groupadd --system wavehost && useradd --system --gid wavehost --no-create-home wavehost
+
+COPY modules/foundups/pfmall/requirements-wave-host.txt /app/requirements-wave-host.txt
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r /app/requirements-wave-host.txt
+
+# Copy host modules; image assembly stages vendor/fractal-mall alongside or mounts FRACTAL_MALL_ROOT.
+COPY modules/ /app/modules/
+RUN chown -R wavehost:wavehost /app
+
+USER wavehost
+
+EXPOSE 8080
+
+CMD ["sh", "-c", "exec uvicorn modules.foundups.pfmall.wave_host:create_wave_app --factory --host 0.0.0.0 --port ${PORT:-8080} --workers 1 --proxy-headers --no-server-header"]

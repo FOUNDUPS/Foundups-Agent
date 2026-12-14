@@ -1,3 +1,7 @@
+## 2026-12-15 — WAVE First Operational Test & Dual-Run Reconciliation Harness (`FME-WAVE-HOSTED-PILOT-20261215`)
+
+- Added `src/kitchen_wave_dual_run.py` (`<= 500` lines WSP 62 compliant) exercising the full in-process Cloud Run WAVE ASGI pilot (`012` RS256 Clerk JWT work order -> delegated `0102-builder` claim/OT collaboration/attachment quarantine/revocation -> nonauthor `0102-auditor` `REQUEST_CHANGES -> BUILDING -> REVIEW -> VERIFIED -> INTEGRATED` with self-audit rejection -> read-only reconciliation against `DriveGmailKitchenSnapshot` `00 — 0102 Moshpit` / `0102 Ticket` fixture with `drive_gmail_mutations == 0`). WSP 22/50/62/97.
+
 ## 2026-12-15 — Kitchen WAVE Adapter & wave.v1 Contract Binding (`FME-WAVE-MODULE-20261215`)
 
 - Added `src/kitchen_wave_adapter.py` (<= 500 lines WSP 62 compliant, dynamic sibling discovery without hardcoded drive paths) binding converged `FOUNDUPS/fractal-mall` `main` (`a029658cd9a6`, PR #4 + PR #5) `engine/wave/{contracts,kitchen}.py` to `AgentDB.add_breadcrumb(..., data={"moshpit": ...})` (`moshpit_projection.py`-compatible `OBSERVED` disclosure views), `work_ledger.schema.json` slice/document projection (read-only, zero duplicate mutable ledger), host `ledger_fence` fail-closed rollback, and strict `denied_prefixes=("gotjunk_",)` sink rejection (`WaveBoundaryViolation`).

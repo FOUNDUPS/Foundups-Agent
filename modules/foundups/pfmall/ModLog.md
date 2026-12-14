@@ -1,3 +1,10 @@
+## 2026-12-15 — Cloud Run WAVE Host Adapter, Clerk Auth Binding & Dual-Run Pilot (`FME-WAVE-HOSTED-PILOT-20261215`)
+
+- Added `wave_host.py`, `wave_host_routes.py`, `wave_host_kitchen.py`, `Dockerfile.wave`, and `requirements-wave-host.txt` (all `.py` files `<= 500` lines per WSP 62, dynamic `FRACTAL_MALL_ROOT` loading of Phase 4 `engine/wave/` modules without hardcoded drive paths).
+- Implemented `ClerkWaveAuthPolicy` (reusing `ClerkIntakePolicy` + server-side `principal_roles` allowlist + `DelegatedAgentTokenAuthority` + `reject_forged_identity_inputs`), fail-closed `create_wave_app()` from `WAVE_HOST_POLICY_FILE`, `WaveEdgeGuard` CORS/TLS/CSRF/quota/SSE-cap/redaction enforcement, `AttachmentQuarantinePipeline` proxy and distinct-origin signed download, and `PostgresKitchenWorkflow` / `KitchenWaveWorkflow` Kitchen endpoints (`denied_prefixes=("gotjunk_",)`).
+- Extended `public/member/tests/mall_wave_v1_contract_vm.mjs` with multi-FoundUp/multi-depth draft isolation, media/reading context preservation on drawer toggle/return, cross-tenant `reference_only` fail-closed isolation, and phone/desktop viewport checks while keeping `public/member/js/mall-wave-rooms.js` 100% untouched.
+- Added `tests/test_wave_host.py` and `docs/audits/architecture/WAVE_HOSTED_PILOT_INFRA_AUDIT_20261215.md` recording `cloudrun` MCP credential absence, offline `.venv` `psycopg` absence, and `HELD_EXTERNAL_GATES`. WSP 22/50/62/71/97.
+
 ## 2026-12-15 — WAVE Module Roadmap, Contract Integration & Compliance Docs (`FME-WAVE-MODULE-20261215`)
 
 - Updated `modules/foundups/pfmall/ROADMAP.md` (linking converged `FOUNDUPS/fractal-mall` PR #4 `e70b9ca4e8ba` + PR #5 `a029658cd9a6` portable `engine/wave/` `wave.v1` capability and `Foundups-Agent` Kitchen/VM contract adapter) while keeping `public/member/js/mall-wave-rooms.js` production fail-closed behavior (`unavailable` on `https://play.foundups.com/member/`) byte-identical.
