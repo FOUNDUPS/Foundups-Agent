@@ -1,6 +1,6 @@
 ---
 name: foundups-work
-description: Apply the FoundUps work skill before starting, switching, resuming, or closing repository work. Use it to audit dirty lanes, recover dropped work, reconcile ownership and current relevance, apply WSP 15 and WSP 97, and leave a clean truthful handoff.
+description: Start, resume and close FoundUps repository work. Route Kitchen orders to the existing dispatch skill, reconcile dirty lanes and ownership, and apply WSP 15 and WSP 97.
 ---
 
 # Apply the FoundUps work skill
@@ -8,6 +8,11 @@ description: Apply the FoundUps work skill before starting, switching, resuming,
 Treat task switching as a state transition, not a new blank session. The work is not admitted until the current lane and visible unfinished lanes have been reconciled.
 
 ## Admission
+
+For an order from the Kitchen, follow [FoundUps Kitchen](../foundups-kitchen/SKILL.md)
+to identify the active ticket and verify ownership before repository execution.
+For skill discovery, the RedDog Rolodex recommends capabilities. For a person
+or organization lookup, use [Contact Memory](../contact_memory/SKILL.md).
 
 1. Execute WSP 00, then read canonical WSP 15, WSP 97, repository instructions, the current roadmap, and recent session briefings.
 2. Run `python -B scripts/foundups_work_preflight.py --repo-root <current checkout> --json`. This is read-only evidence, not cleanup authorization.

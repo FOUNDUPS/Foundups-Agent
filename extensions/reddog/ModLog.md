@@ -1,3 +1,7 @@
+## 2026-12-15 — FoundUps work skill discovery
+
+Added advisory routes for Kitchen orders, repository work, pitches and contact lookup. The Kitchen entry uses the existing setup procedure and audit interface. The fast suite checks the first result for six work requests and two unrelated requests.
+
 ## 2026-12-09 — Specify and test quiet voice-turn admission
 
 - Added a pure, mirrored JS/Python admission contract for a future owned voice

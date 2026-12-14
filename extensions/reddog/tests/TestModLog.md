@@ -1,3 +1,7 @@
+## 2026-12-15 — Work skill discovery
+
+Added a first-match regression through the extension's repository-backed Rolodex for Kitchen, work, pitch and contact requests, with unrelated controls.
+
 ## 2026-12-01 — Retired progressive_execution_agent unresolved target regression
 
 - Added `work on Progressive Execution Agent FoundUp` and `work on progressive_execution_agent foundup` to `runLiveCompleteTargetTests()` in `foundup_target_resolver_regressions.js` verifying the retired ID no longer resolves as a registered RedDog target.
