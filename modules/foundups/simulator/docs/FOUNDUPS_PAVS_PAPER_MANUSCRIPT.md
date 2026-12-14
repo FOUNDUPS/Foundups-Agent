@@ -52,7 +52,7 @@ This manuscript keeps two layers in parallel:
 - plain-language summaries so a non-specialist can follow the argument.
 
 Core vocabulary before you read:
-- `UPS` = settlement unit (cash-like rail, 1 UPS = 1 sat accounting unit).
+- `UPS` = settlement unit (WSP 26 canonical genesis `1 BTC = 100,000 UPS` = `1,000 sats/UPS` with floating `reserve_ratio` thereafter via `ups_unit_conversion.py`; Sections 1–11 preserve historical Feb–Mar 2026 simulator runs that used the now-isolated `UnitConvention.LEGACY_ONE_SAT` `1 sat/UPS` convention).
 - `F_i` = FoundUp venture token (earned via work or stake paths).
 - `CABR` = validation gate that controls whether economic flow is allowed.
 - `ROC` = Return on Compute (ROC™), defined as `(V_generated - C_compute) / C_compute`. See [ROC_FORMULA_DERIVATION.md](ROC_FORMULA_DERIVATION.md) for academic foundation.
@@ -165,7 +165,7 @@ The pAVS model comprises five entity classes:
 | `t` | Tick | integer | Discrete time step | `config.py:19-25` |
 | `alpha(t)` | Adoption Score | [0,1] | S-curve position | `token_economics.py:42` |
 
-**Unit Consistency Note**: 1 UPS = 1 satoshi (canonical constraint per WSP 26).
+**Unit Consistency Note (Reconciled 2026-12-14)**: Canonical WSP 26 economics defines genesis at `1 BTC = 100,000 UPS` (`1,000 sats/UPS`) with floating `reserve_ratio = B_sats / U_ups` thereafter (`economics/ups_unit_conversion.py`, `economics/btc_reserve.py`), NOT a permanent peg or unconditional redemption rate. Sections 2–11 retain the historical Feb–Mar 2026 simulator tables that used the legacy `1 UPS = 1 satoshi` fixture (`UnitConvention.LEGACY_ONE_SAT`, now explicitly quarantined from canonical ledger arithmetic; see Section 13).
 
 ### 2.3 Flow Variables (with units)
 
@@ -362,7 +362,7 @@ result = engine.distribute_operational_profit(
 
 | Assumption | Risk | Note |
 |------------|------|------|
-| 1 UPS = 1 satoshi | LOW | Canonical constraint, simplifies accounting |
+| Legacy `1 UPS = 1 satoshi` (historical §2–§11 fixture) | LOW | Quarantined under `UnitConvention.LEGACY_ONE_SAT`; superseded in canonical ledger by WSP 26 `1,000 sats/UPS` genesis + floating `reserve_ratio` |
 | Sigmoid k=12 is appropriate | MEDIUM | May need tuning for different adoption speeds |
 | Tick rate abstraction valid | LOW | Real-time mapping must be validated during deployment |
 | Hotel California holds | HIGH | Requires smart contract enforcement |
@@ -1665,6 +1665,39 @@ This metric replaces ROI (Return on Investment) for systems where agents—not h
 | ROC™ as primary metric | PROPOSED | **STRENGTHENED** | Market adoption of compute trading |
 | CABR validation needed | HYPOTHESIS | **CRITICAL GAP** | Markets lack verification layer |
 | Demurrage prevents hoarding | HYPOTHESIS | **UNIQUE VALUE** | No competing mechanism observed |
+
+## 13. R05.1 UPS-First Closed Economy & Reconciled Reserve Semantics (`FUP-SIM-DISTRIBUTION-20261214`)
+
+### 13.1 Unit Convergence (`WSP 26` Genesis & Floating Reserve Valuation)
+
+Canonical settlement accounting separates five previously conflated domains (`economics/ups_unit_conversion.py`, `economics/btc_reserve.py`):
+1. **Integer Satoshi Ledger**: Settled Bitcoin receipts and permanent reserve balances are accounted in exact integer satoshis (`SatsAmount`, `1 BTC = 100,000,000 sats`).
+2. **Sub-UPS Accounting Precision**: `UPS_ATOMS_PER_UPS = 1,000,000` represents display/sub-unit precision only, never backing sats or exchange value.
+3. **Floating Reserve/Supply Valuation (`ValuationQuote`)**: At genesis (`total_ups_circulating == 0`), `snapshot_simulator_quote` and `Ledger.valuation_quote()` report `branch = "genesis_notional"` at `1 BTC = 100,000 UPS` (`GENESIS_SATS_PER_UPS = 1,000`). Once positive supply circulates, `branch = "reserve_ratio"` floats as `Fraction(reserve_sats, supply_ups)`. USD BTC marks never alter internal issuance capacity or allocations.
+4. **Conservative Scenario Issuance Capacity (`R05.1`)**: Given eligible permanent reserve `B` sats, circulating supply `U` UPS (including frozen `ice:<venture>` commitments), and an explicit scenario parameter `rho` (`sats_per_ups > 0`), issuance capacity is capped at `C = floor(B / rho)` with mint headroom `H = C - U`. Neither `genesis_notional` nor `rho` asserts a permanent USD/BTC peg or unconditional redemption right.
+5. **Quarantined Legacy Fixture**: `UnitConvention.LEGACY_ONE_SAT` (`1 sat/UPS`) is strictly rejected in `Ledger`, `model_case()`, `admit_scenario_inputs()`, and `resolve_sats_per_ups()`.
+
+### 13.2 Closed-Economy Accounting Invariants (`economics/r05_closed_economy.py`)
+
+`r05_closed_economy.py` formalizes an offline double-entry closed-economy reference across `sat`, `ups`, `ups_op`, and `fi` units:
+- **Closed Permanent Reserve (`sat:reserve`)**: Settled earned BTC (`op:<venture>`) pays external vendor obligations (`external_cost:<venture>`) before sweeping 100% of verified net realized surplus (above `required_op_buffer`) into permanent `sat:reserve`. Permanent reserve never funds external payouts or chargeback reversals.
+- **Frozen Launch Commitments (`ice:<venture>`) & Launch Pool**: Budgets follow `development + periods * (compute_per_period + service_per_period) + compliance + contingency` (denominated in UPS, no USD internal budgets). Commitments freeze existing `launch_pool` UPS into non-spendable `ice:<venture>`, released solely via explicit `approved is True` milestone `release()`.
+- **Proof-Gated `F_i` Cap**: `issue_fi(eid, venture, amount, verified_release_cap)` requires an independently supplied `verified_release_cap` and enforces `0 <= fi_issued[venture] <= 21_000_000`.
+- **Idempotence & Persistence**: Duplicate/conflicting `event_id` replays and duplicate external `fill` IDs fail closed with full rollback atomicity; state serializes cleanly to JSON and WAL-mode `BEGIN IMMEDIATE` SQLite snapshots.
+
+### 13.3 Remediation of Six Adversarial Audit Findings (`R05-AF-01..06`)
+
+Independent audit (`FUP-ECON-R05-REVIEW-20261214`) identified six bounded fixes enforced in `r05_closed_economy.py`, `r05_workbook_parity.py`, and `tests/test_r05_closed_economy.py`:
+- **`R05-AF-01` (Seed-Leak Closure)**: Generic `Ledger.transfer()` forbids `venture:*` source or destination accounts; all venture operating outflows use typed `service()`, `pay_contributor()`, `venture_expense()`, or venture-scoped `demurrage()` / `burn()`, deriving `ups_revenue`, `ups_cost`, and `ups_swept` strictly from immutable `ups_op` double-entry postings so released `ice:<v>` seed capital can never leak into `sweep_ups`.
+- **`R05-AF-02` (Strict Admission Parity)**: `admit_scenario_inputs()` and workbook formula `AD{r}` (`ISNUMBER` + `INT(x)=x` across inputs and budget parameters) reject fractional floats, blanks, booleans, strings, negatives, and out-of-range parameters identically (`HOLD` in Excel, `AdmissionResult("HOLD")` / `ValueError` in Python).
+- **`R05-AF-03` (`F_i` Double-Entry Audit)**: `Ledger.audit()` and `valid()` verify global and per-venture `fi` conservation, non-negative holder balances, and exact agreement between `-bal('fi', 'unissued:<v>')` and `fi_issued[<v>] <= 21_000_000`.
+- **`R05-AF-04` (Escrow Isolation & Post-Settlement Reversal)**: Restricted receipts segregate per `(venture, fill)` (`restricted_cash:<venture>:<fill>` / `refund_due:<venture>:<fill>`), `refund(eid, venture, fill, sats)` cannot drain another venture's escrow, and `reverse_earned_fill(eid, fill, venture, sats)` posts against `op:<venture>` and `chargeback_payable:<venture>` (blocking sweeps until `recover_chargeback()` clears the liability without touching permanent `reserve`).
+- **`R05-AF-05` (Carry-Forward Pool Continuity)**: `model_case(..., opening_launch_pool_ups=...)` and workbook column `K` preserve carried unused launch pool capital (`pool = opening_launch_pool_ups + mint * reinvest_bps // 10000`) even when `mint == 0`.
+- **`R05-AF-06` (64-Char Candidate Digest)**: Exposes full 64-hex `HISTORICAL_R05_CANDIDATE_SHA256 = "7e73f2df68bc01141e8be888e9082d94979c85e95509a645043036b4c3b3b1b1"`.
+
+### 13.4 Publication Hold (`FUP-DOCS-PUBLIC-PARITY-20261213` & `MP-029`)
+
+**PUBLICATION HOLD**: R05.1 simulator modules, OOXML workbook parity checks, and this specification remain internal offline engineering artifacts under **`FUP-DOCS-PUBLIC-PARITY-20261213`** and governance hold **`MP-029`**. They do not constitute a financial offering, guaranteed currency peg, live custody/redemption mechanism, or authorized public whitepaper release pending independent exact-head verification, legal/policy sign-off, and explicit 012 approval.
 
 ## References
 

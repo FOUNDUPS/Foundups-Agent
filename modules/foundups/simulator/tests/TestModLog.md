@@ -1,3 +1,6 @@
+## 2026-12-14 - R05.1 closed economy, R05-AF-01..06 & OOXML parity suite
+- Added `modules/foundups/simulator/tests/test_r05_closed_economy.py` (`43 passed, 0 skipped`): covers 33 core & JSON/SQLite WAL persistence cases (including 1,000 seeded `20261214` conservation trials across `rho in {1, 777, 1000, 5000}`), explicit `R05-AF-01..06` regressions, 200 stateful multi-venture ledger steps, self-contained OOXML 252-cell parity + 8 mutated `HOLD` cell checks, and `ups_unit_conversion` / `BTCReserve` integration.
+
 ## 2026-12-05 - FastAPI and OpenTelemetry compatibility regression
 
 - Baseline Python 3.12.10, FastAPI 0.165.1, OpenTelemetry API 1.46.0:

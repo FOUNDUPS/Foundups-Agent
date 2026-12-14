@@ -1,5 +1,11 @@
 # INTERFACE - FoundUps Simulator
 
+## R05.1 Closed Economy Ledger & OOXML Parity — 2026-12-14
+
+**`VERIFIED_SIMULATED` (`chain_activation = "BLOCKED"`, subject to `MP-029` and `FUP-DOCS-PUBLIC-PARITY-20261213` publication hold).**
+- `economics/r05_closed_economy.py`: stdlib-only closed-economy ledger (`Budget`, `Ledger`, `model_case`, `admit_scenario_inputs`, `AdmissionResult`, `resolve_sats_per_ups`, `verify_workbook_sha256`, `HISTORICAL_R05_CANDIDATE_SHA256`, `CANONICAL_ORIG_WORKBOOK_SHA256`, `FOUNDUP_FI_SUPPLY_CAP = 21_000_000`) integrated directly with `ups_unit_conversion.py` & `BTCReserve` (`Ledger.from_btc_reserve`, `valuation_quote`, `headroom_via_conversion`), enforcing `R05-AF-01..06` (`transfer` forbidden on `venture:*`, typed `venture_expense`, `(venture, fill)` escrow segregation, `reverse_earned_fill` + `recover_chargeback` without drawing permanent `reserve`, per-venture `fi` double-entry audit, `opening_launch_pool_ups` carry-forward, strict non-bool int admission, JSON + SQLite WAL `BEGIN IMMEDIATE` persistence).
+- `economics/r05_workbook_parity.py`: pure stdlib `zipfile`/`xml.etree.ElementTree` OOXML builder & recursive-descent formula evaluator (`upgrade_r05_workbook`, `build_synthetic_r05_workbook`, `mutate_workbook_cell`, `verify_r05_workbook_parity`, `extract_workbook_formulas`) verifying cell-for-cell agreement across 14 scenarios x 18 outputs (`252` numeric cells including all `234` canonical cells), `14` `PASS`/`HOLD` admission gates, `3` stage budgets, and `64` preserved original formulas without `openpyxl` or LibreOffice.
+
 ## Canonical UPS/Satoshi Unit Convergence — 2026-12-14
 
 **`VERIFIED_SIMULATED` (`chain_activation = "BLOCKED"`, pending MP-029 & chain parity).**

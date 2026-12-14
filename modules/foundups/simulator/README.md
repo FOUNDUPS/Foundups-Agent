@@ -2,6 +2,10 @@
 
 [Paper 2 · FoundUps Ecosystem](../../../WSP_knowledge/docs/Papers/FoundUps_Ecosystem.md) links the benefit model to the [pAVS study](docs/FOUNDUPS_PAVS_PAPER_MANUSCRIPT.md). Record the scenario, seed and code revision with each result.
 
+## R05.1 Closed Economy & Workbook Parity — 2026-12-14 (`FUP-SIM-DISTRIBUTION-20261214` PR 2)
+
+Offline double-entry closed-economy reference (`economics/r05_closed_economy.py`) and stdlib OOXML formula parser/parity verifier (`economics/r05_workbook_parity.py`), integrated with `ups_unit_conversion.py` (`GENESIS_SATS_PER_UPS = 1_000` = `1 BTC = 100,000 UPS` at genesis, floating `reserve_ratio` thereafter, USD price mark invariance, and strict rejection of `UnitConvention.LEGACY_ONE_SAT`). Resolves all six independent review findings (`R05-AF-01..06`): blocks generic `transfer()` on `venture:*` accounts with `ups_op` posting derivation, enforces strict integer/non-blank `PASS`/`HOLD` admission parity across Python and OOXML, audits per-venture `F_i` double-entry conservation (`<= 21,000,000`), isolates restricted escrow by `(venture, fill)` with non-reserve-draining post-settlement `reverse_earned_fill()`, supports `opening_launch_pool_ups` carry-forward when `mint == 0`, and pins full 64-character `HISTORICAL_R05_CANDIDATE_SHA256`. Subject to `MP-029` governance hold and `FUP-DOCS-PUBLIC-PARITY-20261213` publication hold; no live execution, custody, or redemption promise. See [INTERFACE](INTERFACE.md#r051-closed-economy-ledger--ooxml-parity--2026-12-14).
+
 ## Nested attribution audit (synthetic, opt-in)
 
     python -m modules.foundups.simulator.scenario_runner --nested-attribution-audit
