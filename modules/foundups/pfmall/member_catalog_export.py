@@ -571,7 +571,7 @@ _ROOT_SHELL_PUBLIC_DOCUMENTATION = {
         {"doc_id": "mall-roadmap", "kind": "roadmap", "title": "FoundUps System Roadmap", "source_path": "ROADMAP.md",
          "pinned_revision": "f71dc2477e7d55f65600b87ebde1489f78adf98a", "git_blob_sha": "5b66257ba7e05cac89304f8ffcd8aea93d10c704"},
         {"doc_id": "mall-papers-index", "kind": "document", "collection": "papers", "title": "Public Research Papers Inventory", "source_path": "WSP_knowledge/docs/Papers/README.md",
-         "pinned_revision": "431505fc1e48df0b328f62737ff3f8bd165d4ae2", "git_blob_sha": "b15bdcbe12b4dec8eef1e94a9003e80fca25673c"},
+         "pinned_revision": "5bb794d5ad2d81982783d2c1d168ba67e144fd53", "git_blob_sha": "022078298ce3be465ef181e1c86c6e7e02ff7688"},
         {"doc_id": "mall-fractal-paper", "kind": "document", "collection": "papers", "title": "Fractal Tile Elements Architecture", "subtitle": "Public architecture paper; dated implementation claims retain their stated evidence limits", "source_path": "WSP_knowledge/docs/Papers/PFMALL_Fractal_Tile_Elements_Architecture.md",
          "pinned_revision": "fb7a8dedaab9fe7d65af1fa8bd03f335cb40e9a9", "git_blob_sha": "81ad5ebc3f1b7ef066d1a4b4ed46fe57c830de5c"},
     ],

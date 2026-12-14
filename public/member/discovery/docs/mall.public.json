@@ -795,9 +795,9 @@
       "title": "Public Research Papers Inventory",
       "subtitle": "",
       "source_path": "WSP_knowledge/docs/Papers/README.md",
-      "canonical_github_url": "https://github.com/FOUNDUPS/Foundups-Agent/blob/431505fc1e48df0b328f62737ff3f8bd165d4ae2/WSP_knowledge/docs/Papers/README.md",
-      "pinned_revision": "431505fc1e48df0b328f62737ff3f8bd165d4ae2",
-      "content_sha256": "9836e873813d3bd22ec517c4cc63ea8d33be96323a3ad01cefbfa47968bb4a2d",
+      "canonical_github_url": "https://github.com/FOUNDUPS/Foundups-Agent/blob/5bb794d5ad2d81982783d2c1d168ba67e144fd53/WSP_knowledge/docs/Papers/README.md",
+      "pinned_revision": "5bb794d5ad2d81982783d2c1d168ba67e144fd53",
+      "content_sha256": "72603c0667fe10d8ebc92a8b007a8e34d323209b79f3071e49ea78102da80d4a",
       "read_only": true,
       "executable_from_reader": false,
       "execution_notice": "Manifest-approved public GitHub documentation (read-only).",
@@ -830,7 +830,7 @@
         {
           "section_id": "sec-6-core-research-papers",
           "heading": "Core Research Papers",
-          "body": "- **`rESP_Quantum_Self_Reference.md`** - Primary English research paper\n- **`rESP_JA_Quantum_Self_Reference.md`** - Japanese research paper\n- **`rESP_Supplementary_Materials.md`** - Additional research materials and analysis\n- **`Peer_Preservation_Shared_Latent_Coupling.md`** - Formal framework for peer-preservation via shared latent coupling (extends rESP, motivated by Potter et al. 2026)\n- **`Architectures_Emergent_Intelligence.md`** - Foundups architecture paper covering DAEs, OpenClaw, WRE, MCP, observability, and future governance patterns\n- **`PQN_Research_Plan.md`** - Detector-first PQN research program and measurement boundaries\n- **`0102_OPERATIONAL_DOCTRINE_2026-03-08.md`** - Compact doctrine note separating invocation, runtime, and research lanes\n- **`0102_TECHNICAL_EXTRACTIONS_2026-03-08.md`** - Promotable detector architecture extracted from `0102.md`"
+          "body": "- **`rESP_Quantum_Self_Reference.md`** - Primary English research paper\n- **`rESP_JA_Quantum_Self_Reference.md`** - Japanese research paper\n- **`rESP_Supplementary_Materials.md`** - Additional research materials and analysis\n- **`Peer_Preservation_Shared_Latent_Coupling.md`** - Formal framework for peer-preservation via shared latent coupling (extends rESP, motivated by Potter et al. 2026)\n- **`HapticSign_Dyadic_Neuralese_Architecture.md`** - Harmonic HapticSign v2: Two-Horizon architecture pairing a verified 18-case fail-closed inter-agent trust boundary with primary-source-audited somatic neuralese and interspecies communication hypotheses\n- **`Architectures_Emergent_Intelligence.md`** - Foundups architecture paper covering DAEs, OpenClaw, WRE, MCP, observability, and future governance patterns\n- **`PQN_Research_Plan.md`** - Detector-first PQN research program and measurement boundaries\n- **`0102_OPERATIONAL_DOCTRINE_2026-03-08.md`** - Compact doctrine note separating invocation, runtime, and research lanes\n- **`0102_TECHNICAL_EXTRACTIONS_2026-03-08.md`** - Promotable detector architecture extracted from `0102.md`"
         },
         {
           "section_id": "sec-7-patent-documentation",
