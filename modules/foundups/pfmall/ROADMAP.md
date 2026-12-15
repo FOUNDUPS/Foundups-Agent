@@ -6,6 +6,18 @@ The [Fractal Mall build guide](../../../WSP_knowledge/docs/Papers/Fractal_Mall.m
 
 **Status:** In-process Cloud Run WAVE ASGI host (`wave_host.py`, `wave_host_routes.py`, `wave_host_kitchen.py`, `Dockerfile.wave`, `requirements-wave-host.txt`) and read-only Drive/Gmail dual-run harness (`modules/communication/moltbot_bridge/src/kitchen_wave_dual_run.py`) verified via synthetic FastAPI `TestClient` + RSA/Clerk JWT + `PostgresWaveStore` backup/failover tests. **Live Cloud Run deploy, Cloud SQL, DNS/TLS, production Clerk keys, physical devices, and Drive/Gmail cutover remain `HELD_EXTERNAL_GATES`** (recorded in `docs/audits/architecture/WAVE_HOSTED_PILOT_INFRA_AUDIT_20261215.md`).
 
+## 2026-12-16 — Two-Tier Setup Architecture: Self-Hosted Wizard (P1) & Paid Managed Fractal Mall Control Plane (P2)
+
+**Status:** `SPECIFIED_NOT_IMPLEMENTED` (approved architectural direction by `012` on `2026-12-16`; `P0` private staging under `FME-WAVE-HOSTED-PILOT-20261215` remains untouched and first in execution order).
+
+- **Architecture Split (WordPress.org vs WordPress.com Model):** Separate host infrastructure setup from in-app workspace configuration so cloud secrets, database credentials, and billing keys are never exposed to browser clients.
+- **`P1` — Self-Hosted First-Boot Setup Wizard (`FOUNDUPS/fractal-mall`) & Authenticated Owner Setup Dashboard (`Foundups-Agent`):**
+  - **First-Boot Setup Wizard (self-hosters):** Token-locked (or localhost CLI) one-time initializer permanently disabled after initial run. Configures storage backend (`SQLite` local or `PostgreSQL` DSN), identity provider (`Clerk`/OIDC issuer + public key), allowed origin, and initial `owner` principal, emitting a fail-closed `WAVE_HOST_POLICY_FILE` and applying `V001`–`V003` migrations.
+  - **Authenticated Owner Setup Dashboard (`wp-admin` model):** Gated behind Clerk + verified `owner` role over existing `wave.v1` endpoints (`open_room`, `/api/wave/grants`, `/api/wave/grants/revoke`, attachment quotas, and encrypted backup/restore export for zero vendor lock-in). Manages per-FoundUp manifests, contextual WAVE rooms, member/agent roles, and quota bounds without exposing cloud credentials.
+- **`P2` — Paid Managed Fractal Mall Control Plane (`Play FoundUps`):**
+  - Extends `2026-12-08 — My Mall addresses and name reservations` (`<handle>.foundups.com`, Patreon/Stripe/UPS candidate) without creating a duplicate registry or identity system.
+  - Automates paid tenant provisioning on the shared Cloud Run + PostgreSQL runtime proved in `P0` (isolated tenant schemas or dedicated database on higher tiers), managed TLS/custom domains, billing-tied quota caps, and KMS-encrypted backups while running the unmodified `FOUNDUPS/fractal-mall` engine and keeping private Kitchen authority strictly isolated.
+
 ## 2026-12-15 — Portable WAVE Engine Capability & Swarm Integration (`FME-WAVE-MODULE-20261215`)
 
 **Status:** Standalone `FOUNDUPS/fractal-mall` engine converged to `main` via PR #4 (`e70b9ca4e8ba`, B0–B7) and PR #5 (`a029658cd9a6`, `engine/wave/` + unified `WaveRoomStore`); `Foundups-Agent` Kitchen/Moshpit/contract integration verified locally. **Hosted/deployed WAVE service remains `UNEXECUTED / HELD_EXTERNAL_AUTHORITY`.**
