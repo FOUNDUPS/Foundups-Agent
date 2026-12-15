@@ -1,6 +1,6 @@
-## 2026-12-15 — Work skill discovery
+## 2026-12-15 — Work skill discovery & Kitchen conversation-plane parity
 
-Added a first-match regression through the extension's repository-backed Rolodex for Kitchen, work, pitch and contact requests, with unrelated controls.
+Added first-match regressions through the extension's repository-backed Rolodex for Kitchen (including rules update and `00A` closeout archive), work, pitch and contact requests with unrelated controls, plus shared JS/Python conversation-plane vectors for Kitchen check, claim and close intents.
 
 ## 2026-12-01 — Retired progressive_execution_agent unresolved target regression
 

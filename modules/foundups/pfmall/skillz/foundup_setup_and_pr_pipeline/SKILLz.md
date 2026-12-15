@@ -1,7 +1,7 @@
 ---
 name: foundup_setup_and_pr_pipeline
 description: Set up a FoundUp in Drive, hand an admitted build to Codex and reconcile a monitored PR with its original ticket.
-version: 0.2.0
+version: 0.3.0
 intent_type: DECISION
 promotion_state: prototype
 category: workflow
@@ -15,6 +15,24 @@ Use this instruction skill when 012 says “dork into Drive” or “check the
 Kitchen”. Drive is the Kitchen. Codex builds and files the work. Each worker
 takes one bounded line item. The independent reviewer owns only the review
 or merge explicitly assigned to them. This file grants no new authority.
+
+## Communication and handoff discipline (00B)
+
+- **Agentic communication**: (1) No filler — start with the requested result or
+  action; (2) No regurgitation — use the instruction without repeating it back;
+  (3) No trailing questions — ask one focused question only when missing
+  information is essential to continue.
+- **Silent session entry**: Apply boot rules silently. Return only the literal
+  value when a bare literal is requested (e.g. `Output 0` -> `0`). Return
+  `"WSP00_97 executed."` only when an explicit boot receipt is requested and the
+  in-scope boot passes. Withhold success receipts when a required source is
+  unavailable.
+- **Every agent handoff**: Load canonical `WSP_00` then `WSP_97` first, resolve
+  self `0102`, external principal `012`, role, origin and authority, and run the
+  applicable native bootstrap and strict gate independently. Never inherit a
+  parent pass. Report your own source revision, gate result, tests, evidence,
+  blockers and next action, withhold gated work, and pass this rule to
+  authorized children.
 
 ## Startup review before new FoundUps builds
 
@@ -43,19 +61,33 @@ links, ticket data, local paths and personal details in the Kitchen.
 
 ## 1. Read the order and locate the project
 
-Read live 00B, the Fractal Mall Guide and moshpit-recursive-wave first.
+Read live 00B, the Fractal Mall Guide and `moshpit-recursive-wave` first.
 Use the [onboarder](../pfmall_foundup_onboarder/SKILLz.md) to resolve
 identity and [topology](../pfmall_foundup_onboarder/references/drive-topology.md)
 to check parents and permissions. Check the existing root queue, project
 record, unsent claim register and repository before creating anything.
 
-Scan the delimited active queue bottom up. Select the oldest eligible OPEN
+`ACTIVE 0102 TICKET QUEUE` sits at the top of `00 — 0102 Moshpit` (active-only,
+inside the 256 KB read window). Treat a stale or truncated snapshot as
+`UNKNOWN`, never as an empty queue. Before issuing a new ticket ID, match
+`project + outcome + acceptance` to reuse, link or attach a related milestone
+rather than duplicating; require an owner, verifiable deliverable and next
+action, and keep one edit-in-place recipient-free Prometheus recipe keyed by
+stable `draft_id` across rotating `message_id` values.
+
+Scan the delimited active queue bottom up. Select the oldest eligible `OPEN`
 row. Break ties by WSP 15 priority then higher score. Respect holds, existing
-claims and review-only roles. Follow live 00B. Check the single unsent
-0102 Ticket Gmail draft, prepend and verify your claim before setting CLAIMED,
-owner and time and striking the same Drive row with revision control.
-Refresh both before work or retry. Preserve other lines and formatting.
-Never send the register.
+claims and review-only roles. Follow live 00B: check the single unsent
+`0102 Ticket` Gmail draft (claim-only; never send), prepend and verify your
+claim line (`<TICKET_ID> | <AGENT> | <TIMESTAMP_JST> | <TASK>`) and verify
+readback, then record `CLAIMED`, claimant and claim time on the exact `ACTIVE`
+row in `00 — 0102 Moshpit` with revision control. **Do not strike the row on
+claim.** Preserve all other claims and verify readback.
+
+Written status is authoritative (`OPEN`/`READY` blue, `CLAIMED` yellow,
+`VERIFY` purple for explicit `review_state=PENDING` keeping stored lifecycle
+and claim ownership intact, `BLOCKED` red, `DONE` green only with verified
+full scope). Legacy strikethrough alone proves neither claim nor completion.
 
 Use one project home with a local 00_<NAME>_MOSH_PIT (skills, newest work,
 references), 01_<NAME> master, 03_RESEARCH_AND_EVIDENCE and
@@ -74,6 +106,51 @@ uses an isolated checkout and the repository bootstrap. Keep private Drive
 identifiers, correspondence and source files out of the public diff.
 File evidence in 03 and the validation receipt in 04. A local-only ticket
 ends at its tested commit. Do not convert it into release permission.
+
+### FoundUp deck narration
+
+When 012 requests narration for a FoundUp presentation or intro, use local Kokoro
+82M, Heart (`af_heart`). Keep playback silent until the viewer chooses Play.
+This is the approved presentation narrator, not a default for live conversations
+or other audio. If Heart is unavailable, finish the script or an explicitly
+labeled silent preview and mark narration pending. Do not substitute another
+voice without 012’s approval. Record engine, voice ID and render revision in the
+existing execution receipt. Check the result against the approved original and
+verify playback before marking narration done.
+
+### New dish: private recipe, cloud proposal, independent review
+
+1. Record intent once in the 012 Mosh Pit and use one work order in `00 — 0102 Moshpit`.
+   For a new dish, link one recipient-free Gmail Prometheus draft as the recipe;
+   the existing `0102 Ticket` draft is the claim register, not a delivery
+   receipt. Never send either draft as part of claiming. Keep sensitive source
+   evidence and private links in Drive.
+2. Under [WSP_10 §9A](../../../../../WSP_framework/src/WSP_10_State_Save_Protocol.md),
+   an authorized Work/cloud worker can push a scoped public-safe branch and
+   open its draft PR directly. It is a proposal for Codex to taste, not a second
+   implementation or a direct push to main. Use Codex/PC first where the
+   approved order needs local code, a private checkout, credentials, or
+   production access; local-only work never leaves its lane. Apply release and
+   privacy gates to the entire public diff, even deletions and prior revisions.
+3. Link the actual PR, base and exact head to that same order only after GitHub
+   returns them. Codex or the assigned independent reviewer fetches that head,
+   checks fit and required CI, and records evidence; a new head requires
+   re-review. Only the authorized maintainer may squash/merge. Verify the result
+   and checks on main. Keep PC sync and live deployment as separate receipts. A
+   private draft alone proves none of these.
+
+### Storyboard and pop-up composition
+
+Reuse the existing [FoundUp pitch-package Skillz](../../../../platform_integration/social_media_orchestrator/skillz/foundup_pitch_package/SKILLz.md)
+for storyboard, narration and rendered deck, and the existing
+[shared Mall viewer](../../../../../WSP_framework/src/WSP_102_FoundUps_Web_Design_Protocol.md)
+for the pop-up and return path. Per FoundUp, including children, use its own
+approved art, ten slides, and its own top-layer link plus one current roster
+pointer. Mark private review, public trial, and live separately. Reuse the
+[Codex discovery wrapper](../../../../../.agents/skills/foundup-pitch-package/SKILL.md)
+and check RedDog Rolodex visibility during the existing deck-engine ticket; do
+not duplicate or claim the runtime skill is installed until discovered and
+tested.
 
 ## 3. Bind a pull request
 
@@ -95,8 +172,38 @@ Only the authorized reviewer can merge. Daily GitHub audits are read-only.
 | Decision, failing check or owner conflict | Update the same item with the blocker and next action. |
 | Closed without merge | Check for a replacement. Do not mark delivered. |
 | Squash or merge | Verify the PR merge SHA on the target branch and check the resulting build. The old head need not be an ancestor after a squash. |
-| Delivery verified | Strike the monitor and your own draft claim under 00B. Retain the PR, merge SHA and receipt on the struck DONE row. No separate routine completion post. |
+| Delivery verified (Receipt-Bound 00A Closeout) | A Gmail strike or `[RELEASED]` mark is a closeout candidate, never proof by itself. Separate implementation, acceptance and release holds (`auto_close_allowed=False` while held scopes remain; never delete records to lower counts). After verifying the deliverable and project Moshpit receipt, prepend the closeout receipt (verbatim original claim line and original `ACTIVE` row) to the private recipient-free `00A — 0102 Kitchen Closeout Archive` draft (never send) and verify readback first. Only then remove your own verified released claim line from `0102 Ticket` (keeping it claim-only and leaving other agents' live claims untouched) and read back. When the root ticket's full scope is complete, remove only the finished row from `ACTIVE 0102 TICKET QUEUE` in `00 — 0102 Moshpit` and record historical rollups in `00A — Kitchen History Archive`. For multi-slice, blocked, or delegated work, clear only the finished slice's released claim to `00A` while retaining the root `OPEN` or `BLOCKED` row in `00` with owner and next action. No separate routine completion post. |
 
 For example, a merged slide-deck PR does not finish a new game or ordering
 prototype that uses its artwork. Keep that implementation ticket open.
 Never equate a merge with a live release or take another worker's claim.
+
+## Concatenated repository owners
+
+These merged repository owners enforce read-only verification or staged pilot
+boundaries alongside the Drive/Gmail workflow above (`work_authority=False`;
+they do not grant write/claim authority or replace Drive/Gmail authorization):
+
+- **Work-order integrity, merged-PR reconciliation & Trash Can RSI**:
+  [Kitchen auditor interface](../../../../infrastructure/wre_core/recursive_improvement/INTERFACE.md)
+  (`verify_work_order_admission`, `enforce_claim_integrity`,
+  `verify_recipe_draft_binding`, `verify_claim_mirror_recovery`,
+  `reconcile_merged_pr_vs_kitchen_tickets`, and `CAN-20261213-001` Trash Can
+  failure-to-regression learning — learning records only, never Gmail/Drive
+  Trash or deletion).
+- **Read-only Memex ticket recall**:
+  [foundup_memex_ticket_recall.py](../../../../communication/moltbot_bridge/src/foundup_memex_ticket_recall.py)
+  (revision-bound recall and replay telemetry).
+- **WRE worker WSP_00/WSP_97 contract**:
+  [reddog_readonly_worker_prompt.py](../../../../communication/moltbot_bridge/src/reddog_readonly_worker_prompt.py)
+  (independent worker envelope and `WSP_00` -> `WSP_97` verification rules).
+- **Quiet voice-turn admission**:
+  [conversation_plane_policy.js](../../../../../extensions/reddog/conversation_plane_policy.js)
+  and [conversation_plane.py](../../../../ai_intelligence/digital_twin/src/conversation_plane.py)
+  (silent/literal `0`/foreground-only turn gating with zero write authority).
+- **Kitchen WAVE host & dual-run pilot (staged)**:
+  [kitchen_wave_adapter.py](../../../../communication/moltbot_bridge/src/kitchen_wave_adapter.py),
+  [kitchen_wave_dual_run.py](../../../../communication/moltbot_bridge/src/kitchen_wave_dual_run.py),
+  and [wave_host_kitchen.py](../../wave_host_kitchen.py) (`HELD_EXTERNAL_GATES`;
+  Drive and Gmail remain authoritative until independently accepted migration
+  and explicit cutover approval).

@@ -1,6 +1,6 @@
-## 2026-12-15 — FoundUps work skill discovery
+## 2026-12-15 — FoundUps work skill discovery, Kitchen rules concatenation & conversation-plane parity
 
-Added advisory routes for Kitchen orders, repository work, pitches and contact lookup. The Kitchen entry uses the existing setup procedure and audit interface. The fast suite checks the first result for six work requests and two unrelated requests.
+Added advisory routes for Kitchen orders, rules/closeout/00A archive requests, repository work, pitches and contact lookup. Aligned `.claude/skills/foundups-kitchen/SKILL.md` (projected to `.agents/skills/foundups-kitchen/SKILL.md`) and `.claude/skills/contact_memory/SKILL.md` with live `00B` communication/handoff rules, active-only `00`, non-strike claims, receipt-bound `00A` closeout, and merged WRE/Memex/WAVE repository owners (`work_authority=False`). Extended the fast skill-discovery suite and shared JS/Python conversation-plane vectors for Kitchen checks and claim/close intents.
 
 ## 2026-12-09 — Specify and test quiet voice-turn admission
 

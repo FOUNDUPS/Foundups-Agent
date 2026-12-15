@@ -266,9 +266,20 @@ function resolveModel(deps, classification, selected, workerType) {
   return mode;
 }
 
+function preferredWorkSkill(taskText) {
+  const routes = [
+    [/\b(?:foundups kitchen|(?:check|scan|audit|clear|open) (?:the )?kitchen(?=[.!?,;:]|\s+(?:for|and)\b|\s*$)|kitchen (?:menu|queue|tickets?|skills?|rules?|closeout|archive)|mosh\s*pit tickets?|00a (?:closeout|archive))\b/i, 'foundups-kitchen'],
+    [/\b(?:foundups work skill|resume foundups work|foundups work preflight)\b/i, 'foundups-work'],
+    [/\bfoundups? (?:pitch|deck|storyboard)\b/i, 'foundup-pitch-package'],
+    [/\b(?:contact memory|contact (?:by (?:name|alias)|lookup)|contact rolodex)\b/i, 'contact_memory']
+  ];
+  const route = routes.find(([pattern]) => pattern.test(String(taskText || '')));
+  return route ? '.claude/skills/' + route[1] + '/SKILL.md' : null;
+}
+
 module.exports = Object.freeze({
   EFFECT_CEILING, INTERACTION_INTENT, MAX_TURN_CHARS, REASONING_DEPTH,
   SCHEMA_VERSION, admitVoiceTurn, buildUserPrompt, classify, continuationAllowed, createRouting, emptyContextPacket,
-  encodeUntrustedData, isForegroundChat, routeStatus, selectSystemPrompt,
+  encodeUntrustedData, isForegroundChat, preferredWorkSkill, routeStatus, selectSystemPrompt,
   selectUserPrompt, statusText, systemPrompt
 });

@@ -1,5 +1,9 @@
 # Digital Twin Module - Modification Log
 
+## 2026-12-15 — Mirror RedDog Kitchen intent rules in Python conversation plane
+
+- Mirrored `_CHECK_KITCHEN` (`RESEARCH` / `READ_ONLY`) and `_CLAIM_KITCHEN_TICKET` (`PROPOSE` / `PROPOSAL`) from `extensions/reddog/conversation_plane_policy.js` into `src/conversation_plane.py` (`_interaction_intent`), keeping WSP 62 limits intact and adding shared JS/Python parity vectors to `tests/fixtures/conversation_plane_cases.json`. WSP 22/50/62/73/97.
+
 ## 2026-12-09 — Specify and test quiet voice-turn admission
 
 - Added a pure, mirrored JS/Python admission contract for a future owned voice

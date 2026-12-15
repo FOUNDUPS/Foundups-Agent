@@ -24,6 +24,9 @@ function firstMatch(request) {
 
 for (const [request, skill] of [
   ['check the Kitchen', 'foundups-kitchen'],
+  ['check the kitchen for rules update', 'foundups-kitchen'],
+  ['update Kitchen rules', 'foundups-kitchen'],
+  ['00A closeout archive', 'foundups-kitchen'],
   ['claim a Mosh Pit ticket', 'foundups-kitchen'],
   ['reconcile the Kitchen Menu', 'foundups-kitchen'],
   ['resume FoundUps work', 'foundups-work'],

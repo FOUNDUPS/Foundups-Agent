@@ -1,3 +1,8 @@
+---
+name: contact_memory
+description: Resolve people safely from names, aliases, organizations, business cards, screenshots, and relationship context through Contact Index and stable contact IDs while keeping Mosh Pit strictly breadcrumb-only.
+---
+
 # Contact Memory Resolution Skill
 
 ## Identity

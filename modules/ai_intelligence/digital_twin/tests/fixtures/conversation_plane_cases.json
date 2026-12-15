@@ -115,5 +115,29 @@
     "name": "astral_text_over_scalar_bound_rejects",
     "text_repeat": {"value": "😀", "count": 12001},
     "error": "conversation_plane_operator_text_invalid"
+  },
+  {
+    "name": "kitchen_check_is_read_only",
+    "text": "check the Kitchen",
+    "interaction_intent": "RESEARCH",
+    "reasoning_depth": "FAST",
+    "effect_ceiling": "READ_ONLY",
+    "requires_authenticated_authority": false
+  },
+  {
+    "name": "moshpit_claim_is_proposal",
+    "text": "claim a Mosh Pit ticket",
+    "interaction_intent": "PROPOSE",
+    "reasoning_depth": "CRITIC",
+    "effect_ceiling": "PROPOSAL",
+    "requires_authenticated_authority": false
+  },
+  {
+    "name": "kitchen_close_is_proposal",
+    "text": "close a Kitchen ticket",
+    "interaction_intent": "PROPOSE",
+    "reasoning_depth": "CRITIC",
+    "effect_ceiling": "PROPOSAL",
+    "requires_authenticated_authority": false
   }
 ]
