@@ -51,6 +51,16 @@ _RESEARCH = re.compile(
     r"verify|look\s+up|find\s+out|what\s+is|how\s+does|why\s+does)\b",
     re.I,
 )
+_CHECK_KITCHEN = re.compile(
+    r"^(?:please\s+)?(?:check|scan)\s+(?:the\s+)?(?:foundups\s+)?kitchen"
+    r"(?:\s+(?:queue|tickets?|menu|for\s+(?:work|tickets?)))?[?!.]*$",
+    re.I,
+)
+_CLAIM_KITCHEN_TICKET = re.compile(
+    r"^(?:please\s+)?(?:claim|close)\s+(?:(?:a|the|my)\s+)?"
+    r"(?:mosh\s*pit|kitchen)\s+ticket[.!?]*$",
+    re.I,
+)
 _EXPLICIT_PANEL = re.compile(
     r"\b(?:full\s+panel|use\s+(?:a\s+)?panel|multiple\s+critics|adversarial\s+panel)\b",
     re.I,
@@ -141,9 +151,9 @@ def _interaction_intent(text: str) -> tuple[InteractionIntent, str]:
         return InteractionIntent.AUTHORIZE, "intent_authorize_requires_existing_authority"
     if _CONVERSATIONAL_CONTENT.search(text):
         return InteractionIntent.CHAT, "intent_conversational_content"
-    if _PROPOSE.search(text):
+    if _PROPOSE.search(text) or _CLAIM_KITCHEN_TICKET.search(text):
         return InteractionIntent.PROPOSE, "intent_work_proposal"
-    if _RESEARCH.search(text):
+    if _RESEARCH.search(text) or _CHECK_KITCHEN.search(text):
         return InteractionIntent.RESEARCH, "intent_readonly_research"
     return InteractionIntent.CHAT, "intent_chat_default"
 

@@ -1,3 +1,8 @@
+## 2026-12-15 — Align FoundUp Setup & PR Pipeline Skillz (`v0.3.0`) with Kitchen Rules
+
+- Updated `modules/foundups/pfmall/skillz/foundup_setup_and_pr_pipeline/SKILLz.md` (`0.2.0` -> `0.3.0`) to incorporate `00B` communication/handoff rules (no filler, no regurgitation, no trailing questions, silent boot, independent child `WSP_00` -> `WSP_97` verification), top-floated active-only `00 — 0102 Moshpit` (`UNKNOWN` on stale/truncated snapshots), RSI ticket deduplication (`project + outcome + acceptance`, stable `draft_id`), non-strike claim discipline on `ACTIVE` rows with authoritative status tokens (`OPEN`/`CLAIMED`/`VERIFY`=`review_state=PENDING`/`BLOCKED`/`DONE`), and Receipt-Bound `00A` Closeout archiving before clearing own released claims from `0102 Ticket`.
+- Added the public-safe narration (`af_heart`), new-dish (`WSP_10 §9A`), and storyboard/pop-up composition sections plus pointers to existing concatenated repository owners (`kitchen_audit.py` + `CAN-20261213-001` Trash Can RSI, `foundup_memex_ticket_recall.py`, `reddog_readonly_worker_prompt.py`, `conversation_plane_policy.js`/`conversation_plane.py`, and staged Kitchen WAVE pilot owners) with `work_authority=False` preserved. WSP 22/50/97.
+
 ## 2026-12-15 — Cloud Run WAVE Host Adapter, Clerk Auth Binding & Dual-Run Pilot (`FME-WAVE-HOSTED-PILOT-20261215`)
 
 - Added `wave_host.py`, `wave_host_routes.py`, `wave_host_kitchen.py`, `Dockerfile.wave`, and `requirements-wave-host.txt` (all `.py` files `<= 500` lines per WSP 62, dynamic `FRACTAL_MALL_ROOT` loading of Phase 4 `engine/wave/` modules without hardcoded drive paths).

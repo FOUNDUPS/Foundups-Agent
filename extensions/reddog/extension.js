@@ -6397,6 +6397,8 @@ function buildBoundedRepoContext(mode, taskText, options) {
   // target block when an explicit required-target list is present.
   const headSections = sections.slice();
   const lowerSections = [];
+  const workSkill = (mode === 'wsp_holo' || mode === 'wsp_holo_git') && conversationPlanePolicy.preferredWorkSkill(taskText);
+  if (workSkill && resolveSafeRepoFile(root, workSkill).ok) lowerSections.push(neutralizeRequiredTargetMarker('Advisory work skill: ' + workSkill));
   // REDDOG_WORK_FOCUS_TARGET_DERIVATION_PHASE1: protected packing / proof must cover the SAME
   // required set the recall/direct-read layer uses -- the explicit header list MERGED with
   // work-focus-derived paths. Using the merged collector (not the header-only parser) ensures a
@@ -6967,6 +6969,7 @@ function walkRepoFiles(root, relDir, files, maxFiles) {
 
 function skillzWardrobeRolodexContext(root, taskText, maxChars) {
   const files = repoFileIndex(root, 12000);
+  const preferred = conversationPlanePolicy.preferredWorkSkill(taskText);
   const queryTokens = String(taskText || '')
     .toLowerCase()
     .split(/[^a-z0-9_]+/)
@@ -6976,7 +6979,7 @@ function skillzWardrobeRolodexContext(root, taskText, maxChars) {
     .filter((file) => isSkillzRolodexPath(file))
     .map((file) => ({ file, score: scoreSkillzPath(file, queryTokens) }))
     .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score || a.file.localeCompare(b.file))
+    .sort((a, b) => Number(b.file === preferred) - Number(a.file === preferred) || b.score - a.score || a.file.localeCompare(b.file))
     .slice(0, 40);
   const lines = [
     '### Skillz/Wardrobe/Rolodex discovery (advisory handoff only)',

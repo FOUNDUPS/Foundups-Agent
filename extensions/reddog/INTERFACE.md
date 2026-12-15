@@ -508,7 +508,7 @@ Hermes receives bounded leaf jobs.
 | Hermes | Bounded delegated leaf-worker/scaffolding runtime. Not conversation, policy, repository, or promotion authority. |
 | OpenClaw | Channel gateway and policy/control supervisor for admitted work. |
 | HoloIndex | Memory and retrieval. |
-| Skillz/Rolodex | Capability catalog. |
+| Skillz/Rolodex | Capability catalog. Kitchen ticket, FoundUps work, FoundUp pitch and contact lookup requests prefer their tracked instruction skill in advisory discovery. |
 | Autonomous WRE/DAE agents | Code, docs, tests, ops, promotion, FoundUps launch. |
 | Sentinels | Critique, truth, drift, regression review. Review only, no execution. |
 | WRE | Work decomposition, repo/process authority, verification, dispatch, and recursive learning. |

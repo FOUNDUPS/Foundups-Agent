@@ -1,3 +1,7 @@
+## 2026-12-15 — Refresh the PC command Rolodex
+
+Regenerated the Markdown and JSON catalogs and local SQLite database from one source scan. The scan found 761 commands, including the read-only Kitchen auditor. Verified all JSON and SQLite path/connection pairs and ran the Rolodex alignment and Kitchen audit tests.
+
 ## 2026-12-01 — Align bridge contract test with owning Mall manifest metadata
 
 WSP 11/22/50/97. Updated `holo_index/foundup_adapter/tests/test_bridge_contract.py`

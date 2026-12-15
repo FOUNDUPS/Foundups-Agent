@@ -19,6 +19,8 @@ const AUTHORIZE = /\b(?:authorize|approve|proceed\s+with|execute)\b.{0,80}\b(?:p
 const CONVERSATIONAL_CONTENT = /\b(?:draft|write|rewrite|improve|polish|fix)\b.{0,40}\b(?:reply|response|message|email|comment|post)\b/i;
 const PROPOSE = /\b(?:fix|implement|build|change|edit|update|refactor|harden|repair|add|remove|deploy|merge|commit|publish|install|write|create|finish|complete|work(?:ing)?\s+on|continue\b.{0,40}\b(?:work|task|implementation|repair|build))\b/i;
 const RESEARCH = /\b(?:audit|review|research|investigate|analy[sz]e|explain|compare|verify|look\s+up|find\s+out|what\s+is|how\s+does|why\s+does)\b/i;
+const CHECK_KITCHEN = /^(?:please\s+)?(?:check|scan)\s+(?:the\s+)?(?:foundups\s+)?kitchen(?:\s+(?:queue|tickets?|menu|for\s+(?:work|tickets?)))?[?!.]*$/i;
+const CLAIM_KITCHEN_TICKET = /^(?:please\s+)?(?:claim|close)\s+(?:(?:a|the|my)\s+)?(?:mosh\s*pit|kitchen)\s+ticket[.!?]*$/i;
 const EXPLICIT_PANEL = /\b(?:full\s+panel|use\s+(?:a\s+)?panel|multiple\s+critics|adversarial\s+panel)\b/i;
 const EXPLICIT_CRITIC = /\b(?:critic|critique|challenge|adversarial\s+review|second\s+opinion)\b/i;
 const RISK_PATTERNS = Object.freeze([
@@ -91,8 +93,8 @@ function interactionIntent(text) {
   if (AMBIGUOUS_AUTHORIZATION.test(text)) return { value: INTERACTION_INTENT.CHAT, reason: 'ambiguous_authorization_without_bound_proposal' };
   if (AUTHORIZE.test(text)) return { value: INTERACTION_INTENT.AUTHORIZE, reason: 'intent_authorize_requires_existing_authority' };
   if (CONVERSATIONAL_CONTENT.test(text)) return { value: INTERACTION_INTENT.CHAT, reason: 'intent_conversational_content' };
-  if (PROPOSE.test(text)) return { value: INTERACTION_INTENT.PROPOSE, reason: 'intent_work_proposal' };
-  if (RESEARCH.test(text)) return { value: INTERACTION_INTENT.RESEARCH, reason: 'intent_readonly_research' };
+  if (PROPOSE.test(text) || CLAIM_KITCHEN_TICKET.test(text)) return { value: INTERACTION_INTENT.PROPOSE, reason: 'intent_work_proposal' };
+  if (RESEARCH.test(text) || CHECK_KITCHEN.test(text)) return { value: INTERACTION_INTENT.RESEARCH, reason: 'intent_readonly_research' };
   return { value: INTERACTION_INTENT.CHAT, reason: 'intent_chat_default' };
 }
 
@@ -264,9 +266,20 @@ function resolveModel(deps, classification, selected, workerType) {
   return mode;
 }
 
+function preferredWorkSkill(taskText) {
+  const routes = [
+    [/\b(?:foundups kitchen|(?:check|scan|audit|clear|open) (?:the )?kitchen(?=[.!?,;:]|\s+(?:for|and)\b|\s*$)|kitchen (?:menu|queue|tickets?|skills?|rules?|closeout|archive)|mosh\s*pit tickets?|00a (?:closeout|archive))\b/i, 'foundups-kitchen'],
+    [/\b(?:foundups work skill|resume foundups work|foundups work preflight)\b/i, 'foundups-work'],
+    [/\bfoundups? (?:pitch|deck|storyboard)\b/i, 'foundup-pitch-package'],
+    [/\b(?:contact memory|contact (?:by (?:name|alias)|lookup)|contact rolodex)\b/i, 'contact_memory']
+  ];
+  const route = routes.find(([pattern]) => pattern.test(String(taskText || '')));
+  return route ? '.claude/skills/' + route[1] + '/SKILL.md' : null;
+}
+
 module.exports = Object.freeze({
   EFFECT_CEILING, INTERACTION_INTENT, MAX_TURN_CHARS, REASONING_DEPTH,
   SCHEMA_VERSION, admitVoiceTurn, buildUserPrompt, classify, continuationAllowed, createRouting, emptyContextPacket,
-  encodeUntrustedData, isForegroundChat, routeStatus, selectSystemPrompt,
+  encodeUntrustedData, isForegroundChat, preferredWorkSkill, routeStatus, selectSystemPrompt,
   selectUserPrompt, statusText, systemPrompt
 });
