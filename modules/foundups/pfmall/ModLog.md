@@ -1,3 +1,7 @@
+## 2026-12-16 — Document Two-Tier Self-Hosted Wizard (P1) & Paid Managed Mall Control Plane (P2)
+
+- Added the `012`-approved two-tier setup roadmap direction (`P1` Self-Hosted First-Boot Setup Wizard in `FOUNDUPS/fractal-mall` + Authenticated Owner Setup Dashboard in `Foundups-Agent`; `P2` Paid Managed Fractal Mall Control Plane extending `My Mall` addresses) in `modules/foundups/pfmall/ROADMAP.md` (`SPECIFIED_NOT_IMPLEMENTED`). Preserved the `P0` private-staging section (`FME-WAVE-HOSTED-PILOT-20261215`) byte-identical with `HELD_EXTERNAL_GATES` intact. WSP 22/50/97.
+
 ## 2026-12-15 — Align FoundUp Setup & PR Pipeline Skillz (`v0.3.0`) with Kitchen Rules
 
 - Updated `modules/foundups/pfmall/skillz/foundup_setup_and_pr_pipeline/SKILLz.md` (`0.2.0` -> `0.3.0`) to incorporate `00B` communication/handoff rules (no filler, no regurgitation, no trailing questions, silent boot, independent child `WSP_00` -> `WSP_97` verification), top-floated active-only `00 — 0102 Moshpit` (`UNKNOWN` on stale/truncated snapshots), RSI ticket deduplication (`project + outcome + acceptance`, stable `draft_id`), non-strike claim discipline on `ACTIVE` rows with authoritative status tokens (`OPEN`/`CLAIMED`/`VERIFY`=`review_state=PENDING`/`BLOCKED`/`DONE`), and Receipt-Bound `00A` Closeout archiving before clearing own released claims from `0102 Ticket`.
