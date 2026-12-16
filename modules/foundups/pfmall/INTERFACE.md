@@ -247,6 +247,22 @@ rate/abuse limits and release qualification remain separate prerequisites.
 
 ### Cloud Run WAVE host factory — 2026-12-15
 
+Attachment admission update (2026-12-16): `create_wave_app` accepts an optional
+server-owned `attachment_scanner` implementing the synchronous
+`AttachmentScannerPort.scan` contract. The default is `None`: authenticated
+`POST /api/wave/attachments` returns 503 / `ATTACHMENT_SCANNER_UNAVAILABLE`
+before decoding or staging payload bytes. Authentication and edge checks still
+run first. Request JSON cannot select a scanner. An invalid injected scanner
+fails startup; scanner errors, unknown verdicts and infected payloads remain
+rejected by the existing quarantine pipeline. `DefaultCleanScanner` is removed.
+Injection is a trusted host integration seam, not proof of malware-scanning
+quality; qualify a real scanner separately. Synthetic scanners belong in tests.
+
+`Dockerfile.wave` requires the selected portable engine to be staged at
+`vendor/fractal-mall` in its build context and copies it into the image. Missing
+engine source fails the build rather than yielding an image that cannot import
+the WAVE host. Exclude tests, credentials and local state from the build context.
+
 `modules.foundups.pfmall.wave_host.create_wave_app()` constructs an isolated,
 fail-closed FastAPI ASGI application from `WAVE_HOST_POLICY_FILE` (absolute
 regular non-symlink file `<= 32 KiB`, unique JSON keys, explicit

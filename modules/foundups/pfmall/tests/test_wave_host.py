@@ -221,11 +221,66 @@ def test_two_foundup_multi_depth_isolation_and_cross_tenant_denial(tmp_path: Pat
         assert client.post("/api/wave/deltas", headers=contrib_h, json={"wavelet_uri": uri_a0, "base_version": 1, "client_op_id": "op-xref", "resource_owner_tenant": "beta_lab", "ops": [{"kind": "create_blip", "blip_id": "b_x", "body": "Cross"}]}).status_code == 403
 
 
+def test_attachment_upload_without_scanner_fails_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rsa_keypair):
+    priv, pub_pem = rsa_keypair
+    monkeypatch.setenv("WAVE_HOST_POLICY_FILE", str(_write_policy(tmp_path, pub_pem)))
+    app = create_wave_app()
+    owner_h = _auth_headers(priv)
+    wuri = "wave://alpha_hub/tile:alpha_hub:docs/member/main"
+    body = {"wavelet_uri": wuri, "filename": "clean.png", "claimed_mime": "image/png",
+            "content_b64": base64.b64encode(_png_bytes()).decode("ascii")}
+    with TestClient(app, base_url=HOST_BASE_URL) as client:
+        assert client.post("/api/wave/grants", headers=owner_h, json={"wavelet_uri": wuri, "target_principal_id": _principal_for("user_Owner1"), "grant_role": "owner"}).status_code == 200
+        assert client.post("/api/wave/attachments", headers={"Origin": ORIGIN}, json=body).status_code == 401
+        response = client.post("/api/wave/attachments", headers=owner_h, json=body)
+        assert response.status_code == 503
+        assert response.json()["code"] == "ATTACHMENT_SCANNER_UNAVAILABLE"
+        assert response.headers["cache-control"] == "private, no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert client.post("/api/wave/attachments", headers=owner_h, json={**body, "scanner": "CLEAN"}).status_code == 503
+        assert not any(row["event_type"] == "WAVE_ATTACHMENT_STAGED" for row in app.state.wave_host.store.list_audit_log(limit=20))
+
+
+def test_invalid_attachment_scanner_fails_startup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rsa_keypair):
+    _priv, pub_pem = rsa_keypair
+    monkeypatch.setenv("WAVE_HOST_POLICY_FILE", str(_write_policy(tmp_path, pub_pem)))
+    with pytest.raises(RuntimeError, match="wave_host_configuration_invalid"):
+        create_wave_app(attachment_scanner=object())
+
+
+@pytest.mark.parametrize("verdict", ["ERROR", "UNKNOWN", "RAISE"])
+def test_configured_scanner_failure_never_issues_download(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rsa_keypair, verdict):
+    priv, pub_pem = rsa_keypair
+    monkeypatch.setenv("WAVE_HOST_POLICY_FILE", str(_write_policy(tmp_path, pub_pem)))
+
+    class FailedScanner:
+        def scan(self, raw_bytes: bytes, *, detected_mime: str, sha256_digest: str):
+            if verdict == "RAISE":
+                raise RuntimeError("synthetic_scanner_unavailable")
+            return {"verdict": verdict, "detail": "synthetic_failure"}
+
+    app = create_wave_app(attachment_scanner=FailedScanner())
+    owner_h = _auth_headers(priv)
+    wuri = "wave://alpha_hub/tile:alpha_hub:docs/member/main"
+    with TestClient(app, base_url=HOST_BASE_URL) as client:
+        assert client.post("/api/wave/grants", headers=owner_h, json={"wavelet_uri": wuri, "target_principal_id": _principal_for("user_Owner1"), "grant_role": "owner"}).status_code == 200
+        response = client.post("/api/wave/attachments", headers=owner_h, json={"wavelet_uri": wuri, "filename": "clean.png", "claimed_mime": "image/png", "content_b64": base64.b64encode(_png_bytes()).decode("ascii")})
+        assert response.status_code == 400
+        assert "signed_download" not in response.json()
+        assert not any(row["event_type"] == "WAVE_ATTACHMENT_STAGED" for row in app.state.wave_host.store.list_audit_log(limit=20))
+
+
 def test_attachment_quarantine_signed_download_and_revocation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rsa_keypair):
     priv, pub_pem = rsa_keypair
     policy_file = _write_policy(tmp_path, pub_pem)
     monkeypatch.setenv("WAVE_HOST_POLICY_FILE", str(policy_file))
-    app = create_wave_app()
+    class SyntheticCleanScanner:
+        """Controlled test fixture; never a deployed malware scanner."""
+
+        def scan(self, raw_bytes: bytes, *, detected_mime: str, sha256_digest: str):
+            return {"verdict": "CLEAN", "detail": "synthetic_test_only"}
+
+    app = create_wave_app(attachment_scanner=SyntheticCleanScanner())
     owner_h = _auth_headers(priv, sub="user_Owner1")
     contrib_h = _auth_headers(priv, sub="user_Contrib1", sid="sess_Contrib2")
     contrib_pid = _principal_for("user_Contrib1")

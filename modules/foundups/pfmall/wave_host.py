@@ -151,14 +151,6 @@ def _extract_verified_sid(headers: Mapping[str, Any], policy: ClerkIntakePolicy)
     return sid if isinstance(sid, str) and sid else "sess_verified"
 
 
-class DefaultCleanScanner:
-    """Default fail-closed attachment scanner returning CLEAN after magic inspection."""
-
-    def scan(self, raw_bytes: bytes, *, detected_mime: str, sha256_digest: str) -> Mapping[str, Any]:
-        _ = (raw_bytes, detected_mime, sha256_digest)
-        return {"verdict": "CLEAN", "detail": "magic_and_structure_verified"}
-
-
 @dataclass
 class WaveHostRuntime:
     """Server-owned WAVE runtime bundle attached to FastAPI app.state.wave_host."""
@@ -222,9 +214,16 @@ def _secret_from_env(env_key: str, *, min_len: int) -> bytes:
 def create_wave_app(
     *,
     postgres_connection_factory: Optional[Callable[[], Any]] = None,
+    attachment_scanner: Optional[Any] = None,
 ) -> FastAPI:
-    """Fail-closed Cloud Run / local-staging WAVE ASGI factory."""
+    """WAVE host; uploads require an explicitly supplied server-owned scanner.
+
+    Structural validation is not a malware scan. The default CLI factory leaves
+    uploads unavailable; a qualified integration may inject AttachmentScannerPort.
+    """
     try:
+        if attachment_scanner is not None and not callable(getattr(attachment_scanner, "scan", None)):
+            raise ValueError("invalid_attachment_scanner")
         cfg = _load_policy_config()
         clerk_policy = ClerkIntakePolicy(cfg["issuer"], tuple(cfg["authorized_parties"]), cfg["public_key_pem"])
         auth_policy = ClerkWaveAuthPolicy(clerk_policy=clerk_policy, principal_roles=cfg["principal_roles"])
@@ -308,7 +307,7 @@ def create_wave_app(
     runtime = WaveHostRuntime(
         auth_policy=auth_policy, store=store, access=access, service=service,
         edge_guard=edge_guard, delegated_authority=delegated_authority,
-        attachments=attachments, attachment_scanner=DefaultCleanScanner(),
+        attachments=attachments, attachment_scanner=attachment_scanner,
         kitchen=kitchen, storage_backend=storage_backend,
         asset_base_url=asset_base_url, denied_prefixes=denied_prefixes,
     )
@@ -327,6 +326,6 @@ def create_wave_app(
 
 
 __all__ = [
-    "ClerkAuthError", "ClerkWaveAuthPolicy", "DefaultCleanScanner",
+    "ClerkAuthError", "ClerkWaveAuthPolicy",
     "PostgresKitchenWorkflow", "WaveHostRuntime", "create_wave_app",
 ]
