@@ -22,9 +22,12 @@ derived-projection pattern. Context:
   be on `PUBLIC_ALLOWLIST`. Any non-allowlisted field - especially a known
   member-scoped key from the runtime catalog (`videos`, `subscriber_count`,
   `creator_id`, `entry_url`, ...) - REJECTS the projection.
-- **B. Derived-from-registry**: every projection entry corresponds to a registry
-  entry; no invented entries; field values match the registry projection (drift
-  check); not-portfolio entities never appear.
+- **B. Derived-from-registry & deterministic bijection**: every projection entry corresponds to a
+  unique registry entry; no invented entries; required projected fields are present; omitted null optional
+  fields stay omitted; field values match the registry projection (drift check); not-portfolio entities never appear;
+  every portfolio-eligible registry entity MUST appear exactly once (`B_missing`, `B_duplicate`);
+  envelope metadata, deterministic entity order, and parsed equivalence match `generate_projection(registry)`
+  (`B_envelope`, `B_order`, `B_drift`). An empty `entities` list passes only when zero eligible entities exist.
 - **C. No runtime-catalog dependency**: the projection path never reads
   `public/member/mall-video-catalog.json`. The member catalog's keys are used
   only as the named forbidden set.
@@ -91,3 +94,7 @@ under a mocked browser. Node is required for those route behavior tests; they
 do not establish live browser authentication, deployment or runtime readiness.
 Schema controls use the existing `jsonschema` dependency declared in
 `modules/foundups/requirements.txt`.
+
+CI workflows `.github/workflows/validate-esingularity.yml` and `.github/workflows/ci.yml`
+run `pytest` on `modules/foundups/public_catalog_projector/tests` together with
+`--check` and `--validate` so omitted, duplicate, or drifted projections fail CI.
