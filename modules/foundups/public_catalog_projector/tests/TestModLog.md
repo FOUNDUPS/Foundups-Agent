@@ -1,5 +1,9 @@
 # Public catalog projector test inventory
 
+## 2026-12-17 — Roster review (WSP 50, 97, 109)
+
+Added cases for invalid identity and entity input, boolean/number swaps and envelope key order. Check both CLI exit codes and diagnostic output.
+
 ## 2026-12-17 — Bidirectional roster parity, determinism, and approved footer alignment (`MALL-REGISTRY-LANDING-20261208#ROSTER-PARITY`)
 
 - Extended `modules/foundups/public_catalog_projector/tests/test_projector.py` with red-before-green regressions for omitted eligible entries (`B_missing`), duplicate entries (`B_duplicate`), equal-count duplicate substitutions, populated-to-empty catalogs vs valid empty-to-empty, missing/unexpected fields, entity/field ordering (`B_order`), top-level envelope drift (`B_envelope`), duplicate registry IDs (`SourceError`), deterministic double-generation, and CLI `--validate` exit `1`.

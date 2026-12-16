@@ -1,3 +1,7 @@
+## 2026-12-17 — Roster review (WSP 50, 97, 109)
+
+Reject boolean/number substitutions and reordered envelope keys. Invalid projected identities produce rule B diagnostics. Structural input failures during validation follow the documented CLI exit 2 path. Eligibility, public fields and generated catalog stay unchanged.
+
 ## 2026-12-17: Enforce bidirectional roster parity and regenerate Exchange catalog (`MALL-REGISTRY-LANDING-20261208#ROSTER-PARITY`)
 
 - **Why**: `public/f/public_catalog.json` omitted eligible `classaction` (`6/7` on `main`), while `validate_projection` only blocked leaked ineligible/unknown entries (`--validate` exited `0` on omitted, duplicate, equal-count substituted, and empty catalogs), and `validate-esingularity.yml` / `ci.yml` did not run projector unit tests.

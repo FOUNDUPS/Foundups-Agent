@@ -644,8 +644,8 @@ def test_write_projection_twice_is_byte_deterministic(tmp_path: Path):
     assert bytes1 == bytes2
 
 
-@pytest.mark.parametrize("mode", ["missing", "duplicate_substitution", "empty"])
-def test_cli_validate_exit_1_on_incomplete_or_duplicate_artifact(tmp_path: Path, mode: str):
+@pytest.mark.parametrize("mode", ["missing", "duplicate_substitution", "empty", "invalid_id", "invalid_entity"])
+def test_cli_validate_rejects_incomplete_or_malformed_artifact(tmp_path: Path, mode: str):
     repo = tmp_path
     (repo / "modules/foundups").mkdir(parents=True)
     (repo / "WSP_framework").mkdir()
@@ -659,6 +659,10 @@ def test_cli_validate_exit_1_on_incomplete_or_duplicate_artifact(tmp_path: Path,
         proj["entities"] = [proj["entities"][0]]
     elif mode == "duplicate_substitution":
         proj["entities"] = [deepcopy(proj["entities"][0]), deepcopy(proj["entities"][0])]
+    elif mode == "invalid_entity":
+        proj["entities"][0] = None
+    elif mode == "invalid_id":
+        proj["entities"][0]["foundup_id"] = []
     elif mode == "empty":
         proj["entities"] = []
     (repo / "public/f/public_catalog.json").write_text(
@@ -677,4 +681,25 @@ def test_cli_validate_exit_1_on_incomplete_or_duplicate_artifact(tmp_path: Path,
         capture_output=True,
         text=True,
     )
-    assert result.returncode == 1, result.stdout + result.stderr
+    assert "Traceback" not in result.stderr
+    if mode == "invalid_entity":
+        assert result.returncode == 2 and "JSON object" in result.stderr
+    else:
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert "foundup_id" in result.stdout
+
+
+@pytest.mark.parametrize("key,value", [("portfolio_ready", 0), ("portfolio_priority", True)])
+def test_validator_distinguishes_boolean_and_number(key, value):
+    registry = _registry()
+    projection = generate_projection(registry)
+    alpha = next(e for e in projection["entities"] if e["foundup_id"] == "alpha")
+    alpha[key] = value
+    assert not validate_projection(projection, registry).is_safe
+
+
+def test_validator_rejects_reordered_envelope():
+    registry = _registry()
+    projection = generate_projection(registry)
+    reordered = dict(reversed(list(projection.items())))
+    assert not validate_projection(reordered, registry).is_safe

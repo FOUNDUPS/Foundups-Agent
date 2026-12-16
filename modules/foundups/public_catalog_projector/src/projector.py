@@ -311,11 +311,15 @@ def _visible_alias(entry: Dict[str, Any]) -> Optional[str]:
 
 def rule_alias_projection(projection: Dict[str, Any], registry: Dict[str, Any]) -> List[Violation]:
     """Validate global reservations and exact optional alias presence/value."""
+    _validate_projection_shape(projection)
+    reg = _index_registry(registry)
     _validate_alias_reservations(registry)
     out: List[Violation] = []
-    reg = _index_registry(registry)
     for entity in projection["entities"]:
-        expected = _visible_alias(reg.get(entity.get("foundup_id"), {}))
+        fid = entity.get("foundup_id")
+        if not isinstance(fid, str):
+            continue  # Rule B reports invalid identities before any lookup.
+        expected = _visible_alias(reg.get(fid, {}))
         present = "public_discovery_alias" in entity
         actual = entity.get("public_discovery_alias")
         if present != (expected is not None) or actual != expected:
@@ -364,8 +368,8 @@ def generate_projection(registry: Dict[str, Any]) -> Dict[str, Any]:
     and sorts by ``portfolio_priority`` (nulls last) then ``foundup_id`` for a
     deterministic, diff-stable artifact.
     """
-    _validate_alias_reservations(registry)
     _index_registry(registry)
+    _validate_alias_reservations(registry)
     entries: List[Dict[str, Any]] = []
     for reg_entry in registry["entities"]:
         if reg_entry.get("portfolio_status") in PORTFOLIO_ELIGIBLE_STATUSES:
@@ -541,7 +545,7 @@ def rule_B_derived_from_registry(
                 )
                 continue
             expected = expected_entry[key]
-            if actual != expected:
+            if type(actual) is not type(expected) or actual != expected:
                 out.append(
                     Violation(
                         rule_id="B",
@@ -662,6 +666,11 @@ def rule_B_deterministic_equivalence(
                 )
             )
 
+    if projection.keys() == expected.keys() and list(projection) != list(expected):
+        out.append(Violation("B_order", "error", "<projection>", "fields",
+                             list(expected), list(projection),
+                             "Top-level field order differs from generator output"))
+
     extra_top = sorted(set(projection.keys()) - set(expected.keys()))
     for extra_key in extra_top:
         out.append(
@@ -680,6 +689,7 @@ def rule_B_deterministic_equivalence(
     actual_ids = [e.get("foundup_id") for e in projection["entities"]]
     if (
         len(actual_ids) == len(expected_ids)
+        and all(isinstance(fid, str) for fid in actual_ids)
         and set(actual_ids) == set(expected_ids)
         and len(set(actual_ids)) == len(actual_ids)
         and actual_ids != expected_ids
