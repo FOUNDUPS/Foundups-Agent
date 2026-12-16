@@ -1,3 +1,22 @@
+## 2026-12-16 — WAVE pilot changelog exact binding candidate
+
+PR2591 security job153381356796 reported one tracked-tree `generic-api-key`
+finding at `modules/communication/moltbot_bridge/ModLog.md:4288`; introduced
+history had zero unreviewed findings. The19-line repair entry moved the already
+reviewed passage from line4269. The complete prior file at
+`b71863b8f09ea597fc662512640df504db56b060` is an exact byte suffix of the file at
+`9b9750d7b17610dc9e5aa829f93bf7239007b9cd`, including the flagged line.
+Prior approval fingerprint:
+`74ccfcd649b4653f03e2417b0e2d95278ccbf218223e7784c9fea5321bcbf005`.
+Candidate file SHA256:
+`65b3ae6007c2449ad0179b330d34e39ba30c2b5199d02aeee01255df516c76f9`.
+Append only the exact file/rule/line fingerprint:
+`dd03a3c85e4e26dbb34b726589e2958af813a5b7bcba2531a02a6bb51bdefefb`.
+All prior entries are retained in order; no matched value, path exception,
+scanner/config/workflow change or history waiver is introduced. This is builder
+source-comparison evidence awaiting independent re-review with the caller fix;
+it is not independent approval. Fresh canonical tree/history checks required.
+
 ## PR #2543 — Red Dog digest and bridge ModLog renewals
 
 The [security job on the original PR head](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/48173841020/job/147858507862) failed at the blocking scan. The evaluated merge was [049901c](https://github.com/FOUNDUPS/Foundups-Agent/commit/049901c97410ac55cb596c1fb428801fda9aaf3b), from [head afe5c5c](https://github.com/FOUNDUPS/Foundups-Agent/commit/afe5c5cd1732300f63955bbb66870dc47b6f83d9) and [base 4513d15](https://github.com/FOUNDUPS/Foundups-Agent/commit/4513d150bd5da1b24de45db6e715abdb8bf44ba8).
