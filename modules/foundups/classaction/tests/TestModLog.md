@@ -1,5 +1,13 @@
 # ClassAction Test ModLog
 
+## 2026-12-17 — Restore six legacy UI test fixtures
+
+The legacy directory was ignored in the composed branch. All four UI contract
+checks failed in an isolated checkout. Restore the six tracked test assets from
+3bd7edd513 under tests only, with end-of-file whitespace normalized. The
+ClassAction and WAVE host suites then passed 64 tests before whitespace cleanup.
+WSP 22, 50 and 97.
+
 ## 2026-12-17 — Cross-Client AutoPost + Mall Integration Suite (`autopost-mall-integration-20261217`)
 
 - Added `modules/foundups/classaction/tests/test_autopost_mall_integration.py` (`3/3 PASS`) invoking `public/member/tests/mall_autopost_bridge_vm.mjs` (`4/4 PASS`) and testing FastAPI `/pfmall/classaction/reactions/{intent,attach,moderate,withdraw,provider-sync}` + `GET /pfmall/classaction/reactions` with synthetic media & mocked YouTube verifier: direct entry, malformed/cross-origin caller rejection, stale document edition rejection (`422`), wrong principal (`403`/`409`), wrong tenant (`403`), mid-session revoked access (`403`), repeated submit idempotency (`201` -> `200`, `409` conflict), partial attach policy failure (`422`) and verifier outage (`503`), provider drift delisting, zero private leaks, and explicit WAVE `/api/wave/attachments` `503` separation.
@@ -33,4 +41,3 @@
 ## 2026-12-02 — Initial Stage 1/2 Fixture-Backed Suite (`CA-HIVE-POC-20261202`)
 - Created `test_classaction_contracts.py`, `test_classaction_gate_and_quarantine.py`, and `test_classaction_ui_contract.py`.
 - Reused `ClerkIntakePolicy` RS256 verification and `cryptography` Ed25519 keys ephemerally in test fixtures only (no committed private keys).
-

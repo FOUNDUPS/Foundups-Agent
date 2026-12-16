@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { webcrypto as crypto } from 'node:crypto';
 
 const memberDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const publicDir = dirname(memberDir);
@@ -340,6 +341,7 @@ function createHarness({ href = 'https://play.foundups.com/member/?foundup=class
   };
 
   const sandbox = vm.createContext({
+    crypto,
     window: win,
     document: doc,
     location: locationObj,
@@ -500,7 +502,7 @@ await check('composed ClassAction -> AutoPost popup -> postMessage -> /attach ro
           };
         }
         assert.equal(body.intent_token, 'ca_ri_real_server_token_001');
-        assert.equal(body.idempotency_key, 'idem-autopost-001');
+        assert.equal(body.idempotency_key, tabId);
         assert.equal(body.video_id, 'dQw4w9WgXcQ');
         return {
           ok: true,
@@ -554,7 +556,9 @@ await check('composed ClassAction -> AutoPost popup -> postMessage -> /attach ro
   const popup = h.openedPopups[0];
   const popupUrl = new URL(popup.location.href);
   assert.equal(popupUrl.origin, bridge.AUTOPOST_ORIGIN);
-  assert.equal(popupUrl.searchParams.get('reaction_intent'), 'ca_ri_real_server_token_001');
+  const tabId = popupUrl.searchParams.get('reaction_intent');
+  assert.match(tabId, /^tab_[a-f0-9-]{36}$/);
+  assert.ok(!popupUrl.href.includes('ca_ri_'), 'Server intent must stay with the Mall');
   assert.equal(popupUrl.searchParams.get('return_to'), handoff.returnTo);
   assert.equal(popupUrl.searchParams.get('max_duration_sec'), '60');
   assert.equal(popupUrl.searchParams.get('privacy'), 'unlisted');
@@ -564,12 +568,12 @@ await check('composed ClassAction -> AutoPost popup -> postMessage -> /attach ro
   await h.win.dispatchWindowEvent('message', {
     origin: 'https://evil.example',
     source: popup,
-    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_rogue_01', intentId: 'ca_ri_real_server_token_001' }
+    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_rogue_01', intentId: tabId }
   });
   await h.win.dispatchWindowEvent('message', {
     origin: bridge.AUTOPOST_ORIGIN,
     source: { fake: true },
-    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_rogue_02', intentId: 'ca_ri_real_server_token_001' }
+    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_rogue_02', intentId: tabId }
   });
   assert.equal(popup._messages.length, 0);
 
@@ -577,7 +581,7 @@ await check('composed ClassAction -> AutoPost popup -> postMessage -> /attach ro
   await h.win.dispatchWindowEvent('message', {
     origin: bridge.AUTOPOST_ORIGIN,
     source: popup,
-    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_ready_001', intentId: 'ca_ri_real_server_token_001' }
+    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_ready_001', intentId: tabId }
   });
   assert.equal(popup._messages.length, 1);
   assert.equal(popup._messages[0].targetOrigin, bridge.AUTOPOST_ORIGIN);
@@ -589,9 +593,9 @@ await check('composed ClassAction -> AutoPost popup -> postMessage -> /attach ro
     channel: 'classaction.autopost.v1',
     type: 'attach',
     requestId: 'req_attach_001',
-    intentId: 'ca_ri_real_server_token_001',
+    intentId: tabId,
     payload: {
-      idempotency_key: 'idem-autopost-001',
+      idempotency_key: tabId,
       video_id: 'dQw4w9WgXcQ',
       duration_ms: 42000,
       segment_count: 1,
@@ -604,6 +608,13 @@ await check('composed ClassAction -> AutoPost popup -> postMessage -> /attach ro
       title: 'Hencely analysis'
     }
   };
+  // A mismatched idempotency key must fail before any attachment request.
+  await h.win.dispatchWindowEvent('message', {
+    origin: bridge.AUTOPOST_ORIGIN, source: popup,
+    data: { ...attachMsg, requestId: 'req_wrong_key', payload: { ...attachMsg.payload, idempotency_key: 'other_tab' } }
+  });
+  assert.equal(attachCalls, 0);
+  assert.equal(popup._messages.pop().data.ok, false);
   await h.win.dispatchWindowEvent('message', { origin: bridge.AUTOPOST_ORIGIN, source: popup, data: attachMsg });
   assert.equal(popup._messages.length, 2);
   assert.equal(popup._messages[1].data.ok, false);
@@ -617,6 +628,7 @@ await check('composed ClassAction -> AutoPost popup -> postMessage -> /attach ro
   assert.equal(popup._messages.length, 3);
   assert.equal(popup._messages[2].data.ok, true);
   assert.equal(popup._messages[2].data.reaction_id, 'ca_rx_attached_001');
+  assert.ok(!JSON.stringify(popup._messages).includes('ca_ri_'), 'No server intent in replies');
 
   // Restoring from reaction return bookmark restores query, selection, reading anchor, and scroll.
   h.setHref(handoff.returnTo);

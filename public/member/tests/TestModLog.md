@@ -1,3 +1,11 @@
+## 2026-12-17 — AutoPost correlation and retry regression
+
+The bridge VM checks that server intents stay out of URLs and replies, a
+different tab key cannot attach and a failed attachment is retryable. A paired
+offline run with AutoPost 35edcb3 exercised its real parser, opener and journal
+with a simulated provider. One upload and two attachment attempts completed.
+No hosted or physical-device checks are implied. WSP 22, 71 and 97.
+
 ## 2026-12-17 — Composed Mall + ClassAction + AutoPost Bridge VM & Camera Return Tests (`autopost-mall-integration-20261217`)
 
 - Added `public/member/tests/mall_autopost_bridge_vm.mjs` (4 checks): exercises real `mall-video-projection.js`, `mall-state-restore.js`, `mall-tile-graph-client.js`, `classaction-reaction-bridge.js`, `mall-tile-field.js`, and `public/member/index.html` script wiring for Frozen Allowlist `cameraDestination()`, guest anonymous boot, `signInFromReader` / `takeReaderReturn`, verified `AUTOPOST_ORIGIN` popup `postMessage` + `/pfmall/classaction/reactions/{intent,attach}` round-trip, transient attach failure retry, reading anchor/scroll restoration, and zero WAVE `/api/wave/attachments` or Shop/Kosei substitution.

@@ -1,3 +1,13 @@
+## 2026-12-17 — Mall member shell exact binding candidate
+
+The camera bridge changed the file digest of public/member/index.html at
+459101361. The first 30 lines, including the public Clerk configuration at
+line 28, match d6cfb9a19. The generic-api-key finding previously bound to
+2717b68263d55e002a2d828710bd1097e9c66802eb52062d9b819cef2e2bbf83 now maps to
+74af5b06d50de2d2adf11165a27b64c596f381b4da9e06bdd401f0b6fc10b429.
+Only this file digest, rule and line are proposed for renewed review.
+No scanner rules or history checks changed. Independent review remains pending.
+
 ## 2026-12-16 — WAVE pilot changelog exact binding candidate
 
 PR2591 security job153381356796 reported one tracked-tree `generic-api-key`

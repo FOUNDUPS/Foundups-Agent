@@ -1,5 +1,11 @@
 # Member Area Module Change Log
 
+## 2026-12-17 — Keep capture authorization in the originating Mall
+
+Give each camera popup a fresh tab UUID and require it on attachment retries.
+Only the same-origin Mall request uses the server intent. AutoPost rejects
+server intent tokens in camera URLs. WSP 50, 71, 97 and 102 §8A.
+
 ## 2026-12-17 — Compose PR #2439 Camera Return, PR #2510 ClassAction Routes, and AutoPost Reaction Bridge (`autopost-mall-integration-20261217`)
 
 - Ported PR `#2439` (`8b7a50ca7`) dock & camera return work onto `origin/main` (`d6cfb9a19`): `addVideoPosition` preference (`mall-state-restore.js`, `mall-tile-field.js`, `mall_admission_preferences_vm.mjs`), `pagehide`/`pageshow` `scopedPageHidden` guard, `rememberCameraFocus`/`restoreCameraFocus`/`scheduleCameraFocus` (`mall-video-projection.js`), paged video grid dock clearance (`mall-tile-field.css`), and `mall_camera_return_browser.py`.

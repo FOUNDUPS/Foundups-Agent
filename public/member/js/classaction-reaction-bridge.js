@@ -191,9 +191,9 @@
     note.textContent = message;
   }
 
-  function buildAutoPostUrl(intentToken, validatedReturnTo) {
+  function buildAutoPostUrl(tabId, validatedReturnTo) {
     const camera = new URL(AUTOPOST_ORIGIN + '/');
-    camera.searchParams.set('reaction_intent', intentToken);
+    camera.searchParams.set('reaction_intent', tabId);
     camera.searchParams.set('return_to', validatedReturnTo);
     camera.searchParams.set('max_duration_sec', '60');
     camera.searchParams.set('privacy', 'unlisted');
@@ -241,8 +241,9 @@
         throw new Error('Invalid capture intent.');
       }
       if (pending !== session || popup.closed) throw new Error('Capture canceled.');
-      session.intentId = result.intent_token;
-      const destUrl = buildAutoPostUrl(result.intent_token, result.return_to);
+      // Only the Mall retains the server intent. The camera gets a per-popup correlation ID.
+      session.intentId = 'tab_' + crypto.randomUUID();
+      const destUrl = buildAutoPostUrl(session.intentId, result.return_to);
       if (popup.location && typeof popup.location.replace === 'function') {
         popup.location.replace(destUrl);
       } else {
@@ -304,7 +305,7 @@
     try {
       if (message.type === 'attach') {
         const p = message.payload;
-        if (!isValidAttachPayload(p)) throw new Error('Invalid attach payload.');
+        if (!isValidAttachPayload(p) || p.idempotency_key !== session.intentId) throw new Error('Invalid attach payload.');
         const result = await request('/attach', {
           method: 'POST',
           body: JSON.stringify({

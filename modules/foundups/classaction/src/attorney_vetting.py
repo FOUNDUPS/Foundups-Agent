@@ -111,4 +111,3 @@ def evaluate_vetting_packet(packet: VettingPacket) -> VettingDecision:
         reasons=["counsel_admitted_with_coverage_limits_and_revalidation_bound"],
         admitted=True,
     )
-

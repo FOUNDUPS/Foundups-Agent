@@ -109,4 +109,3 @@ def screen_sensitive_patterns(text: str) -> OpsecScreeningResult:
         ),
         storage_model=STORAGE_BOUNDARY_LABEL,
     )
-

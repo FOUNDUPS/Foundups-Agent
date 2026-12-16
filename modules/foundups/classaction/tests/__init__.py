@@ -1,2 +1,1 @@
 """ClassAction FoundUp test suite."""
-
