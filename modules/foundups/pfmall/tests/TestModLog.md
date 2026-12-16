@@ -1,5 +1,10 @@
 # p.fMALL Test ModLog
 
+## 2026-12-17 — Verify pfmall + ClassAction + WAVE 503 Boundary (`autopost-mall-integration-20261217`)
+
+- Re-verified `modules/foundups/pfmall/tests/` alongside `modules/foundups/pfmall/guest_directory --check` (`15` public entries) and cross-client `modules/foundups/classaction/tests/test_autopost_mall_integration.py` confirming `/api/wave/attachments` remains fail-closed (`503 ATTACHMENT_SCANNER_UNAVAILABLE`) and ClassAction AutoPost capture never routes through WAVE.
+- WSP 22/50/97.
+
 ## 2026-12-16 — WAVE attachment scanner admission regression
 
 - Test-first reproduction: an authenticated structurally valid upload returned

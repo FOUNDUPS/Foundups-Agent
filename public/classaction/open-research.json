@@ -1,0 +1,627 @@
+{
+  "schema_version": "classaction.guest_research.v1",
+  "scope": "public_mall",
+  "root_tile_id": "tile:foundup:classaction",
+  "tiles": {
+    "tile:foundup:classaction": {
+      "tile_id": "tile:foundup:classaction",
+      "display_name": "ClassAction",
+      "tile_kind": "foundup_venture",
+      "visibility_scope": "public",
+      "parent_tile_id": null,
+      "children_tile_ids": [
+        "tile:classaction:CUBE-CA-001",
+        "tile:classaction:CUBE-CA-003",
+        "tile:classaction:CUBE-CA-004",
+        "tile:classaction:CUBE-CA-002",
+        "tile:classaction:TILE-PLUS-PROPOSE",
+        "tile:classaction:TILE-DOC-00",
+        "tile:classaction:action.attorney_portal",
+        "tile:classaction:action.skills_feedback",
+        "tile:classaction:TILE-DOC-03",
+        "tile:classaction:TILE-DOC-05"
+      ],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "foundup_id": "classaction",
+        "foundup_kind": "application",
+        "legal_disclaimer": "Not a law firm. No legal advice. Submission creates no attorney-client relationship."
+      }
+    },
+    "tile:classaction:CUBE-CA-001": {
+      "tile_id": "tile:classaction:CUBE-CA-001",
+      "display_name": "Starlink — Iran Conflict",
+      "tile_kind": "community_fractal",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [
+        "tile:classaction:TILE-DOC-01",
+        "tile:classaction:TILE-DOC-04"
+      ],
+      "dag_edges": {
+        "cross_links": [
+          "tile:classaction:TILE-DOC-00",
+          "tile:classaction:TILE-DOC-02",
+          "tile:classaction:TILE-DOC-03",
+          "tile:classaction:TILE-DOC-05"
+        ],
+        "calls": [
+          "tile:classaction:action.harmed",
+          "tile:classaction:action.attorney_portal",
+          "tile:classaction:action.add_documentation",
+          "tile:classaction:action.assign_compute",
+          "tile:classaction:action.reaction_video"
+        ]
+      },
+      "metadata": {
+        "classaction_case_id": "CUBE-CA-001",
+        "foundup_kind": "application",
+        "legal_procedure_status": "no_filing_verified_in_scope",
+        "traction": {
+          "status_label": "PRE-SUIT / DISPUTED",
+          "supporters_count": 0,
+          "verified_claimants_count": 0,
+          "compute_assigned_cu": 0,
+          "traction_disclosure": "PRE-SUIT / DISPUTED — notes SpaceX & Pentagon denials; traction metrics reflect verified non-synthetic activity (0 live)."
+        },
+        "summary": "Journalism is attributed reporting only. SpaceX and Pentagon officials disputed or denied claims; Iran Foreign Ministry called smuggled hardware 'lawful spoils'. No court filing verified within public web search scope as of 2026-12-02.",
+        "source_url": "https://www.washingtonpost.com/national-security/2026/11/28/iran-used-elon-musks-starlink-internet-satellite-system-attack-us/",
+        "docket": "",
+        "case_actions": [
+          "tile:classaction:action.harmed",
+          "tile:classaction:action.attorney_portal",
+          "tile:classaction:action.add_documentation",
+          "tile:classaction:action.assign_compute",
+          "tile:classaction:action.reaction_video"
+        ]
+      }
+    },
+    "tile:classaction:CUBE-CA-003": {
+      "tile_id": "tile:classaction:CUBE-CA-003",
+      "display_name": "Starlink — Ukraine Disruptions",
+      "tile_kind": "community_fractal",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [
+          "tile:classaction:TILE-DOC-00",
+          "tile:classaction:TILE-DOC-01",
+          "tile:classaction:TILE-DOC-02",
+          "tile:classaction:TILE-DOC-03",
+          "tile:classaction:TILE-DOC-04",
+          "tile:classaction:TILE-DOC-05"
+        ],
+        "calls": [
+          "tile:classaction:action.harmed",
+          "tile:classaction:action.attorney_portal",
+          "tile:classaction:action.add_documentation",
+          "tile:classaction:action.assign_compute",
+          "tile:classaction:action.reaction_video"
+        ]
+      },
+      "metadata": {
+        "classaction_case_id": "CUBE-CA-003",
+        "foundup_kind": "application",
+        "legal_procedure_status": "researched",
+        "traction": {
+          "status_label": "CONGRESSIONAL OVERSIGHT",
+          "supporters_count": 0,
+          "verified_claimants_count": 0,
+          "compute_assigned_cu": 0,
+          "traction_disclosure": "CONGRESSIONAL OVERSIGHT — Rep. Himes & Sens. Shaheen/Coons record-preservation inquiries."
+        },
+        "summary": "Grounded in Nov 2026 congressional oversight record-preservation requests; no judicial liability finding or certified class.",
+        "source_url": "Nov 2026 Rep. Himes & Sens. Shaheen/Coons record-preservation & congressional oversight inquiries",
+        "docket": "",
+        "case_actions": [
+          "tile:classaction:action.harmed",
+          "tile:classaction:action.attorney_portal",
+          "tile:classaction:action.add_documentation",
+          "tile:classaction:action.assign_compute",
+          "tile:classaction:action.reaction_video"
+        ]
+      }
+    },
+    "tile:classaction:CUBE-CA-004": {
+      "tile_id": "tile:classaction:CUBE-CA-004",
+      "display_name": "Starlink — Launch / FCC & Environmental",
+      "tile_kind": "community_fractal",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [
+          "tile:classaction:TILE-DOC-00",
+          "tile:classaction:TILE-DOC-01",
+          "tile:classaction:TILE-DOC-02",
+          "tile:classaction:TILE-DOC-03",
+          "tile:classaction:TILE-DOC-04",
+          "tile:classaction:TILE-DOC-05"
+        ],
+        "calls": [
+          "tile:classaction:action.harmed",
+          "tile:classaction:action.attorney_portal",
+          "tile:classaction:action.add_documentation",
+          "tile:classaction:action.assign_compute",
+          "tile:classaction:action.reaction_video"
+        ]
+      },
+      "metadata": {
+        "classaction_case_id": "CUBE-CA-004",
+        "foundup_kind": "application",
+        "legal_procedure_status": "no_filing_verified_in_scope",
+        "traction": {
+          "status_label": "TRACKING / PRE-SUIT",
+          "supporters_count": 0,
+          "verified_claimants_count": 0,
+          "compute_assigned_cu": 0,
+          "traction_disclosure": "TRACKING / PRE-SUIT — commercial and regulatory accountability track."
+        },
+        "summary": "Regulatory/environmental tracking only; no certified class action verified in scope.",
+        "source_url": "Commercial & regulatory FCC/environmental orbital and launch accountability track",
+        "docket": "",
+        "case_actions": [
+          "tile:classaction:action.harmed",
+          "tile:classaction:action.attorney_portal",
+          "tile:classaction:action.add_documentation",
+          "tile:classaction:action.assign_compute",
+          "tile:classaction:action.reaction_video"
+        ]
+      }
+    },
+    "tile:classaction:CUBE-CA-002": {
+      "tile_id": "tile:classaction:CUBE-CA-002",
+      "display_name": "NVIDIA — Kistenmacher Securities Class Action",
+      "tile_kind": "community_fractal",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [
+        "tile:classaction:TILE-DOC-02"
+      ],
+      "dag_edges": {
+        "cross_links": [
+          "tile:classaction:TILE-DOC-00",
+          "tile:classaction:TILE-DOC-03",
+          "tile:classaction:TILE-DOC-04",
+          "tile:classaction:TILE-DOC-05"
+        ],
+        "calls": [
+          "tile:classaction:action.harmed",
+          "tile:classaction:action.attorney_portal",
+          "tile:classaction:action.add_documentation",
+          "tile:classaction:action.assign_compute",
+          "tile:classaction:action.reaction_video"
+        ]
+      },
+      "metadata": {
+        "classaction_case_id": "CUBE-CA-002",
+        "foundup_kind": "application",
+        "legal_procedure_status": "complaint_filed",
+        "traction": {
+          "status_label": "ACTIVE FILING",
+          "supporters_count": 0,
+          "verified_claimants_count": 0,
+          "compute_assigned_cu": 0,
+          "docket": "5:26-cv-13448 N.D. Cal. (filed Nov 9, 2026)",
+          "traction_disclosure": "ACTIVE FILING — complaint filed N.D. Cal. Nov 9, 2026."
+        },
+        "summary": "Filed proposed PSLRA securities class action before Hon. Charles R. Breyer; lead plaintiff deadline Jan 8, 2027; initial CMC Feb 12, 2027. Establishes neither class certification, liability, nor court-appointed lead counsel.",
+        "source_url": "https://www.govinfo.gov/app/details/USCOURTS-cand-3_26-cv-13448",
+        "docket": "N.D. Cal. 5:26-cv-13448 (reassigned from 3:26-cv-13448)",
+        "case_actions": [
+          "tile:classaction:action.harmed",
+          "tile:classaction:action.attorney_portal",
+          "tile:classaction:action.add_documentation",
+          "tile:classaction:action.assign_compute",
+          "tile:classaction:action.reaction_video"
+        ]
+      }
+    },
+    "tile:classaction:TILE-DOC-00": {
+      "tile_id": "tile:classaction:TILE-DOC-00",
+      "display_name": "TILE-DOC-00: Start Here & Research Roadmap",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "edition_revision": "sha256:6112b794731da7269473b79ebe58e08180e75d6391c71afa2bfb7d0507d21c36",
+        "as_of_date": "2026-12-02",
+        "open_access_tier": "PUBLIC_OPEN",
+        "visibility_class": "PUBLIC_APPROVED",
+        "source_citations": [
+          "modules/foundups/classaction/ROADMAP.md",
+          "modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md"
+        ],
+        "doc_id": "TILE-DOC-00",
+        "foundup_kind": "card",
+        "applicable_case_ids": [
+          "CUBE-CA-001",
+          "CUBE-CA-002",
+          "CUBE-CA-003",
+          "CUBE-CA-004"
+        ],
+        "sections": [
+          {
+            "section_anchor": "sec-0-orientation",
+            "heading": "1. Public Open Research Charter",
+            "body": "ClassAction organizes public-approved primary records, court dockets, procedural rules, and ethical guardrails under distinct case cubes so topics and defendants never blur together."
+          },
+          {
+            "section_anchor": "sec-0-workflow",
+            "heading": "2. Document <-> Video Reaction Workflow",
+            "body": "Any visitor may read all six public research editions openly. Admitted members can switch into the scoped Video view for a passage, publish a reviewed 60-second unlisted AutoPost reaction after explicit unlisted reshare consent, and return to this exact anchor."
+          },
+          {
+            "section_anchor": "sec-0-holds",
+            "heading": "3. Active Research Holds (PROPOSED_RESEARCH)",
+            "body": "Ukraine battlefield connectivity and Launch-site environmental incidents remain tagged PROPOSED_RESEARCH without claim verification until primary records are audited."
+          }
+        ],
+        "primary_case_id": null,
+        "chapter_excerpt": "## 1. Public Open Research Charter\n\nClassAction organizes public-approved primary records, court dockets, procedural rules, and ethical guardrails under distinct case cubes so topics and defendants never blur together.\n\n## 2. Document <-> Video Reaction Workflow\n\nAny visitor may read all six public research editions openly. Admitted members can switch into the scoped Video view for a passage, publish a reviewed 60-second unlisted AutoPost reaction after explicit unlisted reshare consent, and return to this exact anchor.\n\n## 3. Active Research Holds (PROPOSED_RESEARCH)\n\nUkraine battlefield connectivity and Launch-site environmental incidents remain tagged PROPOSED_RESEARCH without claim verification until primary records are audited."
+      }
+    },
+    "tile:classaction:TILE-DOC-01": {
+      "tile_id": "tile:classaction:TILE-DOC-01",
+      "display_name": "TILE-DOC-01: Legal Feasibility & Precedent (Hencely v. Fluor)",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:classaction:CUBE-CA-001",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "edition_revision": "sha256:e7b78752bcc64de037dc4c302880e4ba780a8f365bfb89573d647de4fc6606d1",
+        "as_of_date": "2026-12-02",
+        "open_access_tier": "PUBLIC_OPEN",
+        "visibility_class": "PUBLIC_APPROVED",
+        "source_citations": [
+          "https://www.supremecourt.gov/opinions/25pdf/24-924_3d9g.pdf",
+          "https://www.washingtonpost.com/national-security/2026/11/28/iran-used-elon-musks-starlink-internet-satellite-system-attack-us/"
+        ],
+        "doc_id": "TILE-DOC-01",
+        "foundup_kind": "card",
+        "applicable_case_ids": [
+          "CUBE-CA-001",
+          "CUBE-CA-003",
+          "CUBE-CA-004"
+        ],
+        "sections": [
+          {
+            "section_anchor": "sec-1-hencely-rule",
+            "heading": "1. Hencely v. Fluor Holding (2026-04-22)",
+            "body": "The Supreme Court held 6-3 that combatant-activities preemption under the FTCA does not bar state tort claims against defense/infrastructure contractors when federal authorities neither ordered nor authorized the specific challenged conduct."
+          },
+          {
+            "section_anchor": "sec-1-ca001-fit",
+            "heading": "2. Bounded Applicability to CUBE-CA-001 Only",
+            "body": "Feasibility depends on establishing unapproved commercial-network conduct, proximate causation, and cognizable civilian injuries in a proper forum. Reported allegations are denied by SpaceX on X and unconfirmed as a filed lawsuit as of 2026-12-02."
+          }
+        ],
+        "primary_case_id": "CUBE-CA-001",
+        "chapter_excerpt": "## 1. Hencely v. Fluor Holding (2026-04-22)\n\nThe Supreme Court held 6-3 that combatant-activities preemption under the FTCA does not bar state tort claims against defense/infrastructure contractors when federal authorities neither ordered nor authorized the specific challenged conduct.\n\n## 2. Bounded Applicability to CUBE-CA-001 Only\n\nFeasibility depends on establishing unapproved commercial-network conduct, proximate causation, and cognizable civilian injuries in a proper forum. Reported allegations are denied by SpaceX on X and unconfirmed as a filed lawsuit as of 2026-12-02."
+      }
+    },
+    "tile:classaction:TILE-DOC-02": {
+      "tile_id": "tile:classaction:TILE-DOC-02",
+      "display_name": "TILE-DOC-02: Rule 23, PSLRA & MDL Procedural Primer",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:classaction:CUBE-CA-002",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "edition_revision": "sha256:27f75954a24f4b89d6d7b1d8042a7cbe434e583ffd45ab43a3bb1b4ee8fffe57",
+        "as_of_date": "2026-12-02",
+        "open_access_tier": "PUBLIC_OPEN",
+        "visibility_class": "PUBLIC_APPROVED",
+        "source_citations": [
+          "Federal Rules of Civil Procedure Rule 23",
+          "15 U.S.C. 78u-4 (PSLRA)",
+          "https://www.govinfo.gov/app/details/USCOURTS-cand-3_26-cv-13448"
+        ],
+        "doc_id": "TILE-DOC-02",
+        "foundup_kind": "card",
+        "applicable_case_ids": [
+          "CUBE-CA-001",
+          "CUBE-CA-002",
+          "CUBE-CA-003",
+          "CUBE-CA-004"
+        ],
+        "sections": [
+          {
+            "section_anchor": "sec-2-rule23",
+            "heading": "1. FRCP Rule 23 Prerequisites",
+            "body": "Any putative class must satisfy Rule 23(a) numerosity, commonality, typicality, and adequacy, plus at least one Rule 23(b) pathway before certification."
+          },
+          {
+            "section_anchor": "sec-2-pslra-docket",
+            "heading": "2. PSLRA Framework in CUBE-CA-002 (N.D. Cal. 5:26-cv-13448)",
+            "body": "Kistenmacher v. NVIDIA Corp. (filed 2026-11-09, reassigned to Hon. Charles R. Breyer) sets a statutory PSLRA lead-plaintiff motion deadline of Jan 8, 2027 and initial CMC on Feb 12, 2027."
+          }
+        ],
+        "primary_case_id": "CUBE-CA-002",
+        "chapter_excerpt": "## 1. FRCP Rule 23 Prerequisites\n\nAny putative class must satisfy Rule 23(a) numerosity, commonality, typicality, and adequacy, plus at least one Rule 23(b) pathway before certification.\n\n## 2. PSLRA Framework in CUBE-CA-002 (N.D. Cal. 5:26-cv-13448)\n\nKistenmacher v. NVIDIA Corp. (filed 2026-11-09, reassigned to Hon. Charles R. Breyer) sets a statutory PSLRA lead-plaintiff motion deadline of Jan 8, 2027 and initial CMC on Feb 12, 2027."
+      }
+    },
+    "tile:classaction:TILE-DOC-03": {
+      "tile_id": "tile:classaction:TILE-DOC-03",
+      "display_name": "TILE-DOC-03: Public Participation & ABA Ethics Safeguards",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "edition_revision": "sha256:84baadf43728cb08e522f6178d6d14bfbf03e39225de0445049bc520f1881027",
+        "as_of_date": "2026-12-02",
+        "open_access_tier": "PUBLIC_OPEN",
+        "visibility_class": "PUBLIC_APPROVED",
+        "source_citations": [
+          "ABA Model Rules of Professional Conduct 5.4, 5.5, 7.3",
+          "modules/foundups/classaction/src/attorney_vetting.py"
+        ],
+        "doc_id": "TILE-DOC-03",
+        "foundup_kind": "card",
+        "applicable_case_ids": [
+          "CUBE-CA-001",
+          "CUBE-CA-002",
+          "CUBE-CA-003",
+          "CUBE-CA-004"
+        ],
+        "sections": [
+          {
+            "section_anchor": "sec-3-non-law-firm",
+            "heading": "1. Non-Law-Firm & No Fee-Splitting Boundary (ABA 5.4 / 5.5)",
+            "body": "Platform compute credits and documentation tools support public research only. They confer zero contingency-fee interest and never substitute for licensed legal representation."
+          },
+          {
+            "section_anchor": "sec-3-solicitation-wall",
+            "heading": "2. No Solicitation & Endorsement Non-Binding Notice (ABA 7.3)",
+            "body": "Coalition preferences and attorney interest registrations are informational and non-binding. Only court orders or direct engagement with vetted counsel establish representation."
+          }
+        ],
+        "primary_case_id": null,
+        "chapter_excerpt": "## 1. Non-Law-Firm & No Fee-Splitting Boundary (ABA 5.4 / 5.5)\n\nPlatform compute credits and documentation tools support public research only. They confer zero contingency-fee interest and never substitute for licensed legal representation.\n\n## 2. No Solicitation & Endorsement Non-Binding Notice (ABA 7.3)\n\nCoalition preferences and attorney interest registrations are informational and non-binding. Only court orders or direct engagement with vetted counsel establish representation."
+      }
+    },
+    "tile:classaction:TILE-DOC-04": {
+      "tile_id": "tile:classaction:TILE-DOC-04",
+      "display_name": "TILE-DOC-04: Venue, Parties & Public Response Matrix",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:classaction:CUBE-CA-001",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "edition_revision": "sha256:d17d303a3ca7e4b3942387adcf7f2b1630c4051acd61708a92f969e86dd87f72",
+        "as_of_date": "2026-12-02",
+        "open_access_tier": "PUBLIC_OPEN",
+        "visibility_class": "PUBLIC_APPROVED",
+        "source_citations": [
+          "https://www.washingtonpost.com/national-security/2026/11/28/iran-used-elon-musks-starlink-internet-satellite-system-attack-us/",
+          "https://www.govinfo.gov/app/details/USCOURTS-cand-3_26-cv-13448"
+        ],
+        "doc_id": "TILE-DOC-04",
+        "foundup_kind": "card",
+        "applicable_case_ids": [
+          "CUBE-CA-001",
+          "CUBE-CA-002",
+          "CUBE-CA-003",
+          "CUBE-CA-004"
+        ],
+        "sections": [
+          {
+            "section_anchor": "sec-4-ca001-parties",
+            "heading": "1. CUBE-CA-001 Parties & Party Response (SpaceX / Starlink)",
+            "body": "Subject: SpaceX / Starlink reporting (2026-11-28). SpaceX issued a public denial on X; Iran Foreign Ministry statements did not confirm military operation. Venue exploratory pending any verified filing."
+          },
+          {
+            "section_anchor": "sec-4-ca002-venue",
+            "heading": "2. CUBE-CA-002 Venue & Docket (NVIDIA / N.D. Cal.)",
+            "body": "Forum: U.S. District Court, Northern District of California, Case No. 5:26-cv-13448 (Kistenmacher v. NVIDIA Corp., filed 2026-11-09). Tracked separately from CUBE-CA-001."
+          }
+        ],
+        "primary_case_id": "CUBE-CA-001",
+        "chapter_excerpt": "## 1. CUBE-CA-001 Parties & Party Response (SpaceX / Starlink)\n\nSubject: SpaceX / Starlink reporting (2026-11-28). SpaceX issued a public denial on X; Iran Foreign Ministry statements did not confirm military operation. Venue exploratory pending any verified filing.\n\n## 2. CUBE-CA-002 Venue & Docket (NVIDIA / N.D. Cal.)\n\nForum: U.S. District Court, Northern District of California, Case No. 5:26-cv-13448 (Kistenmacher v. NVIDIA Corp., filed 2026-11-09). Tracked separately from CUBE-CA-001."
+      }
+    },
+    "tile:classaction:TILE-DOC-05": {
+      "tile_id": "tile:classaction:TILE-DOC-05",
+      "display_name": "TILE-DOC-05: FME Participation & Privacy Disclosure Spec",
+      "tile_kind": "opus_item",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "edition_revision": "sha256:b2044eb53bc5c74f595ca40e1a35829322c7e7c9a6f69f1f0124d5ed500fac4a",
+        "as_of_date": "2026-12-02",
+        "open_access_tier": "PUBLIC_OPEN",
+        "visibility_class": "PUBLIC_APPROVED",
+        "source_citations": [
+          "https://support.google.com/youtube/answer/157177?hl=en",
+          "modules/foundups/classaction/src/intake_adapters.py"
+        ],
+        "doc_id": "TILE-DOC-05",
+        "foundup_kind": "card",
+        "applicable_case_ids": [
+          "CUBE-CA-001",
+          "CUBE-CA-002",
+          "CUBE-CA-003",
+          "CUBE-CA-004"
+        ],
+        "sections": [
+          {
+            "section_anchor": "sec-5-unlisted-disclosure",
+            "heading": "1. YouTube Unlisted Link-Reshare Notice",
+            "body": "Per YouTube unlisted-video rules, anyone who receives or forwards an unlisted video link can view and reshare that link. Members must accept this disclosure before posting a 60s reaction, and open-case guest viewing requires explicit consent and moderator approval."
+          },
+          {
+            "section_anchor": "sec-5-quarantine",
+            "heading": "2. Quarantine & Synthetic Boundary (CA-v1)",
+            "body": "Member submissions and case proposals are validated against CA-v1 quotas and stored in isolated quarantine pending Red Dog analysis and reviewer promotion; nothing overwrites verified public editions automatically."
+          }
+        ],
+        "primary_case_id": null,
+        "chapter_excerpt": "## 1. YouTube Unlisted Link-Reshare Notice\n\nPer YouTube unlisted-video rules, anyone who receives or forwards an unlisted video link can view and reshare that link. Members must accept this disclosure before posting a 60s reaction, and open-case guest viewing requires explicit consent and moderator approval.\n\n## 2. Quarantine & Synthetic Boundary (CA-v1)\n\nMember submissions and case proposals are validated against CA-v1 quotas and stored in isolated quarantine pending Red Dog analysis and reviewer promotion; nothing overwrites verified public editions automatically."
+      }
+    },
+    "tile:classaction:TILE-PLUS-PROPOSE": {
+      "tile_id": "tile:classaction:TILE-PLUS-PROPOSE",
+      "display_name": "+ Propose / Launch a Class Action",
+      "tile_kind": "action_tile",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "foundup_kind": "tool",
+        "classaction_action": "propose_launch",
+        "requires_membership": true,
+        "plus_launch_tile": true,
+        "chapter_excerpt": "Launch a new public research case into CA-v1 Quarantine via Red Dog triage. Membership required to launch."
+      }
+    },
+    "tile:classaction:action.attorney_portal": {
+      "tile_id": "tile:classaction:action.attorney_portal",
+      "display_name": "Attorney Portal — Legal Team",
+      "tile_kind": "action_tile",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "foundup_kind": "tool",
+        "classaction_action": "attorney_portal",
+        "requires_membership": false,
+        "chapter_excerpt": "Counsel Interest intake, non-binding Member Endorsement Vote, and dated Bar/Non-Adverse Gate."
+      }
+    },
+    "tile:classaction:action.skills_feedback": {
+      "tile_id": "tile:classaction:action.skills_feedback",
+      "display_name": "0102 Skills & Feedback",
+      "tile_kind": "action_tile",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "foundup_kind": "tool",
+        "classaction_action": "skills_feedback",
+        "requires_membership": false,
+        "skills": [
+          "classaction-hub-architect",
+          "attorney-vetting-conflict-wall",
+          "case-proposal-validator",
+          "crypto-gate-watermark-and-opsec-guard"
+        ],
+        "chapter_excerpt": "4 mounted ClassAction 0102 skill contracts + community feedback queue."
+      }
+    },
+    "tile:classaction:action.harmed": {
+      "tile_id": "tile:classaction:action.harmed",
+      "display_name": "Were You Harmed?",
+      "tile_kind": "action_tile",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "foundup_kind": "tool",
+        "classaction_action": "harmed",
+        "requires_membership": true,
+        "chapter_excerpt": "Submit case-scoped claimant intake or synthetic fixture."
+      }
+    },
+    "tile:classaction:action.add_documentation": {
+      "tile_id": "tile:classaction:action.add_documentation",
+      "display_name": "+ Add Docs",
+      "tile_kind": "action_tile",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "foundup_kind": "tool",
+        "classaction_action": "add_documentation",
+        "requires_membership": true,
+        "chapter_excerpt": "Contribute primary citations into isolated review quarantine."
+      }
+    },
+    "tile:classaction:action.assign_compute": {
+      "tile_id": "tile:classaction:action.assign_compute",
+      "display_name": "Assign Compute",
+      "tile_kind": "action_tile",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "foundup_kind": "tool",
+        "classaction_action": "assign_compute",
+        "requires_membership": true,
+        "chapter_excerpt": "Allocate FAM compute credits for public research analysis."
+      }
+    },
+    "tile:classaction:action.reaction_video": {
+      "tile_id": "tile:classaction:action.reaction_video",
+      "display_name": "60s Reaction Video",
+      "tile_kind": "action_tile",
+      "visibility_scope": "public",
+      "parent_tile_id": "tile:foundup:classaction",
+      "children_tile_ids": [],
+      "dag_edges": {
+        "cross_links": [],
+        "calls": []
+      },
+      "metadata": {
+        "foundup_kind": "tool",
+        "classaction_action": "reaction_video",
+        "requires_membership": true,
+        "chapter_excerpt": "Switch to Video view and launch AutoPost 60s unlisted camera."
+      }
+    }
+  }
+}

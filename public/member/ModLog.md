@@ -1,5 +1,13 @@
 # Member Area Module Change Log
 
+## 2026-12-17 — Compose PR #2439 Camera Return, PR #2510 ClassAction Routes, and AutoPost Reaction Bridge (`autopost-mall-integration-20261217`)
+
+- Ported PR `#2439` (`8b7a50ca7`) dock & camera return work onto `origin/main` (`d6cfb9a19`): `addVideoPosition` preference (`mall-state-restore.js`, `mall-tile-field.js`, `mall_admission_preferences_vm.mjs`), `pagehide`/`pageshow` `scopedPageHidden` guard, `rememberCameraFocus`/`restoreCameraFocus`/`scheduleCameraFocus` (`mall-video-projection.js`), paged video grid dock clearance (`mall-tile-field.css`), and `mall_camera_return_browser.py`.
+- Aligned `cameraDestination()` in `public/member/js/mall-video-projection.js` with the Frozen Allowlist (`hpc.foundups.com`, `play.foundups.com`, `foundups.com`, `classaction.foundups.com`, `/f/classaction`, `/classaction/...`), rejecting hashes, credentials, arbitrary origins, and private query fields.
+- Implemented `public/member/js/classaction-reaction-bridge.js` (`window.classActionResearch`: `isMember`, `admit`, `revoke`, `reactions`, `startCapture`, `signInFromReader`, `takeReaderReturn`, `readerReturn`), loaded cleanly in `public/member/index.html` and precached in `public/member/member-sw.js` while keeping guest boot Clerk-free and excluding `/pfmall/classaction` and `/pfmall/team` from service-worker caching.
+- Added composed Node VM suite `public/member/tests/mall_autopost_bridge_vm.mjs` verifying Frozen Allowlist, guest isolation, Clerk JWT isolation across AutoPost popup `postMessage`, `/pfmall/classaction/reactions/{intent,attach}`, attachment failure retry, reading anchor/scroll restoration, and zero WAVE `503` substitution.
+WSP 11/15/22/50/71/97/102.
+
 ## 2026-12-14 — Authenticated spoken Red Dog private member Mall creation (`MALL-REDDOG-MEMBER-CREATE-20261208`)
 
 - Extended `public/member/js/mall-tile-field.js` with session-bound private member Mall creation (`setAuthenticatedMemberSession`, `getAuthenticatedMemberSession`, `parseMemberMallSpokenIntent`, `requestMemberMallCreate`, `confirmMemberMallCreate`, `cancelMemberMallCreate`, `getPendingMemberMallRequest`, `getMemberMalls`, `openMemberMall`, `returnToCaller`) and `member_mall` scope filtering + banner/return button rendering, preserving `hpc` / `foundup_registry.json` (`parent_foundup_id: "hpc"`, `civic_parent_lineage: ["voteballots", "hpc"]`) without mutating HPC.

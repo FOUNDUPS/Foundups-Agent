@@ -1,3 +1,8 @@
+## 2026-12-17 — Reconcile PR #2510 ClassAction Routes & Guest Directory onto Main (`autopost-mall-integration-20261217`)
+
+- Ported PR `#2510` (`3bd7edd51`) bounded ClassAction HTTP routes, `_lifespan` hook, `FoundUpTeamAuthPolicy`, `/pfmall/public-docs/{foundup_id}`, `/pfmall/foundups/{foundup_id}/gate-check`, and `/pfmall/foundups/{foundup_id}/team-resources/{resource_id}` cleanly into `modules/foundups/pfmall/http_api.py` alongside `intake_host.py` (`read_clerk_policy`) and `guest_directory.py`, preserving all newer `origin/main` WAVE/listing/tile-graph routes and `d6cfb9a19` WAVE scanner admission (`503` on missing scanner).
+- WSP 11/22/50/71/97.
+
 ## 2026-12-16 — Default-closed WAVE attachment admission and engine packaging
 
 - Removed the unconditional CLEAN scanner. The default factory returns 503 for

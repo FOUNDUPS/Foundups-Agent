@@ -34,16 +34,18 @@ FoundUp Route Handoff:
 """
 
 import asyncio
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 import hashlib
 import ipaddress
 import json
 import logging
+import os
 import re
 import subprocess
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Set, Tuple
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -84,10 +86,23 @@ from modules.infrastructure.foundups_mcp_bridge.src.reddog_bounded_child_process
 
 logger = logging.getLogger("pfmall_http")
 
+
+@asynccontextmanager
+async def _lifespan(application: FastAPI):
+    config_path = os.environ.get("PFMALL_CLASSACTION_CONFIG_FILE")
+    if not config_path:
+        yield
+        return
+    from modules.foundups.classaction.src.reaction_host import configured_reactions
+    with configured_reactions(application, config_path):
+        yield
+
+
 app = FastAPI(
     title="p.fMALL Catalog API",
     description="Public catalog reads and explicitly configured authenticated draft proposals.",
     version="0.1.0",
+    lifespan=_lifespan,
 )
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
@@ -977,6 +992,793 @@ def foundup_detail(foundup_id: str) -> Dict[str, Any]:
 def resolve_route(path: str = Query(..., description="URL path to resolve")) -> Dict[str, Any]:
     """Resolve a URL path through the p.fMALL shell router."""
     return resolve_foundup_route(path)
+
+
+# ---------------------------------------------------------------------------
+# ClassAction Reactions, Open Editions & Workflows
+# ---------------------------------------------------------------------------
+
+async def _classaction_admission_error(request: Request, actor: str) -> Optional[JSONResponse]:
+    policy_for_origin = _classaction_clerk_policy(request)
+    for origin in (str(request.base_url).rstrip("/"), request.headers.get("origin", "")):
+        if _classaction_preview_origin(origin) and not _classaction_origin_enabled(policy_for_origin, origin):
+            return JSONResponse({"detail": "preview_identity_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    policy = getattr(request.app.state, "classaction_admission_policy", None)
+    if policy is None:
+        policy = getattr(request.app.state, "tile_graph_policy", None)
+    if type(policy) is not TileGraphAuthPolicy:
+        return JSONResponse({"detail": "member_admission_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    if not await run_in_threadpool(_is_admitted_member, request, actor, policy):
+        return JSONResponse({"detail": "member_admission_required"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+    return None
+
+
+def _classaction_clerk_policy(request: Request):
+    return getattr(request.app.state, "classaction_clerk_policy", None) or getattr(request.app.state, "clerk_intake_policy", None)
+
+
+def _classaction_preview_origin(origin):
+    try:
+        host = urlsplit(origin).hostname or ""
+    except ValueError:
+        return False
+    return "--" in host.split(".")[0] and host.endswith((".web.app", ".firebaseapp.com"))
+
+
+def _classaction_origin_enabled(clerk, origin):
+    if clerk is None or origin not in clerk.authorized_parties:
+        return False
+    if _classaction_preview_origin(origin):
+        return (urlsplit(clerk.issuer).hostname or "").endswith(".clerk.accounts.dev")
+    return True
+
+
+@app.get("/pfmall/classaction/capabilities")
+async def classaction_capabilities(request: Request) -> JSONResponse:
+    origin = str(request.base_url).rstrip("/")
+    clerk = getattr(request.app.state, "classaction_clerk_policy", None)
+    admission = getattr(request.app.state, "classaction_admission_policy", None)
+    workflows = getattr(request.app.state, "classaction_workflows_service", None)
+    ready = False
+    if clerk is not None and workflows is not None and type(admission) is TileGraphAuthPolicy:
+        from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import ClerkIntakePolicy
+        from modules.foundups.classaction.src.workflows_service import ClassActionWorkflowsService
+        ready = (type(clerk) is ClerkIntakePolicy and type(workflows) is ClassActionWorkflowsService
+                 and request.headers.get("origin", origin) == origin and _classaction_origin_enabled(clerk, origin))
+    return JSONResponse({"member_actions_available": ready}, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+async def _authenticate_classaction_json_post(
+    request: Request,
+    *,
+    service_attr: str,
+    expected_service_type: type,
+    unavailable_detail: str,
+) -> Tuple[Optional[Any], Optional[Any], Optional[Dict[str, Any]], Optional[JSONResponse]]:
+    """Fail-closed header, bounded JSON, Clerk RS256, and service guard for ClassAction writes."""
+    svc = getattr(request.app.state, service_attr, None)
+    clerk_policy = _classaction_clerk_policy(request)
+    from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import (
+        ClerkIntakePolicy,
+        _verify_session,
+    )
+    if (
+        svc is None
+        or type(svc) is not expected_service_type
+        or clerk_policy is None
+        or type(clerk_policy) is not ClerkIntakePolicy
+    ):
+        return None, None, None, JSONResponse({"detail": unavailable_detail}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+
+    headers = _proposal_wire_headers(request)
+    if headers is None:
+        return None, None, None, JSONResponse({"detail": "invalid_request"}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
+
+    try:
+        body = await asyncio.wait_for(_read_proposal_body(request), _PROPOSAL_READ_SECONDS)
+    except (ValueError, TimeoutError, RuntimeError, ClientDisconnect):
+        return None, None, None, JSONResponse({"detail": "invalid_request"}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
+
+    try:
+        payload = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_json_pairs)
+    except Exception:
+        return None, None, None, JSONResponse({"detail": "invalid_request"}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
+
+    if not isinstance(payload, dict):
+        return None, None, None, JSONResponse({"detail": "invalid_request"}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
+
+    ctx = await run_in_threadpool(_verify_session, headers, clerk_policy)
+    if not ctx.authenticated:
+        return None, None, None, JSONResponse({"detail": "not_authorized"}, status_code=401, headers=_MEMBER_PRIVATE_HEADERS)
+    admission_error = await _classaction_admission_error(request, ctx.requester_handle)
+    if admission_error is not None:
+        return None, None, None, admission_error
+    return svc, ctx, payload, None
+
+
+def _require_classaction_operator(request: Request, requester_handle: str) -> Optional[JSONResponse]:
+    """Fail closed unless requester is an admitted ClassAction operator or TileGraph architect."""
+    op_handles = getattr(request.app.state, "classaction_operator_handles", None)
+    auth_policy = getattr(request.app.state, "tile_graph_policy", None)
+    has_ops = (
+        type(op_handles) in (frozenset, set, tuple, list)
+        and all(type(h) is str and bool(h) for h in op_handles)
+    )
+    has_auth = type(auth_policy) is TileGraphAuthPolicy
+    if not has_ops and not has_auth:
+        return JSONResponse(
+            {"detail": "classaction_operator_policy_unavailable"},
+            status_code=503,
+            headers=_MEMBER_PRIVATE_HEADERS,
+        )
+    if has_ops and requester_handle in op_handles:
+        return None
+    if has_auth and auth_policy.is_architect(requester_handle):
+        return None
+    return JSONResponse(
+        {"detail": "operator_authorization_required"},
+        status_code=403,
+        headers=_MEMBER_PRIVATE_HEADERS,
+    )
+
+
+@app.get("/pfmall/classaction/editions")
+def classaction_list_editions(case_id: Optional[str] = Query(None)) -> JSONResponse:
+    """List open PUBLIC_APPROVED ClassAction editions without silent case fallback."""
+    from modules.foundups.classaction.src.public_editions import list_public_editions
+
+    try:
+        items = list_public_editions(case_id=case_id)
+    except ValueError:
+        return JSONResponse({"detail": "invalid_edition_query"}, status_code=422, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"items": items, "count": len(items)}, status_code=200, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/pfmall/classaction/editions/{doc_id}")
+def classaction_get_edition(
+    doc_id: str,
+    case_id: Optional[str] = Query(None),
+    edition_revision: Optional[str] = Query(None),
+    section_anchor: Optional[str] = Query(None),
+) -> JSONResponse:
+    """Resolve one open ClassAction edition and surface supersession metadata."""
+    from modules.foundups.classaction.src.public_editions import get_public_edition
+
+    try:
+        edition = get_public_edition(
+            doc_id,
+            case_id=case_id,
+            edition_revision=edition_revision,
+            section_anchor=section_anchor,
+        )
+    except KeyError:
+        return JSONResponse({"detail": "edition_not_found"}, status_code=404, headers={"Cache-Control": "no-store"})
+    except ValueError:
+        return JSONResponse({"detail": "invalid_edition_query"}, status_code=422, headers={"Cache-Control": "no-store"})
+    return JSONResponse(edition, status_code=200, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/pfmall/classaction/reactions")
+async def classaction_list_reactions(
+    request: Request,
+    foundup_id: Optional[str] = Query(None),
+    case_id: Optional[str] = Query(None),
+    doc_id: Optional[str] = Query(None),
+    edition_revision: Optional[str] = Query(None),
+    viewer_role: str = Query("guest"),
+    guest_consent: bool = Query(False),
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+) -> JSONResponse:
+    """Query scoped approved unlisted reactions with audience-before-pagination enforcement."""
+    from modules.foundups.classaction.src.reaction_service import (
+        ClassActionReactionService,
+        ReactionValidationError,
+    )
+
+    svc = getattr(request.app.state, "classaction_reaction_service", None)
+    if svc is None or type(svc) is not ClassActionReactionService:
+        return JSONResponse({"detail": "classaction_reactions_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+
+    eff_role = viewer_role
+    if eff_role != "guest":
+        clerk_policy = _classaction_clerk_policy(request)
+        from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import ClerkIntakePolicy
+        if clerk_policy is None or type(clerk_policy) is not ClerkIntakePolicy:
+            return JSONResponse({"detail": "classaction_reactions_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+        ctx = await _verify_member_get_session(request, clerk_policy)
+        if ctx is None:
+            return JSONResponse({"detail": "invalid_request"}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
+        if not ctx.authenticated:
+            return JSONResponse({"detail": "not_authorized"}, status_code=401, headers=_MEMBER_PRIVATE_HEADERS)
+        admission_error = await _classaction_admission_error(request, ctx.requester_handle)
+        if admission_error is not None:
+            return admission_error
+        if eff_role == "counsel":
+            wf = getattr(request.app.state, "classaction_workflows_service", None)
+            from modules.foundups.classaction.src.workflows_service import ClassActionWorkflowsService
+            if (
+                wf is None
+                or type(wf) is not ClassActionWorkflowsService
+                or case_id is None
+                or not wf.check_counsel_workspace_access(actor_id=ctx.requester_handle, case_id=case_id)
+            ):
+                return JSONResponse({"detail": "counsel_access_denied"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+
+    try:
+        res = await run_in_threadpool(
+            svc.query_discoverable_reactions,
+            foundup_id=foundup_id,
+            case_id=case_id,
+            doc_id=doc_id,
+            edition_revision=edition_revision,
+            viewer_role=eff_role,
+            guest_consent=guest_consent,
+            limit=limit,
+            offset=offset,
+        )
+    except ReactionValidationError:
+        return JSONResponse({"detail": "invalid_reaction_query"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    return JSONResponse(res, status_code=200, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+@app.post("/pfmall/classaction/reactions/intent")
+async def classaction_create_reaction_intent(request: Request) -> JSONResponse:
+    from modules.foundups.classaction.src.reaction_service import (
+        ClassActionReactionService,
+        ReactionValidationError,
+    )
+
+    svc, ctx, payload, err = await _authenticate_classaction_json_post(
+        request,
+        service_attr="classaction_reaction_service",
+        expected_service_type=ClassActionReactionService,
+        unavailable_detail="classaction_reactions_unavailable",
+    )
+    if err is not None:
+        return err
+    if not callable(getattr(request.app.state, "classaction_provider_verifier", None)):
+        return JSONResponse({"detail": "provider_verification_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    try:
+        return_to = payload.get("return_to")
+        if not isinstance(return_to, str):
+            raise ReactionValidationError("return_to required")
+        target = urlsplit(return_to)
+        if target.netloc and f"{target.scheme}://{target.netloc}" != request.headers.get("origin"):
+            raise ReactionValidationError("return_to must use the originating Mall")
+        res = await run_in_threadpool(
+            svc.create_capture_intent,
+            actor_id=ctx.requester_handle,
+            doc_id=str(payload.get("doc_id") or ""),
+            case_id=payload.get("case_id"),
+            edition_revision=payload.get("edition_revision"),
+            section_anchor=payload.get("section_anchor"),
+            scroll_offset=int(payload.get("scroll_offset") or 0),
+            return_to=return_to,
+        )
+    except (ReactionValidationError, ValueError, TypeError):
+        return JSONResponse({"detail": "invalid_reaction_intent"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    return JSONResponse(res, status_code=201, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+@app.post("/pfmall/classaction/reactions/attach")
+async def classaction_attach_reaction(request: Request) -> JSONResponse:
+    from modules.foundups.classaction.src.reaction_service import (
+        ClassActionReactionService,
+        ReactionConflictError,
+        ReactionValidationError,
+    )
+
+    svc, ctx, payload, err = await _authenticate_classaction_json_post(
+        request,
+        service_attr="classaction_reaction_service",
+        expected_service_type=ClassActionReactionService,
+        unavailable_detail="classaction_reactions_unavailable",
+    )
+    if err is not None:
+        return err
+    try:
+        res = await run_in_threadpool(
+            svc.attach_reaction,
+            actor_id=ctx.requester_handle,
+            idempotency_key=payload.get("idempotency_key"),
+            intent_token=payload.get("intent_token"),
+            video_id=payload.get("video_id"),
+            duration_ms=payload.get("duration_ms"),
+            segment_count=payload.get("segment_count"),
+            privacy_status=str(payload.get("privacy_status") or ""),
+            public_playlist=payload.get("public_playlist"),
+            embeddable=payload.get("embeddable"),
+            link_reshare_consent=payload.get("link_reshare_consent"),
+            title=payload.get("title", ""),
+            audience=payload.get("audience"),
+            guest_viewing_consent=payload.get("guest_viewing_consent", False),
+        )
+    except ReactionConflictError:
+        return JSONResponse({"detail": "reaction_conflict"}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
+    except (ReactionValidationError, ValueError, TypeError):
+        return JSONResponse({"detail": "invalid_reaction_attachment"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    receipt = {key: res[key] for key in ("reaction_id", "status", "idempotent_replay")}
+    return JSONResponse(receipt, status_code=200 if res.get("idempotent_replay") else 201, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+@app.post("/pfmall/classaction/reactions/{reaction_id}/moderate")
+async def classaction_moderate_reaction(reaction_id: str, request: Request) -> JSONResponse:
+    from modules.foundups.classaction.src.reaction_service import (
+        ReactionConflictError,
+        ClassActionReactionService,
+        ReactionValidationError,
+    )
+
+    svc, ctx, payload, err = await _authenticate_classaction_json_post(
+        request,
+        service_attr="classaction_reaction_service",
+        expected_service_type=ClassActionReactionService,
+        unavailable_detail="classaction_reactions_unavailable",
+    )
+    if err is not None:
+        return err
+    op_err = _require_classaction_operator(request, ctx.requester_handle)
+    if op_err is not None:
+        return op_err
+    try:
+        if payload.get("decision") == "approve":
+            observed = await _observe_classaction_provider(request, svc, reaction_id, payload)
+            if isinstance(observed, JSONResponse):
+                return observed
+        res = await run_in_threadpool(
+            svc.moderate_reaction,
+            reaction_id=reaction_id,
+            decision=str(payload.get("decision") or ""),
+            reason=str(payload.get("reason") or ""),
+        )
+    except KeyError:
+        return JSONResponse({"detail": "reaction_not_found"}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionConflictError:
+        return JSONResponse({"detail": "reaction_conflict"}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionValidationError:
+        return JSONResponse({"detail": "invalid_moderation_request"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    return JSONResponse({"reaction_id": reaction_id, "status": res["status"]}, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+@app.post("/pfmall/classaction/reactions/{reaction_id}/withdraw")
+async def classaction_withdraw_reaction(reaction_id: str, request: Request) -> JSONResponse:
+    from modules.foundups.classaction.src.reaction_service import (
+        ClassActionReactionService,
+        ReactionConflictError,
+    )
+
+    svc, ctx, _payload, err = await _authenticate_classaction_json_post(
+        request,
+        service_attr="classaction_reaction_service",
+        expected_service_type=ClassActionReactionService,
+        unavailable_detail="classaction_reactions_unavailable",
+    )
+    if err is not None:
+        return err
+    try:
+        res = await run_in_threadpool(svc.withdraw_reaction, actor_id=ctx.requester_handle, reaction_id=reaction_id)
+    except KeyError:
+        return JSONResponse({"detail": "reaction_not_found"}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionConflictError:
+        return JSONResponse({"detail": "reaction_access_denied"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+    return JSONResponse({"reaction_id": reaction_id, "status": res["status"]}, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+@app.post("/pfmall/classaction/reactions/{reaction_id}/provider-sync")
+async def classaction_sync_reaction_provider(reaction_id: str, request: Request) -> JSONResponse:
+    from modules.foundups.classaction.src.reaction_service import ClassActionReactionService
+
+    svc, ctx, payload, err = await _authenticate_classaction_json_post(
+        request,
+        service_attr="classaction_reaction_service",
+        expected_service_type=ClassActionReactionService,
+        unavailable_detail="classaction_reactions_unavailable",
+    )
+    if err is not None:
+        return err
+    op_err = _require_classaction_operator(request, ctx.requester_handle)
+    if op_err is not None:
+        return op_err
+    observed = await _observe_classaction_provider(request, svc, reaction_id, payload)
+    if isinstance(observed, JSONResponse):
+        return observed
+    return JSONResponse({"reaction_id": reaction_id, "status": observed["status"]}, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+async def _observe_classaction_provider(request, svc, reaction_id, payload):
+    from modules.foundups.classaction.src.reaction_provider import ReactionProviderUnavailable, VideoObservation
+    from modules.foundups.classaction.src.reaction_service import ReactionConflictError
+
+    verifier = getattr(request.app.state, "classaction_provider_verifier", None)
+    if not callable(verifier):
+        return JSONResponse({"detail": "provider_verification_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    # The YouTube video record does not enumerate public playlists containing the video.
+    # The editor independently reviews the publishing channel's playlist placement.
+    if type(payload.get("in_public_playlist")) is not bool:
+        return JSONResponse({"detail": "playlist_review_required"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    try:
+        video_id = await run_in_threadpool(svc.provider_target, reaction_id)
+        observation = await run_in_threadpool(verifier, video_id)
+        if type(observation) is not VideoObservation:
+            raise ReactionProviderUnavailable
+        return await run_in_threadpool(svc.record_provider_observation, reaction_id, observation, payload["in_public_playlist"])
+    except KeyError:
+        return JSONResponse({"detail": "reaction_not_found"}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionConflictError:
+        return JSONResponse({"detail": "reaction_conflict"}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
+    except ReactionProviderUnavailable:
+        return JSONResponse({"detail": "provider_verification_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+_WORKFLOW_STATE_CODES = (
+    "requires_two_independent_evidenced_assessments",
+    "requires_designated_counsel_approval",
+)
+
+
+def _safe_workflow_state_detail(exc: Exception) -> str:
+    msg = exc.args[0] if exc.args and isinstance(exc.args[0], str) else ""
+    for code in _WORKFLOW_STATE_CODES:
+        if msg == code:
+            return code
+    return "workflow_state_conflict"
+
+
+async def _classaction_workflow_write(request, operation, required, *, optional=(), operator=False,
+                                      include_actor=True, route_args=None, created=False):
+    from modules.foundups.classaction.src.workflows_service import (
+        ClassActionWorkflowsService, WorkflowOwnerUnavailable, WorkflowStateError, WorkflowValidationError,
+    )
+    svc, ctx, payload, err = await _authenticate_classaction_json_post(
+        request, service_attr="classaction_workflows_service", expected_service_type=ClassActionWorkflowsService,
+        unavailable_detail="classaction_workflows_unavailable",
+    )
+    if err is not None:
+        return err
+    if operator:
+        err = _require_classaction_operator(request, ctx.requester_handle)
+        if err is not None:
+            return err
+    if any(k not in payload for k in required):
+        return JSONResponse({"detail": "required_workflow_field_missing"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    values = {}
+    for key in (*required, *optional):
+        if key not in payload:
+            continue
+        value = payload[key]
+        allowed_type = {"withdraw": bool, "endorsement_consent": bool, "review_consent": bool,
+                        "credits_amount": int, "source_urls": list}.get(key, str)
+        if type(value) is not allowed_type:
+            return JSONResponse({"detail": "invalid_workflow_field"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+        values["actor_id" if key == "target_actor_id" else key] = value
+    if include_actor:
+        values["actor_id"] = ctx.requester_handle
+    try:
+        result = await run_in_threadpool(getattr(svc, operation), **values, **(route_args or {}))
+    except KeyError:
+        return JSONResponse({"detail": "record_unavailable"}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowOwnerUnavailable:
+        return JSONResponse({"detail": "workflow_owner_unavailable", "retryable": True}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    except PermissionError:
+        return JSONResponse({"detail": "workflow_access_denied"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowStateError as exc:
+        return JSONResponse({"detail": _safe_workflow_state_detail(exc)}, status_code=409, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowValidationError:
+        return JSONResponse({"detail": "invalid_workflow_request"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    status = 201 if created and not result.get("idempotent_replay") else 200
+    return JSONResponse(result, status_code=status, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+@app.post("/pfmall/classaction/documentation")
+async def classaction_submit_documentation(request: Request) -> JSONResponse:
+    return await _classaction_workflow_write(
+        request, "submit_documentation_contribution",
+        ("case_id", "doc_id", "citation_url", "edition_revision", "source_revision", "review_consent", "idempotency_key"),
+        optional=("note",), created=True,
+    )
+
+
+@app.post("/pfmall/classaction/compute/assign")
+async def classaction_assign_compute(request: Request) -> JSONResponse:
+    return await _classaction_workflow_write(request, "assign_compute", ("case_id", "credits_amount", "idempotency_key"))
+
+
+@app.post("/pfmall/classaction/reddog/analyze")
+async def classaction_reddog_analyze(request: Request) -> JSONResponse:
+    return await _classaction_workflow_write(request, "run_reddog_analysis", ("case_id",), optional=("doc_id",))
+
+
+@app.post("/pfmall/classaction/proposals")
+async def classaction_submit_proposal(request: Request) -> JSONResponse:
+    return await _classaction_workflow_write(request, "submit_case_proposal", ("idempotency_key", "title", "case_subject", "summary"),
+                                            optional=("source_urls",), created=True)
+
+
+@app.post("/pfmall/classaction/proposals/{proposal_id}/revise")
+async def classaction_revise_proposal(proposal_id: str, request: Request) -> JSONResponse:
+    return await _classaction_workflow_write(
+        request, "revise_proposal", ("expected_content_sha256", "title", "case_subject", "summary", "source_urls"),
+        route_args={"proposal_id": proposal_id},
+    )
+
+
+@app.post("/pfmall/classaction/proposals/{proposal_id}/promote")
+async def classaction_promote_proposal(proposal_id: str, request: Request) -> JSONResponse:
+    return await _classaction_workflow_write(request, "approve_and_promote_proposal", ("expected_content_sha256", "child_foundup_id"),
+                                            operator=True, include_actor=False, route_args={"proposal_id": proposal_id})
+
+
+@app.post("/pfmall/classaction/attorney/interest")
+async def classaction_attorney_interest(request: Request) -> JSONResponse:
+    return await _classaction_workflow_write(request, "register_attorney_interest", ("case_id", "bar_state", "firm_domain"),
+                                            optional=("endorsement_consent",))
+
+
+@app.post("/pfmall/classaction/attorney/vetting")
+async def classaction_attorney_vetting(request: Request) -> JSONResponse:
+    return await _classaction_workflow_write(request, "set_attorney_vetting_status", ("target_actor_id", "case_id", "vetting_status"),
+                                            optional=("revoked_reason",), operator=True, include_actor=False)
+
+
+async def _read_classaction_workflow(request):
+    from modules.foundups.classaction.src.workflows_service import ClassActionWorkflowsService
+    from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import ClerkIntakePolicy
+    svc = getattr(request.app.state, "classaction_workflows_service", None)
+    clerk = _classaction_clerk_policy(request)
+    if type(svc) is not ClassActionWorkflowsService or type(clerk) is not ClerkIntakePolicy:
+        return None, None, JSONResponse({"detail": "classaction_workflows_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    ctx = await _verify_member_get_session(request, clerk)
+    if ctx is None or not ctx.authenticated:
+        return None, None, JSONResponse({"detail": "not_authorized"}, status_code=401, headers=_MEMBER_PRIVATE_HEADERS)
+    err = await _classaction_admission_error(request, ctx.requester_handle)
+    return svc, ctx.requester_handle, err
+
+
+@app.get("/pfmall/classaction/attorney/counsel-workspace")
+async def classaction_counsel_workspace(request: Request, case_id: str) -> JSONResponse:
+    svc, actor, err = await _read_classaction_workflow(request)
+    if err is not None:
+        return err
+    if not await run_in_threadpool(svc.check_counsel_workspace_access, actor_id=actor, case_id=case_id):
+        return JSONResponse({"detail": "counsel_vetting_required"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+    return JSONResponse({"detail": "protected_workspace_owner_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+@app.get("/pfmall/classaction/endorsements")
+async def classaction_get_endorsement_ballot(request: Request, case_id: str) -> JSONResponse:
+    from modules.foundups.classaction.src.workflows_service import WorkflowOwnerUnavailable, WorkflowValidationError
+    svc, actor, err = await _read_classaction_workflow(request)
+    if err is not None:
+        return err
+    try:
+        ballot = await run_in_threadpool(svc.ballot, actor_id=actor, case_id=case_id)
+    except PermissionError:
+        return JSONResponse({"detail": "endorsement_access_denied"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowOwnerUnavailable:
+        return JSONResponse({"detail": "workflow_owner_unavailable"}, status_code=503, headers=_MEMBER_PRIVATE_HEADERS)
+    except WorkflowValidationError:
+        return JSONResponse({"detail": "invalid_endorsement_query"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    return JSONResponse(ballot, headers=_MEMBER_PRIVATE_HEADERS)
+
+
+@app.post("/pfmall/classaction/endorsements")
+async def classaction_cast_endorsement(request: Request) -> JSONResponse:
+    return await _classaction_workflow_write(request, "cast_coalition_endorsement", ("case_id",), optional=("candidate_id", "withdraw"))
+
+
+# ---------------------------------------------------------------------------
+# Manifest-Approved Public Docs & Fail-Closed FoundUp/Site Team Authorization
+# (PLAY-CA-PUBLIC-DOCS-TEAM-20261203)
+# ---------------------------------------------------------------------------
+
+_ALLOWED_GATE_ACTIONS = frozenset({"participate", "add_document", "edit", "open_team_surface"})
+_SAFE_RESOURCE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
+class FoundUpTeamAuthPolicy:
+    """Separately granted FoundUp/site team role and action-permission store.
+
+    A tile, ordinary membership, payment tier, or BYO compute never grants
+    team access or action-specific permission; authorization is checked only
+    against explicit server-side role grants bound to verified actor handles.
+    """
+
+    def __init__(
+        self,
+        *,
+        foundup_team_roles: Optional[Mapping[str, Mapping[str, FrozenSet[str]]]] = None,
+        site_team_roles: Optional[Mapping[str, Mapping[str, FrozenSet[str]]]] = None,
+        action_permissions: Optional[Mapping[str, Mapping[str, FrozenSet[str]]]] = None,
+        team_resources: Optional[Mapping[str, Mapping[str, Mapping[str, Any]]]] = None,
+    ) -> None:
+        self._foundup_team_roles: Dict[str, Dict[str, FrozenSet[str]]] = {
+            fid: {actor: frozenset(roles) for actor, roles in actors.items()}
+            for fid, actors in (foundup_team_roles or {}).items()
+        }
+        self._site_team_roles: Dict[str, Dict[str, FrozenSet[str]]] = {
+            site_id: {actor: frozenset(roles) for actor, roles in actors.items()}
+            for site_id, actors in (site_team_roles or {}).items()
+        }
+        self._action_permissions: Dict[str, Dict[str, FrozenSet[str]]] = {
+            fid: {actor: frozenset(actions) for actor, actions in actors.items()}
+            for fid, actors in (action_permissions or {}).items()
+        }
+        self._team_resources: Dict[str, Dict[str, Dict[str, Any]]] = {
+            fid: {rid: dict(res) for rid, res in resources.items()}
+            for fid, resources in (team_resources or {}).items()
+        }
+
+    def has_team_role(self, foundup_id: str, actor_handle: str, site_id: Optional[str] = None) -> bool:
+        if not actor_handle:
+            return False
+        if bool(self._foundup_team_roles.get(foundup_id, {}).get(actor_handle)):
+            return True
+        if site_id and bool(self._site_team_roles.get(site_id, {}).get(actor_handle)):
+            return True
+        return False
+
+    def has_action_permission(self, foundup_id: str, actor_handle: str, action: str, site_id: Optional[str] = None) -> bool:
+        if action not in _ALLOWED_GATE_ACTIONS or not actor_handle:
+            return False
+        if action == "open_team_surface":
+            return self.has_team_role(foundup_id, actor_handle, site_id=site_id)
+        granted = self._action_permissions.get(foundup_id, {}).get(actor_handle, frozenset())
+        return action in granted
+
+    def get_team_resource(self, foundup_id: str, resource_id: str) -> Optional[Dict[str, Any]]:
+        item = self._team_resources.get(foundup_id, {}).get(resource_id)
+        return dict(item) if item is not None else None
+
+
+@app.get("/pfmall/public-docs/{foundup_id}")
+def pfmall_get_public_docs(request: Request, foundup_id: str) -> JSONResponse:
+    """Serve manifest-approved public GitHub docs & read-only skills only (never private team data)."""
+    if not _SAFE_RESOURCE_ID_RE.fullmatch(foundup_id):
+        return JSONResponse({"detail": "invalid_foundup_id"}, status_code=422, headers={"Cache-Control": "no-store"})
+    from modules.foundups.pfmall.member_catalog_export import build_public_docs_projection
+
+    repo_root = Path(getattr(request.app.state, "public_docs_repo_root", None) or _REPO_ROOT)
+    try:
+        payload = build_public_docs_projection(foundup_id, repo_root=repo_root)
+    except PermissionError:
+        return JSONResponse({"detail": "public_docs_not_approved"}, status_code=403, headers={"Cache-Control": "no-store"})
+    except FileNotFoundError:
+        return JSONResponse({"detail": "public_docs_not_found"}, status_code=404, headers={"Cache-Control": "no-store"})
+    except ValueError:
+        return JSONResponse({"detail": "public_docs_invalid"}, status_code=422, headers={"Cache-Control": "no-store"})
+    return JSONResponse(payload, status_code=200, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/pfmall/foundups/{foundup_id}/gate-check")
+async def pfmall_contextual_gate_check(request: Request, foundup_id: str) -> JSONResponse:
+    """Contextual Gate server check preserving item/action without auto-submitting."""
+    if not _SAFE_RESOURCE_ID_RE.fullmatch(foundup_id):
+        return JSONResponse({"detail": "invalid_foundup_id"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+
+    team_policy = getattr(request.app.state, "foundup_team_auth_policy", None)
+    clerk_policy = _classaction_clerk_policy(request)
+    from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import (
+        ClerkIntakePolicy,
+        _verify_session,
+    )
+    if type(team_policy) is not FoundUpTeamAuthPolicy or type(clerk_policy) is not ClerkIntakePolicy:
+        return JSONResponse(
+            {"detail": "team_authorization_policy_unavailable", "auto_submit": False},
+            status_code=503,
+            headers=_MEMBER_PRIVATE_HEADERS,
+        )
+
+    headers = _proposal_wire_headers(request)
+    if headers is None:
+        return JSONResponse({"detail": "invalid_request", "auto_submit": False}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
+    try:
+        body = await asyncio.wait_for(_read_proposal_body(request), _PROPOSAL_READ_SECONDS)
+        payload = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_json_pairs)
+    except Exception:
+        return JSONResponse({"detail": "invalid_request", "auto_submit": False}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
+    if not isinstance(payload, dict):
+        return JSONResponse({"detail": "invalid_request", "auto_submit": False}, status_code=400, headers=_MEMBER_PRIVATE_HEADERS)
+
+    action = payload.get("action")
+    item_id = payload.get("item_id")
+    site_id = payload.get("site_id")
+    if action not in _ALLOWED_GATE_ACTIONS or not isinstance(item_id, str) or not _SAFE_RESOURCE_ID_RE.fullmatch(item_id):
+        return JSONResponse({"detail": "invalid_gate_request", "auto_submit": False}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    if site_id is not None and (not isinstance(site_id, str) or not _SAFE_RESOURCE_ID_RE.fullmatch(site_id)):
+        return JSONResponse({"detail": "invalid_gate_request", "auto_submit": False}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+
+    ctx = await run_in_threadpool(_verify_session, headers, clerk_policy)
+    if not ctx.authenticated:
+        return JSONResponse(
+            {
+                "authorized": False,
+                "required_gate": "sign_in",
+                "detail": "not_authorized",
+                "foundup_id": foundup_id,
+                "item_id": item_id,
+                "action": action,
+                "auto_submit": False,
+            },
+            status_code=401,
+            headers=_MEMBER_PRIVATE_HEADERS,
+        )
+    admission_err = await _classaction_admission_error(request, ctx.requester_handle)
+    if admission_err is not None:
+        return admission_err
+
+    # Explicitly ignore any client-asserted payment/membership/BYO-compute/tile hints.
+    allowed = team_policy.has_action_permission(foundup_id, ctx.requester_handle, action, site_id=site_id)
+    if not allowed:
+        gate_kind = "team_role" if action == "open_team_surface" else "action_permission"
+        detail_code = "team_role_required" if action == "open_team_surface" else "action_permission_required"
+        return JSONResponse(
+            {
+                "authorized": False,
+                "required_gate": gate_kind,
+                "detail": detail_code,
+                "foundup_id": foundup_id,
+                "item_id": item_id,
+                "action": action,
+                "auto_submit": False,
+            },
+            status_code=403,
+            headers=_MEMBER_PRIVATE_HEADERS,
+        )
+
+    return JSONResponse(
+        {
+            "authorized": True,
+            "required_gate": "none",
+            "foundup_id": foundup_id,
+            "item_id": item_id,
+            "action": action,
+            "auto_submit": False,
+        },
+        status_code=200,
+        headers=_MEMBER_PRIVATE_HEADERS,
+    )
+
+
+@app.get("/pfmall/foundups/{foundup_id}/team-resources/{resource_id}")
+async def pfmall_get_team_resource(
+    request: Request,
+    foundup_id: str,
+    resource_id: str,
+    site_id: Optional[str] = Query(None),
+) -> JSONResponse:
+    """Direct-route private team read: requires Clerk auth, admission, and separate team role."""
+    if not _SAFE_RESOURCE_ID_RE.fullmatch(foundup_id) or not _SAFE_RESOURCE_ID_RE.fullmatch(resource_id):
+        return JSONResponse({"detail": "invalid_resource_identifier"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+    if site_id is not None and not _SAFE_RESOURCE_ID_RE.fullmatch(site_id):
+        return JSONResponse({"detail": "invalid_resource_identifier"}, status_code=422, headers=_MEMBER_PRIVATE_HEADERS)
+
+    team_policy = getattr(request.app.state, "foundup_team_auth_policy", None)
+    clerk_policy = _classaction_clerk_policy(request)
+    from modules.ai_intelligence.ai_overseer.src.foundup_genesis.clerk_intake import ClerkIntakePolicy
+
+    if type(team_policy) is not FoundUpTeamAuthPolicy or type(clerk_policy) is not ClerkIntakePolicy:
+        return JSONResponse(
+            {"detail": "team_authorization_policy_unavailable"},
+            status_code=503,
+            headers=_MEMBER_PRIVATE_HEADERS,
+        )
+
+    ctx = await _verify_member_get_session(request, clerk_policy)
+    if ctx is None or not ctx.authenticated:
+        return JSONResponse({"detail": "not_authorized"}, status_code=401, headers=_MEMBER_PRIVATE_HEADERS)
+    admission_err = await _classaction_admission_error(request, ctx.requester_handle)
+    if admission_err is not None:
+        return admission_err
+
+    # Membership, payment, tile visibility, or BYO compute never grant team access.
+    if not team_policy.has_team_role(foundup_id, ctx.requester_handle, site_id=site_id):
+        return JSONResponse({"detail": "team_role_required"}, status_code=403, headers=_MEMBER_PRIVATE_HEADERS)
+
+    resource = team_policy.get_team_resource(foundup_id, resource_id)
+    if resource is None:
+        return JSONResponse({"detail": "team_resource_not_found"}, status_code=404, headers=_MEMBER_PRIVATE_HEADERS)
+    return JSONResponse(resource, status_code=200, headers=_MEMBER_PRIVATE_HEADERS)
 
 
 # ---------------------------------------------------------------------------
