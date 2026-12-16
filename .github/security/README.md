@@ -1,3 +1,14 @@
+## 2026-12-17 — Mall + ClassAction + AutoPost member shell `index.html` exact binding (`autopost-mall-integration-20261217`)
+
+Updating `public/member/index.html` to load `js/classaction-reaction-bridge.js?v=30` and wire `window.classActionResearch` admission/return changes the whole-file digest of `public/member/index.html` while keeping the existing public Clerk SDK template and publishable key (`data-clerk-publishable-key="pk_test_..."` at line `28`, lines `23-32`) byte-for-byte identical to `origin/main` (`d6cfb9a19c57c3735966c9668691a81f2138b853:public/member/index.html:28`, SHA-256 `dbf8c41e04516db5bd4d8f48c00823fe933917ea6b22ebf6a13a3f808e9ada64`).
+Prior approval fingerprint (preserved):
+`2717b68263d55e002a2d828710bd1097e9c66802eb52062d9b819cef2e2bbf83`.
+Candidate file SHA256 (`git` LF blob):
+`e8b04161a5194a8ed669a7e6573533a750dcb7bcfad036a8fcf81605d74618ca`.
+Append only the exact file/rule/line fingerprint (`generic-api-key`, line `28`):
+`74af5b06d50de2d2adf11165a27b64c596f381b4da9e06bdd401f0b6fc10b429`.
+All `5,709` prior entries remain preserved (`5,710` total); zero matched values, scanner rules, exclusions, workflow gates, or history coverage changed.
+
 ## 2026-12-16 — WAVE pilot changelog exact binding candidate
 
 PR2591 security job153381356796 reported one tracked-tree `generic-api-key`

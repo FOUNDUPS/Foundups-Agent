@@ -717,6 +717,10 @@
       // The existing gate reaches this only after sign-in, invite admission and username.
       // This is presentation admission, not a new server-side editor grant.
       window.redDog?.setMemberAdmission?.(true);
+      window.classActionResearch?.admit?.(async () => {
+        const token = await window.Clerk?.session?.getToken?.();
+        return typeof token === 'string' && token ? token : null;
+      });
       const admissionIntent = window.mallStateRestore?.consumeAdmissionIntent?.();
       if (admissionIntent) {
         window.history.replaceState(window.history.state, '', admissionIntent.returnPath);
@@ -724,6 +728,28 @@
         await window.mallVideoProjection.mount(admissionIntent.foundupId === 'hpc' ? 'hpc' : 'mall');
         if (admissionIntent.action === 'account') window.redDog?.open?.();
         else window.mallVideoProjection.showContributionReview(admissionIntent, true);
+        return;
+      }
+      const readerReturn = window.classActionResearch?.takeReaderReturn?.();
+      if (readerReturn) {
+        const resumeUrl = new URL(readerReturn, window.location.origin);
+        if (resumeUrl.pathname === '/member/' && !resumeUrl.searchParams.has('admission')) {
+          resumeUrl.searchParams.set('admission', 'resume');
+        }
+        window.location.replace(resumeUrl.href);
+        return;
+      }
+      const bootParams = new URLSearchParams(window.location.search);
+      if (bootParams.get('foundup') === 'classaction' && bootParams.get('admission') === 'resume' &&
+          window.mallTileField?.mountGuestDirectory) {
+        await window.mallTileField.mountGuestDirectory('classaction', { fromMallDirectory: true });
+        bootParams.delete('admission');
+        const cleanedQuery = bootParams.toString();
+        window.history.replaceState(
+          window.history.state,
+          '',
+          window.location.pathname + (cleanedQuery ? '?' + cleanedQuery : '') + window.location.hash
+        );
         return;
       }
       // Retain the existing bounded legacy product/entry return path.
@@ -1008,6 +1034,7 @@
         const generation = ++productIdentityGeneration;
         const isCurrent = () => generation === productIdentityGeneration && window.Clerk.user?.id === user?.id;
         window.redDog?.setDiscoveryAdmission(false);
+        window.classActionResearch?.revoke?.();
         currentClerkUser = null;
         mallUserHandle.textContent = 'Foundups account';
         if (!user) return;
@@ -1023,6 +1050,10 @@
           if (!isCurrent()) return;
           currentClerkUser = user;
           window.redDog?.setDiscoveryAdmission(true);
+          window.classActionResearch?.admit?.(async () => {
+            const token = await window.Clerk?.session?.getToken?.();
+            return typeof token === 'string' && token ? token : null;
+          });
           window.redDog?.setIdentity(user, userData);
           window.redDog?.setFoundUps(mallCatalog);
           mallUserHandle.textContent = '@' + userData.username;
@@ -1488,6 +1519,7 @@
   <script src="js/mall-discovery-pager.js?v=30"></script>
   <script src="js/mall-tile-graph-client.js?v=30"></script>
   <script src="js/mall-wave-rooms.js?v=30"></script>
+  <script src="js/classaction-reaction-bridge.js?v=30"></script>
   <script src="js/mall-tile-field.js?v=30"></script>
   <script src="js/mall-video-player.js?v=30"></script>
   <script src="js/account-concierge.js"></script>

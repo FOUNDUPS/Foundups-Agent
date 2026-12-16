@@ -37,6 +37,7 @@ const SHELL_ASSETS = [
   '/member/js/mall-discovery-pager.js?v=30',
   '/member/js/mall-tile-graph-client.js?v=30',
   '/member/js/mall-wave-rooms.js?v=30',
+  '/member/js/classaction-reaction-bridge.js?v=30',
   '/member/js/eduit-sumo-phonics.js?v=30',
   '/member/js/mall-tile-field.js?v=30',
   '/member/js/mall-video-player.js?v=30',
@@ -72,6 +73,8 @@ const NEVER_CACHE = [
   '/pfmall/tile-graph/patches',
   '/pfmall/tile-graph',
   '/pfmall/source-files',
+  '/pfmall/classaction',
+  '/pfmall/team',
   '/member/fractal_tile_graph.public.json',
   '/member/fractal_source_files.public.json',
 ];
@@ -85,7 +88,7 @@ function clearMemberCacheData(cacheName, includeCatalogs) {
     return cache.keys().then(function(keys) {
       return Promise.all(keys.filter(function(request) {
         var path = new URL(typeof request === 'string' ? request : request.url, self.location.origin).pathname;
-        var protectedData = path === '/pfmall/tile-graph' || path.indexOf('/pfmall/tile-graph/') === 0 ||
+        var protectedData = /^\/pfmall\/(classaction|team)(\/|$)/.test(path) || path === '/pfmall/tile-graph' || path.indexOf('/pfmall/tile-graph/') === 0 ||
           path === '/pfmall/source-files' || path.indexOf('/pfmall/source-files/') === 0 ||
           path === '/member/fractal_tile_graph.public.json' || path === '/member/fractal_source_files.public.json';
         return protectedData || (includeCatalogs && (path === CATALOG_URL || path === PUBLIC_VIDEO_CATALOG_URL ||

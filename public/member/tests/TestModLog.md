@@ -1,3 +1,9 @@
+## 2026-12-17 — Composed Mall + ClassAction + AutoPost Bridge VM & Camera Return Tests (`autopost-mall-integration-20261217`)
+
+- Added `public/member/tests/mall_autopost_bridge_vm.mjs` (4 checks): exercises real `mall-video-projection.js`, `mall-state-restore.js`, `mall-tile-graph-client.js`, `classaction-reaction-bridge.js`, `mall-tile-field.js`, and `public/member/index.html` script wiring for Frozen Allowlist `cameraDestination()`, guest anonymous boot, `signInFromReader` / `takeReaderReturn`, opaque `tab_...` correlation ID separation from server `ca_ri_...` `intent_token`, verified `AUTOPOST_ORIGIN` popup `postMessage` + `/pfmall/classaction/reactions/{intent,attach}` round-trip, transient attach failure retry, reading anchor/scroll restoration, and zero WAVE `/api/wave/attachments` or Shop/Kosei substitution.
+- Ported `public/member/tests/mall_camera_return_browser.py` and `addVideoPosition` preference checks in `public/member/tests/mall_admission_preferences_vm.mjs` (`26/26` checks). Note: Playwright browser runners (`*_browser.py`) remain `SKIPPED` in this `.venv` where `playwright` is absent.
+WSP 22/50/97.
+
 ## 2026-12-14 — Private member Mall creation & tenant isolation VM checks (`MALL-REDDOG-MEMBER-CREATE-20261208`)
 
 - Added `public/member/tests/mall_reddog_member_create_vm.mjs` (8 deterministic Node VM checks with synthetic identities `usr_syn_w4_alpha_001` & `usr_syn_w4_beta_002`): verifies fail-closed guest/spoofed-owner guards, first-view spoken request + explicit confirm with `hpc` civic parent preservation, cross-reload persistence via shared backing storage, repeat-request create-exactly-once idempotency, strict unrelated-member tenant isolation, zero-mutation cancellation, return-to-caller across Flat Mall & Fractal Mall callers, and unchanged `hpc` catalog/registry state.
