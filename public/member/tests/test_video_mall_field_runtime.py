@@ -1158,3 +1158,35 @@ class TestLaneAutoplay:
         section = js[idx:js.index("});", idx)]
         assert "if (fixedVideoField || memberPlayer) togglePlay(index);" in section
         assert "else openFullscreenFromTile(index);" in section
+
+
+class TestDesktopFloatingPlayerOverlay:
+    """Verify desktop floating player floats over the Mall with larger PC size."""
+
+    def test_desktop_floating_player_breakpoint_and_size(self):
+        """Desktop >=900x501 expands floating width and 16:9 stage while preserving phone rules."""
+        css = _read("css/mall-video-player.css")
+        assert "@media (min-width: 900px) and (min-height: 501px)" in css
+        desktop_block = css[css.index("@media (min-width: 900px) and (min-height: 501px)"):]
+        assert "max-width: none;" in desktop_block
+        assert "width: min(clamp(32rem, 46vw, 50rem), calc(100vw - 2rem));" in desktop_block
+        assert "aspect-ratio: 16 / 9;" in desktop_block
+        assert "min-height: 260px;" in desktop_block
+        assert "max-height: min(62vh, 460px);" in desktop_block
+        assert "max-height: 240px;" in css
+        # Preserve portrait phone and 844x390 compact landscape geometry.
+        assert "max-width: 25rem;" in css
+        assert "height: clamp(200px, 54vw, 228px);" in css
+        assert "width: min(24rem, calc(100vw - 2rem));" in css
+
+    def test_desktop_floating_player_zero_grid_clearance(self):
+        """Desktop >=900x501 keeps --floating-player-clearance at 0px so video floats on top of Mall."""
+        js = _read("js/mall-video-player.js")
+        assert "floatingDesktopQuery = window.matchMedia('(min-width: 900px) and (min-height: 501px)');" in js
+        idx = js.index("function syncFloatingGeometry()")
+        end = js.index("// ─── Initialize DOM ───", idx)
+        section = js[idx:end]
+        assert "var isDesktopOverlay = floatingDesktopQuery" in section
+        assert "window.innerWidth >= 900 && window.innerHeight > 500" in section
+        assert "if (!wrapper || isLandscapeCompact || isDesktopOverlay)" in section
+        assert "root.style.setProperty('--floating-player-clearance', overlap + 'px');" in section
