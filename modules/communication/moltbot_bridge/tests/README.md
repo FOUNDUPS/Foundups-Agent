@@ -1,3 +1,24 @@
+## WAVE dual-run pilot regression
+
+Run both consumers with the reviewed portable engine present; an import-time
+skip when the sibling engine is missing is not qualification. The Windows host's
+existing vetted interpreter needs its installed timezone-data path:
+
+```powershell
+$env:FRACTAL_MALL_ROOT = "O:/fractal-mall"
+$env:PYTHONTZPATH = "C:/Python312/Lib/site-packages/tzdata/zoneinfo"
+$env:PYTHONDONTWRITEBYTECODE = "1"
+& "O:/Foundups-Agent/.venv/Scripts/python.exe" -B -m pytest -q --tb=short -p no:cacheprovider modules/foundups/pfmall/tests/test_wave_host.py modules/communication/moltbot_bridge/tests/test_kitchen_wave_dual_run.py
+node public/member/tests/mall_wave_v1_contract_vm.mjs
+```
+
+Verify the engine revision before running. The2026-12-16 repair used
+`1da78ed34052a16011da50460786aa0626c4aae0`:18Python cases and8VM checks passed.
+`SyntheticFixtureScanner` is test-only and accepts the generated PNG; the harness
+requires explicit injection, and the deployed host remains default-closed.
+CI without the engine can still skip these suites; retain the paired-engine
+receipt and independent exact-head review instead of treating green CI as proof.
+
 ## Operations pre-build prompt and receipt contract
 
 The same suite binds the three checkpoint guidance scenarios into the real

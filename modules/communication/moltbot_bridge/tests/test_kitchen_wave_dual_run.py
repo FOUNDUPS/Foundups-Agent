@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import hashlib
 import pytest
 
 try:
@@ -13,6 +14,7 @@ try:
     from modules.communication.moltbot_bridge.src.kitchen_wave_dual_run import (
         DriveGmailKitchenSnapshot,
         DriveGmailTicketRecord,
+        _minimal_png_bytes,
         run_first_operational_pilot,
     )
     from modules.infrastructure.database.src.db_manager import DatabaseManager
@@ -28,7 +30,23 @@ def reset_db_singleton():
 
 
 def test_first_operational_pilot_full_lifecycle_and_readonly_reconciliation(tmp_path: Path):
-    result = run_first_operational_pilot(tmp_path, ticket_id="WAVE-PILOT-001")
+    class SyntheticFixtureScanner:
+        """Accept only this test's generated PNG; not a malware scanner."""
+
+        calls = 0
+
+        def scan(self, raw_bytes: bytes, *, detected_mime: str, sha256_digest: str):
+            assert raw_bytes == _minimal_png_bytes()
+            assert detected_mime == "image/png"
+            assert sha256_digest == hashlib.sha256(raw_bytes).hexdigest()
+            self.calls += 1
+            return {"verdict": "CLEAN", "detail": "synthetic_fixture_only"}
+
+    scanner = SyntheticFixtureScanner()
+    result = run_first_operational_pilot(
+        tmp_path, attachment_scanner=scanner, ticket_id="WAVE-PILOT-001"
+    )
+    assert scanner.calls == 1  # Invalid magic is rejected before scanner use.
 
     assert result["ot_body"] == "Pilot scope [auditor] [builder]"
     assert result["inline_reply_body"] == "Verify OT anchor"
@@ -51,6 +69,13 @@ def test_first_operational_pilot_full_lifecycle_and_readonly_reconciliation(tmp_
     assert rec["tickets"][0]["builder_agent_id"] == "0102-builder"
     assert rec["tickets"][0]["auditor_agent_id"] == "0102-auditor"
     assert rec["tickets"][0]["audit_verdict"] == "PASS"
+
+
+@pytest.mark.parametrize("scanner", [None, object()])
+def test_pilot_rejects_unconfigured_scanner_before_creating_state(tmp_path: Path, scanner):
+    with pytest.raises(ValueError, match="pilot_attachment_scanner_required"):
+        run_first_operational_pilot(tmp_path, attachment_scanner=scanner)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_dual_run_snapshot_refuses_mutable_mode_and_gotjunk_sink():

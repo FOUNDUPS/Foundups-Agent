@@ -1,3 +1,16 @@
+## 2026-12-16 — Dual-run caller regression after default-closed uploads
+
+- Reproduced original dual-run result:1failed/1passed. Added explicit fixture
+  scanner injection and asserted exactly one scan of the expected PNG, MIME and
+  digest; malformed content still fails before scanning.
+- Added two cases rejecting None/invalid scanners before policy/database files
+  are created. Full lifecycle/readonly reconciliation assertions retained.
+- Combined host/dual-run run:18passed (14+4), with engine1da78ed34052a16011da50460786aa0626c4aae0
+  and documented Windows timezone data; member VM8passed. Without timezone data,
+  initial combined run was17passed/1invalid_timezone; fixed runtime selection only.
+- The engine-absent hosted CI skip is a coverage gap, not acceptance evidence.
+  Require explicit paired-engine execution for this slice's review. WSP11/22/97.
+
 ## 2026-12-15 — WAVE Dual-Run Operational Pilot Verification (`FME-WAVE-HOSTED-PILOT-20261215`)
 
 - Added `tests/test_kitchen_wave_dual_run.py` verifying end-to-end `012` -> `0102-builder` -> concurrent TP1 OT merge + inline reply + catch-up/playback + attachment quarantine + revocation -> self-audit denial + `0102-auditor` `REQUEST_CHANGES`/`PASS` -> `INTEGRATED` -> read-only Moshpit/WorkLedger/Drive-Gmail snapshot reconciliation (`drive_gmail_mutations == 0`) and `gotjunk_*` sink rejection.

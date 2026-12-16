@@ -215,10 +215,17 @@ def _cmd(client: TestClient, headers: Mapping[str, str], command: str, ticket_id
 def run_first_operational_pilot(
     tmp_dir: Path,
     *,
+    attachment_scanner: Any,
     ticket_id: str = "WAVE-PILOT-001",
     storage_backend: str = "sqlite",
 ) -> Dict[str, Any]:
-    """Execute Steps 1-4 of the WAVE hosted operational pilot via TestClient."""
+    """Exercise the in-process pilot with an explicitly supplied test scanner.
+
+    No scanner fallback is installed in the host. Tests own their synthetic
+    scanner; passing this harness does not qualify malware scanning or hosting.
+    """
+    if not callable(getattr(attachment_scanner, "scan", None)):
+        raise ValueError("pilot_attachment_scanner_required")
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     pub_pem = private_key.public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
@@ -245,7 +252,7 @@ def run_first_operational_pilot(
     try:
         os.environ["WAVE_HOST_POLICY_FILE"] = str(policy_path)
         os.environ["WAVE_AGENT_TOKEN_SECRET"] = "pilot-delegated-secret-material-32bytes"
-        app = create_wave_app()
+        app = create_wave_app(attachment_scanner=attachment_scanner)
         runtime = app.state.wave_host
         headers_012 = {"Authorization": f"Bearer {_sign_clerk_jwt(private_key)}", "Origin": DEFAULT_ORIGIN, "Content-Type": "application/json"}
         all_actions = ("READ_ROOM", "READ_DELTAS", "READ_HISTORY", "POST_BLIP", "EDIT_BLIP", "ADD_ATTACHMENT", "READ_ATTACHMENT", "SUBSCRIBE")

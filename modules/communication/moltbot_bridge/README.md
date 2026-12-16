@@ -1,3 +1,12 @@
+## WAVE dual-run pilot scanner injection — 2026-12-16
+
+The in-process `run_first_operational_pilot` harness requires the caller to pass
+`attachment_scanner=` explicitly. Its regression test supplies a scanner that
+accepts only the generated PNG fixture. This is test coverage, not malware-scan
+qualification. The deployed host still defaults to refusing uploads with503.
+See [the interface](INTERFACE.md#wave-dual-run-pilot) and
+[engine-backed verification](tests/README.md#wave-dual-run-pilot-regression).
+
 ## Adaptive relay watcher — 2026-11-14
 
 `src/reddog_relay_watcher.py` implements the bounded checker requested in
