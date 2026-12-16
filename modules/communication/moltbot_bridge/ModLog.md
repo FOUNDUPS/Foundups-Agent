@@ -1,3 +1,22 @@
+## 2026-12-16 — Explicit scanner for the WAVE dual-run harness
+
+- Addressed the independent PR2591 regression: the pilot's implicit host scanner
+  returned503 where its attachment lifecycle expected400/201. Reproduced
+  one failing and one passing dual-run test before the repair.
+- Require a caller-supplied scanner before the harness writes state; forward it
+  through the existing host factory. The fixture-only scanner stays in tests.
+  Host default-denial and structural quarantine checks remain unchanged.
+- Verified18Python cases (14host +4dual-run) with the paired engine present,
+  plus8member-shell VM checks. Vetted Windows Python needs the existing
+  `PYTHONTZPATH` setting; without it the repaired pilot reached an unrelated
+  `invalid_timezone` failure. No dependency install or timezone-policy change.
+- Retrieval: lexical owner bundle matched the two files at b71863b8; freshness
+  UNKNOWN/index gap retained. Required docs present, optional memory README
+  absent; broad scanner hits were unrelated and filtered. Direct source/caller
+  reads resolved coverage. Manual bounded caller repair; no provider calls.
+- WSP00/11/22/50/97. Engine-backed CI coverage and independent re-review remain
+  separate gates; no merge, hosted deployment or real scanner claimed.
+
 ## 2026-12-15 — WAVE First Operational Test & Dual-Run Reconciliation Harness (`FME-WAVE-HOSTED-PILOT-20261215`)
 
 - Added `src/kitchen_wave_dual_run.py` (`<= 500` lines WSP 62 compliant) exercising the full in-process Cloud Run WAVE ASGI pilot (`012` RS256 Clerk JWT work order -> delegated `0102-builder` claim/OT collaboration/attachment quarantine/revocation -> nonauthor `0102-auditor` `REQUEST_CHANGES -> BUILDING -> REVIEW -> VERIFIED -> INTEGRATED` with self-audit rejection -> read-only reconciliation against `DriveGmailKitchenSnapshot` `00 — 0102 Moshpit` / `0102 Ticket` fixture with `drive_gmail_mutations == 0`). WSP 22/50/62/97.

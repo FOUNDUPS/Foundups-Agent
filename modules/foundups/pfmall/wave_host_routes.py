@@ -279,6 +279,8 @@ def register_wave_routes(app: FastAPI, runtime: Any, *, wave_modules: Mapping[st
             raw, body = await _read_json_body(request, runtime, weg, wc)
             name = _wavelet_from_mapping(wc, body)
             ctx, _sid, origin = _guard_auth(request, raw_body=raw, parsed_body=body, wavelet_name=name, wave_action=wc.WaveAction.ADD_ATTACHMENT)
+            if runtime.attachment_scanner is None:
+                return _err(runtime, origin, 503, "Attachment scanning is unavailable.", "ATTACHMENT_SCANNER_UNAVAILABLE")
             raw_b64 = body.get("content_b64")
             if not isinstance(raw_b64, str) or not raw_b64:
                 raise wc.WaveInvalidOperation("content_b64 must be a non-empty base64 string.")

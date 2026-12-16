@@ -1,3 +1,16 @@
+## 2026-12-16 — Default-closed WAVE attachment admission and engine packaging
+
+- Removed the unconditional CLEAN scanner. The default factory returns 503 for
+  authenticated attachment uploads until a scanner is explicitly supplied by
+  trusted server composition; no request or policy toggle installs one.
+- Preserved quarantine/download/revocation behavior with explicit synthetic test
+  injection, and added missing-scanner, invalid-scanner and failure regressions.
+- Dockerfile.wave now copies the staged portable engine into the image.
+- Scope: local implementation; independent review, main checks and hosted
+  qualification remain separate. No real malware scanner is claimed.
+- WSP 11 interface contract; WSP 22 documentation; WSP 50 source verification;
+  WSP 97 truthful validation and deployment boundaries.
+
 ## 2026-12-16 — Document Two-Tier Self-Hosted Wizard (P1) & Paid Managed Mall Control Plane (P2)
 
 - Added the `012`-approved two-tier setup roadmap direction (`P1` Self-Hosted First-Boot Setup Wizard in `FOUNDUPS/fractal-mall` + Authenticated Owner Setup Dashboard in `Foundups-Agent`; `P2` Paid Managed Fractal Mall Control Plane extending `My Mall` addresses) in `modules/foundups/pfmall/ROADMAP.md` (`SPECIFIED_NOT_IMPLEMENTED`). Preserved the `P0` private-staging section (`FME-WAVE-HOSTED-PILOT-20261215`) byte-identical with `HELD_EXTERNAL_GATES` intact. WSP 22/50/97.

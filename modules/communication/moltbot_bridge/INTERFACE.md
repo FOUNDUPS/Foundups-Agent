@@ -1,3 +1,14 @@
+## WAVE dual-run pilot
+
+`src/kitchen_wave_dual_run.py:run_first_operational_pilot(tmp_dir, *,
+attachment_scanner, ticket_id="WAVE-PILOT-001", storage_backend="sqlite")`
+requires a caller-supplied scanner with a callable `scan`. Missing arguments
+raise `TypeError`; `None` or invalid scanners raise
+`ValueError("pilot_attachment_scanner_required")` before creating local state.
+The harness passes the scanner to `create_wave_app`; it supplies no fallback.
+Synthetic scanners belong in tests. This signature does not change the host's
+default503 upload admission or grant live scanner/deployment authority.
+
 ## Adaptive relay watcher
 
 Entry points: `src/reddog_relay_watcher.py`, `src/reddog_relay_poll_store.py`

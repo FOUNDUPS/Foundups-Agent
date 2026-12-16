@@ -14,8 +14,9 @@ COPY modules/foundups/pfmall/requirements-wave-host.txt /app/requirements-wave-h
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r /app/requirements-wave-host.txt
 
-# Copy host modules; image assembly stages vendor/fractal-mall alongside or mounts FRACTAL_MALL_ROOT.
+# Assembly must stage the verified portable engine revision in vendor/fractal-mall.
 COPY modules/ /app/modules/
+COPY vendor/fractal-mall/ /app/vendor/fractal-mall/
 RUN chown -R wavehost:wavehost /app
 
 USER wavehost

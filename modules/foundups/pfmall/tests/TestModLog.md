@@ -1,5 +1,19 @@
 # p.fMALL Test ModLog
 
+## 2026-12-16 — WAVE attachment scanner admission regression
+
+- Test-first reproduction: an authenticated structurally valid upload returned
+  201 with no scanner configured; the new expected result is 503.
+- Added unavailable-scanner, invalid-injection, scanner ERROR/UNKNOWN/exception
+  cases. Existing attachment success/revocation coverage now explicitly injects
+  a synthetic test scanner. Request JSON cannot enable scanning.
+- These are local synthetic host tests, not certification of a malware engine,
+  live Clerk/IAP or Cloud SQL. See the owning work receipt for executed results.
+- Executed: host suite 14 passed; existing member WAVE Node contract suite eight
+  checks passed. A locally built image using the repository Dockerfile passed
+  nine synthetic HTTP checks as non-root with a read-only filesystem and no
+  external network, including default attachment rejection before decoding.
+
 ## 2026-12-15 — Cloud Run WAVE Host Contract Suite (`FME-WAVE-HOSTED-PILOT-20261215`)
 
 - Added `tests/test_wave_host.py` verifying fail-closed `WAVE_HOST_POLICY_FILE` loading, `GET /healthz`, CORS preflight & TLS guards, Clerk RS256 auth + forged header/query/body rejection, multi-FoundUp/multi-depth room & draft isolation, attachment quarantine/pixel-bomb/signed-download/revocation, sliding-window `429`, SSE `StreamConnectionTracker` `503` + `redact_audit_event`, and `PostgresWaveStore` + `WaveBackupManager` failover/restore round-trip through the ASGI host.

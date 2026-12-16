@@ -87,7 +87,8 @@ unverified runtime claims.
   host adapter (`create_wave_app()` factory). It binds RS256 Clerk sessions via
   `ClerkWaveAuthPolicy` + `DelegatedAgentTokenAuthority`, enforces
   `WaveEdgeGuard` (TLS/Origin/CSRF/quotas/SSE stream caps/`redact_audit_event`),
-  quarantines/verifies attachments via `AttachmentQuarantinePipeline`, and wires
+    leaves attachment uploads unavailable (503) unless a server-owned scanner is
+    explicitly injected into `create_wave_app(attachment_scanner=...)`, and wires
   `PostgresWaveStore` (`WAVE_POSTGRES_DSN` with `require_tls=True`) or
   `SQLiteWaveStore` alongside `KitchenWaveAdapter` (`denied_prefixes=("gotjunk_",)`).
   Cloud Run deployment, Cloud SQL, production Clerk keys, and live cutover
