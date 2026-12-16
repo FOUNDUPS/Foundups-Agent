@@ -1,5 +1,11 @@
 # Public catalog projector test inventory
 
+## 2026-12-10 — Public discovery previews
+
+Run `python modules/foundups/public_catalog_projector/tests/project_preview_browser.py`
+with Playwright Chromium. Covers public cards, canonical detail pages, scoped
+destinations, focus return, unknown IDs and required theme profiles at three widths.
+
 ## 2026-10-18 — Recovered registered housing POC and canonical shell handoff
 
 Reused `test_projector.py` and `public/member/tests/test_route_contract_bridge.py`.
