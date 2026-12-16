@@ -47,4 +47,3 @@ class TestClassActionUiContract:
         )
         assert res.returncode == 0, f"VM suite failed: {res.stdout}\n{res.stderr}"
         assert "CLASSACTION_UI_VM_ALL_PASSED" in res.stdout
-

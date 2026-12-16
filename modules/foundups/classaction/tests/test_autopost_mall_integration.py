@@ -421,12 +421,15 @@ def test_wave_attachments_503_boundary_stays_isolated_and_zero_private_catalog_l
     finally:
         DatabaseManager.reset_for_tests()
 
-    # Verify bridge & UI never call /api/wave/attachments
+    # Verify bridge & UI never call /api/wave/attachments and keep ca_ri_ server token off AutoPost URLs
     bridge_text = (REPO_ROOT / "public/member/js/classaction-reaction-bridge.js").read_text(encoding="utf-8")
     assert "/api/wave/attachments" not in bridge_text
     assert "const API = '/pfmall/classaction/reactions'" in bridge_text
     assert "request('/intent'" in bridge_text
     assert "request('/attach'" in bridge_text
+    assert "generateTabCorrelationId" in bridge_text
+    assert "message.intentId.startsWith('ca_ri_')" in bridge_text
+    assert "buildAutoPostUrl(session.intentId, result.return_to)" in bridge_text
 
     # Static catalogs contain zero private markers or capture secrets
     for rel in (

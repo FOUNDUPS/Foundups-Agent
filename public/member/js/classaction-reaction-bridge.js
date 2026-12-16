@@ -191,9 +191,23 @@
     note.textContent = message;
   }
 
-  function buildAutoPostUrl(intentToken, validatedReturnTo) {
+  function generateTabCorrelationId() {
+    if (typeof crypto !== 'undefined') {
+      if (typeof crypto.randomUUID === 'function') {
+        return 'tab_' + crypto.randomUUID().replace(/-/g, '');
+      }
+      if (typeof crypto.getRandomValues === 'function') {
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        return 'tab_' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+      }
+    }
+    throw new Error('Secure random source unavailable.');
+  }
+
+  function buildAutoPostUrl(tabId, validatedReturnTo) {
     const camera = new URL(AUTOPOST_ORIGIN + '/');
-    camera.searchParams.set('reaction_intent', intentToken);
+    camera.searchParams.set('reaction_intent', tabId);
     camera.searchParams.set('return_to', validatedReturnTo);
     camera.searchParams.set('max_duration_sec', '60');
     camera.searchParams.set('privacy', 'unlisted');
@@ -208,12 +222,13 @@
       pending.popup.focus?.();
       return pending;
     }
+    const tabId = generateTabCorrelationId();
     const popup = window.open('about:blank', '_blank');
     if (!popup) {
       status('Allow the camera window to open, then select Record Video again.');
       return null;
     }
-    const session = { popup, intentId: null };
+    const session = { popup, intentId: tabId };
     pending = session;
     try {
       if (popup.document) {
@@ -241,8 +256,7 @@
         throw new Error('Invalid capture intent.');
       }
       if (pending !== session || popup.closed) throw new Error('Capture canceled.');
-      session.intentId = result.intent_token;
-      const destUrl = buildAutoPostUrl(result.intent_token, result.return_to);
+      const destUrl = buildAutoPostUrl(session.intentId, result.return_to);
       if (popup.location && typeof popup.location.replace === 'function') {
         popup.location.replace(destUrl);
       } else {
@@ -290,7 +304,11 @@
     } catch (_err) {
       intent = null;
     }
-    if (!intent || pending !== session || message.intentId !== session.intentId ||
+    if (!intent || pending !== session ||
+        typeof message.intentId !== 'string' ||
+        !/^[A-Za-z0-9_-]{8,128}$/.test(message.intentId) ||
+        message.intentId.startsWith('ca_ri_') ||
+        message.intentId !== session.intentId ||
         Date.now() >= intent.expires_at_epoch * 1000) {
       return;
     }

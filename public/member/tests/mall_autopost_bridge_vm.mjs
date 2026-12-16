@@ -351,6 +351,7 @@ function createHarness({ href = 'https://play.foundups.com/member/?foundup=class
     AbortController,
     AbortSignal,
     TextEncoder,
+    crypto: globalThis.crypto,
     getComputedStyle: () => ({ visibility: 'visible' }),
     requestAnimationFrame: win.requestAnimationFrame,
     setTimeout: (fn) => { const id = 1; queueMicrotask(fn); return id; },
@@ -553,43 +554,54 @@ await check('composed ClassAction -> AutoPost popup -> postMessage -> /attach ro
   assert.equal(h.openedPopups.length, 1);
   const popup = h.openedPopups[0];
   const popupUrl = new URL(popup.location.href);
+  const tabId = popupUrl.searchParams.get('reaction_intent');
   assert.equal(popupUrl.origin, bridge.AUTOPOST_ORIGIN);
-  assert.equal(popupUrl.searchParams.get('reaction_intent'), 'ca_ri_real_server_token_001');
+  assert.match(tabId, /^tab_[a-f0-9]{32}$/, 'reaction_intent passed to AutoPost must be an opaque tab_ correlation ID');
+  assert.equal(tabId, session.intentId);
+  assert.ok(!tabId.startsWith('ca_ri_'), 'Server ca_ri_ intent_token must NEVER appear in AutoPost reaction_intent');
+  assert.ok(!popup.location.href.includes('ca_ri_'), 'Server ca_ri_ intent_token must NEVER appear in AutoPost URL');
   assert.equal(popupUrl.searchParams.get('return_to'), handoff.returnTo);
   assert.equal(popupUrl.searchParams.get('max_duration_sec'), '60');
   assert.equal(popupUrl.searchParams.get('privacy'), 'unlisted');
   assert.ok(!popup.location.href.includes('clerk_jwt'), 'Clerk JWT must NEVER cross to AutoPost URL');
 
-  // Rogue origin or rogue source messages must be ignored completely.
+  // Rogue origin, rogue source, or server ca_ri_ token echoed in postMessage must be ignored completely.
   await h.win.dispatchWindowEvent('message', {
     origin: 'https://evil.example',
     source: popup,
-    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_rogue_01', intentId: 'ca_ri_real_server_token_001' }
+    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_rogue_01', intentId: tabId }
   });
   await h.win.dispatchWindowEvent('message', {
     origin: bridge.AUTOPOST_ORIGIN,
     source: { fake: true },
-    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_rogue_02', intentId: 'ca_ri_real_server_token_001' }
+    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_rogue_02', intentId: tabId }
   });
-  assert.equal(popup._messages.length, 0);
-
-  // Verified ready event from AutoPost popup receives ok: true reply without Clerk JWT.
   await h.win.dispatchWindowEvent('message', {
     origin: bridge.AUTOPOST_ORIGIN,
     source: popup,
-    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_ready_001', intentId: 'ca_ri_real_server_token_001' }
+    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_rogue_03', intentId: 'ca_ri_real_server_token_001' }
+  });
+  assert.equal(popup._messages.length, 0);
+
+  // Verified ready event from AutoPost popup receives ok: true reply with tab_ correlation ID only.
+  await h.win.dispatchWindowEvent('message', {
+    origin: bridge.AUTOPOST_ORIGIN,
+    source: popup,
+    data: { channel: 'classaction.autopost.v1', type: 'ready', requestId: 'req_ready_001', intentId: tabId }
   });
   assert.equal(popup._messages.length, 1);
   assert.equal(popup._messages[0].targetOrigin, bridge.AUTOPOST_ORIGIN);
   assert.equal(popup._messages[0].data.ok, true);
+  assert.equal(popup._messages[0].data.intentId, tabId);
   assert.ok(!JSON.stringify(popup._messages[0]).includes('clerk_jwt'));
+  assert.ok(!JSON.stringify(popup._messages[0]).includes('ca_ri_'));
 
   // First attach hits simulated 503 failure -> replies ok: false and preserves session for retry.
   const attachMsg = {
     channel: 'classaction.autopost.v1',
     type: 'attach',
     requestId: 'req_attach_001',
-    intentId: 'ca_ri_real_server_token_001',
+    intentId: tabId,
     payload: {
       idempotency_key: 'idem-autopost-001',
       video_id: 'dQw4w9WgXcQ',

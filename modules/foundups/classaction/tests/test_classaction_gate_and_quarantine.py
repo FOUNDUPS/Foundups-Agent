@@ -322,4 +322,3 @@ class TestAttorneyVettingAndCryptoOpsec:
 
         flagged = screen_sensitive_patterns("ATTORNEY-CLIENT PRIVILEGED memo 123-45-6789")
         assert flagged.flagged is True and flagged.halt_flow is True
-

@@ -187,4 +187,3 @@ class TestStage1SyntheticBoundary:
             idempotency_key="fb-2",
         )
         assert fb_ok.simulated is True
-

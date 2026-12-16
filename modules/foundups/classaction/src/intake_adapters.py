@@ -231,4 +231,3 @@ class FeedbackIntakeAdapter(_BaseStage1SyntheticAdapter):
             idempotency_key=idempotency_key,
             simulate_failure=simulate_failure,
         )
-

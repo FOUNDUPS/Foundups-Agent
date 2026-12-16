@@ -198,4 +198,3 @@ class ProposalQuarantineStore:
             for p in self._by_id.values()
             if p.status == "PUBLIC_APPROVED"
         ]
-

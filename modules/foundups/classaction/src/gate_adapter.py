@@ -235,4 +235,3 @@ class ClassActionGateAdapter:
             resource_visibility=visibility_class,
             case_scope=case_scope,
         )
-
