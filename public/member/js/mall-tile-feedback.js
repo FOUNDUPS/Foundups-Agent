@@ -19,6 +19,13 @@
   var replyCache = new Map();
   var activeMediaUrls = new Set();
   var pendingComposer = null;
+  var activeStream = null;
+  var activeRecorder = null;
+  var activeTimer = null;
+  var recordingStartedAt = 0;
+  var recordedChunks = [];
+  var activeRecorderMime = 'video/webm';
+  var stopPromise = null;
 
   function cleanStr(val, maxLen) {
     if (typeof val !== 'string') return '';
@@ -65,7 +72,25 @@
     activeMediaUrls.clear();
   }
 
+  function stopActiveCaptureHardware() {
+    if (activeTimer) {
+      clearInterval(activeTimer);
+      activeTimer = null;
+    }
+    if (activeRecorder && activeRecorder.state === 'recording') {
+      try { activeRecorder.stop(); } catch (_) { /* ignore */ }
+    }
+    if (activeStream && typeof activeStream.getTracks === 'function') {
+      activeStream.getTracks().forEach(function (track) {
+        try { track.stop(); } catch (_) { /* ignore */ }
+      });
+    }
+    activeStream = null;
+    activeRecorder = null;
+  }
+
   function purgeProtectedState() {
+    stopActiveCaptureHardware();
     replyCache.clear();
     pendingComposer = null;
     revokeAllMediaUrls();
@@ -150,11 +175,16 @@
     var suffix = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
     pendingComposer = {
       state: 'draft',
+      recordingState: 'idle',
       context: ctx,
       audience: 'members',
-      provider: config.fixtureCaptureEnabled ? 'synthetic_fixture' : 'autopost_local',
-      providerVideoId: 'synth_vid_' + suffix,
-      durationSec: 24,
+      provider: 'autopost_local',
+      providerVideoId: '',
+      durationSec: 0,
+      recordedBlob: null,
+      recordedMime: '',
+      reviewUrl: '',
+      uploadedMediaId: null,
       consentUnlisted: false,
       title: '',
       caption: '',
@@ -163,6 +193,172 @@
       maxDurationSec: MAX_DURATION_SEC
     };
     return { ok: true, status: 'ready', composer: Object.assign({}, pendingComposer) };
+  }
+
+  function pickSupportedVideoMime() {
+    if (typeof MediaRecorder !== 'function' || typeof MediaRecorder.isTypeSupported !== 'function') {
+      return 'video/webm';
+    }
+    var candidates = [
+      'video/webm;codecs=vp8,opus',
+      'video/webm;codecs=vp8',
+      'video/webm',
+      'video/mp4'
+    ];
+    for (var i = 0; i < candidates.length; i++) {
+      if (MediaRecorder.isTypeSupported(candidates[i])) return candidates[i];
+    }
+    return 'video/webm';
+  }
+
+  async function startRecording(callbacks) {
+    if (!pendingComposer) return { ok: false, status: 'no_composer', detail: 'Open the recorder first.' };
+    if (membershipStatus() !== 'active') {
+      return { ok: false, status: 'membership_required', detail: 'Active membership required.' };
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices ||
+        typeof navigator.mediaDevices.getUserMedia !== 'function' || typeof MediaRecorder !== 'function') {
+      return {
+        ok: false,
+        status: 'camera_unavailable',
+        detail: 'Browser camera or MediaRecorder is unavailable here. Use Open AutoPost Camera.'
+      };
+    }
+    stopActiveCaptureHardware();
+    recordedChunks = [];
+    stopPromise = null;
+    pendingComposer.recordedBlob = null;
+    pendingComposer.uploadedMediaId = null;
+    pendingComposer.reviewUrl = '';
+    pendingComposer.durationSec = 0;
+
+    var stream = null;
+    try {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      } catch (_) {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+    } catch (err) {
+      return {
+        ok: false,
+        status: 'permission_denied',
+        detail: 'Camera access was denied or no camera device was found.'
+      };
+    }
+
+    activeStream = stream;
+    var chosenMime = pickSupportedVideoMime();
+    activeRecorderMime = chosenMime.split(';')[0] || 'video/webm';
+    var recorder;
+    try {
+      recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+    } catch (_) {
+      recorder = new MediaRecorder(stream);
+    }
+    activeRecorder = recorder;
+    if (recorder.mimeType) activeRecorderMime = recorder.mimeType.split(';')[0] || activeRecorderMime;
+
+    recorder.ondataavailable = function (ev) {
+      if (ev && ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+    };
+
+    stopPromise = new Promise(function (resolve) {
+      recorder.onstop = function () {
+        if (activeTimer) {
+          clearInterval(activeTimer);
+          activeTimer = null;
+        }
+        var elapsedMs = Math.max(1000, Date.now() - recordingStartedAt);
+        var durationSec = Math.max(1, Math.min(MAX_DURATION_SEC, Math.round(elapsedMs / 1000)));
+        var mimeOut = activeRecorderMime || 'video/webm';
+        var blob = new Blob(recordedChunks, { type: mimeOut });
+        var reviewUrl = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+          ? URL.createObjectURL(blob) : '';
+        if (reviewUrl) activeMediaUrls.add(reviewUrl);
+        if (activeStream && typeof activeStream.getTracks === 'function') {
+          activeStream.getTracks().forEach(function (track) {
+            try { track.stop(); } catch (_) { /* ignore */ }
+          });
+        }
+        activeStream = null;
+        activeRecorder = null;
+        if (pendingComposer) {
+          pendingComposer.recordedBlob = blob;
+          pendingComposer.recordedMime = mimeOut;
+          pendingComposer.reviewUrl = reviewUrl;
+          pendingComposer.durationSec = durationSec;
+          pendingComposer.provider = 'autopost_local';
+          pendingComposer.providerVideoId = 'rec_' + Date.now().toString(36);
+          pendingComposer.recordingState = 'stopped';
+          pendingComposer.state = 'reviewing';
+        }
+        var summary = {
+          ok: blob.size > 0,
+          status: blob.size > 0 ? 'stopped' : 'empty_recording',
+          reviewUrl: reviewUrl,
+          durationSec: durationSec,
+          bytes: blob.size,
+          mimeType: mimeOut
+        };
+        if (typeof callbacks?.onStopped === 'function') {
+          try { callbacks.onStopped(summary); } catch (_) { /* ignore */ }
+        }
+        resolve(summary);
+      };
+    });
+
+    recordingStartedAt = Date.now();
+    pendingComposer.state = 'recording';
+    pendingComposer.recordingState = 'recording';
+    recorder.start(250);
+    activeTimer = setInterval(function () {
+      var elapsed = Math.min(MAX_DURATION_SEC, Math.floor((Date.now() - recordingStartedAt) / 1000));
+      if (typeof callbacks?.onTick === 'function') {
+        try { callbacks.onTick(elapsed, MAX_DURATION_SEC); } catch (_) { /* ignore */ }
+      }
+      if (Date.now() - recordingStartedAt >= MAX_DURATION_SEC * 1000) {
+        stopRecording();
+      }
+    }, 250);
+
+    return { ok: true, status: 'recording', stream: stream, mimeType: activeRecorderMime };
+  }
+
+  async function stopRecording() {
+    if (!activeRecorder) {
+      return pendingComposer && pendingComposer.recordedBlob
+        ? {
+            ok: true,
+            status: 'stopped',
+            reviewUrl: pendingComposer.reviewUrl,
+            durationSec: pendingComposer.durationSec,
+            bytes: pendingComposer.recordedBlob.size,
+            mimeType: pendingComposer.recordedMime
+          }
+        : { ok: false, status: 'not_recording' };
+    }
+    var waitStop = stopPromise;
+    if (activeRecorder.state === 'recording') {
+      activeRecorder.stop();
+    }
+    return waitStop ? await waitStop : { ok: false, status: 'not_recording' };
+  }
+
+  function setRecordedBlob(blob, durationSec, mimeType) {
+    if (!pendingComposer || !blob) return false;
+    var cleanSec = Number.isInteger(durationSec) && durationSec > 0 && durationSec <= MAX_DURATION_SEC
+      ? durationSec : 8;
+    var mimeOut = (typeof mimeType === 'string' && mimeType ? mimeType : (blob.type || 'video/webm')).split(';')[0];
+    pendingComposer.recordedBlob = blob;
+    pendingComposer.recordedMime = mimeOut;
+    pendingComposer.durationSec = cleanSec;
+    pendingComposer.provider = 'autopost_local';
+    pendingComposer.providerVideoId = 'rec_' + Date.now().toString(36);
+    pendingComposer.recordingState = 'stopped';
+    pendingComposer.state = 'reviewing';
+    pendingComposer.uploadedMediaId = null;
+    return true;
   }
 
   function updateComposer(patch) {
@@ -195,6 +391,7 @@
   }
 
   function discardComposer() {
+    stopActiveCaptureHardware();
     pendingComposer = null;
     return { status: 'discarded' };
   }
@@ -206,6 +403,10 @@
     if (mStatus !== 'active') {
       purgeProtectedState();
       return { ok: false, status: 'membership_required', membershipStatus: mStatus, detail: 'Active membership required.' };
+    }
+    var hasRecorded = Boolean(c.recordedBlob && (c.recordedBlob.size || c.recordedBlob.byteLength));
+    if (!hasRecorded && !(options && options.allowMetadataOnly === true && c.provider === 'youtube_unlisted')) {
+      return { ok: false, status: 'recording_required', detail: 'Record a video clip before saving.' };
     }
     if (!Number.isInteger(c.durationSec) || c.durationSec <= 0 || c.durationSec > MAX_DURATION_SEC) {
       return { ok: false, status: 'duration_limit_exceeded', detail: 'Pilot video replies are limited to 1-60 seconds.' };
@@ -253,6 +454,37 @@
         c.intentToken = intentData.intent_token;
       }
 
+      if (hasRecorded && !c.uploadedMediaId) {
+        var upResp = await fetch(config.apiBase + '/pfmall/tile-feedback/media-upload', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: authHeaders({
+            'Content-Type': c.recordedMime || 'video/webm',
+            'X-Feedback-Intent-Token': c.intentToken
+          }),
+          body: c.recordedBlob
+        });
+        var upData = await upResp.json().catch(function () { return {}; });
+        if (!upResp.ok || !upData.media_id) {
+          c.state = 'reviewing';
+          if (upResp.status === 401 || upResp.status === 403) {
+            return {
+              ok: false,
+              status: upData.code === 'membership_required' ? 'membership_required' : 'revoked',
+              membershipStatus: upData.membership_status || mStatus,
+              detail: upData.detail || 'Upload permission denied.'
+            };
+          }
+          if (upResp.status === 410) {
+            c.intentToken = null;
+            return { ok: false, status: 'intent_expired', detail: upData.detail || 'Upload intent expired.' };
+          }
+          return { ok: false, status: upData.code || 'upload_failed', detail: upData.detail || 'Video upload failed.' };
+        }
+        c.uploadedMediaId = upData.media_id;
+        c.providerVideoId = upData.media_id;
+      }
+
       var attachResp = await fetch(config.apiBase + '/pfmall/tile-feedback/attach', {
         method: 'POST',
         credentials: 'same-origin',
@@ -261,7 +493,8 @@
           intent_token: c.intentToken,
           idempotency_key: c.idempotencyKey,
           provider: c.provider,
-          provider_video_id: c.providerVideoId,
+          provider_video_id: c.uploadedMediaId || c.providerVideoId,
+          media_id: c.uploadedMediaId || null,
           duration_sec: c.durationSec,
           consent_unlisted: c.consentUnlisted,
           current_source_revision: options?.currentSourceRevision || c.context.sourceRevision,
@@ -371,6 +604,9 @@
     fetchTileReplies: fetchTileReplies,
     startComposer: startComposer,
     openCameraFeedback: startComposer,
+    startRecording: startRecording,
+    stopRecording: stopRecording,
+    setRecordedBlob: setRecordedBlob,
     updateComposer: updateComposer,
     discardComposer: discardComposer,
     savePendingFeedback: savePendingFeedback,

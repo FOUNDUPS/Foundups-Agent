@@ -44,6 +44,13 @@ _RESERVED_SLUGS = frozenset({"constructor", "prototype", "__proto__"})
 _MAX_DURATION_SEC = 60
 _DEFAULT_TTL_SEC = 900
 _MAX_JSON_BYTES = 16 * 1024
+_MAX_MEDIA_BYTES = 8 * 1024 * 1024
+_MEDIA_ID_RE = re.compile(r"^fb_med_[a-f0-9]{16}$")
+_RANGE_RE = re.compile(r"^bytes=(\d+)-(\d*)$")
+_ALLOWED_MEDIA_MIMES = {
+    "video/webm": ".webm",
+    "video/mp4": ".mp4",
+}
 
 _PRIVATE_HEADERS = {
     "Cache-Control": "private, no-store",
@@ -91,6 +98,39 @@ def _valid_tile(value: Any) -> str:
     return value
 
 
+def _validate_video_container(raw: bytes, raw_content_type: Optional[str]) -> Tuple[str, str]:
+    """Validate bounded non-empty recorded video bytes by container magic bytes."""
+    if not isinstance(raw_content_type, str) or not raw_content_type.strip():
+        raise TileFeedbackError(400, "invalid_media_format", "Content-Type header required.")
+    mime = raw_content_type.split(";", 1)[0].strip().lower()
+    ext = _ALLOWED_MEDIA_MIMES.get(mime)
+    if ext is None:
+        raise TileFeedbackError(
+            400,
+            "invalid_media_format",
+            "Only video/webm or video/mp4 recordings are accepted.",
+        )
+    if not raw:
+        raise TileFeedbackError(400, "invalid_media", "Recorded video payload is empty.")
+    if len(raw) > _MAX_MEDIA_BYTES:
+        raise TileFeedbackError(413, "payload_too_large", "Recorded video payload exceeds limit.")
+    if mime == "video/webm":
+        if len(raw) < 4 or raw[:4] != b"\x1a\x45\xdf\xa3":
+            raise TileFeedbackError(
+                400,
+                "invalid_media_format",
+                "Invalid WebM video container header.",
+            )
+    elif mime == "video/mp4":
+        if len(raw) < 12 or raw[4:8] != b"ftyp":
+            raise TileFeedbackError(
+                400,
+                "invalid_media_format",
+                "Invalid MP4 video container header.",
+            )
+    return mime, ext
+
+
 def _valid_optional_text(value: Any, *, max_len: int, field: str) -> str:
     if value is None:
         return ""
@@ -117,6 +157,7 @@ class TileFeedbackService:
     ) -> None:
         self._db_path = Path(db_path)
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._media_dir = (self._db_path.parent / f"{self._db_path.stem}_media").resolve()
         self._grant_checker = grant_checker
         self._entitlement_checker = entitlement_checker
         self._revision_resolver = source_revision_resolver
@@ -177,9 +218,27 @@ class TileFeedbackService:
                     status TEXT NOT NULL DEFAULT 'attached',
                     playback_state TEXT NOT NULL DEFAULT 'access_controlled',
                     moderation_reason TEXT NOT NULL DEFAULT '',
+                    media_id TEXT NOT NULL DEFAULT '',
+                    media_mime TEXT NOT NULL DEFAULT '',
+                    media_bytes INTEGER NOT NULL DEFAULT 0,
+                    media_sha256 TEXT NOT NULL DEFAULT '',
+                    media_relpath TEXT NOT NULL DEFAULT '',
                     created_at REAL NOT NULL,
                     updated_at REAL NOT NULL,
                     UNIQUE (principal_id, foundup_id, tile_id, idempotency_key)
+                );
+
+                CREATE TABLE IF NOT EXISTS tile_feedback_media (
+                    media_id TEXT PRIMARY KEY,
+                    intent_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    foundup_id TEXT NOT NULL,
+                    tile_id TEXT NOT NULL,
+                    media_mime TEXT NOT NULL,
+                    media_bytes INTEGER NOT NULL,
+                    media_sha256 TEXT NOT NULL,
+                    relpath TEXT NOT NULL,
+                    created_at REAL NOT NULL
                 );
 
                 CREATE INDEX IF NOT EXISTS idx_tile_feedback_lookup
@@ -202,6 +261,17 @@ class TileFeedbackService:
                 conn.execute(
                     "ALTER TABLE tile_feedback_replies ADD COLUMN playback_state TEXT NOT NULL DEFAULT 'access_controlled'"
                 )
+            for col_name, ddl in (
+                ("media_id", "TEXT NOT NULL DEFAULT ''"),
+                ("media_mime", "TEXT NOT NULL DEFAULT ''"),
+                ("media_bytes", "INTEGER NOT NULL DEFAULT 0"),
+                ("media_sha256", "TEXT NOT NULL DEFAULT ''"),
+                ("media_relpath", "TEXT NOT NULL DEFAULT ''"),
+            ):
+                if col_name not in cols:
+                    conn.execute(
+                        f"ALTER TABLE tile_feedback_replies ADD COLUMN {col_name} {ddl}"
+                    )
 
     def resolve_membership_status(self, principal_id: Optional[str]) -> str:
         """Resolve authoritative membership status without leaking content."""
@@ -230,7 +300,7 @@ class TileFeedbackService:
         self, principal_id: Optional[str], foundup_id: str, tile_id: str, action: str
     ) -> bool:
         if self._grant_checker is None:
-            return action not in ("read_team", "write_team", "moderate")
+            return False
         try:
             return bool(self._grant_checker(principal_id, foundup_id, tile_id, action))
         except Exception:
@@ -250,7 +320,13 @@ class TileFeedbackService:
 
     @staticmethod
     def _row_to_reply(row: sqlite3.Row) -> Dict[str, Any]:
-        playback_state = row["playback_state"] if "playback_state" in row.keys() else "access_controlled"
+        keys = row.keys()
+        playback_state = row["playback_state"] if "playback_state" in keys else "access_controlled"
+        media_id = row["media_id"] if "media_id" in keys else ""
+        media_mime = row["media_mime"] if "media_mime" in keys else ""
+        media_bytes = int(row["media_bytes"]) if "media_bytes" in keys and row["media_bytes"] else 0
+        media_sha256 = row["media_sha256"] if "media_sha256" in keys else ""
+        media_relpath = row["media_relpath"] if "media_relpath" in keys else ""
         playback_url = (
             f"/pfmall/tile-feedback/media/{row['reply_id']}"
             if playback_state == "access_controlled" and row["status"] == "attached"
@@ -277,6 +353,11 @@ class TileFeedbackService:
             "status": row["status"],
             "playback_state": playback_state,
             "playback_url": playback_url,
+            "media_id": media_id or None,
+            "media_mime": media_mime or None,
+            "media_bytes": media_bytes,
+            "media_sha256": media_sha256 or None,
+            "has_media": bool(media_relpath),
             "author_id": row["principal_id"],
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
@@ -427,6 +508,107 @@ class TileFeedbackService:
             "expires_at": expires_at,
         }
 
+    def store_media(
+        self,
+        *,
+        principal_id: str,
+        intent_token: str,
+        content: bytes,
+        content_type: str,
+    ) -> Dict[str, Any]:
+        """Validate, store, and bind recorded WebM/MP4 video bytes to an active intent."""
+        if not isinstance(principal_id, str) or not principal_id.strip():
+            raise TileFeedbackError(401, "not_authorized", "Authentication required.")
+        if not isinstance(intent_token, str) or not intent_token.strip():
+            raise TileFeedbackError(400, "invalid_intent", "intent_token required.")
+        mime, ext = _validate_video_container(content, content_type)
+        token_hash = _hash_token(intent_token)
+        now = float(self._clock())
+
+        with self._lock, self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                intent = conn.execute(
+                    "SELECT * FROM tile_feedback_intents WHERE token_hash = ?",
+                    (token_hash,),
+                ).fetchone()
+                if intent is None:
+                    raise TileFeedbackError(403, "invalid_intent", "Unknown or revoked reply intent.")
+                if intent["principal_id"] != principal_id:
+                    raise TileFeedbackError(403, "principal_mismatch", "Intent belongs to another principal.")
+                self._require_active_membership(principal_id)
+                self._require_grant(principal_id, intent["foundup_id"], intent["tile_id"], "write")
+                if intent["audience"] == "team":
+                    self._require_grant(principal_id, intent["foundup_id"], intent["tile_id"], "write_team")
+                if now > float(intent["expires_at"]):
+                    raise TileFeedbackError(410, "intent_expired", "Reply intent has expired.")
+                if intent["consumed_reply_id"] is not None:
+                    raise TileFeedbackError(409, "intent_consumed", "Reply intent already attached.")
+
+                media_id = "fb_med_" + uuid.uuid4().hex[:16]
+                if not _MEDIA_ID_RE.fullmatch(media_id):
+                    raise TileFeedbackError(500, "invalid_media_id", "Invalid generated media_id.")
+                relpath = f"{media_id}{ext}"
+                self._media_dir.mkdir(parents=True, exist_ok=True)
+                target_path = (self._media_dir / relpath).resolve()
+                if target_path.parent != self._media_dir:
+                    raise TileFeedbackError(400, "invalid_path", "Unsafe media path rejected.")
+                tmp_path = (self._media_dir / f".{relpath}.tmp").resolve()
+                tmp_path.write_bytes(content)
+                tmp_path.replace(target_path)
+
+                sha256 = hashlib.sha256(content).hexdigest()
+                conn.execute(
+                    """
+                    INSERT INTO tile_feedback_media (
+                        media_id, intent_id, principal_id, foundup_id, tile_id,
+                        media_mime, media_bytes, media_sha256, relpath, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        media_id,
+                        intent["intent_id"],
+                        principal_id,
+                        intent["foundup_id"],
+                        intent["tile_id"],
+                        mime,
+                        len(content),
+                        sha256,
+                        relpath,
+                        now,
+                    ),
+                )
+                conn.execute(
+                    """
+                    INSERT INTO tile_feedback_audit (
+                        audit_id, event_type, actor_id, foundup_id, tile_id,
+                        target_id, detail_json, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        "aud_" + uuid.uuid4().hex[:16],
+                        "FEEDBACK_MEDIA_UPLOADED",
+                        principal_id,
+                        intent["foundup_id"],
+                        intent["tile_id"],
+                        media_id,
+                        json.dumps({"media_mime": mime, "media_bytes": len(content), "sha256": sha256}),
+                        now,
+                    ),
+                )
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+
+        return {
+            "status": "uploaded",
+            "media_id": media_id,
+            "media_mime": mime,
+            "media_bytes": len(content),
+            "media_sha256": sha256,
+        }
+
     def attach_reply(
         self,
         *,
@@ -438,6 +620,7 @@ class TileFeedbackService:
         duration_sec: int,
         consent_unlisted: bool,
         current_source_revision: Optional[str] = None,
+        media_id: Optional[str] = None,
         title: str = "",
         caption: str = "",
     ) -> Dict[str, Any]:
@@ -541,6 +724,34 @@ class TileFeedbackService:
                                 f"Source revision moved from {expected_rev} to {live_rev}.",
                             )
 
+                media_id_val = ""
+                media_mime_val = ""
+                media_bytes_val = 0
+                media_sha_val = ""
+                media_rel_val = ""
+                if media_id is not None and media_id != "":
+                    if not isinstance(media_id, str) or not _MEDIA_ID_RE.fullmatch(media_id):
+                        raise TileFeedbackError(400, "invalid_field", "Invalid media_id.")
+                    med_row = conn.execute(
+                        "SELECT * FROM tile_feedback_media WHERE media_id = ?",
+                        (media_id,),
+                    ).fetchone()
+                    if (
+                        med_row is None
+                        or med_row["intent_id"] != intent["intent_id"]
+                        or med_row["principal_id"] != principal_id
+                    ):
+                        raise TileFeedbackError(
+                            403,
+                            "media_binding_mismatch",
+                            "Uploaded media does not match this principal and intent.",
+                        )
+                    media_id_val = med_row["media_id"]
+                    media_mime_val = med_row["media_mime"]
+                    media_bytes_val = int(med_row["media_bytes"])
+                    media_sha_val = med_row["media_sha256"]
+                    media_rel_val = med_row["relpath"]
+
                 reply_id = "fb_rep_" + uuid.uuid4().hex[:16]
                 conn.execute(
                     """
@@ -550,8 +761,9 @@ class TileFeedbackService:
                         source_revision, passage_anchor, video_id, timestamp_sec,
                         audience, provider, provider_video_id, duration_sec,
                         consent_unlisted, title, caption, status, playback_state,
+                        media_id, media_mime, media_bytes, media_sha256, media_relpath,
                         created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'attached', ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'attached', ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         reply_id,
@@ -574,6 +786,11 @@ class TileFeedbackService:
                         clean_title,
                         clean_caption,
                         playback_state,
+                        media_id_val,
+                        media_mime_val,
+                        media_bytes_val,
+                        media_sha_val,
+                        media_rel_val,
                         now,
                         now,
                     ),
@@ -652,6 +869,9 @@ class TileFeedbackService:
 
         visible: List[Dict[str, Any]] = []
         for row in rows:
+            # Enforce per-tile read grant on every row so FoundUp-wide queries cannot leak restricted tiles.
+            if not self._has_grant(principal_id, row["foundup_id"], row["tile_id"], "read"):
+                continue
             audience = row["audience"]
             owner = row["principal_id"]
             if audience == "private":
@@ -696,19 +916,25 @@ class TileFeedbackService:
                 "Unprotected or reshareable source is blocked for protected playback.",
             )
         reply = self._row_to_reply(row)
+        media_relpath = row["media_relpath"] if "media_relpath" in row.keys() else ""
+        media_mime = row["media_mime"] if "media_mime" in row.keys() else ""
+        if media_relpath:
+            safe_path = (self._media_dir / media_relpath).resolve()
+            if safe_path.parent != self._media_dir or not safe_path.is_file():
+                raise TileFeedbackError(404, "media_not_found", "Stored video media file is unavailable.")
+            return {
+                "reply": reply,
+                "content": safe_path.read_bytes(),
+                "media_type": media_mime or "video/webm",
+            }
         if self._media_loader is not None:
             content, media_type = self._media_loader(reply)
-        else:
-            svg = (
-                '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">'
-                '<rect width="640" height="360" fill="#101820"/>'
-                f'<text x="32" y="72" fill="#f5c451" font-family="sans-serif" font-size="22">FoundUps Access-Controlled Reply Fixture</text>'
-                f'<text x="32" y="120" fill="#e6edf3" font-family="sans-serif" font-size="16">Provider: {reply["provider"]}</text>'
-                f'<text x="32" y="156" fill="#9fb3c8" font-family="sans-serif" font-size="14">Target: {reply["foundup_id"]} / {reply["tile_id"]}</text>'
-                '</svg>'
-            )
-            content, media_type = svg.encode("utf-8"), "image/svg+xml"
-        return {"reply": reply, "content": content, "media_type": media_type}
+            return {"reply": reply, "content": content, "media_type": media_type}
+        raise TileFeedbackError(
+            404,
+            "media_not_uploaded",
+            "No recorded video media has been uploaded for this reply.",
+        )
 
     def moderate_reply(
         self,
@@ -926,6 +1152,29 @@ def create_tile_feedback_router() -> APIRouter:
         except TileFeedbackError as exc:
             return _err_resp(origin, exc)
 
+    @router.post("/media-upload")
+    async def post_feedback_media_upload(request: Request) -> JSONResponse:
+        origin = None
+        try:
+            origin = _check_origin(request)
+            svc = _service(request)
+            _reject_forged_identity(request)
+            principal_id = _resolve_principal(request, required=True)
+            intent_token = request.headers.get("x-feedback-intent-token", "")
+            content_type = request.headers.get("content-type", "")
+            raw = await request.body()
+            if len(raw) > _MAX_MEDIA_BYTES:
+                raise TileFeedbackError(413, "payload_too_large", "Recorded video payload exceeds limit.")
+            res = svc.store_media(
+                principal_id=principal_id,
+                intent_token=intent_token,
+                content=raw,
+                content_type=content_type,
+            )
+            return JSONResponse(res, status_code=200, headers=_headers(origin))
+        except TileFeedbackError as exc:
+            return _err_resp(origin, exc)
+
     @router.post("/attach")
     async def post_feedback_attach(request: Request) -> JSONResponse:
         origin = None
@@ -944,6 +1193,7 @@ def create_tile_feedback_router() -> APIRouter:
                 duration_sec=body.get("duration_sec"),
                 consent_unlisted=body.get("consent_unlisted"),
                 current_source_revision=body.get("current_source_revision"),
+                media_id=body.get("media_id"),
                 title=body.get("title", ""),
                 caption=body.get("caption", ""),
             )
@@ -992,10 +1242,33 @@ def create_tile_feedback_router() -> APIRouter:
             _reject_forged_identity(request)
             principal_id = _resolve_principal(request, required=True)
             media = svc.authorize_media_playback(principal_id=principal_id, reply_id=reply_id)
+            raw_bytes: bytes = media["content"]
+            total = len(raw_bytes)
+            hdrs = _headers(origin)
+            hdrs["Accept-Ranges"] = "bytes"
+            range_hdr = request.headers.get("range", "").strip()
+            if range_hdr and total > 0:
+                m = _RANGE_RE.fullmatch(range_hdr)
+                if m is None:
+                    raise TileFeedbackError(416, "invalid_range", "Unsatisfiable byte range.")
+                start = int(m.group(1))
+                end = int(m.group(2)) if m.group(2) else total - 1
+                if start >= total or end < start:
+                    raise TileFeedbackError(416, "invalid_range", "Unsatisfiable byte range.")
+                end = min(end, total - 1)
+                hdrs["Content-Range"] = f"bytes {start}-{end}/{total}"
+                hdrs["Content-Length"] = str(end - start + 1)
+                return Response(
+                    content=raw_bytes[start : end + 1],
+                    status_code=206,
+                    media_type=media["media_type"],
+                    headers=hdrs,
+                )
+            hdrs["Content-Length"] = str(total)
             return Response(
-                content=media["content"],
+                content=raw_bytes,
                 media_type=media["media_type"],
-                headers=_headers(origin),
+                headers=hdrs,
             )
         except TileFeedbackError as exc:
             return _err_resp(origin, exc)

@@ -7,9 +7,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runInNewContext } from 'node:vm';
+import { createContext, runInContext } from 'node:vm';
 
 const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
+const projectionSrc = readFileSync(join(rootDir, 'js/mall-video-projection.js'), 'utf8');
+const stateRestoreSrc = readFileSync(join(rootDir, 'js/mall-state-restore.js'), 'utf8');
 const waveSrc = readFileSync(join(rootDir, 'js/mall-wave-rooms.js'), 'utf8');
 const feedbackSrc = readFileSync(join(rootDir, 'js/mall-tile-feedback.js'), 'utf8');
 const stageSrc = readFileSync(join(rootDir, 'js/mall-fx-stage.js'), 'utf8');
@@ -186,6 +188,8 @@ function createDom() {
   const docListeners = new Map();
   const document = {
     body,
+    documentElement: { dataset: {} },
+    addEventListener() {},
     createElement: tag => new MiniElement(tag),
     querySelector: sel => body.querySelector(sel),
     querySelectorAll: sel => body.querySelectorAll(sel)
@@ -231,7 +235,11 @@ function bootStageSandbox() {
   const revokedUrls = [];
   let blobCount = 0;
   let attachCalls = 0;
+  let uploadCalls = 0;
   const seenKeys = new Set();
+  const uploadedMedia = new Map();
+  const requestedWaveUris = [];
+  const navigations = [];
   const fetchLog = [];
 
   const entitlements = {
@@ -272,6 +280,15 @@ function bootStageSandbox() {
       const body = JSON.parse(init.body);
       return { ok: true, status: 200, json: async () => ({ intent_token: 'tok_' + body.foundup_id + '_' + Date.now() }) };
     }
+    if (url.pathname === '/pfmall/tile-feedback/media-upload') {
+      if (status !== 'active') {
+        return { ok: false, status: 403, json: async () => ({ code: 'membership_required', membership_status: status }) };
+      }
+      uploadCalls++;
+      const mediaId = 'fb_med_' + String(uploadCalls).padStart(16, '0');
+      uploadedMedia.set(mediaId, { mime: 'video/webm', bytes: init.body });
+      return { ok: true, status: 200, json: async () => ({ status: 'uploaded', media_id: mediaId, media_mime: 'video/webm', media_bytes: 64 }) };
+    }
     if (url.pathname === '/pfmall/tile-feedback/attach') {
       attachCalls++;
       const body = JSON.parse(init.body);
@@ -289,6 +306,9 @@ function bootStageSandbox() {
         tile_id: 'classaction',
         audience: 'members',
         provider: body.provider,
+        media_id: body.media_id || null,
+        media_mime: body.media_id ? 'video/webm' : null,
+        media_bytes: body.media_id ? 64 : 0,
         duration_sec: body.duration_sec,
         title: body.title || 'New feedback',
         caption: body.caption || '',
@@ -307,13 +327,33 @@ function bootStageSandbox() {
       }
       return {
         ok: true, status: 200,
-        headers: { get: () => 'image/svg+xml' },
-        blob: async () => ({ mock: true })
+        headers: { get: () => 'video/webm' },
+        blob: async () => new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])
       };
     }
     if (url.pathname === '/api/wave/rooms') {
       if (status !== 'active') return { ok: false, status: 403, json: async () => ({ code: 'membership_required', membership_status: status }) };
-      return { ok: true, status: 200, json: async () => ({ room: { version: 1, messages: waveComments['classaction::classaction'] } }) };
+      const wuri = url.searchParams.get('wavelet_uri') || '';
+      requestedWaveUris.push(wuri);
+      const blipsObj = {};
+      const blipIds = [];
+      for (const m of waveComments['classaction::classaction']) {
+        blipsObj[m.blip_id] = m;
+        blipIds.push(m.blip_id);
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          snapshot: {
+            wavelet_uri: wuri,
+            version: blipIds.length,
+            root_thread_id: 'feedback',
+            threads: { feedback: { thread_id: 'feedback', blip_ids: blipIds } },
+            blips: blipsObj
+          }
+        })
+      };
     }
     if (url.pathname === '/api/wave/deltas') {
       if (status !== 'active') return { ok: false, status: 403, json: async () => ({ code: 'membership_required', membership_status: status }) };
@@ -344,6 +384,7 @@ function bootStageSandbox() {
       (winListeners.get(ev.type) || []).forEach(fn => fn(ev));
     }
   };
+  const localStorageMap = new Map();
   const sessionStorageMap = new Map();
   const sandbox = {
     window,
@@ -353,6 +394,11 @@ function bootStageSandbox() {
     AbortController,
     CustomEvent: MockCustomEvent,
     fetch: mockFetch,
+    localStorage: {
+      getItem: k => localStorageMap.get(k) || null,
+      setItem: (k, v) => localStorageMap.set(k, v),
+      removeItem: k => localStorageMap.delete(k)
+    },
     sessionStorage: {
       getItem: k => sessionStorageMap.get(k) || null,
       setItem: (k, v) => sessionStorageMap.set(k, v),
@@ -368,10 +414,16 @@ function bootStageSandbox() {
   };
   sandbox.URL = PatchedURL;
   sandbox.window.URL = PatchedURL;
+  sandbox.navigator = {};
 
-  runInNewContext(waveSrc, sandbox);
-  runInNewContext(feedbackSrc, sandbox);
-  runInNewContext(stageSrc, sandbox);
+  const ctx = createContext(sandbox);
+  runInContext(projectionSrc, ctx);
+  runInContext(stateRestoreSrc, ctx);
+  runInContext(waveSrc, ctx);
+  runInContext(feedbackSrc, ctx);
+  runInContext(stageSrc, ctx);
+
+  window.mallFxStage.setNavigateHandlerForTests(url => navigations.push(url));
 
   // Render initial showcase DOM cards matching public_catalog.json (7 entities)
   const cards = publicCatalog.entities.map(ent => {
@@ -394,7 +446,12 @@ function bootStageSandbox() {
     rerenderGrid: () => {}
   });
 
-  return { dom, window, sandbox, cards, fetchLog, revokedUrls, serverReplies, entitlements, getAttachCalls: () => attachCalls };
+  return {
+    dom, window, sandbox, cards, fetchLog, revokedUrls, serverReplies, entitlements,
+    requestedWaveUris, navigations,
+    getAttachCalls: () => attachCalls,
+    getUploadCalls: () => uploadCalls
+  };
 }
 
 await check('1. /f/ mounts all 7 Exchange tiles inside HPC dock shell with zero top filter leak', async () => {
@@ -425,16 +482,26 @@ await check('2. Guest switches Documents <-> Videos x3 loops without gate while 
   assert.equal(s.dom.body.textContent.includes('Confidential team'), false);
 });
 
-await check('3. Tapping WAVE as guest/free displays exact six-month prompt and preserves return target on Back to tile', async () => {
+await check('3. Tapping WAVE as guest shows exact six-month prompt, Log in routes via main signInUrl + safe returnTo', async () => {
   const s = bootStageSandbox();
   await s.cards[5].click();
   const waveTab = s.dom.body.querySelectorAll('.fx-tab-btn').find(b => b.dataset.fxView === 'wave');
   await waveTab.click();
   const text = s.dom.body.textContent;
   assert.ok(text.includes('Join the conversation'));
-  assert.ok(text.includes('Join to read comments, watch member replies and leave feedback.'));
+  assert.ok(text.includes('Log in to read comments.'));
   assert.ok(text.includes('6-month minimum subscription'));
   assert.equal(s.dom.body.textContent.includes('Seeded member WAVE note'), false);
+
+  const loginBtn = s.dom.body.querySelectorAll('.fx-btn').find(b => b.textContent === 'Log in');
+  assert.ok(loginBtn);
+  await loginBtn.click();
+  assert.equal(s.navigations.at(-1), 'https://play.foundups.com/?signin=required');
+  assert.equal(s.window.mallVideoProjection.authCompletionPath(s.window.location), '/f/classaction');
+  const peeked = s.window.mallStateRestore.peekAdmissionIntent();
+  assert.equal(peeked.action, 'tile-comments');
+  assert.equal(peeked.foundupId, 'classaction');
+  assert.equal(peeked.returnPath, '/f/classaction');
 });
 
 await check('4. Floating HPC official clip never alters bound document/tile feedback target', async () => {
@@ -459,7 +526,7 @@ await check('4. Floating HPC official clip never alters bound document/tile feed
   assert.equal(target.targetKind, 'document');
 });
 
-await check('5. Active member reads member replies (not team), posts WAVE comment, saves <=60s feedback once, and sign-out purges media', async () => {
+await check('5. Active member reads canonical /member/feedback WAVE room, uploads real WebM clip, renders <video> player, and sign-out purges media', async () => {
   const s = bootStageSandbox();
   const verified = await s.window.mallFxStage.applyLocalTrialIdentity('member_a', 'active');
   assert.equal(verified, 'active');
@@ -469,6 +536,8 @@ await check('5. Active member reads member replies (not team), posts WAVE commen
   await waveTab.click();
   await new Promise(r => setTimeout(r, 20));
   assert.ok(s.dom.body.textContent.includes('Seeded member WAVE note.'));
+  assert.ok(s.requestedWaveUris.some(u => u.endsWith('/member/feedback')), 'must use canonical /member/feedback URI');
+  assert.equal(s.requestedWaveUris.some(u => u.endsWith('/member/main')), false);
 
   // Explicit WAVE send must replace the surface rather than duplicating lists/composers
   const waveSurface = s.dom.body.querySelector('.fx-stage-surface');
@@ -488,18 +557,38 @@ await check('5. Active member reads member replies (not team), posts WAVE commen
   assert.ok(s.dom.body.textContent.includes('Seeded member video critique'));
   assert.equal(s.dom.body.textContent.includes('Confidential team assessment'), false);
 
-  // Start composer, verify 61s rejected, 30s attached once
+  // Start composer, require actual recorded clip before save, reject 61s, upload & attach real WebM clip
   const started = s.window.mallTileFeedback.startComposer(s.window.mallFxStage.currentFeedbackTarget());
   assert.equal(started.ok, true);
+  const noClipSave = await s.window.mallTileFeedback.savePendingFeedback();
+  assert.equal(noClipSave.ok, false);
+  assert.equal(noClipSave.status, 'recording_required');
+
+  const webmStub = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01]);
+  s.window.mallTileFeedback.setRecordedBlob(webmStub, 30, 'video/webm');
   s.window.mallTileFeedback.updateComposer({ durationSec: 61 });
   const rejected = await s.window.mallTileFeedback.savePendingFeedback();
   assert.equal(rejected.ok, false);
   assert.equal(rejected.status, 'duration_limit_exceeded');
 
-  s.window.mallTileFeedback.updateComposer({ durationSec: 30, title: 'Approved 30s clip' });
+  s.window.mallTileFeedback.updateComposer({ durationSec: 30, title: 'Approved 30s WebM clip' });
   const saved = await s.window.mallTileFeedback.savePendingFeedback();
   assert.equal(saved.ok, true);
   assert.equal(saved.status, 'attached');
+  assert.equal(s.getUploadCalls(), 1);
+  assert.ok(saved.reply.media_id);
+
+  // Re-render feedback surface and click Play access-controlled reply -> must mount <video>, never <img>
+  await fbTab.click();
+  await new Promise(r => setTimeout(r, 20));
+  const playBtns = s.dom.body.querySelectorAll('.fx-btn').filter(b => b.textContent === 'Play access-controlled reply');
+  assert.ok(playBtns.length >= 1);
+  await playBtns[0].click();
+  await new Promise(r => setTimeout(r, 15));
+  const replyVideos = s.dom.body.querySelectorAll('.fx-reply-video');
+  assert.equal(replyVideos.length, 1);
+  assert.equal(replyVideos[0].tagName, 'VIDEO');
+  assert.equal(s.dom.body.querySelector('.fx-stage-surface').querySelectorAll('img').length, 0);
 
   // Play access-controlled media allocates Blob URL, then sign-out revokes it
   const loaded = await s.window.mallTileFeedback.loadProtectedMedia(saved.reply);

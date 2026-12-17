@@ -524,3 +524,26 @@ body {
   border-radius: 14px;
   padding: 18px;
 }
+
+.fx-recorder-video,
+.fx-reply-video {
+  width: 100%;
+  max-height: 260px;
+  border-radius: 10px;
+  margin-top: 8px;
+  background: #06060b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.fx-recorder-timer {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  color: var(--fx-accent);
+  margin: 6px 0;
+}
+
+.fx-divider-note {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}

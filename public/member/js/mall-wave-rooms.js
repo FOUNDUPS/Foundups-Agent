@@ -305,7 +305,7 @@
     function waveletFor(context) {
       if (typeof config.resolveWaveletUri === 'function') return config.resolveWaveletUri(context);
       var tileSlug = String(context.tileId || context.foundupId).replace(/[^A-Za-z0-9._:-]/g, '_');
-      return 'wave://' + context.foundupId + '/tile:' + context.foundupId + ':' + tileSlug + '/member/main';
+      return 'wave://' + context.foundupId + '/tile:' + context.foundupId + ':' + tileSlug + '/member/feedback';
     }
     var httpAdapter = {
       getAvailability: function () {
@@ -349,7 +349,12 @@
         if (Array.isArray(doc.messages)) {
           rawMessages = doc.messages;
         } else if (doc.blips && typeof doc.blips === 'object' && !Array.isArray(doc.blips)) {
-          var orderedIds = Array.isArray(doc.threads?.main?.blip_ids) ? doc.threads.main.blip_ids : Object.keys(doc.blips);
+          var rootThreadId = typeof doc.root_thread_id === 'string' && doc.root_thread_id ? doc.root_thread_id : 'feedback';
+          var orderedIds = Array.isArray(doc.threads?.[rootThreadId]?.blip_ids)
+            ? doc.threads[rootThreadId].blip_ids
+            : (Array.isArray(doc.threads?.feedback?.blip_ids)
+              ? doc.threads.feedback.blip_ids
+              : (Array.isArray(doc.threads?.main?.blip_ids) ? doc.threads.main.blip_ids : Object.keys(doc.blips)));
           rawMessages = orderedIds.map(function (bid) { return doc.blips[bid]; }).filter(function (b) { return b && !b.tombstone; });
         } else if (Array.isArray(doc.blips)) {
           rawMessages = doc.blips;
@@ -439,6 +444,12 @@
     registerLocalAdapter: registerLocalAdapter,
     registerHttpAdapter: registerHttpAdapter,
     clearLocalAdapter: function () { invalidate('closed'); scopedDrafts.clear(); localAdapter = null; },
+    canonicalFeedbackWaveletUri: function (context) {
+      var ctx = normalizeContext(context);
+      if (!ctx) return '';
+      var tileSlug = String(ctx.tileId || ctx.foundupId).replace(/[^A-Za-z0-9._:-]/g, '_');
+      return 'wave://' + ctx.foundupId + '/tile:' + ctx.foundupId + ':' + tileSlug + '/member/feedback';
+    },
     subscribe: function (listener) {
       if (typeof listener !== 'function') return function () {};
       listeners.add(listener);

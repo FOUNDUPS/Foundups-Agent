@@ -205,8 +205,17 @@
   }
 
   function safeAdmissionPath(value) {
-    if (typeof value !== 'string' || value.length > 512 || /[\\\u0000-\u0020\u007f]/.test(value) ||
-        !/^\/member(?:\/|\/index\.html)?(?:[?#]|$)/.test(value)) return null;
+    if (typeof value !== 'string' || value.length > 512 || /[\\\u0000-\u0020\u007f]/.test(value)) return null;
+    if (/^\/f\/(?:[a-z0-9][a-z0-9_-]{0,63})?$/.test(value)) {
+      try {
+        var fUrl = new URL(value, window.location.origin);
+        if (fUrl.origin !== window.location.origin || fUrl.pathname !== value || fUrl.search || fUrl.hash) return null;
+        var slug = value.slice(3);
+        if (slug && ['__proto__', 'constructor', 'prototype'].indexOf(slug) !== -1) return null;
+        return fUrl.pathname;
+      } catch (e) { return null; }
+    }
+    if (!/^\/member(?:\/|\/index\.html)?(?:[?#]|$)/.test(value)) return null;
     try {
       var url = new URL(value, window.location.origin);
       if (url.origin !== window.location.origin ||
@@ -224,16 +233,40 @@
   }
 
   function validAdmissionRecord(record) {
-    if (!ownDataRecord(record, ['version', 'createdAt', 'action', 'foundupId', 'videoId', 'returnPath']) ||
+    var allowedKeys = ['version', 'createdAt', 'action', 'foundupId', 'videoId', 'returnPath',
+      'tileId', 'sourceRevision', 'passageAnchor', 'timestampSec', 'targetView'];
+    if (!ownDataRecord(record, allowedKeys) ||
         !['version', 'createdAt', 'action', 'returnPath'].every(function(key) { return Object.prototype.hasOwnProperty.call(record, key); }) ||
         record.version !== 1 || !Number.isSafeInteger(record.createdAt) || record.createdAt < 0 ||
         Date.now() < record.createdAt || Date.now() - record.createdAt >= RETURN_TTL_MS ||
-        ['add-foundup', 'add-video', 'account'].indexOf(record.action) === -1 ||
+        ['add-foundup', 'add-video', 'account', 'tile-comments', 'tile-videos', 'tile-record'].indexOf(record.action) === -1 ||
         typeof record.returnPath !== 'string' || safeAdmissionPath(record.returnPath) !== record.returnPath) return false;
+    var isTileAction = ['tile-comments', 'tile-videos', 'tile-record'].indexOf(record.action) !== -1;
+    if (!isTileAction && ['tileId', 'sourceRevision', 'passageAnchor', 'timestampSec', 'targetView']
+        .some(function(k) { return Object.prototype.hasOwnProperty.call(record, k); })) return false;
     if (Object.prototype.hasOwnProperty.call(record, 'foundupId') && !safeIntentFoundUp(record.foundupId)) return false;
-    if (record.action === 'add-video' && !safeIntentFoundUp(record.foundupId)) return false;
-    if (Object.prototype.hasOwnProperty.call(record, 'videoId') &&
-        (!record.foundupId || typeof record.videoId !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(record.videoId))) return false;
+    if ((record.action === 'add-video' || isTileAction) && !safeIntentFoundUp(record.foundupId)) return false;
+    if (Object.prototype.hasOwnProperty.call(record, 'videoId')) {
+      var videoOk = typeof record.videoId === 'string' && (isTileAction
+        ? /^[A-Za-z0-9:._/#-]{1,160}$/.test(record.videoId)
+        : /^[A-Za-z0-9_-]{11}$/.test(record.videoId));
+      if (!record.foundupId || !videoOk) return false;
+    }
+    if (Object.prototype.hasOwnProperty.call(record, 'tileId') &&
+        (typeof record.tileId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9:._/-]{0,159}$/.test(record.tileId) ||
+         record.tileId.indexOf('//') !== -1 || record.tileId.split('/').indexOf('..') !== -1)) return false;
+    if (Object.prototype.hasOwnProperty.call(record, 'sourceRevision') &&
+        (typeof record.sourceRevision !== 'string' || !/^[A-Za-z0-9._:-]{1,96}$/.test(record.sourceRevision))) return false;
+    if (Object.prototype.hasOwnProperty.call(record, 'passageAnchor') &&
+        (typeof record.passageAnchor !== 'string' || !/^[A-Za-z0-9:._/#-]{1,160}$/.test(record.passageAnchor))) return false;
+    if (Object.prototype.hasOwnProperty.call(record, 'timestampSec') &&
+        (!Number.isSafeInteger(record.timestampSec) || record.timestampSec < 0 || record.timestampSec > 86400)) return false;
+    if (Object.prototype.hasOwnProperty.call(record, 'targetView') &&
+        ['wave', 'feedback'].indexOf(record.targetView) === -1) return false;
+    if (record.returnPath.indexOf('/f/') === 0) {
+      var fxSlug = record.returnPath.slice(3);
+      return !fxSlug || !record.foundupId || fxSlug === record.foundupId;
+    }
     var scope = new URL(record.returnPath, window.location.origin).searchParams.get('foundup');
     return !scope || !record.foundupId || scope === record.foundupId;
   }
@@ -245,12 +278,14 @@
   function rememberAdmissionIntent(input) {
     try { save(); } catch (error) { /* Discovery storage is optional. */ }
     try {
-      if (!ownDataRecord(input, ['action', 'foundupId', 'videoId', 'returnPath']) ||
+      var inputKeys = ['action', 'foundupId', 'videoId', 'returnPath',
+        'tileId', 'sourceRevision', 'passageAnchor', 'timestampSec', 'targetView'];
+      if (!ownDataRecord(input, inputKeys) ||
           !Object.prototype.hasOwnProperty.call(input, 'action')) return false;
       var path = Object.prototype.hasOwnProperty.call(input, 'returnPath') ? input.returnPath :
         window.location.pathname + window.location.search + window.location.hash;
       var record = { version: 1, createdAt: Date.now(), action: input.action, returnPath: safeAdmissionPath(path) };
-      ['foundupId', 'videoId'].forEach(function(key) {
+      ['foundupId', 'videoId', 'tileId', 'sourceRevision', 'passageAnchor', 'timestampSec', 'targetView'].forEach(function(key) {
         if (Object.prototype.hasOwnProperty.call(input, key)) record[key] = input[key];
       });
       if (!validAdmissionRecord(record)) return false;

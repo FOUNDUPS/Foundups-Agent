@@ -54,7 +54,16 @@
     repliesList: [],
     repliesStatus: 'idle',
     apiOriginAuthorized: false,
-    waveHttpReady: false
+    waveHttpReady: false,
+    pendingReturnConsumed: false,
+    outboundAuthIntentPending: false,
+    navigateTo: function (url) {
+      if (typeof window !== 'undefined' && window.location && typeof window.location.assign === 'function') {
+        window.location.assign(url);
+      } else if (typeof window !== 'undefined' && window.location) {
+        window.location.href = url;
+      }
+    }
   };
 
   function isLoopbackHost() {
@@ -125,10 +134,17 @@
   function configureIntegrations() {
     restoreSessionStorage();
     if (window.mallTileFeedback) {
+      var cameraDest = 'https://foundup-japan-ai-autopost-camera-56566376153.us-west1.run.app/';
+      if (typeof window.mallVideoProjection?.cameraDestination === 'function') {
+        try {
+          cameraDest = String(window.mallVideoProjection.cameraDestination() || cameraDest).split('?')[0];
+        } catch (_) { /* Keep default camera host */ }
+      }
       window.mallTileFeedback.configure({
         apiBase: '',
         getAuthHeaders: getAuthHeaders,
         getMembershipStatus: function () { return sessionState.membershipStatus; },
+        autoPostBaseUrl: cameraDest,
         fixtureCaptureEnabled: isLoopbackHost(),
         onRequireMembership: function (detail) {
           openMembershipModal(detail);
@@ -145,7 +161,7 @@
         getMembershipStatus: function () { return sessionState.membershipStatus; },
         resolveWaveletUri: function (ctx) {
           var slug = String(ctx.tileId || ctx.foundupId).replace(/[^A-Za-z0-9._:-]/g, '_');
-          return 'wave://' + ctx.foundupId + '/tile:' + ctx.foundupId + ':' + slug + '/member/main';
+          return 'wave://' + ctx.foundupId + '/tile:' + ctx.foundupId + ':' + slug + '/member/feedback';
         }
       });
     }
@@ -162,6 +178,19 @@
             renderActiveStageSurface();
           }
         }
+      });
+    }
+    if (!runtimeState.sessionEventsBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      runtimeState.sessionEventsBound = true;
+      ['mall:session-changed', 'mall:membership-changed'].forEach(function (evName) {
+        window.addEventListener(evName, async function () {
+          var verified = await refreshEntitlementFromServer();
+          if (verified !== 'active') {
+            purgeProtectedViewBuffersOnly();
+          }
+          updateTopBarPill();
+          if (runtimeState.currentFrame) renderCurrentStage();
+        });
       });
     }
   }
@@ -415,7 +444,10 @@
       modalCard.className = 'fx-modal-card';
       modalBackdrop.appendChild(modalCard);
       modalBackdrop.addEventListener('click', function (ev) {
-        if (ev.target === modalBackdrop) modalBackdrop.hidden = true;
+        if (ev.target === modalBackdrop) {
+          window.mallTileFeedback?.discardComposer?.();
+          modalBackdrop.hidden = true;
+        }
       });
       rootShell.appendChild(modalBackdrop);
     }
@@ -1054,30 +1086,156 @@
     document.body.appendChild(box);
   }
 
+  function admissionActionFor(targetView, action) {
+    if (action === 'camera_feedback' || action === 'tile-record') return 'tile-record';
+    if (targetView === 'feedback') return 'tile-videos';
+    return 'tile-comments';
+  }
+
+  function rememberTileIntent(detail) {
+    var target = detail?.context || currentFeedbackTarget();
+    var targetView = detail?.targetView === 'feedback' || detail?.action === 'camera_feedback' ? 'feedback' : 'wave';
+    var intentInput = {
+      action: admissionActionFor(targetView, detail?.action),
+      foundupId: target.foundupId,
+      tileId: target.tileId,
+      targetView: targetView,
+      returnPath: '/f/' + target.foundupId
+    };
+    if (target.sourceRevision) intentInput.sourceRevision = target.sourceRevision;
+    if (target.passageAnchor) intentInput.passageAnchor = target.passageAnchor;
+    if (target.videoId) intentInput.videoId = target.videoId;
+    if (Number.isSafeInteger(target.timestampSec)) intentInput.timestampSec = target.timestampSec;
+    if (window.mallStateRestore && typeof window.mallStateRestore.rememberAdmissionIntent === 'function') {
+      return window.mallStateRestore.rememberAdmissionIntent(intentInput);
+    }
+    return false;
+  }
+
+  function navigateToMainLogin(detail, statusEl) {
+    runtimeState.outboundAuthIntentPending = true;
+    if (!rememberTileIntent(detail)) {
+      runtimeState.outboundAuthIntentPending = false;
+      if (statusEl) {
+        statusEl.textContent = 'Could not save safe return target; sign-in navigation paused.';
+      }
+      return false;
+    }
+    var loginUrl = typeof window.mallVideoProjection?.signInUrl === 'function'
+      ? window.mallVideoProjection.signInUrl(window.location)
+      : '/?signin=required';
+    runtimeState.navigateTo(loginUrl);
+    return true;
+  }
+
+  function navigateToMembershipEnrollment(detail, statusEl) {
+    runtimeState.outboundAuthIntentPending = true;
+    if (!rememberTileIntent(detail)) {
+      runtimeState.outboundAuthIntentPending = false;
+      if (statusEl) {
+        statusEl.textContent = 'Could not save safe return target; membership navigation paused.';
+      }
+      return false;
+    }
+    if (typeof window.mallVideoProjection?.openMembership === 'function') {
+      var pending = window.mallStateRestore?.peekAdmissionIntent?.();
+      window.mallVideoProjection.openMembership(pending);
+      return true;
+    }
+    if (!sessionState.authToken || sessionState.membershipStatus === 'guest') {
+      var loginUrl = typeof window.mallVideoProjection?.signInUrl === 'function'
+        ? window.mallVideoProjection.signInUrl(window.location)
+        : '/?signin=required';
+      runtimeState.navigateTo(loginUrl);
+      return true;
+    }
+    var portal = typeof window.mallVideoProjection?.portalOrigin === 'function'
+      ? window.mallVideoProjection.portalOrigin(window.location)
+      : '';
+    runtimeState.navigateTo(portal + '/member/#account');
+    return true;
+  }
+
+  async function restoreAdmissionReturnIfMatching() {
+    if (runtimeState.outboundAuthIntentPending || runtimeState.pendingReturnConsumed || !window.mallStateRestore ||
+        typeof window.mallStateRestore.peekAdmissionIntent !== 'function') return false;
+    var peeked = window.mallStateRestore.peekAdmissionIntent();
+    if (!peeked || !['tile-comments', 'tile-videos', 'tile-record'].includes(peeked.action)) return false;
+    var targetFoundUp = runtimeState.currentFrame ? runtimeState.currentFrame.foundupId : null;
+    if (targetFoundUp && peeked.foundupId !== targetFoundUp) return false;
+    var intent = window.mallStateRestore.consumeAdmissionIntent();
+    if (!intent) return false;
+    runtimeState.pendingReturnConsumed = true;
+    var item = runtimeState.entities.find(function (e) { return e.foundup_id === intent.foundupId; });
+    if (!runtimeState.currentFrame && item) {
+      enterFoundUpTile(item, { view: 'about' });
+    }
+    var f = runtimeState.currentFrame;
+    if (!f || f.foundupId !== intent.foundupId) return false;
+    if (intent.tileId) f.tileId = intent.tileId;
+    if (intent.sourceRevision) f.sourceRevision = intent.sourceRevision;
+    if (intent.passageAnchor) f.passageAnchor = intent.passageAnchor;
+    if (Number.isSafeInteger(intent.timestampSec)) f.timestampSec = intent.timestampSec;
+    if (intent.tileId && intent.tileId.indexOf('/docs/') !== -1) {
+      f.docTileId = intent.tileId;
+      var docSlug = intent.tileId.split('/docs/')[1];
+      var docs = await loadPublicDocsForFoundUp(f.foundupId);
+      var matchDoc = docs.find(function (d) { return d.tileId === docSlug; });
+      if (matchDoc) f.selectedDoc = matchDoc;
+    }
+    if (intent.videoId) {
+      var vids = await loadOfficialPublicVideos(f.foundupId);
+      var matchVid = vids.find(function (v) { return v.videoId === intent.videoId; });
+      if (matchVid) f.selectedVideo = matchVid;
+    }
+    if (sessionState.membershipStatus === 'active') {
+      f.view = intent.targetView === 'feedback' || intent.action === 'tile-videos' || intent.action === 'tile-record'
+        ? 'feedback' : 'wave';
+      renderCurrentStage();
+      if (intent.action === 'tile-record') {
+        openFeedbackComposerModal(currentFeedbackTarget());
+      }
+      return true;
+    }
+    f.view = intent.targetView === 'feedback' ? 'feedback' : 'wave';
+    renderCurrentStage();
+    return true;
+  }
+
+  function joinPromptHeadline(targetView, action) {
+    if (action === 'camera_feedback') return 'Log in to leave feedback.';
+    if (targetView === 'feedback') return 'Log in to watch member videos.';
+    return 'Log in to read comments.';
+  }
+
   function buildJoinGateElement(targetView, f) {
     var wrap = document.createElement('section');
     wrap.className = 'fx-join-gate';
+    var headline = joinPromptHeadline(targetView, targetView === 'feedback' ? 'watch' : 'read');
     wrap.innerHTML = '<h3>Join the conversation</h3>' +
-      '<p>Join to read comments, watch member replies and leave feedback.</p>' +
+      '<p><strong>' + esc(headline) + '</strong></p>' +
+      '<p>Read member discussions, watch member video responses and contribute your own feedback.</p>' +
       '<p class="fx-join-term">6-month minimum subscription</p>';
+    var statusNote = document.createElement('p');
+    statusNote.className = 'fx-topbar-sub';
     var row = document.createElement('div');
     row.className = 'fx-btn-row';
     if (sessionState.membershipStatus === 'guest' || !sessionState.authToken) {
       var loginBtn = document.createElement('button');
       loginBtn.type = 'button';
-      loginBtn.className = 'fx-btn';
+      loginBtn.className = 'fx-btn fx-btn-primary';
       loginBtn.textContent = 'Log in';
       loginBtn.addEventListener('click', function () {
-        openMembershipModal({ action: 'login', targetView: targetView, context: currentFeedbackTarget(), membershipStatus: sessionState.membershipStatus });
+        navigateToMainLogin({ action: 'login', targetView: targetView, context: currentFeedbackTarget() }, statusNote);
       });
       row.appendChild(loginBtn);
     }
     var joinBtn = document.createElement('button');
     joinBtn.type = 'button';
-    joinBtn.className = 'fx-btn fx-btn-primary';
+    joinBtn.className = sessionState.authToken ? 'fx-btn fx-btn-primary' : 'fx-btn';
     joinBtn.textContent = sessionState.membershipStatus === 'expired' ? 'Renew membership' : 'Become a member';
     joinBtn.addEventListener('click', function () {
-      openMembershipModal({ action: 'join', targetView: targetView, context: currentFeedbackTarget(), membershipStatus: sessionState.membershipStatus });
+      navigateToMembershipEnrollment({ action: 'join', targetView: targetView, context: currentFeedbackTarget() }, statusNote);
     });
     var backTileBtn = document.createElement('button');
     backTileBtn.type = 'button';
@@ -1088,7 +1246,7 @@
       renderCurrentStage();
     });
     row.append(joinBtn, backTileBtn);
-    wrap.appendChild(row);
+    wrap.append(row, statusNote);
     return wrap;
   }
 
@@ -1244,13 +1402,19 @@
             }
             mountWrap.replaceChildren();
             var mediaUrl = media.objectUrl || media.mediaUrl;
-            var img = document.createElement('img');
-            img.src = mediaUrl;
-            img.alt = replyObj.title || 'Access-controlled video reply fixture';
-            img.style.maxWidth = '100%';
-            img.style.borderRadius = '8px';
-            img.style.marginTop = '8px';
-            mountWrap.appendChild(img);
+            var video = document.createElement('video');
+            video.className = 'fx-reply-video';
+            video.controls = true;
+            video.playsInline = true;
+            video.preload = 'metadata';
+            video.src = mediaUrl;
+            video.setAttribute('aria-label', replyObj.title || 'Access-controlled member video reply');
+            var metaLine = document.createElement('p');
+            metaLine.className = 'fx-topbar-sub';
+            metaLine.style.margin = '4px 0 0';
+            var sizeKb = replyObj.media_bytes ? (' · ' + Math.max(1, Math.round(replyObj.media_bytes / 1024)) + ' KB') : '';
+            metaLine.textContent = 'Access-controlled stream · ' + (media.mediaType || replyObj.media_mime || 'video/webm') + sizeKb;
+            mountWrap.append(video, metaLine);
           });
         })(rep, playWrap, watchBtn);
         playWrap.appendChild(watchBtn);
@@ -1296,20 +1460,62 @@
       action: detail?.action || 'join'
     };
     card.replaceChildren();
+    var headline = joinPromptHeadline(detail?.targetView || 'wave', detail?.action || 'join');
     var body = document.createElement('div');
     body.innerHTML = '<h2 style="margin-top:0">Join the conversation</h2>' +
-      '<p>Join to read comments, watch member replies and leave feedback.</p>' +
+      '<p><strong>' + esc(headline) + '</strong></p>' +
+      '<p>Read member discussions, watch member video responses and contribute your own feedback.</p>' +
       '<p class="fx-join-term">6-month minimum subscription</p>' +
       (detail?.context ? '<p class="fx-topbar-sub">Return target preserved: ' + esc(detail.context.foundupId + ' / ' + detail.context.tileId) + '</p>' : '');
     card.appendChild(body);
 
-    var row = document.createElement('div');
-    row.className = 'fx-btn-row';
+    var statusNote = document.createElement('p');
+    statusNote.className = 'fx-topbar-sub';
+
+    var primaryRow = document.createElement('div');
+    primaryRow.className = 'fx-btn-row';
+    if (sessionState.membershipStatus === 'guest' || !sessionState.authToken) {
+      var loginMainBtn = document.createElement('button');
+      loginMainBtn.type = 'button';
+      loginMainBtn.className = 'fx-btn fx-btn-primary';
+      loginMainBtn.textContent = 'Log in';
+      loginMainBtn.addEventListener('click', function () {
+        navigateToMainLogin(detail, statusNote);
+      });
+      primaryRow.appendChild(loginMainBtn);
+    }
+
+    var enrollBtn = document.createElement('button');
+    enrollBtn.type = 'button';
+    enrollBtn.className = sessionState.authToken ? 'fx-btn fx-btn-primary' : 'fx-btn';
+    enrollBtn.textContent = sessionState.membershipStatus === 'expired' ? 'Renew membership' : 'Become a member';
+    enrollBtn.addEventListener('click', function () {
+      navigateToMembershipEnrollment(detail, statusNote);
+    });
+
+    var cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'fx-btn';
+    cancelBtn.textContent = 'Back to tile';
+    cancelBtn.addEventListener('click', function () {
+      backdrop.hidden = true;
+    });
+    primaryRow.append(enrollBtn, cancelBtn);
+    card.append(primaryRow, statusNote);
+
     if (isLoopbackHost()) {
+      var localSection = document.createElement('div');
+      localSection.className = 'fx-divider-note';
+      var localLabel = document.createElement('p');
+      localLabel.className = 'fx-topbar-sub';
+      localLabel.style.margin = '0 0 6px';
+      localLabel.textContent = 'Local Trial Fixture (loopback test mode only):';
+      var localRow = document.createElement('div');
+      localRow.className = 'fx-btn-row';
       var activateBtn = document.createElement('button');
       activateBtn.type = 'button';
-      activateBtn.className = 'fx-btn fx-btn-primary';
-      activateBtn.textContent = 'Continue as Local Trial Member (Test Fixture)';
+      activateBtn.className = 'fx-btn';
+      activateBtn.textContent = 'Continue as Local Trial Member';
       activateBtn.addEventListener('click', async function () {
         var status = await applyLocalTrialIdentity('member_a', 'active');
         backdrop.hidden = true;
@@ -1326,27 +1532,15 @@
       var freeBtn = document.createElement('button');
       freeBtn.type = 'button';
       freeBtn.className = 'fx-btn';
-      freeBtn.textContent = 'Sign in as Free Account (No Member Access)';
+      freeBtn.textContent = 'Simulate Free Account';
       freeBtn.addEventListener('click', async function () {
         await applyLocalTrialIdentity('free_acct', 'free');
         openMembershipModal(Object.assign({}, detail, { membershipStatus: 'free' }));
       });
-      row.append(activateBtn, freeBtn);
-    } else {
-      var notice = document.createElement('p');
-      notice.className = 'fx-topbar-sub';
-      notice.textContent = 'Checkout and live Clerk membership activation are not enabled in this local/static build.';
-      card.appendChild(notice);
+      localRow.append(activateBtn, freeBtn);
+      localSection.append(localLabel, localRow);
+      card.appendChild(localSection);
     }
-    var cancelBtn = document.createElement('button');
-    cancelBtn.type = 'button';
-    cancelBtn.className = 'fx-btn';
-    cancelBtn.textContent = 'Back to tile';
-    cancelBtn.addEventListener('click', function () {
-      backdrop.hidden = true;
-    });
-    row.appendChild(cancelBtn);
-    card.appendChild(row);
     backdrop.hidden = false;
   }
 
@@ -1364,10 +1558,45 @@
       '<p class="fx-topbar-sub">Target: ' + esc(comp.context.foundupId + ' / ' + comp.context.tileId + ' (' + comp.context.targetKind + ')') +
       (comp.context.sourceRevision ? ' · rev ' + esc(comp.context.sourceRevision) : '') +
       (comp.context.passageAnchor ? ' · #' + esc(comp.context.passageAnchor) : '') +
-      (comp.context.timestampSec !== null ? ' · @' + comp.context.timestampSec + 's' : '') + '</p>' +
-      '<p class="fx-topbar-sub" style="color:#f5c451">' + (isLoopbackHost() ? 'Synthetic local capture fixture — not device camera.' : 'AutoPost capture review') + '</p>';
+      (comp.context.timestampSec !== null ? ' · @' + comp.context.timestampSec + 's' : '') + '</p>';
+
+    var videoEl = document.createElement('video');
+    videoEl.className = 'fx-recorder-video';
+    videoEl.playsInline = true;
+    videoEl.muted = true;
+    videoEl.hidden = true;
+
+    var timerEl = document.createElement('div');
+    timerEl.className = 'fx-recorder-timer';
+    timerEl.textContent = '0s / 60s · Ready to record with camera';
+
+    var captureRow = document.createElement('div');
+    captureRow.className = 'fx-btn-row';
+    var startRecBtn = document.createElement('button');
+    startRecBtn.type = 'button';
+    startRecBtn.className = 'fx-btn fx-btn-primary';
+    startRecBtn.textContent = 'Start recording';
+
+    var stopRecBtn = document.createElement('button');
+    stopRecBtn.type = 'button';
+    stopRecBtn.className = 'fx-btn';
+    stopRecBtn.textContent = 'Stop recording';
+    stopRecBtn.disabled = true;
+
+    var autoPostUrl = window.mallTileFeedback.buildAutoPostLaunchUrl(target);
+    if (autoPostUrl) {
+      var apLink = document.createElement('a');
+      apLink.href = autoPostUrl;
+      apLink.target = '_blank';
+      apLink.rel = 'noopener noreferrer';
+      apLink.className = 'fx-btn';
+      apLink.textContent = 'Open AutoPost Camera';
+      captureRow.appendChild(apLink);
+    }
+    captureRow.prepend(startRecBtn, stopRecBtn);
 
     var form = document.createElement('div');
+    form.style.marginTop = '10px';
     var titleIn = document.createElement('input');
     titleIn.className = 'fx-dock-search';
     titleIn.style.width = '100%';
@@ -1396,15 +1625,6 @@
       audSel.appendChild(o);
     });
 
-    var durInput = document.createElement('input');
-    durInput.type = 'number';
-    durInput.min = '1';
-    durInput.max = '60';
-    durInput.value = String(comp.durationSec);
-    durInput.className = 'fx-dock-search';
-    durInput.style.width = '100%';
-    durInput.style.marginBottom = '8px';
-
     var statusP = document.createElement('p');
     statusP.className = 'fx-topbar-sub';
 
@@ -1414,18 +1634,74 @@
     saveBtn.type = 'button';
     saveBtn.className = 'fx-btn fx-btn-primary';
     saveBtn.textContent = 'Save feedback reply';
+    saveBtn.disabled = true;
+
+    function finishCaptureUi(res) {
+      stopRecBtn.disabled = true;
+      startRecBtn.disabled = false;
+      startRecBtn.textContent = 'Re-record';
+      if (res && res.ok) {
+        videoEl.srcObject = null;
+        videoEl.src = res.reviewUrl;
+        videoEl.muted = false;
+        videoEl.controls = true;
+        videoEl.hidden = false;
+        timerEl.textContent = res.durationSec + 's / 60s · Recorded ' + res.mimeType + ' (' + Math.max(1, Math.round(res.bytes / 1024)) + ' KB) — review clip below';
+        saveBtn.disabled = false;
+        statusP.textContent = 'Review your clip, then click Save feedback reply.';
+      } else {
+        saveBtn.disabled = true;
+        statusP.textContent = res?.detail || 'Recording stopped without video frames.';
+      }
+    }
+
+    startRecBtn.addEventListener('click', async function () {
+      saveBtn.disabled = true;
+      startRecBtn.disabled = true;
+      statusP.textContent = 'Starting camera…';
+      var res = await window.mallTileFeedback.startRecording({
+        onTick: function (sec, maxSec) {
+          timerEl.textContent = sec + 's / ' + maxSec + 's · Recording…';
+        },
+        onStopped: function (summary) {
+          finishCaptureUi(summary);
+        }
+      });
+      if (!res.ok) {
+        startRecBtn.disabled = false;
+        stopRecBtn.disabled = true;
+        statusP.textContent = res.detail || 'Camera unavailable.';
+        return;
+      }
+      videoEl.controls = false;
+      videoEl.muted = true;
+      videoEl.hidden = false;
+      videoEl.src = '';
+      videoEl.srcObject = res.stream;
+      if (typeof videoEl.play === 'function') {
+        try { videoEl.play(); } catch (_) { /* ignore */ }
+      }
+      stopRecBtn.disabled = false;
+      timerEl.textContent = '0s / 60s · Recording (' + res.mimeType + ')…';
+      statusP.textContent = 'Recording live camera video (max 60s).';
+    });
+
+    stopRecBtn.addEventListener('click', async function () {
+      stopRecBtn.disabled = true;
+      statusP.textContent = 'Finalizing recorded clip…';
+      await window.mallTileFeedback.stopRecording();
+    });
+
     saveBtn.addEventListener('click', async function () {
       window.mallTileFeedback.updateComposer({
         title: titleIn.value,
         caption: captionIn.value,
         audience: audSel.value,
-        durationSec: parseInt(durInput.value, 10) || 24,
         state: 'reviewing'
       });
       saveBtn.disabled = true;
-      statusP.textContent = 'Saving to server…';
+      statusP.textContent = 'Uploading recorded video and saving reply…';
       var out = await window.mallTileFeedback.savePendingFeedback();
-      saveBtn.disabled = false;
       if (out.ok) {
         backdrop.hidden = true;
         if (runtimeState.currentFrame) {
@@ -1433,6 +1709,7 @@
           renderCurrentStage();
         }
       } else {
+        saveBtn.disabled = false;
         statusP.textContent = out.detail || 'Could not save feedback.';
       }
     });
@@ -1447,8 +1724,8 @@
     });
 
     row.append(saveBtn, discardBtn);
-    form.append(titleIn, captionIn, audSel, durInput, statusP, row);
-    card.appendChild(form);
+    form.append(titleIn, captionIn, audSel, statusP, row);
+    card.append(videoEl, timerEl, captureRow, form);
     backdrop.hidden = false;
   }
 
@@ -1464,7 +1741,13 @@
     injectTopBar(containerEl);
     ensureChrome(opts.container);
     configureIntegrations();
-    refreshEntitlementFromServer().then(updateTopBarPill);
+    var hadInboundIntent = Boolean(window.mallStateRestore?.peekAdmissionIntent?.());
+    refreshEntitlementFromServer().then(async function () {
+      updateTopBarPill();
+      if (hadInboundIntent && !runtimeState.outboundAuthIntentPending) {
+        await restoreAdmissionReturnIfMatching();
+      }
+    });
     applyShowcaseSortAndDecorate();
     syncDockDepthButtons();
   }
@@ -1476,10 +1759,7 @@
     injectTopBar(opts.container);
     ensureChrome(opts.container);
     configureIntegrations();
-    refreshEntitlementFromServer().then(function () {
-      updateTopBarPill();
-      renderActiveStageSurface();
-    });
+    var hadInboundIntent = Boolean(window.mallStateRestore?.peekAdmissionIntent?.());
     runtimeState.depthStack = [{ isRoot: true, pageScrollY: 0, searchQuery: '', readiness: '' }];
     runtimeState.currentFrame = {
       foundupId: opts.item.foundup_id,
@@ -1498,6 +1778,13 @@
       sourceRevision: 'public_v1'
     };
     renderCurrentStage();
+    refreshEntitlementFromServer().then(async function () {
+      updateTopBarPill();
+      var restored = (hadInboundIntent && !runtimeState.outboundAuthIntentPending)
+        ? await restoreAdmissionReturnIfMatching()
+        : false;
+      if (!restored) renderActiveStageSurface();
+    });
   }
 
   window.mallFxStage = Object.freeze({
@@ -1510,6 +1797,9 @@
     applyLocalTrialIdentity: applyLocalTrialIdentity,
     purgeOnSignOutOrRevocation: purgeOnSignOutOrRevocation,
     currentFeedbackTarget: currentFeedbackTarget,
+    setNavigateHandlerForTests: function (fn) {
+      if (isLoopbackHost() && typeof fn === 'function') runtimeState.navigateTo = fn;
+    },
     getSessionState: function () { return Object.assign({}, sessionState); },
     getCurrentFrame: function () { return runtimeState.currentFrame ? Object.assign({}, runtimeState.currentFrame) : null; }
   });

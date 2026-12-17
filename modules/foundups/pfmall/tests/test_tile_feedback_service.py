@@ -117,6 +117,9 @@ def feedback_env(tmp_path: Path):
                 setattr(app.state, key, value)
 
 
+_MINIMAL_WEBM = b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01\x42\xf7\x81\x01\x42\xf2\x81\x04\x42\xf3\x81\x08\x42\x82\x84webm\x42\x87\x81\x02\x42\x85\x81\x02"
+
+
 def _hdr(principal: str, origin: str = "http://127.0.0.1:8100") -> Dict[str, str]:
     return {"Authorization": f"Bearer {principal}", "Origin": origin}
 
@@ -152,14 +155,24 @@ def test_two_foundups_nested_tile_and_fresh_reopen_persistence(feedback_env: Dic
     assert doc_intent.status_code == 200, doc_intent.text
     token = doc_intent.json()["intent_token"]
 
+    upload = client.post(
+        "/pfmall/tile-feedback/media-upload",
+        headers={**_hdr("member_a"), "Content-Type": "video/webm;codecs=vp8", "X-Feedback-Intent-Token": token},
+        content=_MINIMAL_WEBM,
+    )
+    assert upload.status_code == 200, upload.text
+    media_id = upload.json()["media_id"]
+    assert upload.json()["media_mime"] == "video/webm"
+
     attached = client.post(
         "/pfmall/tile-feedback/attach",
         headers=_hdr("member_a"),
         json={
             "intent_token": token,
             "idempotency_key": "idem-doc-001",
-            "provider": "synthetic_fixture",
-            "provider_video_id": "synth_ca_readme_01",
+            "provider": "autopost_local",
+            "provider_video_id": media_id,
+            "media_id": media_id,
             "duration_sec": 34,
             "consent_unlisted": True,
             "current_source_revision": "2de1db1a7fd8",
@@ -245,6 +258,9 @@ def test_two_foundups_nested_tile_and_fresh_reopen_persistence(feedback_env: Dic
 
     media_ok = fresh_client.get(ca_rep["playback_url"], headers=_hdr("member_b"))
     assert media_ok.status_code == 200
+    assert media_ok.headers["content-type"].startswith("video/webm")
+    assert media_ok.headers["accept-ranges"] == "bytes"
+    assert media_ok.content == _MINIMAL_WEBM
     assert "private, no-store" in media_ok.headers["cache-control"]
 
     hpc_list = fresh_client.get(
@@ -652,7 +668,7 @@ def test_wave_attachments_endpoint_stays_503_fail_closed(
             "Origin": "https://foundups.example.com",
             "Content-Type": "application/json",
         }
-        wuri = "wave://classaction/tile:classaction:docs/member/main"
+        wuri = "wave://classaction/tile:classaction:docs/member/feedback"
         with TestClient(wave_app, base_url="https://wave.example.com") as client:
             grant_res = client.post(
                 "/api/wave/grants",
@@ -660,6 +676,32 @@ def test_wave_attachments_endpoint_stays_503_fail_closed(
                 json={"wavelet_uri": wuri, "target_principal_id": principal, "grant_role": "owner"},
             )
             assert grant_res.status_code == 200, grant_res.text
+            open_res = client.get(
+                "/api/wave/rooms",
+                headers=hdrs,
+                params={"wavelet_uri": wuri, "audience_policy": "members"},
+            )
+            assert open_res.status_code == 200, open_res.text
+            delta_res = client.post(
+                "/api/wave/deltas",
+                headers=hdrs,
+                json={
+                    "wavelet_uri": wuri,
+                    "base_version": open_res.json()["snapshot"]["version"],
+                    "client_op_id": "op_feedback_canonical_1",
+                    "ops": [{"kind": "create_blip", "blip_id": "blip_fb_1", "body": "Canonical feedback thread blip"}],
+                },
+            )
+            assert delta_res.status_code == 200, delta_res.text
+            reloaded = client.get(
+                "/api/wave/rooms",
+                headers=hdrs,
+                params={"wavelet_uri": wuri, "audience_policy": "members"},
+            )
+            assert reloaded.status_code == 200
+            snap = reloaded.json()["snapshot"]
+            assert snap["root_thread_id"] == "feedback"
+            assert "blip_fb_1" in snap["threads"]["feedback"]["blip_ids"]
             res = client.post(
                 "/api/wave/attachments",
                 headers=hdrs,
@@ -676,34 +718,166 @@ def test_wave_attachments_endpoint_stays_503_fail_closed(
         DatabaseManager.reset_for_tests()
 
 
-def test_default_grant_checker_denies_moderation(tmp_path: Path) -> None:
-    """Default grant_checker=None must fail closed on moderate actions."""
+def test_default_grant_checker_fails_closed_for_all_actions(tmp_path: Path) -> None:
+    """Default grant_checker=None must fail closed on read, write, list, and moderation."""
     from modules.foundups.pfmall.tile_feedback_service import TileFeedbackError
 
     svc = TileFeedbackService(
         tmp_path / "default_grants.sqlite3",
         entitlement_checker=lambda pid: "active" if pid else "guest",
     )
-    intent = svc.create_intent(
+    for fn in (
+        lambda: svc.create_intent(principal_id="member_a", foundup_id="classaction", tile_id="classaction-readme"),
+        lambda: svc.list_replies(principal_id="member_a", foundup_id="classaction", tile_id="classaction-readme"),
+        lambda: svc.list_replies(principal_id="member_a", foundup_id="classaction", tile_id=None),
+    ):
+        with pytest.raises(TileFeedbackError) as exc_info:
+            fn()
+        assert exc_info.value.status_code == 403
+        assert exc_info.value.code == "access_denied"
+
+
+def test_foundup_wide_list_filters_restricted_child_tiles(tmp_path: Path) -> None:
+    """FoundUp-wide list (no tile_id) must filter every row by per-tile read grant."""
+    db_path = tmp_path / "tile_filter.sqlite3"
+    restricted_tile = "classaction/docs/restricted-brief"
+    public_tile = "classaction/docs/open-brief"
+    grants = {
+        ("member_a", "classaction", "classaction", "read"): True,
+        ("member_a", "classaction", public_tile, "read"): True,
+        ("member_a", "classaction", public_tile, "write"): True,
+        ("team_lead", "classaction", "classaction", "read"): True,
+        ("team_lead", "classaction", restricted_tile, "read"): True,
+        ("team_lead", "classaction", restricted_tile, "write"): True,
+        ("team_lead", "classaction", restricted_tile, "read_team"): True,
+        ("team_lead", "classaction", restricted_tile, "write_team"): True,
+    }
+    svc = TileFeedbackService(
+        db_path,
+        grant_checker=lambda p, f, t, a: grants.get((p, f, t, a), False),
+        entitlement_checker=lambda p: "active" if p in ("member_a", "team_lead") else "guest",
+    )
+
+    pub_int = svc.create_intent(
         principal_id="member_a",
         foundup_id="classaction",
-        tile_id="classaction-readme",
+        tile_id=public_tile,
+        audience="members",
     )
-    attached = svc.attach_reply(
+    svc.attach_reply(
         principal_id="member_a",
-        intent_token=intent["intent_token"],
-        idempotency_key="idem-default-mod-1",
-        provider="synthetic_fixture",
-        provider_video_id="synth_mod_1",
+        intent_token=pub_int["intent_token"],
+        idempotency_key="idem-open-1",
+        provider="autopost_local",
+        provider_video_id="vid_open_1",
         duration_sec=10,
         consent_unlisted=False,
+        title="Open Brief Critique",
     )
-    with pytest.raises(TileFeedbackError) as exc_info:
-        svc.moderate_reply(
-            operator_id="member_a",
-            reply_id=attached["reply"]["reply_id"],
-            action="remove",
-            reason="unauthorized attempt",
-        )
-    assert exc_info.value.status_code == 403
-    assert exc_info.value.code == "access_denied"
+
+    res_int = svc.create_intent(
+        principal_id="team_lead",
+        foundup_id="classaction",
+        tile_id=restricted_tile,
+        audience="members",
+    )
+    svc.attach_reply(
+        principal_id="team_lead",
+        intent_token=res_int["intent_token"],
+        idempotency_key="idem-restricted-1",
+        provider="autopost_local",
+        provider_video_id="vid_restricted_1",
+        duration_sec=12,
+        consent_unlisted=False,
+        title="Restricted Brief Secret Title",
+    )
+
+    # FoundUp-wide query (tile_id omitted) as member_a must only include permitted open_brief!
+    member_wide = svc.list_replies(principal_id="member_a", foundup_id="classaction", tile_id=None)
+    assert [r["tile_id"] for r in member_wide] == [public_tile]
+    assert all("Restricted Brief Secret Title" not in r["title"] for r in member_wide)
+
+    # team_lead with read grant on restricted_tile sees restricted tile in wide query.
+    lead_wide = svc.list_replies(principal_id="team_lead", foundup_id="classaction", tile_id=None)
+    assert any(r["tile_id"] == restricted_tile for r in lead_wide)
+
+
+def test_real_webm_upload_range_playback_and_invalid_media_rejected(feedback_env: Dict[str, Any]) -> None:
+    """Real video upload validates container bytes, supports HTTP Range playback, and never serves SVG."""
+    client: TestClient = feedback_env["client"]
+    intent_res = client.post(
+        "/pfmall/tile-feedback/intent",
+        headers=_hdr("member_a"),
+        json={"foundup_id": "classaction", "tile_id": "classaction-readme", "audience": "members"},
+    )
+    token = intent_res.json()["intent_token"]
+
+    # Reject non-video SVG/text payloads
+    bad_svg = client.post(
+        "/pfmall/tile-feedback/media-upload",
+        headers={**_hdr("member_a"), "Content-Type": "image/svg+xml", "X-Feedback-Intent-Token": token},
+        content=b"<svg/>",
+    )
+    assert bad_svg.status_code == 400
+    assert bad_svg.json()["code"] == "invalid_media_format"
+
+    bad_magic = client.post(
+        "/pfmall/tile-feedback/media-upload",
+        headers={**_hdr("member_a"), "Content-Type": "video/webm", "X-Feedback-Intent-Token": token},
+        content=b"NOT_A_WEBM_HEADER",
+    )
+    assert bad_magic.status_code == 400
+    assert bad_magic.json()["code"] == "invalid_media_format"
+
+    # Attach without uploaded media -> playback fails closed with 404 media_not_uploaded (never SVG)
+    no_media_attach = client.post(
+        "/pfmall/tile-feedback/attach",
+        headers=_hdr("member_a"),
+        json={
+            "intent_token": token,
+            "idempotency_key": "idem-no-media-1",
+            "provider": "autopost_local",
+            "provider_video_id": "vid_no_media_1",
+            "duration_sec": 12,
+            "consent_unlisted": False,
+        },
+    )
+    assert no_media_attach.status_code == 200
+    no_media_rep = no_media_attach.json()["reply"]
+    assert no_media_rep["has_media"] is False
+    missing_playback = client.get(no_media_rep["playback_url"], headers=_hdr("member_b"))
+    assert missing_playback.status_code == 404
+    assert missing_playback.json()["code"] == "media_not_uploaded"
+
+    # Valid WebM upload + attach + Range 206 partial content check
+    token2 = client.post(
+        "/pfmall/tile-feedback/intent",
+        headers=_hdr("member_a"),
+        json={"foundup_id": "classaction", "tile_id": "classaction-readme", "audience": "members"},
+    ).json()["intent_token"]
+    up2 = client.post(
+        "/pfmall/tile-feedback/media-upload",
+        headers={**_hdr("member_a"), "Content-Type": "video/webm", "X-Feedback-Intent-Token": token2},
+        content=_MINIMAL_WEBM,
+    )
+    assert up2.status_code == 200
+    mid2 = up2.json()["media_id"]
+    rep2 = client.post(
+        "/pfmall/tile-feedback/attach",
+        headers=_hdr("member_a"),
+        json={
+            "intent_token": token2,
+            "idempotency_key": "idem-webm-range-1",
+            "provider": "autopost_local",
+            "provider_video_id": mid2,
+            "media_id": mid2,
+            "duration_sec": 8,
+            "consent_unlisted": False,
+        },
+    ).json()["reply"]
+    assert rep2["has_media"] is True
+    assert rep2["media_mime"] == "video/webm"
+    partial = client.get(rep2["playback_url"], headers={**_hdr("member_b"), "Range": "bytes=0-7"})
+    assert partial.status_code == 206
+    assert partial.headers["content-range"] == f"bytes 0-7/{len(_MINIMAL_WEBM)}"
+    assert partial.content == _MINIMAL_WEBM[:8]
