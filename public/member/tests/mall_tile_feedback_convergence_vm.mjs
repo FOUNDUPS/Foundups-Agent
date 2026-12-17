@@ -197,7 +197,8 @@ function createDom() {
   return { document, body, entryContent, showcaseGrid, showcaseSearch, showcaseReadiness };
 }
 
-function bootStageSandbox() {
+function bootStageSandbox(options = {}) {
+  const originHref = options.href || 'http://127.0.0.1:8765/f/';
   const dom = createDom();
   const serverReplies = [
     {
@@ -371,8 +372,10 @@ function bootStageSandbox() {
     constructor(type, init = {}) { this.type = type; this.detail = init.detail || {}; }
   }
   const winListeners = new Map();
+  const loc = new URL(originHref);
+  loc.assign = url => navigations.push(url);
   const window = {
-    location: new URL('http://127.0.0.1:8765/f/'),
+    location: loc,
     scrollY: 0,
     scrollTo(_x, y) { this.scrollY = y; },
     history: { pushState() {} },
@@ -384,6 +387,12 @@ function bootStageSandbox() {
       (winListeners.get(ev.type) || []).forEach(fn => fn(ev));
     }
   };
+  if (options.clerkToken) {
+    window.Clerk = {
+      session: { id: 'sess_ClerkVm1', getToken: async () => options.clerkToken }
+    };
+    entitlements[options.clerkToken] = 'active';
+  }
   const localStorageMap = new Map();
   const sessionStorageMap = new Map();
   const sandbox = {
@@ -448,7 +457,7 @@ function bootStageSandbox() {
 
   return {
     dom, window, sandbox, cards, fetchLog, revokedUrls, serverReplies, entitlements,
-    requestedWaveUris, navigations,
+    requestedWaveUris, navigations, sessionStorageMap,
     getAttachCalls: () => attachCalls,
     getUploadCalls: () => uploadCalls
   };
@@ -598,6 +607,34 @@ await check('5. Active member reads canonical /member/feedback WAVE room, upload
   s.window.mallFxStage.purgeOnSignOutOrRevocation();
   assert.equal(s.revokedUrls.includes(loaded.objectUrl), true);
   assert.equal(s.window.mallFxStage.getSessionState().membershipStatus, 'guest');
+});
+
+await check('6. Non-loopback topbar pill and + account sheet route to main Clerk login, and Clerk session getToken() binds in memory without persisting', async () => {
+  const sProd = bootStageSandbox({ href: 'https://play.foundups.com/f/' });
+  await new Promise(r => setTimeout(r, 10));
+  const pill = sProd.dom.body.querySelector('.fx-member-pill');
+  assert.ok(pill);
+  await pill.click();
+  assert.equal(sProd.navigations.at(-1), 'https://play.foundups.com/?signin=required');
+  assert.deepEqual(JSON.parse(JSON.stringify(sProd.window.mallStateRestore.peekAdmissionIntent())).action, 'account');
+  assert.equal(sProd.window.mallStateRestore.peekAdmissionIntent().returnPath, '/f/');
+  assert.equal(sProd.window.mallVideoProjection.authCompletionPath(sProd.window.location), '/f/');
+
+  // Non-loopback + sheet must expose clickable Log in button (never a dead-end unavailable state)
+  const plusBtn = sProd.dom.body.querySelector('[data-fx-action="toggle-plus"]');
+  assert.ok(plusBtn);
+  await plusBtn.click();
+  const sheetLogin = sProd.dom.body.querySelector('.fx-plus-sheet').querySelectorAll('.fx-btn').find(b => b.textContent === 'Log in');
+  assert.ok(sheetLogin, 'non-loopback + account sheet must render Log in');
+
+  // Clerk session token sync reads Bearer token into memory only (never stored in sessionStorage)
+  const sClerk = bootStageSandbox({ href: 'https://play.foundups.com/f/', clerkToken: 'clerk_jwt_mem_only' });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(sClerk.window.mallFxStage.getSessionState().membershipStatus, 'active');
+  assert.equal(sClerk.window.mallFxStage.getSessionState().tokenSource, 'clerk');
+  assert.equal(sClerk.sessionStorageMap.has('fx_trial_session'), false);
+  const memberPill = sClerk.dom.body.querySelector('.fx-member-pill');
+  assert.ok(memberPill.textContent.includes('Member'));
 });
 
 console.log(JSON.stringify({ checks, suite: 'mall_tile_feedback_convergence_vm', passed: true }));

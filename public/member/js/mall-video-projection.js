@@ -162,7 +162,7 @@
           if (rec && typeof rec === 'object' && rec.version === 1 &&
               Number.isSafeInteger(rec.createdAt) && rec.createdAt >= 0 &&
               Date.now() >= rec.createdAt && Date.now() - rec.createdAt < 15 * 60 * 1000 &&
-              ['tile-comments', 'tile-videos', 'tile-record'].includes(rec.action) &&
+              ['account', 'tile-comments', 'tile-videos', 'tile-record'].includes(rec.action) &&
               typeof rec.returnPath === 'string' &&
               /^\/f\/(?:[a-z0-9][a-z0-9_-]{0,63})?$/.test(rec.returnPath)) {
             var fxSlug = rec.returnPath.slice(3);

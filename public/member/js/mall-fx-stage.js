@@ -31,6 +31,7 @@
   var sessionState = {
     principalId: null,
     authToken: '',
+    tokenSource: 'none',
     membershipStatus: 'guest',
     sortBy: 'priority',
     mode: 'floating'
@@ -102,7 +103,7 @@
   function persistSessionStorage() {
     try {
       if (!isLoopbackHost() || typeof sessionStorage === 'undefined') return;
-      if (!sessionState.authToken) {
+      if (!sessionState.authToken || sessionState.tokenSource === 'clerk') {
         sessionStorage.removeItem('fx_trial_session');
       } else {
         sessionStorage.setItem('fx_trial_session', JSON.stringify({
@@ -114,7 +115,29 @@
     } catch (_) { /* Ignore */ }
   }
 
+  async function syncClerkSessionToken() {
+    if (typeof window === 'undefined' || !window.Clerk) return;
+    try {
+      if (window.Clerk.session && typeof window.Clerk.session.getToken === 'function') {
+        if (!sessionState.authToken || sessionState.tokenSource === 'clerk') {
+          var tok = await window.Clerk.session.getToken();
+          if (typeof tok === 'string' && tok) {
+            sessionState.authToken = tok;
+            sessionState.tokenSource = 'clerk';
+            sessionState.principalId = window.Clerk.session.id || 'clerk_session';
+          }
+        }
+      } else if (sessionState.tokenSource === 'clerk') {
+        sessionState.authToken = '';
+        sessionState.tokenSource = 'none';
+        sessionState.principalId = null;
+        sessionState.membershipStatus = 'guest';
+      }
+    } catch (_) { /* Keep current session state fail-closed */ }
+  }
+
   async function refreshEntitlementFromServer() {
+    await syncClerkSessionToken();
     try {
       var resp = await fetch('/pfmall/tile-feedback/entitlement', {
         method: 'GET',
@@ -197,6 +220,7 @@
 
   async function applyLocalTrialIdentity(token, labelStatus) {
     sessionState.authToken = token || '';
+    sessionState.tokenSource = token ? 'loopback' : 'none';
     sessionState.principalId = token || null;
     sessionState.membershipStatus = token ? (labelStatus || 'unknown') : 'guest';
     persistSessionStorage();
@@ -230,6 +254,7 @@
   function purgeOnSignOutOrRevocation() {
     sessionState.principalId = null;
     sessionState.authToken = '';
+    sessionState.tokenSource = 'none';
     sessionState.membershipStatus = 'guest';
     persistSessionStorage();
     purgeProtectedViewBuffersOnly();
@@ -459,15 +484,56 @@
 
   function renderAccountControls(target) {
     target.replaceChildren();
-    var p = document.createElement('p');
-    p.style.fontSize = '0.78rem';
-    p.style.margin = '0 0 8px';
-    p.textContent = isLoopbackHost()
-      ? 'Local Test Session Fixture (synthetic accounts — no billing charge):'
-      : 'Membership status: ' + sessionState.membershipStatus;
-    target.appendChild(p);
+    var summary = document.createElement('p');
+    summary.style.fontSize = '0.78rem';
+    summary.style.margin = '0 0 8px';
+    summary.textContent = 'Membership status: ' + sessionState.membershipStatus +
+      (sessionState.tokenSource === 'clerk' ? ' (Clerk session)' : '');
+    target.appendChild(summary);
+
+    var primaryStatus = document.createElement('p');
+    primaryStatus.className = 'fx-topbar-sub';
+    var primaryRow = document.createElement('div');
+    primaryRow.className = 'fx-btn-row';
+    if (sessionState.membershipStatus === 'guest' || !sessionState.authToken) {
+      var sheetLoginBtn = document.createElement('button');
+      sheetLoginBtn.type = 'button';
+      sheetLoginBtn.className = 'fx-btn fx-btn-primary';
+      sheetLoginBtn.textContent = 'Log in';
+      sheetLoginBtn.addEventListener('click', function () {
+        navigateToMainLogin({
+          action: 'login',
+          fromRoot: !runtimeState.currentFrame,
+          targetView: runtimeState.currentFrame?.view || 'wave'
+        }, primaryStatus);
+      });
+      primaryRow.appendChild(sheetLoginBtn);
+    }
+    if (sessionState.membershipStatus !== 'active') {
+      var sheetJoinBtn = document.createElement('button');
+      sheetJoinBtn.type = 'button';
+      sheetJoinBtn.className = sessionState.authToken ? 'fx-btn fx-btn-primary' : 'fx-btn';
+      sheetJoinBtn.textContent = sessionState.membershipStatus === 'expired' ? 'Renew membership' : 'Become a member';
+      sheetJoinBtn.addEventListener('click', function () {
+        navigateToMembershipEnrollment({
+          action: 'join',
+          fromRoot: !runtimeState.currentFrame,
+          targetView: runtimeState.currentFrame?.view || 'wave'
+        }, primaryStatus);
+      });
+      primaryRow.appendChild(sheetJoinBtn);
+    }
+    if (primaryRow.children.length) {
+      target.append(primaryRow, primaryStatus);
+    }
 
     if (!isLoopbackHost()) return;
+    var p = document.createElement('p');
+    p.className = 'fx-divider-note';
+    p.style.fontSize = '0.78rem';
+    p.style.margin = '8px 0';
+    p.textContent = 'Local Test Session Fixture (synthetic accounts — no billing charge):';
+    target.appendChild(p);
     var row = document.createElement('div');
     row.className = 'fx-btn-row';
     [
@@ -577,6 +643,14 @@
     pill.type = 'button';
     pill.className = 'fx-member-pill';
     pill.addEventListener('click', function () {
+      if (!isLoopbackHost() && sessionState.membershipStatus === 'guest' && !sessionState.authToken) {
+        navigateToMainLogin({
+          action: 'login',
+          fromRoot: !runtimeState.currentFrame,
+          targetView: runtimeState.currentFrame?.view || 'wave'
+        });
+        return;
+      }
       var sheet = document.querySelector('.fx-plus-sheet');
       if (sheet) {
         sheet.hidden = false;
@@ -1093,6 +1167,15 @@
   }
 
   function rememberTileIntent(detail) {
+    if (detail?.fromRoot === true || (!runtimeState.currentFrame && !detail?.context?.foundupId)) {
+      if (window.mallStateRestore && typeof window.mallStateRestore.rememberAdmissionIntent === 'function') {
+        return window.mallStateRestore.rememberAdmissionIntent({
+          action: 'account',
+          returnPath: '/f/'
+        });
+      }
+      return false;
+    }
     var target = detail?.context || currentFeedbackTarget();
     var targetView = detail?.targetView === 'feedback' || detail?.action === 'camera_feedback' ? 'feedback' : 'wave';
     var intentInput = {
