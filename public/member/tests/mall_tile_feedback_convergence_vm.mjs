@@ -160,6 +160,7 @@ function createDom() {
       if (s.startsWith('#')) return el.id === s.slice(1);
       const attr = s.match(/^\[([^=\]]+)="([^"]+)"\]$/);
       if (attr) return el.getAttribute(attr[1]) === attr[2];
+      if (/^[a-z0-9]+$/i.test(s)) return el.tagName === s.toUpperCase();
       return false;
     });
   }
@@ -468,6 +469,18 @@ await check('5. Active member reads member replies (not team), posts WAVE commen
   await waveTab.click();
   await new Promise(r => setTimeout(r, 20));
   assert.ok(s.dom.body.textContent.includes('Seeded member WAVE note.'));
+
+  // Explicit WAVE send must replace the surface rather than duplicating lists/composers
+  const waveSurface = s.dom.body.querySelector('.fx-stage-surface');
+  const draftTextarea = waveSurface.querySelector('textarea');
+  const sendBtn = waveSurface.querySelectorAll('button').find(b => b.textContent === 'Send');
+  assert.ok(draftTextarea && sendBtn);
+  draftTextarea.value = 'Single-surface member WAVE reply';
+  await sendBtn.click();
+  await new Promise(r => setTimeout(r, 25));
+  assert.ok(s.dom.body.textContent.includes('Single-surface member WAVE reply'));
+  assert.equal(waveSurface.querySelectorAll('.fx-wave-msg-list').length, 1);
+  assert.equal(waveSurface.querySelectorAll('textarea').length, 1);
 
   const fbTab = s.dom.body.querySelectorAll('.fx-tab-btn').find(b => b.dataset.fxView === 'feedback');
   await fbTab.click();

@@ -674,3 +674,36 @@ def test_wave_attachments_endpoint_stays_503_fail_closed(
             assert res.json()["code"] == "ATTACHMENT_SCANNER_UNAVAILABLE"
     finally:
         DatabaseManager.reset_for_tests()
+
+
+def test_default_grant_checker_denies_moderation(tmp_path: Path) -> None:
+    """Default grant_checker=None must fail closed on moderate actions."""
+    from modules.foundups.pfmall.tile_feedback_service import TileFeedbackError
+
+    svc = TileFeedbackService(
+        tmp_path / "default_grants.sqlite3",
+        entitlement_checker=lambda pid: "active" if pid else "guest",
+    )
+    intent = svc.create_intent(
+        principal_id="member_a",
+        foundup_id="classaction",
+        tile_id="classaction-readme",
+    )
+    attached = svc.attach_reply(
+        principal_id="member_a",
+        intent_token=intent["intent_token"],
+        idempotency_key="idem-default-mod-1",
+        provider="synthetic_fixture",
+        provider_video_id="synth_mod_1",
+        duration_sec=10,
+        consent_unlisted=False,
+    )
+    with pytest.raises(TileFeedbackError) as exc_info:
+        svc.moderate_reply(
+            operator_id="member_a",
+            reply_id=attached["reply"]["reply_id"],
+            action="remove",
+            reason="unauthorized attempt",
+        )
+    assert exc_info.value.status_code == 403
+    assert exc_info.value.code == "access_denied"

@@ -1093,6 +1093,7 @@
   }
 
   async function renderWaveSurface(f, surface) {
+    surface.replaceChildren();
     if (sessionState.membershipStatus !== 'active') {
       surface.appendChild(buildJoinGateElement('wave', f));
       return;

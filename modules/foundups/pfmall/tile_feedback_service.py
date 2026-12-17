@@ -230,7 +230,7 @@ class TileFeedbackService:
         self, principal_id: Optional[str], foundup_id: str, tile_id: str, action: str
     ) -> bool:
         if self._grant_checker is None:
-            return action not in ("read_team", "write_team")
+            return action not in ("read_team", "write_team", "moderate")
         try:
             return bool(self._grant_checker(principal_id, foundup_id, tile_id, action))
         except Exception:
