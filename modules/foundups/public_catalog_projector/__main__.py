@@ -117,11 +117,10 @@ def main(argv=None) -> int:
             projection = generate_projection(registry)
             out_path = None
             mode = "generate" if args.generate else "check"
+        report = validate_projection(projection, registry)
     except SourceError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
-
-    report = validate_projection(projection, registry)
 
     written_path = None
     if args.generate:

@@ -3217,6 +3217,15 @@ jobs:
             modules/communication/moltbot_bridge/tests/test_reddog_resident_live_canary_integration.py \
             modules/communication/moltbot_bridge/tests/test_reddog_resident_live_canary_provider_readiness.py
 
+      - name: Verify public catalog projector parity and tests
+        if: steps.audit-scope.outputs.lane != 'docs'
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python -B -m pytest modules/foundups/public_catalog_projector/tests -q --tb=short
+          python -B -m modules.foundups.public_catalog_projector --check
+          python -B -m modules.foundups.public_catalog_projector --validate
+
   lint:
     runs-on: ubuntu-latest
     steps:

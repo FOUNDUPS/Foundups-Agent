@@ -1,3 +1,18 @@
+## 2026-12-17 — Roster review (WSP 50, 97, 109)
+
+Reject boolean/number substitutions and reordered envelope keys. Invalid projected identities produce rule B diagnostics. Structural input failures during validation follow the documented CLI exit 2 path. Eligibility, public fields and generated catalog stay unchanged.
+
+## 2026-12-17: Enforce bidirectional roster parity and regenerate Exchange catalog (`MALL-REGISTRY-LANDING-20261208#ROSTER-PARITY`)
+
+- **Why**: `public/f/public_catalog.json` omitted eligible `classaction` (`6/7` on `main`), while `validate_projection` only blocked leaked ineligible/unknown entries (`--validate` exited `0` on omitted, duplicate, equal-count substituted, and empty catalogs), and `validate-esingularity.yml` / `ci.yml` did not run projector unit tests.
+- **Code changes**:
+  - `src/projector.py` + `__init__.py`: added duplicate-ID / object-shape `SourceError` checks, bidirectional eligibility + uniqueness checks (`B_missing`, `B_duplicate`) in `rule_B_filter_completeness`, missing/unexpected field checks in `rule_B_derived_from_registry`, and `rule_B_deterministic_equivalence` (`B_envelope`, `B_order`, `B_drift`) inside `validate_projection`.
+  - Regenerated `public/f/public_catalog.json` via `--generate` twice deterministically (`7/7` eligible entries including `classaction` as public-docs-only, matching draft PR #2552 `679b1c30` parsed JSON).
+  - Updated `.github/workflows/validate-esingularity.yml`, `.github/workflows/ci.yml`, `modules/foundups/docs/FOUNDUP_ONBOARDING_PROTOCOL_PHASE1.md`, `README.md`, `INTERFACE.md`, and `tests/TestModLog.md`.
+- **Follow-ups identified (preserved out of PR diff to avoid merge conflicts)**:
+  - `public/f/index.html:1296-1298` (`shellDiscoveryLabel` labels `classaction` CTA `"Browse Shorts"` instead of a docs/reader label; coordinate with PR #2552).
+  - `public/member/js/mall-tile-field.js:4944-4969` (`sortByProjection` reads `a.name || ''` without fallback to `a.title`).
+
 ## 2026-10-18: Register the Move2Japan housing POC inside the existing Mall
 
 - Authority: 012's instruction to recover under WSP 00/97 and make Move2Japan a

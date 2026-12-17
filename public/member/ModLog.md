@@ -1,5 +1,9 @@
 # Member Area Module Change Log
 
+## 2026-12-17 — Roster review (WSP 50, 97, 109)
+
+Label the ClassAction Exchange action “Read public documents” for the existing reader. Sort flat cards by the displayed name or title in A–Z order and for readiness and category ties. Preserve the original order on reset. Routes and access rules stay unchanged.
+
 ## 2026-12-14 — Authenticated spoken Red Dog private member Mall creation (`MALL-REDDOG-MEMBER-CREATE-20261208`)
 
 - Extended `public/member/js/mall-tile-field.js` with session-bound private member Mall creation (`setAuthenticatedMemberSession`, `getAuthenticatedMemberSession`, `parseMemberMallSpokenIntent`, `requestMemberMallCreate`, `confirmMemberMallCreate`, `cancelMemberMallCreate`, `getPendingMemberMallRequest`, `getMemberMalls`, `openMemberMall`, `returnToCaller`) and `member_mall` scope filtering + banner/return button rendering, preserving `hpc` / `foundup_registry.json` (`parent_foundup_id: "hpc"`, `civic_parent_lineage: ["voteballots", "hpc"]`) without mutating HPC.
