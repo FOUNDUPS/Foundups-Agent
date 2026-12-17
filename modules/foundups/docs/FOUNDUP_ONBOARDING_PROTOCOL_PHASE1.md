@@ -53,6 +53,7 @@ Every new FoundUp may need representation in the following locations:
 | `public/member/mall-catalog.json` | p.fMALL shell catalog | Only if `mall_entry_status` != `not_listed` |
 | `public/member/mall-video-catalog.json` | Video mall catalog | Only if media FoundUp with video surface |
 | `public/f/portfolio_data.json` | Portfolio projection | Only if `portfolio_status` != `not_portfolio` |
+| `public/f/public_catalog.json` | Scope-free `/f/` public catalog projection | Mandatory regeneration (`python -m modules.foundups.public_catalog_projector --generate`) plus `--check` and `--validate` parity whenever `portfolio_status` or public-allowlisted registry fields change |
 | `modules/foundups/{id}/src/` | Implementation code | Only after POC phase begins |
 | `modules/foundups/{id}/tests/` | Test suite | Only after implementation exists |
 | Route contract docs | Route/API definitions | Only after public surface is planned |

@@ -671,6 +671,15 @@ await check('Play and ClassAction mount the shared public Mall tile field throug
   assert.deepEqual(events, ['public creator catalog', 'initialize', 'move2japan']);
 });
 
+await check('Exchange discovery labels distinguish the reader, housing and video routes', () => {
+  const source = canonicalHtml.match(/function shellDiscoveryLabel\(entity\) \{[\s\S]*?\n    \}/);
+  assert.ok(source);
+  const label = vm.runInNewContext('(' + source[0] + ')');
+  assert.equal(label({ foundup_id: 'classaction' }), 'Read public documents');
+  assert.equal(label({ foundup_id: 'move2japan' }), 'Browse houses');
+  assert.equal(label({ foundup_id: 'hpc' }), 'Browse Shorts');
+});
+
 await check('ClassAction aliases transfer directly into the same player and preserve only the reader bookmark', () => {
   const reader = '/member/?foundup=classaction';
   for (const path of ['/f/classaction', '/f/classaction/', '/f/classaction/app', '/classaction/', '/classaction/index.html']) {

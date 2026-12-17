@@ -1,5 +1,20 @@
 # p.fMALL Interface
 
+## 2026-12-17 — Converged Exchange player, WAVE writeback, and Universal Tile Video Feedback API
+
+- **Universal Tile Feedback HTTP Router (`modules/foundups/pfmall/tile_feedback_service.py`, mounted in `http_api.py`)**:
+  - `GET /pfmall/tile-feedback/entitlement` -> returns `{"authenticated", "membership_status", "active", "minimum_commitment_months": 6}` with `Cache-Control: private, no-store` and zero leaked protected metadata.
+  - `POST /pfmall/tile-feedback/intent` -> requires active server-verified membership + explicit `grant_checker` `write` grant (+ `write_team` for `"team"` audience; `grant_checker=None` fails closed for all actions); returns short-lived `intent_token`.
+  - `POST /pfmall/tile-feedback/media-upload` -> accepts bounded (`<=8 MiB`) `video/webm` (EBML `0x1A45DFA3`) or `video/mp4` (`ftyp`) bytes bound to an active `X-Feedback-Intent-Token` after membership + `write` verification.
+  - `POST /pfmall/tile-feedback/attach` -> rechecks active membership + `write` grant, binds optional `media_id` strictly to matching `intent_id` + `principal_id`, enforces `1..60` second duration cap, explicit `consent_unlisted` for shared links, `409 source_revision_mismatch` CAS check, `idempotency_key` deduplication, and marks protected audiences using `youtube_unlisted` as `playback_state: "blocked_unprotected_source"`.
+  - `GET /pfmall/tile-feedback/list` -> requires active membership + `read` grant (`403 membership_required` with zero counts/titles/URLs for non-active accounts); filters every row by per-tile `read` grant (blocking FoundUp-wide restricted child-tile leaks), `"private"` to owner, and `"team"` to explicit `read_team` holders.
+  - `GET /pfmall/tile-feedback/media/{reply_id}` -> rechecks active membership, audience/team grants, and `playback_state == "access_controlled"`; streams stored `video/webm` / `video/mp4` with `Accept-Ranges: bytes` (`200`/`206`), `Cache-Control: private, no-store`, and `404 media_not_uploaded` when no clip was stored.
+  - `POST /pfmall/tile-feedback/moderate` -> requires `moderate` grant (`hide` / `remove` / `restore`) with SQLite WAL audit logging.
+- **Browser Contracts (`public/member/js/`)**:
+  - `window.mallWaveRooms`: preserves fail-closed `'unavailable'` on production/non-loopback unconfigured origins; adds `registerHttpAdapter`, `canonicalFeedbackWaveletUri` (`/member/feedback` thread matching Engine contract), `sendComment`, `getDraft`, `saveDraft`, and `'membership_required'` prompt state with automatic draft/message purge on revocation or sign-out.
+  - `window.mallTileFeedback`: exposes `configure`, `normalizeContext`, `fetchTileReplies`, `startComposer`/`openCameraFeedback`, `startRecording`/`stopRecording`/`setRecordedBlob` (`MediaRecorder` `<=60s`), `updateComposer`, `discardComposer`, `savePendingFeedback` (uploads via `/media-upload` before `/attach`), `loadProtectedMedia`, `purgeProtectedState`, `buildAutoPostLaunchUrl`.
+  - `window.mallFxStage` + `mallStateRestore` + `mallVideoProjection`: converges `/f/` and `/f/{id}` onto one HPC-style tile grid, bottom floating Search Dock, skin tokens, nested fractal navigation (`All | About | Documents | Videos | WAVE | Video Feedback`), real `<video class="fx-reply-video">` playback, and main `signInUrl()` (`/?signin=required`) + validated `/f/<slug>` `tile-comments`/`tile-videos`/`tile-record` return restoration.
+
 ## 2026-11-25 — Optional member-card projection
 
 VOTE's two reviewed records reuse the existing fixed field, HTML5 player branch,

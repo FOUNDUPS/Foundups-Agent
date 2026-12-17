@@ -2775,11 +2775,54 @@
   function renderRoom(result) {
     chatPane.replaceChildren();
     chatPane.dataset.status = result.status;
+    if (result.status === 'membership_required') {
+      var joinCard = document.createElement('section');
+      joinCard.className = 'video-player-chat-gate';
+      var joinHeading = document.createElement('h2');
+      joinHeading.textContent = 'Join the conversation';
+      var joinCopy = document.createElement('p');
+      joinCopy.setAttribute('role', 'status');
+      joinCopy.textContent = 'Join to read comments, watch member replies and leave feedback.';
+      var joinTerm = document.createElement('p');
+      joinTerm.className = 'video-player-chat-term';
+      joinTerm.textContent = '6-month minimum subscription';
+      var actions = document.createElement('div');
+      actions.className = 'video-player-chat-gate-actions';
+      if (result.membershipStatus === 'guest' || !result.membershipStatus) {
+        var loginBtn = document.createElement('button');
+        loginBtn.type = 'button'; loginBtn.className = 'video-player-doc-btn';
+        loginBtn.dataset.action = 'chat-login'; loginBtn.textContent = 'Log in';
+        loginBtn.addEventListener('click', function () {
+          window.dispatchEvent(new CustomEvent('mallMembershipPrompt', {
+            detail: { action: 'login', targetView: 'chat', context: chatContext, membershipStatus: 'guest' }
+          }));
+        });
+        actions.appendChild(loginBtn);
+      }
+      var joinBtn = document.createElement('button');
+      joinBtn.type = 'button'; joinBtn.className = 'video-player-doc-btn';
+      joinBtn.dataset.action = 'chat-join';
+      joinBtn.textContent = result.membershipStatus === 'expired' ? 'Renew membership' : 'Become a member';
+      joinBtn.addEventListener('click', function () {
+        window.dispatchEvent(new CustomEvent('mallMembershipPrompt', {
+          detail: { action: 'join', targetView: 'chat', context: chatContext, membershipStatus: result.membershipStatus || 'guest' }
+        }));
+      });
+      var backGateBtn = document.createElement('button');
+      backGateBtn.type = 'button'; backGateBtn.className = 'video-player-doc-btn';
+      backGateBtn.dataset.action = 'chat-back'; backGateBtn.textContent = 'Back to tile';
+      backGateBtn.addEventListener('click', function () { closeChat(); });
+      actions.append(joinBtn, backGateBtn);
+      joinCard.append(joinHeading, joinCopy, joinTerm, actions);
+      chatPane.appendChild(joinCard);
+      return;
+    }
     var heading = document.createElement('h2');
     heading.textContent = result.status === 'ready' ? result.room.title : 'WAVE Chat';
     var note = document.createElement('p');
     note.setAttribute('role', 'status');
-    note.textContent = result.status === 'ready' ? 'Local read-only test room. Sending is unavailable.' :
+    note.textContent = result.status === 'ready'
+      ? (result.room.canWrite ? 'Member discussion room.' : 'Local read-only test room. Sending is unavailable.') :
       result.status === 'loading' ? 'Checking this room…' :
       ['denied', 'revoked', 'stale'].includes(result.status) ? 'This room is unavailable for this context.' :
       'WAVE rooms are not connected in this build.';
@@ -2789,6 +2832,47 @@
     back.addEventListener('click', function () { closeChat(); });
     chatPane.append(heading, note, back);
     if (result.status === 'ready') {
+      if (result.room.canWrite) {
+        var composer = document.createElement('div');
+        composer.className = 'video-player-chat-composer';
+        var draftBox = document.createElement('textarea');
+        draftBox.className = 'video-player-chat-draft';
+        draftBox.rows = 2;
+        draftBox.placeholder = 'Write a member comment for this tile…';
+        draftBox.value = window.mallWaveRooms?.getDraft?.(chatContext) || '';
+        var sendStatus = document.createElement('p');
+        sendStatus.className = 'video-player-chat-send-status';
+        sendStatus.setAttribute('role', 'status');
+        var sendBtn = document.createElement('button');
+        sendBtn.type = 'button'; sendBtn.className = 'video-player-doc-btn';
+        sendBtn.dataset.action = 'chat-send'; sendBtn.textContent = 'Send';
+        var pendingOpId = null;
+        draftBox.addEventListener('input', function () {
+          pendingOpId = null;
+          window.mallWaveRooms?.saveDraft?.(draftBox.value, chatContext);
+        });
+        sendBtn.addEventListener('click', async function () {
+          var bodyText = draftBox.value;
+          if (!bodyText.trim()) {
+            sendStatus.textContent = 'Write a comment before sending.';
+            return;
+          }
+          if (!pendingOpId) pendingOpId = 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+          sendBtn.disabled = true;
+          sendStatus.textContent = 'Sending…';
+          var outcome = await window.mallWaveRooms?.sendComment?.(bodyText, { clientOpId: pendingOpId });
+          sendBtn.disabled = false;
+          if (outcome && outcome.ok) {
+            pendingOpId = null;
+            draftBox.value = '';
+            sendStatus.textContent = 'Comment saved.';
+          } else {
+            sendStatus.textContent = outcome?.reason || 'Send failed. Retry preserves your draft.';
+          }
+        });
+        composer.append(draftBox, sendBtn, sendStatus);
+        chatPane.appendChild(composer);
+      }
       var list = document.createElement('ol'); list.className = 'video-player-chat-messages';
       result.room.messages.forEach(function (message) {
         var row = document.createElement('li'), author = document.createElement('strong'), body = document.createElement('p');
@@ -2830,9 +2914,9 @@
     roomUnsubscribe?.();
     roomUnsubscribe = window.mallWaveRooms?.subscribe?.(function (event) {
       if (epoch !== chatEpoch || contentView !== 'chat') return;
-      if (['revoked', 'denied', 'stale', 'context-changed'].includes(event.status)) {
+      if (['membership_required', 'revoked', 'denied', 'stale', 'context-changed'].includes(event.status)) {
         // Purge inaccessible room text immediately; return controls remain usable.
-        renderRoom({ status: event.status });
+        renderRoom({ status: event.status, membershipStatus: event.membershipStatus });
       }
     }) || null;
     var result;

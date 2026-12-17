@@ -6,6 +6,7 @@ on:
       - 'requirements-trust-bootstrap.txt'
       - 'modules/foundups/esingularity/**'
       - 'modules/foundups/foundup_registry.json'
+      - 'modules/foundups/public_catalog_projector/**'
       - 'public/f/public_catalog.json'
       - '.github/workflows/validate-esingularity.yml'
   push:
@@ -14,6 +15,7 @@ on:
       - 'requirements-trust-bootstrap.txt'
       - 'modules/foundups/esingularity/**'
       - 'modules/foundups/foundup_registry.json'
+      - 'modules/foundups/public_catalog_projector/**'
       - 'public/f/public_catalog.json'
   workflow_dispatch:
 
@@ -35,13 +37,19 @@ jobs:
       - name: Bootstrap checksum-verified Python trust
         run: python -m pip --isolated install --upgrade --no-deps --require-hashes -r requirements-trust-bootstrap.txt
       - name: Install Python test dependency
-        run: python -m pip install pytest
+        run: python -m pip install pytest==9.0.3 jsonschema==4.26.0
 
       - name: Validate FoundUp contracts
         run: python -m pytest modules/foundups/esingularity/tests -q
 
+      - name: Run public catalog projector tests
+        run: python -B -m pytest modules/foundups/public_catalog_projector/tests -q
+
+      - name: Check public catalog projection
+        run: python -B -m modules.foundups.public_catalog_projector --check
+
       - name: Validate public catalog projection
-        run: python -m modules.foundups.public_catalog_projector --validate
+        run: python -B -m modules.foundups.public_catalog_projector --validate
 
       - name: Setup Node
         uses: actions/setup-node@v4

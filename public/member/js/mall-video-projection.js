@@ -154,6 +154,23 @@
   }
 
   function authCompletionPath(location = window.location) {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        var raw = sessionStorage.getItem('pfmall_admission_intent_v1');
+        if (raw && raw.length <= 2048) {
+          var rec = JSON.parse(raw);
+          if (rec && typeof rec === 'object' && rec.version === 1 &&
+              Number.isSafeInteger(rec.createdAt) && rec.createdAt >= 0 &&
+              Date.now() >= rec.createdAt && Date.now() - rec.createdAt < 15 * 60 * 1000 &&
+              ['account', 'tile-comments', 'tile-videos', 'tile-record'].includes(rec.action) &&
+              typeof rec.returnPath === 'string' &&
+              /^\/f\/(?:[a-z0-9][a-z0-9_-]{0,63})?$/.test(rec.returnPath)) {
+            var fxSlug = rec.returnPath.slice(3);
+            if (!fxSlug || validFoundUpId(fxSlug)) return rec.returnPath;
+          }
+        }
+      }
+    } catch (_) { /* Fall back to default member route */ }
     return hostScope(location) ? '/member/?admission=resume' : '/member/';
   }
 

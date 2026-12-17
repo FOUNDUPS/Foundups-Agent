@@ -1,3 +1,17 @@
+## 2026-12-17 — Remediation verification: real Chromium `MediaRecorder` WebM playback, canonical `/member/feedback`, and main login return
+
+- Updated `public/member/tests/mall_tile_feedback_convergence_vm.mjs` (6 checks PASS) plus all 5 companion Node VM suites (`mall_wave_rooms_vm` 16, `mall_admission_preferences_vm` 25, `mall_projection_routing_vm` 27, `mall_approved_footer_vm` 7, `mall_discovery_pager_vm` 15): verified canonical `/member/feedback` WAVE room URI, `Log in` routing across join gate + non-loopback topbar `Guest · Log in` pill + `+` account sheet via main Clerk `signInUrl()` (`/?signin=required`) with `account`/`tile-comments` `returnPath` (`/f/` and `/f/classaction`), memory-only `window.Clerk.session.getToken()` Bearer sync, `recording_required` guard, WebM blob upload via `/pfmall/tile-feedback/media-upload` before `/attach`, and `<video class="fx-reply-video">` rendering (zero `<img>` placeholder).
+- Re-executed live TCP HTTP + headless Chromium (`--headless=new --use-fake-ui-for-media-stream --use-fake-device-for-media-stream` at `390x844` phone and `1440x900` desktop): verified FoundUp-wide restricted child-tile filtering, real `MediaRecorder` `video/webm` recording + `<video>` decode (`readyState=4`, `640x480`), fresh-profile SQLite reload persistence, and sign-out `403` purge. Physical mobile camera hardware, live Clerk/checkout, AutoPost OAuth upload, and production deploy remain separate/unexecuted. WSP 22/50/97.
+
+## 2026-12-17 — Exchange/HPC convergence & Freemium/Member Node VM + local headless Chromium QA
+
+- Added `public/member/tests/mall_tile_feedback_convergence_vm.mjs` (5 checks) and extended `public/member/tests/mall_wave_rooms_vm.mjs` (16 checks): verified 7/7 Exchange tiles in HPC portrait grid + ONE bottom dock, 3x consecutive `Documents <-> Videos` free loops without login gate, floating clip target isolation, exact `Join the conversation` / `6-month minimum subscription` gate with zero leaked member/team records, writable WAVE rooms with room-scoped drafts & idempotent Send, `<=60s` video feedback lifecycle, and sign-out/revocation media Blob URL + draft purging.
+- Executed local bounded FastAPI + SQLite + live TCP HTTP (`httpx`) and headless Chromium (`selenium`, Chrome `--headless=new` at `390x844` phone and `1440x900` desktop) across `/f/` and direct `/f/classaction` with fresh-session reload persistence and clean teardown. Live Clerk auth, real billing/checkout, AutoPost OAuth upload, physical mobile hardware, and production hosting remain separate/unexecuted. WSP 22/50/97.
+
+## 2026-12-17 — Roster review (WSP 50, 97, 109)
+
+The projection routing VM checks Exchange labels for ClassAction, housing and Shorts. The tile graph VM checks mixed title/name ordering in all three flat projections and reset.
+
 ## 2026-12-14 — Private member Mall creation & tenant isolation VM checks (`MALL-REDDOG-MEMBER-CREATE-20261208`)
 
 - Added `public/member/tests/mall_reddog_member_create_vm.mjs` (8 deterministic Node VM checks with synthetic identities `usr_syn_w4_alpha_001` & `usr_syn_w4_beta_002`): verifies fail-closed guest/spoofed-owner guards, first-view spoken request + explicit confirm with `hpc` civic parent preservation, cross-reload persistence via shared backing storage, repeat-request create-exactly-once idempotency, strict unrelated-member tenant isolation, zero-mutation cancellation, return-to-caller across Flat Mall & Fractal Mall callers, and unchanged `hpc` catalog/registry state.

@@ -1,5 +1,9 @@
 # p.fMALL Platform Layer
 
+## 2026-12-17 — Converged Exchange Shell & Freemium/Member Boundary
+
+`/f/` and `/f/{id}` share the HPC-style portrait tile grid, bottom floating Search Dock, in-shell fractal views (`All | About | Documents | Videos | WAVE | Video Feedback`), and Freemium/Member participation boundary (`public/member/js/mall-fx-stage.js`, `public/member/js/mall-tile-feedback.js`, `modules/foundups/pfmall/tile_feedback_service.py`). Discovery across public tiles, About, approved Documents, and official public Videos stays open; WAVE room reads/writes and member Video Feedback require server-verified active membership (minimum 6-month subscription policy). Deployment, live checkout/Clerk activation, and physical device QA remain separate.
+
 ## 2026-11-23 — Clean video gestures and local DAEmon candidate
 
 **IMPLEMENTED_CANDIDATE.** Shared owners now supply clean app video surfaces,

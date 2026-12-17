@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <script src="/member/js/mall-video-projection.js?v=28"></script>
+  <script src="/member/js/mall-state-restore.js"></script>
+  <script src="/member/js/mall-wave-rooms.js"></script>
+  <script src="/member/js/mall-tile-feedback.js"></script>
+  <script src="/member/js/mall-fx-stage.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>FoundUps Mall | Entry</title>
   <meta name="description" content="FoundUp landing in the FoundUps Mall shell.">
@@ -17,6 +21,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="/member/css/member.css">
+  <link rel="stylesheet" href="/member/css/mall-fx-stage.css">
   <style>
     /**
      * Canonical FoundUp Landing Page
@@ -879,7 +884,7 @@
 
   <script>
   (function() {
-    if (window.mallVideoProjection?.openResearchApp?.(window.location)) {
+    if (!window.mallFxStage && window.mallVideoProjection?.openResearchApp?.(window.location)) {
       document.documentElement.hidden = true;
       return;
     }
@@ -1009,6 +1014,9 @@
         resolvedDiscoveryId = item.foundup_id;
         renderEntry(item);
         populateConciergeContext(item);
+        if (window.mallFxStage && typeof window.mallFxStage.mountEntry === 'function') {
+          window.mallFxStage.mountEntry({ container: container, item: item, allItems: items, subpath: subpath });
+        }
         if (resolvedDiscoveryId === 'hpc' && !subpath && window.location.hash === '#red-dog') {
           window.entryRedDog.open();
         }
@@ -1085,6 +1093,15 @@
 
       renderShowcaseShell();
       renderShowcaseGrid();
+      if (window.mallFxStage && typeof window.mallFxStage.mountShowcase === 'function') {
+        window.mallFxStage.mountShowcase({
+          container: container,
+          entities: showcaseEntities,
+          filter: showcaseFilter,
+          getReadinessOptions: showcaseReadinessOptions,
+          rerenderGrid: renderShowcaseGrid
+        });
+      }
 
       // The index showcase is a pure browse: no per-FoundUp concierge.
       document.getElementById('entryRedDog').style.display = 'none';
@@ -1219,6 +1236,9 @@
       // .href PROPERTY (a CodeQL-recognized safe sink), never via an innerHTML
       // string. safeUrl()-rejected (non-http(s)/relative) values are skipped.
       wireShowcaseLinks(grid, visible);
+      if (window.mallFxStage && typeof window.mallFxStage.applyShowcaseSortAndDecorate === 'function') {
+        window.mallFxStage.applyShowcaseSortAndDecorate();
+      }
     }
 
     // Build the internal View-Details link and outbound CTA links for each
@@ -1294,6 +1314,7 @@
     }
 
     function shellDiscoveryLabel(entity) {
+      if (entity.foundup_id === 'classaction') return 'Read public documents';
       return entity.foundup_id === 'move2japan' ? 'Browse houses' : 'Browse Shorts';
     }
 
