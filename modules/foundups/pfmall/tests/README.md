@@ -14,6 +14,7 @@ mutate Holo replicas or trigger a Holo reindex.
 | `test_fractal_tile_graph.py` | Fractal Tile Graph schema, dual scoring (`WSP 15` & `mall_rescue_score`), cycle/DAG validation, repo builder, dual-scope projection, ETag isolation, Sprint 2 `Tools -> Benchmark` walkthrough & 5-question readback, typed edges, duplicate-cluster privacy, context helpers, and public exporter |
 | `test_tile_graph_patch_api.py` | Authenticated atomic `POST /pfmall/tile-graph/patches` & `GET /pfmall/tile-graph`, SQLite WAL concurrency, idempotency, tamper `409`, tenant isolation, WSP 71 leak gate, typed edge patch survival, and regeneration survival |
 | `test_clerk_proposal_intake.py` | Real RSA-signed Clerk-shaped session -> actual HTTP draft route, body/auth/wire bounds; no live provider identity |
+| `test_tile_feedback_service.py` | Universal tile/doc/video feedback SQLite WAL persistence across reopen, idempotency, 60s limit, consent, CAS 409, guest/non-active `403` isolation, team grants, unprotected-source blocking, moderation, and `/api/wave/attachments` 503 gate |
 | `test_wave_host.py` | Cloud Run WAVE host factory fail-closed config, Clerk RS256 + delegated 0102 auth, forged-identity rejection, multi-FoundUp/depth isolation, attachment quarantine/signed download/revocation, 429/503/redaction, and PostgreSQL failover/backup round-trip |
 | `test_shell_ui.py` | Static shell and route handoff |
 | `test_member_catalog_export.py` | Canonical member projection/export |

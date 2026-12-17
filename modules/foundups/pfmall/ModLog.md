@@ -1,3 +1,11 @@
+## 2026-12-17 — Fractal Mall Exchange convergence, WAVE writeback, universal Tile Video Feedback, and Freemium/Member boundary (WSP 102 §8A)
+
+- Converged Exchange (`/f/` and `/f/{id}`) onto one shared HPC-style portrait tile grid (`public/member/css/mall-fx-stage.css`, `public/member/js/mall-fx-stage.js`, `public/f/index.html`) reading strictly from `/f/public_catalog.json` (`7/7` approved FoundUps), with per-FoundUp skins, one bottom floating Search Dock, recursive child tiles, and free public switching across `All | About | Documents | Videos`.
+- Scoped `openResearchApp` in `public/f/index.html` behind `!window.mallFxStage` so direct `/f/classaction` lands inside the converged Fractal Mall player while preserving `/f/{id}/app` participation gating and all route contract bridge invariants.
+- Implemented server-side membership enforcement (`guest`, `free`, `invite_only`, `expired`, `revoked`, `pending`, `unknown` vs `active`), team isolation (`read_team`/`write_team`), unprotected-source blocking (`youtube_unlisted` marked `blocked_unprotected_source`), and access-controlled media streaming (`/pfmall/tile-feedback/{intent,attach,list,moderate,media/{reply_id},entitlement}`) in `modules/foundups/pfmall/tile_feedback_service.py`, mounted in `modules/foundups/pfmall/http_api.py`, and paired with `public/member/js/mall-tile-feedback.js`.
+- Extended `public/member/js/mall-wave-rooms.js` (`registerHttpAdapter`, `sendComment`, `getDraft`, `saveDraft`, fail-closed `membership_required` purge) and `public/member/js/mall-video-player.js` (`renderRoom` conversion gate + writable member composer with zero auto-send).
+- Scope & holds: locally verified against SQLite + headless Chromium (`390x844` and `1440x900`) and synthetic identity fixtures; stacked cleanly on PR #2594 without modifying held PRs, deployed services, real Clerk/billing state, or `/api/wave/attachments` 503 scanner fail-closed gate. Physical mobile hardware, live Clerk/checkout, and AutoPost OAuth upload remain separate. WSP 11, WSP 22, WSP 50, WSP 71, WSP 97, WSP 102.
+
 ## 2026-12-16 — Default-closed WAVE attachment admission and engine packaging
 
 - Removed the unconditional CLEAN scanner. The default factory returns 503 for

@@ -72,6 +72,10 @@ from modules.foundups.pfmall.listing_discovery import (
     ListingProviderUnavailable,
     search_gotjunk_public_listings,
 )
+from modules.foundups.pfmall.tile_feedback_service import (
+    TileFeedbackService,
+    create_tile_feedback_router,
+)
 from modules.foundups.pfmall.tile_graph_store import (
     TileGraphAuthPolicy,
     TileGraphStore,
@@ -95,6 +99,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 _STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/pfmall/static", StaticFiles(directory=str(_STATIC_DIR)), name="pfmall_static")
 app.mount("/pfmall/ui", StaticFiles(directory=str(_STATIC_DIR), html=True), name="pfmall_ui")
+app.include_router(create_tile_feedback_router())
 
 _PROPOSAL_READ_SECONDS = 5
 _PROPOSAL_MAX_BYTES = 16 * 1024

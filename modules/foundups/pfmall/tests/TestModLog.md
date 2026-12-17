@@ -1,5 +1,9 @@
 # p.fMALL Test ModLog
 
+## 2026-12-17 — Universal Tile Video Feedback & Freemium/Member isolation tests
+
+- Added `tests/test_tile_feedback_service.py` covering fail-closed 503 unconfigured gate, SQLite WAL persistence across fresh service/client reopen for two FoundUps + nested child document anchor + video timestamp targets, idempotent duplicate retry, 61-second rejection, missing consent rejection, changed source revision `409`, privacy isolation, moderation removal, parameterized denial (`403 membership_required`) across `guest`, `free`, `invite_only`, `expired`, `revoked`, `pending`, and `unknown` accounts with zero leaked counts/titles, `team` audience isolation, `youtube_unlisted` blocked playback on protected replies, mid-session revocation cutoff, and `/api/wave/attachments` remaining `503`. WSP 22/50/97.
+
 ## 2026-12-16 — WAVE attachment scanner admission regression
 
 - Test-first reproduction: an authenticated structurally valid upload returned

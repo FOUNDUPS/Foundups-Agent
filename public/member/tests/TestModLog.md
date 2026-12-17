@@ -1,3 +1,8 @@
+## 2026-12-17 — Exchange/HPC convergence & Freemium/Member Node VM + local headless Chromium QA
+
+- Added `public/member/tests/mall_tile_feedback_convergence_vm.mjs` (5 checks) and extended `public/member/tests/mall_wave_rooms_vm.mjs` (16 checks): verified 7/7 Exchange tiles in HPC portrait grid + ONE bottom dock, 3x consecutive `Documents <-> Videos` free loops without login gate, floating clip target isolation, exact `Join the conversation` / `6-month minimum subscription` gate with zero leaked member/team records, writable WAVE rooms with room-scoped drafts & idempotent Send, `<=60s` video feedback lifecycle, and sign-out/revocation media Blob URL + draft purging.
+- Executed local bounded FastAPI + SQLite + live TCP HTTP (`httpx`) and headless Chromium (`selenium`, Chrome `--headless=new` at `390x844` phone and `1440x900` desktop) across `/f/` and direct `/f/classaction` with fresh-session reload persistence and clean teardown. Live Clerk auth, real billing/checkout, AutoPost OAuth upload, physical mobile hardware, and production hosting remain separate/unexecuted. WSP 22/50/97.
+
 ## 2026-12-17 — Roster review (WSP 50, 97, 109)
 
 The projection routing VM checks Exchange labels for ClassAction, housing and Shorts. The tile graph VM checks mixed title/name ordering in all three flat projections and reset.

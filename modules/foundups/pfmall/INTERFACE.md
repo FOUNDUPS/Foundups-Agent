@@ -1,5 +1,19 @@
 # p.fMALL Interface
 
+## 2026-12-17 — Converged Exchange player, WAVE writeback, and Universal Tile Video Feedback API
+
+- **Universal Tile Feedback HTTP Router (`modules/foundups/pfmall/tile_feedback_service.py`, mounted in `http_api.py`)**:
+  - `GET /pfmall/tile-feedback/entitlement` -> returns `{"authenticated", "membership_status", "active", "minimum_commitment_months": 6}` with `Cache-Control: private, no-store` and zero leaked protected metadata.
+  - `POST /pfmall/tile-feedback/intent` -> requires active server-verified membership + `write` grant (+ `write_team` for `"team"` audience); returns short-lived `intent_token`.
+  - `POST /pfmall/tile-feedback/attach` -> rechecks active membership + `write` grant, enforces `1..60` second duration cap, explicit `consent_unlisted` for shared links, `409 source_revision_mismatch` CAS check, `idempotency_key` deduplication, and marks protected audiences using `youtube_unlisted` as `playback_state: "blocked_unprotected_source"`.
+  - `GET /pfmall/tile-feedback/list` -> requires active membership + `read` grant (`403 membership_required` with zero counts/titles/URLs for guest, free, invite-only, expired, revoked, pending, or unknown accounts); filters `"private"` to owner and `"team"` to explicit `read_team` holders.
+  - `GET /pfmall/tile-feedback/media/{reply_id}` -> rechecks active membership, audience/team grants, and `playback_state == "access_controlled"`; responds with `Cache-Control: private, no-store`.
+  - `POST /pfmall/tile-feedback/moderate` -> requires `moderate` grant (`hide` / `remove` / `restore`) with SQLite WAL audit logging.
+- **Browser Contracts (`public/member/js/`)**:
+  - `window.mallWaveRooms`: preserves fail-closed `'unavailable'` on production/non-loopback unconfigured origins; adds `registerHttpAdapter`, `sendComment`, `getDraft`, `saveDraft`, and `'membership_required'` prompt state with automatic draft/message purge on revocation or sign-out.
+  - `window.mallTileFeedback`: exposes `configure`, `normalizeContext`, `fetchTileReplies`, `startComposer`/`openCameraFeedback`, `updateComposer`, `discardComposer`, `savePendingFeedback`, `loadProtectedMedia`, `purgeProtectedState`, `buildAutoPostLaunchUrl`.
+  - `window.mallFxStage`: converges `/f/` and `/f/{id}` onto one HPC-style tile grid, bottom floating Search Dock, skin tokens, nested fractal navigation (`All | About | Documents | Videos | WAVE | Video Feedback`), and membership prompt return recovery.
+
 ## 2026-11-25 — Optional member-card projection
 
 VOTE's two reviewed records reuse the existing fixed field, HTML5 player branch,

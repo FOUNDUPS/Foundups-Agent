@@ -280,5 +280,72 @@ await check('observer snapshots cannot mutate state or leak between listeners', 
   assert.equal(h.network(), 0);
 });
 
+await check('membership_required prompt blocks room read without network calls or leaked comments', async () => {
+  const h = runtime();
+  let reads = 0;
+  h.api.registerLocalAdapter({
+    getAvailability() { return { available: false, membershipRequired: true, membershipStatus: 'free' }; },
+    readRoom() { reads++; return {}; },
+    subscribe() { return () => {}; }
+  });
+  assert.equal(h.api.getAvailability(scope).membershipRequired, true);
+  const opened = clone(await h.api.open(scope));
+  assert.equal(opened.status, 'membership_required');
+  assert.equal(opened.membershipStatus, 'free');
+  assert.equal('room' in opened, false);
+  assert.equal(reads, 0);
+});
+
+await check('writable WAVE room preserves room-scoped drafts, sends once idempotently, and clears on revocation', async () => {
+  const h = runtime();
+  const seenOps = new Set();
+  const messages = [];
+  const otherScope = { ...scope, tileId: 'other-tile' };
+  const f = {
+    getAvailability(context) {
+      return { available: true, canWrite: true, policyRevision: 'w1', expiresAt: h.now() + 5000 };
+    },
+    readRoom(context) {
+      return Promise.resolve({
+        status: 'ready', context, policyRevision: 'w1', expiresAt: h.now() + 5000,
+        room: { id: 'room_' + context.tileId, title: 'Tile room', canWrite: true, messages: clone(messages) }
+      });
+    },
+    sendComment(context, opts) {
+      if (!seenOps.has(opts.clientOpId)) {
+        seenOps.add(opts.clientOpId);
+        messages.push({ id: 'm_' + messages.length, author: 'member_a', text: opts.text });
+      }
+      return Promise.resolve({
+        ok: true,
+        messageId: 'm_0',
+        room: { id: 'room_' + context.tileId, title: 'Tile room', canWrite: true, messages: clone(messages) }
+      });
+    },
+    subscribe() { return () => {}; }
+  };
+  h.api.registerLocalAdapter(f);
+  const opened = clone(await h.api.open(scope));
+  assert.equal(opened.status, 'ready');
+  assert.equal(opened.room.canWrite, true);
+  assert.equal(h.api.saveDraft('Unsent tile note', scope), true);
+  assert.equal(h.api.saveDraft('Other tile draft', otherScope), true);
+  assert.equal(h.api.getDraft(scope), 'Unsent tile note');
+  assert.equal(h.api.getDraft(otherScope), 'Other tile draft');
+
+  const first = await h.api.sendComment('Verified member comment', { clientOpId: 'op-123' });
+  const retry = await h.api.sendComment('Verified member comment', { clientOpId: 'op-123' });
+  assert.equal(first.ok, true);
+  assert.equal(retry.ok, true);
+  assert.equal(messages.length, 1);
+  assert.equal(h.api.getDraft(scope), '');
+  assert.equal(h.api.getDraft(otherScope), 'Other tile draft');
+
+  // Revocation purges drafts and active room
+  h.api.saveDraft('Sensitive draft', scope);
+  h.advance(6000);
+  assert.equal(h.api.getDraft(scope), '');
+});
+
 console.log(JSON.stringify({ checks, live_backend: 'UNAVAILABLE', live_messages_sent: 0,
   fixture_only: true, origin_permissions_changed: false }));
