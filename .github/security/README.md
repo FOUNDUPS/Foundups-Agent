@@ -1,3 +1,30 @@
+## 2026-12-23 — Refactoring guard manifest exact binding renewal
+
+Run `51267922723`, job `158365461071`, on head
+`b9181ba9ac84b30d77cbc47fcb6dfc75385536c2` reported 38 unreviewed tracked-tree
+findings in `scripts/reddog_backend_manifest.json`; its introduced-history scan
+returned zero findings, exit 0. Independent read-only review verified every
+flagged line is byte-identical at the same position in predecessor
+`b59955026f1344c34d989f7ea273dced0a123940`, with its prior exact fingerprint
+already approved. Each mapping belongs to `required_runtime_sha256` and matches
+the normalized source Git blob. The only manifest delta is the approved
+refactoring guard hash; all 1,511 members and other fields remain unchanged.
+
+Reviewed locations: `discord-api-token` lines 1881, 2932;
+`generic-api-key` lines 1634, 1775, 1815, 1816, 1818, 1823, 1927, 2007, 2045,
+2060, 2133, 2134, 2135, 2136, 2280, 2281, 2284, 2311, 2312, 2316, 2328, 2476,
+2502, 2537, 2788, 2789, 2790, 2795, 2945, 2992, 3016, 3023, 3027, 3028, 3032,
+3087. Append these 38 exact bindings while retaining all 5,709 earlier entries
+in order (5,747 total). The SHA-256 of the sorted compact JSON array of new IDs
+is `f7ebe5f0f0445fbbf0a05d68343f1087d35c431cb61071b944bd052c49e104c2`.
+
+No matched values, scanner rules, exclusions, fingerprint formula or coverage
+change. All 53 existing security-gate regressions pass with Python UTF-8 mode
+and the existing Git Bash route. The pinned scanner is unavailable locally;
+fresh hosted tracked-tree and introduced-history checks on the updated exact
+head remain required.
+This metadata renewal does not release the separate runtime/security hold.
+
 ## 2026-12-16 — WAVE pilot changelog exact binding candidate
 
 PR2591 security job153381356796 reported one tracked-tree `generic-api-key`
