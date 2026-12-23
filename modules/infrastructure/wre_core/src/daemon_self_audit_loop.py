@@ -777,6 +777,13 @@ class DaemonSelfAuditLoop:
             "no_queue_mutation_performed": True,
             "no_pattern_memory_write_performed": True,
         }
+        if ticket:
+            from modules.infrastructure.wre_core.src.wre_auto_researcher import WREAutoResearcher
+            try:
+                row["repair_review"] = WREAutoResearcher.review_studio_repair_route(ticket, directed)
+            except Exception:
+                # A catalog failure must not discard the original incident and proposal.
+                row["repair_review"] = {"ticket_id": ticket, "status": "route_evaluation_unavailable"}
         def validate(existing):
             _validate_jsonl(existing)
             if ticket and any(json.loads(line).get("job", {}).get("job_id") == job.job_id

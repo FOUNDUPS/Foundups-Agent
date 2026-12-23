@@ -73,3 +73,37 @@ def test_schedule_stall_records_owning_channel_and_typed_cause(caplog):
     stall.report_schedule_stall({}, "edge", "blocked_or_failed", {"channels": {"fixture": row}}, 0, 0)
     payload = json.loads(caplog.records[-1].message.split(stall.MARKER)[1])
     assert payload["channel"] == channel_id and payload["reason"] == "editor_state_unverified"
+
+
+
+def test_proposal_uses_model_selector_without_awarding_repair_credit(intake, monkeypatch):
+    loop, log, row = intake
+    ticket = loop.record_studio_review(log, row)
+    proposal, = rows(loop.improvement_job_log_path)
+    review = proposal["repair_review"]
+    assert review["ticket_id"] == ticket and review["improvement_job_id"] == proposal["job"]["job_id"]
+    assert review["repair_state"] == "OBSERVED" and review["ready_to_advance"] is False and review["dry_run"] is True
+    assert review["builder_run_receipt"] is review["retained_repair_receipt"] is review["independent_verifier_receipt"] is None
+    assert all(value["purpose"] == "evaluation" and value["selection_receipt_id"]
+               for value in review["evaluation_candidates"].values())
+    from modules.ai_intelligence.ai_gateway.src import model_intelligence_catalog as catalog
+    def offline():
+        raise RuntimeError("unavailable")
+    monkeypatch.setattr(catalog, "build_canonical_model_catalog", offline)
+    next_ticket = loop.record_studio_review(log, dict(row, observed_at=102))
+    assert rows(loop.improvement_job_log_path)[-1]["repair_review"] == {
+        "ticket_id": next_ticket, "status": "route_evaluation_unavailable"}
+
+
+
+@pytest.mark.parametrize("channel,expected", [
+    ({"failed": 0}, None),
+    ({"failed": 1}, "index_video_failed"),
+    ({"failed": 0, "pass_errors": {"short": "private error body"}}, "index_pass_failed"),
+    ({"error": "private error body"}, "index_pass_failed"),
+    ({"failed": True}, "index_result_unverified"),
+])
+def test_indexer_aggregate_error_shapes_do_not_clear_the_episode(channel, expected):
+    channel_id = "UC" + "a" * 22
+    result = {"channels": {channel_id: channel}, "total_indexed": 0}
+    assert stall.index_failure(result) == ((expected, channel_id) if expected else None)

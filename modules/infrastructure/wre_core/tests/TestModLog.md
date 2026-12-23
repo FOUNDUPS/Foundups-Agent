@@ -1,5 +1,9 @@
 ## 2026-12-24 — YouTube DAE repair and local review
 
+## 2026-12-24 — Studio repair evidence
+
+Exercised the real model selector and observation state against an isolated Studio ticket. An unavailable catalog leaves the original ticket and improvement proposal recoverable.
+
 The Studio intake regressions cover split log writes, duplicate or concurrent replay, recurrence, unavailable diagnosis and proposal writers, and rejection of malformed observations. The isolated WRE and launcher run passed 250 tests.
 
 ## 2026-11-24 — Layer-2A QA-B hardening (`WRE-L2A-INDEPENDENT-QA-20261124-B`)

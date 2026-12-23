@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-24 — Studio repair evidence
+
+Qualify Studio's native filtered-empty calendar when it omits pagination. The original-tab read repeats the exact empty observation with loading settled before accepting zero scheduled entries.
+
 ## 2026-12-24 — Studio editor verification
 
 Bind Save to the visible native details header by its exact action caption. A conflicting legacy button, multiple headers, or enabled inner control leaves the editor unverified.

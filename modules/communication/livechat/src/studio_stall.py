@@ -52,6 +52,26 @@ def report_schedule_stall(episodes, browser, outcome, results, submitted, verifi
                  submitted=submitted, verified=verified)
 
 
+def index_failure(result):
+    """Classify the aggregate indexer's actual failure shapes without copying error text."""
+    if not isinstance(result, dict) or result.get("error"):
+        return "index_worker_failed", None
+    channels = result.get("channels")
+    if not isinstance(channels, dict):
+        return None if result.get("deferred") else ("index_result_unverified", None)
+    for channel_id, channel in channels.items():
+        if not isinstance(channel, dict):
+            return "index_result_unverified", channel_id
+        if channel.get("error") or channel.get("pass_errors"):
+            return "index_pass_failed", channel.get("channel_id") or channel_id
+        failed = channel.get("failed", 0)
+        if type(failed) is not int or failed < 0:
+            return "index_result_unverified", channel_id
+        if failed:
+            return "index_video_failed", channel.get("channel_id") or channel_id
+    return None
+
+
 def validate_stall(row):
     if not isinstance(row, dict) or set(row) != {
         "browser", "phase", "outcome", "reason", "visual", "channel", "observed_at", "submitted", "verified",

@@ -442,3 +442,21 @@ def test_cps_filter_failure_does_not_continue_unfiltered(monkeypatch):
     owner._apply_visibility_filter_via_ui = lambda *_: False
     monkeypatch.setattr(cps, "WebDriverWait", lambda *_: SimpleNamespace(until=lambda *_: True))
     assert owner.navigate_to_content("foundups", visibility="SCHEDULED") is False
+
+
+
+def test_two_matching_native_filtered_empty_frames_establish_terminal_calendar(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    import time
+    monkeypatch.setattr(time, "sleep", lambda *_: None)
+    frame = page([], empty=True, native_filtered_empty=True, previous_page=None, next_page=None)
+    for second, expected in ((frame, True), (dict(frame, loading=True), False)):
+        driver = SimpleNamespace(current_window_handle="original", execute_script=Mock(side_effect=[frame, second]))
+        result = inv.collect_scheduled_inventory(SimpleNamespace(driver=driver), frame["channel_id"])
+        assert inv.qualified_inventory(result, frame["channel_id"]) is expected
+        assert driver.execute_script.call_count == 2
+        if expected:
+            assert result["total_scheduled"] == 0
+        else:
+            assert "empty_calendar_changed" in result["issues"]

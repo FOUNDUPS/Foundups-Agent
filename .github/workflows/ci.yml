@@ -448,7 +448,7 @@ jobs:
           if-no-files-found: error
       - name: Verify 185 offline native startup controls in a minimal child
         run: python -I -B .github/scripts/youtube_repair_offline.py --suite startup
-      - name: Verify 102 qualified inventory controls in a separate minimal child
+      - name: Verify 103 qualified inventory controls in a separate minimal child
         run: python -I -B .github/scripts/youtube_repair_offline.py --suite inventory
       - name: Verify 35 rotation controls in a separate minimal child
         run: python -I -B .github/scripts/youtube_repair_offline.py --suite rotation
