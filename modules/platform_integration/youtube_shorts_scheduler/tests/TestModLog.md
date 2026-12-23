@@ -2,6 +2,8 @@
 
 ## 2026-12-24 — Studio repair evidence
 
+The empty-calendar test also changes the active tab immediately after the first frame and checks missing tab handles. The legacy reservation test requires a specific hold reason.
+
 Added same-tab stable and changed-frame empty calendar regressions. The 103-case inventory suite retains all 102 original test names. Native Save cases cover eight current and legacy control combinations.
 ## 2026-12-24 — Studio editor verification
 

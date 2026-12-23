@@ -460,3 +460,13 @@ def test_two_matching_native_filtered_empty_frames_establish_terminal_calendar(m
             assert result["total_scheduled"] == 0
         else:
             assert "empty_calendar_changed" in result["issues"]
+
+    for original, replacement in (("original", "other"), ("", ""), (None, None)):
+        driver = SimpleNamespace(current_window_handle=original)
+        def switched(_):
+            driver.current_window_handle = replacement
+            return frame
+        driver.execute_script = Mock(side_effect=switched)
+        result = inv.collect_scheduled_inventory(SimpleNamespace(driver=driver), frame["channel_id"])
+        assert not inv.qualified_inventory(result, frame["channel_id"])
+        assert "empty_calendar_changed" in result["issues"]

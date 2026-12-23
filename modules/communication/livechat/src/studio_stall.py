@@ -56,6 +56,8 @@ def index_failure(result):
     """Classify the aggregate indexer's actual failure shapes without copying error text."""
     if not isinstance(result, dict) or result.get("error"):
         return "index_worker_failed", None
+    if result.get("skipped") is True:
+        return None
     channels = result.get("channels")
     if not isinstance(channels, dict):
         return None if result.get("deferred") else ("index_result_unverified", None)

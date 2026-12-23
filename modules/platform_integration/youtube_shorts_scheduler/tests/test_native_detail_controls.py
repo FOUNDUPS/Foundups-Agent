@@ -1,10 +1,20 @@
 """Offline synthetic Studio editor fixtures."""
+import ast
 import json
+from pathlib import Path
 import os
 import shutil
 import subprocess
 
-from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import DETAIL_SNAPSHOT_SCRIPT
+def detail_snapshot_script():
+    """Read the two static production literals without importing the Selenium scheduler."""
+    source = Path(__file__).resolve().parents[1] / "src" / "video_policy.py"
+    definitions = {node.targets[0].id: node.value for node in ast.parse(source.read_text(encoding="utf8")).body
+                   if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}
+    snapshot = definitions["DETAIL_SNAPSHOT_SCRIPT"]
+    assert isinstance(snapshot, ast.BinOp) and isinstance(snapshot.op, ast.Add)
+    assert isinstance(snapshot.left, ast.Name) and snapshot.left.id == "DETAIL_ACTION_SCRIPT"
+    return ast.literal_eval(definitions[snapshot.left.id]) + ast.literal_eval(snapshot.right)
 
 
 DETAIL_DOM = r"""
@@ -37,6 +47,6 @@ DETAIL_DOM = r"""
 def test_native_save_header_requires_one_disabled_control():
     node = os.environ.get("NODE_BINARY") or shutil.which("node")
     assert node, "Node is required for the native Studio fixture"
-    result = subprocess.run([node, "-e", DETAIL_DOM], input=json.dumps({"script": DETAIL_SNAPSHOT_SCRIPT}),
+    result = subprocess.run([node, "-e", DETAIL_DOM], input=json.dumps({"script": detail_snapshot_script()}),
                             check=True, capture_output=True, text=True, timeout=5)
     assert json.loads(result.stdout) == [True, False, False, False, True, False, False, False]

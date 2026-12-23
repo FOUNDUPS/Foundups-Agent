@@ -1,5 +1,9 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-24 — Ask Studio prompt identity
+
+Read the native title field when constructing a video-specific Ask Studio question. The surrounding control can include a field caption that changes the prompt fingerprint.
+
 ## 2026-11-16 — Fail-closed `DatasetBuilder` admission & bounded `<=10`-record local archive retrieval pilot
 
 WSP 00/11/22/50/62/72/84/91/97. Verified code-level admission/attribution seams (kept strictly separate from direct on-disk artifact observations):

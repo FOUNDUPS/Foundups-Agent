@@ -193,6 +193,7 @@ def parse_scheduled_row(row: dict) -> dict | None:
 
 def _qualified_page(dom, channel_id: str, page_number: int, result: dict) -> dict | None:
     try:
+        first_handle = getattr(dom.driver, 'current_window_handle', None) if page_number == 1 else None
         page = dom.driver.execute_script(SCHEDULED_PAGE_SCRIPT)
     except VerificationHandoff:
         raise
@@ -217,10 +218,12 @@ def _qualified_page(dom, channel_id: str, page_number: int, result: dict) -> dic
         # Studio omits pagination entirely on its explicit filtered-empty surface.
         # Read a second frame on the same tab before qualifying an empty calendar.
         import time
-        handle = dom.driver.current_window_handle
         time.sleep(.25)
         try:
-            stable = dom.driver.execute_script(SCHEDULED_PAGE_SCRIPT) == page and dom.driver.current_window_handle == handle
+            stable = (isinstance(first_handle, str) and bool(first_handle)
+                      and dom.driver.current_window_handle == first_handle
+                      and dom.driver.execute_script(SCHEDULED_PAGE_SCRIPT) == page
+                      and dom.driver.current_window_handle == first_handle)
         except VerificationHandoff:
             raise
         except Exception:

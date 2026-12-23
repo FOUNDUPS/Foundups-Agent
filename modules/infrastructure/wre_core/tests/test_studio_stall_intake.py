@@ -107,3 +107,9 @@ def test_indexer_aggregate_error_shapes_do_not_clear_the_episode(channel, expect
     channel_id = "UC" + "a" * 22
     result = {"channels": {channel_id: channel}, "total_indexed": 0}
     assert stall.index_failure(result) == ((expected, channel_id) if expected else None)
+
+
+def test_operator_stop_and_disabled_indexing_are_neutral():
+    assert stall.index_failure({"skipped": True}) is None
+    assert stall.index_failure({"skipped": True, "reason": "STOP file active"}) is None
+    assert stall.index_failure({"skipped": True, "error": "worker error"}) == ("index_worker_failed", None)

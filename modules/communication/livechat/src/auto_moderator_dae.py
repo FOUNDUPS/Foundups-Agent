@@ -1604,7 +1604,7 @@ class AutoModeratorDAE:
                             reason, channel = failure
                             report_stall(stall_episodes, browser_name, "indexing", "worker_failed",
                                          reason=reason, channel=channel)
-                        elif not index_result.get("deferred"):
+                        elif not index_result.get("deferred") and index_result.get("skipped") is not True:
                             stall_episodes.pop("indexing", None)
                             try:
                                 activity_router = get_activity_router()

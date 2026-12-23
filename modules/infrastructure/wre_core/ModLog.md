@@ -1,5 +1,7 @@
 ## 2026-12-24 — YouTube DAE repair and local review
 
+Disabled or deliberately stopped indexing preserves the open episode. An active calendar hold identifies a historical Save whose occupied slot is unknown.
+
 ## 2026-12-24 — Studio repair evidence
 
 Studio proposals now carry the original local ticket, the Director decision and readiness, and the next missing reproduction evidence. The existing AI Gateway selects local and general coding candidates for evaluation and supplies its selection receipts. A model earns repair credit only after separate execution, verification and retention evidence.

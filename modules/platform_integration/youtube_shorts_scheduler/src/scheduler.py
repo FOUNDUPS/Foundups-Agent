@@ -368,6 +368,7 @@ class YouTubeShortsScheduler:
                     if not await self._sync_scheduled_videos():
                         return {'channel_id': self.channel_id, 'status': 'blocked',
                                 'reason': 'calendar_inventory_or_legacy_claim_unresolved',
+                                'hold_reason': getattr(self, '_calendar_hold_reason', None) or 'calendar_inventory_unverified',
                                 'total_scheduled': 0, 'scheduled': [], 'submitted_ids': [],
                                 'batch_complete': False, 'errors': [{'error': 'calendar_not_qualified'}]}
                     self.dom.begin_policy_cycle()
@@ -1093,6 +1094,7 @@ class YouTubeShortsScheduler:
 
     async def _sync_scheduled_videos(self):
         """Mandatory full calendar read before live allocation, selected or not."""
+        self._calendar_hold_reason = None
         try:
             from .content_page_scheduler import ContentPageScheduler
             from .schedule_inventory import qualified_inventory
@@ -1106,6 +1108,7 @@ class YouTubeShortsScheduler:
                 return False
             covered = {v['video_id'] for v in inventory['videos']} | set(self.tracker.reservations)
             if any(c['video_id'] not in covered for c in get_unresolved_scheduling_claims(self.channel_id)):
+                self._calendar_hold_reason = 'legacy_unknown_schedule_slot'
                 logger.warning('[SCHEDULER] Legacy unknown schedule has no recoverable occupied slot')
                 return False
             if not self.tracker.sync_from_youtube(inventory['videos'], inventory=inventory):

@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-24 — Ask Studio title regression
+
+The synthetic editor exposes different strings for its title control and its editable field. The indexer uses the editable field.
+
 ## 2026-11-16 — Local archive retrieval pilot & fail-closed DatasetBuilder regressions
 
 - Updated `test_index_integrity.py::test_dataset_builder_rejects_gemini_summary_but_accepts_verbatim`
