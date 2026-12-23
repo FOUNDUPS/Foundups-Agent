@@ -1,3 +1,11 @@
+## 2026-12-24 — YouTube DAE repair and local review
+
+## 2026-12-24 — Studio repair evidence
+
+Rotation failures now reach the local review queue. The supervisor retains deferred-channel status so an operator or live-session pause can stay eligible for resumption. The published index worker now inspects per-channel pass errors and failed-video counts before signaling completion.
+
+Browser workers now emit one structured Studio stall on entry to a blocked phase. The observation contains the browser, phase and available native outcome. The operator review queue is local.
+
 ## 2026-11-10 — Explicit recorded source and exact-request intake
 
 Extend the existing stream action with paired closed recorded-source/first-test

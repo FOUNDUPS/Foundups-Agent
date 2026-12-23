@@ -517,6 +517,7 @@ def test_legacy_unknown_without_slot_blocks_allocation(monkeypatch):
     monkeypatch.setattr(ContentPageScheduler, 'navigate_to_scheduled', lambda *_: True)
     monkeypatch.setattr(queue, 'get_unresolved_scheduling_claims', lambda _: [{'video_id': VIDEO}])
     assert asyncio.run(owner._sync_scheduled_videos()) is False
+    assert owner._calendar_hold_reason == 'legacy_unknown_schedule_slot'
     owner.tracker.sync_from_youtube.assert_not_called()
 
 

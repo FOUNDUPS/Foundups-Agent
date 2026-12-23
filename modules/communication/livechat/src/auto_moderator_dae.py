@@ -1441,6 +1441,8 @@ class AutoModeratorDAE:
             scheduler_stop_event: threading.Event to signal scheduler thread to stop
         """
         tag = browser_name.upper()
+        from modules.communication.livechat.src.studio_stall import report_schedule_stall, report_stall
+        stall_episodes = {}
         cycle_count = 0
         interval_seconds = interval_minutes * 60
 
@@ -1494,6 +1496,7 @@ class AutoModeratorDAE:
                 elif not comments_enabled:
                     logger.info(f"[{tag}-LOOP] PHASE 1 SKIPPED: comments disabled via YT_COMMENTS_ENABLED=false")
                 elif use_rotation_supervisor:
+                    result = None
                     # NEW: Task-based rotation with heartbeat stall detection
                     logger.info(f"[{tag}-LOOP] PHASE 1: Using RotationSupervisor (stall detection ENABLED)")
                     try:
@@ -1510,6 +1513,11 @@ class AutoModeratorDAE:
                             self._comments_halted({'halted_for_comments_stop': True})
 
                         # Emit stall detection breadcrumb for AI Overseer
+                        if result.failed_channels and not result.halted:
+                            report_stall(stall_episodes, browser_name, "comments", "worker_failed",
+                                         reason="rotation_channel_failed")
+                        elif not result.halted and not result.deferred_channels:
+                            stall_episodes.pop("comments", None)
                         if result.failed_channels:
                             try:
                                 from modules.communication.livechat.src.breadcrumb_telemetry import get_breadcrumb_telemetry
@@ -1524,6 +1532,9 @@ class AutoModeratorDAE:
                             except Exception:
                                 pass
                     except Exception as e:
+                        if not self._comments_halted():
+                            report_stall(stall_episodes, browser_name, "comments", "worker_failed",
+                                         reason="rotation_supervisor_failed")
                         logger.error(f"[{tag}-LOOP] PHASE 1 RotationSupervisor error: {e}", exc_info=True)
                         comments_processed = 0
                 else:
@@ -1547,7 +1558,10 @@ class AutoModeratorDAE:
                             if self.multi_channel_coordinator._comments_halt():
                                 self._comments_halted(self.multi_channel_coordinator._comments_halt_receipt)
                         except asyncio.TimeoutError:
+                            report_stall(stall_episodes, browser_name, "comments", "timeout")
                             logger.error(f"[{tag}-LOOP] PHASE 1 TIMEOUT after {phase1_timeout}s — skipping to next phase")
+                        else:
+                            stall_episodes.pop("comments", None)
                     finally:
                         if browser_lock and browser_lock.locked():
                             browser_lock.release()
@@ -1555,7 +1569,9 @@ class AutoModeratorDAE:
                 phase1_elapsed = time.time() - phase1_start
                 if self._comments_halted():
                     logger.warning(f"[{tag}-LOOP] PHASE 1: COMMENT ENGAGEMENT halted ({phase1_elapsed:.1f}s)")
-                else:
+                elif "comments" not in stall_episodes and comments_enabled and not (
+                    use_rotation_supervisor and result is not None and result.deferred_channels
+                ):
                     logger.info(f"[{tag}-LOOP] PHASE 1: COMMENT ENGAGEMENT complete ({phase1_elapsed:.1f}s, {comments_processed} comments)")
                     # ACTIVITY ROUTING: Only settled non-halted comment work completes.
                     try:
@@ -1581,18 +1597,27 @@ class AutoModeratorDAE:
                     try:
                         from modules.ai_intelligence.video_indexer.src.studio_ask_indexer import run_video_indexing_cycle
                         logger.info(f"[{tag}-LOOP] PHASE 2: VIDEO INDEXING starting...")
-                        await run_video_indexing_cycle(browser=browser_name)
-                        try:
-                            activity_router = get_activity_router()
-                            activity_router.signal_activity_complete(
-                                ActivityType.VIDEO_INDEXING,
-                                metadata={"method": "studio_ask_indexer", "browser": browser_name}
-                            )
-                        except Exception:
-                            pass
+                        index_result = await run_video_indexing_cycle(browser=browser_name)
+                        from modules.communication.livechat.src.studio_stall import index_failure
+                        failure = index_failure(index_result)
+                        if failure:
+                            reason, channel = failure
+                            report_stall(stall_episodes, browser_name, "indexing", "worker_failed",
+                                         reason=reason, channel=channel)
+                        elif not index_result.get("deferred") and index_result.get("skipped") is not True:
+                            stall_episodes.pop("indexing", None)
+                            try:
+                                activity_router = get_activity_router()
+                                activity_router.signal_activity_complete(
+                                    ActivityType.VIDEO_INDEXING,
+                                    metadata={"method": "studio_ask_indexer", "browser": browser_name}
+                                )
+                            except Exception:
+                                pass
                     except ImportError:
                         logger.debug(f"[{tag}-LOOP] Video indexer not available")
                     except Exception as e:
+                        report_stall(stall_episodes, browser_name, "indexing", "worker_failed")
                         logger.warning(f"[{tag}-LOOP] Video indexing failed: {e}")
 
                 # ============================================
@@ -1656,6 +1681,7 @@ class AutoModeratorDAE:
                                 ))
                                 results = await asyncio.wait_for(asyncio.shield(request_worker), timeout=phase3_timeout)
                         except asyncio.TimeoutError:
+                            report_stall(stall_episodes, browser_name, "scheduling", "timeout")
                             logger.error(f"[{tag}-LOOP] PHASE 3 TIMEOUT after {phase3_timeout}s")
                             # Signal the owned thread and wait for it to settle below.
                             if scheduler_stop_event:
@@ -1689,6 +1715,12 @@ class AutoModeratorDAE:
                                     error_count += ch_data.get("total_errors", 0)
 
                         phase3_elapsed = time.time() - phase3_start
+                        if isinstance(results, dict) and not results.get("aborted_by_stop_signal"):
+                            if error_count or results.get("error") or results.get("operator_handoff_required"):
+                                report_schedule_stall(stall_episodes, browser_name, "blocked_or_failed", results,
+                                                      submitted=None, verified=None)
+                            elif results.get("channels"):
+                                stall_episodes.pop("scheduling", None)
                         logger.info(f"[{tag}-LOOP] PHASE 3 COMPLETE: {scheduled_count} scheduled | {error_count} errors | {phase3_elapsed:.1f}s")
 
                         # Update DAE-level tracking (thread-safe: only one browser writes at a time per its own loop)
@@ -1716,6 +1748,7 @@ class AutoModeratorDAE:
                     except ImportError as ie:
                         logger.warning(f"[{tag}-LOOP] IMPORT FAILED: {ie}")
                     except Exception as e:
+                        report_stall(stall_episodes, browser_name, "scheduling", "worker_failed")
                         logger.error(f"[{tag}-LOOP] PHASE 3 CRASHED: {e}", exc_info=True)
                     finally:
                         # 2026-02-01: ALWAYS release browser lock after Phase 3

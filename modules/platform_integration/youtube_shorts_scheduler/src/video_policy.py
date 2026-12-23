@@ -246,8 +246,30 @@ def verify_metadata_save(session, snapshot):
     return isinstance(result, dict) and result.get("verified") is True
 
 
+# Bind the current editor action by its public caption within the native
+# video details header. A missing or ambiguous control remains unverified.
+DETAIL_ACTION_SCRIPT = r"""
+function studioDetailAction(caption) {
+    const visible = n => n.getClientRects().length && n.getBoundingClientRect().height > 0 &&
+        getComputedStyle(n).visibility === 'visible';
+    const headers = [...document.querySelectorAll('ytcp-video-details-section ytcp-entity-page-header')].filter(visible);
+    if (!headers.length) return undefined;
+    if (headers.length !== 1) return null;
+    const actions = [...headers[0].querySelectorAll('ytcp-button,button')].filter(n => visible(n) &&
+        !(n.matches('button') && n.closest('ytcp-button')) && (n.innerText || '').trim() === caption);
+    if (!actions.length) return undefined;
+    return actions.length === 1 ? actions[0] : null;
+}
+function studioDetailDisabled(control) {
+    if (!control || control.getAttribute('aria-disabled') === 'false') return false;
+    const disabled = n => n.disabled === true || n.hasAttribute('disabled') || n.getAttribute('aria-disabled') === 'true';
+    const inner = [...control.querySelectorAll('button')].filter(n => n.getBoundingClientRect().height > 0);
+    return inner.length ? inner.length === 1 && disabled(inner[0]) && inner[0].getAttribute('aria-disabled') !== 'false' : disabled(control);
+}
+"""
+
 # Exact strings, without strip/logging, from the existing detail editor owners.
-DETAIL_SNAPSHOT_SCRIPT = r"""
+DETAIL_SNAPSHOT_SCRIPT = DETAIL_ACTION_SCRIPT + r"""
 const nativeLocations = [
  window.ytcfg && typeof window.ytcfg.get === 'function' ? window.ytcfg.get('CHANNEL_ID') : null,
  window.yt && window.yt.config_ ? window.yt.config_.CHANNEL_ID : null
@@ -258,7 +280,10 @@ function text(selector) {
  return el ? (typeof el.innerText === 'string' ? el.innerText : el.textContent) : null;
 }
 const saveButtons = Array.from(document.querySelectorAll('ytcp-button#save-button, button#save-button')).filter(el => el.getClientRects().length);
-const saveDisabled = saveButtons.length > 0 && saveButtons.every(el => el.disabled || el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true');
+const semanticSave = studioDetailAction('Save');
+const saveDisabled = semanticSave ? studioDetailDisabled(semanticSave) &&
+ (!saveButtons.length || (saveButtons.length === 1 && saveButtons[0] === semanticSave)) :
+ semanticSave !== null && saveButtons.length === 1 && studioDetailDisabled(saveButtons[0]);
 const promptOpen = Array.from(document.querySelectorAll('tp-yt-paper-dialog, [role="dialog"]')).some(el => el.getClientRects().length);
 const audience = ['VIDEO_MADE_FOR_KIDS_MFK', 'VIDEO_MADE_FOR_KIDS_NOT_MFK'].map(name =>
  Array.from(document.querySelectorAll('tp-yt-paper-radio-button[name="' + name + '"]')).filter(el => el.isConnected && el.getClientRects().length));

@@ -819,3 +819,11 @@ def test_is_real_answer_gate_json_vs_short_prose():
     assert StudioAskIndexer._is_real_answer("") is False
     long_prose = "x" * StudioAskIndexer.MIN_SUBSTANTIAL_PROSE_CHARS
     assert StudioAskIndexer._is_real_answer(long_prose) is True
+
+
+def test_prompt_uses_native_title_field_before_its_container():
+    owner = object.__new__(StudioAskIndexer)
+    elements = {owner.TITLE_TEXTAREA_SELECTOR: El("Title (required) Example"),
+                owner.TITLE_TEXTAREA_SELECTOR + " #textbox": El("Example")}
+    owner._first_element = lambda selectors: next((elements[s] for s in selectors if s in elements), None)
+    assert owner._ask_title() == "Example"

@@ -154,6 +154,7 @@ class RotationResult:
     failed_channels: List[str]
     elapsed_seconds: float
     halted: bool = False
+    deferred_channels: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -786,6 +787,7 @@ class RotationSupervisor:
             failed_channels=failed_channels,
             elapsed_seconds=elapsed,
             halted=comments_halted,
+            deferred_channels=deferred_channels,
         )
 
         logger.info("")

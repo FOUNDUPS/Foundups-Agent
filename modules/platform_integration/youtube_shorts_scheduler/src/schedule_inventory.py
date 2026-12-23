@@ -56,7 +56,17 @@ const nativeLocations = [
 const nativeIds = Array.from(new Set(nativeLocations.filter(value => typeof value === 'string' && value.length > 0)));
 const text = list ? (list.innerText || '') : '';
 const loading = all(list, '[aria-busy="true"], tp-yt-paper-spinner[active]').some(visible);
+const painted = n => n && n.getBoundingClientRect().height > 0 && getComputedStyle(n).visibility === 'visible';
+const emptyHeaders = all(list, '.video-table-content .no-content .no-content-header-with-filter').filter(painted);
+const noPaging = !all(document, 'ytcp-table-footer,#navigate-after,#navigate-before').some(painted)
+    && ![next, previous].some(painted);
+const route = new URL(window.location.href);
+const globalEmpty = !loading && rows.length === 0 && noPaging && painted(list) && painted(filter)
+    && emptyHeaders.length === 1 && emptyHeaders[0].innerText.trim() === 'No matching videos'
+    && [...route.searchParams.keys()].every(k => k === 'filter' || k === 'sort') && !route.hash;
+
 return {
+    native_filtered_empty: globalEmpty,
     list_present: !!list,
     filter_present: !!filter,
     native_channel_count: nativeIds.length,
@@ -183,6 +193,7 @@ def parse_scheduled_row(row: dict) -> dict | None:
 
 def _qualified_page(dom, channel_id: str, page_number: int, result: dict) -> dict | None:
     try:
+        first_handle = getattr(dom.driver, 'current_window_handle', None) if page_number == 1 else None
         page = dom.driver.execute_script(SCHEDULED_PAGE_SCRIPT)
     except VerificationHandoff:
         raise
@@ -202,6 +213,25 @@ def _qualified_page(dom, channel_id: str, page_number: int, result: dict) -> dic
         result["issues"].append("page_rows_unqualified")
         return None
     result.update(channel_verified=True, filter_verified=True, pages_read=page_number)
+    if (page_number == 1 and page.get("native_filtered_empty") is True and page.get("empty") is True
+            and not rows and page.get("previous_page") is None and page.get("next_page") is None):
+        # Studio omits pagination entirely on its explicit filtered-empty surface.
+        # Read a second frame on the same tab before qualifying an empty calendar.
+        import time
+        time.sleep(.25)
+        try:
+            stable = (isinstance(first_handle, str) and bool(first_handle)
+                      and dom.driver.current_window_handle == first_handle
+                      and dom.driver.execute_script(SCHEDULED_PAGE_SCRIPT) == page
+                      and dom.driver.current_window_handle == first_handle)
+        except VerificationHandoff:
+            raise
+        except Exception:
+            stable = False
+        if not stable:
+            result["issues"].append("empty_calendar_changed")
+            return None
+        page = dict(page, previous_page=False, next_page=False)
     if page_number == 1:
         if page.get("previous_page") is not False:
             result["issues"].append("pagination_start_unverified")

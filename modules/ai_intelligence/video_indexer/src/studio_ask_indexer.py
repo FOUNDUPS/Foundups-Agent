@@ -645,6 +645,17 @@ Give a brief category and a few mood/genre topics only.""",
             ).strip().lower()
         return cls.CHANNEL_PROMPTS.get(template, cls.ASK_PROMPT)
 
+    def _ask_title(self):
+        selectors = [self.TITLE_TEXTAREA_SELECTOR, "input#title-field, h1.title", "input#title-field", "h1.title"]
+        selectors.insert(0, self.TITLE_TEXTAREA_SELECTOR + " #textbox")
+        field = self._first_element(selectors)
+        if field is None:
+            return ""
+        try:
+            return field.get_attribute("value") or field.text or ""
+        except Exception:
+            return ""
+
     @staticmethod
     def _build_video_prompt(title: str, video_id: str) -> str:
         """
@@ -2012,23 +2023,7 @@ Give a brief category and a few mood/genre topics only.""",
                     error="wrong_channel_context",
                 )
 
-            # Studio title is in the (shadow-rooted) title textarea. Use the
-            # deep finder PRIMARY (ytcp-social-suggestions-textbox#title-textarea),
-            # flat input#title-field / h1.title as documented fallback.
-            title = ""
-            title_el = self._first_element(
-                [
-                    self.TITLE_TEXTAREA_SELECTOR,
-                    "input#title-field, h1.title",
-                    "input#title-field",
-                    "h1.title",
-                ]
-            )
-            if title_el is not None:
-                try:
-                    title = title_el.get_attribute("value") or title_el.text
-                except Exception:
-                    title = ""
+            title = self._ask_title()
 
             used_ask_studio = False
             ask_clicked = False

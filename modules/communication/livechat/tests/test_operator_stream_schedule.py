@@ -507,6 +507,7 @@ def test_native_cli_does_not_allow_other_execution_modes(monkeypatch, extra):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('mode', ['timeout', 'cancel'])
 async def test_actual_dae_request_block_retains_browser_lock_until_worker_settles(monkeypatch, mode):
+    from modules.communication.livechat.src.studio_stall import report_stall
     path = ROOT / 'modules/communication/livechat/src/auto_moderator_dae.py'
     tree = ast.parse(path.read_text(encoding='utf-8'))
     method = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == '_browser_engagement_loop')
@@ -525,6 +526,7 @@ async def test_actual_dae_request_block_retains_browser_lock_until_worker_settle
         return await fn(**kwargs)
     monkeypatch.setattr(asyncio, 'to_thread', fake_thread)
     namespace = {'asyncio': asyncio, '_await_owned_completion': _await_owned_completion,
+                 'report_stall': report_stall, 'stall_episodes': {},
         'stream_requests': [{'frozen': True}], 'run_multi_channel_scheduler': worker,
         'browser_name': 'chrome', 'max_shorts': 3, 'scheduler_stop_event': stop,
         'phase3_timeout': .01 if mode == 'timeout' else 10, 'tag': 'TEST',

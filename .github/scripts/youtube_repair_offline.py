@@ -32,9 +32,10 @@ SUITES = {
         'modules/communication/video_comments/tests/test_reply_visual_evidence.py')),
     'quality_stop': (68, '2a5ac5f9e9a8bd249f78ddf959a99e319a613df2b6a346749d49304f34f18b73', (
         'modules/communication/livechat/tests/test_comment_quality_stop.py',)),
-    'studio': (137, '012d0519ef03b757222bb16b021f3e297fd9b82908d251fdbce9391024f498d4', (
+    'studio': (138, 'c3aa7fe119035d5a01799ca376f0f4827e709b8748c093ebf7dc3c42c1e747d8', (
         'modules/communication/video_comments/tests/test_studio_row_identity.py',
-        'modules/communication/video_comments/tests/test_reply_editor_input.py')),
+        'modules/communication/video_comments/tests/test_reply_editor_input.py',
+        SCHEDULER_TESTS + 'test_native_detail_controls.py')),
     'startup': (185, 'f0bb505c605a5e9d7ca810589a2033ed842248350578196f46c326772776c2dc', (
         'modules/infrastructure/dependency_launcher/tests/test_llmster_startup_fallback.py',
         'modules/infrastructure/shared_utilities/tests/test_local_model_selection.py',
@@ -46,7 +47,7 @@ SUITES = {
         'modules/ai_intelligence/ai_overseer/tests/test_wsp_framework_sentinel.py',
         'modules/infrastructure/cli/tests/test_console_prompt.py',
         'modules/communication/moltbot_bridge/tests/test_supervisor_model_startup.py')),
-    'inventory': (102, 'dc14189b4474df1d2f62cb18858206d861078fabad24de6451d242aeb098ef49', (
+    'inventory': (103, '5a4710007879f9f7a4aed06e2e9b4dc02233caad34bb1b4f4588aca2abe53ff5', (
         SCHEDULER_TESTS + 'test_scheduled_inventory.py',
         SCHEDULER_TESTS + 'test_visibility_filter_enforcement.py',
         SCHEDULER_TESTS + 'test_schedule_audit_breadcrumb.py')),
@@ -67,6 +68,8 @@ SUITES = {
 
 # Reviewed literals only; no caller-provided JavaScript or runtime browser.
 NODE_FIXTURES = {
+    SCHEDULER_TESTS + 'test_native_detail_controls.py':
+        ('DETAIL_DOM', '5de904c26ba5e00259f91dc098a5ad8a0e17b77cf6f213bf0cbf9e486420aa9e'),
     'modules/communication/video_comments/tests/test_studio_row_identity.py':
         ('STUDIO_DOM', 'c93324766519e5b7d15a60990df6c816ba12cee04fcad5b6e0436147f1350e5c'),
     'modules/communication/video_comments/tests/test_reply_editor_input.py':
