@@ -1,5 +1,6 @@
 import asyncio
 from pathlib import Path
+from unittest.mock import Mock
 
 from holo_index.monitoring.root_violation_monitor.src.root_violation_monitor import (
     GemmaRootViolationMonitor,
@@ -48,3 +49,35 @@ def test_target_location_routes_root_operator_scripts(tmp_path):
         monitor._determine_target_location_qwen("check_discord_logs.sh", {})
         == "scripts/verification/check_discord_logs.sh"
     )
+
+
+def test_refactoring_rejection_preserves_root_file_and_its_caller(tmp_path, monkeypatch):
+    from holo_index.qwen_advisor.orchestration import autonomous_refactoring
+
+    monkeypatch.chdir(tmp_path)
+    source = tmp_path / "check_helper.py"
+    caller = tmp_path / "caller.py"
+    _write(source, "def value(): return 6\n")
+    _write(caller, "from check_helper import value\n")
+    before = {path.name: path.read_bytes() for path in (source, caller)}
+    worker = object.__new__(autonomous_refactoring.AutonomousRefactoringOrchestrator)
+    worker.repo_root = tmp_path
+    worker.qwen_engine = None
+    worker.analyze_module_dependencies = lambda _: {
+        "import_references": [(str(caller), 1, "from check_helper import value")]
+    }
+    worker.store_refactoring_pattern = Mock()
+    monkeypatch.setattr(
+        autonomous_refactoring, "AutonomousRefactoringOrchestrator", lambda _: worker
+    )
+    monitor = object.__new__(GemmaRootViolationMonitor)
+    monitor.root_path = tmp_path
+
+    accepted = asyncio.run(monitor._apply_qwen_refactoring(source, source.name))
+
+    assert accepted is False
+    assert {path.name: path.read_bytes() for path in (source, caller)} == before
+    assert not (tmp_path / "scripts").exists()
+    recorded = worker.store_refactoring_pattern.call_args.kwargs["results"]
+    assert recorded["success"] is False
+    assert recorded["tasks_completed"] == 0

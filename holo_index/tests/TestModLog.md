@@ -9,6 +9,15 @@ broken import despite four reported successes. The candidate blocked the
 move and preserved the caller. Model startup and a full checkout remain
 outside these focused checks.
 
+PC qualification: all 9 focused checks passed on the full checkout, and the
+root-monitor owner passed 3 cases including the real planner/executor refusal.
+The new caller case rejects a source-bound replay of the original executor
+methods; that is a bounded regression control, not a full baseline checkout run.
+Canonical registry and import-safety owners passed 51 cases. The existing registry
+generator adds only the new focused test file (1,969 entries, 263 quarantined);
+all earlier entries and quarantine decisions remain unchanged. No model or live
+index was started. WSP 22/50/84/97.
+
 ## Ready-only optional video memory — 2026-11-05
 
 Cross-owner source-bound RED23: 18 failures/5 passes; GREEN23 + unchanged
