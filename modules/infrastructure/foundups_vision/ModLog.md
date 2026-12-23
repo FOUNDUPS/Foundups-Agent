@@ -1,5 +1,10 @@
 # FoundUps Vision - ModLog
 
+## 2026-12-24 — YouTube DAE repair and local review
+
+The resident UI-TARS model can return a bounded hypothesis and a read-only next check for a Studio incident. The caller records unavailable inference explicitly. The diagnostic has no browser controls.
+
+
 ## 2026-11-01 — Model-specific UI-TARS1.5 decode and snapshot verification
 
 WSP50/84/97: prior Storytime real-pixel inference returned plain `start_box`,

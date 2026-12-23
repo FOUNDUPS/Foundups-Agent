@@ -623,6 +623,16 @@ class InstanceLock:
         # Fallback: argv[0] can be a full path; check substring
         return "python" in cmd0
 
+    @staticmethod
+    def _own_venv_launcher(info: dict) -> bool:
+        """A Windows venv redirector waits for this exact interpreter invocation."""
+        if sys.platform != "win32" or sys.prefix == sys.base_prefix or info.get("pid") != os.getppid():
+            return False
+        executable = info.get("exe")
+        argv = info.get("cmdline") or []
+        return bool(executable and argv and Path(executable) == Path(sys.executable)
+                    and argv[1:] == sys.orig_argv[1:])
+
     def check_duplicates(self, quiet: bool = False) -> list[int]:
         duplicates = []
         current_pid = os.getpid()
@@ -630,7 +640,7 @@ class InstanceLock:
 
         for process in psutil.process_iter(["pid", "name", "cmdline", "create_time", "exe"]):
             pid = process.info.get("pid")
-            if pid == current_pid:
+            if pid == current_pid or self._own_venv_launcher(process.info):
                 continue
 
             cmdline = process.info.get("cmdline")
@@ -755,6 +765,8 @@ class InstanceLock:
 
         for process in psutil.process_iter(["pid", "name", "cmdline", "create_time", "exe", "cpu_percent", "memory_info"]):
             pid = process.info.get("pid")
+            if self._own_venv_launcher(process.info):
+                continue
             if not self._is_python_process_info(process.info):
                 continue
 

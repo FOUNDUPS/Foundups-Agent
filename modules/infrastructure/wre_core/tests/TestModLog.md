@@ -1,3 +1,7 @@
+## 2026-12-24 — YouTube DAE repair and local review
+
+The Studio intake regressions cover split log writes, duplicate or concurrent replay, recurrence, unavailable diagnosis and proposal writers, and rejection of malformed observations. The isolated WRE and launcher run passed 250 tests.
+
 ## 2026-11-24 — Layer-2A QA-B hardening (`WRE-L2A-INDEPENDENT-QA-20261124-B`)
 
 - Extended `tests/test_dashboard_evidence.py` with explicit zone-less rejection checks (`_parse_iso_utc` returning `None`, zone-less `since` and naive `now` raising `ValueError`), `test_monitor_run_check_and_check_all_honor_current_scope_and_preserve_lifetime_history`, `test_naive_rows_fail_closed_and_writers_emit_explicit_offsets_with_boundaries` (+09:00/-05:00/Z boundary inclusion/exclusion plus `record_retrieval`/`store_variation`/`increment_counter` UTC emission), and `test_standalone_env_current_since_drives_run_check` (`WRE_DASHBOARD_CURRENT_SINCE`).

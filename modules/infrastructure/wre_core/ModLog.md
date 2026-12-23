@@ -1,3 +1,7 @@
+## 2026-12-24 — YouTube DAE repair and local review
+
+The existing self-audit reader now accepts typed Studio stops into its local task ledger. A replay reuses the same ticket and improvement proposal. Auto Researcher compares earlier episodes on the same browser, channel and step. The review records a lower bound on submissions awaiting verification and keeps repair status open.
+
 ## 2026-11-24 — Layer-2A QA-B hardening (`WRE-L2A-INDEPENDENT-QA-20261124-B`)
 
 - **PatternMemory (`src/pattern_memory.py`)**: Replaced `assumed_utc` with conservative `excluded_ambiguous_timezone` policy (`_parse_iso_utc_with_meta()` excludes zone-less strings rather than guessing UTC; rejects zone-less `since` and naive `now` with `ValueError`); updated telemetry writers (`record_retrieval()`, `store_variation()`, `increment_counter()`, `get_retrieval_stats()`) to emit explicit UTC ISO-8601 timestamps.

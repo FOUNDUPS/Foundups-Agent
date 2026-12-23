@@ -121,6 +121,26 @@ class WREAutoResearcher:
     Orchestrates the autonomous ROC optimization loop using an injected IGitRunner.
     """
 
+    @staticmethod
+    def review_studio_history(observation, earlier_tasks):
+        """Compare local DAE episodes on the same browser, channel, step and cause."""
+        from modules.communication.livechat.src.studio_stall import validate_stall
+
+        if validate_stall(observation) is None:
+            raise ValueError("invalid_studio_review_observation")
+        keys = ("browser", "channel", "phase", "reason", "outcome")
+        related = []
+        for task in earlier_tasks:
+            previous = validate_stall(task.get("observation")) if isinstance(task, dict) else None
+            if (previous and previous["observed_at"] < observation["observed_at"]
+                    and all(previous[key] == observation[key] for key in keys)
+                    and isinstance(task.get("ticket_id"), str)):
+                related.append((previous["observed_at"], task["ticket_id"]))
+        submitted, verified = observation["submitted"], observation["verified"]
+        outstanding = None if submitted is None or verified is None else max(0, submitted - verified)
+        return {"prior_matching_episodes": len(related), "last_related_ticket": max(related)[1] if related else None,
+                "unverified_submission_lower_bound": outstanding, "repair_verified": False}
+
     def __init__(
         self,
         target_path: Path,

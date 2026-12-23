@@ -388,6 +388,13 @@ def _read_scan_lines(loop, path: Path) -> List[str]:
             offset=read_from,
             max_bytes=loop.max_read_bytes,
         )
+        if path == loop.repo_root / "logs" / "foundups_agent.log" and raw and not raw.endswith(b"\n"):
+            # A producer can still be writing the last record, or a bounded
+            # read can split it. Re-read that suffix on the next cycle.
+            boundary = raw.rfind(b"\n") + 1
+            if boundary or len(raw) < loop.max_read_bytes:
+                next_offset -= len(raw) - boundary
+                raw = raw[:boundary]
         text = raw.decode("utf-8", errors="replace")
         loop._offsets[key] = next_offset
     except (OSError, ValueError):
@@ -498,8 +505,20 @@ class DaemonSelfAuditLoop:
         log_files = self._resolve_log_files()
         self._scan_status.inputs(len(log_files))
         for log_file in log_files:
+            start_offset = self._offsets.get(str(log_file), 0)
             lines = self._tail_new_lines(log_file)
             for line in lines:
+                if "[STUDIO-STALL] " in line and log_file == self.repo_root / "logs" / "foundups_agent.log":
+                    from modules.communication.livechat.src.studio_stall import read_stall
+                    observation = read_stall(line)
+                    if observation is not None:
+                        try:
+                            self.record_studio_review(log_file, observation)
+                        except Exception:
+                            self._offsets[str(log_file)] = start_offset
+                            raise
+                        events += 1
+                        continue
                 redacted = redact_runtime_text(line, max_chars=4096)
                 safe_line = redacted.text.strip()
                 if not safe_line:
@@ -669,6 +688,50 @@ class DaemonSelfAuditLoop:
             self._increment_counter(f"{prefix}_fail")
         return attempted, result
 
+    def record_studio_review(self, source_file: Path, observation: dict) -> str:
+        """Intake a content-free browser incident without running a fix or taking the browser."""
+        from modules.infrastructure.foundups_vision.src.ui_tars_bridge import diagnose_studio_stall
+        from modules.infrastructure.wre_core.src.wre_auto_researcher import WREAutoResearcher
+        from modules.communication.livechat.src.studio_stall import validate_stall
+        if validate_stall(observation) is None or source_file != self.repo_root / "logs" / "foundups_agent.log":
+            raise ValueError("invalid_studio_review_observation")
+        identity = json.dumps(observation, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        ticket = "YT-" + hashlib.sha256(identity.encode()).hexdigest()[:16]
+        with runtime_operation_lock(self.runtime_root / ticket):
+            history = []
+            if self.task_log_path.exists():
+                existing, end = secure_read_confined_bytes(self.task_log_path, allowed_root=self.runtime_root,
+                                                          max_bytes=8 * 1024 * 1024)
+                if end < self.task_log_path.stat().st_size:
+                    raise ValueError("self_audit_task_read_incomplete")
+                history = [json.loads(line) for line in existing.splitlines() if line.strip()]
+                if any(row.get("ticket_id") == ticket for row in history):
+                    return ticket
+            research = WREAutoResearcher.review_studio_history(observation, history)
+            try:
+                diagnosis = diagnose_studio_stall(observation)
+            except Exception:
+                diagnosis = {"status": "unavailable"}
+            scope = {"scheduling": "modules/platform_integration/youtube_shorts_scheduler",
+                     "indexing": "modules/ai_intelligence/video_indexer",
+                     "comments": "modules/communication/livechat"}[observation["phase"]]
+            job_id, direction = "", ""
+            if self.improvement_proposals_enabled:
+                try:
+                    job_id, direction = self._emit_improvement_proposal(
+                        source_file=source_file, signature=ticket, line=identity,
+                        recommended_fix="inspect_log_and_create_patch_task", module_path=scope, ticket=ticket)
+                except (OSError, ValueError):
+                    direction = "proposal_unavailable"
+            event = SelfAuditEvent(time.time(), self._relative_source_path(source_file), ticket, identity,
+                                   "inspect_log_and_create_patch_task", False, "review_pending", job_id, direction)
+            row = dict(asdict(event), ticket_id=ticket, observation=observation, diagnosis=diagnosis,
+                       research=research)
+            secure_append_runtime_text(self.task_log_path, json.dumps(row, ensure_ascii=True) + "\n",
+                                       repo_root=self.repo_root, allowed_root=self.runtime_root,
+                                       validate_existing=_validate_jsonl)
+            return ticket
+
     def _emit_improvement_proposal(
         self,
         *,
@@ -676,14 +739,16 @@ class DaemonSelfAuditLoop:
         signature: str,
         line: str,
         recommended_fix: str,
+        module_path: str = "modules/infrastructure/wre_core",
+        ticket: str | None = None,
     ) -> Tuple[str, str]:
         signature = self._normalize_signature(signature)
         line = redact_runtime_text(line, max_chars=600).text
         rel_source = self._relative_source_path(source_file)
         improvement_type = self._improvement_type_for_fix(recommended_fix)
         scope = ImprovementScope(
-            module_path="modules/infrastructure/wre_core",
-            file_paths=[rel_source],
+            module_path=module_path,
+            file_paths=[] if ticket else [rel_source],
             wsp_refs=["WSP 15", "WSP 48", "WSP 50", "WSP 97"],
         )
         finding_digest = hashlib.sha256(signature.encode("utf-8")).hexdigest()[:16]
@@ -693,6 +758,7 @@ class DaemonSelfAuditLoop:
             scope=scope,
             risk_level=ImprovementRiskLevel.LOW,
             requested_by="daemon_self_audit_loop",
+            idempotency_key=ticket,
             payload={
                 "source_file": rel_source,
                 "signature": signature,
@@ -711,13 +777,18 @@ class DaemonSelfAuditLoop:
             "no_queue_mutation_performed": True,
             "no_pattern_memory_write_performed": True,
         }
-        secure_append_runtime_text(
-            self.improvement_job_log_path,
-            json.dumps(row, ensure_ascii=True, default=str) + "\n",
-            repo_root=self.repo_root,
-            allowed_root=self.runtime_root,
-            validate_existing=_validate_jsonl,
-        )
+        def validate(existing):
+            _validate_jsonl(existing)
+            if ticket and any(json.loads(line).get("job", {}).get("job_id") == job.job_id
+                              for line in existing.splitlines() if line.strip()):
+                raise _ExistingImprovementJob
+
+        try:
+            secure_append_runtime_text(
+                self.improvement_job_log_path, json.dumps(row, ensure_ascii=True, default=str) + "\n",
+                repo_root=self.repo_root, allowed_root=self.runtime_root, validate_existing=validate)
+        except _ExistingImprovementJob:
+            pass
         return job.job_id, directed.direction.value
 
     def _relative_source_path(self, source_file: Path) -> str:
@@ -1091,6 +1162,10 @@ class DaemonSelfAuditLoop:
 
     def _resolve_runtime_root(self) -> Path:
         return resolve_daemon_self_audit_runtime_root(self.repo_root)
+
+
+class _ExistingImprovementJob(Exception):
+    """A prior intake already persisted this exact proposal."""
 
 
 def _validate_jsonl(existing: str) -> None:

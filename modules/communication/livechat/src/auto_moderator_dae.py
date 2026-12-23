@@ -1441,6 +1441,8 @@ class AutoModeratorDAE:
             scheduler_stop_event: threading.Event to signal scheduler thread to stop
         """
         tag = browser_name.upper()
+        from modules.communication.livechat.src.studio_stall import report_schedule_stall, report_stall
+        stall_episodes = {}
         cycle_count = 0
         interval_seconds = interval_minutes * 60
 
@@ -1547,7 +1549,10 @@ class AutoModeratorDAE:
                             if self.multi_channel_coordinator._comments_halt():
                                 self._comments_halted(self.multi_channel_coordinator._comments_halt_receipt)
                         except asyncio.TimeoutError:
+                            report_stall(stall_episodes, browser_name, "comments", "timeout")
                             logger.error(f"[{tag}-LOOP] PHASE 1 TIMEOUT after {phase1_timeout}s — skipping to next phase")
+                        else:
+                            stall_episodes.pop("comments", None)
                     finally:
                         if browser_lock and browser_lock.locked():
                             browser_lock.release()
@@ -1581,7 +1586,11 @@ class AutoModeratorDAE:
                     try:
                         from modules.ai_intelligence.video_indexer.src.studio_ask_indexer import run_video_indexing_cycle
                         logger.info(f"[{tag}-LOOP] PHASE 2: VIDEO INDEXING starting...")
-                        await run_video_indexing_cycle(browser=browser_name)
+                        index_result = await run_video_indexing_cycle(browser=browser_name)
+                        if isinstance(index_result, dict) and index_result.get("error"):
+                            report_stall(stall_episodes, browser_name, "indexing", "worker_failed")
+                        else:
+                            stall_episodes.pop("indexing", None)
                         try:
                             activity_router = get_activity_router()
                             activity_router.signal_activity_complete(
@@ -1593,6 +1602,7 @@ class AutoModeratorDAE:
                     except ImportError:
                         logger.debug(f"[{tag}-LOOP] Video indexer not available")
                     except Exception as e:
+                        report_stall(stall_episodes, browser_name, "indexing", "worker_failed")
                         logger.warning(f"[{tag}-LOOP] Video indexing failed: {e}")
 
                 # ============================================
@@ -1656,6 +1666,7 @@ class AutoModeratorDAE:
                                 ))
                                 results = await asyncio.wait_for(asyncio.shield(request_worker), timeout=phase3_timeout)
                         except asyncio.TimeoutError:
+                            report_stall(stall_episodes, browser_name, "scheduling", "timeout")
                             logger.error(f"[{tag}-LOOP] PHASE 3 TIMEOUT after {phase3_timeout}s")
                             # Signal the owned thread and wait for it to settle below.
                             if scheduler_stop_event:
@@ -1689,6 +1700,12 @@ class AutoModeratorDAE:
                                     error_count += ch_data.get("total_errors", 0)
 
                         phase3_elapsed = time.time() - phase3_start
+                        if isinstance(results, dict) and not results.get("aborted_by_stop_signal"):
+                            if error_count or results.get("error") or results.get("operator_handoff_required"):
+                                report_schedule_stall(stall_episodes, browser_name, "blocked_or_failed", results,
+                                                      submitted=None, verified=None)
+                            elif results.get("channels"):
+                                stall_episodes.pop("scheduling", None)
                         logger.info(f"[{tag}-LOOP] PHASE 3 COMPLETE: {scheduled_count} scheduled | {error_count} errors | {phase3_elapsed:.1f}s")
 
                         # Update DAE-level tracking (thread-safe: only one browser writes at a time per its own loop)

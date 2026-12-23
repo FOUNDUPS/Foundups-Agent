@@ -25,6 +25,42 @@ from typing import Any, Callable, Dict, List, Optional
 logger = logging.getLogger(__name__)
 
 UI_TARS_MODEL = os.getenv("UI_TARS_MODEL", "ui-tars-1.5-7b")
+
+
+def diagnose_studio_stall(observation):
+    """Ask the resident model about the worker's observations. No browser or tool access."""
+    from modules.infrastructure.shared_utilities.local_llm_backends import LMStudioBackend
+    from modules.infrastructure.shared_utilities.lm_studio_native_transport import normalize_lm_studio_base_url
+    from modules.infrastructure.shared_utilities.runtime_artifact_safety import redact_runtime_text
+
+    outcome = {"model": UI_TARS_MODEL, "status": "unavailable"}
+    try:
+        endpoint = normalize_lm_studio_base_url(os.environ.get("TARS_API_URL") or LMStudioBackend.DEFAULT_BASE_URL)
+        backend = LMStudioBackend(UI_TARS_MODEL, base_url=endpoint, request_timeout=12, max_retries=0)
+        if not backend.initialize():
+            return outcome
+        response = backend.create_chat_completion([
+            {"role": "system", "content": "Diagnose a stopped YouTube Studio workflow using only the supplied "
+             "worker observations. You have no screenshot or tools. State a possible cause and the next "
+             "read-only check that would distinguish it. If evidence is insufficient, say so. "
+             "Return a JSON object with two short strings, hypothesis and next_check."},
+            {"role": "user", "content": json.dumps(observation, sort_keys=True)},
+        ], temperature=0, max_tokens=180, response_format={
+            "type": "json_schema",
+            "json_schema": {"name": "studio_stall", "strict": True, "schema": {
+                "type": "object", "properties": {
+                    "hypothesis": {"type": "string"}, "next_check": {"type": "string"}},
+                "required": ["hypothesis", "next_check"], "additionalProperties": False}},
+        })
+        answer = json.loads(response["choices"][0]["message"]["content"])
+        if isinstance(answer, dict) and all(isinstance(answer.get(k), str) and answer[k].strip()
+                                            for k in ("hypothesis", "next_check")):
+            outcome.update(status="advisory", **{k: redact_runtime_text(answer[k].strip(), max_chars=320).text
+                                                 for k in ("hypothesis", "next_check")})
+    except Exception as exc:
+        logger.info("[UI-TARS] Studio stall diagnosis unavailable (%s)", type(exc).__name__)
+    return outcome
+
 # Default paths
 UI_TARS_PATH = Path(os.getenv("UI_TARS_PATH", "E:/HoloIndex/models/ui-tars-1.5"))
 UI_TARS_TELEMETRY = UI_TARS_PATH / "telemetry"
