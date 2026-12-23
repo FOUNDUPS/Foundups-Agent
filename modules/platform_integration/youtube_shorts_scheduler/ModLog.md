@@ -1,5 +1,10 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-24 — Studio editor verification
+
+Bind Save to the visible native details header by its exact action caption. A conflicting legacy button, multiple headers, or enabled inner control leaves the editor unverified.
+
+
 ## 2026-11-16 - Pure bounded unlisted batch preview
 
 Added an explicit finite-window/top-bottom/topic-diversity preview seam to the

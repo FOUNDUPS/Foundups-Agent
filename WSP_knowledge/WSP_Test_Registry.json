@@ -26294,7 +26294,8 @@
       "suite_class": "unit",
       "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [
-        "browser"
+        "browser",
+        "process"
       ],
       "execution_type": "unit",
       "collectable": true,

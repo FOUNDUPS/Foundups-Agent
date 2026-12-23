@@ -1,3 +1,8 @@
+
+## 2026-12-24 — Studio editor verification
+
+Executed the native snapshot against synthetic headers for modern, legacy, disabled, enabled, ambiguous and conflicting Save controls. The independent branch suite passed all 17 save/readback cases.
+
 ## 2026-11-15 - WRE visual harness stops on unverified steps
 
 Extend the existing `test_layer3_schedule.py` manual harness with three offline

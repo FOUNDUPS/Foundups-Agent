@@ -64,3 +64,12 @@ def test_spoofed_logger_and_unbounded_content_are_rejected(intake):
         with pytest.raises(ValueError):
             loop.record_studio_review(log, dict(row, **change))
     assert not loop.task_log_path.exists()
+
+
+
+def test_schedule_stall_records_owning_channel_and_typed_cause(caplog):
+    channel_id = "UC" + "a" * 22
+    row = {"channel_id": channel_id, "hold_reason": "editor_state_unverified", "total_errors": 1}
+    stall.report_schedule_stall({}, "edge", "blocked_or_failed", {"channels": {"fixture": row}}, 0, 0)
+    payload = json.loads(caplog.records[-1].message.split(stall.MARKER)[1])
+    assert payload["channel"] == channel_id and payload["reason"] == "editor_state_unverified"

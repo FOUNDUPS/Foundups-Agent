@@ -48,7 +48,7 @@ def report_schedule_stall(episodes, browser, outcome, results, submitted, verifi
         inventory = {}
     report_stall(episodes, browser, "scheduling", outcome,
                  reason=inventory.get("reason") or failed.get("hold_reason") or failed.get("reason"),
-                 visual=inventory.get("visual"), channel=failed.get("requested_channel_id"),
+                 visual=inventory.get("visual"), channel=failed.get("requested_channel_id") or failed.get("channel_id"),
                  submitted=submitted, verified=verified)
 
 
