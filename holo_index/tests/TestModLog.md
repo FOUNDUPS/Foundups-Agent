@@ -18,6 +18,15 @@ generator adds only the new focused test file (1,969 entries, 263 quarantined);
 all earlier entries and quarantine decisions remain unchanged. No model or live
 index was started. WSP 22/50/84/97.
 
+CI run 51263896716 exposed two stale backend-manifest assertions after the
+guard changed. The owner generator refresh changes only the approved guard
+member hash and its two canonical digest pins. All 8 manifest-owner cases
+pass, including independent regeneration and staged-index consistency, after
+both pins are updated. The extension backend-compatibility contract and async
+entrypoints pass; the registry remains current at 1,969 entries / 263 quarantines.
+Guard code and test assertions are otherwise unchanged. These are local
+candidate checks; fresh independent review and hosted CI remain required.
+
 ## Ready-only optional video memory — 2026-11-05
 
 Cross-owner source-bound RED23: 18 failures/5 passes; GREEN23 + unchanged

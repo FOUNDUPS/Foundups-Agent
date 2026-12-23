@@ -1671,7 +1671,7 @@
     "holo_index/qwen_advisor/models/monitoring_types.py": "8a00f20ec0dbc7e42c47aff4d932e91d2ddc2975506e09e301e26d069f14b17b",
     "holo_index/qwen_advisor/models/work_context.py": "bfdbc7b739dc008bd0153237d5ff6c0c56b80d0bd591458e4a5911865c018342",
     "holo_index/qwen_advisor/module_doc_linker.py": "31e0a7e9fde1658303195b111f52f3826f3243093a1fd7ef41a518f416bf94a5",
-    "holo_index/qwen_advisor/orchestration/autonomous_refactoring.py": "3642e4aee750ce5cfe69440f68ec456caab3d6b2a05c1da6bb602f453233f866",
+    "holo_index/qwen_advisor/orchestration/autonomous_refactoring.py": "f14de6ef1687d8912e6e18a35168816d4d3663cea5388cb99a9a576283f3f5d2",
     "holo_index/qwen_advisor/orchestration/qwen_orchestrator.py": "f6667599c8ebe7eda2dc175817114e3c38552aca34016c241ec058255d672c64",
     "holo_index/qwen_advisor/orchestration/services/component_router.py": "b0f0b989073a79aa802998f77f17762382d19a478834de3f0b739dfc2e6f74dd",
     "holo_index/qwen_advisor/orchestration/services/mcp_handler.py": "607a7efa098f87e77446084becc733d1b59bbb21af33b5e63693986d13889ed9",

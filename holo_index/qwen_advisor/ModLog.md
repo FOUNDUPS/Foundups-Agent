@@ -13,6 +13,12 @@ Use observable caller behavior to evaluate future import repairs. No external
 runtime or new dependency was introduced. The orchestrator shrank by 11
 lines and remains above the WSP 62 review threshold.
 
+PC packaging follow-up (WSP 22/50/84/97): regenerate the existing RedDog
+backend manifest for this guard change and derive its Python/extension digest
+pins with the canonical generator. Only this module's runtime hash changes;
+all 1,511 members, capabilities and permission fields remain unchanged.
+This refresh does not release the separate runtime/security hold.
+
 ## 2026-09-29: Bound Qwen package imports for RSI qualification
 
 - WSP00/15/22/48/50/62/84/97; existing operational14/P1, import component12/P2. Defer the existing20 Qwen exports until requested; preserve original8 owners, identities, version, dir/from/star imports and dependency failures.
