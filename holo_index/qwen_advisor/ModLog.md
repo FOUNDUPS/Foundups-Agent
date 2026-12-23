@@ -1,3 +1,18 @@
+## 2026-12-23 — Check refactoring plans before moving files
+
+The executor now validates every requested step against the same handlers
+it uses for execution. An unsupported step blocks the entire plan before
+any prompt, move or cleanup. Both relocation planners request test
+execution, so their plans remain available for inspection only. The separate
+rule-based root-file mover is unchanged. After a supported task fails, the
+executor reports partial progress and leaves recovery to the owner without
+running commands supplied by a plan.
+
+Design reference: [Almasi architecture guidance, rules 37 and 45](https://github.com/apodgorny/ww/blob/13abbd897f6ae229e67d9163b51c53f5064441bf/docs/almasi_style.md#L58-L116).
+Use observable caller behavior to evaluate future import repairs. No external
+runtime or new dependency was introduced. The orchestrator shrank by 11
+lines and remains above the WSP 62 review threshold.
+
 ## 2026-09-29: Bound Qwen package imports for RSI qualification
 
 - WSP00/15/22/48/50/62/84/97; existing operational14/P1, import component12/P2. Defer the existing20 Qwen exports until requested; preserve original8 owners, identities, version, dir/from/star imports and dependency failures.

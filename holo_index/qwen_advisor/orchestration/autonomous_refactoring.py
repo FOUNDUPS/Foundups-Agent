@@ -660,7 +660,7 @@ Which method should handle this file? Respond with just the letter (A, B, or C) 
                 "No bulk directory moves",
                 "Imports reviewed/updated after move",
             ],
-            rollback_strategy="git reset --hard HEAD"
+            rollback_strategy="Inspect completed steps and restore only affected paths"
         )
 
     def _find_class_references(self, module_path: str) -> List[Tuple[str, int, str]]:
@@ -897,7 +897,7 @@ Analyze and provide detailed findings:"""
                 "Tests pass after changes",
                 "No circular imports created"
             ],
-            rollback_strategy="git reset --hard HEAD"
+            rollback_strategy="Inspect completed steps and restore only affected paths"
         )
 
     def _generate_strategy_with_qwen(self, module_path: str, target_location: str, analysis: Dict) -> Dict:
@@ -936,105 +936,94 @@ Recommend strategy: """
 
     def execute_with_supervision(self, plan: RefactoringPlan,
                                   auto_approve: bool = False) -> Dict:
+        """Validate the whole plan before approval or filesystem changes.
+
+        Approval cannot substitute for a missing implementation. In particular,
+        generated plans must wait for real import repair and test execution.
         """
-        0102's role: Supervise execution of refactoring plan
-
-        Args:
-            plan: Qwen's refactoring plan
-            auto_approve: If True, execute without prompts (for automation)
-
-        Returns:
-            Execution results with success/failure status
-        """
-        logger.info(f"[0102] Starting supervised execution ({len(plan.tasks)} tasks)")
-
-        results = {
-            "tasks_completed": 0,
-            "tasks_failed": 0,
-            "errors": [],
-            "success": False
+        handlers = {
+            "create_directory": self._create_directory,
+            "move_file": self._move_file,
+            "cleanup": self._cleanup,
         }
+        tasks = tuple(plan.tasks)
+        errors = [
+            f"Task {i} unsupported: {task.task_type}"
+            for i, task in enumerate(tasks, 1) if task.task_type not in handlers
+        ]
+        results = {
+            "tasks_completed": 0, "tasks_failed": len(errors), "errors": errors, "success": False
+        }
+        if not tasks:
+            errors.append("Empty refactoring plan")
+        if errors:
+            logger.warning("Refactoring blocked before execution: %s", errors)
+            return results
 
-        # Execute each task in sequence
-        for i, task in enumerate(plan.tasks, 1):
-            logger.info(f"[0102] Task {i}/{len(plan.tasks)}: {task.task_type}")
-
-            # Get approval (unless auto-approved)
-            if not auto_approve:
-                print(f"\n[0102-SUPERVISION] Task {i}: {task.task_type}")
-                print(f"  Source: {task.source_path}")
-                print(f"  Target: {task.target_path}")
-                print(f"  Reason: {task.reason}")
-                print(f"  WSP: {task.wsp_justification}")
-
-                approval = input("  Approve? (y/n): ").lower()
-                if approval != 'y':
-                    logger.warning(f"[0102] Task {i} rejected by supervisor")
-                    results['errors'].append(f"Task {i} rejected by supervisor")
-                    results['success'] = False
-                    return results
-
-            # Execute task
+        for i, task in enumerate(tasks, 1):
+            logger.info("[0102] Task %s/%s: %s", i, len(tasks), task.task_type)
+            if not auto_approve and not self._approve_task(i, task):
+                errors.append(f"Task {i} rejected by supervisor")
+                break
             try:
-                self._execute_task(task)
-                results['tasks_completed'] += 1
-                logger.info(f"[0102] Task {i} completed successfully")
-            except Exception as e:
-                results['tasks_failed'] += 1
-                results['errors'].append(f"Task {i} failed: {str(e)}")
-                logger.error(f"[0102] Task {i} failed: {e}")
+                handlers[task.task_type](task)
+                results["tasks_completed"] += 1
+            except Exception as exc:
+                results["tasks_failed"] += 1
+                errors.append(f"Task {i} failed: {exc}")
+                break
 
-                # Rollback on failure
-                logger.warning(f"[0102] Rolling back: {plan.rollback_strategy}")
-                subprocess.run(plan.rollback_strategy.split(), cwd=self.repo_root)
-                return results
-
-        results['success'] = True
-        logger.info(f"[0102] All tasks completed successfully")
+        # Never execute plan text as a command or reset unrelated work.
+        if errors and results["tasks_completed"]:
+            errors.append("Partial execution. Inspect completed steps before retrying.")
+        if errors:
+            logger.warning("Refactoring stopped: %s", errors)
+        results["success"] = not errors
         return results
 
-    def _execute_task(self, task: RefactoringTask):
-        """Execute a single refactoring task"""
-        if task.task_type == "create_directory":
-            Path(task.target_path).mkdir(parents=True, exist_ok=True)
+    @staticmethod
+    def _approve_task(index: int, task: RefactoringTask) -> bool:
+        print(f"\n[0102-SUPERVISION] Task {index}: {task.task_type}")
+        print(f"  Source: {task.source_path}")
+        print(f"  Target: {task.target_path}")
+        print(f"  Reason: {task.reason}")
+        print(f"  WSP: {task.wsp_justification}")
+        return input("  Approve? (y/n): ").lower() == "y"
 
-        elif task.task_type == "move_file":
-            source = Path(task.source_path)
-            target = Path(task.target_path)
-            target.parent.mkdir(parents=True, exist_ok=True)
+    @staticmethod
+    def _create_directory(task: RefactoringTask):
+        Path(task.target_path).mkdir(parents=True, exist_ok=True)
 
-            # Prefer git mv when available to preserve history (WSP 50 + WSP 22 hygiene).
-            git_dir = Path(self.repo_root) / ".git"
-            if git_dir.exists():
-                try:
-                    result = subprocess.run(
-                        ["git", "mv", str(source), str(target)],
-                        cwd=self.repo_root,
-                        capture_output=True,
-                        text=True,
-                        encoding="utf-8",
-                        errors="replace",
-                    )
-                    if result.returncode == 0:
-                        return
-                except Exception:
-                    # Fall back to filesystem move
-                    pass
+    def _move_file(self, task: RefactoringTask):
+        source = Path(task.source_path)
+        target = Path(task.target_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
 
-            shutil.move(str(source), str(target))
+        # Prefer git mv when available to preserve history (WSP 50 + WSP 22 hygiene).
+        git_dir = Path(self.repo_root) / ".git"
+        if git_dir.exists():
+            try:
+                result = subprocess.run(
+                    ["git", "mv", str(source), str(target)],
+                    cwd=self.repo_root,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                )
+                if result.returncode == 0:
+                    return
+            except Exception:
+                # Fall back to filesystem move
+                pass
 
-        elif task.task_type == "update_import":
-            # TODO: Implement import updating
-            pass
+        shutil.move(str(source), str(target))
 
-        elif task.task_type == "run_tests":
-            # TODO: Run integration test
-            pass
-
-        elif task.task_type == "cleanup":
-            path = Path(task.source_path)
-            if path.exists():
-                shutil.rmtree(path)
+    @staticmethod
+    def _cleanup(task: RefactoringTask):
+        path = Path(task.source_path)
+        if path.exists():
+            shutil.rmtree(path)
 
     # PHASE 4: Learning - Store Patterns
 

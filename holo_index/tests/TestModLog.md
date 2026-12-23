@@ -1,3 +1,14 @@
+## 2026-12-23 — Refactoring plan preflight
+
+Run `python -B -m unittest -v holo_index.tests.test_refactoring_preflight`.
+On a source subset from `d6cfb9a19`, the original executor passed 1 of 9
+checks and the candidate passed all 9. The fixtures cover unsupported steps,
+bulk cleanup, empty plans, approval refusal, partial progress, supported
+moves and command-free recovery. A separate caller check reproduced a
+broken import despite four reported successes. The candidate blocked the
+move and preserved the caller. Model startup and a full checkout remain
+outside these focused checks.
+
 ## Ready-only optional video memory — 2026-11-05
 
 Cross-owner source-bound RED23: 18 failures/5 passes; GREEN23 + unchanged
