@@ -1737,3 +1737,13 @@ Append only its exact whole-file/rule/location binding, preserving all 5,455
 prior entries in order (5,456 total). No matched value is retained.
 Scanner, rules, exclusions, history coverage and gate behavior are unchanged.
 Fresh exact-head hosted scans remain required; no merge or deployment is implied.
+
+### Studio DAE runtime manifest review — 2026-12-24
+
+[Hosted scan 158966548550](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/51443466695/job/158966548550)
+reported 39 tracked-tree findings on `5770ef319` and zero introduced-history findings.
+Two independent checks matched each reported source checksum to its named Git
+blob using the generator's newline handling. Each complete line and named source
+is unchanged from the reviewed base at `d6cfb9a19`. All 39 prior exact
+file/rule/line bindings were present. The new bindings apply to the regenerated
+manifest bytes only (37 generic-api-key, 2 discord-api-token).
