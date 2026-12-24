@@ -1,3 +1,6 @@
+## 2026-12-24 — Schedule recovery regressions
+
+Exercise changing list filters, incomplete and conflicting historical slot evidence, delayed Save completion and changed drafts. Test the native Done action against competing Save controls and require the browser and Studio timezone observations to agree. A live pass submitted one Unlisted Short. A separate editor read, the saved tracker and Studio's native publication timestamp agreed on the booking. Exercise tracker reuse, explicit sync, missing slot evidence and a newly opened dialog before Save. Verify mismatched zones are rejected before and after tracker reload. The 14 WRE cases run with a temporary database, separate from the 296 calendar cases that prohibit database access. The operator checkout additionally supports native icon-button readback and verified popup dismissal.
 
 
 ## 2026-12-24 — Studio repair evidence

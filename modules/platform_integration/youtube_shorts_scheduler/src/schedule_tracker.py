@@ -226,11 +226,14 @@ class ScheduleTracker:
             raise ValueError('tracker_slots_invalid')
         seen = set()
         for row in slots:
-            if (not isinstance(row, dict) or set(row) != {'video_id', 'date', 'time'}
+            if (not isinstance(row, dict) or set(row) not in ({'video_id', 'date', 'time'}, {'video_id', 'date', 'time', 'timezone'})
                     or not isinstance(row['video_id'], str) or not re.fullmatch(r'[A-Za-z0-9_-]{11}', row['video_id'])
                     or row['video_id'] in seen):
                 raise ValueError('tracker_slot_invalid')
-            self._slot_wall_time(row['date'], row['time'])
+            if 'timezone' in row:
+                self._slot_instant(row['date'], row['time'], row['timezone'])
+            else:
+                self._slot_wall_time(row['date'], row['time'])
             seen.add(row['video_id'])
         self._validate_reservations(data.get('reservations', {}))
 
@@ -458,6 +461,19 @@ class ScheduleTracker:
 
     def _calendar_entries(self):
         return [*self.occupied_slots, *self.reservations.values()]
+
+    def resume_calendar(self, timezone):
+        """Resume only exact persisted slots. Older count-only trackers need one sync."""
+        if not self.persist or not self.occupied_slots:
+            return False
+        slots = {(r["date"], r["video_id"]) for r in self.occupied_slots}
+        ids = {(day, vid) for day, videos in self.video_ids.items() for vid in videos}
+        if (slots != ids or len(slots) != sum(self.schedule.values())
+                or any(self.schedule.get(day) != len(videos) for day, videos in self.video_ids.items())):
+            return False
+        self._inventory_qualified = True
+        self.bind_calendar_timezone(timezone)
+        return True
 
     def bind_calendar_timezone(self, timezone):
         """Validate every observed/pending wall time before enabling allocation."""
@@ -730,7 +746,7 @@ class ScheduleTracker:
         # Reset current schedule
         self.schedule = {}
         self.video_ids = {}
-        self.occupied_slots = [{key: video[key] for key in ('video_id', 'date', 'time')}
+        self.occupied_slots = [{key: video[key] for key in ('video_id', 'date', 'time', 'timezone') if key in video}
                                for video in scheduled_videos]
 
         # Rebuild from YouTube data

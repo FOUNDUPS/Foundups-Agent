@@ -94,11 +94,24 @@ The request uses the same attached driver throughout; expiry, STOP, scheduling
 switch, cancellation, detail identity and original title are rechecked before
 staging and Save. A browser port or configuration entry is not access proof.
 
-Every live `run_scheduling_cycle` requires a fresh complete Scheduled inventory,
-including selected batches. Exact occupied instants and retained unknown slots
-govern allocation, with cadence spacing, local daily caps and ET-to-local date
-rollover. Partial inventory, ambiguous timezone/DST, unresolved old claims without
-recoverable slots, or nonpersistent/noncanonical tracking refuse writes. A native
+Routine scheduling reuses the persisted channel tracker when its video IDs,
+daily counts and exact slots agree and every pending claim has a reservation.
+It enters the chosen date and time directly. Set `YT_SCHEDULER_DO_SYNC=true`
+to refresh from Studio after external schedule changes. Selected batches,
+missing or incomplete histories and unresolved legacy requests require a
+complete current calendar. A Scheduled row can supply its native publication
+instant when the video identity, action, status and visible date agree.
+
+A legacy request without a slot can stop blocking other videos only after
+one matching WRE submission and all recorded alternatives are safely past.
+The missing timezone is bounded conservatively by two days. The original
+video stays quarantined. Ambiguous, conflicting and future requests still
+block allocation. A partial calendar never replaces the tracker.
+
+Studio's default-local picker qualifies only with an explicit local-time hint,
+the configured IANA zone from the browser and matching current offsets. A
+numeric offset alone is insufficient. Only the exact native Done action can
+stage the picker. The guarded header Save remains separate. A native
 channel lock serializes local scheduling owners. A slot reservation is durable at
 the guarded Save boundary, after metadata/audience and observed Studio timezone
 checks. Existing bookings are not moved. External manual changes still require

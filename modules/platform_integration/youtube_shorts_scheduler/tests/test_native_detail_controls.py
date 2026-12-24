@@ -19,7 +19,7 @@ def detail_snapshot_script():
 
 DETAIL_DOM = r"""
     const source = JSON.parse(require('fs').readFileSync(0, 'utf8')).script;
-    if (require('crypto').createHash('sha256').update(source).digest('hex') !== '5fb24db9b1757a43d9d86db8dcc5cd56facc764c1b4a2a19928027d05ef57c6e') throw Error('unreviewed fixture source');
+    if (require('crypto').createHash('sha256').update(source).digest('hex') !== '4577d9320b3bbb84f4a184695509e8b3c35688e06af2f43b4b70d53ab339b8f4') throw Error('unreviewed fixture source');
     const reader = new Function(source);
     const current = 'https://studio.youtube.com/video/aaaaaaaaaaa/edit';
     global.window = {location:{href:current}};
@@ -36,11 +36,20 @@ DETAIL_DOM = r"""
             selector.includes('button#save-button') ? legacy : []};
         return reader().save_disabled;
     }
+    function popup(caption, inside=true, count=1, aria=caption) {
+        const child=Object.assign(control(caption,false),{getAttribute:k=>k==='aria-label'?aria:null});
+        const dialog={querySelectorAll:s=>s==='ytcp-visibility-scheduler'?Array(count).fill(child):[]};
+        return Object.assign(control(caption,false),{
+            closest:s=>inside && s==='ytcp-video-visibility-edit-popup tp-yt-paper-dialog'?dialog:null,
+            matches:s=>s==='ytcp-button#save-button',querySelectorAll:s=>s==='button'?[child]:[]});
+    }
     const save = control('Save',true), undo = control('Undo changes',true);
     const mixed = Object.assign(control('Save',true),{querySelectorAll:()=>[control('Save',false)]});
     process.stdout.write(JSON.stringify([read([save,undo]),read([control('Save',false),undo]),
         read([save,save],[save]),read([mixed]),read([], [save],0),read([],[],0),
-        read([save],[save],2),read([save],[control('Save',true)])]));
+        read([save],[save],2),read([save],[control('Save',true)]),
+        read([save],[popup('Done')]),read([save],[popup('Save')]),read([save],[popup('Done',false)]),
+        read([save],[popup('Done',true,2)]),read([save],[popup('Done',true,1,'Save')])]));
     """
 
 
@@ -49,4 +58,5 @@ def test_native_save_header_requires_one_disabled_control():
     assert node, "Node is required for the native Studio fixture"
     result = subprocess.run([node, "-e", DETAIL_DOM], input=json.dumps({"script": detail_snapshot_script()}),
                             check=True, capture_output=True, text=True, timeout=5)
-    assert json.loads(result.stdout) == [True, False, False, False, True, False, False, False]
+    assert json.loads(result.stdout) == [True, False, False, False, True, False, False, False,
+                                        True, False, False, False, False]
