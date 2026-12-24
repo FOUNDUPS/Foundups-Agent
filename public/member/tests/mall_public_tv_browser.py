@@ -443,6 +443,34 @@ def verify_desktop_selected_theater(engine):
         page.get_by_role('button',name='Back to Mall',exact=True).click()
         check(engine.name+' desktop Back restores Mall discovery',page.evaluate('!window.mallTileField.isExpanded()'))
         expect_retained_mall_return(page,engine.name+' desktop Back',retained,'move2japan')
+
+        # A viewer entered from a clip inside a lane has two different destinations.
+        page.locator('#mallTileField [data-foundup-id="move2japan"]').click(position={'x':30,'y':50})
+        clip = page.locator('#mallTileField .mall-tile').nth(2)
+        clip.click(position={'x':30,'y':50})
+        base.expect_playing_id(page, expected[2])
+        base.player_menu_action(page, 'expand')
+        expect(page.get_by_role('button', name='Return to Play FoundUps Mall')).to_be_visible()
+        base.player_menu_action(page, 'fullscreen')
+        viewer = page.locator('#videoPlayerFullscreen')
+        expect(viewer).to_have_attribute('aria-label', 'Full screen content viewer')
+        viewer.locator('.video-player-context-back').focus()
+        page.keyboard.press('Escape')
+        expect(viewer).to_have_attribute('aria-label', 'WikiTube viewer')
+        check(engine.name+' Escape steps from app fullscreen to the same WikiTube clip',
+              page.evaluate('window.mallVideoPlayer.getCurrentVideoId()') == expected[2])
+        base.player_menu_action(page, 'return')
+        expect(clip).to_be_focused()
+        check(engine.name+' contextual return preserves the child clip collection',
+              page.evaluate('window.mallTileField.isExpanded()'))
+        clip.click(position={'x':30,'y':50})
+        base.expect_playing_id(page, expected[2])
+        if not page.evaluate('window.mallVideoPlayer.isWikiTube()'):
+            base.player_menu_action(page, 'expand')
+        page.get_by_role('button', name='Return to Play FoundUps Mall').click()
+        expect(page.locator('#mallTileField [data-foundup-id="move2japan"]')).to_be_focused()
+        check(engine.name+' Play returns from a nested clip to the full Mall',
+              not page.evaluate('window.mallTileField.isExpanded()'))
     finally:
         REPORT.setdefault('request_ledgers',[]).append({'engine':engine.name,'case':'desktop theater','rows':ledger.rows})
         ledger.release();context.close();browser.close()

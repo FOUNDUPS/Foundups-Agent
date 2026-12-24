@@ -1656,6 +1656,8 @@
       if (document.documentElement.dataset.mallVideoScope || !isOpenMallHost(window.location)) {
         window.mallStateRestore?.save?.();
         window.location.assign(OPEN_MALL_ORIGIN + '/');
+      } else if (window.mallTileField?.isExpanded?.()) {
+        window.mallTileField.returnEntityToMall();
       }
     }
     playReturn.addEventListener('click', returnToPlay);

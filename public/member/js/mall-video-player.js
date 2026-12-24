@@ -823,10 +823,11 @@
         playerFocusTarget()?.focus({ preventScroll: true });
         return;
       }
-      if (wikitube || (memberQueueDock && !memberQueueDock.element.hidden)) {
+      var hasViewerBack = wikitube || container.classList.contains('video-player-full-video');
+      if (hasViewerBack || (memberQueueDock && !memberQueueDock.element.hidden)) {
         e.preventDefault();
         e.stopPropagation();
-        if (wikitube) performAction('back');
+        if (hasViewerBack) performAction('back');
         else close();
         return;
       }
