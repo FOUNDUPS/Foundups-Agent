@@ -1574,3 +1574,30 @@
   flex: 1 1 auto;
 }
 
+
+.video-player-fullscreen:has(> .video-player-apex-home) {
+  box-sizing: border-box;
+  padding-block-start: calc(44px + env(safe-area-inset-top, 0px));
+}
+.video-player-fullscreen > .video-player-apex-home {
+  position: absolute;
+  z-index: 9012;
+  top: env(safe-area-inset-top, 0px);
+  left: max(.5rem, env(safe-area-inset-left, 0px));
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  pointer-events: auto;
+}
+.video-player-apex-home img { width: auto; height: 24px; max-width: 8rem; }
+.video-player-apex-home:focus-visible { outline: 2px solid currentColor; }
+
+.video-player-fullscreen > .video-player-context-back {
+  position: absolute;
+  top: env(safe-area-inset-top, 0px);
+  right: max(.5rem, env(safe-area-inset-right, 0px));
+  z-index: 9012;
+  min-width: 44px;
+  min-height: 44px;
+}

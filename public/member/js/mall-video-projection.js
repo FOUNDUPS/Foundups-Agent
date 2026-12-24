@@ -935,8 +935,8 @@
     element.className = 'mall-member-search-dock';
     const optionsLabel = redDogHref ? 'More options' : 'Search options';
     const dogLogo = '<img src="/logo-dog.png" alt="" width="30" height="30">';
-    const dogAction = redDogHref || openRedDog
-      ? `<button class="mall-search-dog" type="button" aria-label="Open Red Dog conversation">${dogLogo}</button>` : '';
+    const dogInViewerOnly = !redDogHref && !openRedDog;
+    const dogAction = `<button class="mall-search-dog" type="button" aria-label="Open Red Dog conversation"${dogInViewerOnly ? ' hidden' : ''}>${dogLogo}</button>`;
     element.innerHTML = `
       <form class="mall-member-search-bar" role="search">
         <p role="status"></p>
@@ -1646,16 +1646,31 @@
     const autoPost = cameraLink;
     autoPost.addEventListener('click', () => dialog.close());
     const dog = form.querySelector('.mall-search-dog');
-    const cancelHold = dog && bindDictationHold(dog, dictation);
-    if (redDogHref) {
-      dog.addEventListener('click', () => { dog.focus({ preventScroll: true }); window.mallStateRestore?.save(); window.redDog?.openConversation?.(); });
-    } else if (openRedDog) {
-      dog.addEventListener('click', () => {
-        dog.focus({ preventScroll: true });
-        window.mallStateRestore?.save();
-        window.redDog?.openConversation?.();
-      });
+    const playReturn = document.createElement('button');
+    playReturn.type = 'button';
+    playReturn.className = 'mall-search-play';
+    playReturn.setAttribute('aria-label', 'Return to Play FoundUps Mall');
+    playReturn.textContent = 'Play';
+    function returnToPlay() {
+      window.mallVideoPlayer?.returnToMall?.();
+      if (document.documentElement.dataset.mallVideoScope || !isOpenMallHost(window.location)) {
+        window.mallStateRestore?.save?.();
+        window.location.assign(OPEN_MALL_ORIGIN + '/');
+      } else if (window.mallTileField?.isExpanded?.()) {
+        window.mallTileField.returnEntityToMall();
+      }
     }
+    playReturn.addEventListener('click', returnToPlay);
+    const cancelHold = bindDictationHold(dog, dictation);
+    dog.addEventListener('click', () => {
+      if (contextual) {
+        returnToPlay();
+        return;
+      }
+      dog.focus({ preventScroll: true });
+      window.mallStateRestore?.save();
+      window.redDog?.openConversation?.();
+    });
     return {
       element, input, dialog, dictation, fitInput,
       showVideoOptions() { showOptions(true); dialog.querySelector('[data-video-commands]').open = true; dialog.querySelector('.mall-video-options')?.scrollIntoView({ block: 'nearest' }); },
@@ -1681,6 +1696,9 @@
         const scopeOptions = [...dialog.querySelectorAll('[data-action="home"], [data-action="about"]')]
           .map((option) => ({ option, hidden: option.hidden }));
         cancelHold?.(); dialog.close(); dictation.cancel();
+        form.prepend(playReturn);
+        dog.hidden = false;
+        dog.setAttribute('aria-label', 'Red Dog: Back to Play');
         contextual = true;
         submit = nextSubmit;
         form.setAttribute('aria-label', nextLabel);
@@ -1692,6 +1710,9 @@
         return () => {
           cancelHold?.(); dialog.close(); dictation.cancel();
           submit = previous.submit;
+          playReturn.remove();
+          dog.hidden = dogInViewerOnly;
+          dog.setAttribute('aria-label', 'Open Red Dog conversation');
           contextual = false;
           form.setAttribute('aria-label', previous.label);
           input.setAttribute('aria-label', previous.label);
@@ -1802,18 +1823,7 @@
     element('memberArea').style.display = 'block';
 
     const home = document.querySelector('.mall-header .mall-brand-minimal');
-    if (home) {
-      home.href = isOpenMallHost(window.location) ? '/member/' : '/member/?foundup=mall';
-      home.setAttribute('aria-label', 'Return to Play FoundUps Mall');
-      home.addEventListener('click', (event) => {
-        if (window.mallTileField?.isEntityContainerScope?.()) {
-          event.preventDefault();
-          window.mallTileField.returnEntityToMall?.();
-          return;
-        }
-        window.mallStateRestore?.save?.();
-      });
-    }
+    home?.addEventListener('click', () => window.mallStateRestore?.save?.());
 
     const handle = element('mallUserHandle');
     const avatarTrigger = element('mallAvatarTrigger');
@@ -1926,22 +1936,6 @@
       window.mallPlanesSync = function () {};
       window.mallPlanes?.setCatalog(window.mallTileField?.getLoadedCatalog?.() || catalog);
       window.mallStateRestore?.bindAutoSave?.();
-      void (async () => {
-        try {
-          if (!document.querySelector('link[href^="/member/css/mall-approved-footer.css"]')) {
-            const footerStyles = document.createElement('link');
-            footerStyles.rel = 'stylesheet';
-            footerStyles.href = '/member/css/mall-approved-footer.css?v=30';
-            document.head?.append?.(footerStyles);
-          }
-          if (!window.mallApprovedFooter) {
-            await import('/member/js/mall-approved-footer.js?v=30');
-          }
-          await window.mallApprovedFooter?.mount?.();
-        } catch (err) {
-          console.warn('[Mall] Approved footer unavailable:', err);
-        }
-      })();
 
       element('overlayScrim')?.addEventListener('click', () => {
         window.redDog?.close?.();
@@ -2012,7 +2006,11 @@
     element('loadingState').style.display = 'none';
     element('memberArea').style.display = 'block';
     field.setAttribute('aria-label', memberCards ? 'Congressional member cards' : 'Shorts');
-    const home = document.querySelector('.mall-header .mall-brand-minimal');
+    const apexHome = document.querySelector('.mall-header .mall-brand-minimal');
+    // Scoped headers use a separate tenant identity. Keep the global home available.
+    const home = apexHome.cloneNode(true);
+    home.className = 'mall-tenant-brand';
+    apexHome.after(home);
     home.href = isOpenMallHost(window.location) ? '/member/' : OPEN_MALL_ORIGIN + '/';
     home.setAttribute('aria-label', 'Return to Play FoundUps Mall');
     home.addEventListener('click', function () { window.mallStateRestore.save(); });
@@ -2067,14 +2065,16 @@
         mallReturn.className = 'mall-hpc-mall-return';
         mallReturn.href = isOpenMallHost(window.location) ? '/member/' : OPEN_MALL_ORIGIN + '/';
         mallReturn.setAttribute('aria-label', 'Return to Play FoundUps Mall');
-        mallReturn.innerHTML = '<img src="/logo-dog.png" alt="" width="24" height="24"><span>Play FoundUps</span>';
+        mallReturn.textContent = 'Play';
         mallReturn.addEventListener('click', () => window.mallStateRestore?.save());
-        banner.append(mallReturn);
-        const brandCluster = home.closest('.mall-brand-cluster');
         banner.appendChild(home);
-        // The ordinary Mall keeps its logo and LinkedIn cluster. HPC uses the
-        // moved banner link, so retire the now-hidden sibling badge and wrapper.
-        brandCluster?.remove();
+
+        const brandCluster = apexHome.closest('.mall-brand-cluster');
+        const navigation = document.createElement('nav');
+        navigation.className = 'mall-hpc-navigation';
+        navigation.setAttribute('aria-label', 'FoundUps navigation');
+        navigation.append(brandCluster, mallReturn, banner.querySelector('.mall-build-label'), element('videoScopeInfo'));
+        element('videoScopeHeader').prepend(navigation);
       }
       element('videoScopeCredit').textContent = projection.credit + ' Shorts · Commentary and satire';
       field.setAttribute('aria-describedby', 'videoScopeCredit');

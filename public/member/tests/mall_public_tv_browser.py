@@ -290,14 +290,15 @@ def verify_paging_return_and_gestures(engine):
         check(engine.name+' manual More retry appends six without duplicates',len(set(ids0+ids1+ids2))==18)
         paths=[x['path'] for x in ledger.rows if x.get('kind')=='videos']
         check(engine.name+' failed cursor retries same page and never another lane',paths==[record['video_pages']['catalog'],p0['next'],p1['next'],p1['next']],paths)
-        # Selected logo is a Mall return; outside selection it remains Portal.
+        # Global home stays on the apex. The selected Back restores the retained Mall.
         retained=capture_return_session(page)
-        page.locator('.mall-header .mall-brand-minimal').click()
+        expect(page.locator('.mall-header .mall-brand-minimal')).to_have_attribute('href','https://foundups.com/')
+        page.get_by_role('button',name='Back to Mall',exact=True).click()
         expect(page.locator('.mall-selected-controls')).to_be_hidden()
         expect(page.locator('#mallTileField [data-foundup-id="move2japan"]')).to_be_focused()
-        check(engine.name+' selected logo returns without navigation',page.url=='https://play.foundups.com/member/')
-        expect_retained_mall_return(page,engine.name+' selected logo return',retained,'move2japan')
-        expect(page.locator('.mall-header .mall-brand-minimal')).to_have_attribute('href','/member/')
+        check(engine.name+' explicit Back returns without navigation',page.url=='https://play.foundups.com/member/')
+        expect_retained_mall_return(page,engine.name+' selected Back return',retained,'move2japan')
+        expect(page.locator('.mall-header .mall-brand-minimal')).to_have_attribute('href','https://foundups.com/')
         # Pinch is a synthetic gesture fixture, not physical Safari proof.
         requests_before=len(ledger.rows)
         dispatch_tile_pinch(page.locator('#mallTileField [data-foundup-id="move2japan"]'),40,105)
@@ -315,17 +316,38 @@ def verify_paging_return_and_gestures(engine):
         expect_retained_mall_return(page,engine.name+' application pinch return',retained,'move2japan')
         # A real nonzero browse position and a source-group filter are restored.
         load_all_cards(page)
-        page.locator('#mallTileField').evaluate('el=>el.parentElement.scrollTo({top:300,behavior:"instant"})')
         eduit=page.locator('#mallTileField [data-foundup-id="eduit"]')
-        eduit.scroll_into_view_if_needed()
-        saved=page.locator('#mallTileField').evaluate('el=>el.parentElement.scrollTop')
-        check(engine.name+' return-position precondition is nonzero',saved>0,saved)
-        eduit.tap(position={'x':30,'y':50})
+        eduit.evaluate("""tile => tile.scrollIntoView({block:'start', behavior:'instant'})""")
+        page.wait_for_function("""() => {
+            const tile = document.querySelector('#mallTileField [data-foundup-id="eduit"]');
+            const field = tile.closest('#mallTileField').parentElement;
+            const point = tile.getBoundingClientRect();
+            return field.scrollTop > 0 && tile.contains(document.elementFromPoint(point.x + 30, point.y + 50));
+        }""")
+        # Locator.tap can scroll a partially visible tile again before dispatch.
+        # Tap the visible point and compare Back with the offset at actual contact.
+        point = eduit.evaluate('''tile => {
+            const field = document.querySelector('#mallTileField').parentElement;
+            window.addEventListener('pointerdown', event => {
+                window.farTileContact = {top: field.scrollTop, onTile: tile.contains(event.target)};
+            }, {capture:true, once:true});
+            const rect = tile.getBoundingClientRect();
+            return {x:rect.x + 30, y:rect.y + 50};
+        }''')
+        page.touchscreen.tap(point['x'], point['y'])
+        contact = page.evaluate('window.farTileContact')
+        saved = contact['top']
+        check(engine.name+' return-position precondition is nonzero', contact['onTile'] and saved > 0, contact)
         page.wait_for_function('window.mallTileField.isExpanded()&&window.mallVideoPlayer.isOpen()')
         retained=capture_return_session(page)
         page.get_by_role('button',name='Back to Mall',exact=True).click()
         page.wait_for_function('top=>Math.abs(document.querySelector("#mallTileField").parentElement.scrollTop-top)<=2',arg=saved)
         expect(page.locator('#mallTileField [data-foundup-id="eduit"]')).to_be_focused()
+        # Two animation frames let the native snap and history restoration settle.
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        assert abs(page.locator('#mallTileField').evaluate('el=>el.parentElement.scrollTop') - saved) <= 2
+        page.locator('#mallTileField').dispatch_event('wheel', {'deltaY': 1})
+        assert page.locator('#mallTileField').evaluate("el=>el.parentElement.style.scrollSnapType !== 'none'")
         check(engine.name+' Back restores nonzero browse position and selected card',True,{'scrollTop':saved,'id':'eduit'})
         expect_retained_mall_return(page,engine.name+' far-scroll Back',retained,'eduit')
         page.evaluate('window.mallTileField.filterBySourceGroup("videos")')
@@ -432,6 +454,34 @@ def verify_desktop_selected_theater(engine):
         page.get_by_role('button',name='Back to Mall',exact=True).click()
         check(engine.name+' desktop Back restores Mall discovery',page.evaluate('!window.mallTileField.isExpanded()'))
         expect_retained_mall_return(page,engine.name+' desktop Back',retained,'move2japan')
+
+        # A viewer entered from a clip inside a lane has two different destinations.
+        page.locator('#mallTileField [data-foundup-id="move2japan"]').click(position={'x':30,'y':50})
+        clip = page.locator('#mallTileField .mall-tile').nth(2)
+        clip.click(position={'x':30,'y':50})
+        base.expect_playing_id(page, expected[2])
+        base.player_menu_action(page, 'expand')
+        expect(page.get_by_role('button', name='Return to Play FoundUps Mall')).to_be_visible()
+        base.player_menu_action(page, 'fullscreen')
+        viewer = page.locator('#videoPlayerFullscreen')
+        expect(viewer).to_have_attribute('aria-label', 'Full screen content viewer')
+        viewer.locator('.video-player-context-back').focus()
+        page.keyboard.press('Escape')
+        expect(viewer).to_have_attribute('aria-label', 'WikiTube viewer')
+        check(engine.name+' Escape steps from app fullscreen to the same WikiTube clip',
+              page.evaluate('window.mallVideoPlayer.getCurrentVideoId()') == expected[2])
+        base.player_menu_action(page, 'return')
+        expect(clip).to_be_focused()
+        check(engine.name+' contextual return preserves the child clip collection',
+              page.evaluate('window.mallTileField.isExpanded()'))
+        clip.click(position={'x':30,'y':50})
+        base.expect_playing_id(page, expected[2])
+        if not page.evaluate('window.mallVideoPlayer.isWikiTube()'):
+            base.player_menu_action(page, 'expand')
+        page.get_by_role('button', name='Return to Play FoundUps Mall').click()
+        expect(page.locator('#mallTileField [data-foundup-id="move2japan"]')).to_be_focused()
+        check(engine.name+' Play returns from a nested clip to the full Mall',
+              not page.evaluate('window.mallTileField.isExpanded()'))
     finally:
         REPORT.setdefault('request_ledgers',[]).append({'engine':engine.name,'case':'desktop theater','rows':ledger.rows})
         ledger.release();context.close();browser.close()

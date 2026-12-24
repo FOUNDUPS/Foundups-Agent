@@ -633,16 +633,19 @@ await check('data-driven FoundUp scope registry routes classaction, vote preview
 await check('Play and ClassAction mount the shared public Mall tile field through mallDiscoveryPager without member auth', async () => {
   const casePreview = 'https://foundupscom--classaction-fractal-preview-rmd9l10a.web.app';
   const dedicatedCasePreview = 'https://foundupscom--classaction-stage-abc123.web.app';
-  for (const [href, expectedInitialId, homePath] of [
-    [directoryPreview + '/member/', null, '/member/'],
-    [directoryPreview + '/member/?foundup=classaction', 'classaction', '/member/'],
-    [casePreview + '/member/', null, '/member/'],
-    [casePreview + '/member/?foundup=classaction', 'classaction', '/member/'],
-    [dedicatedCasePreview + '/member/?foundup=classaction', 'classaction', '/member/?foundup=mall'],
-    [dedicatedCasePreview + '/member/?foundup=mall', null, '/member/?foundup=mall']
+  for (const [href, expectedInitialId] of [
+    [directoryPreview + '/member/', null],
+    [directoryPreview + '/member/?foundup=classaction', 'classaction'],
+    [casePreview + '/member/', null],
+    [casePreview + '/member/?foundup=classaction', 'classaction'],
+    [dedicatedCasePreview + '/member/?foundup=classaction', 'classaction'],
+    [dedicatedCasePreview + '/member/?foundup=mall', null]
   ]) {
     const h = runtime(href, { autoNodes: true });
     const brand = h.document.createElement('a');
+    const brandMarkup = memberHtml.match(/<a href="([^"]+)" class="mall-brand-minimal"/);
+    assert.ok(brandMarkup);
+    brand.href = brandMarkup[1];
     const select = h.document.querySelector;
     h.document.querySelector = selector => selector === '.mall-header .mall-brand-minimal' ? brand : select(selector);
     const inits = [], pagers = [];
@@ -659,8 +662,7 @@ await check('Play and ClassAction mount the shared public Mall tile field throug
     assert.equal(inits[0].entityPortraitField, true);
     assert.equal(inits[0].initialEntityId, expectedInitialId);
     assert.deepEqual([h.calls.fetches, h.calls.sdk, h.calls.replace, h.calls.assign], [[], [], [], []]);
-    assert.equal(brand.href, homePath);
-    assert.equal(h.api.resolve(new URL(brand.href, href)), 'mall');
+    assert.equal(brand.href, 'https://foundups.com/');
   }
 
   const creator = runtime(directoryPreview + '/member/?creator=move2japan', { autoNodes: true });

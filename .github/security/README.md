@@ -1756,3 +1756,14 @@ Each line, path and source blob also matched the reviewed base `28c33e728` and
 the final staged manifest. All 39 hashes were recomputed from both Git and the
 working files. The 37 generic-api-key and 2 discord-api-token bindings cover
 only these exact public checksums in the updated manifest.
+
+### HPC member navigation metadata review — 2026-12-24
+
+[Security job 159091272583](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/51480396069/job/159091272583)
+reported one unreviewed tracked-tree occurrence and zero introduced findings.
+An independent WSP 71 review verified the complete public SDK element at
+`public/member/index.html:28` against the previously admitted base binding.
+The only changed line in this file is the brand link at line 308. Both the
+reviewed head `fe39ec677` and evaluated merge `52711e63a` contain blob
+`4a12a19a6f951a0bf6aa2c2d2ea7f3fce899f4d3`. The ledger retains all
+5,787 entries on `f7c82fbbb` and adds the exact file, rule and line binding.

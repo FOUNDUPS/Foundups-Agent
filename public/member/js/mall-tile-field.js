@@ -103,8 +103,6 @@
   var pendingEntityId = null;
   var pendingSelection = null;
   var selectedControls = null;
-  var selectedLogo = null;
-  var selectedLogoOriginal = null;
   var discoveryError = '';
   var selectedNotice = '';
   var selectedVideoIndex = 0;
@@ -1814,6 +1812,26 @@
     };
   }
 
+  // A saved offset may sit between native snap points, for example after
+  // the browser brought a partially visible tile into view. Preserve that
+  // caller until the next gesture, then return scrolling to its normal owner.
+  var releaseReturnedGrid = null;
+  function holdReturnedGrid(wrapper) {
+    if (releaseReturnedGrid) releaseReturnedGrid();
+    var previous = wrapper.style.scrollSnapType;
+    var inputs = ['pointerdown', 'wheel', 'keydown'];
+    function resume() {
+      wrapper.style.scrollSnapType = previous;
+      inputs.forEach(function(type) { wrapper.removeEventListener(type, resume, true); });
+      releaseReturnedGrid = null;
+    }
+    wrapper.style.scrollSnapType = 'none';
+    inputs.forEach(function(type) {
+      wrapper.addEventListener(type, resume, { capture: true, passive: true });
+    });
+    releaseReturnedGrid = resume;
+  }
+
   function restorePlayerCaller(caller) {
     if (!caller || caller.catalogEpoch !== catalogEpoch) return null;
     // A zero-scroll desktop caller can already contain later catalog batches.
@@ -1882,6 +1900,9 @@
         // Floating by the player's former clearance height.
         tileFieldWrapper.classList.toggle('member-inline-open', caller.inlineOpen === true);
         desktopInlineTile = null;
+        if (isEntityGrid() && caller.scrollTop > 0 && tileFieldWrapper.style) {
+          holdReturnedGrid(tileFieldWrapper);
+        }
         var origin = restorePlayerCaller(caller);
         if (!options?.fromHistory) {
           if (fixedVideoField) {
@@ -1957,29 +1978,6 @@
     var selected = isSelectedEntityScope();
     var visible = selected || rootCanvasActive || pendingEntityId !== null;
     var header = document.querySelector('.mall-header');
-    var logo = header?.querySelector('.mall-brand-minimal');
-    if (logo && logo !== selectedLogo) {
-      selectedLogo = logo;
-      selectedLogoOriginal = { href: logo.getAttribute('href'), label: logo.getAttribute('aria-label') };
-      logo.addEventListener('click', function(event) {
-        if (entityPortraitField && (isSelectedEntityScope() || rootCanvasActive || pendingEntityId !== null)) {
-          event.preventDefault();
-          returnEntityToMall();
-        }
-      });
-    }
-    if (logo) {
-      if (visible) {
-        logo.setAttribute('href', 'https://play.foundups.com/');
-        logo.setAttribute('aria-label', 'Return to Play Mall');
-      } else {
-        ['href', 'aria-label'].forEach(function(attribute) {
-          var value = attribute === 'href' ? selectedLogoOriginal.href : selectedLogoOriginal.label;
-          if (value === null) logo.removeAttribute(attribute);
-          else logo.setAttribute(attribute, value);
-        });
-      }
-    }
     if (!selectedControls && header) {
       selectedControls = document.createElement('div');
       selectedControls.className = 'mall-selected-controls';

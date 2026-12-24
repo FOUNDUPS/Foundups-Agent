@@ -823,10 +823,12 @@
         playerFocusTarget()?.focus({ preventScroll: true });
         return;
       }
-      if (wikitube || (memberQueueDock && !memberQueueDock.element.hidden)) {
+      var hasViewerBack = wikitube || container.classList.contains('video-player-full-video');
+      if (hasViewerBack || (memberQueueDock && !memberQueueDock.element.hidden)) {
         e.preventDefault();
         e.stopPropagation();
-        close();
+        if (hasViewerBack) performAction('back');
+        else close();
         return;
       }
       if (floating) {
@@ -932,7 +934,42 @@
   }
 
   // ─── Mode Transitions (provider DOM stays mounted) ───
+  var viewerHome = null;
+  var viewerHomeMarker = null;
+  var viewerBack = null;
+  var viewerBackMarker = null;
+
+  function showViewerHome() {
+    if (viewerHome) return;
+    var home = document.querySelector('.mall-header .mall-brand-minimal[href="https://foundups.com/"]');
+    if (!home) return;
+    viewerHome = home;
+    viewerHomeMarker = document.createComment('FoundUps home');
+    home.before(viewerHomeMarker);
+    home.classList.add('video-player-apex-home');
+    container.prepend(home);
+    viewerBack = topBar.querySelector('[data-action="back"]');
+    viewerBackMarker = document.createComment('Contextual Back');
+    viewerBack.before(viewerBackMarker);
+    viewerBack.classList.add('video-player-context-back');
+    viewerBack.addEventListener('click', handleTopBarClick);
+    home.after(viewerBack);
+  }
+
   function releaseModalInert() {
+    if (viewerBack) {
+      viewerBack.removeEventListener('click', handleTopBarClick);
+      viewerBack.classList.remove('video-player-context-back');
+      viewerBackMarker.replaceWith(viewerBack);
+      viewerBackMarker = null;
+      viewerBack = null;
+    }
+    if (viewerHome) {
+      viewerHome.classList.remove('video-player-apex-home');
+      viewerHomeMarker.replaceWith(viewerHome);
+      viewerHomeMarker = null;
+      viewerHome = null;
+    }
     restoreScopedPhoneDock();
     if (previousOverflow !== null) {
       document.body.style.overflow = previousOverflow;
@@ -958,7 +995,7 @@
   }
 
   function syncTopBarButtons() {
-    var backBtn = topBar.querySelector('[data-action="back"]');
+    var backBtn = viewerBack || topBar.querySelector('[data-action="back"]');
     var expandBtn = topBar.querySelector('[data-action="expand"]');
     var tuckBtn = topBar.querySelector('[data-action="tuck"]');
     var floatBtn = topBar.querySelector('[data-action="float"]');
@@ -1055,6 +1092,7 @@
     if (previousOverflow === null) previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    showViewerHome();
     // Keep the one phone dock actionable inside the modal's inert boundary.
     borrowScopedPhoneDock();
 
@@ -3883,6 +3921,7 @@
         }
         else if (contentView === 'canvas' && !isPublicDocItem(currentQueue[currentIndex])) setContentView('tv');
         else if (contentView === 'tv' && retainedContent) setContentView('canvas');
+        else if (wikitube && onReturnToMall) return returnToMall();
         else close();
         break;
       case 'expand':
