@@ -2,6 +2,8 @@
 
 ## Verified coverage and notice handling — 2026-12-24
 
+The existing presave skill checks unavailable Save controls before any claim. A visual observation can corroborate an empty native Audience field. Only the DAE can choose the declared setting. A conflicting or changed choice blocks the action. Verify one submission and its reopened result. Added the thumbnail pilot to the roadmap only.
+
 Extended the existing tracker and direct editor readback. Support opt-in per-channel variation, low-inventory ordering, notice holds and exact elapsed-attempt reconciliation. Independent confirmation is required before crediting a new slot. Legacy claims that cannot be tied to a dated channel request retain their hold without opening pattern memory.
 
 ## 2026-12-24 — Resume a verified Studio schedule

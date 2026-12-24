@@ -2786,7 +2786,9 @@ class YouTubeStudioDOM:
             raise PreSaveAuditBlocked("presave_audit:audience_controls_unreadable")
         if snapshot.get("made_for_kids") is not session.audience:
             raise PreSaveAuditBlocked("presave_audit:audience_changed_by_other_owner")
-        if session.audience is not target:
+        if session.audience is not None and session.audience is not target:
+            raise PreSaveAuditBlocked("presave_audit:audience_policy_conflict")
+        if session.audience is None:
             name = "VIDEO_MADE_FOR_KIDS_MFK" if target else "VIDEO_MADE_FOR_KIDS_NOT_MFK"
             choices = self.driver.find_elements(By.CSS_SELECTOR, f'tp-yt-paper-radio-button[name="{name}"]')
             if len(choices) != 1 or not choices[0].is_displayed() or not choices[0].is_enabled():
@@ -2810,6 +2812,11 @@ class YouTubeStudioDOM:
         self._write_policy_fields(desired)
         scheduling = getattr(self, "_policy_scheduling", False)
         snapshot = self.driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT if scheduling else DETAIL_SNAPSHOT_SCRIPT)
+        if session.required_audience is not None:
+            from .video_policy import audience_target
+            if (snapshot.get("audience_ready") is not True or snapshot.get("made_for_kids") is not session.required_audience
+                    or audience_target(session.channel_id) is not session.required_audience):
+                raise VideoPolicyBlocked("metadata_audience_changed")
         if session.desired(snapshot) != desired:
             raise VideoPolicyBlocked("policy_changed_during_restore")
         if scheduling:
@@ -2948,6 +2955,8 @@ class YouTubeStudioDOM:
         from .video_policy import DETAIL_SNAPSHOT_SCRIPT
         snapshot = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
         if (not isinstance(snapshot, dict) or snapshot.get("channel_id") != session.channel_id
+                or (session.required_audience is not None and (
+                    snapshot.get("audience_ready") is not True or snapshot.get("made_for_kids") is not session.required_audience))
                 or any(snapshot.get(key) != value for key, value in session.staged.items())
                 or snapshot.get("save_disabled") is not True or snapshot.get("prompt_open") is not False):
             return False
@@ -3011,6 +3020,66 @@ class YouTubeStudioDOM:
             logger.debug(f"[DOM] Description send_keys failed ({type(e).__name__}), using JS fallback")
             self._set_text_via_js(desc_input, new_description, "Description")
 
+    def _check_blocked_save_audience(self):
+        """Diagnose an unavailable header before any Save attempt. One blank selection at most."""
+        from .video_policy import (SCHEDULE_SNAPSHOT_SCRIPT, PreSaveAuditBlocked, audience_target,
+                                   observe_stalled_editor, require_public_gate)
+        session = self._policy_edit()
+        handle = session.window_handle
+
+        def read():
+            snap = self.driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT)
+            session.check(snap)
+            if snap.get("earnings_notice"):
+                raise PreSaveAuditBlocked("header_save_unverified:earnings_notice")
+            if (not handle or self.driver.current_window_handle != handle or snap.get("prompt_open") is not False):
+                raise PreSaveAuditBlocked("header_save_unverified:editor_changed")
+            return snap
+
+        before = read()
+        if before.get("save_disabled") is not True and before.get("save_present") is not False:
+            raise PreSaveAuditBlocked("header_save_unverified")
+        if before.get("audience_ready") is not True:
+            raise PreSaveAuditBlocked("header_save_unverified:audience_unreadable")
+        # Reveal only the controls in the worker's original editor. No refresh or tab change.
+        self.driver.execute_script("""
+            const groups = [...document.querySelectorAll('ytkc-made-for-kids-select tp-yt-paper-radio-group')]
+                .filter(el => el.isConnected && el.getClientRects().length);
+            if (groups.length === 1 && document.visibilityState === 'visible') {
+                groups[0].scrollIntoView({block:'center',behavior:'instant'});
+            }
+        """)
+        visual = observe_stalled_editor(self.driver, session.channel_id, session.video_id, handle, audience=True)
+        current = read()
+        logger.info("[PRESAVE-AUDIT] Save unavailable. UI-TARS audience=%s", visual)
+        if (current != before or current.get("made_for_kids") is not None or session.audience is not None
+                or visual != "blank"):
+            raise PreSaveAuditBlocked("header_save_unverified:audience_not_confirmed_blank")
+        if not session.requested_schedule and (session.staged == session.original or
+                                               self.read_edit_page_visibility() != "unlisted"):
+            raise PreSaveAuditBlocked("header_save_unverified:unowned_or_unchanged")
+        require_public_gate()
+        session.required_audience = audience_target(session.channel_id)
+        self.prepare_schedule_audit()
+        after = read()
+        if after.get("made_for_kids") is not session.required_audience or not after.get("audience_ready"):
+            raise PreSaveAuditBlocked("header_save_unverified:audience_selection_unverified")
+
+        def enabled(_):
+            snapshot = read()
+            if snapshot.get("made_for_kids") is not session.required_audience or not snapshot.get("audience_ready"):
+                raise PreSaveAuditBlocked("header_save_unverified:audience_changed")
+            action = self._native_header_save()
+            button = action.get("header_save") if isinstance(action, dict) else None
+            if (snapshot.get("save_disabled") is False and button is not None
+                    and button.is_displayed() and button.is_enabled()):
+                return button
+            return False
+        try:
+            return WebDriverWait(self.driver, 3).until(enabled)
+        except TimeoutException:
+            raise PreSaveAuditBlocked("header_save_unverified:still_disabled") from None
+
     def click_save(self):
         """Click page-level Save button (not dialog Done/Save)."""
         import time
@@ -3033,10 +3102,15 @@ class YouTubeStudioDOM:
         # older surfaces without this action should need legacy selectors.
         from .video_policy import VideoPolicyBlocked
         native = self._native_header_save()
-        if isinstance(native, dict) and "header_save" in native:
-            control = native["header_save"]
+        missing = native is None
+        if missing:
+            from .video_policy import DETAIL_SNAPSHOT_SCRIPT
+            state = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+            missing = isinstance(state, dict) and (state.get("save_present") is False or state.get("save_disabled") is True)
+        if missing or (isinstance(native, dict) and "header_save" in native):
+            control = None if missing else native["header_save"]
             if control is None or not control.is_displayed() or not control.is_enabled():
-                raise VideoPolicyBlocked("header_save_unverified")
+                control = self._check_blocked_save_audience()
             self._submit_policy_save(control.click, header_control=control)
             time.sleep(2.0)
             return self._readback_policy_save()

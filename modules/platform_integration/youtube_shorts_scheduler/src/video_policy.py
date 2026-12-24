@@ -107,8 +107,29 @@ def read_policy(channel_id, video_id=None, *, surface):
     return policy
 
 
-def observe_stalled_editor(driver, channel_id, video_id, handle):
-    """One read-only look at a still-owned Save control. Never inspect a whole tab or an auth page."""
+_AUDIENCE_CROP = """
+    if (document.visibilityState !== 'visible' || window.top !== window) return null;
+    const pair = ['VIDEO_MADE_FOR_KIDS_MFK','VIDEO_MADE_FOR_KIDS_NOT_MFK'].map(name =>
+        [...document.querySelectorAll('ytkc-made-for-kids-select tp-yt-paper-radio-button[name="'+name+'"]')]
+            .filter(n => n.isConnected && n.getClientRects().length));
+    if (pair.some(group => group.length !== 1)) return null;
+    const [yes,no] = pair.map(group => group[0]);
+    if (yes.parentElement !== no.parentElement || !yes.parentElement.matches('tp-yt-paper-radio-group')) return null;
+    const a = yes.getBoundingClientRect(), b = no.getBoundingClientRect();
+    if (a.bottom > b.top || a.left < 0 || b.left < 0 || a.top < 0 || b.bottom > innerHeight ||
+        Math.max(a.right,b.right) > innerWidth || b.bottom-a.top > 160 ||
+        Math.max(a.width,b.width)>520 || Math.abs(a.left-b.left)>2) return null;
+    for (const n of [yes,no]) {
+        const c=n.querySelector('#radioContainer')?.getBoundingClientRect();
+        if (!c || !c.width || !c.height || !n.contains(document.elementFromPoint(c.x+c.width/2,c.y+c.height/2))) return null;
+    }
+    return {x:Math.min(a.left,b.left)+scrollX,y:a.top+scrollY,
+            width:Math.max(a.right,b.right)-Math.min(a.left,b.left),height:b.bottom-a.top};
+"""
+
+
+def observe_stalled_editor(driver, channel_id, video_id, handle, *, audience=False):
+    """One local look at the same video's Save control or isolated Audience choices."""
     import base64
     from modules.infrastructure.foundups_vision.src.ui_tars_bridge import _read_studio_crop
 
@@ -120,6 +141,8 @@ def observe_stalled_editor(driver, channel_id, video_id, handle):
         detail_identity(snapshot, channel_id, video_id)
         if snapshot.get("prompt_open") is not False:
             return
+        if audience:
+            return driver.execute_script(_AUDIENCE_CROP)
         return driver.execute_script(DETAIL_ACTION_SCRIPT + """
             if (document.visibilityState !== "visible" || window.top !== window) return null;
             const el = studioDetailAction('Save');
@@ -141,7 +164,8 @@ def observe_stalled_editor(driver, channel_id, video_id, handle):
         format="png", clip=dict(bounds, scale=1), captureBeyondViewport=False))
     if sample() != clip or driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"] != zoom:
         return "unavailable"
-    return _read_studio_crop(base64.b64decode(shot["data"], validate=True), "editor")
+    verdict = _read_studio_crop(base64.b64decode(shot["data"], validate=True), "audience" if audience else "editor")
+    return verdict if sample() == clip else "unavailable"
 
 
 def scheduling_notice(driver, channel_id, video_id, *, check_visual=False, on_observation=None):
@@ -254,6 +278,7 @@ class EditSession:
     draft_sha256: str | None = None
     verified_schedule: dict | None = None
     audience: bool | None = None
+    required_audience: bool | None = None
 
     @classmethod
     def capture(cls, snapshot, channel_id=None, video_id=None):
@@ -398,12 +423,15 @@ const audience = ['VIDEO_MADE_FOR_KIDS_MFK', 'VIDEO_MADE_FOR_KIDS_NOT_MFK'].map(
 const selected = el => el.checked === true || el.getAttribute('aria-checked') === 'true';
 const audienceReady = audience.every(group => group.length === 1 && !group[0].disabled &&
  !group[0].hasAttribute('disabled') && group[0].getAttribute('aria-disabled') !== 'true');
-const audienceKnown = audienceReady && selected(audience[0][0]) !== selected(audience[1][0]);
+const audienceConsistent = audienceReady && !audience.every(group => selected(group[0])) &&
+ audience.every(([el]) => typeof el.checked !== 'boolean' || !el.hasAttribute('aria-checked') ||
+    el.checked === (el.getAttribute('aria-checked') === 'true'));
+const audienceKnown = audienceConsistent && selected(audience[0][0]) !== selected(audience[1][0]);
 return {channel_id: ids.length === 1 ? ids[0] : null, url: window.location.href,
  save_present: !!semanticSave || (semanticSave !== null && saveButtons.length === 1),
  save_disabled: saveDisabled, prompt_open: promptOpen,
  made_for_kids: audienceKnown ? selected(audience[0][0]) : null,
- audience_ready: audienceReady,
+ audience_ready: audienceConsistent,
  title: text('ytcp-social-suggestions-textbox#title-textarea #textbox'),
  description: text('ytcp-social-suggestions-textbox#description-textarea #textbox')};
 """

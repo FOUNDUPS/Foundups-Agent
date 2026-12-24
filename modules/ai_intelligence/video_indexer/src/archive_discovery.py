@@ -11,7 +11,6 @@ from pathlib import Path
 import re
 import sqlite3
 
-from modules.communication.youtube_shorts.src.kids_research import rank_observed_growth
 from .video_index_metadata_db import DEFAULT_DB_PATH, _connect, _init_db
 
 
@@ -100,6 +99,8 @@ def archive_review(*, channel_id, published_before, limit, db_path: Path = DEFAU
         current.append({k: row[k] for k in ("channel_id", "video_id", "published_at", "observed_at", "view_count")})
         if row["prior_publication"] == row["published_at"]:
             prior.append(dict(video_id=row["video_id"], observed_at=row["prior_time"], view_count=row["prior_count"]))
+    # Catalog indexing does not require the optional Shorts publishing stack.
+    from modules.communication.youtube_shorts.src.kids_research import rank_observed_growth
     growth = rank_observed_growth({"videos": current}, {"videos": prior})
     return sorted(growth, key=lambda v: (-v["view_count"], v["published_at"], v["video_id"]))
 

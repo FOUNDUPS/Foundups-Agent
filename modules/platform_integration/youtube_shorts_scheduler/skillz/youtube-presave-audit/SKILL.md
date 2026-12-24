@@ -5,6 +5,13 @@ description: Audit YouTube scheduling drafts for a meaningful title, description
 
 # Scheduling draft audit
 
+If the header Save is disabled or missing, inspect the same video before claiming any write.
+UI-TARS reads only its two Audience radio buttons. The DAE can fill an empty field once
+when Studio and the visual check agree, the channel has a declared choice and the edit
+is authorized. Preserve an existing choice. Check selection, current draft and enabled
+Save again, submit once and verify after reopening. Hold ambiguous controls, policy
+conflicts, intervening edits, warnings and unconfirmed submissions for local review.
+
 ## DAE scheduling handoff — 2026-12-24
 
 Let the DAE use the existing transcript_ask assessment on the same clean editor. A repeated title and description can need review even if complete. Hold a No ad earnings notice before reserving a slot. Recheck native owner, declared audience, fields and time at Save and after reopening. Record the attempt and the independent result separately.

@@ -1,5 +1,7 @@
 ## Verified coverage and notice handling — 2026-12-24
 
+Added 14 failure and recovery cases for hidden or disabled Save, explicit audience, user changes, conflicting observations, missing policy, notices, inactive tabs and previously submitted writes. The native control fixture checks the updated snapshot with a reviewed digest.
+
 Exercise window projection and DST, reservation overlap, notice exclusion, same-video reopened readback, detached tabs, unknown saves and dual-list archive guards. Preserve wrong-page and wrong-visibility landing fixtures before any metadata or schedule action. The isolated calendar runner verifies 297 cases including complete Unlisted pagination.
 
 ## 2026-12-24 — Schedule recovery regressions

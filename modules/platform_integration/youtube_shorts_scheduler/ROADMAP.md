@@ -2,6 +2,10 @@
 
 ## Coverage and recovery — 2026-12-24
 
+**Blocked Save.** Check for a missing Audience selection on the original draft before submitting. UI-TARS reads only the two radio buttons. The DAE fills a confirmed blank from the channel declaration and verifies both the selection and the enabled Save. Keep conflicts, warnings and uncertain submissions on hold.
+
+**Thumbnail pilot, planned.** Preserve scheduling priority. After the verified booking and index, use the [indexer thumbnail review](../../ai_intelligence/video_indexer/ROADMAP.md#thumbnail-review) when eligible. Keep the original editor owner, check the saved thumbnail on that video, and leave the booking untouched if the thumbnail is unavailable or uncertain.
+
 The operator deployment targets 20 confirmed future Shorts per channel. Its opt-in plan starts in a 20:00–22:00 Tokyo window, projects the varied four-hour cadence onto US Eastern dates and allows at most six new bookings per day per channel. Keep old bookings and reserve uncertain slots. A theoretical six daily slots yield 2,190 opportunities in 2027 per channel. Supply, restrictions and measured channel outcomes determine how many to use.
 
 - Verify the original browser, owner, visibility, notice and editor before edits. Check exact saved fields and time after Save. Do not replay unknown outcomes.

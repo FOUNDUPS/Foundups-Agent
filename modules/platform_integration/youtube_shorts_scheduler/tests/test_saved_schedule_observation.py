@@ -95,3 +95,65 @@ def test_empty_inventory_needs_two_bound_frames(problem, monkeypatch):
     frames = iter([page, dict(page, loading=True) if problem == "changed" else page])
     dom = SimpleNamespace(driver=SimpleNamespace(current_window_handle="same-tab", execute_script=lambda _: next(frames)))
     assert verified_empty_unlisted(dom, CHANNEL) is (problem is None)
+
+
+@pytest.mark.parametrize("case", [
+    "blank", "missing_button", "set", "conflict", "unknown", "changed", "blocked", "popup",
+    "wrong_tab", "submitted", "no_policy", "unchanged", "notice", "disabled_again",
+])
+def test_disabled_save_inspects_only_the_bound_audience(owned_editor, monkeypatch, case):
+    from types import SimpleNamespace
+    from modules.platform_integration.youtube_shorts_scheduler.src import video_policy as policy
+    from modules.platform_integration.youtube_shorts_scheduler.src import dom_automation
+    dom, state, calls, queue = owned_editor
+    state.update(made_for_kids=False if case == "set" else None, save_disabled=True,
+                 save_present=case != "missing_button", prompt_open=case == "popup", audience_ready=True,
+                 earnings_notice="no_ad_earnings" if case == "notice" else None)
+    session = dom.begin_policy_edit()
+    if case != "unchanged":
+        dom.edit_title("A verified video title")
+    control = dom.wait_for_clickable()
+    control.is_displayed = control.is_enabled = lambda: True
+    dom.read_edit_page_visibility = lambda: "private" if case == "blocked" else "unlisted"
+    dom._native_header_save = lambda: (None if case == "missing_button" and state["save_disabled"]
+        else {"header_save": None if state["save_disabled"] else control})
+    observed, selected = [], []
+    def vision(driver, channel, video, handle, *, audience):
+        assert (channel, video, handle) == (session.channel_id, session.video_id, session.window_handle) and audience
+        observed.append(True)
+        if case == "changed":
+            state["description"] = "operator intervened"
+        return {"set": "not_for_kids", "unknown": "unknown", "conflict": "made_for_kids"}.get(case, "blank")
+    monkeypatch.setattr(policy, "observe_stalled_editor", vision)
+    def choose(button):
+        selected.append(button)
+        state.update(made_for_kids=False, save_present=True, save_disabled=case == "disabled_again")
+    dom.safe_click = choose
+    dom.driver.find_elements = lambda _, selector: ([control] if "VIDEO_MADE_FOR_KIDS_NOT_MFK" in selector else [])
+    if case == "disabled_again":
+        def wait(_driver, _timeout):
+            def until(check):
+                assert check(_driver) is False
+                raise dom_automation.TimeoutException()
+            return SimpleNamespace(until=until)
+        monkeypatch.setattr(dom_automation, "WebDriverWait", wait)
+    if case == "wrong_tab":
+        dom.driver.current_window_handle = "other"
+    if case == "submitted":
+        session.submitting = True
+    if case == "no_policy":
+        def unknown(_):
+            raise policy.PreSaveAuditBlocked("audience_policy_unconfigured")
+        monkeypatch.setattr(policy, "audience_target", unknown)
+    if case in {"blank", "missing_button"}:
+        assert dom.click_save() is True
+        assert observed == [True] and selected == [control] and state["made_for_kids"] is False
+        assert calls == {"clicks": 1, "refreshes": 1}
+        assert len(queue._read_json(queue.state_path, {})["video_effect_claims"]) == 1
+    else:
+        with pytest.raises(policy.VideoPolicyBlocked):
+            dom.click_save()
+        assert not queue._read_json(queue.state_path, {}).get("video_effect_claims")
+        assert calls == {"clicks": 0, "refreshes": 0}
+        assert len(selected) == int(case == "disabled_again")
+        assert len(observed) == int(case not in {"wrong_tab", "submitted", "popup", "notice"})

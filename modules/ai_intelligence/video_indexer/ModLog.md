@@ -2,6 +2,8 @@
 
 ## Studio review and indexed source selection — 2026-12-24
 
+Catalog ranking loads the optional Shorts provider stack only when running the separate reach comparison. Added a format-aware thumbnail pilot, verification and performance checks to the roadmap.
+
 Extended transcript_ask, the metadata database and clip generation. Verify identity and source before reuse. Preserve authored links and separate views from dated evidence and editorial ratings. Return an explicit catalog error if the local ranking queue is unavailable. Only a verified catalog can be complete.
 
 ## 2026-12-24 — Ask Studio prompt identity

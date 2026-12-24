@@ -2,6 +2,8 @@
 
 ## Bounded Studio observation — 2026-12-24
 
+Added local classification of the two audience controls for an unavailable Save. The observer can report a filled top or bottom circle, blank, unknown or unavailable. Channel policy and every action remain with the DAE.
+
 Added isolated notice and Save-control readings for the DAE. Only recognized labels leave the observer. No image is retained.
 
 ## 2026-12-24 — YouTube DAE repair and local review
