@@ -314,6 +314,11 @@ function presentationTransitionRuntime() {
     currentModeName: () => h.classes.has('video-player-full-video') ? 'full-video' : 'wikitube',
     CustomEvent: function (type, options) { this.type = type; this.detail = options.detail; },
     window: { dispatchEvent() {} } });
+  // This isolated stage has no Mall header. Real shell borrowing and
+  // restoration are exercised in the scoped browser navigation tests.
+  h.context.viewerHome = null;
+  h.context.document.querySelector = () => null;
+  runInContext(actualFunction(playerSource, 'showViewerHome'), h.context, { timeout: 1000 });
   runInContext(actualFunction(playerSource, 'applyWikiTubePresentation'), h.context, { timeout: 1000 });
   h.read();
   return { ...h, calls, setDisplayed(value) { displayed = value; },
@@ -538,7 +543,7 @@ check('normal scoped Return persists the Mall choice through the existing owner,
   const context = createContext({ fixedVideoField: true, scopedTheaterRequested: true, catalogEpoch: 5,
     playerCaller: null, desktopInlineTile: {}, SCOPED_PLAYER_HISTORY: 'scoped',
     tileField: { querySelector: () => null }, tileFieldWrapper: { classList: { toggle() {} } },
-    isSelectedEntityScope: () => false, syncScopedTiles() {}, restorePlayerCaller: () => origin,
+    isEntityGrid: () => false, isSelectedEntityScope: () => false, syncScopedTiles() {}, restorePlayerCaller: () => origin,
     window: { history: { state: {} }, mallStateRestore: {
       setScopedPresentation: value => writes.push(value), save: () => writes.push('save') } } });
   runInContext(actualFunction(fieldSource, 'preparePlayerReturn'), context, { timeout: 1000 });
