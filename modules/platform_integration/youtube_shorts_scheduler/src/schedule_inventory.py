@@ -87,8 +87,13 @@ return {
         const match = href.match(/\/video\/([^/?]+)/);
         const visibility = first(row, '.cell-body.tablecell-visibility, .tablecell-visibility');
         const date = first(row, 'div.tablecell-date');
+        const video = row.video, slots = video?.scheduledPublishingDetails?.scheduledPublishings;
+        const slot = match && video?.videoId === match[1] && Array.isArray(slots) && slots.length === 1
+            && slots[0]?.action === 'SCHEDULED_PUBLISHING_ACTION_SET_PUBLIC'
+            && slots[0].status === 'SCHEDULED_PUBLISHING_STATUS_SCHEDULED' ? slots[0] : null;
         return {video_id: match ? match[1] : '', title: link ? (link.textContent || '').trim() : '',
             schedule_text: visibility ? (visibility.innerText || visibility.textContent || '').trim() : '',
+            publish_seconds: slot?.scheduledTimeSeconds, local_zone: slot && Intl.DateTimeFormat().resolvedOptions().timeZone,
             date_text: date ? (date.innerText || date.textContent || '').trim() : '',
             date_label: date ? [date.getAttribute('aria-label'), date.getAttribute('title')].filter(Boolean).join('\n') : ''};
     })
@@ -165,6 +170,18 @@ def parse_scheduled_row(row: dict) -> dict | None:
     visibility, date_text, date_label = [value.replace("\u202f", " ").replace("\u00a0", " ") for value in values]
     if not re.match(r"\s*Scheduled\b", visibility, re.I):
         return None
+    if visibility == "Scheduled" and row.get("publish_seconds") and not date_label:
+        # The native row has the exact instant. Do not infer it from the date column.
+        import pytz
+        try:
+            instant = datetime.fromtimestamp(int(row["publish_seconds"]), pytz.timezone(row["local_zone"]))
+        except (ValueError, KeyError, OSError, OverflowError, TypeError, AttributeError):
+            return None
+        lines = date_text.splitlines()
+        if (len(lines) != 2 or lines[1] != "Scheduled" or instant.second
+                or _date_value(lines[0]) != f"{instant:%b} {instant.day}, {instant.year}"):
+            return None
+        visibility += instant.strftime(" %b %d, %Y %I:%M %p")
     candidates = [(visibility, "visibility_cell")]
     # Modern Date cells may supply a schedule only when their OWN text/tooltip
     # explicitly says Scheduled. A generic date next to Scheduled is insufficient.
@@ -274,89 +291,6 @@ def _qualified_page(dom, channel_id: str, page_number: int, result: dict) -> dic
     return page
 
 
-_SCHEDULE_CELLS = r"""
-const visible = e => e.isConnected && e.getClientRects().length;
-const rows = [...document.querySelectorAll('ytcp-video-row')].filter(row => visible(row) &&
-    [...row.querySelectorAll('a[href]')].some(link => link.origin === location.origin &&
-        link.pathname === '/video/' + arguments[0] + '/edit'));
-if (rows.length !== 1) return null;
-const cells = ['.tablecell-date','.tablecell-visibility'].map(sel => [...rows[0].querySelectorAll(sel)].filter(visible));
-return cells.every(group => group.length === 1) ? cells.map(group => group[0]) : null;
-"""
-
-_SCHEDULE_TOOLTIP = r"""
-const [cell, video] = arguments;
-const row = cell.closest('ytcp-video-row');
-if (!cell.isConnected || !cell.matches(':hover') || !row ||
-    ![...row.querySelectorAll('a[href]')].some(link => link.origin === location.origin &&
-        link.pathname === '/video/' + video + '/edit')) return null;
-return [...document.querySelectorAll('ytcp-paper-tooltip-placeholder #tooltip')].filter(n =>
-    n.getClientRects().length && getComputedStyle(n).visibility === 'visible' && n.innerText.trim())
-    .map(n => n.innerText.trim());
-"""
-
-
-def _hover_slot(driver, video, unchanged):
-    """Bind Studio's shared tooltip to a fresh hover over this visible row only."""
-    from selenium.webdriver.common.action_chains import ActionChains
-    from selenium.webdriver.support.ui import WebDriverWait
-
-    cells = driver.execute_script(_SCHEDULE_CELLS, video)
-    if not cells or not unchanged():
-        return None
-    date, visibility = cells
-    wait = WebDriverWait(driver, 3, poll_frequency=0.2)
-    ActionChains(driver).move_to_element(date).perform()
-    wait.until(lambda d: d.execute_script(_SCHEDULE_TOOLTIP, date, video) == [])
-    if not unchanged():
-        return None
-    ActionChains(driver).move_to_element(visibility).perform()
-    last = None
-
-    def stable(d):
-        nonlocal last
-        hints = d.execute_script(_SCHEDULE_TOOLTIP, visibility, video)
-        current = hints[0] if isinstance(hints, list) and len(hints) == 1 else None
-        result, last = current if current == last else None, current
-        return result
-
-    hint = wait.until(stable)
-    return hint if unchanged() else None
-
-
-def _with_visibility_times(driver, page):
-    """Fill date-only Scheduled rows from Studio, never from a local reservation."""
-    enriched = list(page['rows'])
-    for i, row in enumerate(page['rows']):
-        if (not isinstance(row, dict) or row.get('schedule_text') != 'Scheduled' or row.get('date_label')
-                or not isinstance(row.get('video_id'), str) or not _VIDEO_ID.fullmatch(row['video_id'])
-                or not isinstance(row.get('date_text'), str)):
-            continue
-        lines = row['date_text'].strip().splitlines()
-        if len(lines) != 2 or lines[1].strip() != 'Scheduled' or not _date_value(lines[0]):
-            continue
-        try:
-            handle = driver.current_window_handle
-            def unchanged():
-                return (isinstance(handle, str) and bool(handle) and driver.current_window_handle == handle
-                        and driver.execute_script(SCHEDULED_PAGE_SCRIPT) == page and driver.current_window_handle == handle)
-
-            hint = _hover_slot(driver, row['video_id'], unchanged)
-            if (not isinstance(hint, str) or len(hint) > 4096
-                    or not re.search(r'\bscheduled to become public on\b', hint, re.I)):
-                break
-            candidate = dict(row, schedule_text='Scheduled\n' + hint)
-            parsed = parse_scheduled_row(candidate)
-            if not parsed or parsed['date'] != _date_value(lines[0]) or not unchanged():
-                break
-            enriched[i] = candidate
-        except VerificationHandoff:
-            raise
-        except Exception:
-            break  # Preserve the unresolved row. The caller refuses incomplete inventory.
-    return dict(page, rows=enriched)
-
-
 def _append_page_rows(page: dict, result: dict, seen: set, seen_pages: set) -> bool:
     rows = page["rows"]
     fingerprint = tuple((str(row.get("video_id", ""))[:512], str(row.get("schedule_text", ""))[:4097])
@@ -394,9 +328,13 @@ def collect_scheduled_inventory(dom, channel_id: str, *, max_pages: int = MAX_PA
         result["issues"] = ["inventory_request_invalid"]
         return result
     seen, seen_pages = set(), set()
+    original = getattr(dom.driver, "current_window_handle", None)
     for page_number in range(1, max_pages + 1):
         page = _qualified_page(dom, channel_id, page_number, result)
-        if page is None or not _append_page_rows(_with_visibility_times(dom.driver, page), result, seen, seen_pages):
+        if (page is not None and getattr(dom.driver, "current_window_handle", None) != original):
+            result["issues"].append("calendar_tab_changed")
+            break
+        if page is None or not _append_page_rows(page, result, seen, seen_pages):
             break
         next_page = page.get("next_page")
         if type(next_page) is not bool:

@@ -87,6 +87,27 @@ def test_header_save_preserves_claim_and_readback_boundary(owned_editor, availab
         assert calls == {"clicks": 0, "refreshes": 0}
 
 
+@pytest.mark.parametrize("change", ["dialog", "tab", "other_save", "disabled"])
+def test_header_save_rechecks_before_claim(owned_editor, change):
+    dom, state, calls, owner = owned_editor
+    button = dom.wait_for_clickable()
+    button.is_displayed = button.is_enabled = lambda: True
+    seen = []
+    def candidate():
+        if seen:
+            return {"header_save": None if change == "other_save" else button}
+        seen.append(True)
+        if change == "dialog": state["prompt_open"] = True
+        if change == "tab": dom.driver.current_window_handle = "other"
+        if change == "disabled": state["save_disabled"] = True
+        return {"header_save": button}
+    dom._native_header_save = candidate
+    with pytest.raises(policy.VideoPolicyBlocked):
+        dom.click_save()
+    assert calls == {"clicks": 0, "refreshes": 0}
+    assert not owner._read_json(owner.state_path, {}).get("video_effect_claims")
+
+
 def test_actual_save_reload_exact_metadata_settles_real_private_claim(owned_editor):
     dom, state, calls, owner = owned_editor
     dom.edit_title("Verified title")

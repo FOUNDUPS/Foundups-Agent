@@ -754,3 +754,26 @@ def test_native_cli_inspection_rejects_missing_identity_or_conflicting_modes(mon
         cli.main(arguments)
     assert caught.value.code == 2
     invoked.assert_not_called()
+
+
+@pytest.mark.parametrize("mode", ["routine", "opt_in", "legacy", "unresolved", "no_history"])
+def test_routine_schedule_reuses_exact_tracker_without_navigation(tmp_path, monkeypatch, mode):
+    from modules.communication.livechat.src import operator_command_queue as queue
+    owner = bound_scheduler()
+    owner.channel_tz = "Asia/Tokyo"
+    owner.tracker = tracker_owner.ScheduleTracker(CHANNEL, tmp_path)
+    day = "Nov 2, 2099"
+    owner.tracker.schedule = {day: 1}
+    owner.tracker.video_ids = {day: [VIDEO]}
+    owner.tracker.occupied_slots = [{"video_id": VIDEO, "date": day, "time": "3:30 PM"}]
+    owner.tracker.save()
+    owner.tracker._load()
+    if mode == "legacy":
+        owner.tracker.occupied_slots = []
+    if mode == "no_history":
+        owner.tracker = tracker_owner.ScheduleTracker(CHANNEL, tmp_path / "empty")
+    monkeypatch.setenv("YT_SCHEDULER_DO_SYNC", "true" if mode == "opt_in" else "false")
+    monkeypatch.setattr(queue, "get_unresolved_scheduling_claims",
+                        lambda _: [{"video_id": OTHER}] if mode == "unresolved" else [])
+    assert owner._resume_routine_calendar() is (mode == "routine")
+    assert owner.tracker.calendar_ready is (mode == "routine")

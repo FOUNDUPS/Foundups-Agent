@@ -459,6 +459,19 @@ class ScheduleTracker:
     def _calendar_entries(self):
         return [*self.occupied_slots, *self.reservations.values()]
 
+    def resume_calendar(self, timezone):
+        """Resume only exact persisted slots. Older count-only trackers need one sync."""
+        if not self.persist or not self.occupied_slots:
+            return False
+        slots = {(r["date"], r["video_id"]) for r in self.occupied_slots}
+        ids = {(day, vid) for day, videos in self.video_ids.items() for vid in videos}
+        if (slots != ids or len(slots) != sum(self.schedule.values())
+                or any(self.schedule.get(day) != len(videos) for day, videos in self.video_ids.items())):
+            return False
+        self._inventory_qualified = True
+        self.bind_calendar_timezone(timezone)
+        return True
+
     def bind_calendar_timezone(self, timezone):
         """Validate every observed/pending wall time before enabling allocation."""
         self.calendar_ready = False

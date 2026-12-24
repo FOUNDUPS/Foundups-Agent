@@ -47,19 +47,19 @@ SUITES = {
         'modules/ai_intelligence/ai_overseer/tests/test_wsp_framework_sentinel.py',
         'modules/infrastructure/cli/tests/test_console_prompt.py',
         'modules/communication/moltbot_bridge/tests/test_supervisor_model_startup.py')),
-    'inventory': (103, '5a4710007879f9f7a4aed06e2e9b4dc02233caad34bb1b4f4588aca2abe53ff5', (
+    'inventory': (113, 'b02108132d0adb48a482c0985e544b07251b19029b7612d606f3b27567a0b564', (
         SCHEDULER_TESTS + 'test_scheduled_inventory.py',
         SCHEDULER_TESTS + 'test_visibility_filter_enforcement.py',
         SCHEDULER_TESTS + 'test_schedule_audit_breadcrumb.py')),
     'rotation': (35, '664830788a43165c40b0166e2f7736d63cc06e1f73346db9b1d1f2cb1a0bc07d', (
         SCHEDULER_TESTS + 'test_schedule_rotation_fairness.py',)),
-    'directives': (115, 'b22273c0c12e48318caadaa17a3e2a3385089ed600688a1f9024411e9bbe05b3', (
+    'directives': (124, '3c02a7200c6850d6245b253167d2ea1da7e16afb2424a5b4a7a25ff44fcdaff0', (
         SCHEDULER_TESTS + 'test_presave_audit.py',
         SCHEDULER_TESTS + 'test_video_policy_consumers.py',
         SCHEDULER_TESTS + 'test_video_policy_save_readback.py',
         SCHEDULER_TESTS + 'test_video_policy_inline.py',
         'modules/communication/youtube_shorts/tests/test_operator_upload_policy.py')),
-    'calendar': (283, '6f023a55efaa1140f8efee0c5f4e0cdfdb4c5142859be4fb022d691be91c2dd8', (
+    'calendar': (310, 'dc0d3d1c384f7a6d95ac773d53d50a6dd54652c92e9110cd7da6f1d8dde59d89', (
         'modules/communication/livechat/tests/test_operator_stream_schedule.py',
         'modules/communication/livechat/tests/test_operator_recorded_stream_schedule.py',
         SCHEDULER_TESTS + 'test_stream_schedule_calendar.py',
@@ -69,7 +69,7 @@ SUITES = {
 # Reviewed literals only; no caller-provided JavaScript or runtime browser.
 NODE_FIXTURES = {
     SCHEDULER_TESTS + 'test_native_detail_controls.py':
-        ('DETAIL_DOM', '5de904c26ba5e00259f91dc098a5ad8a0e17b77cf6f213bf0cbf9e486420aa9e'),
+        ('DETAIL_DOM', 'c809ef59f442f1d7b5a3b01853a0d5db3e8ac25efb0f8b8749d75233f5000607'),
     'modules/communication/video_comments/tests/test_studio_row_identity.py':
         ('STUDIO_DOM', 'c93324766519e5b7d15a60990df6c816ba12cee04fcad5b6e0436147f1350e5c'),
     'modules/communication/video_comments/tests/test_reply_editor_input.py':

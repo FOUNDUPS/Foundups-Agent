@@ -365,7 +365,8 @@ class YouTubeShortsScheduler:
                 self.tracker.calendar_ready = False
                 try:
                     self.tracker._load()
-                    if not await self._sync_scheduled_videos():
+                    routine = video_ids is None and getattr(self, "stream_schedule_request", None) is None
+                    if not (routine and self._resume_routine_calendar()) and not await self._sync_scheduled_videos():
                         return {'channel_id': self.channel_id, 'status': 'blocked',
                                 'reason': 'calendar_inventory_or_legacy_claim_unresolved',
                                 'hold_reason': getattr(self, '_calendar_hold_reason', None) or 'calendar_inventory_unverified',
@@ -1093,8 +1094,23 @@ class YouTubeShortsScheduler:
         # Pass completed normally (not aborted).
         return False
 
+    def _resume_routine_calendar(self):
+        """Use the saved tracker for ordinary runs, as before stream-selected batches."""
+        if os.getenv("YT_SCHEDULER_DO_SYNC", "false").lower() in ("1", "true", "yes"):
+            return False
+        from modules.communication.livechat.src.operator_command_queue import get_unresolved_scheduling_claims
+        pending = {row["video_id"] for row in get_unresolved_scheduling_claims(self.channel_id)}
+        if not pending.issubset(self.tracker.reservations):
+            return False
+        if self.tracker.resume_calendar(self.channel_tz) is not True:
+            return False
+        self._unresolved_schedule_ids = pending
+        self._calendar_hold_reason = self._scheduled_inventory = None
+        logger.info("[SCHEDULER] Resuming routine scheduling from the saved channel tracker")
+        return True
+
     async def _sync_scheduled_videos(self):
-        """Mandatory full calendar read before live allocation, selected or not."""
+        """Read Studio for selected batches, explicit sync or incomplete local history."""
         self._calendar_hold_reason = None
         self._unresolved_schedule_ids = set()
         try:

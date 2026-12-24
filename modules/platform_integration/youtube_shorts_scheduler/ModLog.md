@@ -2,7 +2,7 @@
 
 ## 2026-12-24 — Resume a verified Studio schedule
 
-Wait for the first Scheduled page to replace stale Unlisted rows. Read a missing publication time from the same row's stable visibility tooltip and cross-check its displayed date. Keep legacy video claims open when a unique WRE request proves only that the intended slot has elapsed. Require a complete current inventory before allocating any other video.
+Restore direct date and time entry from the channel tracker for ordinary runs. The frozen-stream change in 7501316106 had made full calendar sync mandatory for every run. Keep explicit sync, selected batches and incomplete history on the Studio path. Wait for a changed filter to finish and cross-check Studio's native scheduled publication instant with its visible day. Keep legacy video claims open when a unique WRE request proves only that the intended slot has elapsed. Require a complete current inventory before allocating any other video.
 
 Preserve exact multiline descriptions and observe the native details header after Save. Recognize a local timezone only when the picker explicitly identifies the local default and the browser zone and both offsets agree with the configured zone. Distinguish the popup's Done action from the final header Save.
 

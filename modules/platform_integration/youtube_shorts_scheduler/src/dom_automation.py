@@ -2817,7 +2817,20 @@ class YouTubeStudioDOM:
             audit_schedule(session, snapshot)
         return session
 
-    def _submit_policy_save(self, callback):
+    def _native_header_save(self):
+        from .video_policy import DETAIL_ACTION_SCRIPT
+        return self.driver.execute_script(DETAIL_ACTION_SCRIPT + """
+            const action = studioDetailAction('Save');
+            if (action === undefined) return null;
+            const buttons = action && [...action.querySelectorAll('button')]
+                .filter(n => n.getClientRects().length && n.getBoundingClientRect().height > 0);
+            const others = [...document.querySelectorAll('ytcp-button#save-button, button#save-button')]
+                .filter(n => n.getClientRects().length && n !== action && !action?.contains(n));
+            return {header_save: action && !others.length && !studioDetailDisabled(action) && buttons.length <= 1
+                ? (buttons[0] || action) : null};
+        """)
+
+    def _submit_policy_save(self, callback, *, header_control=None):
         from .video_policy import VideoPolicyBlocked, PreSaveAuditBlocked, require_public_gate, claim_save
         session = self._guard_policy_save()
         if (getattr(self, '_policy_scheduling', False) and getattr(self, '_policy_calendar_required', False)
@@ -2827,6 +2840,16 @@ class YouTubeStudioDOM:
                 and getattr(self, '_schedule_picker_verified', None) != session.requested_schedule):
             raise PreSaveAuditBlocked('presave_audit:studio_schedule_unverified')
         require_public_gate()
+        if header_control is not None:
+            from .video_policy import DETAIL_SNAPSHOT_SCRIPT
+            snapshot = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+            session.check(snapshot)
+            native = self._native_header_save()
+            if (not session.window_handle or self.driver.current_window_handle != session.window_handle
+                    or snapshot.get("prompt_open") is not False or snapshot.get("save_disabled") is not False
+                    or not isinstance(native, dict) or native.get("header_save") != header_control
+                    or not header_control.is_displayed() or not header_control.is_enabled()):
+                raise VideoPolicyBlocked("header_save_unverified")
         if getattr(self, '_policy_scheduling', False) and getattr(self, '_policy_calendar_required', False):
             reserve = getattr(self, '_policy_before_schedule_submit', None)
             if not callable(reserve):
@@ -2981,20 +3004,13 @@ class YouTubeStudioDOM:
 
         # Use the same single header action as the saved-state observer. Only
         # older surfaces without this action should need legacy selectors.
-        from .video_policy import DETAIL_ACTION_SCRIPT, VideoPolicyBlocked
-        native = self.driver.execute_script(DETAIL_ACTION_SCRIPT + """
-            const action = studioDetailAction('Save');
-            if (action === undefined) return null;
-            const buttons = action && [...action.querySelectorAll('button')]
-                .filter(n => n.getClientRects().length && n.getBoundingClientRect().height > 0);
-            return {header_save: action && !studioDetailDisabled(action) && buttons.length <= 1
-                ? (buttons[0] || action) : null};
-        """)
+        from .video_policy import VideoPolicyBlocked
+        native = self._native_header_save()
         if isinstance(native, dict) and "header_save" in native:
             control = native["header_save"]
             if control is None or not control.is_displayed() or not control.is_enabled():
                 raise VideoPolicyBlocked("header_save_unverified")
-            self._submit_policy_save(control.click)
+            self._submit_policy_save(control.click, header_control=control)
             time.sleep(2.0)
             return self._readback_policy_save()
 

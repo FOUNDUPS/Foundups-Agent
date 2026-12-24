@@ -496,33 +496,18 @@ def test_two_matching_native_filtered_empty_frames_establish_terminal_calendar(m
         assert "empty_calendar_changed" in result["issues"]
 
 
-@pytest.mark.parametrize('case', ['valid', 'wrong_day', 'changed', 'moved', 'no_time', 'two_times',
-                                 'uploaded', 'foreign_zone', 'timeout', 'no_tooltip'])
-def test_date_only_schedule_needs_fresh_matching_hover(monkeypatch, case):
-    row = dict(video_id=FIRST, schedule_text='Scheduled', date_text='Nov 4, 2099\nScheduled', date_label='')
-    page = {'rows': [row]}
-    driver = Mock(current_window_handle='one')
-    driver.execute_script.return_value = page
-    def hover(browser, video, unchanged):
-        assert video == FIRST and unchanged()
-        if case == 'timeout':
-            raise TimeoutError
-        if case == 'no_tooltip':
-            return None
-        if case == 'moved':
-            driver.current_window_handle = 'two'
-        if case == 'changed':
-            driver.execute_script.return_value = {'rows': []}
-        label = 'Uploaded on' if case == 'uploaded' else 'This video is scheduled to become public on'
-        day = '3' if case == 'wrong_day' else '4'
-        clock = '' if case == 'no_time' else ' at 8:30\u202fPM'
-        suffix = {'two_times': ' 9:00 PM', 'foreign_zone': ' EST'}.get(case, '')
-        return f'{label} November {day}, 2099{clock}{suffix}'
-    monkeypatch.setattr(inv, '_hover_slot', hover)
-    enriched = inv._with_visibility_times(driver, page)
-    assert row['schedule_text'] == 'Scheduled'
-    parsed = inv.parse_scheduled_row(enriched['rows'][0])
-    if case == 'valid':
-        assert parsed['time'] == '8:30 PM' and parsed['date'] == 'Nov 4, 2099'
+@pytest.mark.parametrize("case", ["valid", "missing", "moved", "malformed", "upload_date"])
+def test_direct_native_publish_instant_requires_matching_scheduled_day(case):
+    row = {"video_id": FIRST, "schedule_text": "Scheduled", "date_text": "Nov 4, 2099\nScheduled",
+           "local_zone": "UTC"}
+    from datetime import datetime, timezone
+    row["publish_seconds"] = str(int(datetime(2099, 11, 4, 17, 15, tzinfo=timezone.utc).timestamp()))
+    if case == "missing": del row["publish_seconds"]
+    if case == "moved": row["date_text"] = "Nov 5, 2099\nScheduled"
+    if case == "malformed": row["publish_seconds"] = "unknown"
+    if case == "upload_date": row["date_text"] = "Nov 4, 2099\nUploaded"
+    parsed = inv.parse_scheduled_row(row)
+    if case == "valid":
+        assert parsed["time"] == "5:15 PM" and parsed["date"] == "Nov 4, 2099"
     else:
         assert parsed is None
