@@ -482,11 +482,20 @@ def _visibility_cell_matches(schedule_text: object, visibility: str) -> bool:
 
 
 def _is_pending_upload_row(row: object, visibility: str = "unlisted") -> bool:
-    """True for unprocessed Studio 'Pending' rows surfaced inside the Unlisted filter."""
+    """True for unprocessed 'Pending' or linkless aborted Studio upload rows under Unlisted."""
     if str(visibility or "").strip().casefold() != "unlisted" or not isinstance(row, dict):
         return False
     lines = [ln.strip().casefold() for ln in str(row.get("schedule_text") or "").splitlines() if ln.strip()]
-    return lines == ["pending"]
+    if lines == ["pending"]:
+        return True
+    return (
+        row.get("video_id") == ""
+        and not lines
+        and not str(row.get("date_text") or "").strip()
+        and row.get("publish_seconds") is None
+        and isinstance(row.get("title"), str)
+        and bool(row.get("title").strip())
+    )
 
 
 def collect_unlisted_title_inventory(
@@ -573,6 +582,18 @@ def _collect_unlisted(dom, channel_id, title, *, max_pages, all_shorts, should_s
                 return result
             diagnostics['rows_seen'] += len(rows)
             for row in rows:
+                if (
+                    all_shorts
+                    and content_type == 'upload'
+                    and isinstance(row, dict)
+                    and _is_pending_upload_row(row, 'unlisted')
+                ):
+                    draft_key = row.get('video_id') or f"draft:{row.get('title', '').strip()}"
+                    if draft_key in seen or (row.get('video_id') and not _VIDEO_ID.fullmatch(row['video_id'])):
+                        result['reason'] = 'unlisted_row_unqualified'
+                        return result
+                    seen.add(draft_key)
+                    continue
                 if (not isinstance(row, dict) or not isinstance(row.get('video_id'), str)
                         or not _VIDEO_ID.fullmatch(row['video_id']) or row['video_id'] in seen
                         or not isinstance(row.get('title'), str)):

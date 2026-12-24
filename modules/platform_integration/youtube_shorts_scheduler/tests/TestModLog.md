@@ -1,3 +1,7 @@
+## 2026-12-25 — Layer 9 & Layer 10 live YouTube DAE closure regressions
+
+- Added `test_layer9_layer10_closure.py` (5 cases): word-boundary `StudioAskIndexer._detect_wrong_context` (`"troops"` vs `"Oops"`), linkless aborted Studio upload draft pagination & `collect_unlisted_inventory(..., content_type="upload")`, cross-surface `short`<->`upload` scheduled-claim coverage in `YouTubeShortsScheduler._sync_scheduled_videos`, `_can_restore_origin_without_account_split` + canonical `long_form_calendar_unqualified` Phase 2 Indexing release, and `YouTubeStudioDOM.click_save` hidden-dialog filtering + `ytcp-button#save`.
+
 ## 2026-12-24 — Workload-aware scheduling & indexing priority + empty-channel exponential backoff (`Layer 7`)
 
 - Added `test_workload_priority_layer7.py` (4 cases): `_refill_rotation` demotion of verified `0`-unlisted channels (`Us Story Time`, `HornetHunter.com`) below `UnDaoDu`/`Move2Japan`/`antifaFM`/`FoundUps` and surplus tie-breaking by `-last_unlisted_count`; exponential empty-audit cooldown (`30m -> 60m -> ... -> 4h`) with immediate reset on new upload; `_prioritize_indexing_channels` ranking `UnDaoDu` (`#1` on Chrome) and `FoundUps` (`#1` on Edge) with adaptive batch boost (`3 -> 6` videos/pass) while demoting empty channels; and `run_video_indexing_cycle` skipping `empty_catalog_cooldown` channels without browser round-trips.

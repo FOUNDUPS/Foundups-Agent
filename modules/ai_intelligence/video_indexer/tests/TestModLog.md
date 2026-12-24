@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-25 — Word-boundary Ask Studio wrong-context regression (`Layer 10`)
+
+- Covered `StudioAskIndexer._detect_wrong_context` word-boundary matching (`"troops"` vs `"Oops"` / `"This page isn't available"`) in `modules/platform_integration/youtube_shorts_scheduler/tests/test_layer9_layer10_closure.py` alongside `test_studio_ask_channel_context.py`.
+
 ## 2026-12-25 — Long-Form `upload` Ask Studio timeout scaling & stale `.ask-pending` orphan recovery (`Layer 8`)
 
 - Added `test_clean_editor_and_upload_ask_layer8.py` (3 cases): `_effective_timeouts` scaling for `content_type="upload"` (`150.0s`/`240.0s` + env overrides) while preserving custom instance overrides; `_clear_stale_catalog_orphan_claim` clearing stale in-flight orphan claims while preserving `studio_source_unavailable` receipts and recent claims; and verified `0`-row catalog `complete_for_visible_catalog=True` qualification.

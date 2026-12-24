@@ -101,6 +101,26 @@ _SKIP_COOLDOWN_SECONDS = int(os.getenv("YT_SCHEDULE_SKIP_COOLDOWN", "1800"))  # 
 _MAX_EMPTY_COOLDOWN_SECONDS = int(os.getenv("YT_EMPTY_CHANNEL_MAX_COOLDOWN", "14400"))  # 4h cap for repeated empty audits
 
 
+def _extract_studio_channel_id(url: object) -> Optional[str]:
+    """Extract the `UC...` channel ID from a channel-scoped YouTube Studio URL, or None."""
+    if not isinstance(url, str) or not url.strip():
+        return None
+    from urllib.parse import urlsplit
+    parts = [p for p in urlsplit(url.strip()).path.split("/") if p]
+    if len(parts) >= 2 and parts[0] == "channel" and parts[1].startswith("UC"):
+        return parts[1]
+    return None
+
+
+def _can_restore_origin_without_account_split(origin_url: object, current_url: object) -> bool:
+    """Allow raw `driver.get(origin_url)` only when it will not split Studio Brand-Account cookies."""
+    origin_cid = _extract_studio_channel_id(origin_url)
+    current_cid = _extract_studio_channel_id(current_url)
+    if origin_cid and current_cid and origin_cid != current_cid:
+        return False
+    return True
+
+
 def _load_schedule_cache() -> dict:
     """Load the per-channel scheduling cache."""
     try:
@@ -1743,8 +1763,20 @@ def run_multi_channel_scheduler(
                                     for _ in range(vps_errors):
                                         vitals.record_op(success=False)
 
-                                # Store video results alongside shorts
-                                results["channels"][f"{channel_key}_videos"] = vps_results
+                                # Store video results alongside shorts; normalize pure no-write
+                                # optional Long-Form refusals so qualified Shorts release Phase 2 Indexing.
+                                if vps_local_inv_only and vps_scheduled == 0:
+                                    results["channels"][f"{channel_key}_videos"] = {
+                                        "channel_id": expected_channel_id,
+                                        "requested_channel_id": expected_channel_id,
+                                        "status": "blocked",
+                                        "reason": "long_form_calendar_unqualified",
+                                        "total_errors": 0,
+                                        "total_scheduled": 0,
+                                        "scheduled": [],
+                                    }
+                                else:
+                                    results["channels"][f"{channel_key}_videos"] = vps_results
                             else:
                                 print(f"[VIDEO] Navigation to Videos tab failed for {channel_key}")
                         except Exception as vps_err:
@@ -1891,19 +1923,23 @@ def run_multi_channel_scheduler(
     # 2026-01-30: Save schedule cache for next cycle's pre-checks
     _save_schedule_cache(schedule_cache)
 
-    # 2026-01-30: RESTORE browser to origin URL after scheduling rotation.
-    # Without this, the browser stays on the LAST channel's Studio page,
-    # which confuses the next comment engagement cycle (it detects
-    # the wrong channel as "active" and reorders incorrectly).
+    # 2026-01-30: RESTORE browser to origin URL after scheduling rotation only when
+    # doing so does not split a Studio Brand-Account Manager session across channel IDs.
     if origin_url and len(channels) > 1:
         try:
             current_url = driver.current_url
             if current_url != origin_url:
-                print(f"[RESTORE] Returning browser to origin channel...")
-                driver.get(origin_url)
-                import time as _restore_time
-                _restore_time.sleep(3)
-                print(f"[RESTORE] Browser restored to: {origin_url[:80]}...")
+                if _can_restore_origin_without_account_split(origin_url, current_url):
+                    print(f"[RESTORE] Returning browser to origin channel...")
+                    driver.get(origin_url)
+                    import time as _restore_time
+                    _restore_time.sleep(3)
+                    print(f"[RESTORE] Browser restored to: {origin_url[:80]}...")
+                else:
+                    print(
+                        "[RESTORE] Skipping cross-account raw URL restore to avoid "
+                        "Studio Brand-Account split-brain session"
+                    )
             else:
                 print(f"[RESTORE] Browser already on origin — no restore needed")
         except Exception as restore_err:

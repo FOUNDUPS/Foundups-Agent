@@ -2642,12 +2642,35 @@ class YouTubeStudioDOM:
                     for key in ('channel_id', 'url', 'chip_texts', 'search_text', 'rows'))):
             raise RuntimeError('pagination_scope_changed')
 
+        def _is_aborted_upload_draft_row(row):
+            return (
+                isinstance(row, dict)
+                and row.get('video_id') == ''
+                and not str(row.get('schedule_text') or '').strip()
+                and not str(row.get('date_text') or '').strip()
+                and row.get('publish_seconds') is None
+                and isinstance(row.get('title'), str)
+                and bool(row.get('title').strip())
+            )
+
         def row_ids(snapshot):
             rows = snapshot.get('rows') if isinstance(snapshot, dict) else None
             if not isinstance(rows, list) or not rows or len(rows) > 1000:
                 return None
-            ids = [row.get('video_id') if isinstance(row, dict) else None for row in rows]
-            return tuple(ids) if all(isinstance(vid, str) and vid for vid in ids) else None
+            tokens = []
+            has_real_id = False
+            for row in rows:
+                if not isinstance(row, dict):
+                    return None
+                vid = row.get('video_id')
+                if isinstance(vid, str) and vid:
+                    tokens.append(vid)
+                    has_real_id = True
+                elif _is_aborted_upload_draft_row(row):
+                    tokens.append(f"draft:{row['title'].strip()}")
+                else:
+                    return None
+            return tuple(tokens) if has_real_id else None
 
         original = row_ids(before)
         if (original is None or before.get('loading') is not False
@@ -3139,10 +3162,13 @@ class YouTubeStudioDOM:
         pre_save_delay = float(os.getenv("YT_SCHEDULER_PRE_SAVE_DELAY_SEC", "1.0"))
         time.sleep(pre_save_delay)
 
-        # Best-effort: wait for the visibility dialog to disappear so it doesn't intercept clicks.
+        # Best-effort: wait for any visible visibility dialog to disappear so it doesn't intercept clicks.
         try:
             WebDriverWait(self.driver, 6).until(
-                lambda d: not d.find_elements(By.CSS_SELECTOR, "tp-yt-paper-dialog#dialog")
+                lambda d: not [
+                    el for el in d.find_elements(By.CSS_SELECTOR, "tp-yt-paper-dialog#dialog")
+                    if el.is_displayed()
+                ]
             )
         except VerificationHandoff:
             raise
@@ -3167,9 +3193,12 @@ class YouTubeStudioDOM:
             return self._readback_policy_save()
 
         candidates = [
+            (By.CSS_SELECTOR, "ytcp-button#save button"),
+            (By.CSS_SELECTOR, "ytcp-button#save"),
             (By.CSS_SELECTOR, "ytcp-button#save-button button"),
             (By.CSS_SELECTOR, "ytcp-button#save-button"),
             (By.CSS_SELECTOR, "button#save-button"),
+            (By.XPATH, "//ytcp-button[@id='save']//button"),
             (By.XPATH, "//ytcp-button[@id='save-button']//button"),
             (By.XPATH, "//button[@id='save-button']"),
             (By.XPATH, "//button[.//span[normalize-space(text())='Save']]"),

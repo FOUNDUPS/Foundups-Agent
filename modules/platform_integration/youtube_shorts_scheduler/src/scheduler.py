@@ -1231,6 +1231,16 @@ class YouTubeShortsScheduler:
             self._unresolved_schedule_ids = {c['video_id'] for c in claims}
             missing = [c for c in claims if c['video_id'] not in covered]
             elapsed = elapsed_schedule_claims(self.channel_id, missing)
+            if any(c['video_id'] not in elapsed for c in missing) and ct != 'short':
+                sibling_cps = ContentPageScheduler(self.driver, self.dom)
+                if sibling_cps.navigate_to_scheduled(self.channel_key) is True:
+                    sibling_inv = self.dom.read_scheduled_inventory(self.channel_id)
+                    if qualified_inventory(sibling_inv, self.channel_id):
+                        covered |= {v['video_id'] for v in sibling_inv['videos']}
+                        missing = [c for c in claims if c['video_id'] not in covered]
+                        elapsed = elapsed_schedule_claims(self.channel_id, missing)
+                if sibling_cps.navigate_to_scheduled(self.channel_key, **nav_kw) is not True:
+                    return False
             if elapsed:
                 logger.info('[SCHEDULER] %d past requests isolated from future allocation. '
                             'Their video claims remain unresolved.', len(elapsed))
