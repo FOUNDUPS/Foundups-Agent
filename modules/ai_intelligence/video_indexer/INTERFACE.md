@@ -1,5 +1,14 @@
 # Video Indexer Interface
 
+## `studio_ask_seo` Skill & SEO Copy Helpers — 2026-12-24
+
+`modules.ai_intelligence.video_indexer.skillz.studio_ask_seo.seo_engine` (re-exporting canonical pure helpers from `src.copy_review`):
+- `audit_video_seo(title, description, *, video_id="", content_type="short", index=None) -> list[str]`: flags `seo_title_filename_or_stub`, `seo_title_weak_topic_alignment`, `seo_description_thin`, `seo_chapters_missing` (Long-Form `upload`), and `seo_creation_fields_missing` alongside `metadata_audit_issues`.
+- `build_seo_ask_prompt(title, video_id, *, content_type="short", channel_entry=None, winning_topics=()) -> str`: single-line, video-pinned Ask Studio JSON prompt enriched with format rules, channel voice (`made_for_kids`), and `_rsi_view_cohort.json` winning themes.
+- `compose_seo_copy(title, description, payload, video_id, *, content_type="short", seo_issues=()) -> tuple[str, str]`: upgrades weak/RSI titles, enriches thin descriptions while preserving authored URLs/hashtags, and appends `0:00`-anchored YouTube `Chapters:` on Long-Form `upload` videos.
+- `select_related_longform_video(channel_key, short_video_id, short_index, *, short_title="") -> dict | None`: selects highest-overlap same-channel Long-Form Video (`upload` / `>= 180s`) for YouTube Studio Short `Related video` linking.
+- `await execute_skill(action="audit" | "build_prompt" | "compose_copy" | "select_related", ...) -> dict`.
+
 ## Studio review and archival evidence — 2026-12-24
 
 The transcript_ask adapter exposes assess_editor for an already verified editor. It stores normalized digests in studio_copy_review. The scheduler may use an exact current match to request review. A digest or a notice alone never authorizes a Save.

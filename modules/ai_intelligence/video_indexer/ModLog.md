@@ -1,5 +1,11 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-24 — `studio_ask_seo` Title/Description/Chapter SEO Audit Skill & Shorts Related-Video Matcher
+
+- Added `skillz/studio_ask_seo/{SKILLz.md, seo_engine.py}` backed by canonical `copy_review.py` owners (`audit_video_seo`, `build_seo_ask_prompt`, `build_youtube_chapters`, `compose_seo_copy`, `select_related_longform_video`, `seo_enhance_enabled`) and `ask_answer.usable_creation_fields` without duplicating browser/Save executors (WSP 77, WSP 84, WSP 95, WSP 97).
+- Upgraded `StudioAskIndexer._build_video_prompt` with unified first-pass SEO title auditing (`suggested_title` <= 100 chars replacing raw date/filename/stub phrasing) and above-the-fold `viewer_description` (hook in first 160 chars) while preserving the single-line video-ID-pinned JSON schema.
+- Added `select_related_longform_video` to match Shorts (`short`) against same-channel Long-Form Videos (`upload` / `schedule_upload_<id>.json` / verified segments `>= 180s` such as 5-minute highlights) by topic/title overlap (fail-closed against self, other Shorts, and zero-overlap videos).
+
 ## 2026-12-24 — Ask Studio topic + winning-cohort hashtag weave & UI-TARS editor-field validation
 
 - Integrated topic + winning-cohort (`_rsi_view_cohort.json`) + channel hashtag weaving before `[Ask Studio video index ...]` on newly authored/missing Unlisted descriptions and `rsi_enhance=True` passes while preserving human-authored descriptions and standalone pasted JSON (`test_ask_m2m_hashtags_and_tars_validation.py`). WSP 15, 22, 77, 97.

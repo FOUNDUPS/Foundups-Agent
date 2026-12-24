@@ -37,6 +37,9 @@ from .schedule_inventory import _DATE, _date_value, collect_public_inventory, qu
 from .video_policy import DETAIL_SNAPSHOT_SCRIPT, VideoPolicyBlocked, detail_identity, require_public_gate, scheduling_policy
 
 
+RSI_LIFT_LEDGER_FILENAME = "_rsi_lift_experiments.json"
+
+
 def apply_enabled() -> bool:
     """True only when 012 explicitly authorizes scheduled low-view slot moves."""
     return os.getenv("YT_RESCHEDULE_APPLY", "0").strip() == "1"
@@ -166,6 +169,11 @@ def extract_top_performer_insights(
                             if len(cleaned) >= 2:
                                 tag_weights[f"#{cleaned}"] += weight
 
+    lift_summary = evaluate_rsi_lift(channel_key, rows, base_dir=base_dir)
+    for tag, lift_bonus in (lift_summary.get("positive_hashtag_lift") or {}).items():
+        if isinstance(tag, str) and isinstance(lift_bonus, (int, float)) and lift_bonus > 0:
+            tag_weights[tag] += max(1, int(round(lift_bonus)))
+
     return {
         "channel": channel_key,
         "updated_at": datetime.now(timezone.utc).isoformat(),
@@ -173,6 +181,132 @@ def extract_top_performer_insights(
         "winning_hashtags": [tag for tag, _ in tag_weights.most_common(5)],
         "winning_topics": [topic for topic, _ in topic_weights.most_common(5)],
         "median_top_title_len": int(median(title_lengths)) if title_lengths else None,
+        "lift_summary": lift_summary,
+    }
+
+
+def record_rsi_experiment(
+    channel_key: str,
+    *,
+    video_id: str,
+    action: str,
+    baseline_views: int,
+    hashtags: Sequence[str] = (),
+    slot_et: Optional[str] = None,
+    content_type: str = "short",
+    base_dir: Optional[Path] = None,
+    now: Optional[datetime] = None,
+) -> Optional[Path]:
+    """Persist baseline receipt for closed-loop 24h / 7d view-velocity lift evaluation."""
+    if (not isinstance(channel_key, str) or not channel_key.strip()
+            or not isinstance(video_id, str) or not video_id.strip()
+            or not isinstance(baseline_views, int) or baseline_views < 0):
+        return None
+    root = Path(base_dir) if base_dir is not None else get_index_base_dir()
+    ledger_path = root / channel_key.lower() / RSI_LIFT_LEDGER_FILENAME
+    ts = (now or datetime.now(timezone.utc)).isoformat()
+    try:
+        existing = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else {}
+    except (OSError, ValueError):
+        existing = {}
+    experiments = (
+        existing.get("experiments")
+        if isinstance(existing, dict) and isinstance(existing.get("experiments"), dict)
+        else {}
+    )
+    valid_tags = [t for t in (hashtags or ()) if isinstance(t, str) and re.fullmatch(r"#\w{2,40}", t)]
+    if not valid_tags:
+        valid_tags = list(extract_winning_channel_hashtags(channel_key, base_dir=root, max_tags=3))
+    experiments[video_id] = {
+        "video_id": video_id,
+        "action": action,
+        "recorded_at": ts,
+        "baseline_views": int(baseline_views),
+        "hashtags": valid_tags,
+        "slot_et": slot_et,
+        "content_type": content_type,
+    }
+    doc = {"channel": channel_key, "updated_at": ts, "experiments": experiments}
+    try:
+        ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        ledger_path.write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        return None
+    return ledger_path
+
+
+def evaluate_rsi_lift(
+    channel_key: str,
+    rows: Optional[Sequence[Dict[str, Any]]],
+    *,
+    base_dir: Optional[Path] = None,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Evaluate >=24h and >=7d view-velocity lift against recorded RSI enhancement/reschedule baselines."""
+    empty: Dict[str, Any] = {
+        "evaluated_24h": 0,
+        "evaluated_7d": 0,
+        "positive_lift_count": 0,
+        "positive_hashtag_lift": {},
+    }
+    if not isinstance(channel_key, str) or not channel_key.strip():
+        return empty
+    root = Path(base_dir) if base_dir is not None else get_index_base_dir()
+    ledger_path = root / channel_key.lower() / RSI_LIFT_LEDGER_FILENAME
+    if not ledger_path.is_file():
+        return empty
+    try:
+        doc = json.loads(ledger_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return empty
+    experiments = doc.get("experiments") if isinstance(doc, dict) else None
+    if not isinstance(experiments, dict) or not experiments:
+        return empty
+
+    current_time = now or datetime.now(timezone.utc)
+    views_by_id: Dict[str, int] = {}
+    for row in rows or ():
+        if not isinstance(row, dict) or not isinstance(row.get("video_id"), str):
+            continue
+        v = numeric_views(row.get("views_text")) if "views_text" in row else row.get("views")
+        if isinstance(v, int) and v >= 0:
+            views_by_id[row["video_id"]] = v
+
+    eval_24h = 0
+    eval_7d = 0
+    pos_count = 0
+    tag_lift: Counter[str] = Counter()
+    for vid, exp in experiments.items():
+        if vid not in views_by_id or not isinstance(exp, dict):
+            continue
+        base_v = exp.get("baseline_views")
+        rec_raw = exp.get("recorded_at")
+        if not isinstance(base_v, int) or not isinstance(rec_raw, str):
+            continue
+        try:
+            rec_dt = datetime.fromisoformat(rec_raw)
+        except ValueError:
+            continue
+        if rec_dt.tzinfo is None:
+            rec_dt = rec_dt.replace(tzinfo=timezone.utc)
+        elapsed_hours = (current_time - rec_dt).total_seconds() / 3600.0
+        if elapsed_hours < 24.0:
+            continue
+        eval_24h += 1
+        if elapsed_hours >= 24.0 * 7:
+            eval_7d += 1
+        delta = views_by_id[vid] - base_v
+        if delta > 0:
+            pos_count += 1
+            for tag in exp.get("hashtags") or ():
+                if isinstance(tag, str) and re.fullmatch(r"#\w{2,40}", tag):
+                    tag_lift[tag] += delta
+
+    return {
+        "evaluated_24h": eval_24h,
+        "evaluated_7d": eval_7d,
+        "positive_lift_count": pos_count,
+        "positive_hashtag_lift": dict(tag_lift.most_common(5)),
     }
 
 
@@ -364,11 +498,19 @@ async def apply_public_rsi(scheduler, candidate: Dict[str, Any]) -> Optional[Dic
         if updated is not True:
             return _held("public_metadata_enhance_failed", editor_hold=True, video_id=vid)
 
+        content_type = getattr(scheduler, "content_type", "short") or "short"
         if not public_reschedule:
             if session.staged != session.original:
                 saved = dom.click_save()
                 if not saved:
                     return _held("public_metadata_save_unverified", editor_hold=True, video_id=vid)
+            record_rsi_experiment(
+                scheduler.channel_key,
+                video_id=vid,
+                action="public_enhance",
+                baseline_views=int(candidate.get("views") or 0),
+                content_type=content_type,
+            )
             return {"status": "enhanced", "video_id": vid, "views": candidate["views"], "visibility": "public"}
 
         next_slot = tracker.get_next_available_slot(scheduler.time_slots, scheduler.max_per_day, channel_tz=zone)
@@ -399,6 +541,14 @@ async def apply_public_rsi(scheduler, candidate: Dict[str, Any]) -> Optional[Dic
                     "editor_hold": True,
                 }
             tracker.record_verified_schedule(receipt)
+            record_rsi_experiment(
+                scheduler.channel_key,
+                video_id=vid,
+                action="public_enhance_and_reschedule",
+                baseline_views=int(candidate.get("views") or 0),
+                slot_et=receipt.get("schedule_et"),
+                content_type=content_type,
+            )
             return {
                 "status": "verified",
                 "reason": "public_enhanced_and_rescheduled",

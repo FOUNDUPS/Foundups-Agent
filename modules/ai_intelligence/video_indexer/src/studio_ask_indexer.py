@@ -671,12 +671,15 @@ Give a brief category and a few mood/genre topics only.""",
         (content_category + topics[] + segments[{time,topic,summary}]). Single
         line (no embedded "\\n") so the contenteditable never sees a stray ENTER.
         """
-        safe_title = (title or "").replace('"', "'").strip()
+        safe_title = " ".join((title or "").split()).replace('"', "'")
         return (
-            f'Analyze the video titled "{safe_title}" (video id {video_id}, '
+            f'Analyze and SEO-audit the video titled "{safe_title}" (video id {video_id}, '
             f"studio.youtube.com/video/{video_id}). Use only this clip, even if other videos share its title. "
-            "Write a distinct factual title of at most 100 characters and a short viewer description. "
-            "Use searchable topic terms and real timestamps. Respond ONLY with a JSON "
+            "Use factual high-intent searchable topic terms grounded in the video's actual content. "
+            "Audit the current title and suggest one compelling, search-optimized title of at most 100 characters "
+            "(replace any raw date, filename, or generic phrasing; no clickbait lies or URLs). "
+            "Write a viewer-facing description with a strong 2-sentence above-the-fold search hook in the first 160 characters grounded strictly in this video (no URLs). "
+            "Use real timestamps starting at 0:00 and replace every placeholder. Respond ONLY with a JSON "
             f'index: {{"source_video_id":"{video_id}",'
             '"content_category":"...","topics":["..."],"suggested_title":"...","viewer_description":"...",'
             '"segments":[{"time":"0:00","topic":"...","summary":"..."}]}'

@@ -4278,3 +4278,92 @@ class YouTubeStudioDOM:
         except Exception as e:
             logger.error(f"[DOM] Tag update failed for {video_id}: {e}")
             return False
+
+    def link_short_related_video(self, related_video_id: str, related_title: str = "") -> bool:
+        """Link a same-channel Long-Form Video inside YouTube Studio's Short Details `Related video` picker.
+
+        Reuses `DOMSelectors.RELATED_VIDEO_*` (L5). Fail-closed: only clicks when the Short currently has
+        no related video linked, matches the exact `related_video_id` href or normalized `related_title`
+        in `ytcp-video-picker-dialog`, and dismisses the modal via Escape without saving if unmatched.
+        """
+        import time as time_module
+        from selenium.webdriver.common.keys import Keys
+
+        if not related_video_id:
+            return False
+        try:
+            opened = self.driver.execute_script(
+                """
+                const sec = document.querySelector(arguments[0]);
+                if (!sec) return 'absent';
+                const txt = (sec.innerText || '').trim().toLowerCase();
+                if (txt && !txt.includes('none') && !txt.includes('select') && txt.length > 24) {
+                    return 'already_linked';
+                }
+                const trig = sec.querySelector(arguments[1]) || sec.querySelector('ytcp-dropdown-trigger, button, [role="button"]');
+                if (!trig) return 'no_trigger';
+                trig.click();
+                return 'opened';
+                """,
+                self.selectors.RELATED_VIDEO_SECTION,
+                self.selectors.RELATED_VIDEO_BUTTON,
+            )
+            if opened != "opened":
+                return False
+            time_module.sleep(1.0)
+
+            query_str = (related_title or related_video_id).strip()[:80]
+            if query_str:
+                search_inputs = self.driver.find_elements(By.CSS_SELECTOR, self.selectors.RELATED_VIDEO_SEARCH_INPUT)
+                if search_inputs:
+                    inp = search_inputs[0]
+                    inp.clear()
+                    inp.send_keys(query_str)
+                    inp.send_keys(Keys.ENTER)
+                    time_module.sleep(1.2)
+
+            picked = self.driver.execute_script(
+                """
+                const [modalSel, itemSel, targetId, targetTitle] = arguments;
+                const modal = document.querySelector(modalSel) || document;
+                const items = [...modal.querySelectorAll(itemSel)];
+                const normTitle = (targetTitle || '').trim().toLowerCase();
+                for (const item of items) {
+                    const html = item.innerHTML || '';
+                    const text = (item.innerText || '').trim().toLowerCase();
+                    if (html.includes(targetId) || (normTitle.length >= 12 && text.includes(normTitle))) {
+                        item.click();
+                        return true;
+                    }
+                }
+                return false;
+                """,
+                self.selectors.RELATED_VIDEO_MODAL,
+                self.selectors.RELATED_VIDEO_GRID,
+                related_video_id,
+                related_title,
+            )
+            if not picked:
+                try:
+                    ActionChains(self.driver).send_keys(Keys.ESCAPE).perform()
+                except Exception:
+                    pass
+                return False
+
+            time_module.sleep(0.6)
+            save_clicked = self.driver.execute_script(
+                """
+                const save = document.querySelector('ytcp-button#save-button, button#save-button, ytcp-button#save');
+                if (!save || save.disabled || save.getAttribute('aria-disabled') === 'true') return false;
+                const inner = (save.shadowRoot && save.shadowRoot.querySelector('button')) || save.querySelector('button') || save;
+                inner.click();
+                return true;
+                """
+            )
+            if save_clicked:
+                time_module.sleep(1.5)
+                return True
+            return False
+        except Exception as exc:
+            logger.debug(f"[DOM] Related video link skipped for {related_video_id}: {exc}")
+            return False

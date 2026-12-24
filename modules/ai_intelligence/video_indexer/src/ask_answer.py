@@ -64,6 +64,14 @@ def saved_ask_summary(index, video_id, channel_key):
     return answer_summary(raw, video_id)
 
 
+def usable_creation_fields(answer):
+    """New metadata requests need a title and viewer-facing copy in the actual answer."""
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import metadata_audit_issues
+    return (isinstance(answer, dict) and _has_content(answer.get("suggested_title"))
+            and _has_content(answer.get("viewer_description"))
+            and not metadata_audit_issues(answer["suggested_title"], answer["viewer_description"]))
+
+
 def description_payload(index, video_id, channel_key):
     """Serialize the full captured object, including older answers without a title suggestion."""
     if not saved_ask_summary(index, video_id, channel_key):
