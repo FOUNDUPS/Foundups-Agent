@@ -1,3 +1,9 @@
+## 2026-12-24 — Dual-pipe (`short`/`upload`), dynamic roster, and relative-view RSI regression suites
+
+- Added `test_dual_pipe_and_hydration_layer1.py` (4 cases: `ScheduleTracker` `short` vs `upload` file/lock isolation & `/videos/upload` delegation, `content_type="upload"` `collect_unlisted_inventory`, `_refill_rotation` combined Shorts+Videos deficit ranking toward the 20-item floor, and `YouTubeDAEHeartbeat` `warning` status on held browser loops).
+- Added `test_dynamic_channel_roster_layer3.py` (2 cases: dynamic `Us Story Time` `UCfo9NxwyjAQvaVn3cEjXT4g` + `HornetHunter.com` `UC_lY08knSkEV5FCZj9Xf37A` registry onboarding across `channel_config`, `is_owned_channel`, `YouTubeStudioDOM`, and `TarsAccountSwapper`, plus `registry_signature()` hot-reload preserving `monkeypatch.setitem`).
+- Added `test_relative_view_rsi_layer4.py` (4 cases: `1,000` vs `100,000` channel-relative cohort scaling without `< 100` lock-in, top-performer winning hashtag/topic mining & persistence, `0`-view brand-new channel eligibility, and `content_type="upload"` Public video RSI enhancement + rescheduling).
+
 ## Verified coverage and notice handling — 2026-12-24
 
 Recovery checks the original tab and staged fields, popup state and declared audience again immediately before the one native click. A changed tab, new popup or changed policy must produce zero radio clicks and zero Save attempts. The recovery path cannot rewrite metadata or retry the radio.

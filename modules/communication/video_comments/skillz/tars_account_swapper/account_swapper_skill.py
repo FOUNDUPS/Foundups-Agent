@@ -72,14 +72,14 @@ class TarsAccountSwapper:
     Uses text-based DOM search (not fixed indices) since account order varies.
     """
 
-    # Channel Configuration (env-driven for ops ergonomics)
+    # Channel Configuration (registry-driven + env overrides for ops ergonomics)
     @property
     def CHANNELS(self) -> Dict[str, Any]:
         m2j_id = os.getenv("MOVE2JAPAN_CHANNEL_ID", "UC-LSSlOZwpGIRIYihaz8zCw")
         undaodu_id = os.getenv("UNDAODU_CHANNEL_ID", "UCfHM9Fw9HD-NwiS0seD_oIA")
         foundups_id = os.getenv("FOUNDUPS_CHANNEL_ID", "UCSNTUXjAgpd4sgWYP0xoJgw")
         antifafm_id = os.getenv("ANTIFAFM_CHANNEL_ID", "UCVSmg5aOhP4tnQ9KFUg97qA")
-        return {
+        channels: Dict[str, Any] = {
             "Move2Japan": {
                 "id": m2j_id,
                 "url": f"https://studio.youtube.com/channel/{m2j_id}/comments/inbox",
@@ -101,6 +101,33 @@ class TarsAccountSwapper:
                 "match_terms": ["antifafm", "@antifafm", "antifa fm"],
             },
         }
+        try:
+            from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channels_readonly
+            for ch in get_channels_readonly():
+                cid = str(ch.get("id") or "").strip()
+                name = str(ch.get("name") or "").strip()
+                studio_label = str(ch.get("studio_label") or "").strip()
+                handle = str(ch.get("handle") or "").strip()
+                key = str(ch.get("key") or "").strip()
+                if not cid or not name:
+                    continue
+                terms = []
+                for token in (studio_label, name, handle, key, name.replace("_", " "), studio_label.replace("_", " ")):
+                    low = token.strip().lower()
+                    if low and low not in terms:
+                        terms.append(low)
+                entry = {
+                    "id": cid,
+                    "url": f"https://studio.youtube.com/channel/{cid}/comments/inbox",
+                    "match_terms": terms,
+                }
+                if name not in channels:
+                    channels[name] = entry
+                if studio_label and studio_label not in channels:
+                    channels[studio_label] = entry
+        except Exception:
+            pass
+        return channels
 
     def __init__(self, driver, ui_tars_verify: bool = True):
         self.driver = driver

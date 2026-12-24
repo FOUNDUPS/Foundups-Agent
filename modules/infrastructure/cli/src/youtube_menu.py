@@ -1093,13 +1093,11 @@ def _handle_shorts_scheduler_menu() -> None:
         sched_choice = show_shorts_scheduler_menu()
 
         if sched_choice == "1":
-            # Chrome (9222): Move2Japan + UnDaoDu
-            print("\n[CHROME] Scheduling shorts for Move2Japan + UnDaoDu...")
+            print("\n[CHROME] Scheduling registry channels on Chrome (:9222)...")
             run_multi_channel_scheduler(browser="chrome", mode="schedule", max_per_channel=9999)
             input("\nPress Enter to continue...")
         elif sched_choice == "2":
-            # Edge (9223): FoundUps + antifaFM
-            print("\n[EDGE] Scheduling shorts for FoundUps + antifaFM...")
+            print("\n[EDGE] Scheduling registry channels on Edge (:9223)...")
             run_multi_channel_scheduler(browser="edge", mode="schedule", max_per_channel=9999)
             input("\nPress Enter to continue...")
         elif sched_choice == "3":
@@ -1189,6 +1187,7 @@ def _handle_channel_registry_menu() -> None:
 
         handle_default = f"@{name.replace(' ', '')}"
         handle = input(f"Handle [{handle_default}]: ").strip() or handle_default
+        studio_label = input(f"Studio switcher label (exact #entity-name) [{name}]: ").strip() or name
         timezone_default = "America/New_York"
         timezone = input(f"Timezone [{timezone_default}]: ").strip() or timezone_default
 
@@ -1211,20 +1210,36 @@ def _handle_channel_registry_menu() -> None:
                 return default_yes
             return raw in {"y", "yes", "true", "1"}
 
+        made_for_kids = _yn("Audience Made for Kids (COPPA)?", False)
+        ct_raw = input("Content types (comma-separated: short,upload) [short,upload]: ").strip() or "short,upload"
+        content_types = [c.strip().lower() for c in ct_raw.split(",") if c.strip().lower() in {"short", "upload"}] or ["short"]
+        desc_tpl = input(f"Description template [{key}]: ").strip().lower() or key
+        desc_tag = input("Channel default hashtag (optional, e.g. #StoryTime): ").strip()
+
         roles = {
             "live_check": _yn("Include in live checks?", True),
             "comments": _yn("Include in comment rotation?", True),
-            "shorts": _yn("Include in shorts scheduling?", True),
+            "shorts": _yn("Include in shorts/videos scheduling?", True),
             "indexing": _yn("Include in indexing rotation?", True),
         }
+
+        shorts_cfg = {
+            "description_template": desc_tpl,
+            "made_for_kids": made_for_kids,
+        }
+        if desc_tag:
+            shorts_cfg["description_hashtag"] = desc_tag if desc_tag.startswith("#") else f"#{desc_tag}"
 
         channel_payload = {
             "key": key,
             "id": channel_id,
             "name": name,
+            "studio_label": studio_label,
             "handle": handle,
             "timezone": timezone,
             "roles": roles,
+            "content_types": content_types,
+            "shorts": shorts_cfg,
             "browser": {
                 "comment_browser": browser,
                 "preferred_port": 9222 if browser == "chrome" else 9223,
@@ -1451,7 +1466,14 @@ def _run_agentic_rotation(browser: str) -> None:
         timeout = int(input("Per-channel timeout (seconds, default=300): ").strip() or "300")
         max_comments = int(input("Max comments per channel (default=10): ").strip() or "10")
 
-        channels = ["FoundUps", "antifaFM"] if browser == "edge" else ["Move2Japan", "UnDaoDu"]
+        grouped = group_channels_by_browser(role="comments")
+        channels = [
+            ch.get("studio_label") or ch.get("name")
+            for ch in grouped.get(browser, [])
+            if ch.get("name")
+        ]
+        if not channels:
+            channels = ["FoundUps", "antifaFM"] if browser == "edge" else ["Move2Japan", "UnDaoDu"]
 
         print("")
         print("=" * 60)

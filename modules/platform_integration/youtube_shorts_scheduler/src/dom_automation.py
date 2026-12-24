@@ -964,6 +964,13 @@ class YouTubeStudioDOM:
         Returns:
             Account name string or None if not mapped
         """
+        try:
+            from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_id
+            ch = get_channel_by_id(channel_id)
+            if ch:
+                return ch.get("studio_label") or ch.get("name")
+        except Exception:
+            pass
         return self.CHANNEL_ACCOUNT_MAP.get(channel_id)
 
     def handle_oops_page(self, target_channel_id: str, max_retries: int = 2) -> bool:
@@ -1371,13 +1378,15 @@ class YouTubeStudioDOM:
         logger.error(f"[DOM] Cannot enforce {target} filter — channel_id unknown")
         return False
 
-    def _navigate_shorts_with_url_filter(self, channel_id: str, visibility: str) -> bool:
+    def _navigate_shorts_with_url_filter(
+        self, channel_id: str, visibility: str, content_type: str = "short"
+    ) -> bool:
         """Navigate using encoded Studio URL filter (reliable reset from wrong filter state)."""
         import time
         from .channel_config import build_studio_url
 
         target = (visibility or "UNLISTED").upper()
-        url = build_studio_url(channel_id, "short", target)
+        url = build_studio_url(channel_id, content_type, target)
         logger.info(f"[DOM] URL filter navigation → {target}: {url[:90]}...")
         self.driver.get(url)
 
@@ -1408,16 +1417,19 @@ class YouTubeStudioDOM:
         )
         return False
 
-    def navigate_to_shorts(self, channel_id: str, visibility: Optional[str] = None):
+    def navigate_to_shorts(
+        self, channel_id: str, visibility: Optional[str] = None, content_type: str = "short"
+    ):
         """
-        Navigate to Shorts list with optional visibility filter.
+        Navigate to Shorts/Videos list with optional visibility filter.
 
         Args:
             channel_id: YouTube channel ID
             visibility: "UNLISTED", "SCHEDULED", "PUBLIC", or None
+            content_type: "short" or "upload"
         """
         from .channel_config import build_studio_url
-        url = build_studio_url(channel_id, "short", visibility)
+        url = build_studio_url(channel_id, content_type, visibility)
         logger.info(f"[DOM] Navigating to: {url[:80]}...")
         self.driver.get(url)
         self.wait_for_element(self.selectors.VIDEO_TABLE)
@@ -1426,7 +1438,8 @@ class YouTubeStudioDOM:
         self,
         channel_id: str,
         visibility: str = "UNLISTED",
-        use_ui_tars: bool = True
+        use_ui_tars: bool = True,
+        content_type: str = "short",
     ) -> bool:
         """
         Navigate to Shorts with visibility filter using UI-TARS verification.
@@ -1456,13 +1469,13 @@ class YouTubeStudioDOM:
         # Refresh (F5) on Scheduled does NOT expose unlisted rows; URL reset is required.
         url_first = os.getenv("YT_SCHEDULER_URL_FILTER_FIRST", "true").lower() in ("1", "true", "yes")
         if target == "UNLISTED" and url_first:
-            if self._navigate_shorts_with_url_filter(channel_id, target):
+            if self._navigate_shorts_with_url_filter(channel_id, target, content_type=content_type):
                 self.sort_by_date_oldest()
                 return True
             logger.warning("[DOM] URL-first UNLISTED failed — falling back to base page + DOM clicks")
 
-        # Step 2: Navigate to base shorts page (DOM fallback)
-        base_url = f"https://studio.youtube.com/channel/{channel_id}/videos/short"
+        # Step 2: Navigate to base shorts/videos page (DOM fallback)
+        base_url = f"https://studio.youtube.com/channel/{channel_id}/videos/{content_type}"
         logger.info(f"[DOM] Step 1: Navigating to shorts page: {base_url[:60]}...")
         self.driver.get(base_url)
 
@@ -2526,10 +2539,14 @@ class YouTubeStudioDOM:
 
         return videos
 
-    def read_scheduled_inventory(self, channel_id: str, *, max_pages: int = 100) -> Dict[str, Any]:
+    def read_scheduled_inventory(
+        self, channel_id: str, *, max_pages: int = 100, content_type: Optional[str] = None
+    ) -> Dict[str, Any]:
         """Read qualified scheduled slots; legacy list methods are not completeness proof."""
         from .schedule_inventory import collect_scheduled_inventory
 
+        if content_type is not None:
+            return collect_scheduled_inventory(self, channel_id, max_pages=max_pages, content_type=content_type)
         return collect_scheduled_inventory(self, channel_id, max_pages=max_pages)
 
     def get_unlisted_videos(self) -> List[Dict[str, str]]:

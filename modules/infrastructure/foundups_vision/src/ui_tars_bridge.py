@@ -43,6 +43,11 @@ def _read_studio_crop(png, kind):
         "editor": "Inspect this isolated Studio Save button. Return DIMMED, ENABLED or UNKNOWN only.",
         "audience": ("Look at the two radio circles on the left. Which has a filled dot? "
                      "Answer TOP, BOTTOM, EMPTY if neither, or UNKNOWN. One word only."),
+        "details_fields": (
+            "Inspect the YouTube Studio Title and Description fields in this crop. "
+            "Are both Title and Description visibly populated with text? "
+            "Answer POPULATED, EMPTY_TITLE, EMPTY_DESCRIPTION, BOTH_EMPTY, or UNKNOWN. One token only."
+        ),
     }
     if not png or kind not in prompts:
         return "unavailable"
@@ -63,6 +68,13 @@ def _read_studio_crop(png, kind):
                 return {"top": "made_for_kids", "bottom": "not_for_kids", "empty": "blank"}.get(label, "unknown")
             if kind == "editor":
                 return {"dimmed": "save_dimmed", "enabled": "save_visible"}.get(label, "unknown")
+            if kind == "details_fields":
+                return {
+                    "populated": "fields_populated",
+                    "empty_title": "title_empty",
+                    "empty_description": "description_empty",
+                    "both_empty": "both_empty",
+                }.get(label, "unknown")
             return "no_ad_earnings" if label == "no ad earnings" else "unknown"
     except (KeyError, IndexError, TypeError, ValueError, OSError, RuntimeError, AttributeError):
         pass

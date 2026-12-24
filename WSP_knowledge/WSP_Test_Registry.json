@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1975,
+  "total_tests": 1979,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -4640,6 +4640,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Public view evidence is channel scoped and grants no publication authority."
+    },
+    {
+      "id": "test::modules::ai_intelligence::video_indexer::tests::test_ask_m2m_hashtags_and_tars_validation",
+      "path": "modules/ai_intelligence/video_indexer/tests/test_ask_m2m_hashtags_and_tars_validation.py",
+      "owner": "modules/ai_intelligence/video_indexer",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-video-indexer-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Layer 2 tests: Ask Studio topic-hashtag + M2M SEO weave and UI-TARS editor validation."
     },
     {
       "id": "test::modules::ai_intelligence::video_indexer::tests::test_audio_label_observe",
@@ -25906,6 +25919,32 @@
       "description": "Explicit per-channel cadence uses a complete calendar, including outstanding claims."
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_dual_pipe_and_hydration_layer1",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_dual_pipe_and_hydration_layer1.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Layer 1 regressions: dual short/upload 20-pipe floor, upload ScheduleTracker isolation, and heartbeat loop truth."
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_dynamic_channel_roster_layer3",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_dynamic_channel_roster_layer3.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Layer 3 tests: Dynamic channel roster, Us Story Time / HornetHunter onboarding, and zero hardcoding."
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_elapsed_schedule_claims",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_elapsed_schedule_claims.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
@@ -26151,6 +26190,19 @@
       "description": "Actual save/preparation owners against synthetic drafts; no browser/model calls."
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_relative_view_rsi_layer4",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_relative_view_rsi_layer4.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Layer 4 tests: Channel-relative view-distribution RSI (no hardcoded <100 lock-in),\ntop-performer winning hashtag mining, and dual short/upload Public enhancement & rescheduling."
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_remote_cli",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_remote_cli.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
@@ -26278,7 +26330,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_shorts_live_schedule_signal.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
@@ -26291,7 +26343,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_shorts_priority_wiring.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
@@ -26304,7 +26356,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_shorts_skillz_domain_registration.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,

@@ -54,19 +54,20 @@ _ACTIVE_SCHEDULE_GUARD = threading.Lock()
 
 
 @contextmanager
-def scheduling_channel_lock(channel_id):
+def scheduling_channel_lock(channel_id, content_type: str = "short"):
     """One native-channel owner across CLI, browser threads and storage roots."""
     from .schedule_tracker import channel_calendar_lock
+    lock_id = channel_id if content_type == "short" else f"{channel_id}:{content_type}"
     with _ACTIVE_SCHEDULE_GUARD:
-        if channel_id in _ACTIVE_SCHEDULE_CHANNELS:
+        if lock_id in _ACTIVE_SCHEDULE_CHANNELS:
             raise TimeoutError('scheduling_channel_busy')
-        _ACTIVE_SCHEDULE_CHANNELS.add(channel_id)
+        _ACTIVE_SCHEDULE_CHANNELS.add(lock_id)
     try:
-        with channel_calendar_lock(channel_id):
+        with channel_calendar_lock(channel_id, content_type):
             yield
     finally:
         with _ACTIVE_SCHEDULE_GUARD:
-            _ACTIVE_SCHEDULE_CHANNELS.discard(channel_id)
+            _ACTIVE_SCHEDULE_CHANNELS.discard(lock_id)
 SELECTED_BATCH_MAX_PAGES = 100
 
 
@@ -90,15 +91,21 @@ class YouTubeShortsScheduler:
         channel_key: str,
         storage_dir: Optional[Path] = None,
         dry_run: bool = False,
+        *,
+        content_type: str = "short",
     ):
         """
         Initialize scheduler for a channel.
 
         Args:
-            channel_key: registered Shorts channel key
+            channel_key: registered Shorts/Videos channel key
             storage_dir: Optional custom storage directory
             dry_run: If True, don't actually make changes
+            content_type: "short" or "upload"
         """
+        if content_type not in {"short", "upload"}:
+            raise ValueError(f"Unsupported content_type: {content_type}")
+        self.content_type = content_type
         self.channel_key = channel_key.lower()
         self.config = get_channel_config(self.channel_key)
 
@@ -118,8 +125,13 @@ class YouTubeShortsScheduler:
         self.max_per_day = self.config["max_per_day"]
         self.dry_run = dry_run
 
-        # Initialize tracker
-        self.tracker = ScheduleTracker(self.channel_id, storage_dir, persist=not dry_run)
+        # Initialize tracker (content_type-scoped persistence)
+        if content_type == "short":
+            self.tracker = ScheduleTracker(self.channel_id, storage_dir, persist=not dry_run)
+        else:
+            self.tracker = ScheduleTracker(
+                self.channel_id, storage_dir, persist=not dry_run, content_type=content_type
+            )
 
         # Driver and DOM (initialized on connect)
         self.driver = None
@@ -357,7 +369,8 @@ class YouTubeShortsScheduler:
             raise ValueError('max_videos must be a nonnegative integer')
         original_tracker = self.tracker
         if not self.dry_run:
-            with scheduling_channel_lock(self.channel_id):
+            ct = getattr(self, "content_type", "short")
+            with scheduling_channel_lock(self.channel_id, ct):
                 from .schedule_tracker import TRACKER_DIR
                 if not self.tracker.persist or self.tracker.storage_dir.resolve() != TRACKER_DIR.resolve():
                     raise ValueError('live_calendar_requires_canonical_persistence')
@@ -761,8 +774,10 @@ class YouTubeShortsScheduler:
             # selected IDs enter this pass; exact detail identity is checked later.
             selected_rows = [{'video_id': vid, 'title': request['stream_title']} for vid in video_ids]
         else:
-            if not self.dom.navigate_to_shorts_with_fallback(self.channel_id, target):
-                logger.error(f"[SCHEDULER] Failed to navigate to {target} Shorts")
+            ct = getattr(self, "content_type", "short")
+            nav_kw = {"content_type": ct} if ct != "short" else {}
+            if not self.dom.navigate_to_shorts_with_fallback(self.channel_id, target, **nav_kw):
+                logger.error(f"[SCHEDULER] Failed to navigate to {target} {ct}")
                 results["errors"].append({"error": f"Navigation to {target} Shorts failed"})
                 return True
             filter_state = self.dom.read_visibility_filter_state()
@@ -826,7 +841,9 @@ class YouTubeShortsScheduler:
                         if (not self.dry_run and target == "UNLISTED" and video_ids is None
                                 and results.get("visibility_targets") == ["UNLISTED"]):
                             from .schedule_inventory import verified_empty_unlisted
-                            if verified_empty_unlisted(self.dom, self.channel_id):
+                            ct = getattr(self, "content_type", "short")
+                            empty_kw = {"content_type": ct} if ct != "short" else {}
+                            if verified_empty_unlisted(self.dom, self.channel_id, **empty_kw):
                                 results["unlisted_inventory"] = {"complete": True, "remaining": 0}
                     else:
                         results["message"] = f"All {target} videos processed after {batch_num - 1} batches"
@@ -1163,9 +1180,11 @@ class YouTubeShortsScheduler:
                     results["preview_scope"] = "first_visible_batch_per_visibility"
                     break
 
-                # Navigate back to the target-visibility Shorts list for next batch
-                logger.info(f"[SCHEDULER] Navigating back to {target} Shorts for next batch...")
-                if not self.dom.navigate_to_shorts_with_fallback(self.channel_id, target):
+                # Navigate back to the target-visibility Shorts/Videos list for next batch
+                ct = getattr(self, "content_type", "short")
+                nav_kw = {"content_type": ct} if ct != "short" else {}
+                logger.info(f"[SCHEDULER] Navigating back to {target} {ct} for next batch...")
+                if not self.dom.navigate_to_shorts_with_fallback(self.channel_id, target, **nav_kw):
                     logger.warning("[SCHEDULER] Could not navigate back, attempting back button...")
                     self.dom.click_back_to_shorts_list()
                 await asyncio.sleep(2)
@@ -1198,9 +1217,11 @@ class YouTubeShortsScheduler:
             from .schedule_inventory import qualified_inventory
             from modules.communication.livechat.src.operator_command_queue import get_unresolved_scheduling_claims
 
-            if ContentPageScheduler(self.driver, self.dom).navigate_to_scheduled(self.channel_key) is not True:
+            ct = getattr(self, "content_type", "short")
+            nav_kw = {"content_type": ct} if ct != "short" else {}
+            if ContentPageScheduler(self.driver, self.dom).navigate_to_scheduled(self.channel_key, **nav_kw) is not True:
                 return False
-            inventory = self.dom.read_scheduled_inventory(self.channel_id)
+            inventory = self.dom.read_scheduled_inventory(self.channel_id, **nav_kw)
             if not qualified_inventory(inventory, self.channel_id):
                 logger.warning("[SCHEDULER] Scheduled inventory incomplete; tracker sync refused")
                 return False
@@ -1237,6 +1258,7 @@ class YouTubeShortsScheduler:
         original_title: str,
         date_str: str,
         time_str: str,
+        rsi_enhance: bool = False,
     ):
         """Apply matched analyzer evidence, otherwise preserve existing metadata."""
         try:
@@ -1250,11 +1272,13 @@ class YouTubeShortsScheduler:
             original_description = session.original["description"]
             if not isinstance(original_description, str):
                 return False  # Cannot safely preserve an unread description.
+            ctx_kw = {"rsi_enhance": True} if rsi_enhance else {}
             ctx = build_index_metadata_context(
                 channel_key=self.channel_key, video_id=video_id,
                 original_title=original_title, base_description=original_description,
                 inform_title=os.getenv("YT_SCHEDULER_INDEX_INFORM_TITLE", "false").lower() in ("1", "true", "yes"),
                 enhance_description=os.getenv("YT_SCHEDULER_INDEX_ENHANCE_DESCRIPTION", "true").lower() in ("1", "true", "yes"),
+                **ctx_kw,
             )
             if ctx is None:
                 logger.info("[SCHEDULER] index_context=missing_or_ineligible for %s", video_id)
@@ -1264,8 +1288,18 @@ class YouTubeShortsScheduler:
                 self.dom.edit_title(ctx.new_title)
             if ctx.new_description != original_description:
                 self.dom.edit_description(ctx.new_description)
+            if os.getenv("YT_SCHEDULER_VERIFY_MODE", "none").strip().lower() == "wre-tars":
+                from .video_policy import PreSaveAuditBlocked, observe_editor_fields
+                handle = getattr(session, "window_handle", None) or getattr(self.driver, "current_window_handle", None)
+                verdict = observe_editor_fields(self.driver, self.channel_id, video_id, handle)
+                logger.info("[SCHEDULER] UI-TARS editor field check for %s: %s", video_id, verdict)
+                if verdict in {"title_empty", "description_empty", "both_empty"}:
+                    raise PreSaveAuditBlocked("presave_audit:ui_tars_" + verdict)
             return True
         except Exception as exc:
+            from .video_policy import PreSaveAuditBlocked
+            if isinstance(exc, PreSaveAuditBlocked):
+                raise
             logger.warning("[SCHEDULER] Metadata update failed: %s", exc)
             return False
 

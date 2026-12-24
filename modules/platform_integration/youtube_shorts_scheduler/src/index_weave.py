@@ -17,10 +17,11 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .content_generator import validated_video_evidence
 
@@ -28,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 INDEX_BLOCK_HEADER = "0102 DIGITAL TWIN INDEX v1"
+RSI_COHORT_FILENAME = "_rsi_view_cohort.json"
 
 
 def _now_iso() -> str:
@@ -123,6 +125,30 @@ def get_index_json_path(*, channel_key: str, video_id: str, base_dir: Optional[P
     return base / channel_key.lower() / f"{video_id}.json"
 
 
+def extract_winning_channel_hashtags(
+    channel_key: str,
+    *,
+    base_dir: Optional[Path] = None,
+    max_tags: int = 2,
+) -> Tuple[str, ...]:
+    """Load persisted top-performer hashtags for a channel (used by Ask/M2M description weave)."""
+    if not isinstance(channel_key, str) or not channel_key.strip():
+        return ()
+    root = Path(base_dir) if base_dir is not None else get_index_base_dir()
+    path = root / channel_key.lower() / RSI_COHORT_FILENAME
+    if not path.exists():
+        return ()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    tags = data.get("winning_hashtags") if isinstance(data, dict) else None
+    if not isinstance(tags, list):
+        return ()
+    valid = [t for t in tags if isinstance(t, str) and re.fullmatch(r"#\w{2,40}", t)]
+    return tuple(valid[: max(0, int(max_tags))])
+
+
 def load_index_json(*, channel_key: str, video_id: str, base_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     path = get_index_json_path(channel_key=channel_key, video_id=video_id, base_dir=base_dir)
     if not path.exists():
@@ -160,10 +186,11 @@ class EnsureIndexResult:
     error: Optional[str] = None
 
 
-def _extract_topics_from_title(title: str) -> List[str]:
+def _extract_topics_from_title(title: str, *, default_topics: Optional[List[str]] = None) -> List[str]:
     """Extract meaningful topics from video title using keyword detection."""
+    fallback = list(default_topics) if default_topics else ["FFCPLN", "Music"]
     if not title:
-        return ["FFCPLN", "Music"]
+        return fallback
 
     title_lower = title.lower()
     detected: List[str] = []
@@ -188,16 +215,19 @@ def _extract_topics_from_title(title: str) -> List[str]:
         "deport": "Immigration",
         "protest": "Protest",
         "raid": "ICE Raids",
+        "story": "Storytime",
+        "kids": "KidsStories",
+        "hornet": "HornetHunter",
+        "wasp": "NatureDocumentary",
     }
 
     for keyword, topic in topic_keywords.items():
         if keyword in title_lower and topic not in detected:
             detected.append(topic)
 
-    # Ensure we have at least the defaults
     if not detected:
-        detected = ["FFCPLN", "Music"]
-    elif "FFCPLN" not in detected:
+        detected = list(fallback)
+    elif fallback and fallback[0] == "FFCPLN" and "FFCPLN" not in detected:
         detected.insert(0, "FFCPLN")
 
     return detected[:5]  # Max 5 topics
@@ -255,12 +285,33 @@ def create_stub_index_json(
     }
 
     channel_lower = (channel_key or "").lower()
-    default_cats, summary_prefix = channel_defaults.get(channel_lower, (["FFCPLN", "Music", "Shorts"], "FFCPLN short"))
+    if channel_lower in channel_defaults:
+        default_cats, summary_prefix = channel_defaults[channel_lower]
+    else:
+        try:
+            from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
+            reg = get_channel_by_key(channel_lower) or {}
+        except Exception:
+            reg = {}
+        reg_name = str(reg.get("name") or channel_key or "Channel").strip()
+        reg_shorts = reg.get("shorts") or {}
+        reg_tpl = str(reg_shorts.get("description_template") or "").strip().lower()
+        reg_tag = str(reg_shorts.get("description_hashtag") or "").strip().lstrip("#")
+        if reg_shorts.get("made_for_kids") is True:
+            base_tag = reg_tag or _sanitize_hashtag(reg_name) or "StoryTime"
+            default_cats = [base_tag, "Storytime", "Kids", "Shorts"]
+            summary_prefix = f"{reg_name} story short"
+        elif reg_tpl and reg_tpl != "ffcpln":
+            base_tag = reg_tag or _sanitize_hashtag(reg_name) or "Shorts"
+            default_cats = [base_tag, "Documentary", "Shorts"]
+            summary_prefix = f"{reg_name} short"
+        else:
+            default_cats, summary_prefix = (["FFCPLN", "Music", "Shorts"], "FFCPLN short")
 
     cats = categories[:] if categories else default_cats
 
     # Extract topics from title for richer metadata
-    tops = topics[:] if topics else _extract_topics_from_title(title)
+    tops = topics[:] if topics else _extract_topics_from_title(title, default_topics=default_cats[:2])
 
     # Generate key point from title for description context
     key_points = _generate_key_point_from_title(title)
@@ -556,6 +607,75 @@ class MetadataContext:
     used_index: bool
 
 
+def _weave_ask_hashtags(
+    description: str,
+    payload: str,
+    channel_key: str,
+    *,
+    original_description: str = "",
+    rsi_enhance: bool = False,
+    base_dir: Optional[Path] = None,
+) -> str:
+    """Weave topic + winning channel hashtags + channel tags before [Ask Studio video index ...]
+    when authoring a missing/placeholder description, during RSI low-view enhancement, or when
+    YT_SCHEDULER_INDEX_TOPIC_HASHTAGS=true. Never mutates human-authored descriptions otherwise.
+    """
+    prefix = "[Ask Studio video index "
+    if prefix not in description:
+        return description
+    from modules.ai_intelligence.video_indexer.src.ask_answer import manually_pasted_answer
+    if manually_pasted_answer(original_description or "", payload):
+        return description
+
+    raw_orig = (original_description or "").split(prefix, 1)[0].strip()
+    authored_missing = not raw_orig or raw_orig.casefold() in {"n/a", "tbd", "description", "none"}
+    explicit_opt_in = os.getenv("YT_SCHEDULER_INDEX_TOPIC_HASHTAGS", "false").lower() in ("1", "true", "yes")
+    if not (authored_missing or rsi_enhance or explicit_opt_in):
+        return description
+
+    try:
+        answer = json.loads(payload)
+    except ValueError:
+        return description
+    tags: List[str] = []
+    for topic in (answer.get("topics") or ())[:3]:
+        if isinstance(topic, str):
+            clean = _sanitize_hashtag(topic)
+            if len(clean) >= 2:
+                tags.append(f"#{clean}")
+    for wtag in extract_winning_channel_hashtags(channel_key, base_dir=base_dir, max_tags=2):
+        tags.append(wtag)
+    try:
+        from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
+        ch = get_channel_by_key(channel_key) or {}
+        ch_tag = str((ch.get("shorts") or {}).get("description_hashtag") or "").strip()
+        if ch_tag:
+            for token in ch_tag.split():
+                clean = _sanitize_hashtag(token.lstrip("#"))
+                if len(clean) >= 2:
+                    tags.append(f"#{clean}")
+        elif (ch.get("shorts") or {}).get("made_for_kids") is True:
+            tags.append("#KidsStories")
+    except Exception:
+        pass
+    tags.append("#Shorts")
+
+    head, sep, tail = description.partition(prefix)
+    existing_lower = {t.casefold() for t in head.split() if t.startswith("#")}
+    deduped: List[str] = []
+    for tag in tags:
+        if tag.casefold() not in existing_lower:
+            existing_lower.add(tag.casefold())
+            deduped.append(tag)
+    if not deduped:
+        return description
+    tag_line = " ".join(deduped[:6])
+    candidate = f"{head.rstrip()}\n\n{tag_line}\n\n{sep}{tail}" if head.strip() else f"{tag_line}\n\n{sep}{tail}"
+    if len(candidate.encode("utf-16-le")) // 2 > 5000:
+        return description
+    return candidate
+
+
 def build_index_metadata_context(
     *,
     channel_key: str,
@@ -565,6 +685,7 @@ def build_index_metadata_context(
     inform_title: bool = False,
     enhance_description: bool = True,
     base_dir: Optional[Path] = None,
+    rsi_enhance: bool = False,
 ) -> Optional[MetadataContext]:
     """
     PURE, read-only context builder (Phase 1 decoupling).
@@ -606,11 +727,21 @@ def build_index_metadata_context(
                                         db_path=(base_dir or get_index_base_dir()) / "metadata.sqlite3")
                 if reason in {"same_fields", "reused_pair"}:
                     new_title, body = replacement_copy(original_title, base_description, payload, video_id)
+                    body = _weave_ask_hashtags(
+                        body, payload, channel_key, original_description=base_description,
+                        rsi_enhance=rsi_enhance, base_dir=base_dir,
+                    )
                     return MetadataContext(new_title=new_title, new_description=body, used_index=True)
                 if reason:
                     return None
-            description = (indexed_description(base_description, payload, video_id)
-                           if enhance_description else base_description)
+            if enhance_description:
+                description = indexed_description(base_description, payload, video_id)
+                description = _weave_ask_hashtags(
+                    description, payload, channel_key, original_description=base_description,
+                    rsi_enhance=rsi_enhance, base_dir=base_dir,
+                )
+            else:
+                description = base_description
         except ValueError:
             return None
         return MetadataContext(new_title=original_title, new_description=description, used_index=True)

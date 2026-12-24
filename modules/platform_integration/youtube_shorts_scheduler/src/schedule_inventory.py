@@ -281,7 +281,8 @@ def _first_calendar_frame(driver, page, channel_id, handle):
     return WebDriverWait(driver, 8).until(settled)
 
 
-def _qualified_page(dom, channel_id: str, page_number: int, result: dict) -> dict | None:
+def _qualified_page(dom, channel_id: str, page_number: int, result: dict,
+                    *, content_type: str | None = None) -> dict | None:
     try:
         first_handle = getattr(dom.driver, 'current_window_handle', None) if page_number == 1 else None
         page = dom.driver.execute_script(SCHEDULED_PAGE_SCRIPT)
@@ -296,6 +297,11 @@ def _qualified_page(dom, channel_id: str, page_number: int, result: dict) -> dic
         result["channel_verified"] = False
         result["issues"].append("receiving_channel_unverified")
         return None
+    if content_type is not None:
+        if content_type not in {"short", "upload"} or urlsplit(page.get("url", "")).path != f"/channel/{channel_id}/videos/{content_type}":
+            result["channel_verified"] = False
+            result["issues"].append("content_route_unverified")
+            return None
     if not _filter_matches(page):
         result["filter_verified"] = False
         result["issues"].append("scheduled_filter_unverified")
@@ -364,17 +370,21 @@ def _append_page_rows(page: dict, result: dict, seen: set, seen_pages: set) -> b
     return not repeated
 
 
-def collect_scheduled_inventory(dom, channel_id: str, *, max_pages: int = MAX_PAGES) -> dict:
+def collect_scheduled_inventory(
+    dom, channel_id: str, *, max_pages: int = MAX_PAGES, content_type: str | None = None
+) -> dict:
     """Read current filtered list; never navigate an account or alter content."""
     result = failed_inventory(channel_id, "not_read")
     result["issues"] = []
-    if not isinstance(channel_id, str) or not channel_id or type(max_pages) is not int or not 1 <= max_pages <= MAX_PAGES:
+    if (not isinstance(channel_id, str) or not channel_id or type(max_pages) is not int
+            or not 1 <= max_pages <= MAX_PAGES
+            or (content_type is not None and content_type not in {"short", "upload"})):
         result["issues"] = ["inventory_request_invalid"]
         return result
     seen, seen_pages = set(), set()
     original = getattr(dom.driver, "current_window_handle", None)
     for page_number in range(1, max_pages + 1):
-        page = _qualified_page(dom, channel_id, page_number, result)
+        page = _qualified_page(dom, channel_id, page_number, result, content_type=content_type)
         if (page is not None and getattr(dom.driver, "current_window_handle", None) != original):
             result["issues"].append("calendar_tab_changed")
             break
@@ -437,16 +447,18 @@ def qualified_inventory(inventory: object, channel_id: str, videos: list | None 
             and (videos is None or videos == rows))
 
 
-def verified_empty_unlisted(dom, channel_id):
-    """A missing scrape is ambiguous. Require the same explicit empty Shorts filter twice."""
+def verified_empty_unlisted(dom, channel_id, *, content_type: str = "short"):
+    """A missing scrape is ambiguous. Require the same explicit empty content filter twice."""
     import time
+    if content_type not in {"short", "upload"}:
+        return False
     driver = dom.driver
     handle = driver.current_window_handle
     page = driver.execute_script(SCHEDULED_PAGE_SCRIPT)
     if not isinstance(handle, str) or not handle or not isinstance(page, dict) or not _channel_matches(page, channel_id):
         return False
     chips = page.get("chip_texts")
-    if (urlsplit(page["url"]).path != f"/channel/{channel_id}/videos/short"
+    if (urlsplit(page["url"]).path != f"/channel/{channel_id}/videos/{content_type}"
             or not isinstance(chips, list) or len(chips) != 1 or not isinstance(chips[0], str)
             or " ".join(chips[0].casefold().split()) not in {"unlisted", "visibility: unlisted", "visibility unlisted"}
             or page.get("search_text") != "" or page.get("rows") != [] or page.get("loading") is not False
@@ -458,27 +470,35 @@ def verified_empty_unlisted(dom, channel_id):
             and driver.current_window_handle == handle)
 
 
-def collect_unlisted_title_inventory(dom, channel_id: str, title: str, *, max_pages: int = MAX_PAGES) -> dict:
+def collect_unlisted_title_inventory(
+    dom, channel_id: str, title: str, *, max_pages: int = MAX_PAGES, content_type: str = "short"
+) -> dict:
     """Complete exact-title selection under 012's rule, not lineage inference.
 
     Reuse the same native/list/filter/pagination snapshot as calendar reads.
     A partial scan never returns an executable subset or an older backlog.
     """
-    return _collect_unlisted(dom, channel_id, title, max_pages=max_pages, all_shorts=False)
+    return _collect_unlisted(dom, channel_id, title, max_pages=max_pages, all_shorts=False, content_type=content_type)
 
 
-def collect_unlisted_inventory(dom, channel_id: str, *, max_pages: int = MAX_PAGES, should_stop=None) -> dict:
+def collect_unlisted_inventory(
+    dom, channel_id: str, *, max_pages: int = MAX_PAGES, should_stop=None, content_type: str = "short"
+) -> dict:
     """Read every native Unlisted row for reconciliation. Partial pages authorize nothing."""
-    return _collect_unlisted(dom, channel_id, None, max_pages=max_pages, all_shorts=True, should_stop=should_stop)
+    return _collect_unlisted(dom, channel_id, None, max_pages=max_pages, all_shorts=True,
+                             should_stop=should_stop, content_type=content_type)
 
 
-def _collect_unlisted(dom, channel_id, title, *, max_pages, all_shorts, should_stop=None):
+def _collect_unlisted(dom, channel_id, title, *, max_pages, all_shorts, should_stop=None, content_type="short"):
     from modules.infrastructure.foundups_selenium.src.youtube_verification import VerificationHandoff
     result = {'complete': False, 'video_ids': [], 'reason': 'inventory_unverified',
               'selection_basis': 'operator_title_rule', 'channel_id': channel_id,
               'diagnostics': {'pages_read': 0, 'rows_seen': 0}}
     if all_shorts:
-        result['selection_basis'] = 'all_unlisted_shorts'
+        result['selection_basis'] = 'all_unlisted_shorts' if content_type == 'short' else 'all_unlisted_uploads'
+    if content_type not in {'short', 'upload'}:
+        result['reason'] = 'invalid_content_type'
+        return result
     if ((not all_shorts and (not isinstance(title, str) or not title.strip() or len(title) > 100))
             or type(max_pages) is not int or not 1 <= max_pages <= MAX_PAGES):
         result['reason'] = 'invalid_title_selection'
@@ -501,7 +521,7 @@ def _collect_unlisted(dom, channel_id, title, *, max_pages, all_shorts, should_s
                 filter_present=page.get('filter_present') is True,
                 native_channel_present=isinstance(page.get('channel_id'), str),
                 channel_matches=_channel_matches(page, channel_id),
-                shorts_route=urlsplit(page.get('url', '')).path == f'/channel/{channel_id}/videos/short',
+                shorts_route=urlsplit(page.get('url', '')).path == f'/channel/{channel_id}/videos/{content_type}',
                 loading=page.get('loading') is not False,
                 search_present=bool(page.get('search_text')),
                 previous_page=page.get('previous_page') if type(page.get('previous_page')) is bool else None,
@@ -564,4 +584,109 @@ def _collect_unlisted(dom, channel_id, title, *, max_pages, all_shorts, should_s
                 else 'other')
             return result
     result['reason'] = 'pagination_limit'
+    return result
+
+
+_PUBLIC_PAGE_SCRIPT = _SHADOW_QUERY_SCRIPT + r"""
+const list = first(document, 'ytcp-video-section-content#video-list, ytcp-video-section-content');
+const rows = all(list, 'ytcp-video-row').filter(visible);
+const filter = first(document, 'ytcp-video-filter');
+const chips = all(filter, 'ytcp-chip').filter(visible);
+const footer = first(document, 'ytcp-table-footer') || document;
+const next = first(footer, "button[aria-label='Navigate to the next page'], #navigate-after");
+const previous = first(footer, "button[aria-label='Navigate to the previous page'], #navigate-before");
+const nativeLocations = [
+    window.ytcfg && typeof window.ytcfg.get === 'function' ? window.ytcfg.get('CHANNEL_ID') : null,
+    window.yt && window.yt.config_ ? window.yt.config_.CHANNEL_ID : null
+];
+const nativeIds = Array.from(new Set(nativeLocations.filter(value => typeof value === 'string' && value.length > 0)));
+const text = list ? (list.innerText || '') : '';
+const loading = all(list, '[aria-busy="true"], tp-yt-paper-spinner[active]').some(visible);
+return {
+    channel_id: nativeIds.length === 1 ? nativeIds[0] : null,
+    url: window.location.href,
+    chip_texts: chips.map(el => (el.innerText || el.textContent || '').trim()),
+    search_text: (first(filter, 'input#text-input') || {}).value || '',
+    loading: loading,
+    empty: rows.length === 0 && !!list && /(^|\n)\s*(No videos found|No matching videos|No videos)\s*(\n|$)/i.test(text),
+    next_page: next && visible(next) ? !(next.disabled || next.hasAttribute('disabled') || next.getAttribute('aria-disabled') === 'true') : False,
+    previous_page: previous && visible(previous) ? !(previous.disabled || previous.hasAttribute('disabled') || previous.getAttribute('aria-disabled') === 'true') : False,
+    rows: rows.map(row => {
+        const link = first(row, 'a#video-title, a[href*="/video/"]');
+        const href = link ? link.getAttribute('href') || '' : '';
+        const match = href.match(/\/video\/([^/?]+)/);
+        const visibility = first(row, '.cell-body.tablecell-visibility, .tablecell-visibility');
+        const date = first(row, 'div.tablecell-date');
+        const views = first(row, 'div.tablecell-views, .cell-body.tablecell-views');
+        const restrictions = first(row, 'div.tablecell-restrictions, .cell-body.tablecell-restrictions');
+        return {
+            video_id: match ? match[1] : '',
+            title: link ? (link.textContent || '').trim() : '',
+            schedule_text: visibility ? (visibility.innerText || visibility.textContent || '').trim() : '',
+            date_text: date ? (date.innerText || date.textContent || '').trim() : '',
+            date_label: date ? [date.getAttribute('aria-label'), date.getAttribute('title')].filter(Boolean).join('\n') : '',
+            views_text: views ? (views.innerText || views.textContent || '').trim() : '',
+            restrictions_text: restrictions ? (restrictions.innerText || restrictions.textContent || '').trim() : ''
+        };
+    })
+};
+""".replace("False", "false")
+
+
+def collect_public_inventory(
+    dom, channel_id: str, *, max_pages: int = MAX_PAGES, should_stop=None, content_type: str = "short"
+) -> dict:
+    """Read native Public rows (with views & date cells) for channel-relative RSI cohort analysis."""
+    result = {
+        "complete": False,
+        "videos": [],
+        "video_ids": [],
+        "reason": "inventory_unverified",
+        "channel_id": channel_id,
+    }
+    if content_type not in {"short", "upload"} or type(max_pages) is not int or not 1 <= max_pages <= MAX_PAGES:
+        result["reason"] = "invalid_request"
+        return result
+    seen = set()
+    for page_number in range(1, max_pages + 1):
+        if should_stop and should_stop():
+            return dict(result, reason="stopped")
+        try:
+            page = dom.driver.execute_script(_PUBLIC_PAGE_SCRIPT)
+            if not isinstance(page, dict) or not _channel_matches(page, channel_id):
+                result["reason"] = "receiving_channel_unverified"
+                return result
+            if urlsplit(page.get("url", "")).path != f"/channel/{channel_id}/videos/{content_type}":
+                result["reason"] = "content_route_unverified"
+                return result
+            chips = page.get("chip_texts")
+            if (not isinstance(chips, list) or len(chips) != 1
+                    or " ".join(str(chips[0]).casefold().split()) not in {"public", "visibility: public", "visibility public"}
+                    or page.get("search_text") or page.get("loading") is not False):
+                result["reason"] = "public_filter_unverified"
+                return result
+            rows = page.get("rows")
+            if not isinstance(rows, list) or len(rows) > 1000 or (not rows and page.get("empty") is not True):
+                result["reason"] = "page_rows_unqualified"
+                return result
+            for row in rows:
+                vid = row.get("video_id") if isinstance(row, dict) else ""
+                if not isinstance(vid, str) or not _VIDEO_ID.fullmatch(vid) or vid in seen:
+                    result["reason"] = "public_row_unqualified"
+                    return result
+                if str(row.get("schedule_text", "")).strip().casefold() != "public":
+                    result["reason"] = "public_row_unqualified"
+                    return result
+                seen.add(vid)
+                result["videos"].append(row)
+                result["video_ids"].append(vid)
+            if page.get("next_page") is not True:
+                return dict(result, complete=True, reason="observed")
+            dom.click_next_page()
+        except VerificationHandoff:
+            raise
+        except Exception:
+            result["reason"] = "inventory_read_failed"
+            return result
+    result["reason"] = "pagination_limit"
     return result

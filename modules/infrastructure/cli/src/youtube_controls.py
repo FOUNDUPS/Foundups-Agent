@@ -50,8 +50,8 @@ def yt_scheduler_controls_menu() -> None:
 
         print("\n[MENU] Scheduler Controls (012)")
         print("=" * 60)
-        print(f"Content type (placeholder): {content_type}")
-        print(f"Verify mode (placeholder): {verify_mode}")
+        print(f"Content type: {content_type} (dual short + upload supported)")
+        print(f"Verify mode: {verify_mode} (wre-tars UI-TARS field gate active when selected)")
         print(f"Active channel: {sched_channel} | max_videos: {sched_max}")
         print("-" * 60)
         print(f"1) Set content type (YT_SCHEDULER_CONTENT_TYPE) = {content_type}  [shorts/videos]")

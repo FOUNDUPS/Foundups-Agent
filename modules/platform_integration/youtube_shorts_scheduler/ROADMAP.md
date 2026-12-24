@@ -1,5 +1,17 @@
 # YouTube Shorts Scheduler - ROADMAP
 
+## Dual-Pipe 20-Item Scheduling Floor, Declarative Roster & Relative-View RSI — 2026-12-24
+
+Consolidated `0102-ANTIGRAVITY` takeover from `0102-CODEX-PC` (`YT-DAE-DISCOVERY-MEMEX-20261224`), prioritized under **WSP 15 (MPS)**:
+
+| Slice ID | Summary | C | I | D | P | MPS | Priority | Status |
+|---|---|---|---|---|---|---|---|---|
+| `YT-DAE-S2` | `>= 20` scheduled pipe floor across BOTH `short` (`videos/short`) and `upload` (`videos/upload`) with automatic rotation to Indexing & M2M SEO once `>= 20` are in pipe | 4 | 5 | 4 | 5 | **18** | **P0** | Implemented & Verified |
+| `YT-DAE-S5` | Channel-relative view-distribution RSI (`compute_relative_view_cohort`, top-performer hashtag/topic mining, dual `short`/`upload` Public + Scheduled enhancement & rescheduling; zero hardcoded `< 100` thresholds) | 4 | 5 | 4 | 5 | **18** | **P0** | Implemented & Verified |
+| `YT-DAE-S1` | `1440x920` uncollapsed Studio drawer launch (`_ensure_studio_window_bounds`), studio editor unblock (`KQ7Tq6SeAs4`), and honest `warning` heartbeat on held loops | 3 | 5 | 4 | 5 | **17** | **P0** | Implemented & Live-Verified |
+| `YT-DAE-S4` | Ask Studio topic-hashtag + winning-cohort + M2M (`[Ask Studio video index ...]`) description weave and UI-TARS (`ui-tars-1.5-7b`, `YT_SCHEDULER_VERIFY_MODE=wre-tars`) visual editor-field validation | 3 | 5 | 4 | 5 | **17** | **P0** | Implemented & Verified |
+| `YT-DAE-S3` | Declarative channel rotation (`Us Story Time` `UCfo9NxwyjAQvaVn3cEjXT4g`, `HornetHunter.com` `UC_lY08knSkEV5FCZj9Xf37A`), `registry_signature()` hot-reload, registry-wide `is_owned_channel()`, and full CLI onboarding | 3 | 4 | 3 | 4 | **14** | **P1** | Implemented & Live-Verified |
+
 ## Coverage and recovery — 2026-12-24
 
 **Blocked Save.** Check for a missing Audience selection on the original draft before submitting. UI-TARS reads only the two radio buttons. The DAE fills a confirmed blank from the channel declaration and verifies both the selection and the enabled Save. Keep conflicts, warnings and uncertain submissions on hold.

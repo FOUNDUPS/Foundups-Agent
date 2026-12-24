@@ -35,14 +35,15 @@ _CALENDAR_LOCK_GUARD = threading.Lock()
 
 
 @contextmanager
-def channel_calendar_lock(channel_id):
+def channel_calendar_lock(channel_id, content_type: str = "short"):
     """Reuse a nested lock only in the same thread and asyncio task."""
     from modules.infrastructure.shared_utilities.runtime_artifact_safety import runtime_operation_lock
     try:
         task = asyncio.current_task()
     except RuntimeError:
         task = None
-    lock_key = 'youtube-schedule-channel:' + channel_id
+    suffix = "" if content_type == "short" else f":{content_type}"
+    lock_key = 'youtube-schedule-channel:' + channel_id + suffix
     local_key = os.path.normcase(lock_key)
     identity = (threading.get_ident(), task, local_key)
     held = _HELD_CALENDAR_LOCKS.get()
@@ -149,21 +150,37 @@ class ScheduleTracker:
     - Prioritizes empty dates over partially filled
     """
 
-    def __init__(self, channel_id: str, storage_dir: Optional[Path] = None, *, persist: bool = True):
+    def __init__(
+        self,
+        channel_id: str,
+        storage_dir: Optional[Path] = None,
+        *,
+        persist: bool = True,
+        content_type: str = "short",
+    ):
         """
         Initialize tracker for a channel.
 
         Args:
             channel_id: YouTube channel ID
             storage_dir: Optional custom storage directory
+            content_type: "short" or "upload" (isolated calendar persistence)
         """
+        if content_type not in {"short", "upload"}:
+            raise ValueError("invalid_content_type")
         self.channel_id = channel_id
+        self.content_type = content_type
         self.storage_dir = storage_dir or TRACKER_DIR
         self.persist = persist
         if self.persist:
             self.storage_dir.mkdir(parents=True, exist_ok=True)
 
-        self.tracker_file = self.storage_dir / f"schedule_{channel_id}.json"
+        filename = (
+            f"schedule_{channel_id}.json"
+            if content_type == "short"
+            else f"schedule_upload_{channel_id}.json"
+        )
+        self.tracker_file = self.storage_dir / filename
         self.schedule: Dict[str, int] = {}  # {date_str: count}
         self.video_ids: Dict[str, List[str]] = {}  # {date_str: [video_ids]}
         self.occupied_slots: List[Dict] = []
@@ -251,7 +268,7 @@ class ScheduleTracker:
         """Persist history and retain every existing unknown reservation."""
         if not self.persist:
             return
-        with channel_calendar_lock(self.channel_id):
+        with channel_calendar_lock(self.channel_id, getattr(self, "content_type", "short")):
             retained = self._read_state().get('reservations', {})
             self._persist_state(self._merged_reservations(retained))
 
@@ -598,7 +615,7 @@ class ScheduleTracker:
         instant = self._slot_instant(date, time, timezone)
         if instant <= datetime.now(pytz.UTC):
             raise ValueError('calendar_slot_in_past')
-        with channel_calendar_lock(self.channel_id):
+        with channel_calendar_lock(self.channel_id, getattr(self, "content_type", "short")):
             stored = self._read_state()
             reservations = self._merged_reservations(stored.get('reservations', {}))
             entries = [*self.occupied_slots, *stored.get('occupied_slots', []), *reservations.values()]
@@ -633,7 +650,7 @@ class ScheduleTracker:
                 or receipt.get('independent') is not True or receipt.get('channel_id') != self.channel_id
                 or receipt.get('timezone') != self.calendar_timezone or receipt.get('visibility') != 'scheduled'):
             raise ValueError('calendar_readback_unqualified')
-        with channel_calendar_lock(self.channel_id):
+        with channel_calendar_lock(self.channel_id, getattr(self, "content_type", "short")):
             stored = self._read_state()
             reservations = self._merged_reservations(stored.get('reservations', {}))
             vid = receipt['video_id']
