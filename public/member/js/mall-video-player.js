@@ -3920,7 +3920,7 @@
         }
         else if (contentView === 'canvas' && !isPublicDocItem(currentQueue[currentIndex])) setContentView('tv');
         else if (contentView === 'tv' && retainedContent) setContentView('canvas');
-        else if (wikitube) return returnToMall();
+        else if (wikitube && onReturnToMall) return returnToMall();
         else close();
         break;
       case 'expand':

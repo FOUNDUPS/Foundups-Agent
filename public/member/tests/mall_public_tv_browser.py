@@ -316,9 +316,14 @@ def verify_paging_return_and_gestures(engine):
         expect_retained_mall_return(page,engine.name+' application pinch return',retained,'move2japan')
         # A real nonzero browse position and a source-group filter are restored.
         load_all_cards(page)
-        page.locator('#mallTileField').evaluate('el=>el.parentElement.scrollTo({top:300,behavior:"instant"})')
         eduit=page.locator('#mallTileField [data-foundup-id="eduit"]')
-        eduit.scroll_into_view_if_needed()
+        eduit.evaluate("""tile => tile.scrollIntoView({block:'start', behavior:'instant'})""")
+        page.wait_for_function("""() => {
+            const tile = document.querySelector('#mallTileField [data-foundup-id="eduit"]');
+            const field = tile.closest('#mallTileField').parentElement;
+            const point = tile.getBoundingClientRect();
+            return field.scrollTop > 0 && tile.contains(document.elementFromPoint(point.x + 30, point.y + 50));
+        }""")
         saved=page.locator('#mallTileField').evaluate('el=>el.parentElement.scrollTop')
         check(engine.name+' return-position precondition is nonzero',saved>0,saved)
         eduit.tap(position={'x':30,'y':50})

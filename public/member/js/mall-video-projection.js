@@ -1646,7 +1646,11 @@
     const autoPost = cameraLink;
     autoPost.addEventListener('click', () => dialog.close());
     const dog = form.querySelector('.mall-search-dog');
-    const mallReturn = dialog.querySelector('[data-player-action="return"]');
+    const playReturn = document.createElement('button');
+    playReturn.type = 'button';
+    playReturn.className = 'mall-search-play';
+    playReturn.setAttribute('aria-label', 'Return to Play FoundUps Mall');
+    playReturn.textContent = 'Play';
     function returnToPlay() {
       window.mallVideoPlayer?.returnToMall?.();
       if (document.documentElement.dataset.mallVideoScope || !isOpenMallHost(window.location)) {
@@ -1654,9 +1658,7 @@
         window.location.assign(OPEN_MALL_ORIGIN + '/');
       }
     }
-    mallReturn.addEventListener('click', () => {
-      if (mallReturn.parentElement === form) returnToPlay();
-    });
+    playReturn.addEventListener('click', returnToPlay);
     const cancelHold = bindDictationHold(dog, dictation);
     dog.addEventListener('click', () => {
       if (contextual) {
@@ -1692,13 +1694,7 @@
         const scopeOptions = [...dialog.querySelectorAll('[data-action="home"], [data-action="about"]')]
           .map((option) => ({ option, hidden: option.hidden }));
         cancelHold?.(); dialog.close(); dictation.cancel();
-        const returnMarker = document.createComment('Return control');
-        mallReturn.before(returnMarker);
-        form.prepend(mallReturn);
-        const returnState = { disabled: mallReturn.disabled, text: mallReturn.textContent };
-        mallReturn.disabled = false;
-        mallReturn.setAttribute('aria-label', 'Return to Play FoundUps Mall');
-        mallReturn.textContent = 'Play';
+        form.prepend(playReturn);
         dog.hidden = false;
         dog.setAttribute('aria-label', 'Red Dog: Back to Play');
         contextual = true;
@@ -1712,10 +1708,7 @@
         return () => {
           cancelHold?.(); dialog.close(); dictation.cancel();
           submit = previous.submit;
-          returnMarker.replaceWith(mallReturn);
-          mallReturn.textContent = returnState.text;
-          mallReturn.disabled = returnState.disabled;
-          mallReturn.removeAttribute('aria-label');
+          playReturn.remove();
           dog.hidden = dogInViewerOnly;
           dog.setAttribute('aria-label', 'Open Red Dog conversation');
           contextual = false;
