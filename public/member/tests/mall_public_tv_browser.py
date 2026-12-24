@@ -319,14 +319,6 @@ def verify_paging_return_and_gestures(engine):
         page.locator('#mallTileField').evaluate('el=>el.parentElement.scrollTo({top:300,behavior:"instant"})')
         eduit=page.locator('#mallTileField [data-foundup-id="eduit"]')
         eduit.scroll_into_view_if_needed()
-        # Measure the caller after native CSS scroll snap has settled.
-        page.wait_for_function("""() => {
-            const field = document.querySelector('#mallTileField').parentElement;
-            const sample = window.__pagingScrollSample ||= {top: null, frames: 0};
-            sample.frames = sample.top === field.scrollTop ? sample.frames + 1 : 0;
-            sample.top = field.scrollTop;
-            return sample.frames >= 4;
-        }""", polling='raf')
         saved=page.locator('#mallTileField').evaluate('el=>el.parentElement.scrollTop')
         check(engine.name+' return-position precondition is nonzero',saved>0,saved)
         eduit.tap(position={'x':30,'y':50})
@@ -335,6 +327,11 @@ def verify_paging_return_and_gestures(engine):
         page.get_by_role('button',name='Back to Mall',exact=True).click()
         page.wait_for_function('top=>Math.abs(document.querySelector("#mallTileField").parentElement.scrollTop-top)<=2',arg=saved)
         expect(page.locator('#mallTileField [data-foundup-id="eduit"]')).to_be_focused()
+        # Two animation frames let the native snap and history restoration settle.
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        assert abs(page.locator('#mallTileField').evaluate('el=>el.parentElement.scrollTop') - saved) <= 2
+        page.locator('#mallTileField').dispatch_event('wheel', {'deltaY': 1})
+        assert page.locator('#mallTileField').evaluate("el=>el.parentElement.style.scrollSnapType !== 'none'")
         check(engine.name+' Back restores nonzero browse position and selected card',True,{'scrollTop':saved,'id':'eduit'})
         expect_retained_mall_return(page,engine.name+' far-scroll Back',retained,'eduit')
         page.evaluate('window.mallTileField.filterBySourceGroup("videos")')

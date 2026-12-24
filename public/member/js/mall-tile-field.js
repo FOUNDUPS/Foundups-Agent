@@ -1812,6 +1812,26 @@
     };
   }
 
+  // A saved offset may sit between native snap points, for example after
+  // the browser brought a partially visible tile into view. Preserve that
+  // caller until the next gesture, then return scrolling to its normal owner.
+  var releaseReturnedGrid = null;
+  function holdReturnedGrid(wrapper) {
+    if (releaseReturnedGrid) releaseReturnedGrid();
+    var previous = wrapper.style.scrollSnapType;
+    var inputs = ['pointerdown', 'wheel', 'keydown'];
+    function resume() {
+      wrapper.style.scrollSnapType = previous;
+      inputs.forEach(function(type) { wrapper.removeEventListener(type, resume, true); });
+      releaseReturnedGrid = null;
+    }
+    wrapper.style.scrollSnapType = 'none';
+    inputs.forEach(function(type) {
+      wrapper.addEventListener(type, resume, { capture: true, passive: true });
+    });
+    releaseReturnedGrid = resume;
+  }
+
   function restorePlayerCaller(caller) {
     if (!caller || caller.catalogEpoch !== catalogEpoch) return null;
     // A zero-scroll desktop caller can already contain later catalog batches.
@@ -1880,6 +1900,9 @@
         // Floating by the player's former clearance height.
         tileFieldWrapper.classList.toggle('member-inline-open', caller.inlineOpen === true);
         desktopInlineTile = null;
+        if (isEntityGrid() && caller.scrollTop > 0 && tileFieldWrapper.style) {
+          holdReturnedGrid(tileFieldWrapper);
+        }
         var origin = restorePlayerCaller(caller);
         if (!options?.fromHistory) {
           if (fixedVideoField) {
