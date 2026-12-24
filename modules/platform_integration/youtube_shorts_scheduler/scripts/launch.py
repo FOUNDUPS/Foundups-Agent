@@ -1722,8 +1722,26 @@ def run_multi_channel_scheduler(
                                 vitals.record_scheduling_cycle(vps_scheduled)
                                 for _ in range(vps_scheduled):
                                     vitals.record_op(success=True)
-                                for _ in range(vps_errors):
-                                    vitals.record_op(success=False)
+                                vps_err_rows = vps_results.get("errors") if isinstance(vps_results, dict) else None
+                                vps_local_inv_only = bool(
+                                    vps_errors
+                                    and isinstance(vps_err_rows, list)
+                                    and vps_err_rows
+                                    and not vps_results.get("submitted_ids")
+                                    and not vps_results.get("reserved_ids")
+                                    and not vps_results.get("editor_hold")
+                                    and all(
+                                        isinstance(e, dict)
+                                        and e.get("error") in {"unlisted_inventory_unverified", "calendar_not_qualified"}
+                                        for e in vps_err_rows
+                                    )
+                                )
+                                if vps_local_inv_only and hasattr(vitals, "record_channel_inventory_error"):
+                                    for _ in range(vps_errors):
+                                        vitals.record_channel_inventory_error()
+                                else:
+                                    for _ in range(vps_errors):
+                                        vitals.record_op(success=False)
 
                                 # Store video results alongside shorts
                                 results["channels"][f"{channel_key}_videos"] = vps_results

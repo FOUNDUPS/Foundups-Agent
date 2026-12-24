@@ -1,5 +1,10 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-25 — Age-restricted Unlisted/Public inventory row qualification & channel-local video vitals (`YT-DAE-S8`)
+
+- Added `_visibility_cell_matches` in `src/schedule_inventory.py` so `collect_unlisted_inventory` and `collect_public_inventory` accept YouTube Studio's native multi-line audience sub-badges (`"Unlisted\n18+ only"`, `"Public\n18+ only"`, `"Public\nMembers only"`) while continuing to reject `Private`, `Scheduled`, or mismatched visibility rows (`unlisted_row_unqualified` / `public_row_unqualified`).
+- Updated `scripts/launch.py` Long-Form `upload` pass vitals accounting to record pure channel-local `unlisted_inventory_unverified` / `calendar_not_qualified` blocks via `record_channel_inventory_error()` rather than tripping the global `15%` browser error breaker before sibling channels (`Move2Japan`) rotate. WSP 10, 15, 22, 50, 84, 97.
+
 ## 2026-12-24 — Workload-aware channel priority, verified-empty exponential backoff & surplus unlisted drain (`YT-DAE-S7`)
 
 - **Verified-empty channel demotion (`_refill_rotation`)**: Ranked verified `0`-unlisted channels (`_is_verified_empty_channel` via `channel_schedule_cache.json`, e.g. `Us Story Time` and `HornetHunter.com`) behind active backlog channels instead of letting `0 < 20` scheduled counts jump ahead of `Move2Japan` (`1,149` unlisted), `UnDaoDu` (`86` unlisted), or `antifaFM`; tie-breaks active channels by `-last_unlisted_count`.

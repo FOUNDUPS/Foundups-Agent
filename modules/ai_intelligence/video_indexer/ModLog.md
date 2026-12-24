@@ -1,5 +1,10 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-25 — Long-Form `upload` Ask Studio timeout scaling, stale `.ask-pending` orphan recovery & empty-catalog completion (`YT-DAE-S8`)
+
+- Added `UPLOAD_RESPONSE_TIMEOUT_SECONDS` (`150.0`, `YT_ASK_UPLOAD_RESPONSE_TIMEOUT_SECONDS`) and `UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS` (`240.0`, `YT_ASK_UPLOAD_TOTAL_BUDGET_SECONDS`) via `StudioAskIndexer._effective_timeouts(content_type)`, preventing 5-minute+ Long-Form `upload` highlights from hitting the 60s Shorts cutoff while preserving custom test/instance timeout overrides.
+- Added `_clear_stale_catalog_orphan_claim`, per-video `_ASK_TIMEOUT_COOLDOWNS` (`YT_ASK_VIDEO_TIMEOUT_COOLDOWN=3600`), and `complete_for_visible_catalog=True` on verified `0`-row catalogs (`Us Story Time`) in `src/studio_ask_indexer.py`. WSP 10, 15, 22, 50, 84, 91, 97.
+
 ## 2026-12-24 — Workload-aware Ask Studio indexing priority, adaptive batch boost & empty-catalog backoff (`YT-DAE-S7`)
 
 - Added zero-hardcoding Ask Studio indexing prioritization (`_score_channel_indexing_need`, `_prioritize_indexing_channels`) and persistent empty-audit tracking (`_channel_index_audit.json`, `_index_empty_cooldown_seconds`) in `src/studio_ask_indexer.py`.
