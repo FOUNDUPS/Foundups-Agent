@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-24 — Ask Studio indexing backlog priority, adaptive batch boost & empty-catalog cooldown
+
+- Covered `_prioritize_indexing_channels` (`UnDaoDu` `#1` on Chrome, `FoundUps` `#1` on Edge, `3 -> 6` adaptive batch boost, `Us Story Time` / `HornetHunter.com` empty-tier demotion) and `run_video_indexing_cycle` `empty_catalog_cooldown` skip behavior in `modules/platform_integration/youtube_shorts_scheduler/tests/test_workload_priority_layer7.py`.
+
 ## 2026-12-24 — `studio_ask_seo`, Related-Video matching, High-DPI Studio viewport & 24h/7d RSI Lift Ledger
 
 - Added `test_studio_ask_seo_skill.py` (9 cases): `audit_video_seo` detection of raw filename titles, thin descriptions, missing Long-Form `0:00` chapters, and legacy indexes missing creation fields; `compose_seo_copy` & `build_index_metadata_context` (`YT_STUDIO_SEO_ENHANCE=1`) title/description/chapter composition with authored link preservation and `content_type="upload"` `#Shorts` omission; single-line video-pinned RSI-aware `build_seo_ask_prompt`; async `execute_skill` round-trip; `1.25x` High-DPI `window.innerWidth < 1320` maximization + cold-boot left-drawer `#menu-button` expansion; `select_related_longform_video` 5-minute highlight matching (rejecting sibling Shorts and unrelated Long-Form videos); and `record_rsi_experiment` / `evaluate_rsi_lift` 24h & 7d view-velocity lift boosting into `winning_hashtags`.

@@ -1,3 +1,7 @@
+## 2026-12-24 — Workload-aware scheduling & indexing priority + empty-channel exponential backoff (`Layer 7`)
+
+- Added `test_workload_priority_layer7.py` (4 cases): `_refill_rotation` demotion of verified `0`-unlisted channels (`Us Story Time`, `HornetHunter.com`) below `UnDaoDu`/`Move2Japan`/`antifaFM`/`FoundUps` and surplus tie-breaking by `-last_unlisted_count`; exponential empty-audit cooldown (`30m -> 60m -> ... -> 4h`) with immediate reset on new upload; `_prioritize_indexing_channels` ranking `UnDaoDu` (`#1` on Chrome) and `FoundUps` (`#1` on Edge) with adaptive batch boost (`3 -> 6` videos/pass) while demoting empty channels; and `run_video_indexing_cycle` skipping `empty_catalog_cooldown` channels without browser round-trips.
+
 ## 2026-12-24 — Ask Studio SEO weave, Shorts Related-Video, High-DPI bounds & 24h/7d RSI Lift Ledger
 
 - Covered `index_weave.build_index_metadata_context(..., content_type="upload")` (`YT_STUDIO_SEO_ENHANCE=1`), `select_related_longform_video`, `dae_dependencies._ensure_studio_window_bounds(..., wait_studio_hydration=True)` High-DPI `innerWidth < 1320` maximization, and `low_view_recovery` `record_rsi_experiment` / `evaluate_rsi_lift` 24h & 7d positive-lift hashtag promotion in `modules/ai_intelligence/video_indexer/tests/test_studio_ask_seo_skill.py` alongside `test_relative_view_rsi_layer4.py`.

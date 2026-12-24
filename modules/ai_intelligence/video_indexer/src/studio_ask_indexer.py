@@ -2762,6 +2762,222 @@ def _merge_pass_results(channel_id: str, pass_results: List[Dict[str, Any]]) -> 
     return merged
 
 
+_INDEX_AUDIT_FILENAME = "_channel_index_audit.json"
+_SCHEDULE_CACHE_REL = Path("modules/platform_integration/youtube_shorts_scheduler/memory/channel_schedule_cache.json")
+
+
+def _load_index_audit_cache(index_root: Path) -> Dict[str, Any]:
+    path = Path(index_root) / _INDEX_AUDIT_FILENAME
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_index_audit_cache(index_root: Path, audit_cache: Dict[str, Any]) -> None:
+    if not isinstance(audit_cache, dict):
+        return
+    path = Path(index_root) / _INDEX_AUDIT_FILENAME
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(audit_cache, indent=2, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _index_empty_cooldown_seconds(entry: Optional[Dict[str, Any]]) -> float:
+    try:
+        base = float(int(os.getenv("YT_INDEX_SKIP_COOLDOWN", "1800")))
+    except ValueError:
+        base = 1800.0
+    try:
+        max_cd = max(base, float(int(os.getenv("YT_EMPTY_INDEX_MAX_COOLDOWN", "14400"))))
+    except ValueError:
+        max_cd = max(base, 14400.0)
+    if not isinstance(entry, dict):
+        return base
+    try:
+        streak = max(1, int(entry.get("consecutive_empty_passes", 1) or 1))
+    except (TypeError, ValueError):
+        streak = 1
+    return min(max_cd, base * (2 ** min(streak - 1, 6)))
+
+
+def _record_index_audit_result(
+    audit_cache: Dict[str, Any],
+    channel_key: str,
+    channel_id: str,
+    *,
+    indexed_count: int,
+    had_error_or_defer: bool,
+    now_ts: Optional[float] = None,
+) -> None:
+    if not isinstance(audit_cache, dict) or not channel_key or not channel_id or had_error_or_defer:
+        return
+    ts = float(now_ts if now_ts is not None else time.time())
+    prev = audit_cache.get(channel_key)
+    prev_streak = 0
+    if isinstance(prev, dict) and prev.get("channel_id") == channel_id:
+        try:
+            prev_streak = max(0, int(prev.get("consecutive_empty_passes", 0) or 0))
+        except (TypeError, ValueError):
+            prev_streak = 0
+    streak = (prev_streak + 1) if indexed_count == 0 else 0
+    audit_cache[channel_key] = {
+        "channel_id": channel_id,
+        "last_indexed": int(indexed_count),
+        "consecutive_empty_passes": streak,
+        "settled_empty": indexed_count == 0,
+        "last_checked_ts": ts,
+        "last_checked": datetime.now().isoformat(),
+    }
+
+
+def _score_channel_indexing_need(
+    channel_entry: Dict[str, Any],
+    index_root: Path,
+    *,
+    schedule_cache: Optional[Dict[str, Any]] = None,
+    audit_cache: Optional[Dict[str, Any]] = None,
+    base_budget: int = 3,
+    pipe_target: int = 20,
+    now_ts: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Compute zero-hardcoding Ask Studio indexing priority & adaptive batch budget for one channel."""
+    channel_id = str(channel_entry.get("id") or "").strip()
+    channel_key = str(channel_entry.get("key") or channel_id).strip().lower()
+    now_val = float(now_ts if now_ts is not None else time.time())
+
+    ch_dir = Path(index_root) / channel_key
+    total_artifacts = 0
+    ask_count = 0
+    if ch_dir.is_dir():
+        for jf in ch_dir.glob("*.json"):
+            if jf.name.startswith("_"):
+                continue
+            total_artifacts += 1
+            try:
+                jd = json.loads(jf.read_text(encoding="utf-8"))
+                prov = ((jd.get("metadata") or {}).get("provenance") or {}) if isinstance(jd, dict) else {}
+                if isinstance(prov, dict) and prov.get("provider") == "youtube_studio_ask":
+                    ask_count += 1
+            except (OSError, ValueError):
+                pass
+    non_ask_backlog = max(0, total_artifacts - ask_count)
+
+    audit_row = (audit_cache or {}).get(channel_key) if isinstance(audit_cache, dict) else None
+    valid_audit = isinstance(audit_row, dict) and audit_row.get("channel_id") == channel_id
+    empty_streak = int(audit_row.get("consecutive_empty_passes", 0) or 0) if valid_audit else 0
+    in_cooldown = False
+    if valid_audit and empty_streak > 0:
+        elapsed = now_val - float(audit_row.get("last_checked_ts", 0) or 0)
+        in_cooldown = elapsed < _index_empty_cooldown_seconds(audit_row)
+
+    sched_row = (schedule_cache or {}).get(channel_key) if isinstance(schedule_cache, dict) else None
+    valid_sched = isinstance(sched_row, dict) and sched_row.get("channel_id") == channel_id
+    sched_empty = bool(
+        valid_sched
+        and sched_row.get("inventory_complete") is True
+        and sched_row.get("last_unlisted_count") == 0
+    )
+    cached_unlisted = max(0, int(sched_row.get("last_unlisted_count", 0) or 0)) if valid_sched else 0
+
+    pipe_met = False
+    if pipe_target > 0 and channel_id:
+        try:
+            from modules.platform_integration.youtube_shorts_scheduler.src.schedule_tracker import ScheduleTracker
+            st = ScheduleTracker(channel_id)
+            if st.tracker_file.exists():
+                fc = st.confirmed_future_count(channel_entry.get("timezone") or "America/New_York")
+                pipe_met = bool(fc is not None and fc >= pipe_target)
+        except Exception:
+            pipe_met = False
+
+    is_empty_tier = 1 if (empty_streak > 0 or (non_ask_backlog == 0 and sched_empty)) else 0
+    unlisted_pressure = min(1.0, cached_unlisted / 200.0)
+    pipe_boost = 1.5 if pipe_met else 1.0
+    if non_ask_backlog > 0:
+        priority_score = round(
+            (non_ask_backlog * (1.0 - 0.5 * unlisted_pressure) * pipe_boost) / max(1, ask_count),
+            3,
+        )
+    else:
+        priority_score = 0.0 if is_empty_tier else 0.5
+
+    try:
+        boost_cap = max(base_budget, int(os.getenv("YT_INDEX_BOOST_MAX_VIDEOS", "6")))
+    except ValueError:
+        boost_cap = max(base_budget, 6)
+    if is_empty_tier:
+        adaptive_budget = 1
+    elif non_ask_backlog >= 50 and (pipe_met or unlisted_pressure < 0.8):
+        adaptive_budget = boost_cap
+    elif non_ask_backlog >= 20:
+        adaptive_budget = min(boost_cap, base_budget + 1)
+    else:
+        adaptive_budget = base_budget
+
+    return {
+        "channel_id": channel_id,
+        "channel_key": channel_key,
+        "is_empty_tier": is_empty_tier,
+        "in_cooldown": in_cooldown,
+        "non_ask_backlog": non_ask_backlog,
+        "ask_count": ask_count,
+        "cached_unlisted": cached_unlisted,
+        "pipe_met": pipe_met,
+        "priority_score": priority_score,
+        "adaptive_budget": adaptive_budget,
+    }
+
+
+def _prioritize_indexing_channels(
+    browser_channels: List[Dict[str, Any]],
+    index_root: Path,
+    *,
+    base_budget: int = 3,
+    force_reindex: bool = False,
+    schedule_cache: Optional[Dict[str, Any]] = None,
+    audit_cache: Optional[Dict[str, Any]] = None,
+    now_ts: Optional[float] = None,
+) -> List[Dict[str, Any]]:
+    """Order browser channels by Ask Studio indexing need (e.g. FoundUps & UnDaoDu first;
+    verified 0-video channels like Us Story Time / HornetHunter demoted & skipped on cooldown)."""
+    try:
+        pipe_target = max(0, int(os.getenv("YT_SHORTS_MIN_SCHEDULED", "20")))
+    except ValueError:
+        pipe_target = 20
+    if schedule_cache is None and _SCHEDULE_CACHE_REL.is_file():
+        try:
+            schedule_cache = json.loads(_SCHEDULE_CACHE_REL.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            schedule_cache = {}
+    if audit_cache is None:
+        audit_cache = _load_index_audit_cache(index_root)
+
+    scored = [
+        _score_channel_indexing_need(
+            ch,
+            index_root,
+            schedule_cache=schedule_cache,
+            audit_cache=audit_cache,
+            base_budget=base_budget,
+            pipe_target=pipe_target,
+            now_ts=now_ts,
+        )
+        for ch in (browser_channels or ())
+        if isinstance(ch, dict) and ch.get("id")
+    ]
+    scored.sort(key=lambda row: (row["is_empty_tier"], -row["priority_score"], -row["non_ask_backlog"]))
+    if force_reindex:
+        for row in scored:
+            row["in_cooldown"] = False
+    return scored
+
+
 async def run_video_indexing_cycle(
     driver=None,
     channels: Optional[List[str]] = None,
@@ -2790,6 +3006,16 @@ async def run_video_indexing_cycle(
         logger.warning("[VIDEO-INDEX] STOP file active (memory/STOP_VIDEO_INDEXER)")
         return {"skipped": True, "reason": "STOP file active"}
 
+    index_root = Path(os.getenv("VIDEO_INDEXER_ARTIFACT_PATH") or INDEX_ROOT)
+    if force_reindex is None:
+        force_reindex = _consume_reindex_signal()
+    else:
+        force_reindex = bool(force_reindex)
+
+    explicit_channels = channels is not None
+    channel_plan_by_id: Dict[str, Dict[str, Any]] = {}
+    audit_cache = _load_index_audit_cache(index_root) if not explicit_channels else {}
+
     # 2026-03-10: CRITICAL FIX - Filter channels by browser to prevent OOPS
     # Chrome (9222): Move2Japan, UnDaoDu (Set 1)
     # Edge (9223): FoundUps, antifaFM (Set 10)
@@ -2801,8 +3027,23 @@ async def run_video_indexing_cycle(
             )
             grouped = group_channels_by_browser(role="indexing")
             browser_channels = grouped.get(browser.lower(), [])
-            channels = [ch.get("id") for ch in browser_channels if ch.get("id")]
-            logger.info(f"[VIDEO-INDEX] Filtered to {browser.upper()} channels: {[ch.get('key') for ch in browser_channels]}")
+            ranked_plan = _prioritize_indexing_channels(
+                browser_channels,
+                index_root,
+                base_budget=max_videos_per_channel,
+                force_reindex=force_reindex,
+                audit_cache=audit_cache,
+            )
+            channel_plan_by_id = {row["channel_id"]: row for row in ranked_plan}
+            channels = [row["channel_id"] for row in ranked_plan]
+            logger.info(
+                "[VIDEO-INDEX] Ranked %s channels by indexing need: %s",
+                browser.upper(),
+                [
+                    f"{row['channel_key']}(score={row['priority_score']},backlog={row['non_ask_backlog']},budget={row['adaptive_budget']},cooldown={row['in_cooldown']})"
+                    for row in ranked_plan
+                ],
+            )
         except ImportError:
             # Fallback to hardcoded if registry unavailable
             if browser.lower() == "chrome":
@@ -2823,9 +3064,14 @@ async def run_video_indexing_cycle(
     logger.info(f"[VIDEO-INDEX] Max videos per channel: {max_videos_per_channel}")
     logger.info("=" * 60)
 
-    # Connect to browser if no driver provided
-    # HARDENED: Use retry helpers with DevTools verification (2026-02-22)
-    if driver is None:
+    active_channels = [
+        cid for cid in channels
+        if explicit_channels or not (channel_plan_by_id.get(cid) or {}).get("in_cooldown")
+    ]
+    counts_before = _count_indexed_by_channel(index_root)
+
+    # Connect to browser only when at least one channel is active (outside empty-catalog cooldown)
+    if driver is None and active_channels:
         try:
             from modules.infrastructure.dependency_launcher.src.dae_dependencies import (
                 connect_chrome_with_retry,
@@ -2855,18 +3101,35 @@ async def run_video_indexing_cycle(
         max_videos_per_cycle=max_videos_per_channel
     )
 
-    counts_before = _count_indexed_by_channel(INDEX_ROOT)
-    if force_reindex is None:
-        force_reindex = _consume_reindex_signal()
-    else:
-        force_reindex = bool(force_reindex)
-
     results = {}
+    audit_dirty = False
     for channel_id in channels:
-        # INDEXER_SHORTS_PASS: run the passes appropriate to this channel's
-        # registry content_types. A ["short"] channel gets the shorts pass; a
-        # ["short","upload"] channel gets both; absent/unknown -> default both.
         passes = _resolve_index_passes(channel_id)
+        plan_row = channel_plan_by_id.get(channel_id) or {}
+        if not explicit_channels and plan_row.get("in_cooldown"):
+            logger.info(
+                "[VIDEO-INDEX] Skipping %s (%s) — 0 pending videos on prior audit (adaptive empty cooldown)",
+                plan_row.get("channel_key", channel_id),
+                channel_id,
+            )
+            cooldown_passes = [
+                {
+                    "channel_id": channel_id,
+                    "content_type": ct,
+                    "indexed": 0,
+                    "skipped": 0,
+                    "failed": 0,
+                    "videos": [],
+                    "description_sync": {},
+                    "complete_for_visible_catalog": True,
+                    "skipped_reason": "empty_catalog_cooldown",
+                }
+                for ct in passes
+            ]
+            results[channel_id] = _merge_pass_results(channel_id, cooldown_passes)
+            continue
+
+        indexer.max_videos_per_cycle = int(plan_row.get("adaptive_budget") or max_videos_per_channel)
         pass_results = []
         for content_type in passes:
             from modules.communication.livechat.src.studio_stall import studio_halted
@@ -2897,11 +3160,24 @@ async def run_video_indexing_cycle(
 
         result = _merge_pass_results(channel_id, pass_results)
         results[channel_id] = result
+        if not explicit_channels and plan_row.get("channel_key"):
+            had_err = bool(result.get("pass_errors") or result.get("failed") or result.get("error"))
+            _record_index_audit_result(
+                audit_cache,
+                plan_row["channel_key"],
+                channel_id,
+                indexed_count=int(result.get("indexed", 0) or 0),
+                had_error_or_defer=had_err,
+            )
+            audit_dirty = True
         logger.info(f"[VIDEO-INDEX] {channel_id}: {result.get('indexed', 0)} videos indexed (all passes)")
+
+    if audit_dirty:
+        _save_index_audit_cache(index_root, audit_cache)
 
     total_indexed = sum(r.get("indexed", 0) for r in results.values())
     total_skipped = sum(r.get("skipped", 0) for r in results.values())
-    counts_after = _count_indexed_by_channel(INDEX_ROOT)
+    counts_after = _count_indexed_by_channel(index_root)
     indexed_delta = {k: counts_after.get(k, 0) - counts_before.get(k, 0) for k in counts_after}
     logger.info(f"[VIDEO-INDEX] Cycle complete: {total_indexed} videos indexed")
     logger.info(f"[VIDEO-INDEX] Skip count: {total_skipped}")

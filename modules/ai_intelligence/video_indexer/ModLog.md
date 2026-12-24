@@ -1,5 +1,10 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-24 — Workload-aware Ask Studio indexing priority, adaptive batch boost & empty-catalog backoff (`YT-DAE-S7`)
+
+- Added zero-hardcoding Ask Studio indexing prioritization (`_score_channel_indexing_need`, `_prioritize_indexing_channels`) and persistent empty-audit tracking (`_channel_index_audit.json`, `_index_empty_cooldown_seconds`) in `src/studio_ask_indexer.py`.
+- Prioritizes high non-Ask archive backlogs whose scheduling pipe is healthy or lower-pressure (ranking `FoundUps` `#1` on Edge and `UnDaoDu` `#1` on Chrome) and scales `max_videos_per_cycle` adaptively up to `YT_INDEX_BOOST_MAX_VIDEOS` (`6` videos/pass when `non_ask_backlog >= 50`), while demoting verified `0`-pending channels (`Us Story Time`, `HornetHunter.com`) with `30m -> 1h -> 2h -> 4h` exponential cooldown skips (`skipped_reason="empty_catalog_cooldown"`). WSP 15, 22, 27, 84, 97.
+
 ## 2026-12-24 — `studio_ask_seo` Title/Description/Chapter SEO Audit Skill & Shorts Related-Video Matcher
 
 - Added `skillz/studio_ask_seo/{SKILLz.md, seo_engine.py}` backed by canonical `copy_review.py` owners (`audit_video_seo`, `build_seo_ask_prompt`, `build_youtube_chapters`, `compose_seo_copy`, `select_related_longform_video`, `seo_enhance_enabled`) and `ask_answer.usable_creation_fields` without duplicating browser/Save executors (WSP 77, WSP 84, WSP 95, WSP 97).

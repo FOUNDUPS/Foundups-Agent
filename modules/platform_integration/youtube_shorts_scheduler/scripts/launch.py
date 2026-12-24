@@ -97,7 +97,8 @@ import time as _time
 from pathlib import Path
 
 _SCHEDULE_CACHE_PATH = Path(__file__).resolve().parent.parent / "memory" / "channel_schedule_cache.json"
-_SKIP_COOLDOWN_SECONDS = int(os.getenv("YT_SCHEDULE_SKIP_COOLDOWN", "1800"))  # 30 min default
+_SKIP_COOLDOWN_SECONDS = int(os.getenv("YT_SCHEDULE_SKIP_COOLDOWN", "1800"))  # 30 min base
+_MAX_EMPTY_COOLDOWN_SECONDS = int(os.getenv("YT_EMPTY_CHANNEL_MAX_COOLDOWN", "14400"))  # 4h cap for repeated empty audits
 
 
 def _load_schedule_cache() -> dict:
@@ -121,36 +122,70 @@ def _save_schedule_cache(cache: dict) -> None:
         print(f"[CACHE] Warning: could not save schedule cache: {e}")
 
 
+def _channel_empty_cooldown_seconds(entry: Optional[dict]) -> float:
+    """Adaptive exponential backoff (30m -> 1h -> 2h -> 4h) for channels repeatedly auditing at 0 unlisted videos."""
+    base = float(_SKIP_COOLDOWN_SECONDS)
+    max_cd = max(base, float(_MAX_EMPTY_COOLDOWN_SECONDS))
+    if not isinstance(entry, dict):
+        return base
+    try:
+        streak = max(1, int(entry.get("consecutive_empty_passes", 1) or 1))
+    except (TypeError, ValueError):
+        streak = 1
+    return min(max_cd, base * (2 ** min(streak - 1, 6)))
+
+
+def _is_verified_empty_channel(channel_key: str, cache: Optional[dict], *, channel_id: str = None) -> bool:
+    """True when the latest verified catalog audit confirmed 0 unlisted videos for this exact channel_id."""
+    if not isinstance(cache, dict):
+        return False
+    entry = cache.get(channel_key)
+    if not isinstance(entry, dict):
+        return False
+    expected = channel_id or (get_channel_by_key(channel_key) or {}).get("id")
+    if not expected or entry.get("channel_id") != expected or entry.get("inventory_complete") is not True:
+        return False
+    return entry.get("last_unlisted_count", -1) == 0
+
+
 def _should_skip_channel(channel_key: str, cache: dict, *, channel_id: str = None) -> bool:
     """
     Return True if this channel had 0 unlisted videos on the last cycle
-    AND the cooldown hasn't expired yet.
+    AND its adaptive empty-audit cooldown hasn't expired yet.
 
     Channels that had videos (even if all were already-scheduled "skips")
     are NEVER skipped — new uploads could appear at any time.
     """
-    entry = cache.get(channel_key)
-    if not entry:
-        return False  # Never checked → must process
-    expected = channel_id or (get_channel_by_key(channel_key) or {}).get("id")
-    if not expected or entry.get("channel_id") != expected or entry.get("inventory_complete") is not True:
+    if not _is_verified_empty_channel(channel_key, cache, channel_id=channel_id):
         return False
-
-    last_unlisted = entry.get("last_unlisted_count", -1)
+    entry = cache.get(channel_key) or {}
     last_ts = entry.get("last_checked_ts", 0)
     elapsed = _time.time() - last_ts
-
-    if last_unlisted == 0 and elapsed < _SKIP_COOLDOWN_SECONDS:
-        return True  # Empty channel, still within cooldown
-    return False
+    return elapsed < _channel_empty_cooldown_seconds(entry)
 
 
 def _record_channel_result(channel_key: str, cache: dict, unlisted_count: int, skipped_count: int,
                            *, channel_id: str = None, inventory_complete: bool = False) -> None:
-    """Record this cycle's result for future pre-checks."""
+    """Record this cycle's result and update consecutive_empty_passes for adaptive backoff."""
+    resolved_id = channel_id or (get_channel_by_key(channel_key) or {}).get("id")
+    prev = cache.get(channel_key) if isinstance(cache, dict) else None
+    prev_streak = 0
+    if isinstance(prev, dict) and prev.get("channel_id") == resolved_id:
+        try:
+            prev_streak = max(0, int(prev.get("consecutive_empty_passes", 0) or 0))
+        except (TypeError, ValueError):
+            prev_streak = 0
+    if inventory_complete is True and unlisted_count == 0:
+        streak = prev_streak + 1
+    elif unlisted_count > 0:
+        streak = 0
+    else:
+        streak = prev_streak
     cache[channel_key] = {
-        "channel_id": channel_id or (get_channel_by_key(channel_key) or {}).get("id"),
+        "channel_id": resolved_id,
         "inventory_complete": inventory_complete is True,
+        "settled_empty": inventory_complete is True and unlisted_count == 0,
+        "consecutive_empty_passes": streak,
         "last_unlisted_count": unlisted_count,
         "last_skipped_count": skipped_count,
         "last_checked_ts": _time.time(),
@@ -197,18 +232,21 @@ def _record_channel_result(channel_key: str, cache: dict, unlisted_count: int, s
 _pass_video_ranking: "dict[str, list]" = {}
 
 
-def _refill_rotation(channels, target):
-    """Prioritize the least stocked calendars across Shorts and (when enabled) Long-Form Videos."""
+def _refill_rotation(channels, target, *, schedule_cache: Optional[dict] = None):
+    """Prioritize least-stocked active calendars while demoting verified 0-unlisted channels and
+    tie-breaking by cached unlisted backlog (so high-backlog channels like Move2Japan outrank idle peers)."""
     if target <= 0:
         return list(channels), {}
     from modules.communication.livechat.src.operator_command_queue import get_unresolved_scheduling_claims
     from modules.platform_integration.youtube_shorts_scheduler.src.schedule_tracker import ScheduleTracker
     include_uploads = os.getenv("YT_VIDEO_PROCESSING_ENABLED", "false").lower() in ("1", "true", "yes")
     observed = {}
+    native_by_key = {}
     for key in dict.fromkeys(channels):
         try:
             channel = get_channel_by_key(key)
             native = channel["id"]
+            native_by_key[key] = native
             # Both browser workers and the command watcher share the manifest lock.
             # Retry a busy read only. No edit or reservation runs in this loop.
             for attempt in range(4):
@@ -237,7 +275,23 @@ def _refill_rotation(channels, target):
             logger.info("[ROTATION] Future inventory unknown for %s (%s)", key, type(exc).__name__)
             observed[key] = None
         logger.info("[ROTATION] %s confirmed_future=%s minimum=%d", key, observed[key], target)
-    return sorted(channels, key=lambda key: min(observed[key] or 0, target)), observed
+
+    if not isinstance(schedule_cache, dict) or not schedule_cache:
+        return sorted(channels, key=lambda key: min(observed[key] or 0, target)), observed
+
+    def _workload_key(key):
+        native = native_by_key.get(key)
+        is_empty = _is_verified_empty_channel(key, schedule_cache, channel_id=native)
+        entry = schedule_cache.get(key) if isinstance(schedule_cache.get(key), dict) else {}
+        cached_unlisted = 0
+        if native and entry.get("channel_id") == native:
+            try:
+                cached_unlisted = max(0, int(entry.get("last_unlisted_count", 0) or 0))
+            except (TypeError, ValueError):
+                cached_unlisted = 0
+        return (1 if is_empty else 0, min(observed[key] or 0, target), -cached_unlisted)
+
+    return sorted(channels, key=_workload_key), observed
 
 
 def _prioritize_channels(channels: "list[str]", driver=None) -> "list[str]":
@@ -486,12 +540,9 @@ def _is_browser_idle(cache: dict, channels: list, cooldown: int = None) -> bool:
     Check if ALL channels for a browser have no work (idle state).
 
     Returns True if every channel either:
-    - Had 0 unlisted videos recently (within cooldown)
+    - Had 0 unlisted videos recently (within adaptive cooldown)
     - Has been checked and has no work
     """
-    if cooldown is None:
-        cooldown = _SKIP_COOLDOWN_SECONDS
-
     now = _time.time()
 
     for ch in channels:
@@ -500,12 +551,13 @@ def _is_browser_idle(cache: dict, channels: list, cooldown: int = None) -> bool:
             # Never checked - has potential work
             return False
 
+        eff_cd = _channel_empty_cooldown_seconds(entry) if cooldown is None else cooldown
         last_unlisted = entry.get("last_unlisted_count", -1)
         last_ts = entry.get("last_checked_ts", 0)
         elapsed = now - last_ts
 
         # Channel has work if: had videos OR cooldown expired
-        if last_unlisted != 0 or elapsed >= cooldown:
+        if last_unlisted != 0 or elapsed >= eff_cd:
             return False
 
     # All channels skipped within cooldown = browser idle
@@ -518,9 +570,6 @@ def _get_idle_wait_time(cache: dict, channels: list, cooldown: int = None) -> fl
 
     Returns seconds until next channel becomes available, or 0 if one is ready now.
     """
-    if cooldown is None:
-        cooldown = _SKIP_COOLDOWN_SECONDS
-
     now = _time.time()
     min_wait = float('inf')
 
@@ -533,9 +582,10 @@ def _get_idle_wait_time(cache: dict, channels: list, cooldown: int = None) -> fl
         if last_unlisted != 0:
             return 0  # Had videos - ready to check again
 
+        eff_cd = _channel_empty_cooldown_seconds(entry) if cooldown is None else cooldown
         last_ts = entry.get("last_checked_ts", 0)
         elapsed = now - last_ts
-        remaining = cooldown - elapsed
+        remaining = eff_cd - elapsed
 
         if remaining <= 0:
             return 0  # Cooldown expired - ready now
@@ -1285,6 +1335,10 @@ def run_multi_channel_scheduler(
     # unavailable, _prioritize_channels degrades to offline tracker (no behavior
     # change vs. the original SHORTS_PRIORITY_WIRING_PHASE1 path). On any error
     # the original channel order is returned unchanged -> scheduler never breaks.
+    # 2026-01-30: Load schedule cache BEFORE ranking so verified 0-unlisted channels
+    # are demoted behind active backlog channels instead of jumping to #1 on 0 < 20.
+    schedule_cache = _load_schedule_cache()
+
     try:
         refill_target = max(0, int(os.getenv("YT_SHORTS_MIN_SCHEDULED", "0")))
     except ValueError:
@@ -1292,14 +1346,11 @@ def run_multi_channel_scheduler(
         logger.warning("[ROTATION] Invalid future booking minimum, using regular rotation")
     future_counts = {}
     if refill_target:
-        channels, future_counts = _refill_rotation(channels, refill_target)
+        channels, future_counts = _refill_rotation(channels, refill_target, schedule_cache=schedule_cache)
     else:
         channels = _prioritize_channels(channels, driver=driver)
 
     results = {"browser": browser, "channels": {}}
-
-    # 2026-01-30: Load schedule cache for pre-check (skip empty channels)
-    schedule_cache = _load_schedule_cache()
 
     # 2026-01-30: Track origin URL so we can restore the browser after scheduling.
     # Without this, the browser stays on the LAST channel processed, leaving the
@@ -1348,8 +1399,8 @@ def run_multi_channel_scheduler(
         if _should_skip_channel(channel_key, schedule_cache, channel_id=expected_channel_id):
             cache_entry = schedule_cache.get(channel_key, {})
             mins_ago = (_time.time() - cache_entry.get("last_checked_ts", 0)) / 60
-            cooldown_mins = _SKIP_COOLDOWN_SECONDS / 60
-            print(f"[SKIP] {channel_key} had 0 unlisted videos {mins_ago:.0f}m ago (cooldown: {cooldown_mins:.0f}m)")
+            cooldown_mins = _channel_empty_cooldown_seconds(cache_entry) / 60
+            print(f"[SKIP] {channel_key} had 0 unlisted videos {mins_ago:.0f}m ago (adaptive cooldown: {cooldown_mins:.0f}m)")
             results["channels"][channel_key] = {
                 "total_scheduled": 0, "total_errors": 0, "total_skipped": 0,
                 "skipped_reason": "no_unlisted_recent", "cycle_seconds": 0,
@@ -1418,7 +1469,26 @@ def run_multi_channel_scheduler(
             # limits the count inside run_scheduling_cycle (no other behavior).
             pass_budget = min(max_per_channel, per_channel_per_pass)
             known = future_counts.get(channel_key)
-            if refill_target > 0 and known is not None and known >= refill_target:
+            cache_row = schedule_cache.get(channel_key) if isinstance(schedule_cache, dict) else None
+            cached_unlisted = (
+                max(0, int(cache_row.get("last_unlisted_count", 0) or 0))
+                if isinstance(cache_row, dict) and cache_row.get("channel_id") == expected_channel_id
+                else 0
+            )
+            sibling_needs_refill = any(
+                (future_counts.get(sib) is None or future_counts.get(sib, 0) < refill_target)
+                and not _is_verified_empty_channel(sib, schedule_cache)
+                for sib in channels if sib != channel_key
+            )
+            try:
+                surplus_drain_cap = max(0, int(os.getenv("YT_SURPLUS_DRAIN_PER_PASS", "4")))
+            except ValueError:
+                surplus_drain_cap = 4
+            allow_surplus_drain = bool(
+                refill_target > 0 and known is not None and known >= refill_target
+                and not sibling_needs_refill and cached_unlisted > 0 and surplus_drain_cap > 0
+            )
+            if refill_target > 0 and known is not None and known >= refill_target and not allow_surplus_drain:
                 print(
                     f"[PIPE-TARGET-MET] {channel_key}: {known} >= {refill_target} scheduled in pipe "
                     f"-> rotating to Indexing / Enhancement / Comments"
@@ -1442,7 +1512,13 @@ def run_multi_channel_scheduler(
                     "cycle_seconds": 0,
                 }
             else:
-                if known is not None and 0 < refill_target - known < pass_budget:
+                if allow_surplus_drain:
+                    pass_budget = min(pass_budget, surplus_drain_cap)
+                    print(
+                        f"[SURPLUS-DRAIN] {channel_key}: pipe {known}>={refill_target} met across active siblings; "
+                        f"draining up to {pass_budget} of {cached_unlisted} cached unlisted videos"
+                    )
+                elif known is not None and 0 < refill_target - known < pass_budget:
                     pass_budget = refill_target - known
                 cycle_started = True
                 channel_results = asyncio.run(

@@ -1,5 +1,11 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-24 — Workload-aware channel priority, verified-empty exponential backoff & surplus unlisted drain (`YT-DAE-S7`)
+
+- **Verified-empty channel demotion (`_refill_rotation`)**: Ranked verified `0`-unlisted channels (`_is_verified_empty_channel` via `channel_schedule_cache.json`, e.g. `Us Story Time` and `HornetHunter.com`) behind active backlog channels instead of letting `0 < 20` scheduled counts jump ahead of `Move2Japan` (`1,149` unlisted), `UnDaoDu` (`86` unlisted), or `antifaFM`; tie-breaks active channels by `-last_unlisted_count`.
+- **Adaptive empty-channel exponential backoff (`_channel_empty_cooldown_seconds`)**: Tracked `consecutive_empty_passes` in `channel_schedule_cache.json`, scaling empty-channel skip cooldown `30m -> 1h -> 2h -> 4h` (`YT_EMPTY_CHANNEL_MAX_COOLDOWN=14400`) and resetting immediately to `0` whenever new unlisted uploads appear.
+- **Surplus unlisted backlog drain (`YT_SURPLUS_DRAIN_PER_PASS=4`)**: Once all non-empty channels on a browser meet the `>= 20` scheduled pipe floor, channels with large cached unlisted backlogs (such as `Move2Japan`) trickle-drain up to `4` additional unlisted videos per pass rather than stalling at `20` while leaving cycle time for Phase 2 Ask Studio Indexing. WSP 15, 22, 27, 50, 84, 97.
+
 ## 2026-12-24 — Ask Studio SEO copy integration, Shorts Related-Video cross-linking, High-DPI hydration & 24h/7d RSI Lift Ledger
 
 - **Ask Studio SEO audit & Long-Form `0:00` chapters (`YT_STUDIO_SEO_ENHANCE=1`)**: Wired `audit_video_seo` + `compose_seo_copy` into `index_weave.build_index_metadata_context` (with `content_type="short" | "upload"` awareness so `#Shorts` is omitted on Long-Form `upload` videos and `0:00` `Chapters:` blocks are woven from verified Ask Studio segments).
