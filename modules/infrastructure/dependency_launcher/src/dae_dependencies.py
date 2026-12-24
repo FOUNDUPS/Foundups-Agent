@@ -320,6 +320,66 @@ def is_lm_studio_running() -> bool:
     return is_server_reachable(LM_STUDIO_PORT)
 
 
+def _ensure_studio_window_bounds(port: int, min_width: int = 1440, min_height: int = 920) -> None:
+    """Widen Chromium Studio windows via CDP and uncollapse left drawer so #entity-name stays visible."""
+    if not is_devtools_responding(port, timeout=1.0):
+        return
+    try:
+        from selenium import webdriver
+        from selenium.webdriver.chrome.options import Options as ChromeOptions
+        from selenium.webdriver.edge.options import Options as EdgeOptions
+
+        if port == EDGE_DEBUG_PORT:
+            opts = EdgeOptions()
+            opts.add_experimental_option("debuggerAddress", f"127.0.0.1:{port}")
+            drv = webdriver.Edge(options=opts)
+        else:
+            opts = ChromeOptions()
+            opts.add_experimental_option("debuggerAddress", f"127.0.0.1:{port}")
+            drv = webdriver.Chrome(options=opts)
+        win_info = drv.execute_cdp_cmd("Browser.getWindowForTarget", {})
+        wid = win_info.get("windowId")
+        bounds = win_info.get("bounds") or {}
+        if wid is not None:
+            cur_w = int(bounds.get("width") or 0)
+            cur_h = int(bounds.get("height") or 0)
+            if bounds.get("windowState") == "minimized" or cur_w < min_width or cur_h < min_height:
+                drv.execute_cdp_cmd(
+                    "Browser.setWindowBounds",
+                    {
+                        "windowId": wid,
+                        "bounds": {
+                            "windowState": "normal",
+                            "width": max(cur_w, min_width),
+                            "height": max(cur_h, min_height),
+                        },
+                    },
+                )
+                re_bounds = (drv.execute_cdp_cmd("Browser.getWindowForTarget", {}) or {}).get("bounds") or {}
+                if int(re_bounds.get("width") or 0) < min_width:
+                    drv.execute_cdp_cmd(
+                        "Browser.setWindowBounds",
+                        {"windowId": wid, "bounds": {"windowState": "maximized"}},
+                    )
+        from urllib.parse import urlsplit
+        if urlsplit(str(getattr(drv, "current_url", "") or "")).hostname == "studio.youtube.com":
+            drv.execute_script(
+                """
+                const main = document.querySelector('main#main');
+                if (main && main.getBoundingClientRect().left < 200) {
+                    const hdr = document.querySelector('ytcp-header');
+                    const sr = hdr && hdr.shadowRoot;
+                    const menu = (sr && sr.querySelector('ytcp-icon-button#menu-button'))
+                        || document.querySelector('ytcp-icon-button#menu-button');
+                    const btn = (menu && menu.shadowRoot && menu.shadowRoot.querySelector('button')) || menu;
+                    if (btn && typeof btn.click === 'function') btn.click();
+                }
+                """
+            )
+    except Exception as exc:
+        logger.debug(f"[DEPS] Window bounds check skipped on port {port}: {exc}")
+
+
 def launch_chrome() -> Tuple[bool, str]:
     """
     Launch Chrome with remote debugging port and YouTube profile.
@@ -328,6 +388,7 @@ def launch_chrome() -> Tuple[bool, str]:
         Tuple of (success, message)
     """
     if is_chrome_running():
+        _ensure_studio_window_bounds(CHROME_DEBUG_PORT)
         logger.info(f"[DEPS] Chrome already running on port {CHROME_DEBUG_PORT} (DevTools responding)")
         return True, "Chrome already running"
     
@@ -348,6 +409,7 @@ def launch_chrome() -> Tuple[bool, str]:
             "--disable-background-timer-throttling",      # Prevents timer throttling in background tabs
             # FIX (2026-01-23): Prevent multi-tab issue from session restore
             "--no-restore-session-state",                 # Prevents restoring previous tabs
+            "--window-size=1440,920",                     # Keep Studio left drawer uncollapsed (#entity-name visible)
             YOUTUBE_STUDIO_URL
         ]
 
@@ -365,6 +427,7 @@ def launch_chrome() -> Tuple[bool, str]:
         for i in range(30):  # 30 seconds timeout
             time.sleep(1)
             if is_chrome_running():
+                _ensure_studio_window_bounds(CHROME_DEBUG_PORT)
                 logger.info(f"[DEPS] [OK] Chrome started on port {CHROME_DEBUG_PORT}")
                 return True, f"Chrome started on port {CHROME_DEBUG_PORT}"
         
@@ -384,6 +447,7 @@ def launch_edge() -> Tuple[bool, str]:
         Tuple of (success, message)
     """
     if is_edge_running():
+        _ensure_studio_window_bounds(EDGE_DEBUG_PORT)
         logger.info(f"[DEPS] Edge already running on port {EDGE_DEBUG_PORT} (DevTools responding)")
         return True, "Edge already running"
 
@@ -407,6 +471,7 @@ def launch_edge() -> Tuple[bool, str]:
             "--disable-background-timer-throttling",      # Prevents timer throttling in background tabs
             # FIX (2026-01-23): Prevent 3-tab issue from session restore
             "--no-restore-session-state",                 # Prevents restoring previous tabs
+            "--window-size=1440,920",                     # Keep Studio left drawer uncollapsed (#entity-name visible)
             FOUNDUPS_STUDIO_URL
         ]
 

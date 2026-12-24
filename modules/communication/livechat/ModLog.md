@@ -1,3 +1,8 @@
+## 2026-12-24 — Honest browser-loop heartbeat degradation & `pipe_target_met` phase settlement
+
+- Tracked per-browser loop states (`running` vs `operator_handoff_required`/`held`) in `AutoModeratorDAE._browser_loop_states` and surfaced `browser_loops` in `YouTubeDAEHeartbeat`, degrading heartbeat status from `healthy` to `warning` whenever any browser loop is held or awaiting review.
+- Recognized `status="pipe_target_met"` (`>= 20` scheduled items in pipe) as a settled scheduling state in `_browser_engagement_loop` so Phase 2 Ask Studio Indexing & M2M enhancement runs automatically once the scheduling floor is met. WSP 15, 22, 91, 97.
+
 ## DAEmon pulse and DAE recovery — 2026-12-24
 
 Activated telemetry during Studio work independently of optional AI monitoring. The DAE supervises the original browser and requests a read-only UI-TARS observation on a stall. Retain expired attempt records with replay protection. Serialize read-only AI analysis off the browser event loop. Keep writing the DAEmon pulse while it runs. Following a UI-TARS check the DAE rereads both pulse age and activity progress before it can hold the lane.

@@ -1311,6 +1311,20 @@ class AutoModeratorDAE:
             "edge": threading.Event(),
         }
 
+        def _set_loop_state(b: str, st: str, reason: Optional[str] = None) -> None:
+            recorder = getattr(self, "_record_browser_loop_state", None)
+            if callable(recorder):
+                recorder(b, st, reason)
+                return
+            states = getattr(self, "_browser_loop_states", None)
+            if not isinstance(states, dict):
+                states = {}
+                self._browser_loop_states = states
+            entry = {"state": st, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+            if reason:
+                entry["reason"] = reason
+            states[b] = entry
+
         def _create_browser_task(browser_name: str) -> asyncio.Task:
             """Create a browser engagement task."""
             task = asyncio.create_task(
@@ -1325,6 +1339,16 @@ class AutoModeratorDAE:
                 ),
                 name=f"engagement-{browser_name}",
             )
+            _set_loop_state(browser_name, "running")
+            def _on_browser_done(done_task, b=browser_name):
+                if done_task.cancelled():
+                    return
+                exc = done_task.exception()
+                if exc is not None:
+                    _set_loop_state(b, "crashed", type(exc).__name__)
+                elif isinstance(done_task.result(), dict) and done_task.result().get("status") == "operator_handoff_required":
+                    _set_loop_state(b, "operator_handoff_required", "loop_handoff_required")
+            task.add_done_callback(_on_browser_done)
             logger.info(f"[SUPERVISOR] {browser_name.upper()} loop task CREATED")
             return task
 
@@ -1409,6 +1433,14 @@ class AutoModeratorDAE:
                 is_live_stream_pending=lambda: self._live_stream_pending,
                 get_confirmed_live_channel=self._get_confirmed_live_channel,
             )
+
+    def _record_browser_loop_state(self, browser_name: str, state: str, reason: Optional[str] = None) -> None:
+        if not hasattr(self, "_browser_loop_states"):
+            self._browser_loop_states = {}
+        entry: Dict[str, Any] = {"state": state, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        if reason:
+            entry["reason"] = reason
+        self._browser_loop_states[browser_name] = entry
 
     async def _browser_engagement_loop(
         self,
@@ -1565,8 +1597,14 @@ class AutoModeratorDAE:
                             scheduled_count += len(saved)
                             pending_count += len((sent | set(row.get("reserved_ids") or [])) - saved)
                             error_count += row.get("total_errors", 0)
-                            confirmed = (saved and row.get("status") == "verified"
-                                         and row.get("saved_state_verified") is True)
+                            confirmed = (
+                                (saved and row.get("status") == "verified" and row.get("saved_state_verified") is True)
+                                or (
+                                    not sent
+                                    and row.get("status") == "pipe_target_met"
+                                    and row.get("saved_state_verified") is True
+                                )
+                            )
                             empty = (not sent and not row.get("scheduled") and not row.get("total_scheduled")
                                      and row.get("status") == "no_eligible_candidates"
                                      and (row.get("unlisted_inventory") or {}).get("complete") is True
@@ -2337,7 +2375,14 @@ class AutoModeratorDAE:
 
                     # Determine health status
                     status = "healthy"
-                    if not stream_active:
+                    loop_states = getattr(self, "_browser_loop_states", {}) or {}
+                    any_loop_held = any(
+                        isinstance(v, dict) and v.get("state") in {"operator_handoff_required", "held"}
+                        for v in loop_states.values()
+                    )
+                    if any_loop_held:
+                        status = "warning"
+                    elif not stream_active:
                         status = "idle"
                     elif moderation_actions > 100:
                         status = "warning"  # High moderation activity

@@ -168,6 +168,50 @@ def observe_stalled_editor(driver, channel_id, video_id, handle, *, audience=Fal
     return verdict if sample() == clip else "unavailable"
 
 
+def observe_editor_fields(driver, channel_id, video_id, handle):
+    """Visually inspect the isolated Title + Description boxes via local UI-TARS (wre-tars gate)."""
+    import base64
+    from modules.infrastructure.foundups_vision.src.ui_tars_bridge import _read_studio_crop
+
+    def sample():
+        if (not handle or driver.current_window_handle != handle
+                or driver.current_url != f"https://studio.youtube.com/video/{video_id}/edit"):
+            return None
+        snapshot = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        detail_identity(snapshot, channel_id, video_id)
+        if snapshot.get("prompt_open") is not False:
+            return None
+        return driver.execute_script("""
+            if (document.visibilityState !== "visible" || window.top !== window) return null;
+            const t = document.querySelector('ytcp-social-suggestions-textbox#title-textarea');
+            const d = document.querySelector('ytcp-social-suggestions-textbox#description-textarea');
+            if (!t || !d || !t.isConnected || !d.isConnected || !t.getClientRects().length || !d.getClientRects().length) return null;
+            const a = t.getBoundingClientRect(), b = d.getBoundingClientRect();
+            const left = Math.max(0, Math.min(a.left, b.left));
+            const top = Math.max(0, Math.min(a.top, b.top));
+            const right = Math.min(innerWidth, Math.max(a.right, b.right));
+            const bottom = Math.min(innerHeight, Math.max(a.bottom, b.bottom));
+            if (right - left < 60 || bottom - top < 60) return null;
+            return {x: left + scrollX, y: top + scrollY, width: right - left, height: bottom - top};
+        """)
+
+    clip = sample()
+    if not clip:
+        return "unavailable"
+    zoom = driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"]
+    if zoom.get("scale") != 1 or not 0.25 <= zoom.get("zoom", 0) <= 5 or sample() != clip:
+        return "unavailable"
+    bounds = {k: v * zoom["zoom"] for k, v in clip.items()}
+    shot = driver.execute_cdp_cmd(
+        "Page.captureScreenshot",
+        dict(format="png", clip=dict(bounds, scale=1), captureBeyondViewport=False),
+    )
+    if sample() != clip or driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"] != zoom:
+        return "unavailable"
+    verdict = _read_studio_crop(base64.b64decode(shot["data"], validate=True), "details_fields")
+    return verdict if sample() == clip else "unavailable"
+
+
 def scheduling_notice(driver, channel_id, video_id, *, check_visual=False, on_observation=None):
     """Inspect a clean editor. Never click, navigate or use a prediction to authorize a save."""
     import base64

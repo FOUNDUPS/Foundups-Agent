@@ -1,5 +1,9 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-24 — Ask Studio topic + winning-cohort hashtag weave & UI-TARS editor-field validation
+
+- Integrated topic + winning-cohort (`_rsi_view_cohort.json`) + channel hashtag weaving before `[Ask Studio video index ...]` on newly authored/missing Unlisted descriptions and `rsi_enhance=True` passes while preserving human-authored descriptions and standalone pasted JSON (`test_ask_m2m_hashtags_and_tars_validation.py`). WSP 15, 22, 77, 97.
+
 ## Studio review and indexed source selection — 2026-12-24
 
 Catalog ranking loads the optional Shorts provider stack only when running the separate reach comparison. Added a format-aware thumbnail pilot, verification and performance checks to the roadmap.

@@ -122,6 +122,8 @@ def _normalize_channel(channel: Dict[str, Any]) -> Dict[str, Any]:
     normalized["id"] = str(normalized.get("id", "")).strip()
     normalized["name"] = str(normalized.get("name", key)).strip() or key
     normalized["handle"] = str(normalized.get("handle", f"@{normalized['name']}")).strip() or f"@{normalized['name']}"
+    if "studio_label" in normalized and str(normalized.get("studio_label", "")).strip():
+        normalized["studio_label"] = str(normalized["studio_label"]).strip()
     normalized["timezone"] = str(normalized.get("timezone", "UTC")).strip() or "UTC"
 
     roles = normalized.get("roles") or {}
@@ -148,7 +150,7 @@ def _normalize_channel(channel: Dict[str, Any]) -> Dict[str, Any]:
         "time_slots": list(shorts.get("time_slots") or _DEFAULT_TIME_SLOTS),
         "max_per_day": int(shorts.get("max_per_day", 3)),
         # Preserve opt-in scheduling, including invalid values for explicit refusal.
-        **{k: shorts[k] for k in ("interval_hours", "start_window") if k in shorts},
+        **{k: shorts[k] for k in ("interval_hours", "start_window", "description_hashtag") if k in shorts},
         "description_template": str(shorts.get("description_template", "ffcpln")),
         # Preserve explicit policy, including malformed input for consumer refusal.
         # Never coerce a string such as "false" to a truthy audience selection.
@@ -203,6 +205,15 @@ def _load_registry_raw() -> Dict[str, Any]:
     return {}
 
 
+def registry_signature() -> Tuple[int, int]:
+    """Return (mtime_ns, size) of youtube_channels.json for zero-cost hot reload."""
+    try:
+        st = _REGISTRY_PATH.stat()
+        return (int(st.st_mtime_ns), int(st.st_size))
+    except OSError:
+        return (0, 0)
+
+
 def _write_registry(data: Dict[str, Any]) -> None:
     _REGISTRY_PATH.parent.mkdir(parents=True, exist_ok=True)
     _REGISTRY_PATH.write_text(json.dumps(data, indent=2, sort_keys=False), encoding="utf-8")
@@ -227,6 +238,20 @@ def save_registry(data: Dict[str, Any]) -> None:
     channels = [_normalize_channel(ch) for ch in data.get("channels", [])]
     payload = {"version": int(data.get("version", 1)), "channels": channels}
     _write_registry(payload)
+
+
+def get_channels_readonly(role: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Return channels in-memory without creating/writing youtube_channels.json on disk."""
+    data = _load_registry_raw()
+    if not data.get("channels"):
+        data = {"version": 1, "channels": _default_channels()}
+    else:
+        data = _merge_defaults(data)
+    channels = [_normalize_channel(ch) for ch in data.get("channels", [])]
+    if not role:
+        return channels
+    role_key = role.strip().lower()
+    return [ch for ch in channels if ch.get("roles", {}).get(role_key, True)]
 
 
 def get_channels(role: Optional[str] = None) -> List[Dict[str, Any]]:

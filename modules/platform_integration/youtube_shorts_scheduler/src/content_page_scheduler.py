@@ -431,11 +431,11 @@ class ContentPageScheduler:
             logger.warning(f"[CPS] Filter application failed: {e}")
             return False
 
-    def navigate_to_scheduled(self, channel_key: str) -> bool:
-        """Navigate to Scheduled Shorts for calendar audit."""
+    def navigate_to_scheduled(self, channel_key: str, content_type: str = "short") -> bool:
+        """Navigate to Scheduled Shorts or Videos for calendar audit."""
         return self.navigate_to_content(
             channel_key,
-            content_type="short",
+            content_type=content_type,
             visibility="SCHEDULED",
             sort_oldest_first=True,
         )
@@ -885,22 +885,28 @@ class ContentPageScheduler:
             Dict with scheduled count, errors, video details
         """
         # The inline fallback shares the same calendar/claim owner as detail scheduling.
-        # Long-form lists are not silently reinterpreted as Shorts.
+        # Long-form lists require an upload-scoped tracker so Shorts and Videos calendars stay distinct.
         from urllib.parse import urlsplit
-        from .channel_config import CHANNELS
+        from .channel_config import CHANNELS, _sync_channels_from_registry
         from .scheduler import YouTubeShortsScheduler
+        _sync_channels_from_registry()
         blocked = {"total_scheduled": 0, "total_errors": 1, "scheduled": [],
                    "status": "blocked", "reason": "calendar_detail_handoff_unavailable"}
+        tracker_type = getattr(tracker, "content_type", "short")
+        if tracker_type not in {"short", "upload"}:
+            return blocked
         keys = [key for key, cfg in CHANNELS.items() if cfg.get("id") == tracker.channel_id]
-        if len(keys) != 1 or urlsplit(self.driver.current_url).path != f"/channel/{tracker.channel_id}/videos/short":
+        expected_path = f"/channel/{tracker.channel_id}/videos/{tracker_type}"
+        if len(keys) != 1 or urlsplit(self.driver.current_url).path != expected_path:
             return blocked
         if stop_event is not None and stop_event.is_set():
             return {**blocked, "reason": "stop_requested"}
         rows = self.get_video_rows_with_data()
         ids = [r["video_id"] for r in rows if r.get("visibility", "").lower() == "unlisted"]
         if not ids:
-            return {**blocked, "total_errors": 0, "reason": "no_unlisted_shorts"}
-        owner = YouTubeShortsScheduler(keys[0])
+            empty_reason = "no_unlisted_shorts" if tracker_type == "short" else "no_unlisted_uploads"
+            return {**blocked, "total_errors": 0, "reason": empty_reason}
+        owner = YouTubeShortsScheduler(keys[0], content_type=tracker_type)
         owner.driver, owner.dom, owner.tracker = self.driver, self.dom, tracker
         owner.request_driver, owner.stop_event = self.driver, stop_event
         owner.max_per_day = min(owner.max_per_day, max_per_day)
@@ -911,18 +917,24 @@ class ContentPageScheduler:
     # CALENDAR AUDIT
     # ============================================================
 
-    def audit_calendar(self, channel_key: str, max_per_day: Optional[int] = None) -> Dict:
+    def audit_calendar(
+        self,
+        channel_key: str,
+        max_per_day: Optional[int] = None,
+        content_type: str = "short",
+    ) -> Dict:
         """
         Audit the scheduling calendar for a channel.
 
-        Navigates to Scheduled Shorts, reads all scheduled dates/times,
+        Navigates to Scheduled Shorts or Videos, reads all scheduled dates/times,
         and detects:
         - Conflicts: Multiple videos at the same time slot
         - Gaps: Empty slots in the schedule
         - Clustering: Too many videos on one day
 
         Args:
-            channel_key: "move2japan", "undaodu", etc.
+            channel_key: registered channel key
+            content_type: "short" or "upload"
 
         Returns:
             Dict with conflicts, gaps, recommendations
@@ -932,13 +944,14 @@ class ContentPageScheduler:
         from .schedule_inventory import failed_inventory, qualified_inventory
 
         max_per_day = channel_daily_cap(channel_key, max_per_day)
-        logger.info(f"[CPS-AUDIT] Auditing calendar for {channel_key}")
+        logger.info(f"[CPS-AUDIT] Auditing calendar for {channel_key} ({content_type})")
 
         config = get_channel_config(channel_key)
         channel_id = config["id"] if config else ""
         inventory = failed_inventory(channel_id, "navigation_failed")
-        if config and self.navigate_to_scheduled(channel_key):
-            inventory = self.dom.read_scheduled_inventory(channel_id)
+        nav_kwargs = {"content_type": content_type} if content_type != "short" else {}
+        if config and self.navigate_to_scheduled(channel_key, **nav_kwargs):
+            inventory = self.dom.read_scheduled_inventory(channel_id, **nav_kwargs)
         complete = qualified_inventory(inventory, channel_id)
         inventory_status = "complete" if complete else (inventory["status"] if inventory["status"] in {"partial", "failed"} else "failed")
         all_scheduled = inventory["videos"]

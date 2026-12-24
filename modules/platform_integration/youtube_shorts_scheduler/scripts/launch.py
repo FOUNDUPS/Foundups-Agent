@@ -18,7 +18,14 @@ Usage:
 
 import logging
 from typing import Optional, List
-from modules.infrastructure.shared_utilities.youtube_channel_registry import group_channels_by_browser, get_channel_by_key
+from modules.infrastructure.shared_utilities import youtube_channel_registry as _yt_registry
+from modules.infrastructure.shared_utilities.youtube_channel_registry import (
+    get_channel_by_key,
+    get_channels,
+    get_channels_readonly,
+    group_channels_by_browser,
+    registry_signature,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -31,15 +38,34 @@ except ImportError:
     run_dae_preflight = None
 
 def _build_browser_channels() -> dict:
-    grouped = group_channels_by_browser(role="shorts")
-    return {
-        "chrome": [ch["key"] for ch in grouped.get("chrome", [])],
-        "edge": [ch["key"] for ch in grouped.get("edge", [])],
-    }
+    grouped = {"chrome": [], "edge": []}
+    for ch in get_channels_readonly(role="shorts"):
+        browser = (ch.get("browser") or {}).get("comment_browser", "chrome")
+        grouped.setdefault(browser, []).append(ch["key"])
+    return grouped
 
 
-# Browser-channel mappings for rotation (registry-driven)
+# Browser-channel mappings for rotation (registry-driven, hot-reloaded on youtube_channels.json edit)
 BROWSER_CHANNELS = _build_browser_channels()
+_LAST_BROWSER_REGISTRY_PATH = str(_yt_registry._REGISTRY_PATH)
+_LAST_BROWSER_REGISTRY_SIG = registry_signature()
+
+
+def _get_browser_channels() -> dict:
+    """Refresh BROWSER_CHANNELS in-place only when the active youtube_channels.json changes on disk."""
+    global _LAST_BROWSER_REGISTRY_PATH, _LAST_BROWSER_REGISTRY_SIG
+    cur_path = str(_yt_registry._REGISTRY_PATH)
+    sig = registry_signature()
+    if cur_path != _LAST_BROWSER_REGISTRY_PATH:
+        _LAST_BROWSER_REGISTRY_PATH = cur_path
+        _LAST_BROWSER_REGISTRY_SIG = sig
+        return BROWSER_CHANNELS
+    if sig != _LAST_BROWSER_REGISTRY_SIG:
+        _LAST_BROWSER_REGISTRY_SIG = sig
+        fresh = _build_browser_channels()
+        BROWSER_CHANNELS.clear()
+        BROWSER_CHANNELS.update(fresh)
+    return BROWSER_CHANNELS
 
 BROWSER_PORTS = {
     "chrome": 9222,
@@ -172,11 +198,12 @@ _pass_video_ranking: "dict[str, list]" = {}
 
 
 def _refill_rotation(channels, target):
-    """Prioritize the least stocked calendars. Unknown counts need a Studio check."""
+    """Prioritize the least stocked calendars across Shorts and (when enabled) Long-Form Videos."""
     if target <= 0:
         return list(channels), {}
     from modules.communication.livechat.src.operator_command_queue import get_unresolved_scheduling_claims
     from modules.platform_integration.youtube_shorts_scheduler.src.schedule_tracker import ScheduleTracker
+    include_uploads = os.getenv("YT_VIDEO_PROCESSING_ENABLED", "false").lower() in ("1", "true", "yes")
     observed = {}
     for key in dict.fromkeys(channels):
         try:
@@ -192,8 +219,20 @@ def _refill_rotation(channels, target):
                     if attempt == 3:
                         raise
                     _time.sleep(0.05 * (attempt + 1))
-            observed[key] = ScheduleTracker(native).confirmed_future_count(
-                channel["timezone"], unresolved={q["video_id"] for q in claims})
+            unresolved_ids = {q["video_id"] for q in claims}
+            shorts_count = ScheduleTracker(native).confirmed_future_count(
+                channel["timezone"], unresolved=unresolved_ids
+            )
+            upload_count = 0
+            if include_uploads and "upload" in (channel.get("content_types") or ()):
+                up_tracker = ScheduleTracker(native, content_type="upload")
+                if up_tracker.tracker_file.exists():
+                    up_confirmed = up_tracker.confirmed_future_count(
+                        channel["timezone"], unresolved=unresolved_ids
+                    )
+                    if up_confirmed is not None:
+                        upload_count = up_confirmed
+            observed[key] = None if shorts_count is None else (shorts_count + upload_count)
         except Exception as exc:
             logger.info("[ROTATION] Future inventory unknown for %s (%s)", key, type(exc).__name__)
             observed[key] = None
@@ -862,13 +901,21 @@ def show_shorts_scheduler_menu() -> str:
     Display the scheduler submenu and return choice.
 
     2026-02-24: Added browser selection and continuous autonomous mode.
+    2026-12-24: Dynamic browser roster labels from youtube_channel_registry.
     """
+    browser_map = _get_browser_channels()
+    chrome_label = " + ".join(
+        (get_channel_by_key(k) or {}).get("name", k) for k in browser_map.get("chrome", [])
+    ) or "(none)"
+    edge_label = " + ".join(
+        (get_channel_by_key(k) or {}).get("name", k) for k in browser_map.get("edge", [])
+    ) or "(none)"
     print("\n[MENU] YouTube Shorts Scheduler")
     print("=" * 60)
     print("Select browser to schedule shorts:")
     print("=" * 60)
-    print("1. CHROME (9222) - Move2Japan + UnDaoDu")
-    print("2. EDGE (9223)   - FoundUps + antifaFM")
+    print(f"1. CHROME (9222) - {chrome_label}")
+    print(f"2. EDGE (9223)   - {edge_label}")
     print("3. BOTH PARALLEL - Chrome + Edge at same time")
     print("4. CONTINUOUS    - Auto-rotate until Ctrl+C (never idle)")
     print("0. Back")
@@ -934,9 +981,13 @@ async def _has_schedule_target_access(swapper, channel_key: str, expected_channe
         if (not isinstance(expected_channel_id, str) or not expected_channel_id
                 or not channel or channel.get("id") != expected_channel_id):
             return False
-        name = {"move2japan": "Move2Japan", "undaodu": "UnDaoDu",
-                "foundups": "FoundUps", "antifafm": "antifaFM"}.get(channel_key)
-        if not name or swapper.CHANNELS.get(name, {}).get("id") != channel["id"]:
+        candidates = []
+        for attr in ("studio_label", "name"):
+            val = channel.get(attr)
+            if isinstance(val, str) and val.strip() and val.strip() not in candidates:
+                candidates.append(val.strip())
+        name = next((c for c in candidates if swapper.CHANNELS.get(c, {}).get("id") == channel["id"]), None)
+        if not name:
             return False
         return await swapper._ensure_target_access(name, navigate_to_comments=False,
                                                   expected_channel_id=expected_channel_id) is True
@@ -1131,11 +1182,12 @@ def run_multi_channel_scheduler(
     vitals = DAEVitals()
 
     browser = browser.lower()
-    if browser not in BROWSER_CHANNELS:
+    browser_channels = _get_browser_channels()
+    if browser not in browser_channels:
         print(f"[ERROR] Unknown browser: {browser}. Use 'chrome' or 'edge'")
         return {"error": f"Unknown browser: {browser}"}
 
-    channels = BROWSER_CHANNELS[browser]
+    channels = list(browser_channels[browser])
     port = BROWSER_PORTS[browser]
 
     # SHORTS_SCHEDULE_ROTATION_FAIRNESS_PHASE1: per-channel per-pass budget.
@@ -1259,12 +1311,11 @@ def run_multi_channel_scheduler(
     except Exception:
         pass
 
-    # Channel key → display name mapping (used in multiple places)
+    # Channel key → Studio switcher label mapping (registry-driven; zero hardcoded roster)
     _DISPLAY_NAMES = {
-        "move2japan": "Move2Japan",
-        "undaodu": "UnDaoDu",
-        "foundups": "FoundUps",
-        "antifafm": "antifaFM",
+        ch["key"]: (ch.get("studio_label") or ch.get("name") or ch["key"])
+        for ch in get_channels_readonly(role="shorts")
+        if ch.get("key")
     }
 
     attempted_channel_ids = set()
@@ -1367,12 +1418,36 @@ def run_multi_channel_scheduler(
             # limits the count inside run_scheduling_cycle (no other behavior).
             pass_budget = min(max_per_channel, per_channel_per_pass)
             known = future_counts.get(channel_key)
-            if known is not None and 0 < refill_target - known < pass_budget:
-                pass_budget = refill_target - known
-            cycle_started = True
-            channel_results = asyncio.run(
-                scheduler.run_scheduling_cycle(max_videos=pass_budget)
-            )
+            if refill_target > 0 and known is not None and known >= refill_target:
+                print(
+                    f"[PIPE-TARGET-MET] {channel_key}: {known} >= {refill_target} scheduled in pipe "
+                    f"-> rotating to Indexing / Enhancement / Comments"
+                )
+                channel_results = {
+                    "channel": scheduler.channel_name,
+                    "channel_id": expected_channel_id,
+                    "requested_channel_id": expected_channel_id,
+                    "status": "pipe_target_met",
+                    "saved_state_verified": True,
+                    "confirmed_future_scheduled": known,
+                    "pipe_target": refill_target,
+                    "total_scheduled": 0,
+                    "total_errors": 0,
+                    "total_skipped": 0,
+                    "scheduled": [],
+                    "skipped": [],
+                    "errors": [],
+                    "submitted_ids": [],
+                    "reserved_ids": [],
+                    "cycle_seconds": 0,
+                }
+            else:
+                if known is not None and 0 < refill_target - known < pass_budget:
+                    pass_budget = refill_target - known
+                cycle_started = True
+                channel_results = asyncio.run(
+                    scheduler.run_scheduling_cycle(max_videos=pass_budget)
+                )
             if isinstance(channel_results, dict) and channel_results.get("editor_hold") is True:
                 result = dict(channel_results, requested_channel_id=expected_channel_id)
                 if result.get("channel_id") != expected_channel_id:
@@ -1460,7 +1535,16 @@ def run_multi_channel_scheduler(
                 else:
                     reg_channel = get_channel_by_key(channel_key)
                     channel_content_types = (reg_channel or {}).get("content_types", ["short"])
-                    if "upload" in channel_content_types:
+                    pipe_now = (known or 0) + scheduled if known is not None else None
+                    if refill_target > 0 and pipe_now is not None and pipe_now >= refill_target:
+                        print(
+                            f"[VIDEO][PIPE-TARGET-MET] {channel_key}: {pipe_now} >= {refill_target} "
+                            f"scheduled across Shorts+Videos -> skipping video refill this pass"
+                        )
+                        results["channels"].setdefault(channel_key, {}).update(
+                            {"video_pass_skipped_reason": "pipe_target_met"}
+                        )
+                    elif "upload" in channel_content_types:
                         print(f"\n[VIDEO] Processing Videos tab for {channel_key}...")
                         try:
                             from modules.platform_integration.youtube_shorts_scheduler.src.content_page_scheduler import ContentPageScheduler
@@ -1469,7 +1553,11 @@ def run_multi_channel_scheduler(
                             vps = ContentPageScheduler(driver)
                             if (vps.navigate_to_content(channel_key, content_type="upload", visibility="UNLISTED")
                                     and asyncio.run(_has_schedule_target_access(swapper, channel_key, expected_channel_id))):
-                                vps_tracker = ScheduleTracker(expected_channel_id)
+                                import inspect
+                                if "content_type" in inspect.signature(ScheduleTracker).parameters:
+                                    vps_tracker = ScheduleTracker(expected_channel_id, content_type="upload")
+                                else:
+                                    vps_tracker = ScheduleTracker(expected_channel_id)
                                 vps_config = None
                                 try:
                                     from modules.platform_integration.youtube_shorts_scheduler.src.channel_config import get_channel_config
@@ -1502,6 +1590,8 @@ def run_multi_channel_scheduler(
                                 if vps_per_pass <= 0:
                                     vps_per_pass = 8
                                 vps_max = min(max_per_channel, vps_per_pass)  # rotation-budgeted
+                                if refill_target > 0 and pipe_now is not None and 0 < refill_target - pipe_now < vps_max:
+                                    vps_max = refill_target - pipe_now
 
                                 # LONG_FORM_TZ_PEAK_WINDOW_PHASE1 (#847 follow-up, GAP CLOSED):
                                 # The channel's Studio-account tz (registry field) is now

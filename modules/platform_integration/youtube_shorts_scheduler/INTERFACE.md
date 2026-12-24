@@ -1,5 +1,18 @@
 # YouTube Shorts Scheduler - Interface Documentation
 
+## Dual-Pipe (`short` + `upload`), UI-TARS Field Verification & Relative-View RSI — 2026-12-24
+
+- **`ScheduleTracker(channel_id, storage_dir=None, *, persist=True, content_type="short")`**:
+  - `content_type="short"` persists to `schedule_<channel_id>.json`; `content_type="upload"` persists to `schedule_upload_<channel_id>.json` under a `content_type`-scoped `channel_calendar_lock`.
+- **`YouTubeShortsScheduler(channel_key, dry_run=False, *, content_type="short")`** & **`ContentPageScheduler`**:
+  - Supports both `content_type="short"` (`/videos/short`) and `content_type="upload"` (`/videos/upload`, 5-minute highlights and long-form uploads).
+  - When `YT_SHORTS_MIN_SCHEDULED` (e.g. `20`) is met across Shorts + Videos, `scripts.launch.run_multi_channel_scheduler` returns `status="pipe_target_met"` and releases Phase 2 Ask Studio Indexing & M2M SEO enhancement.
+- **`src.video_policy.observe_editor_fields(driver, channel_id, video_id, handle)`**:
+  - When `YT_SCHEDULER_VERIFY_MODE=wre-tars`, captures an isolated Studio Title+Description crop via CDP and returns a content-free UI-TARS (`ui-tars-1.5-7b`) verdict (`fields_populated`, `title_empty`, `description_empty`, `both_empty`, `unknown`, `unavailable`).
+- **`src.low_view_recovery.compute_relative_view_cohort(rows)` & `extract_top_performer_insights(channel_key, rows)`**:
+  - Dynamically derives `cutoff_views` and `top_cutoff_views` from the channel's own observed `total_views`, `mean_views`, and `median_views` (never locking to a hardcoded `< 100` threshold when low sits at `1,000` and top sits at `100,000`).
+  - Persists view-weighted winning hashtags/topics from top performers to `memory/video_index/<channel_key>/_rsi_view_cohort.json` (`extract_winning_channel_hashtags`) and optionally enhances/reschedules lower-cohort Public (`YT_PUBLIC_ENHANCE_APPLY=1` / `YT_PUBLIC_RESCHEDULE_APPLY=1`) items across `short` and `upload`.
+
 ## Optional coverage controls — 2026-12-24
 
 Set shorts.interval_hours and shorts.max_per_day in the existing registry. Optional shorts.start_window takes first_date, timezone, earliest and latest with quarter-hour wall times. The same channel and cycle regenerate the same plan. Invalid explicit settings fail closed. Calendar counts exclude unresolved effects and count an exact matching booking and retained reservation once.

@@ -325,6 +325,7 @@ class YouTubeDAEHeartbeat:
             payload = heartbeat.to_dict()
             payload["studio"] = {browser: activity.snapshot() for browser, activity in
                                  tuple(getattr(self.dae, "_studio_activity", {}).items())}
+            payload["browser_loops"] = dict(getattr(self.dae, "_browser_loop_states", {}) or {})
             run_id = os.getenv("YT_AUTOMATION_RUN_ID", "").strip()
             payload["run_id"] = run_id or None
             payload["automation_gates"] = gate_snapshot()
@@ -374,6 +375,13 @@ class YouTubeDAEHeartbeat:
             status = HeartbeatStatus.CRITICAL
 
         if uptime < 60:  # Recently restarted
+            status = HeartbeatStatus.WARNING
+
+        loop_states = getattr(self.dae, "_browser_loop_states", {}) or {}
+        if status == HeartbeatStatus.HEALTHY and any(
+            isinstance(v, dict) and v.get("state") in {"operator_handoff_required", "held"}
+            for v in loop_states.values()
+        ):
             status = HeartbeatStatus.WARNING
 
         return status

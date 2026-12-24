@@ -34,11 +34,30 @@ OWNED_CHANNELS = frozenset([
     "UnDaoDu",
     "FoundUps",
     "Foundups",  # Case variation
+    "antifaFM",
     "@Move2Japan",
     "@UnDaoDu",
     "@FoundUps",
     "@Foundups",
+    "@antifaFM",
 ])
+
+
+def _owned_channel_tokens() -> set[str]:
+    """Resolve all registered channel names, Studio labels, handles, and keys dynamically."""
+    tokens = {t.casefold() for t in OWNED_CHANNELS} | {t.lstrip("@").casefold() for t in OWNED_CHANNELS}
+    try:
+        from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channels_readonly
+        for ch in get_channels_readonly():
+            for field in ("name", "studio_label", "handle", "key"):
+                val = str(ch.get(field) or "").strip()
+                if val:
+                    clean = val.lstrip("@").casefold()
+                    tokens.add(clean)
+                    tokens.add(f"@{clean}")
+    except Exception:
+        pass
+    return tokens
 
 
 def is_owned_channel(username: str) -> bool:
@@ -57,9 +76,12 @@ def is_owned_channel(username: str) -> bool:
     """
     if not username:
         return False
-    # Check exact match and handle variations
-    clean_name = username.strip().lstrip('@')
-    return username in OWNED_CHANNELS or clean_name in OWNED_CHANNELS or f"@{clean_name}" in OWNED_CHANNELS
+    raw = username.strip()
+    if not raw:
+        return False
+    clean_name = raw.lstrip("@").casefold()
+    owned = _owned_channel_tokens()
+    return raw.casefold() in owned or clean_name in owned or f"@{clean_name}" in owned
 
 
 # Import commenter history store (WSP 60 module memory)
