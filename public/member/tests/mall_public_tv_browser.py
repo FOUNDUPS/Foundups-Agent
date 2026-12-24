@@ -324,9 +324,20 @@ def verify_paging_return_and_gestures(engine):
             const point = tile.getBoundingClientRect();
             return field.scrollTop > 0 && tile.contains(document.elementFromPoint(point.x + 30, point.y + 50));
         }""")
-        saved=page.locator('#mallTileField').evaluate('el=>el.parentElement.scrollTop')
-        check(engine.name+' return-position precondition is nonzero',saved>0,saved)
-        eduit.tap(position={'x':30,'y':50})
+        # Locator.tap can scroll a partially visible tile again before dispatch.
+        # Tap the visible point and compare Back with the offset at actual contact.
+        point = eduit.evaluate('''tile => {
+            const field = document.querySelector('#mallTileField').parentElement;
+            window.addEventListener('pointerdown', event => {
+                window.farTileContact = {top: field.scrollTop, onTile: tile.contains(event.target)};
+            }, {capture:true, once:true});
+            const rect = tile.getBoundingClientRect();
+            return {x:rect.x + 30, y:rect.y + 50};
+        }''')
+        page.touchscreen.tap(point['x'], point['y'])
+        contact = page.evaluate('window.farTileContact')
+        saved = contact['top']
+        check(engine.name+' return-position precondition is nonzero', contact['onTile'] and saved > 0, contact)
         page.wait_for_function('window.mallTileField.isExpanded()&&window.mallVideoPlayer.isOpen()')
         retained=capture_return_session(page)
         page.get_by_role('button',name='Back to Mall',exact=True).click()
