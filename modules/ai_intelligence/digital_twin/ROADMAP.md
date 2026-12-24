@@ -4,6 +4,12 @@
 
 ---
 
+## Retrieval from YouTube source evidence — 2026-12-24
+
+The indexer records timed excerpts and their source identity. The next integration should link those rows to MemEx using the original channel, video, time range and source digest. Preserve alternative source identifiers only when corroborated. Store the proposed destination separately. Return the source link and time range for each answer, and distinguish exact words, visual observations and generated interpretations.
+
+Use Studio summaries for retrieval only. The Private Archive pilot still governs verbatim eligibility. Require an actual retrieval and negative isolation test before declaring a MemEx import complete. Keep subscriber and membership measurements separate from editorial scores.
+
 ## Vision
 
 Host 0102 as 012's Digital Twin across FoundUps and bounded applications.

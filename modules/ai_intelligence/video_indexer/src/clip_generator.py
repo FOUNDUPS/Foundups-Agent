@@ -17,6 +17,8 @@ Integration:
 """
 
 import logging
+import math
+import re
 from dataclasses import dataclass, field, asdict
 from typing import Any, Dict, List, Optional
 
@@ -200,6 +202,27 @@ class ClipGenerator:
 
         logger.info(f"[CLIP-GENERATOR] Generated {len(candidates)} candidates")
         return candidates
+
+    def indexed_excerpt(self, video_id, moments, start, end):
+        """Require timed speech or a reviewed visual observation within the source excerpt."""
+        if (not isinstance(video_id, str) or not re.fullmatch(r"[\w-]{11}", video_id, re.ASCII)
+                or not all(type(x) in (int, float) and math.isfinite(x) for x in (start, end))
+                or not 0 <= start < end or end - start > self.max_duration):
+            raise ValueError("invalid_excerpt")
+        evidence = [m for m in moments if any(isinstance(m.get(k), str) and m[k].strip()
+                                               for k in ("audio_content", "visual_observation"))
+                    and start <= m["start_time"] < m["end_time"] <= end]
+        if not evidence or any(a["end_time"] > b["start_time"] for a, b in zip(evidence, evidence[1:])):
+            raise ValueError("missing_timed_evidence")
+        aligned = [dict(m, audio_content=m.get("audio_content") or "") for m in evidence]
+        clip = self._create_candidate(0, video_id, aligned, self._score_virality(aligned[0]))
+        for stored, moment in zip(clip.moments, aligned):
+            speech = moment["audio_content"].strip()
+            stored.update(content=speech or moment["visual_observation"].strip(),
+                          modality="speech" if speech else "visual")
+        clip.start_time, clip.end_time, clip.duration = start, end, end - start
+        clip.clip_id = f"{video_id}_{round(start * 1000)}_{round(end * 1000)}"
+        return clip
 
     def _score_virality(self, moment: dict) -> float:
         """

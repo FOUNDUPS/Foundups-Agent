@@ -76,6 +76,7 @@ def _make_strict_dom(video_id, channel_id, *, calendar=False):
         spec = object.__new__(YouTubeStudioDOM)
         spec.driver = None
         spec._policy_calendar_required = False
+        spec._policy_confirm_schedule = False
         spec._policy_before_schedule_submit = None
         spec._policy_on_schedule_submitting = None
     dom = MagicMock(spec_set=spec)
@@ -139,7 +140,13 @@ def scheduling_calendar(tmp_path, monkeypatch):
     page = {'channel_id': channel_id, 'url': f'https://studio.youtube.com/channel/{channel_id}/videos/short',
             'chip_texts': ['Visibility: Has schedule'], 'search_text': '', 'loading': False,
             'empty': True, 'previous_page': False, 'next_page': False, 'rows': []}
-    scheduler.driver.execute_script.side_effect = lambda script, *_: page if script == SCHEDULED_PAGE_SCRIPT else 'not_found'
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import DETAIL_SNAPSHOT_SCRIPT, SCHEDULE_SNAPSHOT_SCRIPT
+    def snapshot(script, *_):
+        if script in (DETAIL_SNAPSHOT_SCRIPT, SCHEDULE_SNAPSHOT_SCRIPT):
+            return dict(channel_id=channel_id, url="https://studio.youtube.com/video/aaaaaaaaaaa/edit",
+                        title="Original Title", description="", prompt_open=False, save_disabled=True)
+        return page if script == SCHEDULED_PAGE_SCRIPT else 'not_found'
+    scheduler.driver.execute_script.side_effect = snapshot
     dom.read_scheduled_inventory.side_effect = lambda channel: YouTubeStudioDOM.read_scheduled_inventory(dom, channel)
 
     def submit(_date, _time):
@@ -833,3 +840,25 @@ async def test_update_metadata_logs_index_context_marker(tmp_path, monkeypatch, 
             time_str="5:00 PM",
         )
     assert "index_context=disabled" in caplog.text
+
+
+def test_native_precheck_preserves_dirty_editor_without_retry():
+    from types import SimpleNamespace
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import DETAIL_SNAPSHOT_SCRIPT, SCHEDULE_SNAPSHOT_SCRIPT
+    channel, video = "UC" + "a" * 22, "a" * 11
+    fields = {"title": "A title", "description": "A description"}
+    session = SimpleNamespace(channel_id=channel, video_id=video, window_handle="same", staged=fields,
+                              requested_schedule={"visibility": "scheduled"})
+    snapshot = dict(fields, channel_id=channel, url=f"https://studio.youtube.com/video/{video}/edit",
+                    save_disabled=False, prompt_open=True)
+    driver = MagicMock(current_window_handle="same")
+    driver.execute_script.side_effect = lambda js: snapshot if js in (DETAIL_SNAPSHOT_SCRIPT, SCHEDULE_SNAPSHOT_SCRIPT) else True
+    dom = object.__new__(YouTubeStudioDOM)
+    dom.driver = driver
+    dom._policy_edit = lambda: session
+    assert dom._readback_policy_save() is False
+    assert dom._schedule_readback_hold == "visibility_monetization_warning"
+    driver.refresh.assert_not_called()
+    driver.current_window_handle = "changed"
+    assert dom._readback_policy_save() is False and dom._schedule_readback_hold is None
+    driver.refresh.assert_not_called()

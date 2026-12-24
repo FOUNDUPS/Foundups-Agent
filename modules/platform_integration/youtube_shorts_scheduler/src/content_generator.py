@@ -593,10 +593,8 @@ def get_standard_description(template: str = "ffcpln") -> str:
         desc = random.choice(ALT_DESCRIPTIONS)
         return desc.format(ice_victim=single_victim)
 
-    # Default fallback to FFCPLN
-    victims_sample = random.sample(ICE_VICTIMS, min(3, len(ICE_VICTIMS)))
-    victims_str = ", ".join(victims_sample)
-    return FFCPLN_DESCRIPTION.format(ice_victims=victims_str)
+    # Unconfigured channels cannot borrow another channel's campaign.
+    return ""
 
 
 def generate_description_with_context(
@@ -905,8 +903,9 @@ def get_channel_description(channel_key: str) -> str:
         Channel-appropriate description
     """
     channel_key = channel_key.lower()
-    profile = CHANNEL_PROFILES.get(channel_key, CHANNEL_PROFILES["move2japan"])
-
+    profile = CHANNEL_PROFILES.get(channel_key)
+    if not profile:
+        return ""
     if profile["template"] == "undaodu":
         return UNDAODU_DESCRIPTION
     elif profile["template"] == "foundups":
@@ -928,8 +927,9 @@ def get_channel_title(channel_key: str, original_title: str) -> str:
         Channel-appropriate clickbait title
     """
     channel_key = channel_key.lower()
-    profile = CHANNEL_PROFILES.get(channel_key, CHANNEL_PROFILES["move2japan"])
-
+    profile = CHANNEL_PROFILES.get(channel_key)
+    if not profile:
+        return original_title
     if profile["include_ice_news"]:
         return generate_ice_aware_title(original_title, include_news=True)
     elif profile["template"] == "undaodu":

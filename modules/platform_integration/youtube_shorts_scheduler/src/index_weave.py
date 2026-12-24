@@ -590,6 +590,31 @@ def build_index_metadata_context(
         # Artifact missing -> caller skips enhancement (does NOT index now).
         return None
 
+    metadata = idx.get("metadata")
+    origin = metadata.get("provenance") if isinstance(metadata, dict) else None
+    if isinstance(origin, dict) and origin.get("capture") == "settled_studio_edit_answer":
+        from modules.ai_intelligence.video_indexer.src.ask_answer import description_payload, indexed_description
+        try:
+            payload = description_payload(idx, video_id, channel_key)
+            from modules.ai_intelligence.video_indexer.src.copy_review import (
+                current_review, replacement_copy, review_enabled,
+            )
+            if enhance_description and review_enabled():
+                from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
+                native = (get_channel_by_key(channel_key) or {}).get("id")
+                reason = current_review(native, video_id, original_title, base_description,
+                                        db_path=(base_dir or get_index_base_dir()) / "metadata.sqlite3")
+                if reason in {"same_fields", "reused_pair"}:
+                    new_title, body = replacement_copy(original_title, base_description, payload, video_id)
+                    return MetadataContext(new_title=new_title, new_description=body, used_index=True)
+                if reason:
+                    return None
+            description = (indexed_description(base_description, payload, video_id)
+                           if enhance_description else base_description)
+        except ValueError:
+            return None
+        return MetadataContext(new_title=original_title, new_description=description, used_index=True)
+
     evidence = validated_video_evidence(idx, video_id)
     if evidence is None:
         logger.info("[INDEX-WEAVE] Metadata evidence missing or mismatched for %s", video_id)

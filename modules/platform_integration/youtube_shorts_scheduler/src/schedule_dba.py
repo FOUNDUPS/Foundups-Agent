@@ -30,18 +30,22 @@ def elapsed_schedule_claims(channel_id, claims, *, db_path=None, now=None):
     leave another daily cycle for the widest possible cadence separation.
     Ambiguous records retain the calendar hold.
     """
+    # An incomplete legacy claim cannot be reconciled against any receipt.
+    # Keep the hold without opening the operator's pattern store.
+    if not claims or any(c.get("channel_id") != channel_id or not c.get("claimed_at")
+                         or not c.get("video_id") for c in claims):
+        return set()
+    by_video = {item["video_id"]: item for item in claims}
+    if len(by_video) != len(claims):
+        return set()
+
     from modules.infrastructure.wre_core.src.pattern_memory import PatternMemory
     from .schedule_inventory import _date_value, _time_value
 
-    if not claims:
-        return set()
     path = Path(db_path) if db_path is not None else PatternMemory.default_db_path()
     if not path.is_file():
         return set()
     now = now or datetime.now(timezone.utc)
-    by_video = {item['video_id']: item for item in claims}
-    if len(by_video) != len(claims):
-        return set()
     memory = PatternMemory(path, read_only=True)
     try:
         rows = memory.conn.execute("""
@@ -55,7 +59,7 @@ def elapsed_schedule_claims(channel_id, claims, *, db_path=None, now=None):
             request = json.loads(inputs)
             video_id = request.get('video_id')
             claim = by_video.get(video_id)
-            if not claim or claim.get('channel_id') != channel_id or not claim.get('claimed_at'):
+            if not claim:
                 continue
             claimed = datetime.fromisoformat(claim['claimed_at'])
             # The DBA writes a local timestamp after the native Save attempt.

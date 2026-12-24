@@ -1,3 +1,7 @@
+## YouTube incident evidence — 2026-12-24
+
+Extended Studio stall intake coverage against the existing local review path. The YouTube DAE owns actions. WRE receives observations for review.
+
 ## 2026-12-24 — YouTube DAE repair and local review
 
 Disabled or deliberately stopped indexing preserves the open episode. An active calendar hold identifies a historical Save whose occupied slot is unknown.

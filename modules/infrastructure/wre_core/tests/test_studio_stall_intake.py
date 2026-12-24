@@ -113,3 +113,25 @@ def test_operator_stop_and_disabled_indexing_are_neutral():
     assert stall.index_failure({"skipped": True}) is None
     assert stall.index_failure({"skipped": True, "reason": "STOP file active"}) is None
     assert stall.index_failure({"skipped": True, "error": "worker error"}) == ("index_worker_failed", None)
+
+
+@pytest.mark.parametrize("reason", ["ask_studio_timeout", "ask_unchanged_unverified",
+                                    "visibility_monetization_warning", "submission_readback_pending"])
+def test_prior_sibling_error_does_not_hide_stalled_editor_or_repeat(caplog, reason):
+    channel = "UC" + "b" * 22
+    scheduled = [{"video_id": "saved", "independent": True}]
+    first = {"total_errors": 1, "error": "private details", "channel_id": "UC" + "a" * 22}
+    target = {"channel_id": channel, "scheduled": scheduled, "submitted_ids": ["saved"]}
+    if reason != "submission_readback_pending":
+        target.update(editor_hold=True, hold_reason=reason)
+    if reason in ("submission_readback_pending", "visibility_monetization_warning"):
+        target["submitted_ids"].append("pending")
+    episodes = {}
+    for repeated in (False, True):
+        assert stall.report_schedule_stall(episodes, "edge", "blocked_or_failed",
+                                           {"channels": {"previous": first, "current": target}},
+                                           len(target["submitted_ids"]), 1) is repeated
+    event, = [r.message for r in caplog.records if r.message.startswith(stall.MARKER)]
+    payload = json.loads(event[len(stall.MARKER):])
+    assert payload["channel"] == channel and payload["reason"] == reason
+    assert "private details" not in event

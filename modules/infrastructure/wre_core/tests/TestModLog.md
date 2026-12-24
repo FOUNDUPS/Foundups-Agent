@@ -1,3 +1,7 @@
+## YouTube incident evidence — 2026-12-24
+
+Check report ownership, typed fields, repeat suppression and local intake. A report proves neither a code repair nor a model deployment.
+
 ## 2026-12-24 — YouTube DAE repair and local review
 
 ## 2026-12-24 — Studio repair evidence

@@ -59,7 +59,7 @@ SUITES = {
         SCHEDULER_TESTS + 'test_video_policy_save_readback.py',
         SCHEDULER_TESTS + 'test_video_policy_inline.py',
         'modules/communication/youtube_shorts/tests/test_operator_upload_policy.py')),
-    'calendar': (296, '8dcecdbf63bab661ac71da2ae863a867b99bea39c42be11934dc1bf1a2e10239', (
+    'calendar': (297, 'fe59f307eba2ca917449872a4006718dfbc6f52bb23bf42ade4d1826129f5171', (
         'modules/communication/livechat/tests/test_operator_stream_schedule.py',
         'modules/communication/livechat/tests/test_operator_recorded_stream_schedule.py',
         SCHEDULER_TESTS + 'test_stream_schedule_calendar.py',
@@ -69,7 +69,7 @@ SUITES = {
 # Reviewed literals only; no caller-provided JavaScript or runtime browser.
 NODE_FIXTURES = {
     SCHEDULER_TESTS + 'test_native_detail_controls.py':
-        ('DETAIL_DOM', 'c809ef59f442f1d7b5a3b01853a0d5db3e8ac25efb0f8b8749d75233f5000607'),
+        ('DETAIL_DOM', 'ae8c7ec3b64bd337b0d18bc9c764efd60c63ab6d39f15e96676a8564984a2154'),
     'modules/communication/video_comments/tests/test_studio_row_identity.py':
         ('STUDIO_DOM', 'c93324766519e5b7d15a60990df6c816ba12cee04fcad5b6e0436147f1350e5c'),
     'modules/communication/video_comments/tests/test_reply_editor_input.py':

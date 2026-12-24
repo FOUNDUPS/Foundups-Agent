@@ -2753,7 +2753,7 @@ class YouTubeStudioDOM:
     def prepare_schedule_audit(self):
         """Repair incomplete metadata from existing evidence, then set the bound audience."""
         from .video_policy import (DETAIL_SNAPSHOT_SCRIPT, PreSaveAuditBlocked,
-                                   metadata_audit_issues, audience_target, require_public_gate)
+                                   metadata_audit_issues, audience_target)
         from .channel_config import CHANNELS
         from .index_weave import build_index_metadata_context
         session = self._policy_edit()
@@ -2781,12 +2781,18 @@ class YouTubeStudioDOM:
             # The existing indexer owns Ask/Gemini. Do not start a competing
             # analysis/browser session or invent a title from length/channel.
             raise PreSaveAuditBlocked("presave_audit:" + ",".join(issues))
-        target = audience_target(session.channel_id)
+        self._apply_bound_audience(session, snapshot, audience_target(session.channel_id))
+
+    def _apply_bound_audience(self, session, snapshot, target, *, recovery_check=None):
+        from .video_policy import (DETAIL_SNAPSHOT_SCRIPT, PreSaveAuditBlocked,
+                                   audience_target, require_public_gate)
         if snapshot.get("audience_ready") is not True:
             raise PreSaveAuditBlocked("presave_audit:audience_controls_unreadable")
         if snapshot.get("made_for_kids") is not session.audience:
             raise PreSaveAuditBlocked("presave_audit:audience_changed_by_other_owner")
-        if session.audience is not target:
+        if session.audience is not None and session.audience is not target:
+            raise PreSaveAuditBlocked("presave_audit:audience_policy_conflict")
+        if session.audience is None:
             name = "VIDEO_MADE_FOR_KIDS_MFK" if target else "VIDEO_MADE_FOR_KIDS_NOT_MFK"
             choices = self.driver.find_elements(By.CSS_SELECTOR, f'tp-yt-paper-radio-button[name="{name}"]')
             if len(choices) != 1 or not choices[0].is_displayed() or not choices[0].is_enabled():
@@ -2796,7 +2802,14 @@ class YouTubeStudioDOM:
             session.check(current)
             if current.get("made_for_kids") is not session.audience or current.get("audience_ready") is not True:
                 raise PreSaveAuditBlocked("presave_audit:audience_changed_before_selection")
-            self.safe_click(choices[0])
+            if audience_target(session.channel_id) is not target:
+                raise PreSaveAuditBlocked("presave_audit:audience_policy_changed")
+            if recovery_check is not None:
+                recovery_check()
+                # One native click. A delayed fallback could mutate a different draft.
+                choices[0].click()
+            else:
+                self.safe_click(choices[0])
             current = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
             session.check(current)
             if current.get("made_for_kids") is not target or current.get("audience_ready") is not True:
@@ -2804,14 +2817,23 @@ class YouTubeStudioDOM:
             session.audience = target
 
     def _guard_policy_save(self):
-        from .video_policy import DETAIL_SNAPSHOT_SCRIPT, scheduling_policy, VideoPolicyBlocked, audit_schedule
+        from .video_policy import DETAIL_SNAPSHOT_SCRIPT, SCHEDULE_SNAPSHOT_SCRIPT, scheduling_policy, VideoPolicyBlocked, audit_schedule
         session = self._policy_edit()
         desired = session.desired(self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT))
-        self._write_policy_fields(desired)
-        snapshot = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        if session.required_audience is None:
+            self._write_policy_fields(desired)
+        elif desired != session.staged:
+            raise VideoPolicyBlocked("metadata_changed_during_recovery")
+        scheduling = getattr(self, "_policy_scheduling", False)
+        snapshot = self.driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT if scheduling else DETAIL_SNAPSHOT_SCRIPT)
+        if session.required_audience is not None:
+            from .video_policy import audience_target
+            if (snapshot.get("audience_ready") is not True or snapshot.get("made_for_kids") is not session.required_audience
+                    or audience_target(session.channel_id) is not session.required_audience):
+                raise VideoPolicyBlocked("metadata_audience_changed")
         if session.desired(snapshot) != desired:
             raise VideoPolicyBlocked("policy_changed_during_restore")
-        if getattr(self, "_policy_scheduling", False):
+        if scheduling:
             session.policies["scheduling"] = scheduling_policy(
                 session.channel_id, session.video_id, getattr(self, "_policy_cycle_attempts", 0))
             audit_schedule(session, snapshot)
@@ -2850,6 +2872,12 @@ class YouTubeStudioDOM:
                     or not isinstance(native, dict) or native.get("header_save") != header_control
                     or not header_control.is_displayed() or not header_control.is_enabled()):
                 raise VideoPolicyBlocked("header_save_unverified")
+            if session.required_audience is not None:
+                from .video_policy import audience_target
+                if (self._policy_edit() is not session or audience_target(session.channel_id) is not session.required_audience
+                        or self.driver.current_window_handle != session.window_handle
+                        or self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT) != snapshot):
+                    raise VideoPolicyBlocked("header_save_unverified:editor_changed")
         if getattr(self, '_policy_scheduling', False) and getattr(self, '_policy_calendar_required', False):
             reserve = getattr(self, '_policy_before_schedule_submit', None)
             if not callable(reserve):
@@ -2890,10 +2918,24 @@ class YouTubeStudioDOM:
         """Conditional same-tab clean reload; never discard a foreign draft/prompt."""
         from .video_policy import DETAIL_SNAPSHOT_SCRIPT, detail_identity, verify_metadata_save
         session = self._policy_edit()
+        self._schedule_readback_hold = None
         try:
             def clean_save(driver):
                 before = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
                 detail_identity(before, session.channel_id, session.video_id)
+                if (session.requested_schedule and session.window_handle
+                        and driver.current_window_handle == session.window_handle
+                        and before.get("prompt_open") is True
+                        and all(before.get(k) == v for k, v in session.staged.items())
+                        and driver.execute_script("""
+                            const ds=[...document.querySelectorAll('tp-yt-paper-dialog,[role=alertdialog]')]
+                              .filter(n=>n.getClientRects().length);
+                            return ds.length===1 && ds[0].matches('ytcp-prechecks-warning-dialog tp-yt-paper-dialog')
+                              && /visibility and monetization may be restricted/i.test(ds[0].innerText);
+                        """) is True):
+                    self._schedule_readback_hold = "visibility_monetization_warning"
+                    logger.warning("[DOM] Studio precheck warning retained without publication confirmation")
+                    raise ValueError("visibility_monetization_warning")
                 if (not session.window_handle or driver.current_window_handle != session.window_handle
                         or before.get("prompt_open") is not False
                         or any(before.get(key) != value for key, value in session.staged.items())):
@@ -2915,6 +2957,13 @@ class YouTubeStudioDOM:
             if (self.driver.current_window_handle != session.window_handle
                     or after.get("save_disabled") is not True or after.get("prompt_open") is not False):
                 return False
+            if (session.submitting and session.requested_schedule and
+                    getattr(self, '_policy_confirm_schedule', False) is True and
+                    getattr(self, '_policy_calendar_required', False) is True):
+                from .schedule_readback import confirm_reopened_schedule
+                session.verified_schedule = confirm_reopened_schedule(self, session)
+                if session.verified_schedule:
+                    return True
             return verify_metadata_save(session, after)
         except VerificationHandoff:
             raise
@@ -2926,10 +2975,17 @@ class YouTubeStudioDOM:
         from .video_policy import DETAIL_SNAPSHOT_SCRIPT
         snapshot = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
         if (not isinstance(snapshot, dict) or snapshot.get("channel_id") != session.channel_id
+                or (session.required_audience is not None and (
+                    snapshot.get("audience_ready") is not True or snapshot.get("made_for_kids") is not session.required_audience))
                 or any(snapshot.get(key) != value for key, value in session.staged.items())
                 or snapshot.get("save_disabled") is not True or snapshot.get("prompt_open") is not False):
             return False
         return snapshot
+
+    def read_clean_schedule(self, session, expected):
+        """Inspect the saved visibility picker on this exact clean details editor."""
+        from .schedule_readback import read_clean_schedule
+        return read_clean_schedule(self, session, expected)
 
     def _edit_title_unchecked(self, new_title: str):
         """Edit video title."""
@@ -2984,6 +3040,80 @@ class YouTubeStudioDOM:
             logger.debug(f"[DOM] Description send_keys failed ({type(e).__name__}), using JS fallback")
             self._set_text_via_js(desc_input, new_description, "Description")
 
+    def _check_blocked_save_audience(self):
+        """Diagnose an unavailable header before any Save attempt. One blank selection at most."""
+        from .video_policy import (SCHEDULE_SNAPSHOT_SCRIPT, PreSaveAuditBlocked, audience_target,
+                                   observe_stalled_editor, require_public_gate)
+        session = self._policy_edit()
+        handle = session.window_handle
+
+        def read():
+            snap = self.driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT)
+            session.check(snap)
+            if snap.get("earnings_notice"):
+                raise PreSaveAuditBlocked("header_save_unverified:earnings_notice")
+            if (not handle or self.driver.current_window_handle != handle or snap.get("prompt_open") is not False):
+                raise PreSaveAuditBlocked("header_save_unverified:editor_changed")
+            return snap
+
+        before = read()
+        if before.get("save_disabled") is not True and before.get("save_present") is not False:
+            raise PreSaveAuditBlocked("header_save_unverified")
+        if before.get("audience_ready") is not True:
+            raise PreSaveAuditBlocked("header_save_unverified:audience_unreadable")
+        # Reveal only the controls in the worker's original editor. No refresh or tab change.
+        self.driver.execute_script("""
+            const groups = [...document.querySelectorAll('ytkc-made-for-kids-select tp-yt-paper-radio-group')]
+                .filter(el => el.isConnected && el.getClientRects().length);
+            if (groups.length === 1 && document.visibilityState === 'visible') {
+                groups[0].scrollIntoView({block:'center',behavior:'instant'});
+            }
+        """)
+        visual = observe_stalled_editor(self.driver, session.channel_id, session.video_id, handle, audience=True)
+        current = read()
+        logger.info("[PRESAVE-AUDIT] Save unavailable. UI-TARS audience=%s", visual)
+        if (current != before or current.get("made_for_kids") is not None or session.audience is not None
+                or visual != "blank"):
+            raise PreSaveAuditBlocked("header_save_unverified:audience_not_confirmed_blank")
+        from .video_policy import metadata_audit_issues
+        if metadata_audit_issues(current.get("title"), current.get("description")):
+            raise PreSaveAuditBlocked("header_save_unverified:metadata_incomplete")
+        target = audience_target(session.channel_id)
+        if session.required_audience is not None and session.required_audience is not target:
+            raise PreSaveAuditBlocked("header_save_unverified:audience_policy_changed")
+
+        def confirm_blank():
+            from .video_policy import audience_target
+            if not session.requested_schedule and (session.staged == session.original or
+                                                   self.read_edit_page_visibility() != "unlisted"):
+                raise PreSaveAuditBlocked("header_save_unverified:unowned_or_unchanged")
+            if (self._policy_edit() is not session or session.window_handle != handle
+                    or session.desired(current) != session.staged or audience_target(session.channel_id) is not target
+                    or read() != before):
+                raise PreSaveAuditBlocked("header_save_unverified:editor_changed")
+
+        confirm_blank()
+        session.required_audience = target
+        self._apply_bound_audience(session, current, target, recovery_check=confirm_blank)
+        after = read()
+        if after.get("made_for_kids") is not session.required_audience or not after.get("audience_ready"):
+            raise PreSaveAuditBlocked("header_save_unverified:audience_selection_unverified")
+
+        def enabled(_):
+            snapshot = read()
+            if snapshot.get("made_for_kids") is not session.required_audience or not snapshot.get("audience_ready"):
+                raise PreSaveAuditBlocked("header_save_unverified:audience_changed")
+            action = self._native_header_save()
+            button = action.get("header_save") if isinstance(action, dict) else None
+            if (snapshot.get("save_disabled") is False and button is not None
+                    and button.is_displayed() and button.is_enabled()):
+                return button
+            return False
+        try:
+            return WebDriverWait(self.driver, 3).until(enabled)
+        except TimeoutException:
+            raise PreSaveAuditBlocked("header_save_unverified:still_disabled") from None
+
     def click_save(self):
         """Click page-level Save button (not dialog Done/Save)."""
         import time
@@ -3006,10 +3136,15 @@ class YouTubeStudioDOM:
         # older surfaces without this action should need legacy selectors.
         from .video_policy import VideoPolicyBlocked
         native = self._native_header_save()
-        if isinstance(native, dict) and "header_save" in native:
-            control = native["header_save"]
+        missing = native is None
+        if missing:
+            from .video_policy import DETAIL_SNAPSHOT_SCRIPT
+            state = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+            missing = isinstance(state, dict) and (state.get("save_present") is False or state.get("save_disabled") is True)
+        if missing or (isinstance(native, dict) and "header_save" in native):
+            control = None if missing else native["header_save"]
             if control is None or not control.is_displayed() or not control.is_enabled():
-                raise VideoPolicyBlocked("header_save_unverified")
+                control = self._check_blocked_save_audience()
             self._submit_policy_save(control.click, header_control=control)
             time.sleep(2.0)
             return self._readback_policy_save()
@@ -3035,8 +3170,7 @@ class YouTubeStudioDOM:
                     pass
                 self._submit_policy_save(el.click)
                 time.sleep(2.0)
-                self._readback_policy_save()
-                return
+                return self._readback_policy_save()
             except VerificationHandoff:
                 raise
             except Exception as exc:
@@ -3084,8 +3218,7 @@ class YouTubeStudioDOM:
             ))
             if isinstance(clicked, dict) and clicked.get("clicked"):
                 time.sleep(2.0)
-                self._readback_policy_save()
-                return
+                return self._readback_policy_save()
         except VerificationHandoff:
             raise
         except Exception as exc:
@@ -3860,16 +3993,16 @@ class YouTubeStudioDOM:
         finally:
             self._policy_scheduling = False
 
-    def verify_schedule_timezone(self):
+    def verify_schedule_timezone(self, expected=None):
         """Observe the existing timezone control; never change it to match config.
 
         A local default needs Studio's own tooltip, the browser's IANA zone,
         and agreeing current offsets. An offset by itself never qualifies.
         """
-        if not getattr(self, '_policy_calendar_required', False):
+        if expected is None and not getattr(self, '_policy_calendar_required', False):
             return
         from .video_policy import PreSaveAuditBlocked
-        expected = getattr(self, '_policy_timezone', None)
+        expected = expected or getattr(self, '_policy_timezone', None)
         aliases = {'Asia/Tokyo': {'Tokyo', 'Japan Standard Time'},
                    'America/New_York': {'New York', 'Eastern Time (US & Canada)'}}
         try:
@@ -3919,19 +4052,20 @@ class YouTubeStudioDOM:
             if not expected or label not in {expected, *aliases.get(expected, set())}:
                 raise ValueError('timezone_identity_mismatch')
             self._schedule_timezone_verified = True
+            return expected
         except VerificationHandoff:
             raise
         except Exception as exc:
             self._schedule_timezone_verified = False
             raise PreSaveAuditBlocked('presave_audit:studio_timezone_unverified') from exc
 
-    def verify_schedule_picker(self):
+    def verify_schedule_picker(self, expected=None):
         """Observe committed picker values after typing, before any Done/Save."""
-        if not getattr(self, '_policy_calendar_required', False):
+        if expected is None and not getattr(self, '_policy_calendar_required', False):
             return
         from .video_policy import PreSaveAuditBlocked
         self._schedule_picker_verified = None
-        wanted = self._policy_edit().requested_schedule
+        wanted = expected if expected is not None else self._policy_edit().requested_schedule
         try:
             observed = self.driver.execute_script("""
                 const visible = e => !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length));
@@ -3943,9 +4077,16 @@ class YouTubeStudioDOM:
                 const radios = Array.from(scope.querySelectorAll('tp-yt-paper-radio-button[name="PUBLISH_FROM_PRIVATE"]')).filter(visible);
                 const dates = Array.from(picker.querySelectorAll('#datepicker-trigger div.left-container')).filter(visible);
                 const times = Array.from(picker.querySelectorAll('#time-of-day-container input')).filter(visible);
-                const invalid = Array.from(scope.querySelectorAll('[aria-invalid="true"], [invalid]')).some(visible);
-                if (radios.length !== 1 || dates.length !== 1 || times.length !== 1) return null;
-                return {selected: radios[0].checked === true || radios[0].getAttribute('aria-checked') === 'true',
+                const invalid = scope.getAttribute('second-container-style') === 'error' ||
+                    Array.from(scope.querySelectorAll('[aria-invalid="true"], [invalid]')).some(visible);
+                if (radios.length > 1 || dates.length !== 1 || times.length !== 1) return null;
+                // Same expanded Schedule variant already handled by select_schedule_option.
+                const selected = radios.length ? radios[0].checked === true || radios[0].getAttribute('aria-checked') === 'true'
+                    : !scope.querySelector('[name="PUBLISH_FROM_PRIVATE"]') &&
+                      picker.matches('#second-container #publish-from-private-non-sponsor > ytcp-visibility-scheduler') &&
+                      visible(scope.querySelector('#first-container-expand-button')) &&
+                      !visible(scope.querySelector('#second-container-expand-button'));
+                return {selected,
                         date: (dates[0].innerText || dates[0].textContent || '').trim(),
                         time: (times[0].value || '').trim(), invalid};
             """)
@@ -3957,6 +4098,10 @@ class YouTubeStudioDOM:
                 if datetime.strptime(observed[key], pattern) != datetime.strptime(wanted[key], pattern):
                     raise ValueError('picker_value_mismatch')
             self._schedule_picker_verified = dict(wanted)
+            date = datetime.strptime(observed['date'], '%b %d, %Y')
+            clock = datetime.strptime(observed['time'], '%I:%M %p')
+            return {'date': f'{date:%b} {date.day}, {date.year}',
+                    'time': f'{clock.hour % 12 or 12}:{clock:%M %p}', 'visibility': 'scheduled'}
         except VerificationHandoff:
             raise
         except Exception as exc:
@@ -4014,7 +4159,11 @@ class YouTubeStudioDOM:
 
         total_time = time_module.time() - workflow_start
         timing_summary = ", ".join(f"{n}:{t:.1f}s" for n, t in step_times)
-        logger.info(f"[DOM] Scheduled {date_str} {time_str} in {total_time:.1f}s [{timing_summary}]")
+        if getattr(self, '_policy_confirm_schedule', False) is True:
+            confirmed = bool(self._policy_edit().verified_schedule)
+            logger.info('[DOM] Saved schedule readback %s after %.1fs', 'verified' if confirmed else 'unknown', total_time)
+            return confirmed
+        logger.info(f"[DOM] Schedule workflow returned in {total_time:.1f}s [{timing_summary}]")
         return True
 
     def update_video_tags(self, video_id: str, tags: List[str]) -> bool:

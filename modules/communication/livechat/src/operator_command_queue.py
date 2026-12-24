@@ -223,8 +223,11 @@ class OperatorCommandQueue:
     def claim_video_policy_save(self, channel_id, video_id, *, command_ids, metadata_fingerprint, scheduling_fingerprint=None, draft_sha256):
         return policy_owner.claim_video_policy_save(self, channel_id, video_id, command_ids=command_ids, metadata_fingerprint=metadata_fingerprint, scheduling_fingerprint=scheduling_fingerprint, draft_sha256=draft_sha256)
 
-    def verify_video_policy_save(self, channel_id, video_id, *, draft_sha256, readback_sha256, metadata_fingerprint, scheduling_fingerprint=None):
-        return policy_owner.verify_video_policy_save(self, channel_id, video_id, draft_sha256=draft_sha256, readback_sha256=readback_sha256, metadata_fingerprint=metadata_fingerprint, scheduling_fingerprint=scheduling_fingerprint)
+    def verify_video_policy_save(self, channel_id, video_id, *, draft_sha256, readback_sha256,
+                                 metadata_fingerprint, scheduling_fingerprint=None, schedule_readback=None):
+        return policy_owner.verify_video_policy_save(self, channel_id, video_id, draft_sha256=draft_sha256,
+            readback_sha256=readback_sha256, metadata_fingerprint=metadata_fingerprint,
+            scheduling_fingerprint=scheduling_fingerprint, schedule_readback=schedule_readback)
 
 
 
@@ -314,10 +317,11 @@ def claim_video_policy_save(channel_id, video_id, *, command_ids, metadata_finge
         scheduling_fingerprint=scheduling_fingerprint, draft_sha256=draft_sha256)
 
 def verify_video_policy_save(channel_id, video_id, *, draft_sha256, readback_sha256,
-                             metadata_fingerprint, scheduling_fingerprint=None):
+                             metadata_fingerprint, scheduling_fingerprint=None, schedule_readback=None):
     return OperatorCommandQueue(None).verify_video_policy_save(channel_id, video_id,
         draft_sha256=draft_sha256, readback_sha256=readback_sha256,
-        metadata_fingerprint=metadata_fingerprint, scheduling_fingerprint=scheduling_fingerprint)
+        metadata_fingerprint=metadata_fingerprint, scheduling_fingerprint=scheduling_fingerprint,
+        schedule_readback=schedule_readback)
 
 def inspect_command(command_id, *, command_path=None, acknowledgement_path=None, state_path=None):
     return OperatorCommandQueue(None, command_path, acknowledgement_path, state_path).inspect_command(command_id)

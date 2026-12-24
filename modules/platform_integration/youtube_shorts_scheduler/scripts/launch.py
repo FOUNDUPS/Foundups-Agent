@@ -171,6 +171,36 @@ def _record_channel_result(channel_key: str, cache: dict, unlisted_count: int, s
 _pass_video_ranking: "dict[str, list]" = {}
 
 
+def _refill_rotation(channels, target):
+    """Prioritize the least stocked calendars. Unknown counts need a Studio check."""
+    if target <= 0:
+        return list(channels), {}
+    from modules.communication.livechat.src.operator_command_queue import get_unresolved_scheduling_claims
+    from modules.platform_integration.youtube_shorts_scheduler.src.schedule_tracker import ScheduleTracker
+    observed = {}
+    for key in dict.fromkeys(channels):
+        try:
+            channel = get_channel_by_key(key)
+            native = channel["id"]
+            # Both browser workers and the command watcher share the manifest lock.
+            # Retry a busy read only. No edit or reservation runs in this loop.
+            for attempt in range(4):
+                try:
+                    claims = get_unresolved_scheduling_claims(native)
+                    break
+                except TimeoutError:
+                    if attempt == 3:
+                        raise
+                    _time.sleep(0.05 * (attempt + 1))
+            observed[key] = ScheduleTracker(native).confirmed_future_count(
+                channel["timezone"], unresolved={q["video_id"] for q in claims})
+        except Exception as exc:
+            logger.info("[ROTATION] Future inventory unknown for %s (%s)", key, type(exc).__name__)
+            observed[key] = None
+        logger.info("[ROTATION] %s confirmed_future=%s minimum=%d", key, observed[key], target)
+    return sorted(channels, key=lambda key: min(observed[key] or 0, target)), observed
+
+
 def _prioritize_channels(channels: "list[str]", driver=None) -> "list[str]":
     """Reorder `channels` (channel KEYS) highest scheduling-need first and drop
     deficit==0 channels, gated on YT_SCHEDULE_PRIORITY_ENABLED.
@@ -1203,7 +1233,16 @@ def run_multi_channel_scheduler(
     # unavailable, _prioritize_channels degrades to offline tracker (no behavior
     # change vs. the original SHORTS_PRIORITY_WIRING_PHASE1 path). On any error
     # the original channel order is returned unchanged -> scheduler never breaks.
-    channels = _prioritize_channels(channels, driver=driver)
+    try:
+        refill_target = max(0, int(os.getenv("YT_SHORTS_MIN_SCHEDULED", "0")))
+    except ValueError:
+        refill_target = 0
+        logger.warning("[ROTATION] Invalid future booking minimum, using regular rotation")
+    future_counts = {}
+    if refill_target:
+        channels, future_counts = _refill_rotation(channels, refill_target)
+    else:
+        channels = _prioritize_channels(channels, driver=driver)
 
     results = {"browser": browser, "channels": {}}
 
@@ -1327,10 +1366,21 @@ def run_multi_channel_scheduler(
             # per-pass budget so we schedule ~3 days then rotate. max_videos only
             # limits the count inside run_scheduling_cycle (no other behavior).
             pass_budget = min(max_per_channel, per_channel_per_pass)
+            known = future_counts.get(channel_key)
+            if known is not None and 0 < refill_target - known < pass_budget:
+                pass_budget = refill_target - known
             cycle_started = True
             channel_results = asyncio.run(
                 scheduler.run_scheduling_cycle(max_videos=pass_budget)
             )
+            if isinstance(channel_results, dict) and channel_results.get("editor_hold") is True:
+                result = dict(channel_results, requested_channel_id=expected_channel_id)
+                if result.get("channel_id") != expected_channel_id:
+                    result = dict(requested_channel_id=expected_channel_id, error="editor_owner_mismatch",
+                                  total_errors=1, hold_reason="editor_owner_mismatch", editor_hold=True)
+                results["channels"][channel_key] = result
+                results["operator_handoff_required"] = True
+                return results
             if (not isinstance(channel_results, dict)
                     or channel_results.get("channel_id") != expected_channel_id
                     or not asyncio.run(_has_schedule_target_access(swapper, channel_key, expected_channel_id))):

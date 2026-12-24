@@ -14,7 +14,17 @@ from modules.platform_integration.youtube_shorts_scheduler.src.schedule_auditor 
 from modules.platform_integration.youtube_shorts_scheduler.src.schedule_tracker import ScheduleTracker
 from modules.platform_integration.youtube_shorts_scheduler.src.scheduler import YouTubeShortsScheduler
 
-CHANNEL = "UCSNTUXjAgpd4sgWYP0xoJgw"
+# Namespace the calendar mutex away from any live Studio worker, even on Windows.
+CHANNEL = "UC" + "r" * 22
+
+
+@pytest.fixture(autouse=True)
+def isolated_calendar_identity(monkeypatch):
+    from modules.platform_integration.youtube_shorts_scheduler.src import channel_config
+    cfg = channel_config.CHANNELS["foundups"]
+    monkeypatch.setitem(channel_config.CHANNELS, "foundups", {**cfg, "id": CHANNEL})
+
+
 FIRST, SECOND = "abcdefghijk", "lmnopqrstuv"
 
 

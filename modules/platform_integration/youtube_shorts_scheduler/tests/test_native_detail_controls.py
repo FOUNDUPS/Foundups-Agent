@@ -19,7 +19,7 @@ def detail_snapshot_script():
 
 DETAIL_DOM = r"""
     const source = JSON.parse(require('fs').readFileSync(0, 'utf8')).script;
-    if (require('crypto').createHash('sha256').update(source).digest('hex') !== '4577d9320b3bbb84f4a184695509e8b3c35688e06af2f43b4b70d53ab339b8f4') throw Error('unreviewed fixture source');
+    if (require('crypto').createHash('sha256').update(source).digest('hex') !== '52863c0f3eeabde3366940d283b5206a7bc54b328b4cfb392af99af6a029f9bb') throw Error('unreviewed fixture source');
     const reader = new Function(source);
     const current = 'https://studio.youtube.com/video/aaaaaaaaaaa/edit';
     global.window = {location:{href:current}};

@@ -360,6 +360,8 @@ def test_selected_edit_requires_matching_page_and_visibility(page, visibility):
     from modules.platform_integration.youtube_shorts_scheduler.tests.test_schedule_include_private import _make_scheduler
     scheduler = _make_scheduler([{'video_id': 'abcdefghijk'}], [], dry_run=False, edit_vis=visibility)
     scheduler.driver.current_url = page
+    # Keep the actual landing URL supplied by this case, including redirects.
+    scheduler.dom.navigate_to_video = Mock(return_value=True)
     scheduler.dom.has_next_page = Mock(return_value=False)
     scheduler.dom.schedule_video = Mock()
     scheduler._update_video_metadata = AsyncMock()

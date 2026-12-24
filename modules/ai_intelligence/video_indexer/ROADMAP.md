@@ -6,6 +6,30 @@
 
 ---
 
+## Thumbnail review
+
+**Planned on 2026-12-24.** Pilot one older, verified channel video and one eligible Short. Begin with a private comparison of the current image and one new candidate. No new uploader or release authority. Keep scheduling, metadata repair and indexing moving when image controls are unavailable.
+
+1. Resolve the channel, video, format, original thumbnail and saved index. Record the baseline image and its fingerprint, the relevant source moment and the current audience metrics. Hold an active test, a conflicting operator edit or an unknown original.
+2. Use the existing Studio skill to look for **Get suggestions** on that editor. Ask for one accurate thumbnail grounded in the indexed topic, transcript and a representative frame. Reject invented events or identities, illegible text, poor contrast and misleading imagery. Check the small mobile preview. Prefer a clear subject and the actual content over sensational wording.
+3. Use Studio's own selection action when available. Otherwise download the original suggestion into private per-video staging, verify its file type, dimensions, digest and ownership, then use the bound thumbnail menu's **Upload file** action. An owned frame or an original image created by the existing media workflow can use the same path. Use 16:9 for long videos and 9:16 for eligible Shorts. A UI-TARS screenshot is observation evidence only. Skip missing controls or low-resolution previews.
+4. The DAE rechecks the video, audience, warnings and draft before one authorized Save. Reopen the same video and compare the thumbnail with the candidate, allowing for recompression and propagation delay. Confirm the schedule, title and description stayed intact. If unclear, wait for readback and route a local review without another write. Retain the previous image for rollback.
+5. Record image source, version, decision, verification and result with the existing index and DAEmon history. For eligible long videos use Studio's thumbnail-only A/B test and watch-time result. For Shorts track format-specific observations separately. Compare impressions, viewing behavior, retention and subscriber gains at 24 hours, 7 days and 28 days. Feed WRE only measured outcomes. Preserve insufficient data and inconclusive results.
+
+**Acceptance.** Cover direct selection, file upload, unavailable tools, crossed channels, stale files, an active experiment, a human edit, delayed readback and restart without a duplicate Save. Verify one controlled example of each supported format before unattended rollout.
+
+[YouTube thumbnail controls](https://support.google.com/youtube/answer/72431?hl=en) · [YouTube experiment eligibility](https://support.google.com/youtube/answer/16391400?hl=en)
+
+## Archive discovery and remix intake — 2026-12-24
+
+**Implemented and bounded** — A saved, identity-verified Studio answer may be reused. The indexer records public reach separately from editorial evidence. A same-channel repeated title and description can request a fresh review even when both fields are complete. A verified repair must preserve links and bind one index to the correct video. Earlier scheduled siblings stay in the private queue until a matching editor is observed.
+
+**Next qualification** — Use source channel, video, hash and time range as provenance. Search timed speech, chapters and sampled visual moments across upload channels. A title hit remains a lead. Keep missing data unknown. Score historical relevance, standalone narrative, novelty and destination fit from 1 to 5 each. Record source clarity, evidence, confidence and rights separately. A cross-channel recommendation never transfers ownership.
+
+**Video Lab boundary** — Pilot two active briefs at most. Keep masters by source, track destination and topics as metadata, and pass approved time ranges to the existing Video Lab owner. Review long recordings by segments first. Keep unresolved items in the index. Avoid copying the same master into every candidate channel folder. Download, remix, upload and rights review are separate transitions. Track the source and derivative IDs to prevent duplicate publication.
+
+**Learning** — Join 24-hour, 7-day and 28-day observations on video and edit version. Compare like formats, channel, age and prior exposure. Evaluate retention, viewed versus skipped, follows and memberships where available. Test one change at a time. WRE may record a hypothesis for review, with before/after evidence and rollback. A view count alone cannot qualify a skill change.
+
 ## LATEST: V0.32.0 - Bounded Local Archive Retrieval Pilot & Fail-Closed `DatasetBuilder` (2026-11-16)
 
 ### Implemented & Offline-Verified (`178 passed, 13 deselected`)

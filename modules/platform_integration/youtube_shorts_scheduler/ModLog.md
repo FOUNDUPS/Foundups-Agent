@@ -1,5 +1,13 @@
 # YouTube Shorts Scheduler - ModLog
 
+## Verified coverage and notice handling — 2026-12-24
+
+Recovery checks the original tab and staged fields, popup state and declared audience again immediately before the one native click. A changed tab, new popup or changed policy must produce zero radio clicks and zero Save attempts. The recovery path cannot rewrite metadata or retry the radio.
+
+The existing presave skill checks unavailable Save controls before any claim. A visual observation can corroborate an empty native Audience field. Only the DAE can choose the declared setting. A conflicting or changed choice blocks the action. Verify one submission and its reopened result. Added the thumbnail pilot to the roadmap only.
+
+Extended the existing tracker and direct editor readback. Support opt-in per-channel variation, low-inventory ordering, notice holds and exact elapsed-attempt reconciliation. Independent confirmation is required before crediting a new slot. Legacy claims that cannot be tied to a dated channel request retain their hold without opening pattern memory.
+
 ## 2026-12-24 — Resume a verified Studio schedule
 
 Restore direct date and time entry from the channel tracker for ordinary runs. The frozen-stream change in 7501316106 had made full calendar sync mandatory for every run. Keep explicit sync, selected batches and incomplete history on the Studio path. Wait for a changed filter to finish and cross-check Studio's native scheduled publication instant with its visible day. Keep its timezone through reload so a different zone cannot silently change the reservation. Keep legacy video claims open when a unique WRE request proves only that the intended slot has elapsed. Require a complete current inventory before allocating any other video.

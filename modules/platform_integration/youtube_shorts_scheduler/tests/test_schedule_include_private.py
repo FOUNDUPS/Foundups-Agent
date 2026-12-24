@@ -116,7 +116,7 @@ class _RecordingDOM:
         return self.session
 
     def navigate_to_video(self, video_id):
-        pass
+        self.driver.current_url = f"https://studio.youtube.com/video/{video_id}/edit"
 
     def read_edit_page_visibility(self):
         return self._edit_vis
@@ -144,11 +144,15 @@ class _FakeDriver:
 
     def __init__(self, dom, private_rows):
         self._dom = dom
+        self.current_window_handle = "scheduler"
         self._private = list(private_rows)
         self._private_served = False
 
     def execute_script(self, script, *args):
-        # Only the private scrape uses execute_script in the cycle path.
+        from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import DETAIL_SNAPSHOT_SCRIPT, SCHEDULE_SNAPSHOT_SCRIPT
+        if script in (DETAIL_SNAPSHOT_SCRIPT, SCHEDULE_SNAPSHOT_SCRIPT):
+            return dict(channel_id="UC" + "a" * 22, url=self.current_url, title="Fixture", description="Body",
+                        prompt_open=False, save_disabled=True, earnings_notice=None)
         if self._private_served:
             return []
         self._private_served = True
@@ -365,3 +369,20 @@ def test_edit_guard_rejects_private_on_unlisted_pass():
         sk.get("video_id") == "u0000000001" and "Wrong visibility" in sk.get("reason", "")
         for sk in results["skipped"]
     )
+
+
+def test_notice_does_not_spend_a_slot_or_block_next_video(monkeypatch):
+    from modules.platform_integration.youtube_shorts_scheduler.src import video_policy
+    scheduler = _make_scheduler([dict(video_id=c * 11, title="Fixture") for c in "uv"], [], dry_run=False)
+    monkeypatch.setattr("asyncio.sleep", AsyncMock())
+    native = scheduler.driver.execute_script
+    def snapshot(script, *args):
+        result = native(script, *args)
+        if script == video_policy.SCHEDULE_SNAPSHOT_SCRIPT and "u" * 11 in result["url"]:
+            result["earnings_notice"] = "no_ad_earnings"
+        return result
+    scheduler.driver.execute_script = snapshot
+    result = _run(scheduler, max_videos=1)
+    assert result["submitted_ids"] == result["reserved_ids"] == ["v" * 11]
+    assert {"video_id": "u" * 11, "reason": "no_ad_earnings", "visual": "native"} in result["skipped"]
+    assert "u" * 11 not in scheduler.tracker.reservations

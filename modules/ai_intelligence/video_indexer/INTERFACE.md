@@ -1,5 +1,11 @@
 # Video Indexer Interface
 
+## Studio review and archival evidence — 2026-12-24
+
+The transcript_ask adapter exposes assess_editor for an already verified editor. It stores normalized digests in studio_copy_review. The scheduler may use an exact current match to request review. A digest or a notice alone never authorizes a Save.
+
+archive_discovery.record_public_views stores dated reach observations. index_clip_candidates binds timed evidence. review_indexed_clip accepts a reviewed excerpt and validates its source, duration, destination, evidence and reviewer. find_clip_reviews filters within one source channel by topic, publication date, destination and optional visible video IDs. The clip_editorial_v1 review is immutable and rights remain unverified. An unresolved source or conflicting review requires investigation.
+
 **WSP Compliance**: WSP 11 (Interface Protocol), WSP 49 (Module Structure)
 
 ## CLI Interface (Agent-Callable)

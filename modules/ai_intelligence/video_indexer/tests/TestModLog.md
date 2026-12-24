@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## Studio review and indexed source selection — 2026-12-24
+
+Exercise cross-channel isolation, missing evidence, edited copy, duplicate pairs, malformed answers, overflowing descriptions, clip time bounds and review replay. Preserve the schedule → routine index → comments order and stop at an uncertain scheduling handoff. The two-row Shorts fixture injects a failed ranking read and verifies a reportable incident.
+
 ## 2026-12-24 — Ask Studio title regression
 
 The synthetic editor exposes different strings for its title control and its editable field. The indexer uses the editable field.
