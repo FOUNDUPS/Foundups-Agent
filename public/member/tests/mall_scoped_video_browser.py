@@ -341,23 +341,29 @@ def expect_hpc_banner_header(page):
     image = header.locator(".mall-hpc-banner-image")
     build = header.locator(".mall-build-label")
     expect(header.locator("#videoScopeTitle")).to_have_text("HPC")
-    expect(header.locator(".mall-brand-logo-sm")).to_have_count(0)
+    brand = header.locator(".mall-hpc-navigation .mall-brand-minimal")
+    expect(brand).to_have_attribute("href", "https://foundups.com/")
+    expect(brand.locator("img")).to_have_attribute("src", "/logo-foundups.svg")
     expect(image).to_have_count(1)
     expect(image).to_have_attribute("src", "/member/hpc-banner.webp")
     expect(image).to_have_attribute("width", "1280")
     expect(image).to_have_attribute("height", "353")
     expect(image).to_be_visible()
     page.wait_for_function("document.querySelector('.mall-hpc-banner-image')?.naturalWidth === 1280")
-    expect(build).to_have_text("Build v26")
+    expect(build).to_contain_text("Home & Dock")
     image_box, build_box, header_box = image.bounding_box(), build.bounding_box(), header.bounding_box()
     assert abs(image_box["width"] / image_box["height"] - 1280 / 353) < .03
-    assert abs(build_box["x"] - image_box["x"]) <= 1
+    brand_box = brand.bounding_box()
+    assert brand_box["width"] >= 44 and brand_box["height"] >= 44
+    assert brand.locator("img").bounding_box()["width"] <= 32
+    assert brand_box["y"] + brand_box["height"] <= image_box["y"] + 1
     assert build_box["y"] + build_box["height"] <= image_box["y"] + 1
     assert build_box["y"] >= header_box["y"] - 1
     assert image_box["y"] + image_box["height"] <= header_box["y"] + header_box["height"] + 1
     phone_voice = header.locator("#videoScopeVoice")
     if phone_voice.count():
         voice_box = phone_voice.bounding_box()
+        assert abs(image_box["y"] - voice_box["y"]) <= 1
         assert image_box["x"] + image_box["width"] <= voice_box["x"] - 1
         assert voice_box["x"] + voice_box["width"] <= page.viewport_size["width"]
         assert voice_box["height"] >= 44
@@ -369,7 +375,7 @@ def verify_hpc_banner_header(browser_type):
     browser = browser_type.launch()
     observed = {}
     try:
-        for width, height in [(320, 640), (390, 844), (844, 390), (1366, 900), (1440, 900)]:
+        for width, height in [(320, 640), (375, 812), (390, 844), (393, 852), (402, 874), (414, 896), (430, 932), (844, 390), (1366, 900), (1440, 900)]:
             phone = width < 900
             context = browser.new_context(viewport={"width": width, "height": height},
                 is_mobile=phone, has_touch=phone, service_workers="block", reduced_motion="reduce")
@@ -379,6 +385,12 @@ def verify_hpc_banner_header(browser_type):
                 page = context.new_page()
                 page.set_default_timeout(8000)
                 page.goto("https://hpc.foundups.com/member/", wait_until="domcontentloaded")
+                expect(page.locator(".mall-hpc-navigation")).to_be_attached()
+                page.wait_for_function("document.querySelector('.mall-hpc-banner-image')?.naturalWidth === 1280")
+                if page.evaluate("window.mallVideoPlayer?.isWikiTube()"):
+                    stage = page.locator(".video-player-context-back")
+                    expect(stage).to_be_visible()
+                    stage.click()
                 observed[f"{width}x{height}"] = expect_hpc_banner_header(page)
                 expect(page.locator("#videoScopeVoice")).to_have_attribute("href", "https://vote.mtrout.com/contact#hpc")
                 expect(page.locator("#videoScopeDisclosureText")).to_contain_text("not affiliated")
@@ -403,7 +415,7 @@ def main():
         expect(page.locator("#videoScopeTitle")).to_have_text("HPC")
         expect(page.locator("#videoScopeHeader #videoScopeTopic")).to_have_text("#SchumerOUT")
         build = page.locator("#videoScopeHeader .mall-build-label")
-        expect(build).to_have_text("Build v26")
+        expect(build).to_contain_text("Home & Dock")
         expect(build).to_be_visible()
         expect(page.locator("#videoScopeHeader #videoScopeVoice")).to_have_attribute("href", "https://vote.mtrout.com/contact#hpc")
         expect(page.locator("#videoScopeInfo")).to_be_hidden()

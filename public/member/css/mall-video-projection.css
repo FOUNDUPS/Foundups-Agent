@@ -128,25 +128,45 @@
   opacity: 1;
 }
 
-[data-mall-video-scope="hpc"] .mall-brand-logo-sm {
-  width: 44px;
-  height: 44px;
-  border-radius: 0.65rem;
+[data-mall-video-scope="hpc"] #videoScopeHeader:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: .45rem;
+  row-gap: .15rem;
 }
-
-[data-mall-video-scope="hpc"] .mall-hpc-banner {
+.mall-hpc-navigation {
+  grid-column: 1 / -1;
   display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-width: 0;
+}
+.mall-hpc-navigation .mall-build-label {
   flex: 1 1 auto;
+  white-space: normal;
+}
+[data-mall-video-scope="hpc"] .mall-hpc-navigation .mall-brand-logo-sm {
+  width: 30px;
+  height: 26px;
+  object-fit: contain;
+}
+[data-mall-video-scope="hpc"] .mall-hpc-banner {
+  grid-column: 1;
+  display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.15rem;
   min-width: 0;
   max-width: 24rem;
 }
-
+[data-mall-video-scope="hpc"] #videoScopeVoice {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+}
 [data-mall-video-scope="hpc"] .mall-hpc-banner-link {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   order: 0;
   width: 100%;
   min-width: 0;
@@ -619,7 +639,7 @@
 }
 
 .mall-member-search-bar .mall-search-dog:not([hidden]) { background: #ffffff10; }
-.mall-member-search-bar:has(.mall-search-dog) .mall-search-stop:not([hidden]) { right: var(--mall-dock-inset); }
+.mall-member-search-bar:has(.mall-search-dog:not([hidden])) .mall-search-stop:not([hidden]) { right: var(--mall-dock-inset); }
 .mall-member-search-bar .mall-search-mic[aria-pressed="true"] { color: #edb6ff; }
 
 .mall-member-search-bar .mall-search-add:not([hidden]) {
@@ -800,3 +820,12 @@
 [data-mall-video-scope="voteballots"] .mall-vote-hpc-link { grid-row: 2; grid-column: 1 / -1; display: inline-flex; width: min(140px, 100%); min-height: 44px; align-items: center; }
 [data-mall-video-scope="voteballots"] .mall-vote-hpc-link img { display: block; width: 100%; height: auto; max-height: 39px; object-fit: contain; }
 [data-mall-video-scope="voteballots"] .mall-vote-hpc-link:focus-visible { outline: 2px solid #ffd982; outline-offset: 2px; }
+
+.mall-search-dog[hidden] { display: none; }
+
+.mall-member-search-bar > [data-player-action="return"] {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+}

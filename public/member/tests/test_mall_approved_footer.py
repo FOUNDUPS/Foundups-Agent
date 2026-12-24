@@ -10,14 +10,15 @@ MEMBER_ROOT = Path(__file__).resolve().parent.parent
 PUBLIC_ROOT = MEMBER_ROOT.parent
 
 
-def test_approved_footer_assets_wired_in_member_shell():
+def test_full_mall_has_no_duplicate_homepage_shelf():
     projection = (MEMBER_ROOT / "js/mall-video-projection.js").read_text(encoding="utf-8")
     footer_js = (MEMBER_ROOT / "js/mall-approved-footer.js").read_text(encoding="utf-8")
     footer_css = (MEMBER_ROOT / "css/mall-approved-footer.css").read_text(encoding="utf-8")
 
-    assert "/member/css/mall-approved-footer.css" in projection
-    assert "/member/js/mall-approved-footer.js" in projection
-    assert "window.mallApprovedFooter?.mount?.()" in projection
+    assert "window.mallApprovedFooter?.mount?.()" not in projection
+    assert "/member/css/mall-approved-footer.css" not in projection
+    homepage = (PUBLIC_ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'id="discovery"' in homepage
     assert "Check out our FoundUps" in footer_js
     assert "Enter Play FoundUps" in footer_js
     assert "/f/public_catalog.json" in footer_js
