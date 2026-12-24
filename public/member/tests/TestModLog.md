@@ -1,3 +1,8 @@
+## 2026-12-17 — Desktop floating player overlay & PC size regression tests
+
+- Added `TestDesktopFloatingPlayerOverlay` in `public/member/tests/test_video_mall_field_runtime.py` checking desktop `(min-width: 900px) and (min-height: 501px)` 16:9 floating size rules, tuck-handle `max-height: 240px`, preserved mobile portrait/compact-landscape sizing, and `floatingDesktopQuery` `--floating-player-clearance: 0px` behavior in `public/member/js/mall-video-player.js`.
+- Locally verified `test_video_mall_field_runtime.py`, `test_mobile_blockers.py`, `test_mall_tile_field.py`, `test_navigation_planes.py`, Node syntax check, and member VM suites; full Playwright desktop/mobile browser qualification delegated to GitHub CI (`public-play-entry`). WSP 22/50/97.
+
 ## 2026-12-14 — Private member Mall creation & tenant isolation VM checks (`MALL-REDDOG-MEMBER-CREATE-20261208`)
 
 - Added `public/member/tests/mall_reddog_member_create_vm.mjs` (8 deterministic Node VM checks with synthetic identities `usr_syn_w4_alpha_001` & `usr_syn_w4_beta_002`): verifies fail-closed guest/spoofed-owner guards, first-view spoken request + explicit confirm with `hpc` civic parent preservation, cross-reload persistence via shared backing storage, repeat-request create-exactly-once idempotency, strict unrelated-member tenant isolation, zero-mutation cancellation, return-to-caller across Flat Mall & Fractal Mall callers, and unchanged `hpc` catalog/registry state.
