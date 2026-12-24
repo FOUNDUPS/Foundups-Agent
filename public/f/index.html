@@ -16,6 +16,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 
+  <link rel="stylesheet" href="/f/project-preview.css">
+  <script src="/f/project-preview.js"></script>
   <link rel="stylesheet" href="/member/css/member.css">
   <style>
     /**
@@ -1008,6 +1010,7 @@
         // /f/ projection path (no entry_url field exists in the allowlist).
         resolvedDiscoveryId = item.foundup_id;
         renderEntry(item);
+        if (!subpath) window.attachProjectPreview?.(container.querySelector('.entry-hero'), item, shellDiscoveryPath(item), MALL_HOME);
         populateConciergeContext(item);
         if (resolvedDiscoveryId === 'hpc' && !subpath && window.location.hash === '#red-dog') {
           window.entryRedDog.open();
@@ -1239,6 +1242,7 @@
         view.appendChild(viewLabel);
         view.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>');
         linksContainer.appendChild(view);
+        window.attachProjectPreview?.(linksContainer, entity, shellDiscoveryPath(entity), MALL_HOME);
 
         // Public outbound links only (allowlisted url fields). View-only.
         // safeUrl() validates the URL SCHEME; a rejected value yields '' and the

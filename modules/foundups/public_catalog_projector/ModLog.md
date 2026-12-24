@@ -1,3 +1,10 @@
+## 2026-12-10 — Public discovery previews
+
+Regenerated the public projection to restore the missing approved ClassAction
+entry. Added optional Preview buttons to the shared public cards and detail
+pages, using the existing scoped destination or Mall gate. Seven editorial
+theme skills describe the individual visual treatments. No membership change.
+
 ## 2026-10-18: Register the Move2Japan housing POC inside the existing Mall
 
 - Authority: 012's instruction to recover under WSP 00/97 and make Move2Japan a
