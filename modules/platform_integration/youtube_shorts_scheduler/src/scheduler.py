@@ -1272,7 +1272,12 @@ class YouTubeShortsScheduler:
             original_description = session.original["description"]
             if not isinstance(original_description, str):
                 return False  # Cannot safely preserve an unread description.
-            ctx_kw = {"rsi_enhance": True} if rsi_enhance else {}
+            ct = getattr(self, "content_type", "short") or "short"
+            ctx_kw: Dict[str, Any] = {}
+            if rsi_enhance:
+                ctx_kw["rsi_enhance"] = True
+            if ct != "short":
+                ctx_kw["content_type"] = ct
             ctx = build_index_metadata_context(
                 channel_key=self.channel_key, video_id=video_id,
                 original_title=original_title, base_description=original_description,
@@ -1288,6 +1293,24 @@ class YouTubeShortsScheduler:
                 self.dom.edit_title(ctx.new_title)
             if ctx.new_description != original_description:
                 self.dom.edit_description(ctx.new_description)
+            if (ct == "short"
+                    and os.getenv("YT_SHORTS_RELATED_VIDEO_ENABLED", "0").strip().lower() in {"1", "true", "yes", "on"}
+                    and hasattr(self.dom, "link_short_related_video")):
+                try:
+                    from modules.ai_intelligence.video_indexer.src.copy_review import select_related_longform_video
+                    short_idx = load_index_json(channel_key=self.channel_key, video_id=video_id)
+                    rel = select_related_longform_video(
+                        self.channel_key, video_id, short_idx, short_title=ctx.new_title or original_title
+                    )
+                    if isinstance(rel, dict) and rel.get("related_video_id"):
+                        if self.dom.link_short_related_video(rel["related_video_id"], rel.get("related_title", "")):
+                            logger.info(
+                                "[SCHEDULER] Linked Short %s -> Long-Form Related Video %s",
+                                video_id,
+                                rel["related_video_id"],
+                            )
+                except Exception as rel_exc:
+                    logger.debug("[SCHEDULER] Related video hook skipped for %s: %s", video_id, rel_exc)
             if os.getenv("YT_SCHEDULER_VERIFY_MODE", "none").strip().lower() == "wre-tars":
                 from .video_policy import PreSaveAuditBlocked, observe_editor_fields
                 handle = getattr(session, "window_handle", None) or getattr(self.driver, "current_window_handle", None)

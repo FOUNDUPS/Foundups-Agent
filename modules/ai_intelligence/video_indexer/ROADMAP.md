@@ -8,6 +8,8 @@
 
 ## Thumbnail review
 
+**Completed Layer 5–6 Prerequisite (2026-12-24)**: `studio_ask_seo` Title/Description/Chapter SEO audit & copy composition, Shorts -> Long-Form `Related video` matching (`select_related_longform_video`), and closed-loop 24h/7d RSI lift evaluation (`_rsi_lift_experiments.json`) are offline-verified; Studio thumbnail pilot below is the next visual RSI experiment slice.
+
 **Planned on 2026-12-24.** Pilot one older, verified channel video and one eligible Short. Begin with a private comparison of the current image and one new candidate. No new uploader or release authority. Keep scheduling, metadata repair and indexing moving when image controls are unavailable.
 
 1. Resolve the channel, video, format, original thumbnail and saved index. Record the baseline image and its fingerprint, the relevant source moment and the current audience metrics. Hold an active test, a conflicting operator edit or an unknown original.

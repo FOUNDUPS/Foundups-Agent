@@ -615,21 +615,26 @@ def _weave_ask_hashtags(
     original_description: str = "",
     rsi_enhance: bool = False,
     base_dir: Optional[Path] = None,
+    content_type: str = "short",
 ) -> str:
     """Weave topic + winning channel hashtags + channel tags before [Ask Studio video index ...]
     when authoring a missing/placeholder description, during RSI low-view enhancement, or when
-    YT_SCHEDULER_INDEX_TOPIC_HASHTAGS=true. Never mutates human-authored descriptions otherwise.
+    YT_SCHEDULER_INDEX_TOPIC_HASHTAGS=true / YT_STUDIO_SEO_ENHANCE=1. Never mutates human-authored descriptions otherwise.
     """
     prefix = "[Ask Studio video index "
     if prefix not in description:
         return description
     from modules.ai_intelligence.video_indexer.src.ask_answer import manually_pasted_answer
+    from modules.ai_intelligence.video_indexer.src.copy_review import seo_enhance_enabled
     if manually_pasted_answer(original_description or "", payload):
         return description
 
     raw_orig = (original_description or "").split(prefix, 1)[0].strip()
     authored_missing = not raw_orig or raw_orig.casefold() in {"n/a", "tbd", "description", "none"}
-    explicit_opt_in = os.getenv("YT_SCHEDULER_INDEX_TOPIC_HASHTAGS", "false").lower() in ("1", "true", "yes")
+    explicit_opt_in = (
+        os.getenv("YT_SCHEDULER_INDEX_TOPIC_HASHTAGS", "false").lower() in ("1", "true", "yes")
+        or seo_enhance_enabled()
+    )
     if not (authored_missing or rsi_enhance or explicit_opt_in):
         return description
 
@@ -658,7 +663,8 @@ def _weave_ask_hashtags(
             tags.append("#KidsStories")
     except Exception:
         pass
-    tags.append("#Shorts")
+    if content_type != "upload":
+        tags.append("#Shorts")
 
     head, sep, tail = description.partition(prefix)
     existing_lower = {t.casefold() for t in head.split() if t.startswith("#")}
@@ -686,6 +692,7 @@ def build_index_metadata_context(
     enhance_description: bool = True,
     base_dir: Optional[Path] = None,
     rsi_enhance: bool = False,
+    content_type: str = "short",
 ) -> Optional[MetadataContext]:
     """
     PURE, read-only context builder (Phase 1 decoupling).
@@ -718,7 +725,12 @@ def build_index_metadata_context(
         try:
             payload = description_payload(idx, video_id, channel_key)
             from modules.ai_intelligence.video_indexer.src.copy_review import (
-                current_review, replacement_copy, review_enabled,
+                audit_video_seo,
+                compose_seo_copy,
+                current_review,
+                replacement_copy,
+                review_enabled,
+                seo_enhance_enabled,
             )
             if enhance_description and review_enabled():
                 from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
@@ -729,16 +741,48 @@ def build_index_metadata_context(
                     new_title, body = replacement_copy(original_title, base_description, payload, video_id)
                     body = _weave_ask_hashtags(
                         body, payload, channel_key, original_description=base_description,
-                        rsi_enhance=rsi_enhance, base_dir=base_dir,
+                        rsi_enhance=rsi_enhance, base_dir=base_dir, content_type=content_type,
                     )
                     return MetadataContext(new_title=new_title, new_description=body, used_index=True)
                 if reason:
                     return None
+            if enhance_description and (seo_enhance_enabled() or rsi_enhance):
+                seo_issues = audit_video_seo(
+                    original_title,
+                    base_description,
+                    video_id=video_id,
+                    content_type=content_type,
+                    index=idx,
+                )
+                if set(seo_issues) - {"seo_creation_fields_missing"}:
+                    try:
+                        seo_title, seo_desc = compose_seo_copy(
+                            original_title,
+                            base_description,
+                            payload,
+                            video_id,
+                            content_type=content_type,
+                            seo_issues=seo_issues,
+                            allow_title_upgrade=bool(inform_title or seo_enhance_enabled() or rsi_enhance),
+                            allow_description_upgrade=True,
+                        )
+                        seo_desc = _weave_ask_hashtags(
+                            seo_desc,
+                            payload,
+                            channel_key,
+                            original_description=base_description,
+                            rsi_enhance=rsi_enhance,
+                            base_dir=base_dir,
+                            content_type=content_type,
+                        )
+                        return MetadataContext(new_title=seo_title, new_description=seo_desc, used_index=True)
+                    except ValueError:
+                        pass
             if enhance_description:
                 description = indexed_description(base_description, payload, video_id)
                 description = _weave_ask_hashtags(
                     description, payload, channel_key, original_description=base_description,
-                    rsi_enhance=rsi_enhance, base_dir=base_dir,
+                    rsi_enhance=rsi_enhance, base_dir=base_dir, content_type=content_type,
                 )
             else:
                 description = base_description

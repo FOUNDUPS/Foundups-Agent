@@ -1,3 +1,7 @@
+## 2026-12-24 — Ask Studio SEO weave, Shorts Related-Video, High-DPI bounds & 24h/7d RSI Lift Ledger
+
+- Covered `index_weave.build_index_metadata_context(..., content_type="upload")` (`YT_STUDIO_SEO_ENHANCE=1`), `select_related_longform_video`, `dae_dependencies._ensure_studio_window_bounds(..., wait_studio_hydration=True)` High-DPI `innerWidth < 1320` maximization, and `low_view_recovery` `record_rsi_experiment` / `evaluate_rsi_lift` 24h & 7d positive-lift hashtag promotion in `modules/ai_intelligence/video_indexer/tests/test_studio_ask_seo_skill.py` alongside `test_relative_view_rsi_layer4.py`.
+
 ## 2026-12-24 — Dual-pipe (`short`/`upload`), dynamic roster, and relative-view RSI regression suites
 
 - Added `test_dual_pipe_and_hydration_layer1.py` (4 cases: `ScheduleTracker` `short` vs `upload` file/lock isolation & `/videos/upload` delegation, `content_type="upload"` `collect_unlisted_inventory`, `_refill_rotation` combined Shorts+Videos deficit ranking toward the 20-item floor, and `YouTubeDAEHeartbeat` `warning` status on held browser loops).

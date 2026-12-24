@@ -1,5 +1,12 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-24 — Ask Studio SEO copy integration, Shorts Related-Video cross-linking, High-DPI hydration & 24h/7d RSI Lift Ledger
+
+- **Ask Studio SEO audit & Long-Form `0:00` chapters (`YT_STUDIO_SEO_ENHANCE=1`)**: Wired `audit_video_seo` + `compose_seo_copy` into `index_weave.build_index_metadata_context` (with `content_type="short" | "upload"` awareness so `#Shorts` is omitted on Long-Form `upload` videos and `0:00` `Chapters:` blocks are woven from verified Ask Studio segments).
+- **Shorts `Related video` cross-linking (`YT_SHORTS_RELATED_VIDEO_ENABLED=1`)**: Added `YouTubeStudioDOM.link_short_related_video` (reusing `DOMSelectors.RELATED_VIDEO_*` L5 selectors) and hooked `select_related_longform_video` into `YouTubeShortsScheduler._update_video_metadata` for `content_type == "short"`.
+- **Cold-boot High-DPI Studio viewport & drawer recovery**: Upgraded `dae_dependencies._ensure_studio_window_bounds` to check CSS `window.innerWidth < 1320` (fixing `1.25x` DPI secondary-monitor collapse of `#entity-name`) and wait up to `6s` on fresh Chrome/Edge startup for Polymer surface hydration + `#menu-button` left-drawer expansion.
+- **Closed-loop 24h / 7d view-velocity RSI Lift Ledger (`_rsi_lift_experiments.json`)**: Added `record_rsi_experiment` and `evaluate_rsi_lift` in `low_view_recovery.py`, feeding measured `>= 24h` and `>= 7d` post-enhancement view deltas back into `extract_top_performer_insights` `winning_hashtags`. WSP 15, 22, 48, 77, 84, 97.
+
 ## 2026-12-24 — Dual short/upload 20-pipe floor, UI-TARS field verification, declarative roster & relative-view RSI
 
 - **Dual `short` / `upload` 20-item scheduling floor (`YT-DAE-S2`, WSP 15 P0/18)**: Parameterized `schedule_inventory.py`, `schedule_tracker.py` (`schedule_upload_<id>.json`), `content_page_scheduler.py`, `dom_automation.py`, `scheduler.py`, and `scripts/launch.py` across `content_type in {"short", "upload"}`. Ranked `_refill_rotation` across Shorts and Videos future slots; channels at `>= YT_SHORTS_MIN_SCHEDULED` (`20`) emit `status="pipe_target_met"` and rotate cleanly to Phase 2 Ask Studio Indexing & M2M enhancement.

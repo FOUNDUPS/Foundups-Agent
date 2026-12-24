@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-24 — `studio_ask_seo`, Related-Video matching, High-DPI Studio viewport & 24h/7d RSI Lift Ledger
+
+- Added `test_studio_ask_seo_skill.py` (9 cases): `audit_video_seo` detection of raw filename titles, thin descriptions, missing Long-Form `0:00` chapters, and legacy indexes missing creation fields; `compose_seo_copy` & `build_index_metadata_context` (`YT_STUDIO_SEO_ENHANCE=1`) title/description/chapter composition with authored link preservation and `content_type="upload"` `#Shorts` omission; single-line video-pinned RSI-aware `build_seo_ask_prompt`; async `execute_skill` round-trip; `1.25x` High-DPI `window.innerWidth < 1320` maximization + cold-boot left-drawer `#menu-button` expansion; `select_related_longform_video` 5-minute highlight matching (rejecting sibling Shorts and unrelated Long-Form videos); and `record_rsi_experiment` / `evaluate_rsi_lift` 24h & 7d view-velocity lift boosting into `winning_hashtags`.
+
 ## Studio review and indexed source selection — 2026-12-24
 
 Exercise cross-channel isolation, missing evidence, edited copy, duplicate pairs, malformed answers, overflowing descriptions, clip time bounds and review replay. Preserve the schedule → routine index → comments order and stop at an uncertain scheduling handoff. The two-row Shorts fixture injects a failed ranking read and verifies a reportable incident.

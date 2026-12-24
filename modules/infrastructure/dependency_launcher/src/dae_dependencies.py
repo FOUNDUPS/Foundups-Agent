@@ -320,11 +320,22 @@ def is_lm_studio_running() -> bool:
     return is_server_reachable(LM_STUDIO_PORT)
 
 
-def _ensure_studio_window_bounds(port: int, min_width: int = 1440, min_height: int = 920) -> None:
-    """Widen Chromium Studio windows via CDP and uncollapse left drawer so #entity-name stays visible."""
+def _ensure_studio_window_bounds(
+    port: int,
+    min_width: int = 1440,
+    min_height: int = 920,
+    *,
+    min_css_width: int = 1320,
+    wait_studio_hydration: bool = False,
+) -> None:
+    """Widen Chromium Studio windows (accounting for 1.25x+ High-DPI CSS breakpoints where
+    window.innerWidth < 1312 collapses #entity-name) and uncollapse the Studio left drawer."""
+    if not isinstance(time.time(), (int, float)):
+        return
     if not is_devtools_responding(port, timeout=1.0):
         return
     try:
+        from urllib.parse import urlsplit
         from selenium import webdriver
         from selenium.webdriver.chrome.options import Options as ChromeOptions
         from selenium.webdriver.edge.options import Options as EdgeOptions
@@ -341,9 +352,19 @@ def _ensure_studio_window_bounds(port: int, min_width: int = 1440, min_height: i
         wid = win_info.get("windowId")
         bounds = win_info.get("bounds") or {}
         if wid is not None:
+            win_state = bounds.get("windowState")
             cur_w = int(bounds.get("width") or 0)
             cur_h = int(bounds.get("height") or 0)
-            if bounds.get("windowState") == "minimized" or cur_w < min_width or cur_h < min_height:
+            inner_w = 0
+            if win_state != "minimized":
+                try:
+                    inner_w = int(drv.execute_script("return window.innerWidth || 0;") or 0)
+                except Exception:
+                    inner_w = 0
+            if (win_state == "minimized"
+                    or cur_w < min_width
+                    or cur_h < min_height
+                    or (0 < inner_w < min_css_width)):
                 drv.execute_cdp_cmd(
                     "Browser.setWindowBounds",
                     {
@@ -356,15 +377,24 @@ def _ensure_studio_window_bounds(port: int, min_width: int = 1440, min_height: i
                     },
                 )
                 re_bounds = (drv.execute_cdp_cmd("Browser.getWindowForTarget", {}) or {}).get("bounds") or {}
-                if int(re_bounds.get("width") or 0) < min_width:
+                re_inner_w = int(re_bounds.get("width") or 0)
+                try:
+                    re_inner_w = int(drv.execute_script("return window.innerWidth || 0;") or re_inner_w)
+                except Exception:
+                    pass
+                if int(re_bounds.get("width") or 0) < min_width or (0 < re_inner_w < min_css_width):
                     drv.execute_cdp_cmd(
                         "Browser.setWindowBounds",
                         {"windowId": wid, "bounds": {"windowState": "maximized"}},
                     )
-        from urllib.parse import urlsplit
         if urlsplit(str(getattr(drv, "current_url", "") or "")).hostname == "studio.youtube.com":
-            drv.execute_script(
-                """
+            probe_js = """
+                const app = document.querySelector('ytcp-app');
+                if (!app) return 'loading';
+                const surface = document.querySelector(
+                    'ytcp-comments-section, ytcp-comment-thread, ytcp-video-section-content, ytcd-channel-dashboard, ytcp-channel-dashboard'
+                );
+                if (!surface) return 'mounting';
                 const main = document.querySelector('main#main');
                 if (main && main.getBoundingClientRect().left < 200) {
                     const hdr = document.querySelector('ytcp-header');
@@ -374,8 +404,14 @@ def _ensure_studio_window_bounds(port: int, min_width: int = 1440, min_height: i
                     const btn = (menu && menu.shadowRoot && menu.shadowRoot.querySelector('button')) || menu;
                     if (btn && typeof btn.click === 'function') btn.click();
                 }
-                """
-            )
+                return 'ready';
+            """
+            max_polls = 12 if wait_studio_hydration else 1
+            for step in range(max_polls):
+                verdict = drv.execute_script(probe_js)
+                if verdict == "ready" or not wait_studio_hydration:
+                    break
+                time.sleep(0.5)
     except Exception as exc:
         logger.debug(f"[DEPS] Window bounds check skipped on port {port}: {exc}")
 
@@ -427,7 +463,7 @@ def launch_chrome() -> Tuple[bool, str]:
         for i in range(30):  # 30 seconds timeout
             time.sleep(1)
             if is_chrome_running():
-                _ensure_studio_window_bounds(CHROME_DEBUG_PORT)
+                _ensure_studio_window_bounds(CHROME_DEBUG_PORT, wait_studio_hydration=True)
                 logger.info(f"[DEPS] [OK] Chrome started on port {CHROME_DEBUG_PORT}")
                 return True, f"Chrome started on port {CHROME_DEBUG_PORT}"
         
@@ -487,6 +523,7 @@ def launch_edge() -> Tuple[bool, str]:
         for _ in range(30):
             time.sleep(1)
             if is_edge_running():
+                _ensure_studio_window_bounds(EDGE_DEBUG_PORT, wait_studio_hydration=True)
                 logger.info(f"[DEPS] [OK] Edge started on port {EDGE_DEBUG_PORT}")
                 return True, f"Edge started on port {EDGE_DEBUG_PORT}"
 
