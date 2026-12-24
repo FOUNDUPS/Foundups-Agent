@@ -13,13 +13,14 @@ import math
 from pathlib import Path
 import tempfile
 import textwrap
-from typing import Any, Optional, Sequence
+from typing import Any, Mapping, Optional, Sequence
 
 from PIL import Image, ImageDraw, ImageFont
 
 from .antifafm_staging import verify_rendered_output
 from .media_signal_audit import (
     _decode_pcm_samples,
+    measure_ebur128_loudness_and_true_peak,
     probe_media_artifact,
     run_media_cmd,
     sha256_file,
@@ -179,6 +180,8 @@ def assemble_editorial_short(
     contains_synthetic_media: bool,
     end_card: Optional[EndCardSpec] = None,
     max_duration_sec: float = 178.0,
+    rights_state: str = "RIGHTS_VERIFIED",
+    portable_artifact_refs: Optional[Mapping[str, Any]] = None,
 ) -> dict[str, Any]:
     """Assemble 1080x1920 30fps Short with seam fades, verbatim safe-zone captions, and decode QA."""
     if not segments:
@@ -369,30 +372,45 @@ def assemble_editorial_short(
             timeout=180,
         )
 
+    norm_rights = str(rights_state or "").strip().upper()
+    if norm_rights not in {"RIGHTS_VERIFIED", "RIGHTS_PENDING_OFFLINE_REVIEW_ONLY"}:
+        raise PermissionError(f"Unsupported rights_state for editorial assembly: {rights_state!r}")
     verification = verify_rendered_output(out_file, expected_width=1080, expected_height=1920, expected_fps=30.0)
     if verification["status"] != "TECHNICAL_DECODE_PASSED_REVIEW_REQUIRED":
         raise RuntimeError(f"Editorial render failed technical QA: {verification['failure_reasons']}")
+    ebur128 = measure_ebur128_loudness_and_true_peak(out_file)
+    if ebur128["true_peak_dbtp"] is not None and ebur128["true_peak_dbtp"] > -0.5:
+        raise RuntimeError(f"True peak {ebur128['true_peak_dbtp']} dBTP exceeds -0.5 dBTP ceiling")
 
+    portable_verif = {k: v for k, v in verification.items() if k != "path"}
+    holds = ["independent_non_author_av_review_pending"]
+    if norm_rights != "RIGHTS_VERIFIED":
+        holds.insert(0, "rights_pending_offline_review_only")
     manifest = {
         "schema_version": "video_lab_output.v1",
         "job_id": job_id,
         "target_channel_key": target_channel_key,
-        "output_video_path": str(out_file),
+        "output_filename": out_file.name,
         "output_video_sha256": verification["sha256"],
         "output_size_bytes": verification["size_bytes"],
+        "rights_state": norm_rights,
+        "publish_eligible": False,
+        "independent_non_author_av_verified": False,
+        "release_hold_reasons": holds,
+        "portable_artifact_refs": dict(portable_artifact_refs or {}),
         "disclosures": {"made_for_kids": made_for_kids, "contains_synthetic_media": contains_synthetic_media},
         "shorts_ui_safe_zone_enforced": {"max_text_right_x": 888, "max_caption_bottom_y": 1440},
+        "ebur128_loudness": ebur128,
         "segments": source_records,
         "captions": [
             {"start_sec": c.start_sec, "end_sec": c.end_sec, "text": c.text, "provenance_source": c.provenance_source}
             for c in captions
         ],
-        "verification": verification,
+        "verification": portable_verif,
     }
     manifest_path = out_file.with_suffix(".provenance.json")
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
-    manifest["manifest_path"] = str(manifest_path)
-    return manifest
+    return {**manifest, "output_video_path": str(out_file), "manifest_path": str(manifest_path)}
 
 
 def stitch_multi_act_story(
@@ -462,15 +480,15 @@ def stitch_multi_act_story(
         "schema_version": "video_lab_stitch_manifest.v1",
         "act_count": len(probes),
         "act_sha256s": [p["sha256"] for p in probes],
-        "output_video_path": str(out_file),
+        "output_filename": out_file.name,
         "output_video_sha256": out_probe["sha256"],
         "duration_sec": round(actual_dur, 4),
         "video_stream_copied_lossless": True,
         "audio_stream_copied_lossless": audio_lossless,
         "normalized_loudness_target_lufs": normalize_loudness_lufs,
+        "publish_eligible": False,
         "full_decode_passed": True,
     }
     manifest_path = out_file.with_suffix(".stitch_manifest.json")
     manifest_path.write_text(json.dumps(receipt, indent=2), encoding="utf-8")
-    receipt["manifest_path"] = str(manifest_path)
-    return receipt
+    return {**receipt, "output_video_path": str(out_file), "manifest_path": str(manifest_path)}

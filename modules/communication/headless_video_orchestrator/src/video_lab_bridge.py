@@ -132,8 +132,17 @@ def validate_video_lab_job_manifest(
         raise ValueError("edit_revision must be a positive integer")
 
     source = job.get("source")
-    if not isinstance(source, Mapping) or source.get("rights_verified") is not True:
-        raise PermissionError("Source rights_verified=True is required before Video Lab admission")
+    if not isinstance(source, Mapping):
+        raise PermissionError("source mapping is required before Video Lab admission")
+    rights_state = str(source.get("rights_state") or "RIGHTS_VERIFIED").strip().upper()
+    if rights_state == "RIGHTS_VERIFIED":
+        if source.get("rights_verified") is not True:
+            raise PermissionError("Source rights_verified=True is required when rights_state='RIGHTS_VERIFIED'")
+    elif rights_state == "RIGHTS_PENDING_OFFLINE_REVIEW_ONLY":
+        if source.get("rights_verified") is not False:
+            raise PermissionError("Pending-rights offline review requires explicit rights_verified=False")
+    else:
+        raise PermissionError(f"Unsupported or rejected source rights_state: {rights_state!r}")
     src_sha = str(source.get("sha256") or "").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{64}", src_sha) or not job_id.endswith(f"__{src_sha[:12]}"):
         raise ValueError("job_id suffix must bind to first 12 hex chars of source.sha256")
@@ -161,7 +170,15 @@ def validate_video_lab_job_manifest(
         lease_expires_at=str(safety.get("lease_expires_at") or ""),
         now_utc=now_utc,
     )
-    return {"admitted": True, "job_id": job_id, "edit_revision": edit_rev, "source_sha256": src_sha, "lease": lease_info}
+    return {
+        "admitted": True,
+        "job_id": job_id,
+        "edit_revision": edit_rev,
+        "source_sha256": src_sha,
+        "rights_state": rights_state,
+        "publish_eligible": False,
+        "lease": lease_info,
+    }
 
 
 def stage_incoming_job_package(
@@ -183,6 +200,7 @@ def stage_incoming_job_package(
     contains_synthetic_media: bool,
     lease_owner: str,
     lease_expires_at: str,
+    rights_state: str = "RIGHTS_VERIFIED",
     source_video_id: Optional[str] = None,
     handle_sec: float = 5.0,
     max_clip_bytes: int = 45 * 1024 * 1024,
@@ -223,6 +241,7 @@ def stage_incoming_job_package(
             "source": {
                 "source_video_id": source_video_id,
                 "sha256": orig_sha,
+                "rights_state": rights_state,
                 "rights_verified": rights_verified,
                 "audio_rights_basis": audio_rights_basis,
                 "recording_date_label": recording_date_label,
@@ -231,6 +250,12 @@ def stage_incoming_job_package(
                 "pilot_handle_sec": round(handle_sec, 3),
                 "pilot_max_clip_bytes": int(max_clip_bytes),
             },
+            "publish_eligible": False,
+            "release_hold_reasons": (
+                ["rights_pending_offline_review_only", "independent_non_author_av_review_pending"]
+                if str(rights_state).strip().upper() != "RIGHTS_VERIFIED"
+                else ["independent_non_author_av_review_pending"]
+            ),
             "disclosures": {
                 "made_for_kids": made_for_kids,
                 "contains_synthetic_media": contains_synthetic_media,

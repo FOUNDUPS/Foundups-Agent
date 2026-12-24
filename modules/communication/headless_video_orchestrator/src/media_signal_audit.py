@@ -465,3 +465,25 @@ def extract_24fps_audio_telemetry(
         "peak_onset_timestamps_sec": peaks[:240],
         "frames": frames,
     }
+
+
+def measure_ebur128_loudness_and_true_peak(path: str | Path) -> dict[str, Any]:
+    """Measure integrated loudness (LUFS) and oversampled stereo true peak (dBTP) via FFmpeg ebur128=peak=true."""
+    target = Path(path).resolve()
+    proc = subprocess.run(
+        [
+            "ffmpeg", "-nostdin", "-hide_banner", "-protocol_whitelist", "file,pipe",
+            "-i", str(target), "-af", "ebur128=peak=true", "-f", "null", "-",
+        ],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90, creationflags=_SUBPROCESS_FLAGS,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"ebur128 measurement failed for {target.name}")
+    log = proc.stderr or ""
+    i_matches = re.findall(r"Integrated loudness:\s*I:\s*(-?[0-9.]+)\s*LUFS", log, flags=re.DOTALL)
+    tp_matches = re.findall(r"True peak:\s*Peak:\s*(-?[0-9.]+)\s*dBFS", log, flags=re.DOTALL)
+    return {
+        "integrated_lufs": float(i_matches[-1]) if i_matches else None,
+        "true_peak_dbtp": float(tp_matches[-1]) if tp_matches else None,
+        "true_peak_measured": bool(tp_matches),
+    }

@@ -284,6 +284,59 @@ def test_full_bleed_portrait_short_auto_layout_zero_pillarbox(tmp_path):
     )
     assert res["verification"]["status"] == "TECHNICAL_DECODE_PASSED_REVIEW_REQUIRED"
     assert res["segments"][0]["effective_layout"] == "full_bleed_portrait"
+    assert res["publish_eligible"] is False
+    assert res["ebur128_loudness"]["true_peak_measured"] is True
+    prov_text = Path(res["manifest_path"]).read_text(encoding="utf-8")
+    assert str(tmp_path) not in prov_text
+
+    # Pending-rights offline review MUST reject rights_verified=True and enforce publish_eligible=False
+    now = datetime(2026, 12, 24, 5, 0, tzinfo=timezone.utc)
+    future_iso = (now + timedelta(minutes=30)).isoformat()
+    with pytest.raises(PermissionError, match="requires explicit rights_verified=False"):
+        stage_incoming_job_package(
+            source_path=portrait_src,
+            package_root_dir=tmp_path / "inc_bad",
+            date_yyyymmdd="20261224",
+            channel_key="hornet_hunter",
+            project_slug="pending_check",
+            start_sec=0.5,
+            end_sec=3.0,
+            srt_text="1\n00:00:00,200 --> 00:00:02,000\nYou can see the red.\n",
+            caption_provenance_source="whisper_verbatim",
+            rights_state="RIGHTS_PENDING_OFFLINE_REVIEW_ONLY",
+            rights_verified=True,
+            audio_rights_basis="pending",
+            recording_date_label="2026-10-06",
+            verified_published_at="2026-10-06T23:43:17Z",
+            made_for_kids=False,
+            contains_synthetic_media=False,
+            lease_owner="0102-ANTIGRAVITY",
+            lease_expires_at=future_iso,
+            now_utc=now,
+        )
+
+    pending_pkg = stage_incoming_job_package(
+        source_path=portrait_src,
+        package_root_dir=tmp_path / "inc_ok",
+        date_yyyymmdd="20261224",
+        channel_key="hornet_hunter",
+        project_slug="pending_ok",
+        start_sec=0.5,
+        end_sec=3.0,
+        srt_text="1\n00:00:00,200 --> 00:00:02,000\nYou can see the red.\n",
+        caption_provenance_source="whisper_verbatim",
+        rights_state="RIGHTS_PENDING_OFFLINE_REVIEW_ONLY",
+        rights_verified=False,
+        audio_rights_basis="pending_studio_copyright_check",
+        recording_date_label="2026-10-06",
+        verified_published_at="2026-10-06T23:43:17Z",
+        made_for_kids=False,
+        contains_synthetic_media=False,
+        lease_owner="0102-ANTIGRAVITY",
+        lease_expires_at=future_iso,
+        now_utc=now,
+    )
+    assert Path(pending_pkg["manifest_path"]).is_file()
 
     with pytest.raises(ValueError, match="violates Shorts safe-zone"):
         assemble_editorial_short(

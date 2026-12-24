@@ -24,7 +24,7 @@ from .antifafm_staging import (
     stage_antifafm_daily_candidate,
     verify_rendered_output,
 )
-from .media_signal_audit import extract_24fps_audio_telemetry
+from .media_signal_audit import extract_24fps_audio_telemetry, measure_ebur128_loudness_and_true_peak
 from .video_lab_bridge import (
     EditorialSegmentSpec,
     EndCardSpec,
@@ -58,6 +58,7 @@ __all__ = [
     "check_stop_and_lease",
     "compare_audio_sources",
     "extract_24fps_audio_telemetry",
+    "measure_ebur128_loudness_and_true_peak",
     "parse_embedded_srt",
     "plan_daily_publish_slots",
     "probe_media_artifact",
