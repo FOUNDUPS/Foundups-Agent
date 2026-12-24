@@ -2817,7 +2817,20 @@ class YouTubeStudioDOM:
             audit_schedule(session, snapshot)
         return session
 
-    def _submit_policy_save(self, callback):
+    def _native_header_save(self):
+        from .video_policy import DETAIL_ACTION_SCRIPT
+        return self.driver.execute_script(DETAIL_ACTION_SCRIPT + """
+            const action = studioDetailAction('Save');
+            if (action === undefined) return null;
+            const buttons = action && [...action.querySelectorAll('button')]
+                .filter(n => n.getClientRects().length && n.getBoundingClientRect().height > 0);
+            const others = [...document.querySelectorAll('ytcp-button#save-button, button#save-button')]
+                .filter(n => n.getClientRects().length && n !== action && !action?.contains(n));
+            return {header_save: action && !others.length && !studioDetailDisabled(action) && buttons.length <= 1
+                ? (buttons[0] || action) : null};
+        """)
+
+    def _submit_policy_save(self, callback, *, header_control=None):
         from .video_policy import VideoPolicyBlocked, PreSaveAuditBlocked, require_public_gate, claim_save
         session = self._guard_policy_save()
         if (getattr(self, '_policy_scheduling', False) and getattr(self, '_policy_calendar_required', False)
@@ -2827,6 +2840,16 @@ class YouTubeStudioDOM:
                 and getattr(self, '_schedule_picker_verified', None) != session.requested_schedule):
             raise PreSaveAuditBlocked('presave_audit:studio_schedule_unverified')
         require_public_gate()
+        if header_control is not None:
+            from .video_policy import DETAIL_SNAPSHOT_SCRIPT
+            snapshot = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+            session.check(snapshot)
+            native = self._native_header_save()
+            if (not session.window_handle or self.driver.current_window_handle != session.window_handle
+                    or snapshot.get("prompt_open") is not False or snapshot.get("save_disabled") is not False
+                    or not isinstance(native, dict) or native.get("header_save") != header_control
+                    or not header_control.is_displayed() or not header_control.is_enabled()):
+                raise VideoPolicyBlocked("header_save_unverified")
         if getattr(self, '_policy_scheduling', False) and getattr(self, '_policy_calendar_required', False):
             reserve = getattr(self, '_policy_before_schedule_submit', None)
             if not callable(reserve):
@@ -2868,12 +2891,22 @@ class YouTubeStudioDOM:
         from .video_policy import DETAIL_SNAPSHOT_SCRIPT, detail_identity, verify_metadata_save
         session = self._policy_edit()
         try:
-            before = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
-            detail_identity(before, session.channel_id, session.video_id)
-            if (not session.window_handle or self.driver.current_window_handle != session.window_handle
-                    or before.get("save_disabled") is not True or before.get("prompt_open") is not False
-                    or any(before.get(key) != value for key, value in session.staged.items())):
+            def clean_save(driver):
+                before = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+                detail_identity(before, session.channel_id, session.video_id)
+                if (not session.window_handle or driver.current_window_handle != session.window_handle
+                        or before.get("prompt_open") is not False
+                        or any(before.get(key) != value for key, value in session.staged.items())):
+                    raise ValueError("Save owner or staged fields changed")
+                if before.get("save_disabled") is True:
+                    return True
+                if before.get("save_present") is not True or before.get("save_disabled") is not False:
+                    raise ValueError("Save action unverified")
                 return False
+
+            # Studio can keep Save enabled while the accepted change settles.
+            # Poll only the known clean target. Never click a second time.
+            WebDriverWait(self.driver, 8).until(clean_save)
             old_document = self.driver.find_element(By.TAG_NAME, "html")
             self.driver.refresh()
             WebDriverWait(self.driver, 8).until(EC.staleness_of(old_document))
@@ -2934,11 +2967,9 @@ class YouTubeStudioDOM:
         )
         self.safe_click(desc_input)
 
-        # Skip send_keys if non-BMP chars (emojis) - go straight to JS
-        if self._has_non_bmp_chars(new_description):
-            logger.debug(f"[DOM] Description has emojis - using JS method")
-            ActionChains(self.driver).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).perform()
-            time.sleep(self.human_delay(0.25, 0.15))
+        # WebDriver types each newline as Enter in Studio's contenteditable,
+        # which can append a blank line. Keep exact draft verification below.
+        if "\n" in new_description or self._has_non_bmp_chars(new_description):
             self._set_text_via_js(desc_input, new_description, "Description")
             return
 
@@ -2970,6 +3001,18 @@ class YouTubeStudioDOM:
             raise
         except Exception:
             pass
+
+        # Use the same single header action as the saved-state observer. Only
+        # older surfaces without this action should need legacy selectors.
+        from .video_policy import VideoPolicyBlocked
+        native = self._native_header_save()
+        if isinstance(native, dict) and "header_save" in native:
+            control = native["header_save"]
+            if control is None or not control.is_displayed() or not control.is_enabled():
+                raise VideoPolicyBlocked("header_save_unverified")
+            self._submit_policy_save(control.click, header_control=control)
+            time.sleep(2.0)
+            return self._readback_policy_save()
 
         candidates = [
             (By.CSS_SELECTOR, "ytcp-button#save-button button"),
@@ -3677,15 +3720,22 @@ class YouTubeStudioDOM:
             self._guard_policy_save()
             self.verify_schedule_timezone()
             self.verify_schedule_picker()
-            done = self.driver.execute_script("""
+            from .video_policy import DETAIL_ACTION_SCRIPT
+            done = self.driver.execute_script(DETAIL_ACTION_SCRIPT + """
                 const visible = e => !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length));
                 const pickers = Array.from(document.querySelectorAll('ytcp-visibility-scheduler')).filter(visible);
                 if (pickers.length !== 1) return null;
                 const scope = pickers[0].closest('tp-yt-paper-dialog');
                 if (!scope) return null;
-                const buttons = Array.from(scope.querySelectorAll('ytcp-button#done-button button, button#done-button'))
-                    .filter(e => visible(e) && !e.disabled && (e.innerText || e.textContent || '').trim() === 'Done');
-                return buttons.length === 1 ? buttons[0] : null;
+                const buttons = Array.from(scope.querySelectorAll(
+                    'ytcp-button#done-button button, button#done-button, ytcp-button#save-button button, button#save-button'
+                )).filter(visible);
+                if (buttons.length !== 1) return null;
+                const button = buttons[0];
+                if (button.disabled || button.getAttribute('aria-disabled') === 'true' ||
+                    button.innerText.trim() !== 'Done') return null;
+                const legacy = button.closest('#save-button');
+                return !legacy || studioVisibilityDone(legacy) ? button : null;
             """)
             if done is None:
                 raise PreSaveAuditBlocked('presave_audit:explicit_done_control_required')
@@ -3813,8 +3863,8 @@ class YouTubeStudioDOM:
     def verify_schedule_timezone(self):
         """Observe the existing timezone control; never change it to match config.
 
-        Only explicit IANA identity or these unambiguous Studio labels qualify.
-        Offset-only/localized/absent controls remain unknown, requiring owner review.
+        A local default needs Studio's own tooltip, the browser's IANA zone,
+        and agreeing current offsets. An offset by itself never qualifies.
         """
         if not getattr(self, '_policy_calendar_required', False):
             return
@@ -3829,8 +3879,32 @@ class YouTubeStudioDOM:
                 if (pickers.length !== 1) return [];
                 const controls = Array.from(pickers[0].querySelectorAll('#timezone-select-button'))
                     .filter(e => e.offsetWidth || e.offsetHeight || e.getClientRects().length);
-                return controls.map(e => (e.innerText || e.textContent || '').trim());
+                return controls.map(e => {
+                    const label = (e.innerText || e.textContent || '').trim();
+                    if (label !== 'Time zone') return label;
+                    const date = e.closest('ytcp-datetime-picker');
+                    if (!date || !pickers[0].contains(date)) return null;
+                    const hints = [...date.querySelectorAll('ytcp-icon-tooltip yt-icon[aria-label]')]
+                        .filter(n => n.getClientRects().length && /time zone/i.test(n.getAttribute('aria-label')));
+                    if (hints.length !== 1) return null;
+                    return {local: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                            offset: -new Date().getTimezoneOffset(), hint: hints[0].getAttribute('aria-label').trim()};
+                });
             """)
+            if isinstance(values, list) and len(values) == 1 and isinstance(values[0], dict):
+                from datetime import datetime
+                import pytz
+                info = values[0]
+                hint = re.fullmatch(r'Default set to local time zone \(GMT([+-])(\d{2}):?(\d{2})\)',
+                                    info.get('hint', ''))
+                if (not hint or not expected or info.get('local') != expected or int(hint[3]) >= 60
+                        or type(info.get('offset')) is not int):
+                    raise ValueError('local_timezone_unverified')
+                minutes = (int(hint[2]) * 60 + int(hint[3])) * (1 if hint[1] == '+' else -1)
+                actual = datetime.now(pytz.timezone(expected)).utcoffset().total_seconds() / 60
+                if minutes != info['offset'] or minutes != actual:
+                    raise ValueError('timezone_offset_contradiction')
+                values = [expected]
             if not isinstance(values, list) or len(values) != 1 or not isinstance(values[0], str):
                 raise ValueError('timezone_control_unverified')
             label = values[0].strip()

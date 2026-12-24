@@ -1747,3 +1747,12 @@ blob using the generator's newline handling. Each complete line and named source
 is unchanged from the reviewed base at `d6cfb9a19`. All 39 prior exact
 file/rule/line bindings were present. The new bindings apply to the regenerated
 manifest bytes only (37 generic-api-key, 2 discord-api-token).
+
+### Studio scheduler manifest review — 2026-12-24
+
+[Hosted scan 159070192760](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/51474060687/job/159070192760)
+reported 39 tracked checksum lines on `4dd7e775e` and no introduced-history findings.
+Each line, path and source blob also matched the reviewed base `28c33e728` and
+the final staged manifest. All 39 hashes were recomputed from both Git and the
+working files. The 37 generic-api-key and 2 discord-api-token bindings cover
+only these exact public checksums in the updated manifest.

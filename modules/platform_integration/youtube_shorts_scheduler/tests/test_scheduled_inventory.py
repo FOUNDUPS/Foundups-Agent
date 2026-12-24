@@ -57,6 +57,30 @@ def receipt(*pages, **options):
     return inv.collect_scheduled_inventory(Pages(*(pages or [page()])), CHANNEL, **options)
 
 
+@pytest.mark.parametrize("change", ["empty", "scheduled", "tab", "filter", "channel"])
+def test_chip_can_precede_the_matching_rows(change):
+    prior = page([row(schedule="Unlisted")], list_present=True, next_page=True)
+    after = page([], empty=True, list_present=True, native_filtered_empty=True, next_page=None, previous_page=None)
+    if change == "scheduled":
+        after = page([row(SECOND)], list_present=True)
+    if change == "filter":
+        after["chip_texts"] = ["Visibility: Unlisted"]
+    if change == "channel":
+        after["channel_id"] = "UCother"
+    dom = Pages(prior)
+    dom.current_window_handle = "start"
+    def read(script):
+        dom.reads += 1
+        if dom.reads == 2 and change == "tab":
+            dom.current_window_handle = "other"
+        return copy.deepcopy(prior if dom.reads == 1 else after)
+    dom.execute_script = read
+    result = inv.collect_scheduled_inventory(dom, CHANNEL)
+    assert dom.clicks == 0
+    assert result["total_scheduled"] == {"empty": 0, "scheduled": 1}.get(change)
+    assert result["rows_seen"] == int(change == "scheduled")
+
+
 def test_complete_multi_page_read_preserves_actual_slots_and_identity():
     dom = Pages(page(next_page=True), page([row(SECOND, "Scheduled October 31, 2026, 11:30 PM")], previous_page=True))
     result = inv.collect_scheduled_inventory(dom, CHANNEL)
@@ -470,3 +494,32 @@ def test_two_matching_native_filtered_empty_frames_establish_terminal_calendar(m
         result = inv.collect_scheduled_inventory(SimpleNamespace(driver=driver), frame["channel_id"])
         assert not inv.qualified_inventory(result, frame["channel_id"])
         assert "empty_calendar_changed" in result["issues"]
+
+
+@pytest.mark.parametrize("case", ["valid", "missing", "moved", "malformed", "upload_date"])
+def test_direct_native_publish_instant_requires_matching_scheduled_day(case, tmp_path):
+    row = {"video_id": FIRST, "schedule_text": "Scheduled", "date_text": "Nov 4, 2099\nScheduled",
+           "local_zone": "UTC"}
+    from datetime import datetime, timezone
+    row["publish_seconds"] = str(int(datetime(2099, 11, 4, 17, 15, tzinfo=timezone.utc).timestamp()))
+    if case == "missing": del row["publish_seconds"]
+    if case == "moved": row["date_text"] = "Nov 5, 2099\nScheduled"
+    if case == "malformed": row["publish_seconds"] = "unknown"
+    if case == "upload_date": row["date_text"] = "Nov 4, 2099\nUploaded"
+    parsed = inv.parse_scheduled_row(row)
+    if case == "valid":
+        assert parsed["time"] == "5:15 PM" and parsed["date"] == "Nov 4, 2099"
+        calendar = receipt(page([row]))
+        tracker = ScheduleTracker(CHANNEL, tmp_path)
+        assert tracker.sync_from_youtube(calendar["videos"], inventory=calendar)
+        with pytest.raises(ValueError, match="calendar_timezone_changed"):
+            tracker.bind_calendar_timezone("America/Chicago")
+        tracker._load()
+        with pytest.raises(ValueError, match="calendar_timezone_changed"):
+            tracker.resume_calendar("America/Chicago")
+        assert tracker.resume_calendar("UTC")
+        calendar["videos"][0]["timezone"] = "America/Chicago"
+        assert not inv.qualified_inventory(calendar, CHANNEL)
+        assert inv.parse_scheduled_row({**row, "publish_seconds": float(row["publish_seconds"])}) is None
+    else:
+        assert parsed is None

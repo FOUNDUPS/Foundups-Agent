@@ -87,8 +87,13 @@ return {
         const match = href.match(/\/video\/([^/?]+)/);
         const visibility = first(row, '.cell-body.tablecell-visibility, .tablecell-visibility');
         const date = first(row, 'div.tablecell-date');
+        const video = row.video, slots = video?.scheduledPublishingDetails?.scheduledPublishings;
+        const slot = match && video?.videoId === match[1] && Array.isArray(slots) && slots.length === 1
+            && slots[0]?.action === 'SCHEDULED_PUBLISHING_ACTION_SET_PUBLIC'
+            && slots[0].status === 'SCHEDULED_PUBLISHING_STATUS_SCHEDULED' ? slots[0] : null;
         return {video_id: match ? match[1] : '', title: link ? (link.textContent || '').trim() : '',
             schedule_text: visibility ? (visibility.innerText || visibility.textContent || '').trim() : '',
+            publish_seconds: slot?.scheduledTimeSeconds, local_zone: slot && Intl.DateTimeFormat().resolvedOptions().timeZone,
             date_text: date ? (date.innerText || date.textContent || '').trim() : '',
             date_label: date ? [date.getAttribute('aria-label'), date.getAttribute('title')].filter(Boolean).join('\n') : ''};
     })
@@ -165,6 +170,26 @@ def parse_scheduled_row(row: dict) -> dict | None:
     visibility, date_text, date_label = [value.replace("\u202f", " ").replace("\u00a0", " ") for value in values]
     if not re.match(r"\s*Scheduled\b", visibility, re.I):
         return None
+    if visibility == "Scheduled" and row.get("publish_seconds") and not date_label:
+        # Keep the native instant's zone through receipt validation and tracker reload.
+        import pytz
+        seconds = row["publish_seconds"]
+        if type(seconds) not in (int, str) or not str(seconds).isascii() or not str(seconds).isdigit():
+            return None
+        try:
+            zone = pytz.timezone(row["local_zone"])
+            instant = datetime.fromtimestamp(int(seconds), zone)
+            zone.localize(instant.replace(tzinfo=None), is_dst=None)
+        except (ValueError, KeyError, OSError, OverflowError, TypeError, AttributeError, pytz.InvalidTimeError):
+            return None
+        lines = date_text.splitlines()
+        day = f"{instant:%b} {instant.day}, {instant.year}"
+        if len(lines) != 2 or lines[1] != "Scheduled" or instant.second or _date_value(lines[0]) != day:
+            return None
+        return {"video_id": row["video_id"], "title": str(row.get("title", ""))[:256],
+                "date": day, "time": instant.strftime("%I:%M %p").lstrip("0"), "date_text": date_text,
+                "date_label": date_label, "visibility_text": visibility, "schedule_source": "native_publish_time",
+                "publish_seconds": seconds, "local_zone": zone.zone, "timezone": zone.zone}
     candidates = [(visibility, "visibility_cell")]
     # Modern Date cells may supply a schedule only when their OWN text/tooltip
     # explicitly says Scheduled. A generic date next to Scheduled is insufficient.
@@ -191,10 +216,41 @@ def parse_scheduled_row(row: dict) -> dict | None:
             "visibility_text": visibility, "schedule_source": source}
 
 
+def _first_calendar_frame(driver, page, channel_id, handle):
+    """A new chip can paint before Studio replaces the prior filter's rows."""
+    from selenium.webdriver.support.ui import WebDriverWait
+
+    def prior_rows(snapshot):
+        return any(isinstance(row, dict) and isinstance(row.get("schedule_text"), str)
+                   and re.match(r"^\s*(?:Public|Unlisted|Private|Draft)\b", row["schedule_text"], re.I)
+                   for row in snapshot.get("rows") or ())
+
+    if (not isinstance(page, dict) or page.get("list_present") is not True
+            or not _channel_matches(page, channel_id) or not _filter_matches(page) or not prior_rows(page)):
+        return page
+    path = urlsplit(page["url"]).path
+
+    def settled(_):
+        if not handle or driver.current_window_handle != handle:
+            raise ValueError("calendar_tab_changed")
+        frame = driver.execute_script(SCHEDULED_PAGE_SCRIPT)
+        if (driver.current_window_handle != handle or not isinstance(frame, dict)
+                or not _channel_matches(frame, channel_id) or not _filter_matches(frame)
+                or urlsplit(frame["url"]).path != path):
+            raise ValueError("calendar_scope_changed")
+        if frame.get("loading") is not False or prior_rows(frame):
+            return False
+        return frame if frame.get("rows") or frame.get("empty") is True else False
+
+    return WebDriverWait(driver, 8).until(settled)
+
+
 def _qualified_page(dom, channel_id: str, page_number: int, result: dict) -> dict | None:
     try:
         first_handle = getattr(dom.driver, 'current_window_handle', None) if page_number == 1 else None
         page = dom.driver.execute_script(SCHEDULED_PAGE_SCRIPT)
+        if page_number == 1:
+            page = _first_calendar_frame(dom.driver, page, channel_id, first_handle)
     except VerificationHandoff:
         raise
     except Exception:
@@ -280,8 +336,12 @@ def collect_scheduled_inventory(dom, channel_id: str, *, max_pages: int = MAX_PA
         result["issues"] = ["inventory_request_invalid"]
         return result
     seen, seen_pages = set(), set()
+    original = getattr(dom.driver, "current_window_handle", None)
     for page_number in range(1, max_pages + 1):
         page = _qualified_page(dom, channel_id, page_number, result)
+        if (page is not None and getattr(dom.driver, "current_window_handle", None) != original):
+            result["issues"].append("calendar_tab_changed")
+            break
         if page is None or not _append_page_rows(page, result, seen, seen_pages):
             break
         next_page = page.get("next_page")
@@ -323,10 +383,11 @@ def qualified_inventory(inventory: object, channel_id: str, videos: list | None 
         return False
     ids = []
     for row in rows:
-        if not isinstance(row, dict) or row.get("schedule_source") not in {"visibility_cell", "schedule_labeled_date_cell"}:
+        if not isinstance(row, dict) or row.get("schedule_source") not in {"visibility_cell", "schedule_labeled_date_cell", "native_publish_time"}:
             return False
         parsed = parse_scheduled_row({**row, "schedule_text": row.get("visibility_text", "")})
-        if parsed is None or any(row.get(key) != parsed[key] for key in ("video_id", "date", "time", "schedule_source")):
+        if parsed is None or any(row.get(key) != parsed.get(key)
+                                 for key in ("video_id", "date", "time", "schedule_source", "timezone")):
             return False
         ids.append(row["video_id"])
     return (len(set(ids)) == len(ids) and inventory.get("status") == "complete" and inventory.get("channel_id") == channel_id

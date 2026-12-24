@@ -365,7 +365,8 @@ class YouTubeShortsScheduler:
                 self.tracker.calendar_ready = False
                 try:
                     self.tracker._load()
-                    if not await self._sync_scheduled_videos():
+                    routine = video_ids is None and getattr(self, "stream_schedule_request", None) is None
+                    if not (routine and self._resume_routine_calendar()) and not await self._sync_scheduled_videos():
                         return {'channel_id': self.channel_id, 'status': 'blocked',
                                 'reason': 'calendar_inventory_or_legacy_claim_unresolved',
                                 'hold_reason': getattr(self, '_calendar_hold_reason', None) or 'calendar_inventory_unverified',
@@ -795,7 +796,8 @@ class YouTubeShortsScheduler:
                             return True
 
                     # RESUME CAPABILITY: Skip already-scheduled videos
-                    if video_id in self.tracker.reservations:
+                    if (video_id in self.tracker.reservations
+                            or video_id in getattr(self, '_unresolved_schedule_ids', set())):
                         results['skipped'].append({'video_id': video_id, 'reason': 'schedule_outcome_unknown'})
                         continue
                     if video_id and self.tracker.is_video_scheduled(video_id):
@@ -1092,9 +1094,25 @@ class YouTubeShortsScheduler:
         # Pass completed normally (not aborted).
         return False
 
+    def _resume_routine_calendar(self):
+        """Use the saved tracker for ordinary runs, as before stream-selected batches."""
+        if os.getenv("YT_SCHEDULER_DO_SYNC", "false").lower() in ("1", "true", "yes"):
+            return False
+        from modules.communication.livechat.src.operator_command_queue import get_unresolved_scheduling_claims
+        pending = {row["video_id"] for row in get_unresolved_scheduling_claims(self.channel_id)}
+        if not pending.issubset(self.tracker.reservations):
+            return False
+        if self.tracker.resume_calendar(self.channel_tz) is not True:
+            return False
+        self._unresolved_schedule_ids = pending
+        self._calendar_hold_reason = self._scheduled_inventory = None
+        logger.info("[SCHEDULER] Resuming routine scheduling from the saved channel tracker")
+        return True
+
     async def _sync_scheduled_videos(self):
-        """Mandatory full calendar read before live allocation, selected or not."""
+        """Read Studio for selected batches, explicit sync or incomplete local history."""
         self._calendar_hold_reason = None
+        self._unresolved_schedule_ids = set()
         try:
             from .content_page_scheduler import ContentPageScheduler
             from .schedule_inventory import qualified_inventory
@@ -1107,7 +1125,15 @@ class YouTubeShortsScheduler:
                 logger.warning("[SCHEDULER] Scheduled inventory incomplete; tracker sync refused")
                 return False
             covered = {v['video_id'] for v in inventory['videos']} | set(self.tracker.reservations)
-            if any(c['video_id'] not in covered for c in get_unresolved_scheduling_claims(self.channel_id)):
+            from .schedule_dba import elapsed_schedule_claims
+            claims = get_unresolved_scheduling_claims(self.channel_id)
+            self._unresolved_schedule_ids = {c['video_id'] for c in claims}
+            missing = [c for c in claims if c['video_id'] not in covered]
+            elapsed = elapsed_schedule_claims(self.channel_id, missing)
+            if elapsed:
+                logger.info('[SCHEDULER] %d past requests isolated from future allocation. '
+                            'Their video claims remain unresolved.', len(elapsed))
+            if any(c['video_id'] not in elapsed for c in missing):
                 self._calendar_hold_reason = 'legacy_unknown_schedule_slot'
                 logger.warning('[SCHEDULER] Legacy unknown schedule has no recoverable occupied slot')
                 return False

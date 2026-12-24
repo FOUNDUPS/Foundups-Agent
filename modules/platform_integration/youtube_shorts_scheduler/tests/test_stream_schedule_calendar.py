@@ -350,6 +350,23 @@ def test_timezone_requires_observed_identity(labels, expected):
         with pytest.raises(policy.PreSaveAuditBlocked): dom.verify_schedule_timezone()
 
 
+@pytest.mark.parametrize("change", [None, {"local": "Asia/Seoul"}, {"offset": 480}, {"offset": True},
+                                    {"hint": "GMT+0900"}, {"hint": "Default set to local time zone (GMT+0800)"},
+                                    {"hint": "Default set to local time zone (GMT+0860)"}, {"hint": ""}])
+def test_default_zone_requires_identity_and_matching_browser_and_picker_offsets(change):
+    dom = object.__new__(YouTubeStudioDOM)
+    dom._policy_calendar_required, dom._policy_timezone = True, "Asia/Tokyo"
+    zone = {"local": "Asia/Tokyo", "offset": 540, "hint": "Default set to local time zone (GMT+0900)"}
+    dom.driver = SimpleNamespace(execute_script=lambda _: [{**zone, **(change or {})}])
+    if change:
+        with pytest.raises(policy.PreSaveAuditBlocked):
+            dom.verify_schedule_timezone()
+        assert dom._schedule_timezone_verified is False
+    else:
+        dom.verify_schedule_timezone()
+        assert dom._schedule_timezone_verified is True
+
+
 def test_reservation_is_at_guarded_save_boundary(monkeypatch):
     dom = object.__new__(YouTubeStudioDOM)
     session, order = SimpleNamespace(submitted=lambda: order.append('submitted'), requested_schedule={}), []
@@ -695,3 +712,26 @@ def test_native_cli_inspection_rejects_missing_identity_or_conflicting_modes(mon
         cli.main(arguments)
     assert caught.value.code == 2
     invoked.assert_not_called()
+
+
+@pytest.mark.parametrize("mode", ["routine", "opt_in", "legacy", "unresolved", "no_history"])
+def test_routine_schedule_reuses_exact_tracker_without_navigation(tmp_path, monkeypatch, mode):
+    from modules.communication.livechat.src import operator_command_queue as queue
+    owner = bound_scheduler()
+    owner.channel_tz = "Asia/Tokyo"
+    owner.tracker = tracker_owner.ScheduleTracker(CHANNEL, tmp_path)
+    day = "Nov 2, 2099"
+    owner.tracker.schedule = {day: 1}
+    owner.tracker.video_ids = {day: [VIDEO]}
+    owner.tracker.occupied_slots = [{"video_id": VIDEO, "date": day, "time": "3:30 PM"}]
+    owner.tracker.save()
+    owner.tracker._load()
+    if mode == "legacy":
+        owner.tracker.occupied_slots = []
+    if mode == "no_history":
+        owner.tracker = tracker_owner.ScheduleTracker(CHANNEL, tmp_path / "empty")
+    monkeypatch.setenv("YT_SCHEDULER_DO_SYNC", "true" if mode == "opt_in" else "false")
+    monkeypatch.setattr(queue, "get_unresolved_scheduling_claims",
+                        lambda _: [{"video_id": OTHER}] if mode == "unresolved" else [])
+    assert owner._resume_routine_calendar() is (mode == "routine")
+    assert owner.tracker.calendar_ready is (mode == "routine")

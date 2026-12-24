@@ -260,6 +260,14 @@ function studioDetailAction(caption) {
     if (!actions.length) return undefined;
     return actions.length === 1 ? actions[0] : null;
 }
+function studioVisibilityDone(node) {
+    const dialog = node.closest?.('ytcp-video-visibility-edit-popup tp-yt-paper-dialog');
+    if (!dialog || !node.matches('ytcp-button#save-button')) return false;
+    const pickers = [...dialog.querySelectorAll('ytcp-visibility-scheduler')].filter(p => p.getClientRects().length);
+    const buttons = [...node.querySelectorAll('button')].filter(b => b.getClientRects().length);
+    return pickers.length === 1 && buttons.length === 1 && node.innerText.trim() === 'Done' &&
+        buttons[0].innerText.trim() === 'Done' && buttons[0].getAttribute('aria-label') === 'Done';
+}
 function studioDetailDisabled(control) {
     if (!control || control.getAttribute('aria-disabled') === 'false') return false;
     const disabled = n => n.disabled === true || n.hasAttribute('disabled') || n.getAttribute('aria-disabled') === 'true';
@@ -279,8 +287,9 @@ function text(selector) {
  const el = document.querySelector(selector);
  return el ? (typeof el.innerText === 'string' ? el.innerText : el.textContent) : null;
 }
-const saveButtons = Array.from(document.querySelectorAll('ytcp-button#save-button, button#save-button')).filter(el => el.getClientRects().length);
 const semanticSave = studioDetailAction('Save');
+const saveButtons = Array.from(document.querySelectorAll('ytcp-button#save-button, button#save-button'))
+ .filter(el => el.getClientRects().length && !(semanticSave && studioVisibilityDone(el)));
 const saveDisabled = semanticSave ? studioDetailDisabled(semanticSave) &&
  (!saveButtons.length || (saveButtons.length === 1 && saveButtons[0] === semanticSave)) :
  semanticSave !== null && saveButtons.length === 1 && studioDetailDisabled(saveButtons[0]);
@@ -292,6 +301,7 @@ const audienceReady = audience.every(group => group.length === 1 && !group[0].di
  !group[0].hasAttribute('disabled') && group[0].getAttribute('aria-disabled') !== 'true');
 const audienceKnown = audienceReady && selected(audience[0][0]) !== selected(audience[1][0]);
 return {channel_id: ids.length === 1 ? ids[0] : null, url: window.location.href,
+ save_present: !!semanticSave || (semanticSave !== null && saveButtons.length === 1),
  save_disabled: saveDisabled, prompt_open: promptOpen,
  made_for_kids: audienceKnown ? selected(audience[0][0]) : null,
  audience_ready: audienceReady,
