@@ -393,3 +393,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* The homepage has no Mall Dock. Keep the shared player's own Back control
+   reachable by touch and keyboard while its in-place reader is open. */
+#videoPlayerFullscreen:is(.video-player-wikitube, .video-player-full-video) .video-player-top-bar {
+  display: flex;
+}
+#videoPlayerFullscreen .video-player-top-bar [data-action="back"] {
+  min-width: 44px;
+  min-height: 44px;
+}

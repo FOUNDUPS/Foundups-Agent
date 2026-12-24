@@ -100,6 +100,27 @@ def exercise(browser, width, touch, member):
             else:
                 expect(page.locator("#disclaimerModal")).to_be_visible()
 
+        # Overview-only projects stay readable on the shelf. An admitted deck
+        # opens the actual shared viewer and can display an approved document.
+        page.goto(ORIGIN, wait_until="load")
+        activate(page.locator('[data-discovery-id="kosei"]'), touch)
+        expect(page.locator("#apexOpenWikiTubeBtn")).to_be_hidden()
+        expect(page.locator("#apexStageTitle")).to_contain_text("Kosei")
+        activate(page.locator('[data-discovery-id="what-is-a-foundup"]'), touch)
+        viewer_button = page.locator("#apexOpenWikiTubeBtn")
+        activate(viewer_button, touch)
+        page.wait_for_function("window.mallVideoPlayer.isWikiTube()")
+        stage = page.locator("#videoPlayerFullscreen")
+        document_row = stage.get_by_role("button", name="FoundUps Overview")
+        activate(document_row, touch)
+        page.wait_for_function("window.mallVideoPlayer.getCanvasKind() === 'document'")
+        expect(stage).to_contain_text("FoundUps Overview")
+        back = stage.locator('button[data-action="back"]:visible')
+        activate(back, touch)
+        page.wait_for_function("!window.mallVideoPlayer.isOpen()")
+        expect(viewer_button).to_be_focused()
+        expect(page.locator("#apexStageTitle")).to_contain_text("What Is a FoundUp?")
+
 
 if __name__ == "__main__":
     with sync_playwright() as playwright:

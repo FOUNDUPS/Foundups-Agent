@@ -308,7 +308,7 @@ await checkAsync('enforces public-guest, member-only, and discovery-only routing
   assert.equal(offline.adapter.getActiveEntry().id, 'what-is-a-foundup');
 });
 
-await checkAsync('openInWikiTube pauses inline narration and opens shared mallVideoPlayer in scoped theater mode', async () => {
+await checkAsync('openInWikiTube pauses inline narration and opens shared mallVideoPlayer in WikiTube mode', async () => {
   const h = buildAdapterHarness({ audioPlayReject: true });
   await h.adapter.init();
 
@@ -323,9 +323,21 @@ await checkAsync('openInWikiTube pauses inline narration and opens shared mallVi
   assert.equal(h.wikiCalls.length, 1);
   assert.equal(h.wikiCalls[0].fid, 'mall');
   assert.equal(h.wikiCalls[0].opts.scoped, true);
-  assert.equal(h.wikiCalls[0].opts.theater, true);
+  assert.equal(h.wikiCalls[0].opts.entryPresentation, 'wikitube');
   assert.equal(h.wikiCalls[0].queue[0].source_url, '/media/mall-intro/foundups.mp4');
   assert.ok(h.wikiCalls[0].queue.some(q => q.public_doc && q.public_doc.doc_id === 'mall-readme'));
+});
+
+await checkAsync('overview-only cards retain their shelf reader and never open a placeholder video', async () => {
+  const h = buildAdapterHarness();
+  await h.adapter.init();
+  h.adapter.selectEntry('kosei');
+  assert.equal(h.elements.apexOpenWikiTubeBtn.hidden, true);
+  assert.equal(await h.adapter.openInWikiTube(h.elements.apexOpenWikiTubeBtn), false);
+  assert.equal(h.wikiCalls.length, 0);
+  const entry = { id: 'portfolio', public_docs_id: 'mall' };
+  assert.equal(h.api.buildWikiTubeQueue(entry, { ...MALL_DOCS, approval_status: 'UNREVIEWED' }).length, 0);
+  assert.equal(h.api.buildWikiTubeQueue(entry, { ...MALL_DOCS, scope_kind: 'other' }).length, 0);
 });
 
 check('rejects unsafe external URLs and path traversal in sanitizeEnterUrl', () => {

@@ -84,33 +84,12 @@
     return 'Discovery Only';
   }
 
-  function buildSyntheticPublicDocItem(entry) {
-    return {
-      id: entry.id + '-overview',
-      video_id: entry.id + '-overview',
-      title: entry.title + ' — Public Overview',
-      public_doc: {
-        doc_id: entry.id + '-overview',
-        foundup_id: entry.foundup_id || entry.id,
-        kind: 'document',
-        title: entry.title,
-        canonical_github_url: 'https://github.com/FOUNDUPS/Foundups-Agent',
-        pinned_revision: 'approved-discovery',
-        execution_notice: 'Read-only Discovery overview staged from registry-approved metadata.',
-        overview: {
-          outcome: entry.summary,
-          solution: entry.subtitle || 'Shared WikiTube & Discovery adapter presentation.',
-          pain: 'Access gate: ' + gateBadgeLabel(entry.routing_gate) + '.'
-        },
-        sections: (entry.slides || []).map(function (s, idx) {
-          return {
-            section_id: 'slide-' + (idx + 1),
-            heading: (s.eyebrow ? s.eyebrow + ' — ' : '') + s.title,
-            body: s.words || ''
-          };
-        })
-      }
-    };
+  function approvedDocsProjection(payload, scope) {
+    if (!payload || !scope || payload.foundup_id !== scope ||
+        payload.schema_version !== 'pfmall_public_docs_projection.v1' || !Array.isArray(payload.documents)) return false;
+    return payload.approval_status === 'MANIFEST_APPROVED_PUBLIC_GITHUB' ||
+      (payload.approval_status === 'SHELL_ALLOWLIST_APPROVED_PUBLIC_GITHUB' &&
+        scope === 'mall' && payload.scope_kind === 'mall_shell');
   }
 
   function buildWikiTubeQueue(entry, docsPayload) {
@@ -123,22 +102,22 @@
         source_url: entry.wikitube_media.source_url
       });
     }
-    if (docsPayload && Array.isArray(docsPayload.documents)) {
+    if (approvedDocsProjection(docsPayload, validSlug(entry.public_docs_id))) {
       docsPayload.documents.forEach(function (doc) {
-        if (!doc || !doc.doc_id) return;
+        if (!doc || !doc.doc_id || doc.foundup_id !== docsPayload.foundup_id ||
+            doc.read_only !== true || doc.executable_from_reader !== false) return;
         queue.push({
           id: doc.doc_id,
           video_id: doc.doc_id,
           title: doc.title || doc.doc_id,
           public_doc: Object.assign({}, doc, {
-            foundup_id: docsPayload.foundup_id || entry.foundup_id || entry.id,
+            foundup_id: docsPayload.foundup_id,
+            approval_status: docsPayload.approval_status,
+            scope_kind: docsPayload.scope_kind,
             overview: docsPayload.overview || null
           })
         });
       });
-    }
-    if (!queue.length) {
-      queue.push(buildSyntheticPublicDocItem(entry));
     }
     return queue;
   }
@@ -476,7 +455,7 @@
         });
         if (!resp.ok) return null;
         var payload = await resp.json();
-        if (!payload || payload.foundup_id !== docsId || !Array.isArray(payload.documents)) return null;
+        if (!approvedDocsProjection(payload, docsId)) return null;
         docsCache.set(docsId, payload);
         if (epoch === selectionEpoch) renderDocsPanel(entry, payload, 0);
         return payload;
@@ -543,6 +522,8 @@
       var gateStatus = byId('apexGateStatus');
       var enterBtn = byId('apexEnterFoundupBtn');
       var countMeta = byId('apexCatalogSummary');
+      var wikiButton = byId('apexOpenWikiTubeBtn');
+      if (wikiButton) wikiButton.hidden = !(entry.wikitube_media || validSlug(entry.public_docs_id));
 
       if (titleEl) titleEl.textContent = entry.title + (entry.revision ? ' (' + entry.revision + ')' : '');
       if (voiceEl) {
@@ -625,8 +606,9 @@
       var docsId = validSlug(entry.public_docs_id);
       var docsPayload = docsId ? (docsCache.get(docsId) || await hydratePublicDocs(entry, selectionEpoch)) : null;
       var queue = buildWikiTubeQueue(entry, docsPayload);
+      if (entry !== getActiveEntry() || !queue.length) return false;
       global.mallVideoPlayer.open(entry.foundup_id || entry.id, queue, 0, {
-        theater: true,
+        entryPresentation: 'wikitube',
         scoped: true,
         autoplay: false,
         returnFocusTo: triggerEl || byId('apexOpenWikiTubeBtn')

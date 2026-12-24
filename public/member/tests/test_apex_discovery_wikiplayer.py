@@ -83,4 +83,4 @@ def test_apex_discovery_wikiplayer_vm_suite():
         timeout=30,
     )
     assert proc.returncode == 0, proc.stdout + "\n" + proc.stderr
-    assert "apex_discovery_wikiplayer_vm.mjs: 6 passed." in proc.stdout
+    assert "apex_discovery_wikiplayer_vm.mjs: 7 passed." in proc.stdout
