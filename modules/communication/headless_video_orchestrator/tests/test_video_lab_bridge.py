@@ -258,3 +258,50 @@ def test_editorial_short_assembler_and_multi_act_stitcher(tmp_path):
     bad_act = _make_source_video(tmp_path / "bad_320x240.mp4", width=320, height=240, duration_sec=2.0)
     with pytest.raises(ValueError, match="Stream parity mismatch"):
         stitch_multi_act_story([act1_path, bad_act], tmp_path / "bad_master.mp4")
+
+
+def test_full_bleed_portrait_short_auto_layout_zero_pillarbox(tmp_path):
+    portrait_src = _make_source_video(tmp_path / "portrait_360x640.mp4", width=360, height=640, duration_sec=5.0, freq=360)
+    out_mp4 = tmp_path / "portrait_short.mp4"
+    res = assemble_editorial_short(
+        job_id="20261224__move2japan__portrait__001122334455",
+        target_channel_key="move2japan",
+        segments=[
+            EditorialSegmentSpec(
+                source_path=str(portrait_src),
+                start_sec=0.5,
+                end_sec=3.5,
+                header_left="KOGATA SUZUMEBACHI",
+                header_right="Move2Japan 2026",
+                credit_line="Field observation | @move2japan -> @hornethuntercom",
+                caption_y=1020,
+            )
+        ],
+        captions=[VerbatimCaptionCue(start_sec=0.2, end_sec=2.8, text="This is a Kogata, the smallest of the giant hornets.")],
+        output_path=out_mp4,
+        made_for_kids=False,
+        contains_synthetic_media=False,
+    )
+    assert res["verification"]["status"] == "TECHNICAL_DECODE_PASSED_REVIEW_REQUIRED"
+    assert res["segments"][0]["effective_layout"] == "full_bleed_portrait"
+
+    with pytest.raises(ValueError, match="violates Shorts safe-zone"):
+        assemble_editorial_short(
+            job_id="20261224__move2japan__badcap__001122334455",
+            target_channel_key="move2japan",
+            segments=[
+                EditorialSegmentSpec(
+                    source_path=str(portrait_src),
+                    start_sec=0.5,
+                    end_sec=2.0,
+                    header_left="BAD Y",
+                    header_right="2026",
+                    credit_line="Test",
+                    caption_y=1550,
+                )
+            ],
+            captions=[VerbatimCaptionCue(start_sec=0.1, end_sec=1.0, text="Unsafe caption y")],
+            output_path=tmp_path / "bad_y.mp4",
+            made_for_kids=False,
+            contains_synthetic_media=False,
+        )
