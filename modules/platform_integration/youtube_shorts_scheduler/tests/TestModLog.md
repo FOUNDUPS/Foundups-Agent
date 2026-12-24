@@ -1,5 +1,10 @@
 
 
+## 2026-12-24 — Schedule recovery regressions
+
+Exercise changing list filters, incomplete and conflicting historical slot evidence, delayed Save completion and changed drafts. Test the native Done action against competing Save controls and require the browser and Studio timezone observations to agree. A live pass submitted one Unlisted Short. A separate editor read and the hover-qualified calendar agreed on the booking. The operator checkout additionally supports native icon-button readback and verified popup dismissal.
+
+
 ## 2026-12-24 — Studio repair evidence
 
 The empty-calendar test also changes the active tab immediately after the first frame and checks missing tab handles. The legacy reservation test requires a specific hold reason.

@@ -795,7 +795,8 @@ class YouTubeShortsScheduler:
                             return True
 
                     # RESUME CAPABILITY: Skip already-scheduled videos
-                    if video_id in self.tracker.reservations:
+                    if (video_id in self.tracker.reservations
+                            or video_id in getattr(self, '_unresolved_schedule_ids', set())):
                         results['skipped'].append({'video_id': video_id, 'reason': 'schedule_outcome_unknown'})
                         continue
                     if video_id and self.tracker.is_video_scheduled(video_id):
@@ -1095,6 +1096,7 @@ class YouTubeShortsScheduler:
     async def _sync_scheduled_videos(self):
         """Mandatory full calendar read before live allocation, selected or not."""
         self._calendar_hold_reason = None
+        self._unresolved_schedule_ids = set()
         try:
             from .content_page_scheduler import ContentPageScheduler
             from .schedule_inventory import qualified_inventory
@@ -1107,7 +1109,15 @@ class YouTubeShortsScheduler:
                 logger.warning("[SCHEDULER] Scheduled inventory incomplete; tracker sync refused")
                 return False
             covered = {v['video_id'] for v in inventory['videos']} | set(self.tracker.reservations)
-            if any(c['video_id'] not in covered for c in get_unresolved_scheduling_claims(self.channel_id)):
+            from .schedule_dba import elapsed_schedule_claims
+            claims = get_unresolved_scheduling_claims(self.channel_id)
+            self._unresolved_schedule_ids = {c['video_id'] for c in claims}
+            missing = [c for c in claims if c['video_id'] not in covered]
+            elapsed = elapsed_schedule_claims(self.channel_id, missing)
+            if elapsed:
+                logger.info('[SCHEDULER] %d past requests isolated from future allocation. '
+                            'Their video claims remain unresolved.', len(elapsed))
+            if any(c['video_id'] not in elapsed for c in missing):
                 self._calendar_hold_reason = 'legacy_unknown_schedule_slot'
                 logger.warning('[SCHEDULER] Legacy unknown schedule has no recoverable occupied slot')
                 return False

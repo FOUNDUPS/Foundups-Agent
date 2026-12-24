@@ -350,6 +350,23 @@ def test_timezone_requires_observed_identity(labels, expected):
         with pytest.raises(policy.PreSaveAuditBlocked): dom.verify_schedule_timezone()
 
 
+@pytest.mark.parametrize("change", [None, {"local": "Asia/Seoul"}, {"offset": 480}, {"offset": True},
+                                    {"hint": "GMT+0900"}, {"hint": "Default set to local time zone (GMT+0800)"},
+                                    {"hint": "Default set to local time zone (GMT+0860)"}, {"hint": ""}])
+def test_default_zone_requires_identity_and_matching_browser_and_picker_offsets(change):
+    dom = object.__new__(YouTubeStudioDOM)
+    dom._policy_calendar_required, dom._policy_timezone = True, "Asia/Tokyo"
+    zone = {"local": "Asia/Tokyo", "offset": 540, "hint": "Default set to local time zone (GMT+0900)"}
+    dom.driver = SimpleNamespace(execute_script=lambda _: [{**zone, **(change or {})}])
+    if change:
+        with pytest.raises(policy.PreSaveAuditBlocked):
+            dom.verify_schedule_timezone()
+        assert dom._schedule_timezone_verified is False
+    else:
+        dom.verify_schedule_timezone()
+        assert dom._schedule_timezone_verified is True
+
+
 def test_reservation_is_at_guarded_save_boundary(monkeypatch):
     dom = object.__new__(YouTubeStudioDOM)
     session, order = SimpleNamespace(submitted=lambda: order.append('submitted'), requested_schedule={}), []
@@ -502,6 +519,48 @@ def test_concurrent_channel_cycle_is_refused_and_released():
         with pytest.raises(TimeoutError):
             with scheduling_channel_lock(CHANNEL): pass
     with scheduling_channel_lock(CHANNEL): pass
+
+
+@pytest.mark.parametrize("case", ["past", "future", "recent", "wrong_channel", "wrong_video", "duplicate",
+                                   "prior", "preview", "failed", "failed_past", "failed_future",
+                                   "missing_time", "missing_zone", "missing_store"])
+def test_elapsed_request_requires_unique_past_evidence(tmp_path, case):
+    from datetime import datetime, timedelta, timezone
+    from modules.platform_integration.youtube_shorts_scheduler.src import schedule_dba
+    from modules.infrastructure.wre_core.src.pattern_memory import PatternMemory
+
+    now = datetime(2026, 7, 10, tzinfo=timezone.utc)
+    path = tmp_path / "memory.db"
+    claim = {"channel_id": CHANNEL, "video_id": VIDEO, "claimed_at": (now - timedelta(days=8)).isoformat(),
+             "outcome": "unknown"}
+    if case == "missing_zone":
+        claim["claimed_at"] = "2026-07-02T00:00:00"
+    if case != "missing_store":
+        db = PatternMemory(path)
+        request = {"channel_id": "other" if case == "wrong_channel" else CHANNEL,
+                   "video_id": OTHER if case == "wrong_video" else VIDEO,
+                   "mode": "preview" if case == "preview" else "schedule",
+                   "date_str": {"future": "Jul 15, 2026", "recent": "Jul 9, 2026"}.get(case, "Jul 3, 2026"),
+                   "time_str": "" if case == "missing_time" else "11:30 PM"}
+        result = {"reported_success": case != "failed", "verification_status": "independent_readback_required"}
+        stamp = now - timedelta(days=9 if case == "prior" else 8) + timedelta(seconds=2)
+        try:
+            for i in range(2 if case in {"duplicate", "failed_past", "failed_future"} else 1):
+                if i and case.startswith("failed_"):
+                    result = {"reported_success": False, "verification_status": "failed"}
+                    if case == "failed_future":
+                        request["date_str"] = "Jul 24, 2026"
+                db.conn.execute("""INSERT INTO skill_outcomes
+                    (execution_id,skill_name,agent,timestamp,input_context,output_result,success,
+                     pattern_fidelity,outcome_quality,execution_time_ms,step_count)
+                    VALUES (?, 'youtube_shorts_scheduler_schedule', 'fixture', ?, ?, ?, 0, 0, 0, 0, 1)""",
+                    (str(i), stamp.isoformat(), json.dumps(request), json.dumps(result)))
+            db.conn.commit()
+        finally:
+            db.close()
+    actual = schedule_dba.elapsed_schedule_claims(CHANNEL, [claim], db_path=path, now=now)
+    assert actual == ({VIDEO} if case in {"past", "failed_past"} else set())
+    assert claim["outcome"] == "unknown"
 
 
 def test_legacy_unknown_without_slot_blocks_allocation(monkeypatch):

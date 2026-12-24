@@ -51,6 +51,42 @@ def owned_editor(tmp_path, monkeypatch):
     return dom, state, calls, owner
 
 
+def test_multiline_description_retains_exact_line_breaks(owned_editor):
+    dom, state, *_ = owned_editor
+    box = SimpleNamespace()
+    dom.selectors = SimpleNamespace(DESCRIPTION_INPUT_XPATH="fixture")
+    dom.wait_for_element = lambda *_: box
+    dom.safe_click = lambda element: None
+    dom._set_text_via_js = lambda element, text, name: state.update(description=text)
+    dom._edit_description_unchecked = YouTubeStudioDOM._edit_description_unchecked.__get__(dom)
+    body = "An authored paragraph.\n\n[video index]\n{}\n[/video index]"
+    dom.edit_description(body)
+    assert dom._policy_edit().staged["description"] == state["description"] == body
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_header_save_preserves_claim_and_readback_boundary(owned_editor, available):
+    dom, state, calls, owner = owned_editor
+    old_script = dom.driver.execute_script
+    button = dom.wait_for_clickable()
+    button.is_displayed = button.is_enabled = lambda: True
+    dom.wait_for_clickable = lambda *_a, **_kw: pytest.fail("fell through to an unrelated Save")
+    def read(script, *args):
+        if "return {header_save:" in script:
+            return {"header_save": button if available else None}
+        return old_script(script, *args)
+    dom.driver.execute_script = read
+    if available:
+        assert dom.click_save() is True
+        assert calls == {"clicks": 1, "refreshes": 1}
+        assert owner._read_json(owner.state_path, {})["video_effect_claims"][-1]["outcome"] == "applied"
+    else:
+        with pytest.raises(policy.VideoPolicyBlocked, match="header_save_unverified"):
+            dom.click_save()
+        assert not owner._read_json(owner.state_path, {}).get("video_effect_claims")
+        assert calls == {"clicks": 0, "refreshes": 0}
+
+
 def test_actual_save_reload_exact_metadata_settles_real_private_claim(owned_editor):
     dom, state, calls, owner = owned_editor
     dom.edit_title("Verified title")
@@ -60,6 +96,26 @@ def test_actual_save_reload_exact_metadata_settles_real_private_claim(owned_edit
     assert calls == {"clicks": 1, "refreshes": 1}
     assert saved["video_effect_claims"][-1]["outcome"] == "applied"
     assert any(row["outcome"] == "applied" for row in saved["video_policy_observations"])
+
+
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_delayed_header_save_requires_unchanged_owner_before_reload(owned_editor, interrupted):
+    dom, state, calls, owner = owned_editor
+    dom.edit_title("Verified title")
+    dom._submit_policy_save(lambda: calls.update(clicks=1))
+    state.update(save_present=True, save_disabled=False)
+    snapshots = []
+    def observe(*_):
+        if snapshots:
+            state["save_disabled"] = True
+            if interrupted:
+                state["description"] = "new manual draft"
+        snapshots.append(deepcopy(state))
+        return snapshots[-1]
+    dom.driver.execute_script = observe
+    assert dom._readback_policy_save() is (not interrupted)
+    assert calls == {"clicks": 1, "refreshes": int(not interrupted)}
+    assert len(snapshots) >= 2
 
 
 def test_noop_refresh_cannot_verify_old_document_draft(owned_editor, monkeypatch):

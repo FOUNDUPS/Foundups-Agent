@@ -57,6 +57,30 @@ def receipt(*pages, **options):
     return inv.collect_scheduled_inventory(Pages(*(pages or [page()])), CHANNEL, **options)
 
 
+@pytest.mark.parametrize("change", ["empty", "scheduled", "tab", "filter", "channel"])
+def test_chip_can_precede_the_matching_rows(change):
+    prior = page([row(schedule="Unlisted")], list_present=True, next_page=True)
+    after = page([], empty=True, list_present=True, native_filtered_empty=True, next_page=None, previous_page=None)
+    if change == "scheduled":
+        after = page([row(SECOND)], list_present=True)
+    if change == "filter":
+        after["chip_texts"] = ["Visibility: Unlisted"]
+    if change == "channel":
+        after["channel_id"] = "UCother"
+    dom = Pages(prior)
+    dom.current_window_handle = "start"
+    def read(script):
+        dom.reads += 1
+        if dom.reads == 2 and change == "tab":
+            dom.current_window_handle = "other"
+        return copy.deepcopy(prior if dom.reads == 1 else after)
+    dom.execute_script = read
+    result = inv.collect_scheduled_inventory(dom, CHANNEL)
+    assert dom.clicks == 0
+    assert result["total_scheduled"] == {"empty": 0, "scheduled": 1}.get(change)
+    assert result["rows_seen"] == int(change == "scheduled")
+
+
 def test_complete_multi_page_read_preserves_actual_slots_and_identity():
     dom = Pages(page(next_page=True), page([row(SECOND, "Scheduled October 31, 2026, 11:30 PM")], previous_page=True))
     result = inv.collect_scheduled_inventory(dom, CHANNEL)
@@ -470,3 +494,35 @@ def test_two_matching_native_filtered_empty_frames_establish_terminal_calendar(m
         result = inv.collect_scheduled_inventory(SimpleNamespace(driver=driver), frame["channel_id"])
         assert not inv.qualified_inventory(result, frame["channel_id"])
         assert "empty_calendar_changed" in result["issues"]
+
+
+@pytest.mark.parametrize('case', ['valid', 'wrong_day', 'changed', 'moved', 'no_time', 'two_times',
+                                 'uploaded', 'foreign_zone', 'timeout', 'no_tooltip'])
+def test_date_only_schedule_needs_fresh_matching_hover(monkeypatch, case):
+    row = dict(video_id=FIRST, schedule_text='Scheduled', date_text='Nov 4, 2099\nScheduled', date_label='')
+    page = {'rows': [row]}
+    driver = Mock(current_window_handle='one')
+    driver.execute_script.return_value = page
+    def hover(browser, video, unchanged):
+        assert video == FIRST and unchanged()
+        if case == 'timeout':
+            raise TimeoutError
+        if case == 'no_tooltip':
+            return None
+        if case == 'moved':
+            driver.current_window_handle = 'two'
+        if case == 'changed':
+            driver.execute_script.return_value = {'rows': []}
+        label = 'Uploaded on' if case == 'uploaded' else 'This video is scheduled to become public on'
+        day = '3' if case == 'wrong_day' else '4'
+        clock = '' if case == 'no_time' else ' at 8:30\u202fPM'
+        suffix = {'two_times': ' 9:00 PM', 'foreign_zone': ' EST'}.get(case, '')
+        return f'{label} November {day}, 2099{clock}{suffix}'
+    monkeypatch.setattr(inv, '_hover_slot', hover)
+    enriched = inv._with_visibility_times(driver, page)
+    assert row['schedule_text'] == 'Scheduled'
+    parsed = inv.parse_scheduled_row(enriched['rows'][0])
+    if case == 'valid':
+        assert parsed['time'] == '8:30 PM' and parsed['date'] == 'Nov 4, 2099'
+    else:
+        assert parsed is None

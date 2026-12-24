@@ -98,7 +98,22 @@ Every live `run_scheduling_cycle` requires a fresh complete Scheduled inventory,
 including selected batches. Exact occupied instants and retained unknown slots
 govern allocation, with cadence spacing, local daily caps and ET-to-local date
 rollover. Partial inventory, ambiguous timezone/DST, unresolved old claims without
-recoverable slots, or nonpersistent/noncanonical tracking refuse writes. A native
+recoverable slots, or nonpersistent/noncanonical tracking refuse writes.
+For a native date-only Scheduled row, read the separate visibility tooltip
+after clearing any previous hover. Require two identical observations, the
+same tab, channel, filter, rows and date, and a single explicit publication
+time. A changed or unreadable tooltip keeps the inventory incomplete.
+
+A missing legacy slot stops blocking other videos only when one same-channel,
+same-video WRE submission after the claim has a recorded wall time more than
+two days past even when treated as UTC. Conflicting, future or unparseable
+attempts keep the hold. This never confirms the original Save or releases the
+claimed video. A fresh complete Studio calendar is still mandatory.
+
+Studio's default-local picker qualifies only with an explicit local-time hint,
+the configured IANA zone from the browser and matching current offsets. A
+numeric offset alone is insufficient. Only the exact native Done action can
+stage the picker. The guarded header Save remains separate. A native
 channel lock serializes local scheduling owners. A slot reservation is durable at
 the guarded Save boundary, after metadata/audience and observed Studio timezone
 checks. Existing bookings are not moved. External manual changes still require

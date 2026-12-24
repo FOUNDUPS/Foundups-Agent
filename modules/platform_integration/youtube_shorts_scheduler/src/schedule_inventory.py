@@ -191,10 +191,41 @@ def parse_scheduled_row(row: dict) -> dict | None:
             "visibility_text": visibility, "schedule_source": source}
 
 
+def _first_calendar_frame(driver, page, channel_id, handle):
+    """A new chip can paint before Studio replaces the prior filter's rows."""
+    from selenium.webdriver.support.ui import WebDriverWait
+
+    def prior_rows(snapshot):
+        return any(isinstance(row, dict) and isinstance(row.get("schedule_text"), str)
+                   and re.match(r"^\s*(?:Public|Unlisted|Private|Draft)\b", row["schedule_text"], re.I)
+                   for row in snapshot.get("rows") or ())
+
+    if (not isinstance(page, dict) or page.get("list_present") is not True
+            or not _channel_matches(page, channel_id) or not _filter_matches(page) or not prior_rows(page)):
+        return page
+    path = urlsplit(page["url"]).path
+
+    def settled(_):
+        if not handle or driver.current_window_handle != handle:
+            raise ValueError("calendar_tab_changed")
+        frame = driver.execute_script(SCHEDULED_PAGE_SCRIPT)
+        if (driver.current_window_handle != handle or not isinstance(frame, dict)
+                or not _channel_matches(frame, channel_id) or not _filter_matches(frame)
+                or urlsplit(frame["url"]).path != path):
+            raise ValueError("calendar_scope_changed")
+        if frame.get("loading") is not False or prior_rows(frame):
+            return False
+        return frame if frame.get("rows") or frame.get("empty") is True else False
+
+    return WebDriverWait(driver, 8).until(settled)
+
+
 def _qualified_page(dom, channel_id: str, page_number: int, result: dict) -> dict | None:
     try:
         first_handle = getattr(dom.driver, 'current_window_handle', None) if page_number == 1 else None
         page = dom.driver.execute_script(SCHEDULED_PAGE_SCRIPT)
+        if page_number == 1:
+            page = _first_calendar_frame(dom.driver, page, channel_id, first_handle)
     except VerificationHandoff:
         raise
     except Exception:
@@ -243,6 +274,89 @@ def _qualified_page(dom, channel_id: str, page_number: int, result: dict) -> dic
     return page
 
 
+_SCHEDULE_CELLS = r"""
+const visible = e => e.isConnected && e.getClientRects().length;
+const rows = [...document.querySelectorAll('ytcp-video-row')].filter(row => visible(row) &&
+    [...row.querySelectorAll('a[href]')].some(link => link.origin === location.origin &&
+        link.pathname === '/video/' + arguments[0] + '/edit'));
+if (rows.length !== 1) return null;
+const cells = ['.tablecell-date','.tablecell-visibility'].map(sel => [...rows[0].querySelectorAll(sel)].filter(visible));
+return cells.every(group => group.length === 1) ? cells.map(group => group[0]) : null;
+"""
+
+_SCHEDULE_TOOLTIP = r"""
+const [cell, video] = arguments;
+const row = cell.closest('ytcp-video-row');
+if (!cell.isConnected || !cell.matches(':hover') || !row ||
+    ![...row.querySelectorAll('a[href]')].some(link => link.origin === location.origin &&
+        link.pathname === '/video/' + video + '/edit')) return null;
+return [...document.querySelectorAll('ytcp-paper-tooltip-placeholder #tooltip')].filter(n =>
+    n.getClientRects().length && getComputedStyle(n).visibility === 'visible' && n.innerText.trim())
+    .map(n => n.innerText.trim());
+"""
+
+
+def _hover_slot(driver, video, unchanged):
+    """Bind Studio's shared tooltip to a fresh hover over this visible row only."""
+    from selenium.webdriver.common.action_chains import ActionChains
+    from selenium.webdriver.support.ui import WebDriverWait
+
+    cells = driver.execute_script(_SCHEDULE_CELLS, video)
+    if not cells or not unchanged():
+        return None
+    date, visibility = cells
+    wait = WebDriverWait(driver, 3, poll_frequency=0.2)
+    ActionChains(driver).move_to_element(date).perform()
+    wait.until(lambda d: d.execute_script(_SCHEDULE_TOOLTIP, date, video) == [])
+    if not unchanged():
+        return None
+    ActionChains(driver).move_to_element(visibility).perform()
+    last = None
+
+    def stable(d):
+        nonlocal last
+        hints = d.execute_script(_SCHEDULE_TOOLTIP, visibility, video)
+        current = hints[0] if isinstance(hints, list) and len(hints) == 1 else None
+        result, last = current if current == last else None, current
+        return result
+
+    hint = wait.until(stable)
+    return hint if unchanged() else None
+
+
+def _with_visibility_times(driver, page):
+    """Fill date-only Scheduled rows from Studio, never from a local reservation."""
+    enriched = list(page['rows'])
+    for i, row in enumerate(page['rows']):
+        if (not isinstance(row, dict) or row.get('schedule_text') != 'Scheduled' or row.get('date_label')
+                or not isinstance(row.get('video_id'), str) or not _VIDEO_ID.fullmatch(row['video_id'])
+                or not isinstance(row.get('date_text'), str)):
+            continue
+        lines = row['date_text'].strip().splitlines()
+        if len(lines) != 2 or lines[1].strip() != 'Scheduled' or not _date_value(lines[0]):
+            continue
+        try:
+            handle = driver.current_window_handle
+            def unchanged():
+                return (isinstance(handle, str) and bool(handle) and driver.current_window_handle == handle
+                        and driver.execute_script(SCHEDULED_PAGE_SCRIPT) == page and driver.current_window_handle == handle)
+
+            hint = _hover_slot(driver, row['video_id'], unchanged)
+            if (not isinstance(hint, str) or len(hint) > 4096
+                    or not re.search(r'\bscheduled to become public on\b', hint, re.I)):
+                break
+            candidate = dict(row, schedule_text='Scheduled\n' + hint)
+            parsed = parse_scheduled_row(candidate)
+            if not parsed or parsed['date'] != _date_value(lines[0]) or not unchanged():
+                break
+            enriched[i] = candidate
+        except VerificationHandoff:
+            raise
+        except Exception:
+            break  # Preserve the unresolved row. The caller refuses incomplete inventory.
+    return dict(page, rows=enriched)
+
+
 def _append_page_rows(page: dict, result: dict, seen: set, seen_pages: set) -> bool:
     rows = page["rows"]
     fingerprint = tuple((str(row.get("video_id", ""))[:512], str(row.get("schedule_text", ""))[:4097])
@@ -282,7 +396,7 @@ def collect_scheduled_inventory(dom, channel_id: str, *, max_pages: int = MAX_PA
     seen, seen_pages = set(), set()
     for page_number in range(1, max_pages + 1):
         page = _qualified_page(dom, channel_id, page_number, result)
-        if page is None or not _append_page_rows(page, result, seen, seen_pages):
+        if page is None or not _append_page_rows(_with_visibility_times(dom.driver, page), result, seen, seen_pages):
             break
         next_page = page.get("next_page")
         if type(next_page) is not bool:
