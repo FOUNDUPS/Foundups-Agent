@@ -147,6 +147,22 @@
       "qwen_action": "auto_fix",
       "fix_action": "trigger_next_rotation",
       "announcement_template": "012 rotation stall detected on {browser} - triggering CLI rotation"
+    },
+    "studio_stall_or_handoff": {
+      "regex": "\\[STUDIO-STALL\\]|operator_handoff_required|studio_source_unverified|target_shorts_catalog_not_current|Stalled loops:",
+      "description": "Studio browser loop entered a stall or unverified catalog/account hold. DAEmon supervisor evaluates rectify_safe_studio_stall to auto-heal Oops/catalog states while preserving unsaved 012 drafts.",
+      "wsp_15_mps": {
+        "complexity": 2,
+        "importance": 5,
+        "deferability": 5,
+        "impact": 5,
+        "total_mps": 17,
+        "priority": "P0",
+        "rationale": "Low complexity (safe DOM/CDP inspection), essential (unblocks multi-hour loop freeze), cannot defer, transformative"
+      },
+      "qwen_action": "auto_fix",
+      "fix_action": "rectify_safe_studio_stall",
+      "announcement_template": "0102 DAEmon auto-rectified safe Studio stall on {browser}"
     }
   },
   "qwen_decision_logic": {

@@ -1352,11 +1352,30 @@ class AutoModeratorDAE:
             logger.info(f"[SUPERVISOR] {browser_name.upper()} loop task CREATED")
             return task
 
+        # Launch process verification schema audit before starting browser loops
+        try:
+            from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                run_dae_process_schema_audit,
+            )
+            _schema_report = await asyncio.to_thread(run_dae_process_schema_audit, probe_ports=True)
+            _verdicts = {
+                k: bool(v.get("ok"))
+                for k, v in (_schema_report.get("schemas") or {}).items()
+                if isinstance(v, dict)
+            }
+            logger.info(
+                "[DAEMON-SCHEMA] Boot verification ok=%s schemas=%s",
+                _schema_report.get("ok"),
+                _verdicts,
+            )
+        except Exception as _schema_err:
+            logger.debug("[DAEMON-SCHEMA] Boot verification skipped: %s", _schema_err)
+
         # Launch both loops
         for _browser in ("chrome", "edge"):
             _browser_tasks[_browser] = _create_browser_task(_browser)
 
-        # Supervision loop: monitor both tasks, restart individually on failure
+        # Supervision loop: monitor both tasks, auto-rectify safe stalls, restart individually on failure
         while True:
             try:
                 await asyncio.sleep(_HEALTH_CHECK_INTERVAL)
@@ -1380,9 +1399,37 @@ class AutoModeratorDAE:
                     if (_task is not None and _task.done() and not _task.cancelled()
                             and _task.exception() is None
                             and _task.result() == {'status': 'operator_handoff_required'}):
-                        # An intentional editor handoff is not a crashed worker.
-                        # Keep this browser held while supervising its peer.
-                        continue
+                        # Inspect stalled browser: preserve real 012 drafts fail-closed,
+                        # auto-rectify machine stalls (Oops Brand-Account mismatch / clean catalog).
+                        if getattr(self, "_live_stream_pending", False) or getattr(self, "_live_chat_active", False):
+                            continue
+                        _tag = _browser.upper()
+                        try:
+                            from modules.communication.livechat.src.studio_stall import rectify_safe_studio_stall
+                            async with _browser_locks[_browser]:
+                                _rect = await asyncio.to_thread(
+                                    rectify_safe_studio_stall,
+                                    _browser,
+                                    should_stop=lambda: bool(
+                                        getattr(self, "_live_stream_pending", False)
+                                        or getattr(self, "_live_chat_active", False)
+                                    ),
+                                )
+                        except Exception as _rect_exc:
+                            _rect = {"rectified": False, "reason": f"supervisor_error:{type(_rect_exc).__name__}"}
+                        if not isinstance(_rect, dict) or _rect.get("rectified") is not True:
+                            _reason = (_rect or {}).get("reason", "unverified") if isinstance(_rect, dict) else "unverified"
+                            _set_loop_state(_browser, "operator_handoff_required", _reason)
+                            logger.info(f"[DAEMON-RECTIFY] {_tag} hold retained ({_reason})")
+                            continue
+                        if hasattr(self, "_index_editor_holds") and isinstance(self._index_editor_holds, dict):
+                            self._index_editor_holds.pop(_browser, None)
+                        _hb = getattr(self, "heartbeat_service", None)
+                        if _hb is not None and hasattr(_hb, "record_fix_applied"):
+                            _hb.record_fix_applied(_browser, str(_rect.get("action") or "rectified"))
+                        logger.warning(
+                            f"[DAEMON-RECTIFY] {_tag} stall auto-rectified ({_rect.get('action')}) -> restarting browser spool"
+                        )
                     if _task is None or _task.done():
                         _tag = _browser.upper()
                         # Log what happened
@@ -1605,10 +1652,18 @@ class AutoModeratorDAE:
                                     and row.get("saved_state_verified") is True
                                 )
                             )
-                            empty = (not sent and not row.get("scheduled") and not row.get("total_scheduled")
-                                     and row.get("status") == "no_eligible_candidates"
-                                     and (row.get("unlisted_inventory") or {}).get("complete") is True
-                                     and row["unlisted_inventory"].get("remaining") == 0)
+                            empty = (
+                                (not sent and not row.get("scheduled") and not row.get("total_scheduled")
+                                 and row.get("status") == "no_eligible_candidates"
+                                 and (row.get("unlisted_inventory") or {}).get("complete") is True
+                                 and row["unlisted_inventory"].get("remaining") == 0)
+                                or (
+                                    not sent
+                                    and not row.get("total_scheduled")
+                                    and row.get("skipped_reason") in {"no_unlisted_recent", "complete_channel_timeout"}
+                                    and row.get("prior_empty_pass_settled") is True
+                                )
+                            )
                             if (not row.get("channel_id") or row.get("channel_id") != row.get("requested_channel_id")
                                     or row.get("error") or row.get("errors") or row.get("hold_reason")
                                     or row.get("editor_hold") or not (confirmed or empty)):

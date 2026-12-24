@@ -1,3 +1,7 @@
+## 2026-12-25 — Layer 11 DAEmon stall auto-rectification, Memex continuity, WSP 15 spooling & 6-process verification schema
+
+- Added `test_layer11_daemon_memex_wsp15_spool.py` (6 cases): `rectify_safe_studio_stall` healing Edge `Oops` Brand-Account mismatches, clean `/videos/upload` catalogs, and clean saved editors while failing closed on unsaved `012` drafts; `YouTubeDAEHeartbeat` escalating persistent stalls to `CRITICAL` and tracking `record_fix_applied`; `StudioAskIndexer._verify_channel_context` edit-surface priority over body words; `studio_ask_seo` (`seo_title_ask_upgrade_recommended` + `ask_title_desc_question`) title upgrade verification; Memex `horizon_end` / `next_pickup_slot` / `scheduled_unindexed_ids` + WSP 15 MPS goal-pivoting & 6h (`21,600s`) complete-channel timeout; and the 6-process verification schema (`dae_spool_pilot` `verify_processes`).
+
 ## 2026-12-25 — Layer 9 & Layer 10 live YouTube DAE closure regressions
 
 - Added `test_layer9_layer10_closure.py` (5 cases): word-boundary `StudioAskIndexer._detect_wrong_context` (`"troops"` vs `"Oops"`), linkless aborted Studio upload draft pagination & `collect_unlisted_inventory(..., content_type="upload")`, cross-surface `short`<->`upload` scheduled-claim coverage in `YouTubeShortsScheduler._sync_scheduled_videos`, `_can_restore_origin_without_account_split` + canonical `long_form_calendar_unqualified` Phase 2 Indexing release, and `YouTubeStudioDOM.click_save` hidden-dialog filtering + `ytcp-button#save`.

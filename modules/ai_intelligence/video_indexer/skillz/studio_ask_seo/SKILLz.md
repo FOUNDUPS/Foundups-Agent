@@ -16,6 +16,7 @@ action_ids:
   - video_index.studio_ask_seo.build_prompt
   - video_index.studio_ask_seo.compose_copy
   - video_index.studio_ask_seo.select_related
+  - video_index.studio_ask_seo.ask_title_desc_question
 ---
 # Studio Ask SEO Audit & Copy Enhancement SKILLz
 

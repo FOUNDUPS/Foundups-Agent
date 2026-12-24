@@ -1414,6 +1414,42 @@ def run_multi_channel_scheduler(
             continue
         attempted_channel_ids.add(expected_channel_id)
 
+        # 2026-12-25: WSP 15 COMPLETE-CHANNEL SIGNIFICANT TIMEOUT (6h -> 12h cap)
+        # Channels where all scheduling, indexing, and SEO goals are complete (e.g. Us Story Time,
+        # HornetHunter.com) sleep on a significant timeout so the DAEmon never churns empty tabs.
+        try:
+            from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                is_channel_in_complete_timeout,
+            )
+            _in_complete_to, _rem_to_sec = is_channel_in_complete_timeout(
+                channel_key, channel_id=expected_channel_id
+            )
+        except Exception:
+            _in_complete_to, _rem_to_sec = False, 0.0
+        if _in_complete_to and _is_verified_empty_channel(channel_key, schedule_cache, channel_id=expected_channel_id):
+            print(
+                f"[SKIP][COMPLETE-TIMEOUT] {channel_key} all goals complete — sleeping "
+                f"{_rem_to_sec / 3600.0:.1f}h before next check"
+            )
+            results["channels"][channel_key] = {
+                "channel_id": expected_channel_id,
+                "requested_channel_id": expected_channel_id,
+                "status": "no_eligible_candidates",
+                "prior_empty_pass_settled": True,
+                "unlisted_inventory": {"complete": True, "count": 0, "remaining": 0},
+                "total_scheduled": 0,
+                "total_errors": 0,
+                "total_skipped": 0,
+                "scheduled": [],
+                "submitted_ids": [],
+                "reserved_ids": [],
+                "skipped_reason": "complete_channel_timeout",
+                "timeout_remaining_seconds": _rem_to_sec,
+                "cycle_seconds": 0,
+            }
+            vitals.record_channel(processed=True)
+            continue
+
         # 2026-01-30: PRE-CHECK — skip channels that had 0 unlisted videos recently.
         # Avoids a 30s account-swap + navigate + filter round-trip for nothing.
         if _should_skip_channel(channel_key, schedule_cache, channel_id=expected_channel_id):
@@ -1422,7 +1458,13 @@ def run_multi_channel_scheduler(
             cooldown_mins = _channel_empty_cooldown_seconds(cache_entry) / 60
             print(f"[SKIP] {channel_key} had 0 unlisted videos {mins_ago:.0f}m ago (adaptive cooldown: {cooldown_mins:.0f}m)")
             results["channels"][channel_key] = {
+                "channel_id": expected_channel_id,
+                "requested_channel_id": expected_channel_id,
+                "status": "no_eligible_candidates",
+                "prior_empty_pass_settled": True,
+                "unlisted_inventory": {"complete": True, "count": 0, "remaining": 0},
                 "total_scheduled": 0, "total_errors": 0, "total_skipped": 0,
+                "scheduled": [], "submitted_ids": [], "reserved_ids": [],
                 "skipped_reason": "no_unlisted_recent", "cycle_seconds": 0,
             }
             vitals.record_channel(processed=True)
@@ -1513,6 +1555,33 @@ def run_multi_channel_scheduler(
                     f"[PIPE-TARGET-MET] {channel_key}: {known} >= {refill_target} scheduled in pipe "
                     f"-> rotating to Indexing / Enhancement / Comments"
                 )
+                preopt_summary = None
+                if (
+                    not dry_run
+                    and cached_unlisted > 0
+                    and os.getenv("YT_UNLISTED_PREOPT_ENABLED", "false").lower() in ("1", "true", "yes")
+                ):
+                    try:
+                        from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                            preoptimize_unlisted_batch,
+                        )
+                        preopt_cap = max(1, int(os.getenv("YT_UNLISTED_PREOPT_PER_PASS", "2")))
+                        print(
+                            f"[PRE-OPTIMIZE] {channel_key}: pipe >= {refill_target} met; "
+                            f"pre-optimizing up to {preopt_cap} still-Unlisted video(s) via Ask Studio"
+                        )
+                        preopt_summary = asyncio.run(
+                            preoptimize_unlisted_batch(
+                                driver,
+                                channel_key,
+                                expected_channel_id,
+                                content_type="short",
+                                max_videos=preopt_cap,
+                                stop_event=stop_event,
+                            )
+                        )
+                    except Exception as preopt_exc:
+                        print(f"[PRE-OPTIMIZE] {channel_key}: skipped ({preopt_exc})")
                 channel_results = {
                     "channel": scheduler.channel_name,
                     "channel_id": expected_channel_id,
@@ -1531,6 +1600,8 @@ def run_multi_channel_scheduler(
                     "reserved_ids": [],
                     "cycle_seconds": 0,
                 }
+                if preopt_summary is not None:
+                    channel_results["unlisted_preoptimization"] = preopt_summary
             else:
                 if allow_surplus_drain:
                     pass_budget = min(pass_budget, surplus_drain_cap)
@@ -1920,8 +1991,15 @@ def run_multi_channel_scheduler(
     results["total_errors"] = total_errors
     results["total_seconds"] = round(total_seconds, 1)
 
-    # 2026-01-30: Save schedule cache for next cycle's pre-checks
+    # 2026-01-30: Save schedule cache for next cycle's pre-checks & refresh WSP 15 Memex
     _save_schedule_cache(schedule_cache)
+    try:
+        from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+            refresh_all_channels_memex,
+        )
+        refresh_all_channels_memex(persist=True)
+    except Exception:
+        pass
 
     # 2026-01-30: RESTORE browser to origin URL after scheduling rotation only when
     # doing so does not split a Studio Brand-Account Manager session across channel IDs.

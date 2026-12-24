@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1983,
+  "total_tests": 1984,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -26044,6 +26044,19 @@
       "description": "Layer 0: Entry - Select first unlisted video from list.\n\nTest Modes:\n    --visual: Use browser subagent for visual validation (slow, reliable)\n    --selenium: Use pure Selenium DOM automation (fast, requires verified selectors)\n\nUsage:\n    python -m modules.platform_integration.youtube_shorts_scheduler.tests.test_layer0_entry\n    python -m modules.platform_integration.youtube_shorts_scheduler.tests.test_layer0_entry --selenium"
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_layer11_daemon_memex_wsp15_spool",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_layer11_daemon_memex_wsp15_spool.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Regression suite for Layer 11: DAEmon Stall Auto-Rectification, Unified Memex,\nWSP 15 MPS Goal-Pivoting Spooler, 6h-12h Complete-Channel Timeout, Ask Studio Title/Description\nOptimization, Scheduled-First Indexing, and 6-Process Verification Schema."
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_layer1_filter",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_layer1_filter.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
@@ -26346,7 +26359,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_scheduled_inventory.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,

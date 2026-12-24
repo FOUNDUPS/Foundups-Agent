@@ -1288,10 +1288,16 @@ class YouTubeShortsScheduler:
                 ctx_kw["rsi_enhance"] = True
             if ct != "short":
                 ctx_kw["content_type"] = ct
+            from modules.ai_intelligence.video_indexer.src.copy_review import seo_enhance_enabled
+            inform_title_flag = (
+                os.getenv("YT_SCHEDULER_INDEX_INFORM_TITLE", "false").lower() in ("1", "true", "yes")
+                or seo_enhance_enabled()
+                or bool(rsi_enhance)
+            )
             ctx = build_index_metadata_context(
                 channel_key=self.channel_key, video_id=video_id,
                 original_title=original_title, base_description=original_description,
-                inform_title=os.getenv("YT_SCHEDULER_INDEX_INFORM_TITLE", "false").lower() in ("1", "true", "yes"),
+                inform_title=inform_title_flag,
                 enhance_description=os.getenv("YT_SCHEDULER_INDEX_ENHANCE_DESCRIPTION", "true").lower() in ("1", "true", "yes"),
                 **ctx_kw,
             )
