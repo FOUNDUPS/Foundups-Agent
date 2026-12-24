@@ -5,6 +5,12 @@ description: Audit YouTube scheduling drafts for a meaningful title, description
 
 # Scheduling draft audit
 
+## DAE scheduling handoff — 2026-12-24
+
+Let the DAE use the existing transcript_ask assessment on the same clean editor. A repeated title and description can need review even if complete. Hold a No ad earnings notice before reserving a slot. Recheck native owner, declared audience, fields and time at Save and after reopening. Record the attempt and the independent result separately.
+
+DAEmon reports progress. On missing progress the DAE may request a scoped UI-TARS observation and hold the browser for local review. Never replay a pending Save, switch away from a human editor or treat metadata repair as appeal approval.
+
 Use the existing detail editor, `YouTubeStudioDOM.prepare_schedule_audit`, and
 `video_policy.audit_schedule`. This module-local skill describes those owners;
 its presence does not establish WRE registration, invocation or live qualification.

@@ -9,6 +9,7 @@ import json
 import math
 import re
 import unicodedata
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
@@ -124,6 +125,17 @@ def scope(payload):
 
 
 def validate_state(state):
+    archive = state.get("archived_schedule_attempts", [])
+    if not isinstance(archive, list) or len(archive) > MAX_EFFECT_CLAIMS:
+        raise ValueError("invalid_archived_attempts")
+    for record in archive:
+        if not isinstance(record, dict) or record.get("reason") != "elapsed_and_currently_unlisted":
+            raise ValueError("invalid_archived_attempt")
+        old = record.get("claim")
+        validate_claim(old, {})
+        if (old["outcome"] != "unknown" or old["kind"] != "save" or old["policy_ids"]
+                or set(old["fingerprints"]) != {"metadata", "scheduling"}):
+            raise ValueError("invalid_archived_attempt")
     policies = state.get('video_policies', [])
     observations = state.get('video_policy_observations', [])
     claims = state.get('video_effect_claims', [])
@@ -285,6 +297,9 @@ def reserve_effect(state, kind, channel, video, digest, command_ids, fingerprint
     claim = {'kind': kind, 'channel_id': channel, 'video_id': video, 'content_sha256': digest,
              'policy_ids': command_ids, 'fingerprints': dict(fingerprints), 'outcome': 'unknown',
              'claimed_at': datetime.fromtimestamp(timestamp, timezone.utc).isoformat()}
+    if any(effect_identity(row['claim']) == effect_identity(claim) and row['claim']['content_sha256'] == digest
+           for row in state.get('archived_schedule_attempts', [])):
+        raise ValueError('video_effect_already_claimed')
     prior = next((c for c in reversed(claims) if effect_identity(c) == effect_identity(claim)), None)
     if prior and (kind == 'upload' or prior['outcome'] != 'applied' or prior['content_sha256'] == digest):
         raise ValueError('video_effect_already_claimed')
@@ -293,7 +308,27 @@ def reserve_effect(state, kind, channel, video, digest, command_ids, fingerprint
     return claims, claim
 
 
-def verify_save(state, channel, video, draft, readback, fingerprints):
+@dataclass(frozen=True)
+class ReopenedScheduleReadback:
+    """Private in-process observation from the reloaded Studio details editor."""
+    channel_id: str
+    detail_url: str
+    metadata: dict
+    schedule: dict
+
+    def matches(self, channel, video, digest):
+        slot = self.schedule
+        if (self.channel_id != channel or self.detail_url != f'https://studio.youtube.com/video/{video}/edit'
+                or set(self.metadata) != {'title', 'description'} or not all(isinstance(v, str) for v in self.metadata.values())
+                or set(slot) != {'date', 'time', 'timezone', 'visibility', 'made_for_kids'}
+                or slot['visibility'] != 'scheduled' or type(slot['made_for_kids']) is not bool
+                or not all(isinstance(slot[key], str) and slot[key] for key in ('date', 'time', 'timezone'))):
+            return False
+        observed = {'channel_id': channel, 'video_id': video, 'metadata': self.metadata, 'schedule': slot}
+        return hashlib.sha256(json.dumps(observed, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == digest
+
+
+def verify_save(state, channel, video, draft, readback, fingerprints, schedule_readback=None):
     validate_artifact(draft)
     validate_artifact(readback)
     if draft != readback:
@@ -302,7 +337,9 @@ def verify_save(state, channel, video, draft, readback, fingerprints):
                   if c['kind'] == 'save' and c['channel_id'] == channel and c['video_id'] == video), None)
     if not claim or claim['content_sha256'] != draft or claim['fingerprints'] != fingerprints:
         raise ValueError('video_save_claim_mismatch')
-    if 'scheduling' in claim['fingerprints']:
+    if 'scheduling' in claim['fingerprints'] and (
+            not isinstance(schedule_readback, ReopenedScheduleReadback) or
+            not schedule_readback.matches(channel, video, readback)):
         raise ValueError('schedule_readback_not_qualified')
     return claim
 

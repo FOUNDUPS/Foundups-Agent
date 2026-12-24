@@ -36,6 +36,42 @@ function all(root, selector) {
 const first = (root, selector) => all(root, selector).find(visible) || null;
 """
 
+_STUDIO_MENU_STATE_SCRIPT = r"""
+function studioOpenMenus(channel) {
+    const parent = n => n.parentElement || n.getRootNode().host;
+    const rendered = n => {
+        for (let p = n; p; p = parent(p)) {
+            if (p.matches('[hidden],[inert],[aria-hidden="true"]') ||
+                getComputedStyle(p).display === 'none' || getComputedStyle(p).visibility !== 'visible') return false;
+        }
+        return [...n.getClientRects()].some(r => r.width > 0 && r.height > 0);
+    };
+    function isStaticNavigation(menu) {
+        if (!channel || !menu.matches('nav,#main-menu,tp-yt-paper-listbox') ||
+            ['fixed', 'absolute'].includes(getComputedStyle(menu).position)) return false;
+        let drawer = null;
+        for (let p = menu; p; p = parent(p)) {
+            if (p.matches('dialog,[popover],[aria-modal="true"],[role="dialog"],tp-yt-iron-dropdown,ytcp-menu-service')) return false;
+            if (p.matches('ytcp-navigation-drawer')) { drawer = p; break; }
+        }
+        if (!drawer) return false;
+        const links = all(menu, 'a[href]').filter(rendered);
+        const base = '/channel/' + channel;
+        const paths = links.map(a => a.origin === 'https://studio.youtube.com' ? a.pathname : '');
+        const editor = location.pathname?.match(/^\/video\/([\w-]{11})\/edit$/);
+        if (editor && paths.includes(editor[0]) && paths.every(p => p.startsWith('/video/' + editor[1] + '/'))) {
+            return all(drawer,'a[href]').some(a => rendered(a) && a.origin === 'https://studio.youtube.com' &&
+                (a.pathname === base || a.pathname === base + '/videos' || a.pathname.startsWith(base + '/videos/')));
+        }
+        return paths.includes(base) && paths.some(p => p.startsWith(base + '/videos/')) &&
+            paths.every(p => p === base || p.startsWith(base + '/'));
+    }
+    return all(document, 'tp-yt-paper-listbox,[role="listbox"],[role="menu"]').filter(menu =>
+        (rendered(menu) || all(menu, '[role="option"],[role="menuitem"],button,tp-yt-paper-item').some(rendered))
+        && !isStaticNavigation(menu));
+}
+"""
+
 FILTER_STATE_SCRIPT = _SHADOW_QUERY_SCRIPT + r"""
 const filter = first(document, 'ytcp-video-filter');
 return {chipTexts: all(filter, 'ytcp-chip').filter(visible).map(el => (el.innerText || el.textContent || '').trim()), url: window.location.href};
@@ -401,22 +437,56 @@ def qualified_inventory(inventory: object, channel_id: str, videos: list | None 
             and (videos is None or videos == rows))
 
 
+def verified_empty_unlisted(dom, channel_id):
+    """A missing scrape is ambiguous. Require the same explicit empty Shorts filter twice."""
+    import time
+    driver = dom.driver
+    handle = driver.current_window_handle
+    page = driver.execute_script(SCHEDULED_PAGE_SCRIPT)
+    if not isinstance(handle, str) or not handle or not isinstance(page, dict) or not _channel_matches(page, channel_id):
+        return False
+    chips = page.get("chip_texts")
+    if (urlsplit(page["url"]).path != f"/channel/{channel_id}/videos/short"
+            or not isinstance(chips, list) or len(chips) != 1 or not isinstance(chips[0], str)
+            or " ".join(chips[0].casefold().split()) not in {"unlisted", "visibility: unlisted", "visibility unlisted"}
+            or page.get("search_text") != "" or page.get("rows") != [] or page.get("loading") is not False
+            or page.get("empty") is not True or page.get("native_filtered_empty") is not True
+            or page.get("previous_page") is not None or page.get("next_page") is not None):
+        return False
+    time.sleep(.25)
+    return (driver.current_window_handle == handle and driver.execute_script(SCHEDULED_PAGE_SCRIPT) == page
+            and driver.current_window_handle == handle)
+
+
 def collect_unlisted_title_inventory(dom, channel_id: str, title: str, *, max_pages: int = MAX_PAGES) -> dict:
     """Complete exact-title selection under 012's rule, not lineage inference.
 
     Reuse the same native/list/filter/pagination snapshot as calendar reads.
     A partial scan never returns an executable subset or an older backlog.
     """
+    return _collect_unlisted(dom, channel_id, title, max_pages=max_pages, all_shorts=False)
+
+
+def collect_unlisted_inventory(dom, channel_id: str, *, max_pages: int = MAX_PAGES, should_stop=None) -> dict:
+    """Read every native Unlisted row for reconciliation. Partial pages authorize nothing."""
+    return _collect_unlisted(dom, channel_id, None, max_pages=max_pages, all_shorts=True, should_stop=should_stop)
+
+
+def _collect_unlisted(dom, channel_id, title, *, max_pages, all_shorts, should_stop=None):
     from modules.infrastructure.foundups_selenium.src.youtube_verification import VerificationHandoff
     result = {'complete': False, 'video_ids': [], 'reason': 'inventory_unverified',
               'selection_basis': 'operator_title_rule', 'channel_id': channel_id,
               'diagnostics': {'pages_read': 0, 'rows_seen': 0}}
-    if (not isinstance(title, str) or not title.strip() or len(title) > 100
+    if all_shorts:
+        result['selection_basis'] = 'all_unlisted_shorts'
+    if ((not all_shorts and (not isinstance(title, str) or not title.strip() or len(title) > 100))
             or type(max_pages) is not int or not 1 <= max_pages <= MAX_PAGES):
         result['reason'] = 'invalid_title_selection'
         return result
-    seen, selected = set(), []
+    seen, selected, videos = set(), [], []
     for page_number in range(1, max_pages + 1):
+        if should_stop and should_stop():
+            return dict(result, reason='stopped')
         phase = 'snapshot'
         try:
             page = dom.driver.execute_script(SCHEDULED_PAGE_SCRIPT)
@@ -471,9 +541,12 @@ def collect_unlisted_title_inventory(dom, channel_id: str, title: str, *, max_pa
                     result['reason'] = 'unlisted_row_unqualified'
                     return result
                 seen.add(row['video_id'])
-                if row['title'] == title:
+                if all_shorts or row['title'] == title:
                     selected.append(row['video_id'])
+                    videos.append(row)
             if page.get('next_page') is False:
+                if all_shorts:
+                    return dict(result, complete=True, videos=videos, video_ids=selected, reason='observed')
                 return {**result, 'complete': True, 'video_ids': selected,
                         'reason': 'matched' if selected else 'no_matching_shorts'}
             if page.get('next_page') is not True or not rows:

@@ -129,6 +129,45 @@ def get_unresolved_scheduling_claims(self, channel_id):
             if claim['kind'] == 'save' and claim['channel_id'] == channel_id
             and claim['outcome'] == 'unknown' and 'scheduling' in claim['fingerprints']])
 
+def archive_elapsed_schedule(self, channel_id, claim, *, unlisted, scheduled):
+    """Move a historical unknown to the private archive only on two fresh, complementary Studio reads."""
+    from modules.platform_integration.youtube_shorts_scheduler.src.schedule_inventory import qualified_inventory
+    from modules.platform_integration.youtube_shorts_scheduler.src.schedule_tracker import ScheduleTracker, channel_calendar_lock
+    from modules.platform_integration.youtube_shorts_scheduler.src.schedule_dba import elapsed_schedule_claims
+    from .automation_gates import stop_active
+    video_policy.ids([channel_id], video_policy.CHANNEL, 1)
+    vid = claim["video_id"]
+    if (claim.get("channel_id") != channel_id or claim.get("outcome") != "unknown" or claim.get("kind") != "save"
+            or claim.get("policy_ids") != [] or set(claim.get("fingerprints", {})) != {"metadata", "scheduling"}
+            or not qualified_inventory(scheduled, channel_id) or any(r["video_id"] == vid for r in scheduled["videos"])
+            or unlisted.get("complete") is not True or unlisted.get("channel_id") != channel_id
+            or unlisted.get("selection_basis") != "all_unlisted_shorts" or unlisted.get("reason") != "observed"
+            or not isinstance(unlisted.get("videos"), list)):
+        return False
+    ids = [row["video_id"] for row in unlisted["videos"]]
+    if (vid not in ids or len(set(ids)) != len(ids) or unlisted.get("video_ids") != ids
+            or unlisted.get("diagnostics", {}).get("rows_seen") != len(ids)):
+        return False
+    with channel_calendar_lock(channel_id):
+        tracker = ScheduleTracker(channel_id, persist=False)
+        if (vid in tracker.reservations or tracker.is_video_scheduled(vid)
+                or elapsed_schedule_claims(channel_id, [claim]) != {vid}):
+            return False
+        with self._locked():
+            state = _policy_state(self)
+            active = state.get("video_effect_claims", [])
+            if active.count(claim) != 1 or stop_active("scheduling"):
+                return False
+            history = state.setdefault("archived_schedule_attempts", [])
+            history.append(dict(claim=claim, reason="elapsed_and_currently_unlisted",
+                                observed_at=_utc_now(), scheduled_count=len(scheduled["videos"]),
+                                unlisted_count=len(ids)))
+            active.remove(claim)
+            video_policy.validate_state(state)
+            self._atomic_write(self.state_path, state)
+            return True
+
+
 def inspect_command(self, command_id):
     """Read-only private status; does not consume or dispatch queued commands."""
     video_policy.text(command_id, 200)
@@ -266,7 +305,8 @@ def _claim_video_effect(self, kind, channel_id, video_id, digest, command_ids, f
     except (OSError, ValueError, TypeError, TimeoutError, OverflowError) as exc:
         return {'claimed': False, 'blocked': True, 'reason': type(exc).__name__ if not isinstance(exc, ValueError) else str(exc)}
 
-def verify_video_policy_save(self, channel_id, video_id, *, draft_sha256, readback_sha256, metadata_fingerprint, scheduling_fingerprint=None):
+def verify_video_policy_save(self, channel_id, video_id, *, draft_sha256, readback_sha256,
+                             metadata_fingerprint, scheduling_fingerprint=None, schedule_readback=None):
     """Settle a save only against an equal independent persisted readback digest."""
     fingerprints = {'metadata': metadata_fingerprint}
     if scheduling_fingerprint is not None:
@@ -274,7 +314,14 @@ def verify_video_policy_save(self, channel_id, video_id, *, draft_sha256, readba
     try:
         with self._locked():
             _, _, rows, _, state = _load_queue(self)
-            claim = video_policy.verify_save(state, channel_id, video_id, draft_sha256, readback_sha256, fingerprints)
+            claim = video_policy.verify_save(state, channel_id, video_id, draft_sha256, readback_sha256,
+                                             fingerprints, schedule_readback)
+            if scheduling_fingerprint is not None:
+                now = time.time()
+                for surface, fingerprint in fingerprints.items():
+                    current = video_policy.resolve_policy(state, channel_id, video_id, surface, now)
+                    if current['fingerprint'] != fingerprint:
+                        raise ValueError('video_policy_snapshot_changed')
             for surface in fingerprints:
                 _validate_policy_scope(claim['policy_ids'], channel_id, video_id, surface, rows)
             claim['outcome'] = 'applied'

@@ -1,3 +1,7 @@
+## DAEmon pulse and DAE recovery — 2026-12-24
+
+Activated telemetry during Studio work independently of optional AI monitoring. The DAE supervises the original browser and requests a read-only UI-TARS observation on a stall. Retain expired attempt records with replay protection.
+
 ## 2026-12-24 — YouTube DAE repair and local review
 
 ## 2026-12-24 — Studio repair evidence

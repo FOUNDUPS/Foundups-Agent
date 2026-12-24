@@ -19,6 +19,12 @@ action_ids:
 ---
 # Studio Ask Video Indexing SKILLz
 
+## Check a scheduling editor — 2026-12-24
+
+Use assess_editor on the already verified native channel and video. Matching title and description fields, or the same pair on different videos in the channel, request a clip-specific review. Keep earlier siblings discoverable. Recheck the current text before reusing any decision. Preserve the original tab and reuse a verified answer. Never submit a second question for an outstanding turn.
+
+Ask what the clip actually shows or says, what accurate searchable phrasing would help a viewer and which timestamps support it. Reject mismatched IDs, placeholders, unchanged replacements and invented links. Retain author links and one same-video index. Record the saved result independently. A summary remains ineligible for training. Return unresolved earnings notices to the DAE for separate review.
+
 Use the typed action surface in `src/action_surface.py`; do not recreate browser
 automation in a menu, scheduler, OpenClaw task, or ad-hoc script.
 

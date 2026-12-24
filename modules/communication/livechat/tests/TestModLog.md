@@ -1,3 +1,7 @@
+## DAEmon pulse and DAE recovery — 2026-12-24
+
+Exercise pulse loss, no progress, late observations, live handoff, no AI writes, per-browser progress, operator watcher lifecycle and scheduler-before-index order.
+
 ## 2026-11-10 — Recorded-source queue qualification
 
 The new `test_operator_recorded_stream_schedule.py` selection passes 35 cases,

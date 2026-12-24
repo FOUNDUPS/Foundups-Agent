@@ -95,7 +95,7 @@ class YouTubeShortsScheduler:
         Initialize scheduler for a channel.
 
         Args:
-            channel_key: "move2japan", "undaodu", "foundups", or "antifafm"
+            channel_key: registered Shorts channel key
             storage_dir: Optional custom storage directory
             dry_run: If True, don't actually make changes
         """
@@ -374,12 +374,21 @@ class YouTubeShortsScheduler:
                                 'batch_complete': False, 'errors': [{'error': 'calendar_not_qualified'}]}
                     self.dom.begin_policy_cycle()
                     result = await self._run_scheduling_cycle(max_videos, update_metadata, video_ids)
-                    result['status'] = 'unknown' if result.get('reserved_ids') or result.get('submitted_ids') else 'blocked'
-                    result['saved_state_verified'] = False
+                    attempted = set(result.get("reserved_ids", ())) | set(result.get("submitted_ids", ()))
+                    verified = {row["video_id"] for row in result.get("scheduled", ())
+                                if row.get("independent") is True and row.get("channel_id") == self.channel_id}
+                    result["saved_state_verified"] = bool(verified) and attempted == verified
+                    if result["saved_state_verified"]:
+                        result["status"] = "verified"
+                    elif not attempted and result.get("total_errors") == 0 and result.get("unlisted_inventory", {}).get("complete"):
+                        result["status"] = "no_eligible_candidates"
+                    else:
+                        result["status"] = "unknown" if attempted else "blocked"
                     return result
                 finally:
                     self.tracker.calendar_ready = False
                     if self.dom:
+                        self.dom._policy_confirm_schedule = False
                         self.dom._policy_before_schedule_submit = None
                         self.dom._policy_on_schedule_submitting = None
         if self.dry_run:
@@ -686,6 +695,30 @@ class YouTubeShortsScheduler:
         results['errors'].append({'error': 'Selected batch pagination limit reached', 'visibility': target})
         return None
 
+    def _skip_studio_notice(self, video_id, results):
+        from .video_policy import scheduling_notice
+        from modules.ai_intelligence.video_indexer.skillz.transcript_ask.executor import assess_editor
+        from modules.ai_intelligence.video_indexer.src.copy_review import review_enabled
+        def remember(title, body, notice):
+            reason = assess_editor(self.channel_id, video_id, title, body, notice=notice)
+            if reason:
+                results.setdefault("metadata_review", {})[video_id] = reason
+                logger.info("[SCHEDULER] Studio review queued reason=%s", reason,
+                            extra={"youtube_channel": self.channel_id})
+        reason, visual = scheduling_notice(self.driver, self.channel_id, video_id,
+                                           on_observation=remember if review_enabled() else None)
+        from modules.communication.livechat.src.studio_stall import studio_step
+        from .video_policy import observe_stalled_editor
+        handle = self.driver.current_window_handle
+        studio_step(self.channel_id, video_id, "notice_held" if reason else "editor_checked",
+                    lambda: observe_stalled_editor(self.driver, self.channel_id, video_id, handle))
+        if not reason:
+            return False
+        results["skipped"].append({"video_id": video_id, "reason": reason, "visual": visual})
+        logger.info("[SCHEDULER] Unlisted candidate skipped before edits reason=%s observation=%s",
+                    reason, visual, extra={"youtube_channel": self.channel_id})
+        return True
+
     async def _run_visibility_pass(
         self,
         target: str,
@@ -745,6 +778,30 @@ class YouTubeShortsScheduler:
             self.dom.set_page_size(50)
             await asyncio.sleep(1)
 
+            if (not self.dry_run and target == "UNLISTED" and video_ids is None
+                    and os.getenv("YT_RECONCILE_ELAPSED_SHORTS") == "1"
+                    and getattr(self, "_scheduled_inventory", None) and getattr(self, "_scheduled_handle", None)):
+                from .schedule_inventory import collect_unlisted_inventory
+                from modules.communication.livechat.src.operator_command_queue import (
+                    OperatorCommandQueue, get_unresolved_scheduling_claims,
+                )
+                from modules.communication.livechat.src.operator_video_policy_owner import archive_elapsed_schedule
+                stop = getattr(self, "stop_event", None)
+                receipt = collect_unlisted_inventory(self.dom, self.channel_id, should_stop=stop.is_set if stop else None)
+                if not receipt["complete"] or self.driver.current_window_handle != self._scheduled_handle:
+                    results["errors"].append({"error": "calendar_reconciliation_unverified"})
+                    return True
+                selected_rows = receipt["videos"]
+                queue = OperatorCommandQueue(None)
+                for claim in get_unresolved_scheduling_claims(self.channel_id):
+                    self._guard_stream_request()
+                    if self.driver.current_window_handle != self._scheduled_handle:
+                        results["errors"].append({"error": "calendar_owner_changed"})
+                        return True
+                    if claim["video_id"] in receipt["video_ids"] and archive_elapsed_schedule(
+                            queue, self.channel_id, claim, unlisted=receipt, scheduled=self._scheduled_inventory):
+                        self._unresolved_schedule_ids.discard(claim["video_id"])
+                        results.setdefault("elapsed_unlisted", []).append(claim["video_id"])
             if video_ids is not None:
                 selected_rows = await self._collect_selected_rows(target, video_ids, results)
                 if selected_rows is None:
@@ -766,6 +823,11 @@ class YouTubeShortsScheduler:
                 if not unlisted:
                     if batch_num == 1:
                         results["message"] = f"No {target} videos found"
+                        if (not self.dry_run and target == "UNLISTED" and video_ids is None
+                                and results.get("visibility_targets") == ["UNLISTED"]):
+                            from .schedule_inventory import verified_empty_unlisted
+                            if verified_empty_unlisted(self.dom, self.channel_id):
+                                results["unlisted_inventory"] = {"complete": True, "remaining": 0}
                     else:
                         results["message"] = f"All {target} videos processed after {batch_num - 1} batches"
                     logger.info(f"[SCHEDULER] No more {target} videos - continuous processing complete")
@@ -775,13 +837,13 @@ class YouTubeShortsScheduler:
                 processed = 0
                 slots_exhausted = False  # 2026-01-29: Track if slots ran out (fixes infinite loop bug)
                 # max_videos=0 means unlimited (process all)
-                videos_to_process = unlisted if max_videos == 0 else unlisted[:max_videos - total_processed]
+                videos_to_process = unlisted if (max_videos == 0 or not self.dry_run) else unlisted[:max_videos - total_processed]
                 total_to_process = len(videos_to_process)
                 logger.info(f"[SCHEDULER] Processing {total_to_process} videos (max_videos={max_videos}, batch={batch_num})")
 
                 for video in videos_to_process:
                     self._guard_stream_request()
-                    if max_videos > 0 and processed >= max_videos:
+                    if max_videos > 0 and total_processed >= max_videos:
                         break
 
                     video_id = video.get("video_id")
@@ -949,11 +1011,15 @@ class YouTubeShortsScheduler:
                             })
                             continue
 
+                        if (not is_private and request is None and self._skip_studio_notice(video_id, results)):
+                            continue
+
                         # Update metadata if requested
                         self.dom.begin_policy_edit(self.channel_id, video_id, allow_metadata=update_metadata)
                         self._guard_stream_request(self.dom._policy_edit())
                         self.dom._policy_timezone = self.channel_tz
                         self.dom._policy_calendar_required = True
+                        self.dom._policy_confirm_schedule = request is None and not is_private
                         def reserve_before_submit(session):
                             self._guard_stream_request(session)
                             self.tracker.reserve_slot(session.video_id, date_str, time_str, self.channel_tz)
@@ -974,17 +1040,31 @@ class YouTubeShortsScheduler:
 
                         # Schedule the video
                         self._guard_stream_request(self.dom._policy_edit())
+                        from modules.communication.livechat.src.studio_stall import studio_step
+                        from .video_policy import observe_stalled_editor
+                        tab = self.driver.current_window_handle
+                        studio_step(self.channel_id, video_id, "schedule_requested",
+                                    lambda vid=video_id, h=tab: observe_stalled_editor(self.driver, self.channel_id, vid, h))
                         success = self.dom.schedule_video(date_str, time_str)
 
                         if video_id in results['submitted_ids']:
+                            receipt = getattr(self.dom._policy_edit(), 'verified_schedule', None)
+                            if isinstance(receipt, dict) and receipt.get('video_id') == video_id:
+                                self.tracker.record_verified_schedule(receipt)
+                                studio_step(self.channel_id, video_id, "schedule_verified")
+                                if not any(row['video_id'] == video_id for row in results['scheduled']):
+                                    results['scheduled'].append(receipt)
+                                logger.info('[SCHEDULER] Confirmed saved slot for %s at %s Eastern',
+                                            video_id, receipt['schedule_et'], extra={"youtube_channel": self.channel_id})
                             results.setdefault('submission_attempts', []).append({
                                 'video_id': video_id, 'date': date_str, 'time': time_str,
-                                'outcome': 'unknown', 'workflow_returned': bool(success),
+                                'outcome': 'verified' if any(r['video_id'] == video_id for r in results['scheduled'])
+                                           else 'unknown', 'workflow_returned': bool(success),
                             })
-                            logger.info('[SCHEDULER] Schedule submitted; independent readback required')
-                            # A clean editor permits the next distinct clip, but does not
-                            # prove this schedule persisted. Its occupied slot stays reserved.
                             if not self.dom.schedule_editor_clean_after_submit():
+                                results['editor_hold'] = True
+                                results['hold_reason'] = (getattr(self.dom, '_schedule_readback_hold', None)
+                                                          or 'submission_readback_pending')
                                 return True
                         else:
                             results['errors'].append({'video_id': video_id,
@@ -1140,6 +1220,9 @@ class YouTubeShortsScheduler:
             if not self.tracker.sync_from_youtube(inventory['videos'], inventory=inventory):
                 return False
             self.tracker.bind_calendar_timezone(self.channel_tz)
+            self._scheduled_inventory = inventory
+            self._scheduled_handle = (self.driver.current_window_handle if elapsed
+                                      and os.getenv("YT_RECONCILE_ELAPSED_SHORTS") == "1" else None)
             return True
         except VerificationHandoff:
             raise
@@ -1550,7 +1633,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="YouTube Shorts Scheduler")
     parser.add_argument(
         "channel",
-        choices=["move2japan", "undaodu", "foundups", "antifafm"],
+        choices=sorted(CHANNELS),
         help="Channel to schedule for",
     )
     parser.add_argument(

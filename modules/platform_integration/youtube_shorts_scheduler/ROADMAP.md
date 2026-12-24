@@ -1,5 +1,14 @@
 # YouTube Shorts Scheduler - ROADMAP
 
+## Coverage and recovery — 2026-12-24
+
+The operator deployment targets 20 confirmed future Shorts per channel. Its opt-in plan starts in a 20:00–22:00 Tokyo window, projects the varied four-hour cadence onto US Eastern dates and allows at most six new bookings per day per channel. Keep old bookings and reserve uncertain slots. A theoretical six daily slots yield 2,190 opportunities in 2027 per channel. Supply, restrictions and measured channel outcomes determine how many to use.
+
+- Verify the original browser, owner, visibility, notice and editor before edits. Check exact saved fields and time after Save. Do not replay unknown outcomes.
+- Prefer eligible Unlisted work on the most depleted calendars. Unknown inventory needs an observation. If none is eligible, evaluate existing permitted recovery separately. Never change a public video's visibility merely because of low reach.
+- Qualify the full operator-only Ask preparation and notice-review path on a clean release before promotion. Keep editorial review separate from a monetization appeal. No automatic attestation or appeal follows a text edit.
+- Measure eligible supply, confirmed slots, time to the next eligible booking and remaining unknowns. Check DST, clock rollover, channel mixtures and stored work on restart.
+
 ## Pre-save audit follow-through — 2026-11-10
 
 Source now adds metadata completeness and observed audience checks to the existing

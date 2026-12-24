@@ -42,7 +42,9 @@ WSP References:
 from __future__ import annotations
 
 import os
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from random import Random
 from typing import List
 
 import pytz
@@ -65,8 +67,110 @@ def is_move2japan(channel_id: str) -> bool:
     return channel_id in (MOVE2JAPAN_CHANNEL_ID, "move2japan")
 
 
+@dataclass(frozen=True)
+class ChannelInterval:
+    """A stable per-channel plan. Only exact calendar reservations authorize a write."""
+
+    channel_id: str
+    hours: int
+    cap: int
+    first: datetime | None = None
+    width: int = 0  # number of quarter-hour steps in the start window
+
+    @property
+    def slots(self):
+        """Nominal grid for existing configuration readers. Allocation uses slots_on()."""
+        return [f"{hour:02d}:00" for hour in range(0, 24, self.hours)]
+
+    @property
+    def minimum_minutes(self):
+        return self.hours * 60 - (self.width // 2) * 15
+
+    def _cycle(self, day):
+        # Seed once per native channel and cycle date. The next day's first
+        # choice bounds the final gap, even when a worker restarts overnight.
+        def generator(on):
+            return Random(f"{self.channel_id}/{on.isoformat()}")
+
+        rng = generator(day)
+        offset = rng.randint(0, self.width)
+        tomorrow = generator(day + timedelta(days=1)).randint(0, self.width)
+        count = 24 // self.hours
+        swing = self.width // 2
+        start = datetime.combine(day, self.first.time())
+        zone = pytz.timezone(self.first.tzinfo.zone)
+        for i in range(count):
+            if i:
+                reach = (count - i) * swing
+                offset = rng.randint(max(0, offset - swing, tomorrow - reach),
+                                     min(self.width, offset + swing, tomorrow + reach))
+            wall = start + timedelta(hours=i * self.hours, minutes=offset * 15)
+            try:
+                yield zone.localize(wall, is_dst=None)
+            except pytz.InvalidTimeError:
+                continue
+
+    def slots_on(self, et_day):
+        """Project eligible cycles onto one US Eastern date, including rollover."""
+        if not self.first:
+            return self.slots
+        if isinstance(et_day, datetime):
+            et_day = et_day.date()
+        eastern = pytz.timezone(PEAK_SLOTS_TZ)
+        midnight = datetime.combine(et_day, datetime.min.time())
+        local = self.first.tzinfo
+        day = eastern.localize(midnight).astimezone(local).date() - timedelta(days=1)
+        end = eastern.localize(midnight + timedelta(days=1)).astimezone(local).date()
+        clocks = set()
+        while day <= end:
+            if day >= self.first.date():
+                for instant in self._cycle(day):
+                    at = instant.astimezone(eastern)
+                    if at.date() == et_day:
+                        clocks.add(at.strftime("%H:%M"))
+            day += timedelta(days=1)
+        return sorted(clocks)
+
+
+def channel_interval(channel_id: str) -> ChannelInterval | None:
+    """Explicit ET interval and daily limit for an enrolled Shorts calendar."""
+    if not channel_id:
+        return None
+    from modules.infrastructure.shared_utilities.youtube_channel_registry import (
+        get_channel_by_id, get_channel_by_key,
+    )
+    lookup = get_channel_by_id if channel_id.startswith("UC") else get_channel_by_key
+    row = lookup(channel_id) or {}
+    shorts = row.get("shorts") or {}
+    if "interval_hours" not in shorts and "start_window" in shorts:
+        raise ValueError("shorts.start_window requires interval_hours")
+    if "interval_hours" not in shorts:
+        return None
+    hours = shorts["interval_hours"]
+    if type(hours) is not int or hours < 3 or 24 % hours:
+        raise ValueError("shorts.interval_hours must divide 24 and be at least 3")
+    cap = max(0, min(24 // hours, shorts["max_per_day"]))
+    if "start_window" not in shorts:
+        return ChannelInterval(row["id"], hours, cap)
+    window = shorts["start_window"]
+    try:
+        day = date.fromisoformat(window["first_date"])
+        start, end = (datetime.combine(day, datetime.strptime(window[k], "%H:%M").time())
+                      for k in ("earliest", "latest"))
+        width = int((end - start).total_seconds() // 900)
+        if (start.minute % 15 or end.minute % 15 or not 2 <= width < hours * 4
+                or hours == 24 or width % 2 or not row["id"]):
+            raise ValueError
+        first = pytz.timezone(window["timezone"]).localize(start, is_dst=None)
+    except (KeyError, TypeError, ValueError, AttributeError, pytz.InvalidTimeError) as exc:
+        raise ValueError("invalid shorts.start_window") from exc
+    return ChannelInterval(row["id"], hours, cap, first, width)
+
+
 def require_same_date_cadence(channel_id: str, channel_tz: str, on_date: datetime) -> None:
     """Fail closed where the legacy date ledger cannot represent ET rollover."""
+    if channel_interval(channel_id):
+        raise ValueError("interval scheduling requires an exact calendar")
     if not is_move2japan(channel_id):
         return
     if not channel_tz:
@@ -87,6 +191,9 @@ def get_peak_slots_et(channel_id: str = "") -> List[str]:
     e.g. "08:00,12:00,20:00"); otherwise returns the researched defaults.
     Malformed env values fall back to the defaults (fail-safe).
     """
+    interval = channel_interval(channel_id)
+    if interval:
+        return interval.slots
     if is_move2japan(channel_id):
         return [f"{hour:02d}:00" for hour in range(8, 23, 2)]
     raw = os.getenv(PEAK_SLOTS_ENV, "").strip()

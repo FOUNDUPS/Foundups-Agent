@@ -1,5 +1,9 @@
 # FoundUps Vision - ModLog
 
+## Bounded Studio observation — 2026-12-24
+
+Added isolated notice and Save-control readings for the DAE. Only recognized labels leave the observer. No image is retained.
+
 ## 2026-12-24 — YouTube DAE repair and local review
 
 The resident UI-TARS model can return a bounded hypothesis and a read-only next check for a Studio incident. The caller records unavailable inference explicitly. The diagnostic has no browser controls.

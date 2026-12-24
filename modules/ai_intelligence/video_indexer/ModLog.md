@@ -1,5 +1,9 @@
 # Video Indexer Module - Modification Log
 
+## Studio review and indexed source selection — 2026-12-24
+
+Extended transcript_ask, the metadata database and clip generation. Verify identity and source before reuse. Preserve authored links and separate views from dated evidence and editorial ratings.
+
 ## 2026-12-24 — Ask Studio prompt identity
 
 Read the native title field when constructing a video-specific Ask Studio question. The surrounding control can include a field caption that changes the prompt fingerprint.

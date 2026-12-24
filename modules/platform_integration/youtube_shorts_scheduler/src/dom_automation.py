@@ -2804,14 +2804,15 @@ class YouTubeStudioDOM:
             session.audience = target
 
     def _guard_policy_save(self):
-        from .video_policy import DETAIL_SNAPSHOT_SCRIPT, scheduling_policy, VideoPolicyBlocked, audit_schedule
+        from .video_policy import DETAIL_SNAPSHOT_SCRIPT, SCHEDULE_SNAPSHOT_SCRIPT, scheduling_policy, VideoPolicyBlocked, audit_schedule
         session = self._policy_edit()
         desired = session.desired(self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT))
         self._write_policy_fields(desired)
-        snapshot = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        scheduling = getattr(self, "_policy_scheduling", False)
+        snapshot = self.driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT if scheduling else DETAIL_SNAPSHOT_SCRIPT)
         if session.desired(snapshot) != desired:
             raise VideoPolicyBlocked("policy_changed_during_restore")
-        if getattr(self, "_policy_scheduling", False):
+        if scheduling:
             session.policies["scheduling"] = scheduling_policy(
                 session.channel_id, session.video_id, getattr(self, "_policy_cycle_attempts", 0))
             audit_schedule(session, snapshot)
@@ -2890,10 +2891,24 @@ class YouTubeStudioDOM:
         """Conditional same-tab clean reload; never discard a foreign draft/prompt."""
         from .video_policy import DETAIL_SNAPSHOT_SCRIPT, detail_identity, verify_metadata_save
         session = self._policy_edit()
+        self._schedule_readback_hold = None
         try:
             def clean_save(driver):
                 before = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
                 detail_identity(before, session.channel_id, session.video_id)
+                if (session.requested_schedule and session.window_handle
+                        and driver.current_window_handle == session.window_handle
+                        and before.get("prompt_open") is True
+                        and all(before.get(k) == v for k, v in session.staged.items())
+                        and driver.execute_script("""
+                            const ds=[...document.querySelectorAll('tp-yt-paper-dialog,[role=alertdialog]')]
+                              .filter(n=>n.getClientRects().length);
+                            return ds.length===1 && ds[0].matches('ytcp-prechecks-warning-dialog tp-yt-paper-dialog')
+                              && /visibility and monetization may be restricted/i.test(ds[0].innerText);
+                        """) is True):
+                    self._schedule_readback_hold = "visibility_monetization_warning"
+                    logger.warning("[DOM] Studio precheck warning retained without publication confirmation")
+                    raise ValueError("visibility_monetization_warning")
                 if (not session.window_handle or driver.current_window_handle != session.window_handle
                         or before.get("prompt_open") is not False
                         or any(before.get(key) != value for key, value in session.staged.items())):
@@ -2915,6 +2930,13 @@ class YouTubeStudioDOM:
             if (self.driver.current_window_handle != session.window_handle
                     or after.get("save_disabled") is not True or after.get("prompt_open") is not False):
                 return False
+            if (session.submitting and session.requested_schedule and
+                    getattr(self, '_policy_confirm_schedule', False) is True and
+                    getattr(self, '_policy_calendar_required', False) is True):
+                from .schedule_readback import confirm_reopened_schedule
+                session.verified_schedule = confirm_reopened_schedule(self, session)
+                if session.verified_schedule:
+                    return True
             return verify_metadata_save(session, after)
         except VerificationHandoff:
             raise
@@ -2930,6 +2952,11 @@ class YouTubeStudioDOM:
                 or snapshot.get("save_disabled") is not True or snapshot.get("prompt_open") is not False):
             return False
         return snapshot
+
+    def read_clean_schedule(self, session, expected):
+        """Inspect the saved visibility picker on this exact clean details editor."""
+        from .schedule_readback import read_clean_schedule
+        return read_clean_schedule(self, session, expected)
 
     def _edit_title_unchecked(self, new_title: str):
         """Edit video title."""
@@ -3035,8 +3062,7 @@ class YouTubeStudioDOM:
                     pass
                 self._submit_policy_save(el.click)
                 time.sleep(2.0)
-                self._readback_policy_save()
-                return
+                return self._readback_policy_save()
             except VerificationHandoff:
                 raise
             except Exception as exc:
@@ -3084,8 +3110,7 @@ class YouTubeStudioDOM:
             ))
             if isinstance(clicked, dict) and clicked.get("clicked"):
                 time.sleep(2.0)
-                self._readback_policy_save()
-                return
+                return self._readback_policy_save()
         except VerificationHandoff:
             raise
         except Exception as exc:
@@ -3860,16 +3885,16 @@ class YouTubeStudioDOM:
         finally:
             self._policy_scheduling = False
 
-    def verify_schedule_timezone(self):
+    def verify_schedule_timezone(self, expected=None):
         """Observe the existing timezone control; never change it to match config.
 
         A local default needs Studio's own tooltip, the browser's IANA zone,
         and agreeing current offsets. An offset by itself never qualifies.
         """
-        if not getattr(self, '_policy_calendar_required', False):
+        if expected is None and not getattr(self, '_policy_calendar_required', False):
             return
         from .video_policy import PreSaveAuditBlocked
-        expected = getattr(self, '_policy_timezone', None)
+        expected = expected or getattr(self, '_policy_timezone', None)
         aliases = {'Asia/Tokyo': {'Tokyo', 'Japan Standard Time'},
                    'America/New_York': {'New York', 'Eastern Time (US & Canada)'}}
         try:
@@ -3919,19 +3944,20 @@ class YouTubeStudioDOM:
             if not expected or label not in {expected, *aliases.get(expected, set())}:
                 raise ValueError('timezone_identity_mismatch')
             self._schedule_timezone_verified = True
+            return expected
         except VerificationHandoff:
             raise
         except Exception as exc:
             self._schedule_timezone_verified = False
             raise PreSaveAuditBlocked('presave_audit:studio_timezone_unverified') from exc
 
-    def verify_schedule_picker(self):
+    def verify_schedule_picker(self, expected=None):
         """Observe committed picker values after typing, before any Done/Save."""
-        if not getattr(self, '_policy_calendar_required', False):
+        if expected is None and not getattr(self, '_policy_calendar_required', False):
             return
         from .video_policy import PreSaveAuditBlocked
         self._schedule_picker_verified = None
-        wanted = self._policy_edit().requested_schedule
+        wanted = expected if expected is not None else self._policy_edit().requested_schedule
         try:
             observed = self.driver.execute_script("""
                 const visible = e => !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length));
@@ -3943,9 +3969,16 @@ class YouTubeStudioDOM:
                 const radios = Array.from(scope.querySelectorAll('tp-yt-paper-radio-button[name="PUBLISH_FROM_PRIVATE"]')).filter(visible);
                 const dates = Array.from(picker.querySelectorAll('#datepicker-trigger div.left-container')).filter(visible);
                 const times = Array.from(picker.querySelectorAll('#time-of-day-container input')).filter(visible);
-                const invalid = Array.from(scope.querySelectorAll('[aria-invalid="true"], [invalid]')).some(visible);
-                if (radios.length !== 1 || dates.length !== 1 || times.length !== 1) return null;
-                return {selected: radios[0].checked === true || radios[0].getAttribute('aria-checked') === 'true',
+                const invalid = scope.getAttribute('second-container-style') === 'error' ||
+                    Array.from(scope.querySelectorAll('[aria-invalid="true"], [invalid]')).some(visible);
+                if (radios.length > 1 || dates.length !== 1 || times.length !== 1) return null;
+                // Same expanded Schedule variant already handled by select_schedule_option.
+                const selected = radios.length ? radios[0].checked === true || radios[0].getAttribute('aria-checked') === 'true'
+                    : !scope.querySelector('[name="PUBLISH_FROM_PRIVATE"]') &&
+                      picker.matches('#second-container #publish-from-private-non-sponsor > ytcp-visibility-scheduler') &&
+                      visible(scope.querySelector('#first-container-expand-button')) &&
+                      !visible(scope.querySelector('#second-container-expand-button'));
+                return {selected,
                         date: (dates[0].innerText || dates[0].textContent || '').trim(),
                         time: (times[0].value || '').trim(), invalid};
             """)
@@ -3957,6 +3990,10 @@ class YouTubeStudioDOM:
                 if datetime.strptime(observed[key], pattern) != datetime.strptime(wanted[key], pattern):
                     raise ValueError('picker_value_mismatch')
             self._schedule_picker_verified = dict(wanted)
+            date = datetime.strptime(observed['date'], '%b %d, %Y')
+            clock = datetime.strptime(observed['time'], '%I:%M %p')
+            return {'date': f'{date:%b} {date.day}, {date.year}',
+                    'time': f'{clock.hour % 12 or 12}:{clock:%M %p}', 'visibility': 'scheduled'}
         except VerificationHandoff:
             raise
         except Exception as exc:
@@ -4014,7 +4051,11 @@ class YouTubeStudioDOM:
 
         total_time = time_module.time() - workflow_start
         timing_summary = ", ".join(f"{n}:{t:.1f}s" for n, t in step_times)
-        logger.info(f"[DOM] Scheduled {date_str} {time_str} in {total_time:.1f}s [{timing_summary}]")
+        if getattr(self, '_policy_confirm_schedule', False) is True:
+            confirmed = bool(self._policy_edit().verified_schedule)
+            logger.info('[DOM] Saved schedule readback %s after %.1fs', 'verified' if confirmed else 'unknown', total_time)
+            return confirmed
+        logger.info(f"[DOM] Schedule workflow returned in {total_time:.1f}s [{timing_summary}]")
         return True
 
     def update_video_tags(self, video_id: str, tags: List[str]) -> bool:

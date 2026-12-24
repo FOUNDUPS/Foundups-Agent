@@ -297,6 +297,7 @@ class AskResult:
     response_video_id: Optional[str] = None
     identity_verified: bool = False
     response_sha256: Optional[str] = None
+    capture: Optional[str] = None
 
 
 class StudioAskIndexer:
@@ -673,9 +674,11 @@ Give a brief category and a few mood/genre topics only.""",
         safe_title = (title or "").replace('"', "'").strip()
         return (
             f'Analyze the video titled "{safe_title}" (video id {video_id}, '
-            f"studio.youtube.com/video/{video_id}). Respond ONLY with a JSON "
+            f"studio.youtube.com/video/{video_id}). Use only this clip, even if other videos share its title. "
+            "Write a distinct factual title of at most 100 characters and a short viewer description. "
+            "Use searchable topic terms and real timestamps. Respond ONLY with a JSON "
             f'index: {{"source_video_id":"{video_id}",'
-            '"content_category":"...","topics":["..."],'
+            '"content_category":"...","topics":["..."],"suggested_title":"...","viewer_description":"...",'
             '"segments":[{"time":"0:00","topic":"...","summary":"..."}]}'
         )
 
@@ -872,6 +875,7 @@ Give a brief category and a few mood/genre topics only.""",
                     "response_video_id": ask_result.response_video_id,
                     "identity_verified": ask_result.identity_verified,
                     "response_sha256": ask_result.response_sha256,
+                    **({"capture": ask_result.capture} if getattr(ask_result, "capture", None) else {}),
                 },
                 # Ask Studio/Gemini text is an index/teacher label, not a
                 # verbatim 012 utterance. It is retrieval-eligible but must not
@@ -1558,7 +1562,8 @@ Give a brief category and a few mood/genre topics only.""",
                     # Real answer unchanged since last poll -> may be done.
                     stable_count += 1
                     if stable_count >= self.RESPONSE_STABLE_POLLS:
-                        # Stabilized: stopped growing for N consecutive polls.
+                        # A timed-out partial response never authorizes metadata reuse.
+                        self._settled_answer = (prompt, answer_text)
                         break
                 else:
                     # Still streaming (answer grew/changed) -> reset stability.
@@ -1871,6 +1876,21 @@ Give a brief category and a few mood/genre topics only.""",
         )
         return False
 
+    def _verified_answer_editor(self, channel_id, video_id, handle):
+        """Restrict reuse to the native owner and exact unchanged details tab."""
+        from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
+            DETAIL_SNAPSHOT_SCRIPT, detail_identity, VideoPolicyBlocked,
+        )
+        if self.driver.current_window_handle != handle:
+            return False
+        snap = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        try:
+            detail_identity(snap, channel_id, video_id)
+        except VideoPolicyBlocked:
+            return False
+        return (self.driver.current_window_handle == handle and snap.get("save_disabled") is True
+                and snap.get("prompt_open") is False and self.driver.current_url == snap["url"])
+
     async def ask_about_video(
         self,
         video_id: str,
@@ -2031,6 +2051,11 @@ Give a brief category and a few mood/genre topics only.""",
             # PRIMARY prompt: NAME the exact video (title+id+url) + request JSON.
             # Falls back to ask_prompt only if no title resolved (still id-pinned).
             primary_prompt = self._build_video_prompt(title, video_id)
+            from modules.communication.livechat.src.studio_stall import studio_step
+            from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import observe_stalled_editor
+            ask_tab = getattr(self.driver, "current_window_handle", None)
+            studio_step(resolved_channel_id, video_id, "ask_requested",
+                        lambda: observe_stalled_editor(self.driver, resolved_channel_id, video_id, ask_tab))
 
             # ---- PRIMARY PATH: Ask Studio header + READINESS GATE + NEW-TAB
             # RETRY ON BLANK (the live-proven loop). Never type into a blank
@@ -2226,6 +2251,7 @@ Give a brief category and a few mood/genre topics only.""",
             # _scrape_ask_response strips the persistent greeting/suggestions +
             # processing + disclaimer and returns ONLY the answer block. Fails
             # closed. ----
+            self._settled_answer = None
             if used_ask_studio:
                 response_text = await self._scrape_ask_response(
                     primary_prompt,
@@ -2345,6 +2371,14 @@ Give a brief category and a few mood/genre topics only.""",
                 f" (raw={content_category_raw!r}, identity_verified={identity_verified})"
             )
 
+            capture = None
+            if (used_ask_studio and ask_tab and identity_verified
+                    and self._settled_answer == (primary_prompt, response_text)
+                    and self._verified_answer_editor(resolved_channel_id, video_id, ask_tab)):
+                from .ask_answer import answer_summary
+                if answer_summary(response_text, video_id):
+                    capture = "settled_studio_edit_answer"
+
             # TAB CLEANUP (step 7): close any retry tabs THIS flow opened, leaving
             # the operator session clean (success path).
             self._cleanup_created_tabs()
@@ -2360,7 +2394,7 @@ Give a brief category and a few mood/genre topics only.""",
                 content_category_raw=content_category_raw,
                 response_video_id=response_video_id,
                 identity_verified=identity_verified,
-                response_sha256=self._response_sha256(response_text),
+                response_sha256=self._response_sha256(response_text), capture=capture,
             )
 
         except Exception as e:
@@ -2563,7 +2597,8 @@ Give a brief category and a few mood/genre topics only.""",
                             skipped += 1
                             continue
                         pending_ids.append(candidate_id)
-                    video_ids = pending_ids[:max_videos]
+                    from .archive_discovery import rank_catalog_work
+                    video_ids = rank_catalog_work(pending_ids, channel_id, INDEX_ROOT)[:max_videos]
 
                 if live_videos:
                     logger.info(f"[STUDIO-ASK] Found {len(live_videos)} LIVE videos (prioritized)")
@@ -2587,12 +2622,15 @@ Give a brief category and a few mood/genre topics only.""",
             # Index each video
             index_root = INDEX_ROOT
             store = VideoIndexStore(base_path=str(index_root / channel_key))
+            from modules.communication.livechat.src.studio_stall import studio_halted, studio_step
             for vid_id in video_ids:
+                if studio_halted():
+                    return {"channel_id": channel_id, "indexed": sum(r.success for r in results), "error": "studio_paused"}
                 result = await self.ask_about_video(
                     vid_id, channel_entry=channel_entry, channel_id=channel_id
                 )
                 results.append(result)
-                
+                studio_step(channel_id, vid_id, "answer_received" if result.success else "answer_unavailable")
                 if result.success:
                     logger.info(f"[STUDIO-ASK] ✅ {vid_id}: {len(result.topics)} topics")
 
@@ -2825,6 +2863,9 @@ async def run_video_indexing_cycle(
         passes = _resolve_index_passes(channel_id)
         pass_results = []
         for content_type in passes:
+            from modules.communication.livechat.src.studio_stall import studio_halted
+            if studio_halted():
+                return {"total_indexed": sum(r.get("indexed", 0) for r in results.values()), "error": "studio_paused"}
             # Per-pass try/except so one pass failing does not abort the other.
             try:
                 pass_result = await indexer.index_channel_videos(

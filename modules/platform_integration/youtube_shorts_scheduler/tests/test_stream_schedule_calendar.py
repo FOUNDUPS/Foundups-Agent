@@ -61,6 +61,20 @@ class Pages:
         self.index += 1
 
 
+def test_all_unlisted_reconciliation_requires_complete_pages_and_keeps_title_rule_distinct():
+    first, second = page([row()]), page([row(OTHER, "other clip")])
+    first["next_page"], second["previous_page"] = True, True
+    result = inv.collect_unlisted_inventory(Pages(first, second), CHANNEL)
+    assert result["complete"] and result["video_ids"] == [VIDEO, OTHER]
+    assert result["selection_basis"] == "all_unlisted_shorts" and result["diagnostics"]["rows_seen"] == 2
+    assert result["videos"] == [row(), row(OTHER, "other clip")]
+    for last in (RuntimeError("busy"), page([row()])):
+        fail = inv.collect_unlisted_inventory(Pages(first, last), CHANNEL)
+        assert not fail["complete"] and not fail["video_ids"] and not fail.get("videos")
+    assert not inv.collect_unlisted_inventory(Pages(first), CHANNEL, should_stop=lambda: True)["complete"]
+    assert not inv.collect_unlisted_title_inventory(Pages(first), CHANNEL, None)["complete"]
+
+
 def test_all_exact_title_matches_across_pages_only():
     first, second = page([row(), row('c' * 11, TITLE + ' extra')]), page([row(OTHER)])
     first['next_page'], second['previous_page'] = True, True

@@ -1,3 +1,9 @@
+## Progress, observation and action — 2026-12-24
+
+YouTubeDAEHeartbeat emits a studio object keyed by active browser with phase, stage, changes, silent_seconds and inspection_requested. Only a successful write advances the pulse clock. Per-video work tokens are internal. No titles, answers, screenshots or video IDs appear in that object.
+
+The AutoModeratorDAE owns scheduling and indexing stop events. It may inspect the last bound control through UI-TARS and issue a cooperative hold. A late observation cannot stop a different activity. The existing STUDIO-STALL reader accepts bounded reason and visual codes for local WRE review. Heartbeat telemetry never submits a browser action, account rotation, chat announcement or code fix.
+
 ## Frozen stream scheduling — 2026-11-10
 
 The existing private manifest adds `schedule_stream_shorts`: freeze a confirmed

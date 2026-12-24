@@ -62,6 +62,8 @@ def audit_schedule(session, snapshot):
     import pytz
     from .schedule_inventory import _date_value, _time_value
     session.check(snapshot)
+    if snapshot.get("earnings_notice"):
+        raise PreSaveAuditBlocked("presave_audit:" + snapshot["earnings_notice"])
     issues = metadata_audit_issues(snapshot.get("title"), snapshot.get("description"))
     if issues:
         raise PreSaveAuditBlocked("presave_audit:" + ",".join(issues))
@@ -103,6 +105,102 @@ def read_policy(channel_id, video_id=None, *, surface):
     if not isinstance(policy, dict) or policy.get("available") is not True or policy.get("blocked"):
         raise VideoPolicyBlocked("policy_unavailable_or_blocked")
     return policy
+
+
+def observe_stalled_editor(driver, channel_id, video_id, handle):
+    """One read-only look at a still-owned Save control. Never inspect a whole tab or an auth page."""
+    import base64
+    from modules.infrastructure.foundups_vision.src.ui_tars_bridge import _read_studio_crop
+
+    def sample():
+        if (not handle or driver.current_window_handle != handle
+                or driver.current_url != f"https://studio.youtube.com/video/{video_id}/edit"):
+            return
+        snapshot = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        detail_identity(snapshot, channel_id, video_id)
+        if snapshot.get("prompt_open") is not False:
+            return
+        return driver.execute_script(DETAIL_ACTION_SCRIPT + """
+            if (document.visibilityState !== "visible" || window.top !== window) return null;
+            const el = studioDetailAction('Save');
+            if (!el || !el.isConnected || !el.getClientRects().length) return null;
+            const r = el.getBoundingClientRect();
+            if (r.left<0 || r.top<0 || r.right>innerWidth || r.bottom>innerHeight ||
+                r.width<6 || r.height<6 || r.width>200 || r.height>60 ||
+                !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))) return null;
+            return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height};
+        """)
+    clip = sample()
+    if not clip:
+        return "unavailable"
+    zoom = driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"]
+    if zoom.get("scale") != 1 or not 0.25 <= zoom.get("zoom", 0) <= 5 or sample() != clip:
+        return "unavailable"
+    bounds = {k: v * zoom["zoom"] for k, v in clip.items()}
+    shot = driver.execute_cdp_cmd("Page.captureScreenshot", dict(
+        format="png", clip=dict(bounds, scale=1), captureBeyondViewport=False))
+    if sample() != clip or driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"] != zoom:
+        return "unavailable"
+    return _read_studio_crop(base64.b64decode(shot["data"], validate=True), "editor")
+
+
+def scheduling_notice(driver, channel_id, video_id, *, check_visual=False, on_observation=None):
+    """Inspect a clean editor. Never click, navigate or use a prediction to authorize a save."""
+    import base64
+
+    handle = driver.current_window_handle
+
+    def read_snapshot():
+        snap = driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT)
+        detail_identity(snap, channel_id, video_id)
+        if (not handle or driver.current_window_handle != handle or snap.get("prompt_open") is not False
+                or snap.get("save_disabled") is not True):
+            raise VideoPolicyBlocked("notice_editor_changed")
+        return snap
+
+    initial = read_snapshot()
+    notice = initial.get("earnings_notice")
+    if on_observation is not None:
+        on_observation(initial["title"], initial["description"], notice)
+
+    def read():
+        return read_snapshot().get("earnings_notice")
+    if notice is None or (notice == "no_ad_earnings" and not check_visual):
+        return notice, "native"
+    from modules.infrastructure.foundups_vision.src.ui_tars_bridge import observe_earnings_notice
+
+    def crop():
+        return driver.execute_script("""
+            const nodes=[...document.querySelectorAll(
+                'ytcp-video-metadata-editor-sidepanel ytcp-video-metadata-notices ytcp-video-notices')]
+                .filter(n=>n.getClientRects().length && getComputedStyle(n).visibility==='visible');
+            if(nodes.length!==1) return null;
+            const n=nodes[0], r=n.getBoundingClientRect();
+            if(r.left<0 || r.top<0 || r.right>innerWidth || r.bottom>innerHeight ||
+               r.width<1 || r.height<1 || n.closest('[contenteditable]')) return null;
+            for(const x of [r.left+1,r.left+r.width/2,r.right-1])
+                for(const y of [r.top+1,r.top+r.height/2,r.bottom-1])
+                    if(!n.contains(document.elementFromPoint(x,y))) return null;
+            return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height};
+        """)
+
+    visual = "unavailable"
+    rect = crop()
+    if rect:
+        viewport = driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"]
+        zoom = viewport.get("zoom")
+        if viewport.get("scale") == 1 and type(zoom) in (float, int) and 0.25 <= zoom <= 5 and read() == notice:
+            clip = {k: v * zoom for k, v in rect.items()}
+            image = driver.execute_cdp_cmd("Page.captureScreenshot", {
+                "format": "png", "clip": dict(clip, scale=1), "captureBeyondViewport": False})
+            if (read() == notice and crop() == rect and
+                    driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"] == viewport):
+                visual = observe_earnings_notice(base64.b64decode(image["data"], validate=True))
+    if read() != notice:
+        raise VideoPolicyBlocked("notice_changed")
+    if visual == "no_ad_earnings":
+        notice = visual
+    return notice, visual
 
 
 def observe(policy, *, surface, channel_id, video_id=None, outcome, detail=None):
@@ -154,6 +252,7 @@ class EditSession:
     window_handle: str | None = None
     requested_schedule: dict | None = None
     draft_sha256: str | None = None
+    verified_schedule: dict | None = None
     audience: bool | None = None
 
     @classmethod
@@ -307,6 +406,23 @@ return {channel_id: ids.length === 1 ? ids[0] : null, url: window.location.href,
  audience_ready: audienceReady,
  title: text('ytcp-social-suggestions-textbox#title-textarea #textbox'),
  description: text('ytcp-social-suggestions-textbox#description-textarea #textbox')};
+"""
+
+# Keep the shared editor snapshot unchanged. Inspect the notice on the
+# same DOM turn as the schedule decision, including its final pre-save check.
+SCHEDULE_SNAPSHOT_SCRIPT = "const details = (() => {\n" + DETAIL_SNAPSHOT_SCRIPT + r"""
+})();
+// Only Studio's visible native Notices widget is evidence. Never search authored fields.
+const notices = [...document.querySelectorAll(
+    'ytcp-video-metadata-editor-sidepanel ytcp-video-metadata-notices ytcp-video-notices')]
+    .filter(n => n.getClientRects().length && getComputedStyle(n).visibility === 'visible');
+const noticeLabels = notices.flatMap(n => n.innerText.split(/\r?\n/))
+    .map(s => s.trim().replace(/\s+/g, ' ').toLowerCase());
+const earningsNotice = noticeLabels.includes('no ad earnings') ? 'no_ad_earnings' :
+    (notices.length && (!noticeLabels.some(Boolean) || notices.some(n =>
+        n.getAttribute('aria-busy') === 'true') || noticeLabels.some(s => /ad earnings/.test(s)))
+        ? 'earnings_notice_unverified' : null);
+return {...details, earnings_notice: earningsNotice};
 """
 
 INLINE_SNAPSHOT_SCRIPT = DETAIL_SNAPSHOT_SCRIPT.split("function text(")[0] + r"""

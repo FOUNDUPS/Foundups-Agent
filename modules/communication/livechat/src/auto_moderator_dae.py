@@ -1421,7 +1421,7 @@ class AutoModeratorDAE:
         scheduler_stop_event: threading.Event = None,
     ):
         """
-        Per-browser engagement loop: Comments → Scheduling → Sleep.
+        Per-browser engagement loop: Scheduling → Indexing → Comments → Sleep.
 
         2026-01-30: Each browser independently cycles through its own channels.
         Chrome and Edge run in parallel — neither blocks the other.
@@ -1441,12 +1441,13 @@ class AutoModeratorDAE:
             scheduler_stop_event: threading.Event to signal scheduler thread to stop
         """
         tag = browser_name.upper()
-        from modules.communication.livechat.src.studio_stall import report_schedule_stall, report_stall
+        from modules.communication.livechat.src.studio_stall import report_schedule_stall, report_stall, schedule_receipts
+        from .studio_stall import begin_studio, finish_studio
         stall_episodes = {}
         cycle_count = 0
         interval_seconds = interval_minutes * 60
 
-        logger.info(f"[{tag}-LOOP] Browser loop STARTED — cycling Comments → Scheduling every {interval_minutes} min")
+        logger.info(f"[{tag}-LOOP] Browser loop STARTED — cycling Scheduling → Indexing → Comments every {interval_minutes} min")
 
         while True:
             try:
@@ -1457,6 +1458,224 @@ class AutoModeratorDAE:
                 logger.info(f"[{tag}-LOOP] CYCLE #{cycle_count} STARTING")
                 logger.info(f"[{tag}-LOOP]   Shorts scheduling: {'ENABLED' if self._shorts_scheduler_available else 'UNAVAILABLE'}")
                 logger.info("=" * 60)
+
+                # ============================================
+                # PHASE 3: SHORTS SCHEDULING (this browser only)
+                # ============================================
+                phase3_start = time.time()
+                shorts_enabled = os.getenv("YT_SHORTS_SCHEDULING_ENABLED", "true").lower() in ("1", "true", "yes")
+                scheduled_count = 0
+                error_count = 0
+                results = None
+                schedule_settled = not shorts_enabled
+                repeated_block = False
+                pending_count = 0
+
+                logger.info(f"[{tag}-LOOP] PHASE 3: SHORTS SCHEDULING")
+                logger.info(f"[{tag}-LOOP]   Enabled: {shorts_enabled} | Module: {self._shorts_scheduler_available}")
+
+                if not shorts_enabled:
+                    logger.info(f"[{tag}-LOOP] PHASE 3 SKIPPED: disabled")
+                elif not self._shorts_scheduler_available:
+                    logger.warning(f"[{tag}-LOOP] PHASE 3 SKIPPED: module unavailable")
+                else:
+                    # 2026-02-01: Acquire browser lock for Phase 3 to prevent
+                    # contention if next cycle's Phase 1 starts while this is running.
+                    if browser_lock:
+                        logger.info(f"[{tag}-LOOP] PHASE 3: Acquiring browser lock...")
+                        await browser_lock.acquire()
+                        logger.info(f"[{tag}-LOOP] PHASE 3: Browser lock ACQUIRED")
+
+                    # Clear stop event at start (fresh for this cycle)
+                    if scheduler_stop_event:
+                        scheduler_stop_event.clear()
+
+                    schedule_activity = begin_studio(self, browser_name, "scheduling", scheduler_stop_event)
+                    scheduler_stop_event = schedule_activity.stop
+                    try:
+                        from modules.platform_integration.youtube_shorts_scheduler.scripts.launch import run_multi_channel_scheduler
+                        max_shorts = int(os.getenv("YT_SHORTS_PER_CYCLE", "9999"))
+
+                        phase3_timeout = int(os.getenv("YT_SHORTS_PHASE3_TIMEOUT", "3600"))  # 60 min default
+                        manifest_queue = getattr(self, 'operator_manifest_queue', None)
+                        stream_requests = (manifest_queue.get_pending_stream_schedule_requests()
+                                           if manifest_queue is not None else [])
+                        logger.info(f"[{tag}-LOOP] Running scheduler for {browser_name} (max {max_shorts}/ch, timeout={phase3_timeout}s)...")
+
+                        # run_multi_channel_scheduler uses asyncio.run() internally,
+                        # so it must run in a thread to avoid nested event loop.
+                        # HARDENED: timeout prevents infinite hang on browser stall.
+                        # 2026-02-01: stop_event lets us tell the thread to stop
+                        # if the timeout fires (threads can't be interrupted directly).
+                        request_worker = None
+                        try:
+                            if stream_requests:
+                                request_worker = asyncio.create_task(asyncio.to_thread(
+                                    run_multi_channel_scheduler, browser=browser_name,
+                                    mode="schedule", max_per_channel=max_shorts,
+                                    stop_event=scheduler_stop_event,
+                                    stream_schedule_requests=stream_requests,
+                                ))
+                                results = await asyncio.wait_for(asyncio.shield(request_worker), timeout=phase3_timeout)
+                            else:
+                                request_worker = asyncio.create_task(asyncio.to_thread(
+                                    run_multi_channel_scheduler, browser=browser_name,
+                                    mode="schedule", max_per_channel=max_shorts,
+                                    stop_event=scheduler_stop_event,
+                                ))
+                                results = await asyncio.wait_for(asyncio.shield(request_worker), timeout=phase3_timeout)
+                        except asyncio.TimeoutError:
+                            report_stall(stall_episodes, browser_name, "scheduling", "timeout")
+                            logger.error(f"[{tag}-LOOP] PHASE 3 TIMEOUT after {phase3_timeout}s")
+                            # Signal the owned thread and wait for it to settle below.
+                            if scheduler_stop_event:
+                                scheduler_stop_event.set()
+                                logger.warning(f"[{tag}-LOOP] PHASE 3: Stop signal SENT to scheduler thread")
+                            results = None
+                        except asyncio.CancelledError:
+                            if request_worker is not None:
+                                if scheduler_stop_event:
+                                    scheduler_stop_event.set()
+                            raise
+                        finally:
+                            if request_worker is not None:
+                                if not request_worker.done() and scheduler_stop_event:
+                                    scheduler_stop_event.set()
+                                # Existing settlement owner retains the browser
+                                # lock even through repeated cancellation.
+                                if await _await_owned_completion(request_worker):
+                                    raise asyncio.CancelledError()
+                                if stream_requests and not request_worker.cancelled():
+                                    if request_worker.exception() is not None:
+                                        results = {'operator_handoff_required': True}
+                                    elif results is None:
+                                        results = request_worker.result()
+
+                        channels = results.get("channels") if isinstance(results, dict) else None
+                        schedule_settled = (bool(channels) and isinstance(channels, dict) and not stream_requests
+                                            and not any(results.get(k) for k in ("error", "operator_handoff_required",
+                                                "aborted_by_stop_signal", "abort", "not_attempted_channels")))
+                        submitted_count = pending_count = 0
+                        for row in channels.values() if isinstance(channels, dict) else ():
+                            if not isinstance(row, dict):
+                                schedule_settled = False
+                                continue
+                            sent, saved = schedule_receipts(row)
+                            submitted_count += len(sent)
+                            scheduled_count += len(saved)
+                            pending_count += len((sent | set(row.get("reserved_ids") or [])) - saved)
+                            error_count += row.get("total_errors", 0)
+                            confirmed = (saved and row.get("status") == "verified"
+                                         and row.get("saved_state_verified") is True)
+                            empty = (not sent and not row.get("scheduled") and not row.get("total_scheduled")
+                                     and row.get("status") == "no_eligible_candidates"
+                                     and (row.get("unlisted_inventory") or {}).get("complete") is True
+                                     and row["unlisted_inventory"].get("remaining") == 0)
+                            if (not row.get("channel_id") or row.get("channel_id") != row.get("requested_channel_id")
+                                    or row.get("error") or row.get("errors") or row.get("hold_reason")
+                                    or row.get("editor_hold") or not (confirmed or empty)):
+                                schedule_settled = False
+                        phase3_elapsed = time.time() - phase3_start
+                        schedule_settled = schedule_settled and not error_count and not pending_count
+                        if schedule_settled:
+                            stall_episodes.pop("scheduling", None)
+                        elif not stream_requests and not (isinstance(results, dict) and results.get("aborted_by_stop_signal")):
+                            repeated_block = report_schedule_stall(
+                                stall_episodes, browser_name, "submission_readback_pending" if pending_count else "blocked_or_failed",
+                                results, submitted=submitted_count, verified=scheduled_count)
+                        logger.info("[%s-LOOP] Scheduling verified=%s submitted=%s pending=%s errors=%s",
+                                    tag, scheduled_count, submitted_count, pending_count, error_count)
+
+                        # Update DAE-level tracking (thread-safe: only one browser writes at a time per its own loop)
+                        self._shorts_total_cycles += 1
+                        self._shorts_total_scheduled += scheduled_count
+                        self._shorts_last_cycle_result = {
+                            "timestamp": datetime.now().isoformat(),
+                            "cycle": cycle_count,
+                            "browser": browser_name,
+                            "total_scheduled": scheduled_count,
+                            "total_errors": error_count,
+                            "elapsed_seconds": phase3_elapsed,
+                        }
+
+                        if schedule_settled:
+                            try:
+                                get_activity_router().signal_activity_complete(
+                                    ActivityType.SHORTS_SCHEDULING,
+                                    metadata={"total_scheduled": scheduled_count, "browser": browser_name}
+                                )
+                            except Exception:
+                                pass
+
+                    except ImportError as ie:
+                        logger.warning(f"[{tag}-LOOP] IMPORT FAILED: {ie}")
+                    except Exception as e:
+                        repeated_block = report_stall(stall_episodes, browser_name, "scheduling", "worker_failed")
+                        logger.error(f"[{tag}-LOOP] PHASE 3 CRASHED: {e}", exc_info=True)
+                    finally:
+                        finish_studio(self, schedule_activity)
+                        # 2026-02-01: ALWAYS release browser lock after Phase 3
+                        if browser_lock and browser_lock.locked():
+                            browser_lock.release()
+                            logger.debug(f"[{tag}-LOOP] PHASE 3: Browser lock RELEASED")
+                    if schedule_activity.inspected:
+                        return {"status": "operator_handoff_required"}
+
+                if isinstance(results, dict) and results.get('operator_handoff_required') is True:
+                    logger.warning(f"[{tag}-LOOP] Stream scheduling owner settled; awaiting operator review")
+                    return {'status': 'operator_handoff_required'}
+
+                # ============================================
+                if pending_count or (repeated_block and not scheduled_count):
+                    logger.warning("[%s-LOOP] Same schedule failure without progress. Local review pending", tag)
+                    return {"status": "operator_handoff_required"}
+
+                # PHASE 2: VIDEO INDEXING (per-browser, optional)
+                # 2026-06-18 (EDGE_LOOP_INDEXING_PHASE1): Run for WHICHEVER
+                # browser drives this loop, not Chrome-only. The Chrome-only
+                # gate left Edge channels (FoundUps/antifaFM, port 9223) never
+                # indexed by the loop. run_video_indexing_cycle already filters
+                # channels by the browser param (WSP 84 reuse), so passing
+                # browser_name="edge" indexes FoundUps/antifaFM, "chrome" still
+                # indexes Move2Japan/UnDaoDu. Same YT_VIDEO_INDEXING_ENABLED gate.
+                # ============================================
+                if not schedule_settled:
+                    await asyncio.sleep(max(1, interval_seconds))
+                    continue
+                if os.getenv("YT_VIDEO_INDEXING_ENABLED", "false").lower() in ("1", "true", "yes"):
+                    stop_indexing = threading.Event()
+                    index_activity = begin_studio(self, browser_name, "indexing", stop_indexing)
+                    try:
+                        from modules.ai_intelligence.video_indexer.src.studio_ask_indexer import run_video_indexing_cycle
+                        logger.info(f"[{tag}-LOOP] PHASE 2: VIDEO INDEXING starting...")
+                        index_result = await run_video_indexing_cycle(browser=browser_name)
+                        from modules.communication.livechat.src.studio_stall import index_failure
+                        failure = index_failure(index_result)
+                        if failure:
+                            reason, channel = failure
+                            repeated = report_stall(stall_episodes, browser_name, "indexing", "worker_failed",
+                                                    reason=reason, channel=channel)
+                            if repeated and not (isinstance(index_result, dict) and index_result.get("total_indexed")):
+                                return {"status": "operator_handoff_required"}
+                        elif not index_result.get("deferred") and index_result.get("skipped") is not True:
+                            stall_episodes.pop("indexing", None)
+                            try:
+                                activity_router = get_activity_router()
+                                activity_router.signal_activity_complete(
+                                    ActivityType.VIDEO_INDEXING,
+                                    metadata={"method": "studio_ask_indexer", "browser": browser_name}
+                                )
+                            except Exception:
+                                pass
+                    except ImportError:
+                        logger.debug(f"[{tag}-LOOP] Video indexer not available")
+                    except Exception as e:
+                        report_stall(stall_episodes, browser_name, "indexing", "worker_failed")
+                        logger.warning(f"[{tag}-LOOP] Video indexing failed: {e}")
+                    finally:
+                        finish_studio(self, index_activity)
+                    if index_activity.inspected:
+                        return {"status": "operator_handoff_required"}
 
                 # ============================================
                 # PHASE 1: COMMENT ENGAGEMENT (this browser only)
@@ -1582,183 +1801,6 @@ class AutoModeratorDAE:
                         )
                     except Exception as e:
                         logger.debug(f"[{tag}-LOOP] [ACTIVITY-ROUTER] Signal failed: {e}")
-
-                # ============================================
-                # PHASE 2: VIDEO INDEXING (per-browser, optional)
-                # 2026-06-18 (EDGE_LOOP_INDEXING_PHASE1): Run for WHICHEVER
-                # browser drives this loop, not Chrome-only. The Chrome-only
-                # gate left Edge channels (FoundUps/antifaFM, port 9223) never
-                # indexed by the loop. run_video_indexing_cycle already filters
-                # channels by the browser param (WSP 84 reuse), so passing
-                # browser_name="edge" indexes FoundUps/antifaFM, "chrome" still
-                # indexes Move2Japan/UnDaoDu. Same YT_VIDEO_INDEXING_ENABLED gate.
-                # ============================================
-                if os.getenv("YT_VIDEO_INDEXING_ENABLED", "false").lower() in ("1", "true", "yes"):
-                    try:
-                        from modules.ai_intelligence.video_indexer.src.studio_ask_indexer import run_video_indexing_cycle
-                        logger.info(f"[{tag}-LOOP] PHASE 2: VIDEO INDEXING starting...")
-                        index_result = await run_video_indexing_cycle(browser=browser_name)
-                        from modules.communication.livechat.src.studio_stall import index_failure
-                        failure = index_failure(index_result)
-                        if failure:
-                            reason, channel = failure
-                            report_stall(stall_episodes, browser_name, "indexing", "worker_failed",
-                                         reason=reason, channel=channel)
-                        elif not index_result.get("deferred") and index_result.get("skipped") is not True:
-                            stall_episodes.pop("indexing", None)
-                            try:
-                                activity_router = get_activity_router()
-                                activity_router.signal_activity_complete(
-                                    ActivityType.VIDEO_INDEXING,
-                                    metadata={"method": "studio_ask_indexer", "browser": browser_name}
-                                )
-                            except Exception:
-                                pass
-                    except ImportError:
-                        logger.debug(f"[{tag}-LOOP] Video indexer not available")
-                    except Exception as e:
-                        report_stall(stall_episodes, browser_name, "indexing", "worker_failed")
-                        logger.warning(f"[{tag}-LOOP] Video indexing failed: {e}")
-
-                # ============================================
-                # PHASE 3: SHORTS SCHEDULING (this browser only)
-                # ============================================
-                phase3_start = time.time()
-                shorts_enabled = os.getenv("YT_SHORTS_SCHEDULING_ENABLED", "true").lower() in ("1", "true", "yes")
-                scheduled_count = 0
-                error_count = 0
-                results = None
-
-                logger.info(f"[{tag}-LOOP] PHASE 3: SHORTS SCHEDULING")
-                logger.info(f"[{tag}-LOOP]   Enabled: {shorts_enabled} | Module: {self._shorts_scheduler_available}")
-
-                if not shorts_enabled:
-                    logger.info(f"[{tag}-LOOP] PHASE 3 SKIPPED: disabled")
-                elif not self._shorts_scheduler_available:
-                    logger.warning(f"[{tag}-LOOP] PHASE 3 SKIPPED: module unavailable")
-                else:
-                    # 2026-02-01: Acquire browser lock for Phase 3 to prevent
-                    # contention if next cycle's Phase 1 starts while this is running.
-                    if browser_lock:
-                        logger.info(f"[{tag}-LOOP] PHASE 3: Acquiring browser lock...")
-                        await browser_lock.acquire()
-                        logger.info(f"[{tag}-LOOP] PHASE 3: Browser lock ACQUIRED")
-
-                    # Clear stop event at start (fresh for this cycle)
-                    if scheduler_stop_event:
-                        scheduler_stop_event.clear()
-
-                    try:
-                        from modules.platform_integration.youtube_shorts_scheduler.scripts.launch import run_multi_channel_scheduler
-                        max_shorts = int(os.getenv("YT_SHORTS_PER_CYCLE", "9999"))
-
-                        phase3_timeout = int(os.getenv("YT_SHORTS_PHASE3_TIMEOUT", "3600"))  # 60 min default
-                        manifest_queue = getattr(self, 'operator_manifest_queue', None)
-                        stream_requests = (manifest_queue.get_pending_stream_schedule_requests()
-                                           if manifest_queue is not None else [])
-                        logger.info(f"[{tag}-LOOP] Running scheduler for {browser_name} (max {max_shorts}/ch, timeout={phase3_timeout}s)...")
-
-                        # run_multi_channel_scheduler uses asyncio.run() internally,
-                        # so it must run in a thread to avoid nested event loop.
-                        # HARDENED: timeout prevents infinite hang on browser stall.
-                        # 2026-02-01: stop_event lets us tell the thread to stop
-                        # if the timeout fires (threads can't be interrupted directly).
-                        request_worker = None
-                        try:
-                            if stream_requests:
-                                request_worker = asyncio.create_task(asyncio.to_thread(
-                                    run_multi_channel_scheduler, browser=browser_name,
-                                    mode="schedule", max_per_channel=max_shorts,
-                                    stop_event=scheduler_stop_event,
-                                    stream_schedule_requests=stream_requests,
-                                ))
-                                results = await asyncio.wait_for(asyncio.shield(request_worker), timeout=phase3_timeout)
-                            else:
-                                request_worker = asyncio.create_task(asyncio.to_thread(
-                                    run_multi_channel_scheduler, browser=browser_name,
-                                    mode="schedule", max_per_channel=max_shorts,
-                                    stop_event=scheduler_stop_event,
-                                ))
-                                results = await asyncio.wait_for(asyncio.shield(request_worker), timeout=phase3_timeout)
-                        except asyncio.TimeoutError:
-                            report_stall(stall_episodes, browser_name, "scheduling", "timeout")
-                            logger.error(f"[{tag}-LOOP] PHASE 3 TIMEOUT after {phase3_timeout}s")
-                            # Signal the owned thread and wait for it to settle below.
-                            if scheduler_stop_event:
-                                scheduler_stop_event.set()
-                                logger.warning(f"[{tag}-LOOP] PHASE 3: Stop signal SENT to scheduler thread")
-                            results = None
-                        except asyncio.CancelledError:
-                            if request_worker is not None:
-                                if scheduler_stop_event:
-                                    scheduler_stop_event.set()
-                            raise
-                        finally:
-                            if request_worker is not None:
-                                if not request_worker.done() and scheduler_stop_event:
-                                    scheduler_stop_event.set()
-                                # Existing settlement owner retains the browser
-                                # lock even through repeated cancellation.
-                                if await _await_owned_completion(request_worker):
-                                    raise asyncio.CancelledError()
-                                if stream_requests and not request_worker.cancelled():
-                                    if request_worker.exception() is not None:
-                                        results = {'operator_handoff_required': True}
-                                    elif results is None:
-                                        results = request_worker.result()
-
-                        # Parse results
-                        if isinstance(results, dict) and "channels" in results:
-                            for ch_key, ch_data in results["channels"].items():
-                                if isinstance(ch_data, dict):
-                                    scheduled_count += ch_data.get("total_scheduled", 0)
-                                    error_count += ch_data.get("total_errors", 0)
-
-                        phase3_elapsed = time.time() - phase3_start
-                        if isinstance(results, dict) and not results.get("aborted_by_stop_signal"):
-                            if error_count or results.get("error") or results.get("operator_handoff_required"):
-                                report_schedule_stall(stall_episodes, browser_name, "blocked_or_failed", results,
-                                                      submitted=None, verified=None)
-                            elif results.get("channels"):
-                                stall_episodes.pop("scheduling", None)
-                        logger.info(f"[{tag}-LOOP] PHASE 3 COMPLETE: {scheduled_count} scheduled | {error_count} errors | {phase3_elapsed:.1f}s")
-
-                        # Update DAE-level tracking (thread-safe: only one browser writes at a time per its own loop)
-                        self._shorts_total_cycles += 1
-                        self._shorts_total_scheduled += scheduled_count
-                        self._shorts_last_cycle_result = {
-                            "timestamp": datetime.now().isoformat(),
-                            "cycle": cycle_count,
-                            "browser": browser_name,
-                            "total_scheduled": scheduled_count,
-                            "total_errors": error_count,
-                            "elapsed_seconds": phase3_elapsed,
-                        }
-
-                        # Signal scheduling complete
-                        try:
-                            activity_router = get_activity_router()
-                            activity_router.signal_activity_complete(
-                                ActivityType.SHORTS_SCHEDULING,
-                                metadata={"total_scheduled": scheduled_count, "browser": browser_name}
-                            )
-                        except Exception:
-                            pass
-
-                    except ImportError as ie:
-                        logger.warning(f"[{tag}-LOOP] IMPORT FAILED: {ie}")
-                    except Exception as e:
-                        report_stall(stall_episodes, browser_name, "scheduling", "worker_failed")
-                        logger.error(f"[{tag}-LOOP] PHASE 3 CRASHED: {e}", exc_info=True)
-                    finally:
-                        # 2026-02-01: ALWAYS release browser lock after Phase 3
-                        if browser_lock and browser_lock.locked():
-                            browser_lock.release()
-                            logger.debug(f"[{tag}-LOOP] PHASE 3: Browser lock RELEASED")
-
-                if isinstance(results, dict) and results.get('operator_handoff_required') is True:
-                    logger.warning(f"[{tag}-LOOP] Stream scheduling owner settled; awaiting operator review")
-                    return {'status': 'operator_handoff_required'}
 
                 # ============================================
                 # PHASE 4: LINKEDIN FEED ENGAGEMENT (Edge only)
@@ -1923,7 +1965,9 @@ class AutoModeratorDAE:
                     logger.info("[012-MANIFEST] Independent operator-manifest watcher started")
                     return await self._run_dae()
                 finally:
-                    tasks = ((watcher, "[012-MANIFEST] Operator watcher failed"),
+                    tasks = ((getattr(self, "_studio_watch", None), "[DAE] Studio supervisor failed"),
+                             (getattr(self, "_pulse_task", None), "[HEARTBEAT] Telemetry writer failed"),
+                             (watcher, "[012-MANIFEST] Operator watcher failed"),
                              (getattr(self, '_comment_engagement_task', None), "[COMMUNITY] Owned engagement failed"))
                     for task, _ in tasks:
                         if task is not None and not task.done():
@@ -1939,6 +1983,7 @@ class AutoModeratorDAE:
                         raise asyncio.CancelledError()
         finally:
             self.operator_manifest_task = None
+            self._pulse_task = self._studio_watch = None
             self._operator_manifest_run_active = False
 
     async def _run_dae(self):
@@ -2066,21 +2111,12 @@ class AutoModeratorDAE:
             except Exception as e:
                 logger.warning(f"[COMMUNITY] Startup engagement failed to launch: {e}")
 
-        # Initialize AI Overseer heartbeat monitoring if enabled
-        if self.enable_ai_monitoring:
-            try:
-                from .youtube_dae_heartbeat import YouTubeDAEHeartbeat
-                self.heartbeat_service = YouTubeDAEHeartbeat(
-                    dae_instance=self,
-                    heartbeat_interval=30,
-                    enable_ai_overseer=True
-                )
-                # Start heartbeat in background
-                asyncio.create_task(self.heartbeat_service.start_heartbeat())
-                logger.info("[HEARTBEAT] AI Overseer monitoring started - Qwen/Gemma watching for errors")
-            except Exception as e:
-                logger.warning(f"[HEARTBEAT] Failed to start AI Overseer monitoring: {e}")
-                logger.warning("[HEARTBEAT] Continuing without AI monitoring")
+        # Telemetry remains active during discovery and Studio work. AI monitoring is optional.
+        from .youtube_dae_heartbeat import YouTubeDAEHeartbeat
+        from .studio_stall import supervise_studio
+        self.heartbeat_service = YouTubeDAEHeartbeat(dae_instance=self, enable_ai_overseer=self.enable_ai_monitoring)
+        self._pulse_task = asyncio.create_task(self.heartbeat_service.start_heartbeat())
+        self._studio_watch = asyncio.create_task(supervise_studio(self))
 
         # Phase -1/0: Connect and authenticate
         if not self.connect():

@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1971,
+  "total_tests": 1974,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -4627,6 +4627,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Tests for the video indexing typed SKILLz/ACTION SURFACE (Phase 1).\n\nNO live browser: StudioAskIndexer / its driver / ask_about_video and the\ndae_dependencies connect helpers are mocked. Asserts the single_video action\nroutes ONLY to ask_about_video and provably never calls GeminiVideoAnalyzer,\nthe Shorts Scheduler, or any metadata-mutation / publish / schedule path.\n\nWSP Compliance:\n    WSP 5/6: Test coverage + audit\n    WSP 72: Module Independence (no cross-module live calls)\n    WSP 84: Code "
+    },
+    {
+      "id": "test::modules::ai_intelligence::video_indexer::tests::test_archive_discovery",
+      "path": "modules/ai_intelligence/video_indexer/tests/test_archive_discovery.py",
+      "owner": "modules/ai_intelligence/video_indexer",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-video-indexer-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Public view evidence is channel scoped and grants no publication authority."
     },
     {
       "id": "test::modules::ai_intelligence::video_indexer::tests::test_audio_label_observe",
@@ -25867,6 +25880,19 @@
       "description": "Exact calendar and durable reservation controls with synthetic local state."
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_channel_interval",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_channel_interval.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Explicit per-channel cadence uses a complete calendar, including outstanding claims."
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_elapsed_schedule_claims",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_elapsed_schedule_claims.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
@@ -26153,6 +26179,21 @@
       "description": "Unit tests for the reschedule_plan SKILLz + reschedule_planner (Mode B Phase 1).\n\nSlice: SHORTS_RESCHEDULE_PLAN_PHASE1\n\nModel under test\n----------------\nGiven the persisted per-channel schedule tracker (date -> count, date -> [ids]),\ncompute a dry-run REBALANCE PLAN: for any day with count > HARD_CAP_PER_DAY, move\nthe excess (count - cap) onto the nearest under-target upcoming days, into US-ET\npeak slots converted to the channel tz, NEVER exceeding the cap on a target day.\n\nThese tests are mock"
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_saved_schedule_observation",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_saved_schedule_observation.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline end-to-end calendar allocation, durable claims and saved-slot readback."
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_schedule_audit_breadcrumb",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_schedule_audit_breadcrumb.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
@@ -26263,7 +26304,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_stream_schedule_calendar.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [
         "browser",
         "network"
@@ -26279,7 +26320,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_unified_shorts_videos_priority.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,

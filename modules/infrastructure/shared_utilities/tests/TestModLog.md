@@ -1,5 +1,9 @@
 # TestModLog
 
+## Opt-in Shorts cadence — 2026-12-24
+
+Scheduler channel-interval tests cover defaults, invalid input, stable replay, day boundaries and independent channel limits.
+
 ## 2026-11-14 — Exact activity polling policy, offline only
 
 New `test_delay_utils.py` uses the actual DelayUtils owner. 32 cases passed:

@@ -1,5 +1,9 @@
 # WSP Module ModLog: Shared Utilities
 
+## Opt-in Shorts cadence — 2026-12-24
+
+Preserve interval and start-window configuration by registry identity for the existing scheduler.
+
 ## 2026-12-13 — WSP 62 decomposition of runtime_artifact_safety.py
 
 - Extracted bounded text/value redaction into `runtime_text_redaction.py` (162 lines) and path confinement validation into `runtime_path_confinement.py` (149 lines).

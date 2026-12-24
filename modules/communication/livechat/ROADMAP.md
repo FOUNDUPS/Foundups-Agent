@@ -1,3 +1,9 @@
+## Studio heartbeat and DAE supervision — 2026-12-24
+
+A telemetry writer records browser progress during discovery as well as active work. The YouTube DAE supervises each owned Studio phase independently. After two missed pulse intervals or an unchanged work stage past the vitals timeout, request a scoped visual observation and pause the affected owner. Record a local incident for WRE. Ignore stale observations and protect live-chat handoffs.
+
+Next test a full loss of the host process under an independent supervisor. An in-process check cannot act while its own process or event loop has stopped. Automatic re-entry requires a fresh safe owner check and reconciliation of every outstanding write.
+
 ## Conversation stewardship qualification — 2026-11-07
 
 The first source layer uses quiet candidate selection, session/native-ID context and

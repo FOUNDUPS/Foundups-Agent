@@ -1,5 +1,11 @@
 # YouTube Shorts Scheduler - Interface Documentation
 
+## Optional coverage controls — 2026-12-24
+
+Set shorts.interval_hours and shorts.max_per_day in the existing registry. Optional shorts.start_window takes first_date, timezone, earliest and latest with quarter-hour wall times. The same channel and cycle regenerate the same plan. Invalid explicit settings fail closed. Calendar counts exclude unresolved effects and count an exact matching booking and retained reservation once.
+
+YT_SHORTS_MIN_SCHEDULED prioritizes the smallest future calendar. YT_RECONCILE_ELAPSED_SHORTS=1 allows the queue owner to archive an expired, unscoped attempt after complete Scheduled and Unlisted reads. YT_STUDIO_COPY_REVIEW=1 enrolls clean editor observations in duplicate detection. Existing STOP, native-ID, policy and confirmation checks still apply.
+
 ## Bounded unlisted preview (2026-11-16, development only)
 
 `src.reschedule_planner.plan_bounded_unlisted_batch(...)` is a pure planning

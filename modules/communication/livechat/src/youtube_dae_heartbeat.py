@@ -7,7 +7,7 @@ Provides:
 2. Health check with metrics (uptime, memory, CPU, stream status)
 3. JSONL telemetry for external monitoring (MCP servers, dashboards)
 4. AI Overseer integration for proactive error detection
-5. Self-healing via autonomous code patching
+5. Per-browser Studio progress for the DAE supervisor
 
 WSP Compliance:
 - WSP 77: Agent Coordination (AI Overseer monitors heartbeat)
@@ -15,7 +15,7 @@ WSP Compliance:
 
 Architecture:
   Heartbeat Loop (30s) → Metrics Collection → Health Check → AI Overseer Scan
-  → Autonomous Fix (if needed) → Telemetry Write → Repeat
+  → Telemetry Write → Repeat. Recovery actions belong to the DAE.
 """
 
 import asyncio
@@ -183,11 +183,6 @@ class YouTubeDAEHeartbeat:
                 self.total_errors_detected += errors_detected
                 self.total_fixes_applied += fixes_applied
 
-                # Check for rotation stalls and auto-trigger recovery (G1)
-                stall_result = self.ai_overseer.check_rotation_stalls(minutes=5, auto_trigger=True)
-                if stall_result.get("rotations_triggered", 0) > 0:
-                    logger.info(f"[HEARTBEAT] Auto-triggered rotation recovery (PID: {stall_result.get('rotation_pid')})")
-
             # Determine health status
             status = self._calculate_health_status(
                 uptime, memory_usage, cpu_usage, errors_detected
@@ -244,7 +239,7 @@ class YouTubeDAEHeartbeat:
         Run AI Overseer proactive health check.
 
         Reads recent daemon logs and passes to AI Overseer for autonomous
-        error detection and fixing.
+        read-only error detection.
         """
         try:
             if not self.ai_overseer or not self.overseer_skill_path:
@@ -259,36 +254,10 @@ class YouTubeDAEHeartbeat:
                 # No recent logs - daemon healthy
                 return {"bugs_detected": 0, "bugs_fixed": 0, "fixes_applied": []}
 
-            # Call AI Overseer with daemon output (synchronous call)
-            # Pass THROTTLED chat_sender from DAE instance for live announcements (012's vision!)
-            chat_sender = None
-            announce_to_chat = False
-            if hasattr(self.dae, 'livechat') and self.dae.livechat is not None:
-                # Use livechat_core's throttled send_chat_message instead of raw chat_sender
-                if hasattr(self.dae.livechat, 'send_chat_message'):
-                    # Create a wrapper that uses the throttled send_chat_message
-                    class ThrottledChatSender:
-                        def __init__(self, livechat_core):
-                            self.livechat_core = livechat_core
-
-                        async def send_message(self, message_text: str, response_type: str = 'general', skip_delay: bool = False):
-                            """Send message through throttled livechat_core instead of raw chat_sender"""
-                            return await self.livechat_core.send_chat_message(
-                                message_text=message_text,
-                                skip_delay=skip_delay,  # Still allow skip_delay for priority messages
-                                response_type=response_type
-                            )
-
-                    chat_sender = ThrottledChatSender(self.dae.livechat)
-                    announce_to_chat = True
-                    logger.debug("[HEARTBEAT] Throttled chat sender available - live announcements ENABLED with intelligent throttling")
-
+            # DAEmon supplies evidence. No browser actions, repairs or live announcements here.
             result = self.ai_overseer.monitor_daemon(
-                bash_output=bash_output,
-                skill_path=self.overseer_skill_path,
-                auto_fix=True,  # Enable autonomous fixing
-                chat_sender=chat_sender,  # Wire up DAE chat_sender for live announcements
-                announce_to_chat=announce_to_chat  # Enable when chat_sender available
+                bash_output=bash_output, skill_path=self.overseer_skill_path,
+                auto_fix=False, chat_sender=None, announce_to_chat=False,
             )
 
             # Log results
@@ -357,6 +326,8 @@ class YouTubeDAEHeartbeat:
             telemetry_file.parent.mkdir(parents=True, exist_ok=True)
 
             payload = heartbeat.to_dict()
+            payload["studio"] = {browser: activity.snapshot() for browser, activity in
+                                 tuple(getattr(self.dae, "_studio_activity", {}).items())}
             run_id = os.getenv("YT_AUTOMATION_RUN_ID", "").strip()
             payload["run_id"] = run_id or None
             payload["automation_gates"] = gate_snapshot()
@@ -376,6 +347,8 @@ class YouTubeDAEHeartbeat:
             with open(telemetry_file, 'a', encoding='utf-8') as f:
                 json.dump(payload, f, ensure_ascii=False)
                 f.write('\n')
+            import time
+            self.last_pulse_at = time.monotonic()
 
         except Exception as e:
             # Don't crash heartbeat on telemetry errors

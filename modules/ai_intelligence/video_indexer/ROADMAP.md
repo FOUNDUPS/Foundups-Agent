@@ -6,6 +6,16 @@
 
 ---
 
+## Archive discovery and remix intake — 2026-12-24
+
+**Implemented and bounded** — A saved, identity-verified Studio answer may be reused. The indexer records public reach separately from editorial evidence. A same-channel repeated title and description can request a fresh review even when both fields are complete. A verified repair must preserve links and bind one index to the correct video. Earlier scheduled siblings stay in the private queue until a matching editor is observed.
+
+**Next qualification** — Use source channel, video, hash and time range as provenance. Search timed speech, chapters and sampled visual moments across upload channels. A title hit remains a lead. Keep missing data unknown. Score historical relevance, standalone narrative, novelty and destination fit from 1 to 5 each. Record source clarity, evidence, confidence and rights separately. A cross-channel recommendation never transfers ownership.
+
+**Video Lab boundary** — Pilot two active briefs at most. Keep masters by source, track destination and topics as metadata, and pass approved time ranges to the existing Video Lab owner. Review long recordings by segments first. Keep unresolved items in the index. Avoid copying the same master into every candidate channel folder. Download, remix, upload and rights review are separate transitions. Track the source and derivative IDs to prevent duplicate publication.
+
+**Learning** — Join 24-hour, 7-day and 28-day observations on video and edit version. Compare like formats, channel, age and prior exposure. Evaluate retention, viewed versus skipped, follows and memberships where available. Test one change at a time. WRE may record a hypothesis for review, with before/after evidence and rollback. A view count alone cannot qualify a skill change.
+
 ## LATEST: V0.32.0 - Bounded Local Archive Retrieval Pilot & Fail-Closed `DatasetBuilder` (2026-11-16)
 
 ### Implemented & Offline-Verified (`178 passed, 13 deselected`)

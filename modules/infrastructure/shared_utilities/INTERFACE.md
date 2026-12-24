@@ -1,5 +1,9 @@
 # shared_utilities Interface Specification
 
+## Registry cadence fields — 2026-12-24
+
+Channel normalization preserves the optional shorts.interval_hours and shorts.start_window settings for scheduler validation. These fields do not enable a role, grant publishing rights or establish an audience setting.
+
 ### Exact activity polling policy (2026-11-14)
 
 `DelayUtils.calculate_activity_poll_delay(previous_delay_seconds=60, *, activity=None)`
