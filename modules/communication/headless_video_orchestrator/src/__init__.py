@@ -24,6 +24,19 @@ from .antifafm_staging import (
     stage_antifafm_daily_candidate,
     verify_rendered_output,
 )
+from .media_signal_audit import extract_24fps_audio_telemetry
+from .video_lab_bridge import (
+    EditorialSegmentSpec,
+    EndCardSpec,
+    FORBIDDEN_CAPTION_SOURCES,
+    VerbatimCaptionCue,
+    assemble_editorial_short,
+    check_stop_and_lease,
+    resolve_declarative_channel_profile,
+    stage_incoming_job_package,
+    stitch_multi_act_story,
+    validate_video_lab_job_manifest,
+)
 
 __all__ = [
     "HeadlessVideoOrchestrator",
@@ -34,15 +47,26 @@ __all__ = [
     "ExternalToolError",
     "ANTIFAFM_CANONICAL_CHANNEL_ID",
     "CutSpec",
+    "EditorialSegmentSpec",
+    "EndCardSpec",
+    "FORBIDDEN_CAPTION_SOURCES",
+    "VerbatimCaptionCue",
     "analyze_audio_16k_mono",
+    "assemble_editorial_short",
     "audit_satire_claims",
     "check_duplicate_delivery",
+    "check_stop_and_lease",
     "compare_audio_sources",
+    "extract_24fps_audio_telemetry",
     "parse_embedded_srt",
     "plan_daily_publish_slots",
     "probe_media_artifact",
     "render_benchmark_excerpt",
+    "resolve_declarative_channel_profile",
     "sha256_file",
     "stage_antifafm_daily_candidate",
+    "stage_incoming_job_package",
+    "stitch_multi_act_story",
+    "validate_video_lab_job_manifest",
     "verify_rendered_output",
 ]

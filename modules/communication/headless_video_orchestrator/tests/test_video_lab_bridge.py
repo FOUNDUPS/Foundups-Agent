@@ -1,0 +1,260 @@
+# -*- coding: utf-8 -*-
+"""Deterministic offline tests for Video Lab bridge, editorial short assembler, and multi-act stitcher."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import subprocess
+
+import pytest
+
+from modules.communication.headless_video_orchestrator.src import (
+    EditorialSegmentSpec,
+    EndCardSpec,
+    VerbatimCaptionCue,
+    assemble_editorial_short,
+    check_stop_and_lease,
+    extract_24fps_audio_telemetry,
+    resolve_declarative_channel_profile,
+    sha256_file,
+    stage_incoming_job_package,
+    stitch_multi_act_story,
+    validate_video_lab_job_manifest,
+)
+
+
+def _make_source_video(path: Path, *, width: int = 320, height: int = 240, duration_sec: float = 8.0, freq: int = 330) -> Path:
+    subprocess.run(
+        [
+            "ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", f"testsrc2=s={width}x{height}:d={duration_sec}:r=30",
+            "-f", "lavfi", "-i", f"sine=frequency={freq}:sample_rate=44100:duration={duration_sec}",
+            "-af", "volume='0.30+0.15*sin(2*PI*3*t)':eval=frame",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+            str(path),
+        ],
+        check=True,
+        timeout=45,
+    )
+    return path
+
+
+def test_declarative_channel_and_brand_subchannel_resolution_zero_hardcoding():
+    config = {
+        "channels": {
+            "undaodu": {
+                "channel_id_env": "UNDAODU_CHANNEL_ID",
+                "handle": "@UnDaoDu",
+                "editorial_style": "philosophy_founder_archive",
+                "default_pointer_channel_key": "foundups",
+            },
+            "hornet_hunter": {
+                "parent_account_key": "undaodu",
+                "channel_id_env": "HORNET_HUNTER_CHANNEL_ID",
+                "handle": "@hornethuntercom",
+                "editorial_style": "nature_documentary",
+                "default_pointer_channel_key": "move2japan",
+            },
+        }
+    }
+    sub = resolve_declarative_channel_profile(
+        "hornet_hunter",
+        profiles_config=config,
+        env={"HORNET_HUNTER_CHANNEL_ID": "UC_TEST_SUBCHANNEL_DYNAMIC"},
+        require_channel_id=True,
+    )
+    assert sub["is_brand_subchannel"] is True
+    assert sub["parent_account_key"] == "undaodu"
+    assert sub["channel_id"] == "UC_TEST_SUBCHANNEL_DYNAMIC"
+    assert sub["handle"] == "@hornethuntercom"
+
+    with pytest.raises(ValueError, match="Missing resolved channel_id"):
+        resolve_declarative_channel_profile("hornet_hunter", profiles_config=config, env={}, require_channel_id=True)
+
+
+def test_stop_lease_manifest_and_24fps_package_staging(tmp_path):
+    src = _make_source_video(tmp_path / "owned_source.mp4", duration_sec=10.0)
+    orig_sha = sha256_file(src)
+    now = datetime(2026, 12, 24, 3, 0, tzinfo=timezone.utc)
+    future_iso = (now + timedelta(minutes=30)).isoformat()
+
+    stop_file = tmp_path / "STOP"
+    stop_file.write_text("halt", encoding="utf-8")
+    with pytest.raises(PermissionError, match="STOP active"):
+        check_stop_and_lease(stop_file_path=stop_file, lease_owner="0102-ANTIGRAVITY", lease_expires_at=future_iso, now_utc=now)
+    stop_file.unlink()
+
+    with pytest.raises(PermissionError, match="lease expired"):
+        check_stop_and_lease(
+            lease_owner="0102-ANTIGRAVITY",
+            lease_expires_at=(now - timedelta(seconds=1)).isoformat(),
+            now_utc=now,
+        )
+
+    srt = "1\n00:00:00,500 --> 00:00:03,200\nThe idea of charging for learning is in the past.\n"
+    # Non-verbatim Studio Ask summaries and non-bool disclosures MUST fail closed
+    with pytest.raises(ValueError, match="Non-verbatim"):
+        stage_incoming_job_package(
+            source_path=src,
+            package_root_dir=tmp_path / "incoming",
+            date_yyyymmdd="20261224",
+            channel_key="move2japan",
+            project_slug="pilot",
+            start_sec=2.0,
+            end_sec=6.0,
+            srt_text=srt,
+            caption_provenance_source="gemini_summary_not_verbatim",
+            rights_verified=True,
+            audio_rights_basis="owned_voice",
+            recording_date_label="2026-12-01",
+            verified_published_at="2026-12-02T00:00:00Z",
+            made_for_kids=False,
+            contains_synthetic_media=False,
+            lease_owner="0102-ANTIGRAVITY",
+            lease_expires_at=future_iso,
+            now_utc=now,
+        )
+
+    with pytest.raises(ValueError, match="made_for_kids must be an explicit bool"):
+        validate_video_lab_job_manifest(
+            {
+                "schema": "0102_m2m_v1",
+                "job": {
+                    "media_schema": "video_lab_job.v1",
+                    "job_id": f"20261224__move2japan__pilot__{orig_sha[:12]}",
+                    "edit_revision": 1,
+                    "caption_provenance_source": "whisper_verbatim",
+                    "source": {
+                        "sha256": orig_sha,
+                        "rights_verified": True,
+                        "audio_rights_basis": "owned_voice",
+                        "recording_date_label": "2026-12-01",
+                        "verified_published_at": "2026-12-02T00:00:00Z",
+                    },
+                    "disclosures": {"made_for_kids": "false", "contains_synthetic_media": False},
+                    "safety": {"lease_owner": "0102-ANTIGRAVITY", "lease_expires_at": future_iso},
+                },
+            },
+            now_utc=now,
+        )
+
+    staged = stage_incoming_job_package(
+        source_path=src,
+        package_root_dir=tmp_path / "incoming",
+        date_yyyymmdd="20261224",
+        channel_key="move2japan",
+        project_slug="pilot",
+        start_sec=2.0,
+        end_sec=6.0,
+        srt_text=srt,
+        caption_provenance_source="whisper_verbatim",
+        rights_verified=True,
+        audio_rights_basis="owned_voice",
+        recording_date_label="2026-12-01",
+        verified_published_at="2026-12-02T00:00:00Z",
+        made_for_kids=False,
+        contains_synthetic_media=False,
+        lease_owner="0102-ANTIGRAVITY",
+        lease_expires_at=future_iso,
+        handle_sec=1.5,
+        now_utc=now,
+    )
+    assert staged["job_id"].endswith(f"__{orig_sha[:12]}")
+    assert sha256_file(src) == orig_sha  # Original source immutable
+    telem = extract_24fps_audio_telemetry(Path(staged["package_dir"]) / "source_clip.mp4", fps=24)
+    assert telem["fps"] == 24
+    assert telem["frame_count"] >= 100
+
+
+def test_editorial_short_assembler_and_multi_act_stitcher(tmp_path):
+    src_a = _make_source_video(tmp_path / "src_a.mp4", duration_sec=6.0, freq=260)
+    src_b = _make_source_video(tmp_path / "src_b.mp4", duration_sec=6.0, freq=390)
+
+    act1_path = tmp_path / "act_01.mp4"
+    res1 = assemble_editorial_short(
+        job_id="20261224__undaodu__act01__001122334455",
+        target_channel_key="undaodu",
+        segments=[
+            EditorialSegmentSpec(
+                source_path=str(src_a),
+                start_sec=0.5,
+                end_sec=2.5,
+                header_left="THE ORIGINAL IDEA",
+                header_right="2006 label (2011 upload)",
+                credit_line="Michael Trout | EDUIT / UnDaoDu",
+            ),
+            EditorialSegmentSpec(
+                source_path=str(src_b),
+                start_sec=1.0,
+                end_sec=3.0,
+                header_left="THE VISION",
+                header_right="2009",
+                credit_line="Michael Trout | eSingularity",
+            ),
+        ],
+        captions=[
+            VerbatimCaptionCue(start_sec=0.1, end_sec=1.9, text="Global online learning platform."),
+            VerbatimCaptionCue(start_sec=2.1, end_sec=3.9, text="Away from the white noise."),
+        ],
+        end_card=EndCardSpec(
+            duration_sec=3.0,
+            badge_left="FOUNDER ARCHIVE",
+            badge_right="2026 / 01",
+            eyebrow="A QUESTION FOR 2026",
+            headline="What should be free to learn today?",
+            provenance_subline="2006 title label (2011 YouTube upload) + 2009 archive",
+            credit_line="Michael Trout | UnDaoDu / EDUIT / eSingularity",
+        ),
+        output_path=act1_path,
+        made_for_kids=False,
+        contains_synthetic_media=False,
+    )
+    assert res1["verification"]["status"] == "TECHNICAL_DECODE_PASSED_REVIEW_REQUIRED"
+    assert res1["verification"]["black_segment_count"] == 0
+    assert res1["verification"]["freeze_segment_count"] == 0
+    assert res1["shorts_ui_safe_zone_enforced"]["max_caption_bottom_y"] <= 1460
+
+    act2_path = tmp_path / "act_02.mp4"
+    res2 = assemble_editorial_short(
+        job_id="20261224__undaodu__act02__001122334455",
+        target_channel_key="undaodu",
+        segments=[
+            EditorialSegmentSpec(
+                source_path=str(src_b),
+                start_sec=0.5,
+                end_sec=3.5,
+                header_left="WHY RETHINK SCHOOL",
+                header_right="2009",
+                credit_line="Michael Trout | UnDaoDu",
+            )
+        ],
+        captions=[VerbatimCaptionCue(start_sec=0.2, end_sec=2.8, text="And I think about how I hated education,")],
+        output_path=act2_path,
+        made_for_kids=False,
+        contains_synthetic_media=False,
+    )
+    assert res2["verification"]["status"] == "TECHNICAL_DECODE_PASSED_REVIEW_REQUIRED"
+
+    # Pure stream-copy stitch (-c:v copy -c:a copy -> both lossless=True)
+    stitched_copy = tmp_path / "master_copy.mp4"
+    r_copy = stitch_multi_act_story(
+        [act1_path, act2_path],
+        stitched_copy,
+        expected_sha256s=[res1["output_video_sha256"], res2["output_video_sha256"]],
+    )
+    assert r_copy["video_stream_copied_lossless"] is True
+    assert r_copy["audio_stream_copied_lossless"] is True
+    assert r_copy["full_decode_passed"] is True
+
+    # Loudness-normalized stitch (-c:v copy + -af loudnorm -c:a aac -> audio_stream_copied_lossless=False!)
+    stitched_norm = tmp_path / "master_norm.mp4"
+    r_norm = stitch_multi_act_story([act1_path, act2_path], stitched_norm, normalize_loudness_lufs=-16.0)
+    assert r_norm["video_stream_copied_lossless"] is True
+    assert r_norm["audio_stream_copied_lossless"] is False
+    assert r_norm["full_decode_passed"] is True
+
+    # Mismatched geometry act MUST fail closed
+    bad_act = _make_source_video(tmp_path / "bad_320x240.mp4", width=320, height=240, duration_sec=2.0)
+    with pytest.raises(ValueError, match="Stream parity mismatch"):
+        stitch_multi_act_story([act1_path, bad_act], tmp_path / "bad_master.mp4")
