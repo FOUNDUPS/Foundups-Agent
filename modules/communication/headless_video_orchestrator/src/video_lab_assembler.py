@@ -94,19 +94,22 @@ def _measure_segment_rms(path: Path, start_sec: float, end_sec: float) -> float:
     return max(1e-4, math.sqrt(sum((x / 32768.0) ** 2 for x in chunk) / len(chunk)))
 
 
-def _draw_segment_overlay_png(path: Path, seg: EditorialSegmentSpec, caption_text: str, *, full_bleed: bool = False) -> None:
+def _draw_segment_overlay_png(path: Path, seg: EditorialSegmentSpec, caption_text: str, *, mode: str = "framed_archival") -> None:
     """Render 1080x1920 RGBA Shorts-UI-safe overlay (all text x<=888, y<=1440)."""
-    f_hdr = _load_font(27 if full_bleed else 28, bold=True)
-    f_yr = _load_font(26 if full_bleed else 28, bold=True)
-    f_cred = _load_font(23 if full_bleed else 24, bold=False)
-    f_cap = _load_font(42 if full_bleed else 44, bold=True)
-    y_cursor = seg.caption_y if seg.caption_y is not None else 1045
+    portrait_card = mode in {"full_bleed_portrait", "safe_rail_portrait"}
+    f_hdr = _load_font(27 if portrait_card else 28, bold=True)
+    f_yr = _load_font(26 if portrait_card else 28, bold=True)
+    f_cred = _load_font(23 if portrait_card else 24, bold=False)
+    f_cap = _load_font(42 if portrait_card else 44, bold=True)
+    y_cursor = seg.caption_y if seg.caption_y is not None else (945 if mode == "safe_rail_portrait" else 1045)
     if y_cursor < 250 or y_cursor > 1260:
         raise ValueError(f"caption_y={y_cursor} violates Shorts safe-zone [250..1260]")
 
-    if full_bleed:
+    if portrait_card:
         img = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
+        if mode == "safe_rail_portrait":
+            draw.rectangle([70, 254, 830, 1602], outline=(229, 154, 60, 190), width=2)
         draw.rounded_rectangle([56, 108, 904, 240], radius=16, fill=(11, 19, 27, 198), outline=(229, 154, 60, 195), width=2)
         draw.text((76, 124), seg.header_left.upper(), font=f_hdr, fill=(229, 154, 60, 255))
         yr_bbox = draw.textbbox((0, 0), seg.header_right, font=f_yr)
@@ -216,14 +219,14 @@ def assemble_editorial_short(
             src_p = Path(seg.source_path).resolve()
             if seg.end_sec <= seg.start_sec:
                 raise ValueError(f"Segment {seg_idx} end_sec <= start_sec")
-            if seg.layout_mode not in {"auto", "framed_archival", "full_bleed_portrait"}:
+            if seg.layout_mode not in {"auto", "framed_archival", "full_bleed_portrait", "safe_rail_portrait"}:
                 raise ValueError(f"Unsupported layout_mode: {seg.layout_mode!r}")
             seg_dur = round(seg.end_sec - seg.start_sec, 3)
             src_probe = probe_media_artifact(src_p)
             src_sha = src_probe["sha256"]
             src_v = src_probe.get("video") or {}
             is_portrait_src = int(src_v.get("height") or 0) > int(src_v.get("width") or 0)
-            full_bleed = seg.layout_mode == "full_bleed_portrait" or (seg.layout_mode == "auto" and is_portrait_src)
+            eff_mode = ("full_bleed_portrait" if is_portrait_src else "framed_archival") if seg.layout_mode == "auto" else seg.layout_mode
             if seg.gain_db is not None:
                 gain_db = float(seg.gain_db)
             else:
@@ -251,22 +254,15 @@ def assemble_editorial_short(
                         active_txt = cue.text
                         break
                 ov_png = tmp / f"ov_{seg_idx:02d}_{sub_i:02d}.png"
-                _draw_segment_overlay_png(ov_png, seg, active_txt, full_bleed=full_bleed)
+                _draw_segment_overlay_png(ov_png, seg, active_txt, mode=eff_mode)
                 src_sub_start = round(seg.start_sec + (st0 - seg_t0), 3)
                 sub_mp4 = tmp / f"subv_{seg_idx:02d}_{sub_i:02d}.mp4"
-                vf = (
-                    (
-                        "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
-                        "crop=1080:1920,setsar=1,fps=30,format=rgba[fg];"
-                        "[1:v]fps=30,format=rgba[ov];[fg][ov]overlay=0:0:shortest=1,format=yuv420p[vout]"
-                    )
-                    if full_bleed
-                    else (
-                        "[0:v]scale=816:612:force_original_aspect_ratio=decrease,"
-                        "pad=816:612:(ow-iw)/2:(oh-ih)/2:color=#0B131B,setsar=1,fps=30,format=rgba[fg];"
-                        "[1:v]fps=30,format=rgba[ov];[ov][fg]overlay=72:256:shortest=1,format=yuv420p[vout]"
-                    )
-                )
+                if eff_mode == "full_bleed_portrait":
+                    vf = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,format=rgba[fg];[1:v]fps=30,format=rgba[ov];[fg][ov]overlay=0:0:shortest=1,format=yuv420p[vout]"
+                elif eff_mode == "safe_rail_portrait":
+                    vf = "[0:v]scale=756:1344:force_original_aspect_ratio=decrease,pad=756:1344:(ow-iw)/2:(oh-ih)/2:color=#0B131B,pad=1080:1920:72:256:color=#0B131B,setsar=1,fps=30,format=rgba[fg];[1:v]fps=30,format=rgba[ov];[fg][ov]overlay=0:0:shortest=1,format=yuv420p[vout]"
+                else:
+                    vf = "[0:v]scale=816:612:force_original_aspect_ratio=decrease,pad=816:612:(ow-iw)/2:(oh-ih)/2:color=#0B131B,setsar=1,fps=30,format=rgba[fg];[1:v]fps=30,format=rgba[ov];[ov][fg]overlay=72:256:shortest=1,format=yuv420p[vout]"
                 run_media_cmd(
                     [
                         "ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file,pipe",
@@ -317,7 +313,7 @@ def assemble_editorial_short(
                     "source_window_sec": [seg.start_sec, seg.end_sec],
                     "render_window_sec": [seg_t0, seg_t1],
                     "applied_gain_db": gain_db,
-                    "effective_layout": "full_bleed_portrait" if full_bleed else "framed_archival",
+                    "effective_layout": eff_mode,
                     "header_left": seg.header_left,
                     "header_right": seg.header_right,
                 }

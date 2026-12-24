@@ -14,8 +14,10 @@ from modules.communication.headless_video_orchestrator.src import (
     EndCardSpec,
     VerbatimCaptionCue,
     assemble_editorial_short,
+    build_kitchen_videos_handoff_packet,
     check_stop_and_lease,
     extract_24fps_audio_telemetry,
+    extract_verbatim_cues_from_video_index,
     resolve_declarative_channel_profile,
     sha256_file,
     stage_incoming_job_package,
@@ -337,6 +339,48 @@ def test_full_bleed_portrait_short_auto_layout_zero_pillarbox(tmp_path):
         now_utc=now,
     )
     assert Path(pending_pkg["manifest_path"]).is_file()
+
+    # Safe-rail portrait mode keeps wide burned-in source titles strictly <= 828px (<= 888px Shorts rail)
+    safe_out = tmp_path / "safe_rail_portrait.mp4"
+    res_safe = assemble_editorial_short(
+        job_id="20261224__hornet_hunter__saferail__001122334455",
+        target_channel_key="hornet_hunter",
+        segments=[
+            EditorialSegmentSpec(
+                source_path=str(portrait_src),
+                start_sec=0.5,
+                end_sec=3.0,
+                header_left="SAFE RAIL PORTRAIT",
+                header_right="2026",
+                credit_line="Source -> @hornethuntercom",
+                layout_mode="safe_rail_portrait",
+                caption_y=945,
+            )
+        ],
+        captions=[VerbatimCaptionCue(start_sec=0.2, end_sec=2.3, text="You can see the red, little red, near the abdomen.")],
+        output_path=safe_out,
+        made_for_kids=False,
+        contains_synthetic_media=False,
+        rights_state="RIGHTS_PENDING_OFFLINE_REVIEW_ONLY",
+    )
+    assert res_safe["segments"][0]["effective_layout"] == "safe_rail_portrait"
+    assert res_safe["publish_eligible"] is False
+
+    # YT DAE handoff adapters: video_indexer audio.segments -> VerbatimCaptionCues & kitchen_videos.v1 packet
+    cues = extract_verbatim_cues_from_video_index(
+        {"audio": {"segments": [{"start": 14.0, "end": 15.0, "text": "skip"}, {"start": 16.6, "end": 19.6, "text": "You can see the red."}]}},
+        clip_start_sec=15.15,
+        clip_end_sec=23.20,
+    )
+    assert len(cues) == 1 and cues[0].start_sec == 1.45 and cues[0].text == "You can see the red."
+
+    packet = build_kitchen_videos_handoff_packet(
+        [{"provenance": res_safe, "media_id": "1ZEUYvsybLDsM2K6F7NG0h3_Su6RUSwPR", "manifest_id": "15h14nDnJHYG0wPwsDB0O5_Eyjw10Sawc"}]
+    )
+    assert packet["schema"] == "kitchen_videos.v1"
+    assert packet["items"][0]["publish_eligible"] is False
+    assert packet["items"][0]["technical_pass"] is True
+    assert packet["items"][0]["rights_state"] == "RIGHTS_PENDING_OFFLINE_REVIEW_ONLY"
 
     with pytest.raises(ValueError, match="violates Shorts safe-zone"):
         assemble_editorial_short(

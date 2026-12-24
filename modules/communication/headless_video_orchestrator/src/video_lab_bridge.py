@@ -313,13 +313,102 @@ def stage_incoming_job_package(
     return {"job_id": job_id, "package_dir": str(pkg_dir), "manifest_path": str(manifest_path), "clip_sha256": clip_probe["sha256"]}
 
 
+def build_kitchen_videos_handoff_packet(
+    entries: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Emit social_media_orchestrator kitchen_videos.v1 packet from Video Lab provenance receipts."""
+    if not entries or len(entries) > 12:
+        raise ValueError("kitchen_videos.v1 requires 1..12 entries")
+    items: list[dict[str, Any]] = []
+    for entry in entries:
+        prov = entry.get("provenance")
+        if not isinstance(prov, Mapping) or prov.get("schema_version") != "video_lab_output.v1":
+            raise ValueError("Each entry requires a video_lab_output.v1 provenance mapping")
+        media_id = str(entry.get("media_id") or "").strip()
+        manifest_id = str(entry.get("manifest_id") or "").strip()
+        if not (re.fullmatch(r"[A-Za-z0-9_-]{8,160}", media_id) and re.fullmatch(r"[A-Za-z0-9_-]{8,160}", manifest_id)):
+            raise ValueError("Invalid Drive media_id or manifest_id reference")
+        out_sha = str(prov.get("output_video_sha256") or "").strip().lower()
+        drive_sha = str(entry.get("drive_sha256") or out_sha).strip().lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", out_sha) or drive_sha != out_sha:
+            raise ValueError("drive_sha256 must match 64-hex output_video_sha256")
+        verif = prov.get("verification") if isinstance(prov.get("verification"), Mapping) else {}
+        ebur = prov.get("ebur128_loudness") if isinstance(prov.get("ebur128_loudness"), Mapping) else {}
+        tp = ebur.get("true_peak_dbtp")
+        tech_pass = verif.get("status") == "TECHNICAL_DECODE_PASSED_REVIEW_REQUIRED" and (tp is None or float(tp) <= -0.5)
+        rights_state = str(prov.get("rights_state") or "UNKNOWN").strip().upper()
+        if rights_state not in {"RIGHTS_PENDING_OFFLINE_REVIEW_ONLY", "RIGHTS_VERIFIED", "UNKNOWN"}:
+            raise ValueError(f"Invalid kitchen_videos.v1 rights_state: {rights_state!r}")
+        pub_ok = prov.get("publish_eligible") is True
+        raw_routes = entry.get("routes")
+        routes = list(raw_routes) if isinstance(raw_routes, Sequence) and raw_routes else [
+            {
+                "platform": "youtube",
+                "destination": str(prov.get("target_channel_key") or "") or None,
+                "state": "not_placed",
+                "receipt": None,
+                "copy_sha256": None,
+                "approval": None,
+            }
+        ]
+        items.append(
+            {
+                "media_id": media_id,
+                "manifest_id": manifest_id,
+                "drive_sha256": drive_sha,
+                "output_video_sha256": out_sha,
+                "rights_state": rights_state,
+                "publish_eligible": pub_ok,
+                "technical_pass": bool(tech_pass),
+                "routes": routes,
+            }
+        )
+    return {"schema": "kitchen_videos.v1", "items": items}
+
+
+def extract_verbatim_cues_from_video_index(
+    index_json: Mapping[str, Any],
+    *,
+    clip_start_sec: float,
+    clip_end_sec: float,
+) -> list[VerbatimCaptionCue]:
+    """Bridge YouTube DAE video_indexer audio.segments into render-relative VerbatimCaptionCues."""
+    if clip_end_sec <= clip_start_sec:
+        raise ValueError("clip_end_sec must exceed clip_start_sec")
+    audio_block = index_json.get("audio") if isinstance(index_json, Mapping) else None
+    segments = audio_block.get("segments") if isinstance(audio_block, Mapping) else None
+    if not isinstance(segments, Sequence):
+        return []
+    cues: list[VerbatimCaptionCue] = []
+    for seg in segments:
+        if not isinstance(seg, Mapping):
+            continue
+        txt = str(seg.get("text") or "").strip()
+        if not txt:
+            continue
+        s0 = max(float(clip_start_sec), float(seg.get("start", 0.0)))
+        s1 = min(float(clip_end_sec), float(seg.get("end", 0.0)))
+        if s1 - s0 >= 0.15:
+            cues.append(
+                VerbatimCaptionCue(
+                    start_sec=round(s0 - float(clip_start_sec), 3),
+                    end_sec=round(s1 - float(clip_start_sec), 3),
+                    text=txt,
+                    provenance_source="video_indexer_audio_segments_verbatim",
+                )
+            )
+    return cues
+
+
 __all__ = [
     "EditorialSegmentSpec",
     "EndCardSpec",
     "FORBIDDEN_CAPTION_SOURCES",
     "VerbatimCaptionCue",
     "assemble_editorial_short",
+    "build_kitchen_videos_handoff_packet",
     "check_stop_and_lease",
+    "extract_verbatim_cues_from_video_index",
     "resolve_declarative_channel_profile",
     "stage_incoming_job_package",
     "stitch_multi_act_story",
