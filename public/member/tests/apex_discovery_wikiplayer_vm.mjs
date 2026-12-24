@@ -8,7 +8,8 @@ const INDEX_HTML = fs.readFileSync(path.join(REPO_ROOT, 'public/index.html'), 'u
 const ADAPTER_JS = fs.readFileSync(path.join(REPO_ROOT, 'public/js/apex-discovery-wikiplayer.js'), 'utf8');
 const CATALOG = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'public/js/apex-discovery-catalog.json'), 'utf8'));
 const MALL_DOCS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'public/member/discovery/docs/mall.public.json'), 'utf8'));
-const CLASSACTION_DOCS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'public/member/discovery/docs/classaction.public.json'), 'utf8'));
+const PUBLIC_CATALOG = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'public/f/public_catalog.json'), 'utf8'));
+const FOOTER_JS = fs.readFileSync(path.join(REPO_ROOT, 'public/member/js/mall-approved-footer.js'), 'utf8');
 
 let checks = 0;
 function check(name, fn) {
@@ -176,18 +177,25 @@ function buildAdapterHarness({ isSignedIn = false, fetchDocs = null, audioPlayRe
     clearTimeout,
     performance: { now: () => 1000 }
   });
+  vm.runInContext(FOOTER_JS, ctx);
   vm.runInContext(ADAPTER_JS, ctx);
 
   const adapter = windowObj.apexDiscoveryWikiPlayer.createAdapter({
     document: fakeDoc,
     root: elements.discovery,
-    catalog: JSON.parse(JSON.stringify(CATALOG)),
+    catalog: {
+      ...CATALOG,
+      items: [...CATALOG.items, {
+        ...CATALOG.items.find(item => item.kind === 'portfolio_entry'),
+        id: 'unapproved-fixture', foundup_id: 'unapproved-fixture'
+      }]
+    },
     navigate: (url) => navigations.push(url),
     isSignedIn: () => signedInState,
     openAuthGate: () => { authGatesOpened++; },
     fetch: fetchDocs || (async (url) => {
       if (url.includes('mall.public.json')) return { ok: true, json: async () => MALL_DOCS };
-      if (url.includes('classaction.public.json')) return { ok: true, json: async () => CLASSACTION_DOCS };
+      if (url === '/f/public_catalog.json') return { ok: true, json: async () => PUBLIC_CATALOG };
       return { ok: false, status: 404, json: async () => ({}) };
     })
   });
@@ -204,11 +212,11 @@ function buildAdapterHarness({ isSignedIn = false, fetchDocs = null, audioPlayRe
   };
 }
 
-check('catalog preserves 3 core decks + 27 portfolio slots (30 total) with Kokoro af_heart metadata and zero leaks/scores', () => {
+check('catalog preserves 3 core decks and approved public presentations with Kokoro af_heart metadata and zero leaks/scores', () => {
   assert.equal(CATALOG.core_deck_count, 3);
-  assert.equal(CATALOG.portfolio_entry_count, 27);
-  assert.equal(CATALOG.total_entries, 30);
-  assert.equal(CATALOG.items.length, 30);
+  assert.equal(CATALOG.portfolio_entry_count, PUBLIC_CATALOG.entities.length);
+  assert.equal(CATALOG.total_entries, 3 + PUBLIC_CATALOG.entities.length);
+  assert.equal(CATALOG.items.length, CATALOG.total_entries);
   assert.equal(CATALOG.voice_profile.engine, 'kokoro-82m');
   assert.equal(CATALOG.voice_profile.voice_id, 'af_heart');
 
@@ -235,7 +243,7 @@ check('public/index.html preserves #playFoundupsCta, #enterBtn, Clerk modals, an
   assert.ok(INDEX_HTML.includes('id="disclaimerModal"'));
   assert.ok(INDEX_HTML.includes('id="discovery"'));
   assert.ok(INDEX_HTML.includes('/member/js/mall-video-player.js?v=30'));
-  assert.ok(INDEX_HTML.includes('/js/apex-discovery-wikiplayer.js?v=1'));
+  assert.ok(INDEX_HTML.includes('/js/apex-discovery-wikiplayer.js?v=2'));
   assert.ok(INDEX_HTML.includes('/css/apex-discovery-wikiplayer.css?v=1'));
 });
 
@@ -245,27 +253,22 @@ await checkAsync('tapping Discovery tiles switches pitch, deck, and /member/disc
   assert.equal(ok, true);
   await Promise.resolve();
 
-  // Public shelf shows 18 public entries (excludes 12 privately staged portfolio slots).
-  const visible = h.adapter.getVisibleItems('all');
-  assert.equal(visible.length, 18);
-  assert.equal(h.elements.apexDiscoveryTiles.children.length, 18);
+  const rows = h.adapter.getVisibleItems('all');
+  const ids = Array.from(rows, r => r.foundup_id).filter(id => id !== 'mall').sort();
+  assert.deepEqual(ids, PUBLIC_CATALOG.entities.map(r => r.foundup_id).sort());
+  assert.equal(h.elements.apexDiscoveryTiles.children.length, rows.length);
   assert.equal(h.elements.apexStageTitle.textContent, 'What Is a FoundUp? (r07)');
   assert.equal(h.elements.apexStageVoice.textContent, 'Narration: kokoro-82m · af_heart');
-  assert.equal(h.navigations.length, 0);
-
-  // Tap ClassAction tile -> switches in place & hydrates classaction.public.json.
-  const classTile = h.elements.apexDiscoveryTiles.children.find(c => c.dataset.discoveryId === 'classaction');
-  assert.ok(classTile);
-  classTile.click();
-  await new Promise(r => setTimeout(r, 10));
-
-  assert.equal(h.navigations.length, 0);
-  assert.equal(h.adapter.getActiveEntry().id, 'classaction');
+  assert.ok(!h.elements.apexCatalogSummary.textContent.includes('privately'));
+  const findTile = id => h.elements.apexDiscoveryTiles.children.find(c => c.dataset.discoveryId === id);
+  findTile('hpc').click();
+  assert.equal(h.adapter.getActiveEntry().id, 'hpc');
   assert.equal(h.elements.apexRoutingBadge.textContent, 'Public Guest');
-  assert.ok(h.elements.apexPublicDocsPanel.children.length >= 2);
-  const firstTab = h.elements.apexPublicDocsPanel.querySelectorAll('.apex-doc-tab')[0] ||
-    h.elements.apexPublicDocsPanel.children[0]?.children?.[0];
-  assert.ok(firstTab.textContent.includes('ClassAction'));
+  findTile('what-is-the-foundup-mall').click();
+  await new Promise(setImmediate);
+  assert.equal(h.navigations.length, 0);
+  assert.equal(h.adapter.getActiveEntry().id, 'what-is-the-foundup-mall');
+  assert.equal(h.elements.apexPublicDocsPanel.children[0].children[0].textContent, MALL_DOCS.documents[0].title);
 });
 
 await checkAsync('enforces public-guest, member-only, and discovery-only routing gates strictly on explicit Enter FoundUp', async () => {
@@ -277,31 +280,35 @@ await checkAsync('enforces public-guest, member-only, and discovery-only routing
   h.elements.apexEnterFoundupBtn.click();
   assert.deepEqual(h.navigations, ['https://esingularity.ai/']);
 
-  // 2. member-only signed out (eduit) -> opens disclaimer/auth gate, NO navigation
-  h.adapter.selectEntry('eduit');
+  // 2. member-only signed out (kosei) -> opens disclaimer/auth gate, NO navigation
+  h.adapter.selectEntry('kosei');
   h.elements.apexEnterFoundupBtn.click();
   assert.equal(h.navigations.length, 1);
   assert.equal(h.getAuthGatesOpened(), 1);
 
-  // 2b. member-only signed in (eduit) -> navigates to /member/foundup.html?id=eduit
+  // 2b. member-only signed in (kosei) -> navigates to /member/foundup.html?id=kosei
   h.setSignedIn(true);
   h.elements.apexEnterFoundupBtn.click();
-  assert.deepEqual(h.navigations, ['https://esingularity.ai/', '/member/foundup.html?id=eduit']);
+  assert.deepEqual(h.navigations, ['https://esingularity.ai/', '/member/foundup.html?id=kosei']);
 
-  // 3. discovery-only (science_swarm_hub & staged-portfolio-01) -> NEVER navigates or opens auth gate
-  h.adapter.selectEntry('science_swarm_hub');
-  const d1 = h.adapter.enterSelectedFoundUp();
-  assert.equal(d1.action, 'stay');
+  assert.equal(h.adapter.selectEntry('unapproved-fixture'), null);
+  assert.equal(h.adapter.getActiveEntry().id, 'kosei');
   assert.equal(h.navigations.length, 2);
 
-  h.adapter.selectEntry('staged-portfolio-01');
-  const d2 = h.adapter.enterSelectedFoundUp();
-  assert.equal(d2.action, 'stay');
-  assert.equal(d2.gate, 'discovery-only');
-  assert.equal(h.navigations.length, 2);
+  const requests = [];
+  const offline = buildAdapterHarness({fetchDocs: async (url, options) => {
+    requests.push([url, options.credentials, options.cache]);
+    throw new Error('offline fixture');
+  }});
+  assert.equal(offline.adapter.selectEntry('hpc'), null);
+  assert.equal(await offline.adapter.init(), true);
+  assert.deepEqual(requests[0], ['/f/public_catalog.json', 'omit', 'no-store']);
+  assert.ok(offline.adapter.getCatalog().items.every(item => item.kind === 'core_deck'));
+  assert.equal(offline.adapter.selectEntry('hpc'), null);
+  assert.equal(offline.adapter.getActiveEntry().id, 'what-is-a-foundup');
 });
 
-await checkAsync('openInWikiTube pauses inline narration and opens shared mallVideoPlayer in scoped theater mode', async () => {
+await checkAsync('openInWikiTube pauses inline narration and opens shared mallVideoPlayer in WikiTube mode', async () => {
   const h = buildAdapterHarness({ audioPlayReject: true });
   await h.adapter.init();
 
@@ -316,9 +323,21 @@ await checkAsync('openInWikiTube pauses inline narration and opens shared mallVi
   assert.equal(h.wikiCalls.length, 1);
   assert.equal(h.wikiCalls[0].fid, 'mall');
   assert.equal(h.wikiCalls[0].opts.scoped, true);
-  assert.equal(h.wikiCalls[0].opts.theater, true);
+  assert.equal(h.wikiCalls[0].opts.entryPresentation, 'wikitube');
   assert.equal(h.wikiCalls[0].queue[0].source_url, '/media/mall-intro/foundups.mp4');
   assert.ok(h.wikiCalls[0].queue.some(q => q.public_doc && q.public_doc.doc_id === 'mall-readme'));
+});
+
+await checkAsync('overview-only cards retain their shelf reader and never open a placeholder video', async () => {
+  const h = buildAdapterHarness();
+  await h.adapter.init();
+  h.adapter.selectEntry('kosei');
+  assert.equal(h.elements.apexOpenWikiTubeBtn.hidden, true);
+  assert.equal(await h.adapter.openInWikiTube(h.elements.apexOpenWikiTubeBtn), false);
+  assert.equal(h.wikiCalls.length, 0);
+  const entry = { id: 'portfolio', public_docs_id: 'mall' };
+  assert.equal(h.api.buildWikiTubeQueue(entry, { ...MALL_DOCS, approval_status: 'UNREVIEWED' }).length, 0);
+  assert.equal(h.api.buildWikiTubeQueue(entry, { ...MALL_DOCS, scope_kind: 'other' }).length, 0);
 });
 
 check('rejects unsafe external URLs and path traversal in sanitizeEnterUrl', () => {

@@ -15,9 +15,13 @@ def test_apex_discovery_catalog_structure_and_privacy():
     catalog = json.loads((PUBLIC_DIR / "js" / "apex-discovery-catalog.json").read_text(encoding="utf-8"))
     assert catalog["schema_version"] == "apex_discovery_catalog.v1"
     assert catalog["core_deck_count"] == 3
-    assert catalog["portfolio_entry_count"] == 27
-    assert catalog["total_entries"] == 30
-    assert len(catalog["items"]) == 30
+    public = json.loads((PUBLIC_DIR / "f" / "public_catalog.json").read_text(encoding="utf-8"))
+    approved_ids = {row["foundup_id"] for row in public["entities"]}
+    projects = [row for row in catalog["items"] if row["kind"] == "portfolio_entry"]
+    assert {row["foundup_id"] for row in projects} == approved_ids
+    assert catalog["portfolio_entry_count"] == len(projects) == len(approved_ids)
+    assert catalog["total_entries"] == len(catalog["items"]) == 3 + len(projects)
+    assert all(row["public_visible"] and not row.get("staged_private") for row in catalog["items"])
 
     voice = catalog["voice_profile"]
     assert voice["engine"] == "kokoro-82m"
@@ -50,7 +54,7 @@ def test_apex_homepage_preserves_contracts_and_responsive_assets():
         'id="discovery"',
         "/member/js/mall-video-player.js?v=30",
         "/member/css/mall-video-player.css?v=30",
-        "/js/apex-discovery-wikiplayer.js?v=1",
+        "/js/apex-discovery-wikiplayer.js?v=2",
         "/css/apex-discovery-wikiplayer.css?v=1",
     ):
         assert required in index_html, f"Missing apex contract marker: {required}"
@@ -79,4 +83,4 @@ def test_apex_discovery_wikiplayer_vm_suite():
         timeout=30,
     )
     assert proc.returncode == 0, proc.stdout + "\n" + proc.stderr
-    assert "apex_discovery_wikiplayer_vm.mjs: 6 passed." in proc.stdout
+    assert "apex_discovery_wikiplayer_vm.mjs: 7 passed." in proc.stdout

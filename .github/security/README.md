@@ -17,6 +17,19 @@ scanner/config/workflow change or history waiver is introduced. This is builder
 source-comparison evidence awaiting independent re-review with the caller fix;
 it is not independent approval. Fresh canonical tree/history checks required.
 
+## Homepage Discovery public SDK binding — 2026-12-24
+
+PR [#2602](https://github.com/FOUNDUPS/Foundups-Agent/pull/2602) changed homepage layout.
+[Security job 159068920077](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/51473684234/job/159068920077)
+reported one unreviewed tracked-tree finding and zero unreviewed introductions.
+The independent WSP 71 review compared the complete public Clerk browser SDK
+element at `public/index.html`, line 81, on head `00ac8a823` with base
+`28c33e728` and the earlier reviewed `7d0cc7473`. The element and flagged
+line are byte-identical. The evaluated merge and candidate have the same
+homepage blob, `4bc4d1fba8cc626348b8266c95a8f8e8b44fa33a`.
+Renew one exact whole-file, rule and line binding for `generic-api-key`.
+All 5,748 previous entries are preserved. Required CI rechecks the refreshed head.
+
 ## PR #2543 — Red Dog digest and bridge ModLog renewals
 
 The [security job on the original PR head](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/48173841020/job/147858507862) failed at the blocking scan. The evaluated merge was [049901c](https://github.com/FOUNDUPS/Foundups-Agent/commit/049901c97410ac55cb596c1fb428801fda9aaf3b), from [head afe5c5c](https://github.com/FOUNDUPS/Foundups-Agent/commit/afe5c5cd1732300f63955bbb66870dc47b6f83d9) and [base 4513d15](https://github.com/FOUNDUPS/Foundups-Agent/commit/4513d150bd5da1b24de45db6e715abdb8bf44ba8).
