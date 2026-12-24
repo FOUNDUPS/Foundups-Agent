@@ -4939,14 +4939,15 @@
    */
   function sortByProjection(projection) {
     var sorted = mallCatalog.slice();
+    function compareLabel(a, b) {
+      var labelA = String(a.name || a.title || '').toLowerCase();
+      var labelB = String(b.name || b.title || '').toLowerCase();
+      return labelA.localeCompare(labelB);
+    }
 
     switch (projection) {
       case 'alpha':
-        sorted.sort(function(a, b) {
-          var nameA = (a.name || '').toLowerCase();
-          var nameB = (b.name || '').toLowerCase();
-          return nameA.localeCompare(nameB);
-        });
+        sorted.sort(compareLabel);
         break;
 
       case 'readiness':
@@ -4955,7 +4956,7 @@
           var readB = READINESS_ORDER[b.launch_readiness || b.status] || 0;
           // Higher readiness first, then alpha
           if (readB !== readA) return readB - readA;
-          return (a.name || '').toLowerCase().localeCompare((b.name || '').toLowerCase());
+          return compareLabel(a, b);
         });
         break;
 
@@ -4964,7 +4965,7 @@
           var catA = (a.category || 'zzz').toLowerCase();
           var catB = (b.category || 'zzz').toLowerCase();
           if (catA !== catB) return catA.localeCompare(catB);
-          return (a.name || '').toLowerCase().localeCompare((b.name || '').toLowerCase());
+          return compareLabel(a, b);
         });
         break;
 

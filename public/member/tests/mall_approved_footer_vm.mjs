@@ -152,7 +152,11 @@ await check('renders committed approved public catalog with Check out our FoundU
     assert.equal(dialog.open, true);
     const enter = dialog.querySelector('.mall-approved-popup-enter');
     assert.equal(enter.textContent, 'Enter Play FoundUps');
-    assert.ok(enter.href.startsWith('/member/?enter=') || enter.href.startsWith('https://'), enter.href);
+    if (tile.dataset.approvedFoundupId === 'classaction') {
+      assert.equal(enter.href, '/member/?foundup=classaction');
+    } else {
+      assert.ok(enter.href.startsWith('/member/?enter=') || enter.href.startsWith('https://'), enter.href);
+    }
     dialog.querySelector('.mall-approved-popup-close').click();
     assert.equal(dialog.open, false);
     assert.equal(tile.focused, true);
@@ -166,7 +170,7 @@ await check('excludes all hidden/blocked/unapproved registry entries including t
   for (const blocked of ['the_affair', 'getk', 'ride', 'shop', 'layer_command', 'labs', 'agent_market', 'memory_horizon', 'pfmall']) {
     assert.equal(ids.has(blocked), false, `${blocked} must be excluded`);
   }
-  for (const expected of ['gotjunk_001', 'kosei', 'holoindex_prod_01', 'esingularity_001', 'move2japan', 'hpc']) {
+  for (const expected of ['gotjunk_001', 'kosei', 'holoindex_prod_01', 'esingularity_001', 'move2japan', 'classaction', 'hpc']) {
     assert.equal(ids.has(expected), true, `${expected} should be included`);
   }
 });
