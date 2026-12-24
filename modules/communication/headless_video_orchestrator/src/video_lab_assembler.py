@@ -140,7 +140,7 @@ def _draw_end_card_png(path: Path, card: EndCardSpec) -> None:
         draw.text((144, y_h), ln, font=f_head, fill=(246, 246, 240))
         y_h += 132
     y_h += 36
-    for ln in textwrap.wrap(card.provenance_subline.strip(), width=34)[:2]:
+    for ln in textwrap.wrap(card.provenance_subline.strip(), width=36)[:3]:
         draw.text((144, y_h), ln, font=f_sub, fill=(180, 194, 208))
         y_h += 72
     draw.line([(144, 2660), (1776, 2660)], fill=(58, 76, 94), width=4)
