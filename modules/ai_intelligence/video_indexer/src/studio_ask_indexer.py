@@ -1857,6 +1857,19 @@ Give a brief category and a few mood/genre topics only.""",
         logger.info(f"[STUDIO-ASK] STEP1 setting channel context: {context_url}")
         self.driver.get(context_url)
 
+    @classmethod
+    def _contains_wrong_context_marker(cls, text: str) -> bool:
+        """Word-boundary marker match so video copy words like 'troops' never match 'oops'."""
+        if not text:
+            return False
+        for marker in cls.WRONG_CONTEXT_MARKERS:
+            pattern = r"\b" + re.escape(marker)
+            if marker[-1].isalnum():
+                pattern += r"\b"
+            if re.search(pattern, text, flags=re.IGNORECASE):
+                return True
+        return False
+
     def _detect_wrong_context(self) -> bool:
         """
         True if the current page shows a permission / not-found / sign-in /
@@ -1868,7 +1881,7 @@ Give a brief category and a few mood/genre topics only.""",
             title = (driver.title or "").lower()
         except Exception:
             title = ""
-        if any(marker in title for marker in self.WRONG_CONTEXT_MARKERS):
+        if self._contains_wrong_context_marker(title):
             return True
         # Bounded body text sample (avoid scraping the whole DOM).
         body_text = ""
@@ -1877,7 +1890,7 @@ Give a brief category and a few mood/genre topics only.""",
             body_text = (body_el.text or "")[:2000].lower()
         except Exception:
             body_text = ""
-        return any(marker in body_text for marker in self.WRONG_CONTEXT_MARKERS)
+        return self._contains_wrong_context_marker(body_text)
 
     def _edit_surface_present(self) -> bool:
         """

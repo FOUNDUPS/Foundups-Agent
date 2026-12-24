@@ -1,5 +1,12 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-25 — Cross-surface schedule claim coverage, linkless upload draft pagination, visible-dialog `click_save` & Phase 2 Indexing release (`YT-DAE-S9` / `YT-DAE-S10`)
+
+- **Cross-surface (`short` <-> `upload`) scheduled-claim coverage (`src/scheduler.py`)**: Updated `_sync_scheduled_videos()` so `content_type="upload"` checks the sibling `short` scheduled calendar (`qualified_inventory`) before raising `legacy_unknown_schedule_slot` on channel-wide unresolved claims (preventing a verified scheduled Short such as `Move2Japan` `C3N04yW_CSM` from blocking Long-Form `/videos/upload` slot allocation while still failing closed if a claim is absent from both calendars).
+- **Linkless aborted Studio upload draft pagination & inventory handling (`src/dom_automation.py`, `src/schedule_inventory.py`)**: Updated `YouTubeStudioDOM.click_next_page` and `_is_pending_upload_row` / `_collect_unlisted(..., content_type="upload")` to exclude linkless historical aborted Studio upload rows (`video_id=""`, `schedule_text=""`, `date_text=""`, `publish_seconds=None`, non-empty `title`, live-discovered on `UnDaoDu` `/videos/upload` page 7) while keeping `short` and `Has schedule` calendar reads strict.
+- **Visible-dialog `click_save()` & `<ytcp-button id="save">` (`src/dom_automation.py`)**: Filtered `tp-yt-paper-dialog#dialog` waits by `el.is_displayed()` (eliminating the 6s timeout on hidden Studio Polymer dialogs) and added `ytcp-button#save` selectors.
+- **Phase 2 Indexing release & `[RESTORE]` split-brain prevention (`scripts/launch.py`)**: Normalized pure no-write channel-local Long-Form `upload` refusals (`vps_local_inv_only and vps_scheduled == 0`) to the canonical `status="blocked", reason="long_form_calendar_unqualified"` receipt expected by `engagement_lifecycle.scheduled_pass_settled`, and guarded `[RESTORE]` via `_can_restore_origin_without_account_split` against cross-account raw URL restores. WSP 10, 15, 22, 50, 84, 91, 97.
+
 ## 2026-12-25 — Age-restricted Unlisted/Public inventory row qualification & channel-local video vitals (`YT-DAE-S8`)
 
 - Added `_visibility_cell_matches` in `src/schedule_inventory.py` so `collect_unlisted_inventory` and `collect_public_inventory` accept YouTube Studio's native multi-line audience sub-badges (`"Unlisted\n18+ only"`, `"Public\n18+ only"`, `"Public\nMembers only"`) while continuing to reject `Private`, `Scheduled`, or mismatched visibility rows (`unlisted_row_unqualified` / `public_row_unqualified`).

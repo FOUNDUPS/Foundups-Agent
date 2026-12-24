@@ -1,5 +1,9 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-25 — Word-boundary Ask Studio wrong-context detection (`YT-DAE-S10`)
+
+- Added `StudioAskIndexer._contains_wrong_context_marker` in `src/studio_ask_indexer.py` using regex word boundaries (`\b`) for `WRONG_CONTEXT_MARKERS`, preventing English words in video titles/descriptions such as `"troops"` (`Move2Japan` `b1Fn-NH_D5Q`) from substring-matching `"oops"` as `wrong_channel_context` while preserving fail-closed detection of real `"Oops"` / `"don't have permission"` / `"This page isn't available"` pages. WSP 15, 22, 50, 97.
+
 ## 2026-12-25 — Long-Form `upload` Ask Studio timeout scaling, stale `.ask-pending` orphan recovery & empty-catalog completion (`YT-DAE-S8`)
 
 - Added `UPLOAD_RESPONSE_TIMEOUT_SECONDS` (`150.0`, `YT_ASK_UPLOAD_RESPONSE_TIMEOUT_SECONDS`) and `UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS` (`240.0`, `YT_ASK_UPLOAD_TOTAL_BUDGET_SECONDS`) via `StudioAskIndexer._effective_timeouts(content_type)`, preventing 5-minute+ Long-Form `upload` highlights from hitting the 60s Shorts cutoff while preserving custom test/instance timeout overrides.
