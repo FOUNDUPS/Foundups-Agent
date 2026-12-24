@@ -158,7 +158,7 @@
       if (modal && modal.style.display !== 'flex') modal.style.display = 'flex';
     };
 
-    var catalog = config.catalog || null;
+    var catalog = null;
     var docsCache = new Map();
     var activeFilter = 'all';
     var activeId = null;
@@ -573,10 +573,8 @@
           : (entry.enter_label || 'Enter FoundUp');
       }
       if (countMeta && catalog) {
-        var visibleCount = getVisibleItems('all').length;
-        countMeta.textContent = catalog.core_deck_count + ' core decks + ' +
-          catalog.portfolio_entry_count + ' portfolio slots (' + visibleCount + ' public · ' +
-          (catalog.total_entries - visibleCount) + ' staged privately)';
+        countMeta.textContent = catalog.core_deck_count + ' core decks · ' +
+          catalog.portfolio_entry_count + ' public FoundUps';
       }
     }
 
@@ -707,20 +705,41 @@
       }
     }
 
-    async function init() {
-      bindStaticControls();
-      if (!catalog && fetchImpl) {
-        try {
-          var resp = await fetchImpl(CATALOG_URL, { credentials: 'omit', cache: 'no-store' });
-          if (resp.ok) catalog = await resp.json();
-        } catch (_err) {
-          catalog = null;
-        }
+    async function readPublicJson(url) {
+      if (!fetchImpl) return null;
+      try {
+        var response = await fetchImpl(url, { credentials: 'omit', cache: 'no-store' });
+        return response.ok ? await response.json() : null;
+      } catch (_err) {
+        return null;
       }
-      if (!catalog || !Array.isArray(catalog.items) || !catalog.items.length) return false;
+    }
+
+    async function init() {
+      var footer = global.mallApprovedFooter;
+      var inputs = await Promise.all([
+        config.catalog || readPublicJson(CATALOG_URL),
+        footer ? readPublicJson(footer.PUBLIC_CATALOG_URL) : null
+      ]);
+      var presentations = inputs[0];
+      if (!Array.isArray(presentations?.items)) return false;
+      var approved = footer ? footer.selectApprovedPublicEntries(inputs[1]) : [];
+      var approvedIds = new Set(approved.map(function (entry) { return entry.foundup_id; }));
+      var coreDeckIds = new Set(['what-is-a-foundup', 'what-is-the-foundup-mall', 'foundups-economic-engine']);
+      var items = presentations.items.filter(function (item) {
+        if (!item || item.public_visible !== true || item.staged_private === true) return false;
+        if (item.kind === 'core_deck') return item.foundup_id === 'mall' && coreDeckIds.has(item.id);
+        return item.kind === 'portfolio_entry' && approvedIds.has(item.foundup_id);
+      });
+      var coreCount = items.filter(function (item) { return item.kind === 'core_deck'; }).length;
+      catalog = Object.assign({}, presentations, {
+        items: items, total_entries: items.length, core_deck_count: coreCount,
+        portfolio_entry_count: items.length - coreCount
+      });
+      if (!items.length) return false;
+      bindStaticControls();
       renderFilterChips();
-      var firstVisible = getVisibleItems('all')[0] || catalog.items[0];
-      selectEntry(firstVisible.id);
+      selectEntry(items[0].id);
       return true;
     }
 

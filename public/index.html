@@ -1501,7 +1501,7 @@
         Browse FoundUPS. Build FoundUPS. Get UPS.
       </p>
       <button id="enterBtn" class="btn-primary" style="margin:1.5rem 0 0.25rem;padding:1rem 3rem;font-size:1.1rem;letter-spacing:1px;">
-        SIGN UP / ENTER
+        Sign in / Sign up
       </button>
       <p style="color:var(--text-dim);font-size:0.72rem;margin:0 0 1rem;letter-spacing:1px;">closed alpha</p>
       <p class="overview-entry"><a href="/overview/">What is a FoundUp? <span>10 slides</span></a></p>
@@ -1522,73 +1522,6 @@
       </div>
       <img src="/media/fractal-mall/cube-children.jpg" width="1044" height="587" decoding="async"
         alt="Design illustration from the paper: one Mall cube opens into five tiles for people, code, tools, places and media.">
-    </div>
-  </section>
-
-  <!-- DISCOVERY SHELF & SHARED WIKITUBE DECK READER -->
-  <section class="discovery-section" id="discovery" aria-labelledby="discovery-title">
-    <div class="container">
-      <div class="discovery-header">
-        <div>
-          <div class="label">Discovery</div>
-          <h2 class="stitle" id="discovery-title">Explore FoundUps &amp; Narrated Decks</h2>
-          <p class="discovery-summary" id="apexCatalogSummary">3 core decks + 27 portfolio slots</p>
-        </div>
-      </div>
-
-      <div class="discovery-filters" id="apexDiscoveryFilters" role="group" aria-label="Filter Discovery shelf">
-        <button type="button" class="discovery-filter-btn is-active" data-discovery-filter="all" aria-pressed="true">All Public</button>
-        <button type="button" class="discovery-filter-btn" data-discovery-filter="core" aria-pressed="false">Core Decks (3)</button>
-        <button type="button" class="discovery-filter-btn" data-discovery-filter="public-guest" aria-pressed="false">Public Guest</button>
-        <button type="button" class="discovery-filter-btn" data-discovery-filter="member-only" aria-pressed="false">Member Only</button>
-      </div>
-
-      <div class="discovery-layout">
-        <article class="discovery-stage-card" id="apexDiscoveryStage" aria-label="Narrated Discovery stage">
-          <div class="discovery-stage-top">
-            <h3 class="discovery-stage-title" id="apexStageTitle">What Is a FoundUp? (r07)</h3>
-            <div class="discovery-stage-badges">
-              <span class="apex-voice-badge" id="apexStageVoice">Narration: kokoro-82m · af_heart</span>
-              <span class="apex-routing-badge apex-gate-public-guest" id="apexRoutingBadge">Public Guest</span>
-            </div>
-          </div>
-
-          <div class="apex-slide-stage" id="apexSlideStage">
-            <div class="apex-slide-copy">
-              <p class="apex-slide-eyebrow" id="apexSlideEyebrow">The vision</p>
-              <h4 class="apex-slide-heading" id="apexSlideHeading">Imagine the future you want to build.</h4>
-              <p class="apex-slide-words" id="apexSlideWords">A founder imagines a future worth creating. A FoundUp seeks to make that future possible.</p>
-            </div>
-            <div class="apex-slide-art-wrap">
-              <img class="apex-slide-art" id="apexSlideArt" src="/overview/art/idea.webp" width="512" height="512" loading="lazy" alt="A translucent red cube standing on paper.">
-            </div>
-          </div>
-
-          <progress class="apex-slide-progress" id="apexSlideProgress" max="10" value="1" aria-label="Deck slide progress"></progress>
-          <p class="apex-playback-status" id="apexPlaybackStatus" role="status" aria-live="polite"></p>
-
-          <div class="apex-stage-controls">
-            <button type="button" class="apex-ctrl-btn" id="apexSlideBackBtn" aria-label="Previous slide" disabled>Back</button>
-            <span class="apex-slide-count" id="apexSlideCount" role="status" aria-live="polite">1 / 10</span>
-            <button type="button" class="apex-ctrl-btn" id="apexSlideNextBtn" aria-label="Next slide">Next</button>
-            <button type="button" class="apex-ctrl-btn apex-ctrl-primary" id="apexPlayBtn" aria-label="Play narration">Play</button>
-            <button type="button" class="apex-ctrl-btn" id="apexVoiceBtn" hidden>Play voice</button>
-            <button type="button" class="apex-ctrl-btn" id="apexWordsBtn" aria-pressed="true">Words</button>
-          </div>
-
-          <div class="apex-stage-actions">
-            <button type="button" class="btn-primary" id="apexEnterFoundupBtn" data-routing-gate="public-guest">Open 10-Slide Overview</button>
-            <button type="button" class="apex-ctrl-btn" id="apexOpenWikiTubeBtn">Open in WikiTube</button>
-          </div>
-          <p class="apex-gate-note" id="apexRoutingNote">Open public discovery route. Explicit Enter FoundUp opens the destination.</p>
-          <p class="apex-gate-status" id="apexGateStatus" role="status" aria-live="polite"></p>
-
-          <div class="apex-docs-panel" id="apexPublicDocsPanel" data-read-only="true" data-executable="false" aria-label="Approved public project documentation"></div>
-          <audio id="apexNarratorAudio" preload="none" hidden></audio>
-        </article>
-
-        <div class="apex-discovery-shelf" id="apexDiscoveryTiles" role="region" aria-label="Discovery FoundUp shelf"></div>
-      </div>
     </div>
   </section>
 
@@ -1709,13 +1642,80 @@
         </ul>
         <p style="color:var(--text-muted);font-size:0.78rem;">Acceptance required before sign-in.</p>
       </div>
-      <button onclick="document.getElementById('disclaimerModal').style.display='flex'" class="btn-primary" style="padding:0.9rem 2.5rem;font-size:1rem;">
-        ENTER
+      <button id="accessEnterBtn" type="button" class="btn-primary" style="padding:0.9rem 2.5rem;font-size:1rem;">
+        Sign in / Sign up
       </button>
       <div style="margin-top:2rem;">
         <a href="/litepaper.html" class="btn-ghost" style="padding:8px 20px;font-size:0.8rem;">Litepaper</a>
         <a href="https://github.com/FOUNDUPS/Foundups-Agent" target="_blank" class="btn-ghost" style="padding:8px 20px;font-size:0.8rem;margin-left:8px;">GitHub</a>
         <a href="https://foundups.org" target="_blank" class="btn-ghost" style="padding:8px 20px;font-size:0.8rem;margin-left:8px;">Discord</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- DISCOVERY SHELF & SHARED WIKITUBE DECK READER -->
+  <section class="discovery-section" id="discovery" aria-labelledby="discovery-title">
+    <div class="container">
+      <div class="discovery-header">
+        <div>
+          <div class="label">Discovery</div>
+          <h2 class="stitle" id="discovery-title">Explore FoundUps &amp; Narrated Decks</h2>
+          <p class="discovery-summary" id="apexCatalogSummary">Public decks and FoundUps</p>
+        </div>
+      </div>
+
+      <div class="discovery-filters" id="apexDiscoveryFilters" role="group" aria-label="Filter Discovery shelf">
+        <button type="button" class="discovery-filter-btn is-active" data-discovery-filter="all" aria-pressed="true">All Public</button>
+        <button type="button" class="discovery-filter-btn" data-discovery-filter="core" aria-pressed="false">Core Decks (3)</button>
+        <button type="button" class="discovery-filter-btn" data-discovery-filter="public-guest" aria-pressed="false">Public Guest</button>
+        <button type="button" class="discovery-filter-btn" data-discovery-filter="member-only" aria-pressed="false">Member Only</button>
+      </div>
+
+      <div class="discovery-layout">
+        <article class="discovery-stage-card" id="apexDiscoveryStage" aria-label="Narrated Discovery stage">
+          <div class="discovery-stage-top">
+            <h3 class="discovery-stage-title" id="apexStageTitle">What Is a FoundUp? (r07)</h3>
+            <div class="discovery-stage-badges">
+              <span class="apex-voice-badge" id="apexStageVoice">Narration: kokoro-82m · af_heart</span>
+              <span class="apex-routing-badge apex-gate-public-guest" id="apexRoutingBadge">Public Guest</span>
+            </div>
+          </div>
+
+          <div class="apex-slide-stage" id="apexSlideStage">
+            <div class="apex-slide-copy">
+              <p class="apex-slide-eyebrow" id="apexSlideEyebrow">The vision</p>
+              <h4 class="apex-slide-heading" id="apexSlideHeading">Imagine the future you want to build.</h4>
+              <p class="apex-slide-words" id="apexSlideWords">A founder imagines a future worth creating. A FoundUp seeks to make that future possible.</p>
+            </div>
+            <div class="apex-slide-art-wrap">
+              <img class="apex-slide-art" id="apexSlideArt" src="/overview/art/idea.webp" width="512" height="512" loading="lazy" alt="A translucent red cube standing on paper.">
+            </div>
+          </div>
+
+          <progress class="apex-slide-progress" id="apexSlideProgress" max="10" value="1" aria-label="Deck slide progress"></progress>
+          <p class="apex-playback-status" id="apexPlaybackStatus" role="status" aria-live="polite"></p>
+
+          <div class="apex-stage-controls">
+            <button type="button" class="apex-ctrl-btn" id="apexSlideBackBtn" aria-label="Previous slide" disabled>Back</button>
+            <span class="apex-slide-count" id="apexSlideCount" role="status" aria-live="polite">1 / 10</span>
+            <button type="button" class="apex-ctrl-btn" id="apexSlideNextBtn" aria-label="Next slide">Next</button>
+            <button type="button" class="apex-ctrl-btn apex-ctrl-primary" id="apexPlayBtn" aria-label="Play narration">Play</button>
+            <button type="button" class="apex-ctrl-btn" id="apexVoiceBtn" hidden>Play voice</button>
+            <button type="button" class="apex-ctrl-btn" id="apexWordsBtn" aria-pressed="true">Words</button>
+          </div>
+
+          <div class="apex-stage-actions">
+            <button type="button" class="btn-primary" id="apexEnterFoundupBtn" data-routing-gate="public-guest">Open 10-Slide Overview</button>
+            <button type="button" class="apex-ctrl-btn" id="apexOpenWikiTubeBtn">Open in WikiTube</button>
+          </div>
+          <p class="apex-gate-note" id="apexRoutingNote">Open public discovery route. Explicit Enter FoundUp opens the destination.</p>
+          <p class="apex-gate-status" id="apexGateStatus" role="status" aria-live="polite"></p>
+
+          <div class="apex-docs-panel" id="apexPublicDocsPanel" data-read-only="true" data-executable="false" aria-label="Approved public project documentation"></div>
+          <audio id="apexNarratorAudio" preload="none" hidden></audio>
+        </article>
+
+        <div class="apex-discovery-shelf" id="apexDiscoveryTiles" role="region" aria-label="Discovery FoundUp shelf"></div>
       </div>
     </div>
   </section>
@@ -1808,6 +1808,15 @@
 
     // ─── ENTER BUTTON LOGIC ───
     const enterBtn = document.getElementById('enterBtn');
+    const accessEnterBtn = document.getElementById('accessEnterBtn');
+    accessEnterBtn.addEventListener('click', () => enterBtn.click());
+
+    function setEntryLabels(user) {
+      const label = user ? 'Enter Mall' : 'Sign in / Sign up';
+      enterBtn.textContent = label;
+      accessEnterBtn.textContent = label;
+    }
+
     const disclaimerModal = document.getElementById('disclaimerModal');
     const accreditedSorryModal = document.getElementById('accreditedSorryModal');
     const disclaimerSignInGoogle = document.getElementById('disclaimerSignInGoogle');
@@ -1827,10 +1836,7 @@
       }
 
       // Check if user is already signed in with Clerk
-      if (window.Clerk.user) {
-        enterBtn.textContent = 'ENTER';
-        enterBtn.title = 'Enter the Mall';
-      }
+      setEntryLabels(window.Clerk.user);
 
       if (new URLSearchParams(window.location.search).get('signin') === 'required') {
         await window.Clerk.load({ appearance: window.FOUNDUPS_CLERK_APPEARANCE });
@@ -1843,6 +1849,7 @@
 
       // Listen for Clerk auth state changes
       window.Clerk.addListener(({ user }) => {
+        setEntryLabels(user);
         if (user) {
           // User just signed in → go to member area
           disclaimerModal.style.display = 'none';
@@ -2557,7 +2564,7 @@
           addMsg(data.reply || 'I couldn\'t process that right now. Try again shortly.', 'bot');
         } catch (err) {
           typingEl.remove();
-          addMsg("Chat is temporarily unavailable. For access questions, use the SIGN UP / ENTER button above.", 'bot');
+          addMsg("Chat is temporarily unavailable. For access, use the " + enterBtn.textContent.trim() + " button above.", 'bot');
         }
         sending = false;
         sendBtn.disabled = false;
@@ -2807,7 +2814,8 @@
   </script>
 
   <script src="/member/js/mall-video-player.js?v=30" defer></script>
-  <script src="/js/apex-discovery-wikiplayer.js?v=1" defer></script>
+  <script src="/member/js/mall-approved-footer.js" defer></script>
+  <script src="/js/apex-discovery-wikiplayer.js?v=2" defer></script>
 
 </body>
 
