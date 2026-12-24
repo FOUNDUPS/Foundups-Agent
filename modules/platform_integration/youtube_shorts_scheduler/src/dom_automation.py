@@ -2753,7 +2753,7 @@ class YouTubeStudioDOM:
     def prepare_schedule_audit(self):
         """Repair incomplete metadata from existing evidence, then set the bound audience."""
         from .video_policy import (DETAIL_SNAPSHOT_SCRIPT, PreSaveAuditBlocked,
-                                   metadata_audit_issues, audience_target, require_public_gate)
+                                   metadata_audit_issues, audience_target)
         from .channel_config import CHANNELS
         from .index_weave import build_index_metadata_context
         session = self._policy_edit()
@@ -2781,7 +2781,11 @@ class YouTubeStudioDOM:
             # The existing indexer owns Ask/Gemini. Do not start a competing
             # analysis/browser session or invent a title from length/channel.
             raise PreSaveAuditBlocked("presave_audit:" + ",".join(issues))
-        target = audience_target(session.channel_id)
+        self._apply_bound_audience(session, snapshot, audience_target(session.channel_id))
+
+    def _apply_bound_audience(self, session, snapshot, target, *, recovery_check=None):
+        from .video_policy import (DETAIL_SNAPSHOT_SCRIPT, PreSaveAuditBlocked,
+                                   audience_target, require_public_gate)
         if snapshot.get("audience_ready") is not True:
             raise PreSaveAuditBlocked("presave_audit:audience_controls_unreadable")
         if snapshot.get("made_for_kids") is not session.audience:
@@ -2798,7 +2802,14 @@ class YouTubeStudioDOM:
             session.check(current)
             if current.get("made_for_kids") is not session.audience or current.get("audience_ready") is not True:
                 raise PreSaveAuditBlocked("presave_audit:audience_changed_before_selection")
-            self.safe_click(choices[0])
+            if audience_target(session.channel_id) is not target:
+                raise PreSaveAuditBlocked("presave_audit:audience_policy_changed")
+            if recovery_check is not None:
+                recovery_check()
+                # One native click. A delayed fallback could mutate a different draft.
+                choices[0].click()
+            else:
+                self.safe_click(choices[0])
             current = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
             session.check(current)
             if current.get("made_for_kids") is not target or current.get("audience_ready") is not True:
@@ -2809,7 +2820,10 @@ class YouTubeStudioDOM:
         from .video_policy import DETAIL_SNAPSHOT_SCRIPT, SCHEDULE_SNAPSHOT_SCRIPT, scheduling_policy, VideoPolicyBlocked, audit_schedule
         session = self._policy_edit()
         desired = session.desired(self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT))
-        self._write_policy_fields(desired)
+        if session.required_audience is None:
+            self._write_policy_fields(desired)
+        elif desired != session.staged:
+            raise VideoPolicyBlocked("metadata_changed_during_recovery")
         scheduling = getattr(self, "_policy_scheduling", False)
         snapshot = self.driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT if scheduling else DETAIL_SNAPSHOT_SCRIPT)
         if session.required_audience is not None:
@@ -2858,6 +2872,12 @@ class YouTubeStudioDOM:
                     or not isinstance(native, dict) or native.get("header_save") != header_control
                     or not header_control.is_displayed() or not header_control.is_enabled()):
                 raise VideoPolicyBlocked("header_save_unverified")
+            if session.required_audience is not None:
+                from .video_policy import audience_target
+                if (self._policy_edit() is not session or audience_target(session.channel_id) is not session.required_audience
+                        or self.driver.current_window_handle != session.window_handle
+                        or self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT) != snapshot):
+                    raise VideoPolicyBlocked("header_save_unverified:editor_changed")
         if getattr(self, '_policy_scheduling', False) and getattr(self, '_policy_calendar_required', False):
             reserve = getattr(self, '_policy_before_schedule_submit', None)
             if not callable(reserve):
@@ -3055,12 +3075,26 @@ class YouTubeStudioDOM:
         if (current != before or current.get("made_for_kids") is not None or session.audience is not None
                 or visual != "blank"):
             raise PreSaveAuditBlocked("header_save_unverified:audience_not_confirmed_blank")
-        if not session.requested_schedule and (session.staged == session.original or
-                                               self.read_edit_page_visibility() != "unlisted"):
-            raise PreSaveAuditBlocked("header_save_unverified:unowned_or_unchanged")
-        require_public_gate()
-        session.required_audience = audience_target(session.channel_id)
-        self.prepare_schedule_audit()
+        from .video_policy import metadata_audit_issues
+        if metadata_audit_issues(current.get("title"), current.get("description")):
+            raise PreSaveAuditBlocked("header_save_unverified:metadata_incomplete")
+        target = audience_target(session.channel_id)
+        if session.required_audience is not None and session.required_audience is not target:
+            raise PreSaveAuditBlocked("header_save_unverified:audience_policy_changed")
+
+        def confirm_blank():
+            from .video_policy import audience_target
+            if not session.requested_schedule and (session.staged == session.original or
+                                                   self.read_edit_page_visibility() != "unlisted"):
+                raise PreSaveAuditBlocked("header_save_unverified:unowned_or_unchanged")
+            if (self._policy_edit() is not session or session.window_handle != handle
+                    or session.desired(current) != session.staged or audience_target(session.channel_id) is not target
+                    or read() != before):
+                raise PreSaveAuditBlocked("header_save_unverified:editor_changed")
+
+        confirm_blank()
+        session.required_audience = target
+        self._apply_bound_audience(session, current, target, recovery_check=confirm_blank)
         after = read()
         if after.get("made_for_kids") is not session.required_audience or not after.get("audience_ready"):
             raise PreSaveAuditBlocked("header_save_unverified:audience_selection_unverified")

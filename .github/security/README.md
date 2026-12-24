@@ -1762,7 +1762,9 @@ only these exact public checksums in the updated manifest.
 [Hosted scan 159197277591](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/51512581081/job/159197277591)
 flagged 39 existing checksum lines at 78d33f487. Independent review matched
 all named sources and prior file, rule and line bindings against f7c82fbbb.
-The final package changes four other checksums. All 39 reported lines still
+The audited package changed four other checksums. The pre-click ownership fix
+updates the Studio DOM checksum again. The previous package passed
+[hosted validation](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/51515150111/job/159205607198). All 39 reported lines still
 match exactly at the same positions and were rechecked against their sources.
 The 37 generic-api-key and two discord-api-token entries apply only to the
 final manifest digest, rule and line. No detector or path is excluded.

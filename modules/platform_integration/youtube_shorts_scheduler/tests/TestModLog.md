@@ -1,6 +1,8 @@
 ## Verified coverage and notice handling — 2026-12-24
 
-Added 14 failure and recovery cases for hidden or disabled Save, explicit audience, user changes, conflicting observations, missing policy, notices, inactive tabs and previously submitted writes. The native control fixture checks the updated snapshot with a reviewed digest.
+Recovery checks the original tab and staged fields, popup state and declared audience again immediately before the one native click. A changed tab, new popup or changed policy must produce zero radio clicks and zero Save attempts. The recovery path cannot rewrite metadata or retry the radio.
+
+Added 19 failure and recovery cases for hidden or disabled Save, explicit audience, user changes, conflicting observations, missing policy, notices, inactive tabs and previously submitted writes. The native control fixture checks the updated snapshot with a reviewed digest.
 
 Exercise window projection and DST, reservation overlap, notice exclusion, same-video reopened readback, detached tabs, unknown saves and dual-list archive guards. Preserve wrong-page and wrong-visibility landing fixtures before any metadata or schedule action. The isolated calendar runner verifies 297 cases including complete Unlisted pagination.
 

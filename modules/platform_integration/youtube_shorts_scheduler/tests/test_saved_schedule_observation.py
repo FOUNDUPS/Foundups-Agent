@@ -100,6 +100,7 @@ def test_empty_inventory_needs_two_bound_frames(problem, monkeypatch):
 @pytest.mark.parametrize("case", [
     "blank", "missing_button", "set", "conflict", "unknown", "changed", "blocked", "popup",
     "wrong_tab", "submitted", "no_policy", "unchanged", "notice", "disabled_again",
+    "switched_tab", "switched_late", "new_popup", "changed_policy", "changed_policy_late",
 ])
 def test_disabled_save_inspects_only_the_bound_audience(owned_editor, monkeypatch, case):
     from types import SimpleNamespace
@@ -114,7 +115,11 @@ def test_disabled_save_inspects_only_the_bound_audience(owned_editor, monkeypatc
         dom.edit_title("A verified video title")
     control = dom.wait_for_clickable()
     control.is_displayed = control.is_enabled = lambda: True
-    dom.read_edit_page_visibility = lambda: "private" if case == "blocked" else "unlisted"
+    def visibility():
+        if case == "switched_tab":
+            dom.driver.current_window_handle = "another-editor-of-same-video"
+        return "private" if case == "blocked" else "unlisted"
+    dom.read_edit_page_visibility = visibility
     dom._native_header_save = lambda: (None if case == "missing_button" and state["save_disabled"]
         else {"header_save": None if state["save_disabled"] else control})
     observed, selected = [], []
@@ -128,8 +133,21 @@ def test_disabled_save_inspects_only_the_bound_audience(owned_editor, monkeypatc
     def choose(button):
         selected.append(button)
         state.update(made_for_kids=False, save_present=True, save_disabled=case == "disabled_again")
-    dom.safe_click = choose
-    dom.driver.find_elements = lambda _, selector: ([control] if "VIDEO_MADE_FOR_KIDS_NOT_MFK" in selector else [])
+    radio = SimpleNamespace(is_displayed=lambda: True, is_enabled=lambda: True, click=lambda: choose(radio))
+    def lookup(_, selector):
+        if "VIDEO_MADE_FOR_KIDS" not in selector:
+            return []
+        if case == "switched_late":
+            dom.driver.current_window_handle = "another-editor-of-same-video"
+        if case == "new_popup":
+            state["prompt_open"] = True
+        if case == "changed_policy_late":
+            monkeypatch.setattr(policy, "audience_target", lambda _: True)
+        return [radio]
+    dom.driver.find_elements = lookup
+    if case == "changed_policy":
+        resolved = iter((False, True))
+        monkeypatch.setattr(policy, "audience_target", lambda _: next(resolved, True))
     if case == "disabled_again":
         def wait(_driver, _timeout):
             def until(check):
@@ -147,7 +165,7 @@ def test_disabled_save_inspects_only_the_bound_audience(owned_editor, monkeypatc
         monkeypatch.setattr(policy, "audience_target", unknown)
     if case in {"blank", "missing_button"}:
         assert dom.click_save() is True
-        assert observed == [True] and selected == [control] and state["made_for_kids"] is False
+        assert observed == [True] and selected == [radio] and state["made_for_kids"] is False
         assert calls == {"clicks": 1, "refreshes": 1}
         assert len(queue._read_json(queue.state_path, {})["video_effect_claims"]) == 1
     else:

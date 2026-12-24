@@ -3082,7 +3082,7 @@
     "modules/platform_integration/youtube_shorts_scheduler/src/content_generator.py": "64f8d6cb90a03459b63faee461cb05302ade4caecacfa053a1e04357812c3f26",
     "modules/platform_integration/youtube_shorts_scheduler/src/content_page_scheduler.py": "33a4f78858b99b7481145ded26ec4764f3126f653dd346182b3a25bf64feae95",
     "modules/platform_integration/youtube_shorts_scheduler/src/dae_vitals.py": "093bb02de867a2f857884b9b8e10d61a25d567fa65549d0839a5e2015fc05a81",
-    "modules/platform_integration/youtube_shorts_scheduler/src/dom_automation.py": "b4dd629133710982f015ce841e261eb23f8b7798f6aea9e7b9f66d71a7291e9a",
+    "modules/platform_integration/youtube_shorts_scheduler/src/dom_automation.py": "d92b4c8dc5601d226905ed24769d3e896b16ccf227676eee0383e7b9243978de",
     "modules/platform_integration/youtube_shorts_scheduler/src/index_weave.py": "cd9cbd1951ce22108a3017acdbd9e23e9f4d2cd095c3d49e1982c65a2de9a37e",
     "modules/platform_integration/youtube_shorts_scheduler/src/peak_window.py": "bf05d2cd6701c2720f48266bb2142fefd33da1319cd6ecfd0e34fe80a5da4720",
     "modules/platform_integration/youtube_shorts_scheduler/src/schedule_auditor.py": "fb6a226d4646dee2152a831d7cda74354d1984deee911f4456c682478d7745c8",
