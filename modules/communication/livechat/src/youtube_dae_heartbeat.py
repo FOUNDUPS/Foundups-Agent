@@ -100,6 +100,7 @@ class YouTubeDAEHeartbeat:
         self.start_time = datetime.now()
         self.last_heartbeat = None
         self.pulse_count = 0
+        self._observation = None
         self.running = False
 
         # AI Overseer integration
@@ -176,12 +177,15 @@ class YouTubeDAEHeartbeat:
             errors_detected = 0
             fixes_applied = 0
             if self.enable_ai_overseer and self.ai_overseer:
-                overseer_result = await self._run_ai_overseer_check()
-                errors_detected = overseer_result.get("bugs_detected", 0)
-                fixes_applied = overseer_result.get("bugs_fixed", 0)
-
-                self.total_errors_detected += errors_detected
-                self.total_fixes_applied += fixes_applied
+                # Sample at most one completed observation per pulse. Slow analysis
+                # must neither stop the writer nor schedule overlapping checks.
+                if self._observation is not None and self._observation.done():
+                    if not self._observation.cancelled():
+                        errors_detected = self._observation.result().get("bugs_detected", 0)
+                        self.total_errors_detected += errors_detected
+                    self._observation = None
+                if self._observation is None:
+                    self._observation = asyncio.create_task(self._run_ai_overseer_check())
 
             # Determine health status
             status = self._calculate_health_status(
@@ -255,7 +259,8 @@ class YouTubeDAEHeartbeat:
                 return {"bugs_detected": 0, "bugs_fixed": 0, "fixes_applied": []}
 
             # DAEmon supplies evidence. No browser actions, repairs or live announcements here.
-            result = self.ai_overseer.monitor_daemon(
+            result = await asyncio.to_thread(
+                self.ai_overseer.monitor_daemon,
                 bash_output=bash_output, skill_path=self.overseer_skill_path,
                 auto_fix=False, chat_sender=None, announce_to_chat=False,
             )
@@ -263,14 +268,6 @@ class YouTubeDAEHeartbeat:
             # Log results
             if result.get("bugs_detected", 0) > 0:
                 logger.info(f"[HEARTBEAT] AI Overseer detected {result['bugs_detected']} errors")
-
-            if result.get("bugs_fixed", 0) > 0:
-                logger.info(f"[HEARTBEAT] AI Overseer applied {result['bugs_fixed']} autonomous fixes")
-
-                # Check if restart needed
-                for fix in result.get("fixes_applied", []):
-                    if fix.get("needs_restart"):
-                        logger.warning("[HEARTBEAT] Fix requires daemon restart - will apply on next restart cycle")
 
             return result
 

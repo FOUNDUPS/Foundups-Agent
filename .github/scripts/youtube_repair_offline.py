@@ -59,7 +59,7 @@ SUITES = {
         SCHEDULER_TESTS + 'test_video_policy_save_readback.py',
         SCHEDULER_TESTS + 'test_video_policy_inline.py',
         'modules/communication/youtube_shorts/tests/test_operator_upload_policy.py')),
-    'calendar': (296, '8dcecdbf63bab661ac71da2ae863a867b99bea39c42be11934dc1bf1a2e10239', (
+    'calendar': (297, 'fe59f307eba2ca917449872a4006718dfbc6f52bb23bf42ade4d1826129f5171', (
         'modules/communication/livechat/tests/test_operator_stream_schedule.py',
         'modules/communication/livechat/tests/test_operator_recorded_stream_schedule.py',
         SCHEDULER_TESTS + 'test_stream_schedule_calendar.py',

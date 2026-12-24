@@ -2604,7 +2604,10 @@ Give a brief category and a few mood/genre topics only.""",
                     logger.info(f"[STUDIO-ASK] Found {len(live_videos)} LIVE videos (prioritized)")
 
             except Exception as e:
-                logger.warning(f"[STUDIO-ASK] Failed to get video list: {e}")
+                logger.warning("[STUDIO-ASK] Catalog unavailable (%s)", type(e).__name__)
+                return {"channel_id": channel_id, "content_type": content_type,
+                        "indexed": 0, "error": "catalog_unavailable",
+                        "complete_for_visible_catalog": False}
             
             if not video_ids:
                 return {
@@ -2614,7 +2617,7 @@ Give a brief category and a few mood/genre topics only.""",
                     "skipped": skipped,
                     "failed": 0,
                     "videos": [],
-                    "complete_for_visible_catalog": True,
+                    "complete_for_visible_catalog": bool(ordered_ids),
                 }
             
             logger.info(f"[STUDIO-ASK] Found {len(video_ids)} videos to index")

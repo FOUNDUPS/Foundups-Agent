@@ -2,7 +2,7 @@
 
 ## Studio review and indexed source selection — 2026-12-24
 
-Extended transcript_ask, the metadata database and clip generation. Verify identity and source before reuse. Preserve authored links and separate views from dated evidence and editorial ratings.
+Extended transcript_ask, the metadata database and clip generation. Verify identity and source before reuse. Preserve authored links and separate views from dated evidence and editorial ratings. Return an explicit catalog error if the local ranking queue is unavailable. Only a verified catalog can be complete.
 
 ## 2026-12-24 — Ask Studio prompt identity
 

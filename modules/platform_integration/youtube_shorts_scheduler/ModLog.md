@@ -2,7 +2,7 @@
 
 ## Verified coverage and notice handling — 2026-12-24
 
-Extended the existing tracker and direct editor readback. Support opt-in per-channel variation, low-inventory ordering, notice holds and exact elapsed-attempt reconciliation. Independent confirmation is required before crediting a new slot.
+Extended the existing tracker and direct editor readback. Support opt-in per-channel variation, low-inventory ordering, notice holds and exact elapsed-attempt reconciliation. Independent confirmation is required before crediting a new slot. Legacy claims that cannot be tied to a dated channel request retain their hold without opening pattern memory.
 
 ## 2026-12-24 — Resume a verified Studio schedule
 

@@ -258,3 +258,23 @@ def test_replacement_requires_bound_distinct_copy_and_preserves_links(tmp_path):
                    dict(suggested_title="a" + chr(10) + "b"), dict(viewer_description="")]:
         with pytest.raises(ValueError):
             revise(**change)
+
+
+def test_queue_failure_cannot_finish_catalog(tmp_path, monkeypatch):
+    import asyncio
+    import sqlite3
+    from modules.ai_intelligence.video_indexer.src import archive_discovery
+    from modules.ai_intelligence.video_indexer.tests.test_shorts_indexing_pass import _make_indexer
+    from modules.communication.livechat.src.studio_stall import index_failure
+
+    indexer, _ = _make_indexer(monkeypatch, tmp_path)
+    rows = []
+    def unavailable(candidates, channel, root):
+        rows.extend(candidates)
+        raise sqlite3.OperationalError("private database path")
+    monkeypatch.setattr(archive_discovery, "rank_catalog_work", unavailable)
+    result = asyncio.run(indexer.index_channel_videos(CHANNEL, content_type="short"))
+    assert rows == ["short001", "short002"]
+    assert result["error"] == "catalog_unavailable" and not result["complete_for_visible_catalog"]
+    assert index_failure({"channels": {CHANNEL: result}}) == ("index_pass_failed", CHANNEL)
+    assert "private database" not in str(result)

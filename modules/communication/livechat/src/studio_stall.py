@@ -156,8 +156,11 @@ class StudioActivity:
     async def check(self, episodes, last_pulse, interval):
         """Read a scoped control once, discard a late answer and request a cooperative hold."""
         import asyncio
+        def missed():
+            return time.monotonic() - max(last_pulse(), self.started) > 2 * interval
+
         with self.lock:
-            pulse_lost = time.monotonic() - max(last_pulse, self.started) > 2 * interval
+            pulse_lost = missed()
             if self.finished or self.inspected or not (pulse_lost or self.vitals.is_stalled()) or self.stop.is_set():
                 return
             channel, observer = self.owner or (None, None)
@@ -170,6 +173,10 @@ class StudioActivity:
                 visual = "unavailable"
         with self.lock:
             if self.finished or self.stop.is_set() or sequence != len(self.seen) or self.inspected:
+                return
+            # UI-TARS may finish after the writer recovers. Check the live pulse again.
+            pulse_lost = missed()
+            if not pulse_lost and not self.vitals.is_stalled():
                 return
             self.inspected = True
             self.stop.set()
@@ -219,4 +226,4 @@ async def supervise_studio(dae):
         for activity in tuple(getattr(dae, "_studio_activity", {}).values()):
             if getattr(dae, "_live_stream_pending", False) or getattr(dae, "_live_chat_active", False):
                 continue
-            await activity.check({}, getattr(service, "last_pulse_at", started), service.heartbeat_interval)
+            await activity.check({}, lambda: getattr(service, "last_pulse_at", started), service.heartbeat_interval)

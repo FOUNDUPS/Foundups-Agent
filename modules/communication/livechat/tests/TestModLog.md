@@ -1,6 +1,6 @@
 ## DAEmon pulse and DAE recovery — 2026-12-24
 
-Exercise pulse loss, no progress, late observations, live handoff, no AI writes, per-browser progress, operator watcher lifecycle and scheduler-before-index order.
+Exercise pulse loss, no progress, late observations, live handoff, no AI writes, per-browser progress, operator watcher lifecycle and scheduler-before-index order. Added blocked analysis with a second pulse and independent DAE supervision, plus recovery during visual inspection without a false incident.
 
 ## 2026-11-10 — Recorded-source queue qualification
 
