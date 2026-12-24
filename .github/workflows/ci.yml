@@ -415,6 +415,7 @@ jobs:
           python -B -m pytest --import-mode=importlib -p pytest_asyncio.plugin -q --tb=short \
             modules/platform_integration/youtube_shorts_scheduler/tests/test_remote_cli.py \
             modules/platform_integration/youtube_shorts_scheduler/tests/test_schedule_include_private.py \
+            modules/platform_integration/youtube_shorts_scheduler/tests/test_elapsed_schedule_claims.py \
             modules/platform_integration/youtube_shorts_scheduler/tests/test_index_metadata_decoupling.py \
             modules/platform_integration/youtube_shorts_scheduler/tests/test_peak_window.py \
             modules/platform_integration/youtube_shorts_scheduler/tests/test_visibility_filter_enforcement.py \

@@ -171,17 +171,25 @@ def parse_scheduled_row(row: dict) -> dict | None:
     if not re.match(r"\s*Scheduled\b", visibility, re.I):
         return None
     if visibility == "Scheduled" and row.get("publish_seconds") and not date_label:
-        # The native row has the exact instant. Do not infer it from the date column.
+        # Keep the native instant's zone through receipt validation and tracker reload.
         import pytz
+        seconds = row["publish_seconds"]
+        if type(seconds) not in (int, str) or not str(seconds).isascii() or not str(seconds).isdigit():
+            return None
         try:
-            instant = datetime.fromtimestamp(int(row["publish_seconds"]), pytz.timezone(row["local_zone"]))
-        except (ValueError, KeyError, OSError, OverflowError, TypeError, AttributeError):
+            zone = pytz.timezone(row["local_zone"])
+            instant = datetime.fromtimestamp(int(seconds), zone)
+            zone.localize(instant.replace(tzinfo=None), is_dst=None)
+        except (ValueError, KeyError, OSError, OverflowError, TypeError, AttributeError, pytz.InvalidTimeError):
             return None
         lines = date_text.splitlines()
-        if (len(lines) != 2 or lines[1] != "Scheduled" or instant.second
-                or _date_value(lines[0]) != f"{instant:%b} {instant.day}, {instant.year}"):
+        day = f"{instant:%b} {instant.day}, {instant.year}"
+        if len(lines) != 2 or lines[1] != "Scheduled" or instant.second or _date_value(lines[0]) != day:
             return None
-        visibility += instant.strftime(" %b %d, %Y %I:%M %p")
+        return {"video_id": row["video_id"], "title": str(row.get("title", ""))[:256],
+                "date": day, "time": instant.strftime("%I:%M %p").lstrip("0"), "date_text": date_text,
+                "date_label": date_label, "visibility_text": visibility, "schedule_source": "native_publish_time",
+                "publish_seconds": seconds, "local_zone": zone.zone, "timezone": zone.zone}
     candidates = [(visibility, "visibility_cell")]
     # Modern Date cells may supply a schedule only when their OWN text/tooltip
     # explicitly says Scheduled. A generic date next to Scheduled is insufficient.
@@ -375,10 +383,11 @@ def qualified_inventory(inventory: object, channel_id: str, videos: list | None 
         return False
     ids = []
     for row in rows:
-        if not isinstance(row, dict) or row.get("schedule_source") not in {"visibility_cell", "schedule_labeled_date_cell"}:
+        if not isinstance(row, dict) or row.get("schedule_source") not in {"visibility_cell", "schedule_labeled_date_cell", "native_publish_time"}:
             return False
         parsed = parse_scheduled_row({**row, "schedule_text": row.get("visibility_text", "")})
-        if parsed is None or any(row.get(key) != parsed[key] for key in ("video_id", "date", "time", "schedule_source")):
+        if parsed is None or any(row.get(key) != parsed.get(key)
+                                 for key in ("video_id", "date", "time", "schedule_source", "timezone")):
             return False
         ids.append(row["video_id"])
     return (len(set(ids)) == len(ids) and inventory.get("status") == "complete" and inventory.get("channel_id") == channel_id

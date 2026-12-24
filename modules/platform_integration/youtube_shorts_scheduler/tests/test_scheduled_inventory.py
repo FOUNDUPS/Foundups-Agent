@@ -497,7 +497,7 @@ def test_two_matching_native_filtered_empty_frames_establish_terminal_calendar(m
 
 
 @pytest.mark.parametrize("case", ["valid", "missing", "moved", "malformed", "upload_date"])
-def test_direct_native_publish_instant_requires_matching_scheduled_day(case):
+def test_direct_native_publish_instant_requires_matching_scheduled_day(case, tmp_path):
     row = {"video_id": FIRST, "schedule_text": "Scheduled", "date_text": "Nov 4, 2099\nScheduled",
            "local_zone": "UTC"}
     from datetime import datetime, timezone
@@ -509,5 +509,17 @@ def test_direct_native_publish_instant_requires_matching_scheduled_day(case):
     parsed = inv.parse_scheduled_row(row)
     if case == "valid":
         assert parsed["time"] == "5:15 PM" and parsed["date"] == "Nov 4, 2099"
+        calendar = receipt(page([row]))
+        tracker = ScheduleTracker(CHANNEL, tmp_path)
+        assert tracker.sync_from_youtube(calendar["videos"], inventory=calendar)
+        with pytest.raises(ValueError, match="calendar_timezone_changed"):
+            tracker.bind_calendar_timezone("America/Chicago")
+        tracker._load()
+        with pytest.raises(ValueError, match="calendar_timezone_changed"):
+            tracker.resume_calendar("America/Chicago")
+        assert tracker.resume_calendar("UTC")
+        calendar["videos"][0]["timezone"] = "America/Chicago"
+        assert not inv.qualified_inventory(calendar, CHANNEL)
+        assert inv.parse_scheduled_row({**row, "publish_seconds": float(row["publish_seconds"])}) is None
     else:
         assert parsed is None
