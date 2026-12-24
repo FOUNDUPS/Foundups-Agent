@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1981,
+  "total_tests": 1982,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -4679,6 +4679,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Test real analyzer conversion without YouTube requests or model downloads."
+    },
+    {
+      "id": "test::modules::ai_intelligence::video_indexer::tests::test_clean_editor_and_upload_ask_layer8",
+      "path": "modules/ai_intelligence/video_indexer/tests/test_clean_editor_and_upload_ask_layer8.py",
+      "owner": "modules/ai_intelligence/video_indexer",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-video-indexer-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Layer 8 regressions: Long-Form upload Ask timeout scaling & stale catalog orphan recovery."
     },
     {
       "id": "test::modules::ai_intelligence::video_indexer::tests::test_gemini_video_analyzer",

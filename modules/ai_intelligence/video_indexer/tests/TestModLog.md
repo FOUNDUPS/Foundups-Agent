@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-25 — Long-Form `upload` Ask Studio timeout scaling & stale `.ask-pending` orphan recovery (`Layer 8`)
+
+- Added `test_clean_editor_and_upload_ask_layer8.py` (3 cases): `_effective_timeouts` scaling for `content_type="upload"` (`150.0s`/`240.0s` + env overrides) while preserving custom instance overrides; `_clear_stale_catalog_orphan_claim` clearing stale in-flight orphan claims while preserving `studio_source_unavailable` receipts and recent claims; and verified `0`-row catalog `complete_for_visible_catalog=True` qualification.
+
 ## 2026-12-24 — Ask Studio indexing backlog priority, adaptive batch boost & empty-catalog cooldown
 
 - Covered `_prioritize_indexing_channels` (`UnDaoDu` `#1` on Chrome, `FoundUps` `#1` on Edge, `3 -> 6` adaptive batch boost, `Us Story Time` / `HornetHunter.com` empty-tier demotion) and `run_video_indexing_cycle` `empty_catalog_cooldown` skip behavior in `modules/platform_integration/youtube_shorts_scheduler/tests/test_workload_priority_layer7.py`.

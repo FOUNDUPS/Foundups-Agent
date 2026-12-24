@@ -470,6 +470,25 @@ def verified_empty_unlisted(dom, channel_id, *, content_type: str = "short"):
             and driver.current_window_handle == handle)
 
 
+_VISIBILITY_SUBBADGES = frozenset({"18+ only", "age-restricted", "members only"})
+
+
+def _visibility_cell_matches(schedule_text: object, visibility: str) -> bool:
+    """Match a Studio Visibility cell against ``visibility``, allowing native audience sub-badges."""
+    lines = [ln.strip().casefold() for ln in str(schedule_text or "").splitlines() if ln.strip()]
+    if not lines or lines[0] != visibility.casefold():
+        return False
+    return len(lines) == 1 or (len(lines) == 2 and lines[1] in _VISIBILITY_SUBBADGES)
+
+
+def _is_pending_upload_row(row: object, visibility: str = "unlisted") -> bool:
+    """True for unprocessed Studio 'Pending' rows surfaced inside the Unlisted filter."""
+    if str(visibility or "").strip().casefold() != "unlisted" or not isinstance(row, dict):
+        return False
+    lines = [ln.strip().casefold() for ln in str(row.get("schedule_text") or "").splitlines() if ln.strip()]
+    return lines == ["pending"]
+
+
 def collect_unlisted_title_inventory(
     dom, channel_id: str, title: str, *, max_pages: int = MAX_PAGES, content_type: str = "short"
 ) -> dict:
@@ -556,8 +575,13 @@ def _collect_unlisted(dom, channel_id, title, *, max_pages, all_shorts, should_s
             for row in rows:
                 if (not isinstance(row, dict) or not isinstance(row.get('video_id'), str)
                         or not _VIDEO_ID.fullmatch(row['video_id']) or row['video_id'] in seen
-                        or not isinstance(row.get('title'), str)
-                        or str(row.get('schedule_text', '')).strip().casefold() != 'unlisted'):
+                        or not isinstance(row.get('title'), str)):
+                    result['reason'] = 'unlisted_row_unqualified'
+                    return result
+                if all_shorts and _is_pending_upload_row(row, 'unlisted'):
+                    seen.add(row['video_id'])
+                    continue
+                if not _visibility_cell_matches(row.get('schedule_text', ''), 'unlisted'):
                     result['reason'] = 'unlisted_row_unqualified'
                     return result
                 seen.add(row['video_id'])
@@ -674,7 +698,7 @@ def collect_public_inventory(
                 if not isinstance(vid, str) or not _VIDEO_ID.fullmatch(vid) or vid in seen:
                     result["reason"] = "public_row_unqualified"
                     return result
-                if str(row.get("schedule_text", "")).strip().casefold() != "public":
+                if not _visibility_cell_matches(row.get("schedule_text", ""), "public"):
                     result["reason"] = "public_row_unqualified"
                     return result
                 seen.add(vid)

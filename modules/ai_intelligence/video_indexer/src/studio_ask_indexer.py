@@ -25,7 +25,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_id
@@ -93,6 +93,33 @@ REINDEX_FILE = Path("memory") / "REINDEX_VIDEO_INDEXER"
 # time.monotonic() (NOT wall-clock that a test could mock away). Tests may inject
 # a tiny budget (e.g. 0.0) to force the timeout with a never-arriving answer.
 ASK_TOTAL_RUNTIME_BUDGET_SECONDS = 180.0
+UPLOAD_RESPONSE_TIMEOUT_SECONDS = 150.0
+UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS = 240.0
+_ASK_TIMEOUT_COOLDOWNS: Dict[Tuple[str, str], float] = {}
+
+
+def _clear_stale_catalog_orphan_claim(claim_path: Path, max_age_seconds: float = 600.0) -> bool:
+    """Clear an orphaned in-flight .ask-pending claim while scanning from a catalog list.
+
+    Preserves settled negative receipts (outcome == 'studio_source_unavailable')
+    and active/recent claims (< max_age_seconds).
+    """
+    if not claim_path.is_file():
+        return False
+    try:
+        raw = claim_path.read_text(encoding="utf-8").strip()
+        if raw:
+            receipt = json.loads(raw)
+            if isinstance(receipt, dict) and receipt.get("outcome") == "studio_source_unavailable":
+                return False
+        age = time.time() - claim_path.stat().st_mtime
+        if age < max(60.0, float(max_age_seconds)):
+            return False
+        claim_path.unlink(missing_ok=True)
+        logger.info("[STUDIO-ASK] Cleared stale catalog .ask-pending claim for %s (age=%.0fs)", claim_path.name, age)
+        return True
+    except (OSError, ValueError):
+        return False
 
 # Heartbeat cadence for the long readiness-wait / answer-capture loops. The loops
 # emit a periodic "[STUDIO-ASK] heartbeat: waiting for <phase> t+Ns/<budget>s" log
@@ -521,6 +548,28 @@ class StudioAskIndexer:
     # persists nothing. ASK_HEARTBEAT_INTERVAL_SECONDS paces the liveness beat.
     ASK_TOTAL_RUNTIME_BUDGET_SECONDS = ASK_TOTAL_RUNTIME_BUDGET_SECONDS
     ASK_HEARTBEAT_INTERVAL_SECONDS = ASK_HEARTBEAT_INTERVAL_SECONDS
+    UPLOAD_RESPONSE_TIMEOUT_SECONDS = UPLOAD_RESPONSE_TIMEOUT_SECONDS
+    UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS = UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS
+
+    def _effective_timeouts(self, content_type: Optional[str] = None) -> Tuple[float, float]:
+        """Return (response_timeout, total_budget) scaled for Long-Form upload videos."""
+        kind = str(content_type or getattr(self, "_current_content_type", "") or "").strip().lower()
+        resp = float(self.RESPONSE_TIMEOUT_SECONDS)
+        budget = float(self.ASK_TOTAL_RUNTIME_BUDGET_SECONDS)
+        if kind == "upload":
+            if resp == StudioAskIndexer.RESPONSE_TIMEOUT_SECONDS:
+                try:
+                    env_resp = float(os.getenv("YT_ASK_UPLOAD_RESPONSE_TIMEOUT_SECONDS", str(self.UPLOAD_RESPONSE_TIMEOUT_SECONDS)))
+                except ValueError:
+                    env_resp = float(self.UPLOAD_RESPONSE_TIMEOUT_SECONDS)
+                resp = max(resp, env_resp)
+            if budget == StudioAskIndexer.ASK_TOTAL_RUNTIME_BUDGET_SECONDS:
+                try:
+                    env_budget = float(os.getenv("YT_ASK_UPLOAD_TOTAL_BUDGET_SECONDS", str(self.UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS)))
+                except ValueError:
+                    env_budget = float(self.UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS)
+                budget = max(budget, env_budget)
+        return resp, budget
 
     # ---------------------------------------------------------------------
     # STUDIO_ASK_CHANNEL_CONTEXT_PHASE1: right TARGET -> right CHANNEL -> verify
@@ -755,9 +804,11 @@ Give a brief category and a few mood/genre topics only.""",
         if (now - last_beat) < self.ASK_HEARTBEAT_INTERVAL_SECONDS:
             return last_beat
         elapsed = now - start_monotonic
+        active_budget = getattr(self, "_active_total_budget", None)
+        budget_readout = active_budget if active_budget is not None else self.ASK_TOTAL_RUNTIME_BUDGET_SECONDS
         logger.info(
             f"[STUDIO-ASK] heartbeat: waiting for {phase} "
-            f"t+{elapsed:.0f}s/{self.ASK_TOTAL_RUNTIME_BUDGET_SECONDS:.0f}s"
+            f"t+{elapsed:.0f}s/{budget_readout:.0f}s"
         )
         return now
     
@@ -1532,7 +1583,9 @@ Give a brief category and a few mood/genre topics only.""",
         if start_monotonic is None:
             start_monotonic = _time.monotonic()
         last_beat = _time.monotonic()
-        deadline = _time.monotonic() + self.RESPONSE_TIMEOUT_SECONDS
+        active_resp_timeout = getattr(self, "_active_response_timeout", None)
+        resp_window = active_resp_timeout if active_resp_timeout is not None else self.RESPONSE_TIMEOUT_SECONDS
+        deadline = _time.monotonic() + resp_window
         # Honor the OUTER total-runtime budget: never poll past it.
         if total_deadline is not None:
             deadline = min(deadline, total_deadline)
@@ -1900,6 +1953,7 @@ Give a brief category and a few mood/genre topics only.""",
         prompt: Optional[str] = None,
         channel_entry: Optional[Dict[str, Any]] = None,
         channel_id: Optional[str] = None,
+        content_type: Optional[str] = None,
     ) -> AskResult:
         """
         Use the YouTube Studio "Ask Studio" feature to index a specific video.
@@ -1941,7 +1995,10 @@ Give a brief category and a few mood/genre topics only.""",
         # each stage; this is the hard total-runtime ceiling beyond which we ABORT
         # and persist nothing. Tests may inject a tiny budget to force the timeout.
         ask_start_monotonic = time.monotonic()
-        total_deadline = ask_start_monotonic + self.ASK_TOTAL_RUNTIME_BUDGET_SECONDS
+        resp_timeout, total_budget = self._effective_timeouts(content_type)
+        self._active_response_timeout = resp_timeout
+        self._active_total_budget = total_budget
+        total_deadline = ask_start_monotonic + total_budget
 
         if not self.driver:
             return AskResult(
@@ -2416,6 +2473,9 @@ Give a brief category and a few mood/genre topics only.""",
                 success=False,
                 error=str(e)
             )
+        finally:
+            self._active_response_timeout = None
+            self._active_total_budget = None
 
     async def index_channel_videos(
         self,
@@ -2595,8 +2655,16 @@ Give a brief category and a few mood/genre topics only.""",
                     video_ids = ordered_ids[:max_videos]
                 else:
                     pending_ids = []
+                    stale_age = max(600.0, self._effective_timeouts(content_type)[1] * 2)
                     for candidate_id in ordered_ids:
                         if self._index_exists(index_root=INDEX_ROOT, channel_key=channel_key, video_id=candidate_id):
+                            skipped += 1
+                            continue
+                        if _ASK_TIMEOUT_COOLDOWNS.get((channel_id, candidate_id), 0.0) > time.monotonic():
+                            skipped += 1
+                            continue
+                        claim_file = INDEX_ROOT / channel_key / ".ask-pending" / candidate_id
+                        if claim_file.exists() and not _clear_stale_catalog_orphan_claim(claim_file, max_age_seconds=stale_age):
                             skipped += 1
                             continue
                         pending_ids.append(candidate_id)
@@ -2620,7 +2688,7 @@ Give a brief category and a few mood/genre topics only.""",
                     "skipped": skipped,
                     "failed": 0,
                     "videos": [],
-                    "complete_for_visible_catalog": bool(ordered_ids),
+                    "complete_for_visible_catalog": True,
                 }
             
             logger.info(f"[STUDIO-ASK] Found {len(video_ids)} videos to index")
@@ -2632,9 +2700,20 @@ Give a brief category and a few mood/genre topics only.""",
             for vid_id in video_ids:
                 if studio_halted():
                     return {"channel_id": channel_id, "indexed": sum(r.success for r in results), "error": "studio_paused"}
-                result = await self.ask_about_video(
-                    vid_id, channel_entry=channel_entry, channel_id=channel_id
-                )
+                prev_ct = getattr(self, "_current_content_type", None)
+                self._current_content_type = content_type
+                try:
+                    result = await self.ask_about_video(
+                        vid_id, channel_entry=channel_entry, channel_id=channel_id
+                    )
+                finally:
+                    self._current_content_type = prev_ct
+                if not result.success and result.error in {"ask_studio_timeout", "ask_studio_no_answer"}:
+                    try:
+                        cooldown_sec = max(60.0, float(os.getenv("YT_ASK_VIDEO_TIMEOUT_COOLDOWN", "3600")))
+                    except ValueError:
+                        cooldown_sec = 3600.0
+                    _ASK_TIMEOUT_COOLDOWNS[(channel_id, vid_id)] = time.monotonic() + cooldown_sec
                 results.append(result)
                 studio_step(channel_id, vid_id, "answer_received" if result.success else "answer_unavailable")
                 if result.success:
