@@ -132,7 +132,7 @@ def _load_schedule_cache() -> dict:
 
 
 def _save_schedule_cache(cache: dict) -> None:
-    """Persist the per-channel scheduling cache."""
+    """Persist the per-channel scheduling cache and refresh the WSP 15 DAE Memex."""
     try:
         _SCHEDULE_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
         _SCHEDULE_CACHE_PATH.write_text(
@@ -140,6 +140,13 @@ def _save_schedule_cache(cache: dict) -> None:
         )
     except Exception as e:
         print(f"[CACHE] Warning: could not save schedule cache: {e}")
+    try:
+        from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+            refresh_all_channels_memex,
+        )
+        refresh_all_channels_memex(persist=True)
+    except Exception:
+        pass
 
 
 def _channel_empty_cooldown_seconds(entry: Optional[dict]) -> float:
@@ -171,13 +178,23 @@ def _is_verified_empty_channel(channel_key: str, cache: Optional[dict], *, chann
 def _should_skip_channel(channel_key: str, cache: dict, *, channel_id: str = None) -> bool:
     """
     Return True if this channel had 0 unlisted videos on the last cycle
-    AND its adaptive empty-audit cooldown hasn't expired yet.
+    AND either its WSP 15 complete-channel timeout (6h -> 12h) or its adaptive
+    empty-audit cooldown hasn't expired yet.
 
     Channels that had videos (even if all were already-scheduled "skips")
     are NEVER skipped — new uploads could appear at any time.
     """
     if not _is_verified_empty_channel(channel_key, cache, channel_id=channel_id):
         return False
+    try:
+        from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+            is_channel_in_complete_timeout,
+        )
+        in_to, _ = is_channel_in_complete_timeout(channel_key, channel_id=channel_id)
+        if in_to:
+            return True
+    except Exception:
+        pass
     entry = cache.get(channel_key) or {}
     last_ts = entry.get("last_checked_ts", 0)
     elapsed = _time.time() - last_ts
@@ -1414,49 +1431,31 @@ def run_multi_channel_scheduler(
             continue
         attempted_channel_ids.add(expected_channel_id)
 
-        # 2026-12-25: WSP 15 COMPLETE-CHANNEL SIGNIFICANT TIMEOUT (6h -> 12h cap)
-        # Channels where all scheduling, indexing, and SEO goals are complete (e.g. Us Story Time,
-        # HornetHunter.com) sleep on a significant timeout so the DAEmon never churns empty tabs.
-        try:
-            from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
-                is_channel_in_complete_timeout,
-            )
-            _in_complete_to, _rem_to_sec = is_channel_in_complete_timeout(
-                channel_key, channel_id=expected_channel_id
-            )
-        except Exception:
-            _in_complete_to, _rem_to_sec = False, 0.0
-        if _in_complete_to and _is_verified_empty_channel(channel_key, schedule_cache, channel_id=expected_channel_id):
-            print(
-                f"[SKIP][COMPLETE-TIMEOUT] {channel_key} all goals complete — sleeping "
-                f"{_rem_to_sec / 3600.0:.1f}h before next check"
-            )
-            results["channels"][channel_key] = {
-                "channel_id": expected_channel_id,
-                "requested_channel_id": expected_channel_id,
-                "status": "no_eligible_candidates",
-                "prior_empty_pass_settled": True,
-                "unlisted_inventory": {"complete": True, "count": 0, "remaining": 0},
-                "total_scheduled": 0,
-                "total_errors": 0,
-                "total_skipped": 0,
-                "scheduled": [],
-                "submitted_ids": [],
-                "reserved_ids": [],
-                "skipped_reason": "complete_channel_timeout",
-                "timeout_remaining_seconds": _rem_to_sec,
-                "cycle_seconds": 0,
-            }
-            vitals.record_channel(processed=True)
-            continue
-
-        # 2026-01-30: PRE-CHECK — skip channels that had 0 unlisted videos recently.
-        # Avoids a 30s account-swap + navigate + filter round-trip for nothing.
+        # 2026-01-30 / 2026-12-25: PRE-CHECK — skip channels that had 0 unlisted videos recently
+        # OR are sleeping in their WSP 15 complete-channel timeout (6h -> 12h cap).
         if _should_skip_channel(channel_key, schedule_cache, channel_id=expected_channel_id):
-            cache_entry = schedule_cache.get(channel_key, {})
-            mins_ago = (_time.time() - cache_entry.get("last_checked_ts", 0)) / 60
-            cooldown_mins = _channel_empty_cooldown_seconds(cache_entry) / 60
-            print(f"[SKIP] {channel_key} had 0 unlisted videos {mins_ago:.0f}m ago (adaptive cooldown: {cooldown_mins:.0f}m)")
+            _in_complete_to, _rem_to_sec = False, 0.0
+            try:
+                from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                    is_channel_in_complete_timeout,
+                )
+                _in_complete_to, _rem_to_sec = is_channel_in_complete_timeout(
+                    channel_key, channel_id=expected_channel_id
+                )
+            except Exception:
+                _in_complete_to, _rem_to_sec = False, 0.0
+            if _in_complete_to:
+                print(
+                    f"[SKIP][COMPLETE-TIMEOUT] {channel_key} all goals complete — sleeping "
+                    f"{_rem_to_sec / 3600.0:.1f}h before next check"
+                )
+                _skip_reason = "complete_channel_timeout"
+            else:
+                cache_entry = schedule_cache.get(channel_key, {})
+                mins_ago = (_time.time() - cache_entry.get("last_checked_ts", 0)) / 60
+                cooldown_mins = _channel_empty_cooldown_seconds(cache_entry) / 60
+                print(f"[SKIP] {channel_key} had 0 unlisted videos {mins_ago:.0f}m ago (adaptive cooldown: {cooldown_mins:.0f}m)")
+                _skip_reason = "no_unlisted_recent"
             results["channels"][channel_key] = {
                 "channel_id": expected_channel_id,
                 "requested_channel_id": expected_channel_id,
@@ -1465,7 +1464,9 @@ def run_multi_channel_scheduler(
                 "unlisted_inventory": {"complete": True, "count": 0, "remaining": 0},
                 "total_scheduled": 0, "total_errors": 0, "total_skipped": 0,
                 "scheduled": [], "submitted_ids": [], "reserved_ids": [],
-                "skipped_reason": "no_unlisted_recent", "cycle_seconds": 0,
+                "skipped_reason": _skip_reason,
+                "timeout_remaining_seconds": _rem_to_sec if _in_complete_to else 0.0,
+                "cycle_seconds": 0,
             }
             vitals.record_channel(processed=True)
             continue
@@ -1992,14 +1993,8 @@ def run_multi_channel_scheduler(
     results["total_seconds"] = round(total_seconds, 1)
 
     # 2026-01-30: Save schedule cache for next cycle's pre-checks & refresh WSP 15 Memex
-    _save_schedule_cache(schedule_cache)
-    try:
-        from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
-            refresh_all_channels_memex,
-        )
-        refresh_all_channels_memex(persist=True)
-    except Exception:
-        pass
+    if not dry_run:
+        _save_schedule_cache(schedule_cache)
 
     # 2026-01-30: RESTORE browser to origin URL after scheduling rotation only when
     # doing so does not split a Studio Brand-Account Manager session across channel IDs.

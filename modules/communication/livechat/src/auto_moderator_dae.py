@@ -1304,6 +1304,7 @@ class AutoModeratorDAE:
             "chrome": asyncio.Lock(),
             "edge": asyncio.Lock(),
         }
+        self._browser_locks = _browser_locks
         # Stop events: set when Phase 3 times out so the scheduler thread
         # knows to stop touching the browser ASAP.
         _scheduler_stop_events: dict = {
@@ -1399,37 +1400,12 @@ class AutoModeratorDAE:
                     if (_task is not None and _task.done() and not _task.cancelled()
                             and _task.exception() is None
                             and _task.result() == {'status': 'operator_handoff_required'}):
-                        # Inspect stalled browser: preserve real 012 drafts fail-closed,
-                        # auto-rectify machine stalls (Oops Brand-Account mismatch / clean catalog).
-                        if getattr(self, "_live_stream_pending", False) or getattr(self, "_live_chat_active", False):
+                        # An intentional editor handoff is not a crashed worker.
+                        # When running inside AutoModeratorDAE, inspect for safe machine stalls
+                        # (Oops Brand-Account mismatch / clean catalog) while preserving real 012 drafts.
+                        _rectify_fn = getattr(self, "_try_rectify_stalled_browser", None)
+                        if not callable(_rectify_fn) or not await _rectify_fn(_browser):
                             continue
-                        _tag = _browser.upper()
-                        try:
-                            from modules.communication.livechat.src.studio_stall import rectify_safe_studio_stall
-                            async with _browser_locks[_browser]:
-                                _rect = await asyncio.to_thread(
-                                    rectify_safe_studio_stall,
-                                    _browser,
-                                    should_stop=lambda: bool(
-                                        getattr(self, "_live_stream_pending", False)
-                                        or getattr(self, "_live_chat_active", False)
-                                    ),
-                                )
-                        except Exception as _rect_exc:
-                            _rect = {"rectified": False, "reason": f"supervisor_error:{type(_rect_exc).__name__}"}
-                        if not isinstance(_rect, dict) or _rect.get("rectified") is not True:
-                            _reason = (_rect or {}).get("reason", "unverified") if isinstance(_rect, dict) else "unverified"
-                            _set_loop_state(_browser, "operator_handoff_required", _reason)
-                            logger.info(f"[DAEMON-RECTIFY] {_tag} hold retained ({_reason})")
-                            continue
-                        if hasattr(self, "_index_editor_holds") and isinstance(self._index_editor_holds, dict):
-                            self._index_editor_holds.pop(_browser, None)
-                        _hb = getattr(self, "heartbeat_service", None)
-                        if _hb is not None and hasattr(_hb, "record_fix_applied"):
-                            _hb.record_fix_applied(_browser, str(_rect.get("action") or "rectified"))
-                        logger.warning(
-                            f"[DAEMON-RECTIFY] {_tag} stall auto-rectified ({_rect.get('action')}) -> restarting browser spool"
-                        )
                     if _task is None or _task.done():
                         _tag = _browser.upper()
                         # Log what happened
@@ -1465,6 +1441,54 @@ class AutoModeratorDAE:
             except Exception as _sup_err:
                 logger.error(f"[SUPERVISOR] Health check error: {_sup_err}", exc_info=True)
                 await asyncio.sleep(10)
+
+    async def _try_rectify_stalled_browser(self, browser_name: str) -> bool:
+        """Auto-rectify safe machine Studio stalls while preserving real 012 drafts fail-closed."""
+        if getattr(self, "_live_stream_pending", False) or getattr(self, "_live_chat_active", False):
+            return False
+        tag = browser_name.upper()
+        locks = getattr(self, "_browser_locks", None)
+        lock = locks.get(browser_name) if isinstance(locks, dict) else None
+        try:
+            from modules.communication.livechat.src.studio_stall import rectify_safe_studio_stall
+            stop_fn = lambda: bool(
+                getattr(self, "_live_stream_pending", False)
+                or getattr(self, "_live_chat_active", False)
+            )
+            if lock is not None:
+                async with lock:
+                    rect = await asyncio.to_thread(rectify_safe_studio_stall, browser_name, should_stop=stop_fn)
+            else:
+                rect = await asyncio.to_thread(rectify_safe_studio_stall, browser_name, should_stop=stop_fn)
+        except Exception as rect_exc:
+            rect = {"rectified": False, "reason": f"supervisor_error:{type(rect_exc).__name__}"}
+        if not isinstance(rect, dict) or rect.get("rectified") is not True:
+            reason = (rect or {}).get("reason", "unverified") if isinstance(rect, dict) else "unverified"
+            recorder = getattr(self, "_record_browser_loop_state", None)
+            if callable(recorder):
+                recorder(browser_name, "operator_handoff_required", reason)
+            else:
+                states = getattr(self, "_browser_loop_states", None)
+                if not isinstance(states, dict):
+                    states = {}
+                    self._browser_loop_states = states
+                states[browser_name] = {
+                    "state": "operator_handoff_required",
+                    "reason": reason,
+                    "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                }
+            logger.info(f"[DAEMON-RECTIFY] {tag} hold retained ({reason})")
+            return False
+        holds = getattr(self, "_index_editor_holds", None)
+        if isinstance(holds, dict):
+            holds.pop(browser_name, None)
+        hb = getattr(self, "heartbeat_service", None)
+        if hb is not None and hasattr(hb, "record_fix_applied"):
+            hb.record_fix_applied(browser_name, str(rect.get("action") or "rectified"))
+        logger.warning(
+            f"[DAEMON-RECTIFY] {tag} stall auto-rectified ({rect.get('action')}) -> restarting browser spool"
+        )
+        return True
 
     async def _ensure_multi_channel_coordinator(self, runner, mode: str):
         """Lazy-init MultiChannelCoordinator with DAE callbacks (called once)."""
