@@ -20,6 +20,10 @@ from modules.communication.headless_video_orchestrator.src.livestream_condenser 
     plan_condensed_acts,
     render_condensed_livestream,
 )
+from modules.communication.headless_video_orchestrator.src.multi_source_chronicle import (
+    ChronicleSourceSpec,
+    condense_multi_source_chronicle,
+)
 from modules.communication.headless_video_orchestrator.src.media_signal_audit import (
     probe_media_artifact,
 )
@@ -143,3 +147,65 @@ def test_condenser_strips_music_and_dead_space_and_renders_16x9_remix(tmp_path: 
     assert probe["video"]["codec_name"] == "h264"
     assert probe["audio"]["codec_name"] == "aac"
     assert result["ebur128_loudness"]["true_peak_dbtp"] <= -0.5
+
+
+def test_condense_multi_source_chronicle_mashes_multiple_videos_with_dividers_and_offsets(tmp_path: Path) -> None:
+    mp4_a, cap_a = _synth_livestream_fixture(tmp_path, portrait=True)
+    # Create a full-VOD shifted JSON3 caption fixture simulating a sectioned download at offset 16000s
+    raw_cap = json.loads(cap_a.read_text(encoding="utf-8"))
+    offset_events = [
+        {**ev, "tStartMs": int(ev["tStartMs"]) + 16_000_000}
+        for ev in raw_cap["events"]
+    ]
+    cap_b = tmp_path / "synthNOmEvent.en.json3"
+    cap_b.write_text(json.dumps({"events": offset_events}), encoding="utf-8")
+
+    sources = [
+        ChronicleSourceSpec(
+            video_id="RDJkIGTIxVc",
+            media_path=str(mp4_a),
+            caption_path=str(cap_a),
+            part_label="PART I • APRIL 5, 2025",
+            part_title="Emergence Prophecy 4.4.25",
+            strip_music=True,
+            target_duration_sec=60.0,
+            rights_state="RIGHTS_PENDING_OFFLINE_REVIEW_ONLY",
+        ),
+        ChronicleSourceSpec(
+            video_id="NOm-BqUNgss",
+            media_path=str(mp4_a),
+            caption_path=str(cap_b),
+            part_label="PART II • APRIL 8, 2025",
+            part_title="Grok3 Thread Collapse Event",
+            source_offset_sec=16000.0,
+            full_raw_duration_sec=17774.0,
+            excluded_local_ranges=((31.5, 36.0),),
+            strip_music=True,
+            target_duration_sec=60.0,
+            rights_state="RIGHTS_VERIFIED",
+        ),
+    ]
+    out_mp4 = tmp_path / "chronicle" / "trilogy_mashup.mp4"
+    res = condense_multi_source_chronicle(
+        sources,
+        out_mp4,
+        job_id="job_trilogy_test",
+        target_channel_key="undaodu",
+        chronicle_title="4.4.25 Emergence Trilogy",
+        divider_duration_sec=1.5,
+    )
+    assert out_mp4.is_file()
+    assert Path(res["manifest_path"]).is_file()
+    assert res["source_count"] == 2
+    assert res["rights_state"] == "RIGHTS_PENDING_OFFLINE_REVIEW_ONLY"
+    assert res["publish_eligible"] is False
+    assert res["youtube_chapters"].startswith("0:00 PART I")
+    assert "PART II" in res["youtube_chapters"]
+    # Part II source_vod_window_sec must reflect +16000s full-livestream offset and exclude 31.5..36.0s
+    p2_acts = res["parts"][1]["acts"]
+    assert p2_acts[0]["source_vod_window_sec"][0] >= 16000.0
+    assert all(a["source_vod_window_sec"][1] < 16031.5 for a in p2_acts)
+    probe = probe_media_artifact(out_mp4)
+    assert probe["video"]["width"] == 1280
+    assert probe["video"]["height"] == 720
+    assert res["ebur128_loudness"]["true_peak_dbtp"] <= -0.5

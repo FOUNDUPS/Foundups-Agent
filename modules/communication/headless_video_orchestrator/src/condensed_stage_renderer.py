@@ -183,6 +183,7 @@ def _draw_condensed_stage_overlay(
     quote: str,
     source_label: str,
     source_timecode: str,
+    badge_override: Optional[str] = None,
 ) -> None:
     """Draw 1280x720 RGBA HUD overlay (side-rail for portrait feeds, lower-third for landscape)."""
     img = Image.new("RGBA", (1280, 720), (0, 0, 0, 0))
@@ -193,9 +194,10 @@ def _draw_condensed_stage_overlay(
     f_meta = _load_font(18, bold=False)
 
     if portrait_source:
+        top_badge = badge_override or f"ACT {act_number}/{total_acts}  •  {source_timecode}"
         draw.rounded_rectangle([492, 48, 1232, 672], radius=18, fill=(11, 19, 27, 232), outline=(229, 154, 60, 190), width=2)
-        draw.text((524, 76), f"ACT {act_number}/{total_acts}  •  {source_timecode}", font=f_tag, fill=(229, 154, 60, 255))
-        draw.text((524, 106), source_label[:48], font=f_meta, fill=(168, 184, 200, 255))
+        draw.text((524, 76), top_badge[:54], font=f_tag, fill=(229, 154, 60, 255))
+        draw.text((524, 106), source_label[:52], font=f_meta, fill=(168, 184, 200, 255))
         draw.line([(524, 142), (1200, 142)], fill=(229, 154, 60, 150), width=2)
         y = 166
         for ln in textwrap.wrap(headline, width=32)[:2]:
@@ -215,8 +217,9 @@ def _draw_condensed_stage_overlay(
         return
 
     q_land = _format_hud_quote(quote, max_chars=145)
+    land_badge = badge_override or f"ACT {act_number}/{total_acts}  •  {headline[:58]}"
     draw.rounded_rectangle([44, 548, 1236, 684], radius=14, fill=(11, 19, 27, 214), outline=(229, 154, 60, 190), width=2)
-    draw.text((68, 564), f"ACT {act_number}/{total_acts}  •  {headline[:58]}", font=f_tag, fill=(229, 154, 60, 255))
+    draw.text((68, 564), land_badge[:68], font=f_tag, fill=(229, 154, 60, 255))
     draw.text((1040, 564), source_timecode, font=f_meta, fill=(180, 196, 212, 255))
     if q_land:
         for idx_l, ln in enumerate(textwrap.wrap(q_land, width=78)[:2]):
