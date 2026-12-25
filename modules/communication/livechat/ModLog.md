@@ -1,3 +1,7 @@
+## 2026-12-25 — Multi-Tab Studio Window Binding, Cold New-Tab Recovery & Active `StudioActivity` Non-Stall Guard (`YT-DAE-S11b`/`S12`)
+
+- Switched `rectify_safe_studio_stall` (`src/studio_stall.py`) to filter `/glic` side-panel targets, bind explicitly to `studio_pages[0]["id"]` when non-Studio browser tabs coexist alongside the single Studio tab, and navigate freshly restarted single-newtab browsers (`chrome://newtab` / `edge://newtab` / `about:blank`) to `https://studio.youtube.com/`; prevented active non-stalled `StudioActivity` sessions from being misclassified as `"held"` stalls in `YouTubeDAEHeartbeat._evaluate_loop_stalls` (`src/youtube_dae_heartbeat.py`); and honored `YT_AI_MONITORING_ENABLED` in `main.py:monitor_youtube`. WSP 15, 22, 91, 97.
+
 ## 2026-12-25 — DAEmon Stall Auto-Rectification, CRITICAL Escalation, Fix Tracking & 6-Process Boot Schema (`YT-DAE-S11`)
 
 - **Safe Studio Stall Auto-Rectifier (`src/studio_stall.py`, `src/auto_moderator_dae.py`)**: Added `rectify_safe_studio_stall` and wired it into the 60s `AutoModeratorDAE` supervisor loop under `_browser_locks`. Auto-heals Studio `Oops` Brand-Account URL/cookie mismatches (`https://studio.youtube.com/` redirect), clean stranded `/videos/upload` catalogs, and clean saved editors while strictly preserving unsaved `012` drafts, active modals, auth pages, and `OperatorCommandQueue` handoffs.

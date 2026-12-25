@@ -1,5 +1,15 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-25 — Historical sequence reconciler, Short-to-Long-Form digestion ladder, and 1/day cadence planner suite (`S05-LAB`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_headless_video_orchestrator.py modules/communication/headless_video_orchestrator/tests/test_video_lab_bridge.py -o addopts=""`
+Scope: Fail-closed rejection of non-public historical recordings (`visibility != "public"`), 4-surface reconciliation across PC `memory/video_cache`, YouTube DAE `video_index`, editorial clip reviews, and staged `.provenance.json` cuts (`PC_SOURCE_READY_FOR_INSPECTION_AND_CUTTING` vs `UNINSPECTED_AWAITING_ASK_INDEX_AND_PC_BYTES`), Short (`9:16`) + `0:00`-chaptered multi-act Long-Form (`16:9`) candidate extraction, `ScheduleTracker.preview_copy()` 1-video-a-day slot planning, duplicate render SHA-256 refusal, and priority historical unindexed target selection (`10/10` passed).
+
+## 2026-12-24 — Video Lab bridge, Shorts-safe editorial assembler, and multi-act stitcher offline suite
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_headless_video_orchestrator.py modules/communication/headless_video_orchestrator/tests/test_video_lab_bridge.py -o addopts=""`
+Scope: Declarative channel & Brand subchannel resolution (zero hardcoded IDs), `STOP` file & finite UTC worker lease expiry enforcement (`WSP_91 §3.0`), `0102_m2m_v1` + `video_lab_job.v1` validation (explicit `rights_state` separating `RIGHTS_VERIFIED` from `RIGHTS_PENDING_OFFLINE_REVIEW_ONLY` with `rights_verified=False` and `publish_eligible=False`; rejecting non-verbatim Studio Ask summaries and non-boolean `made_for_kids`), immutable source pre-trimming + 24fps `audio_telemetry.v1`, `1080x1920` `30fps` Shorts-UI-safe (`x<=888, y<=1440`) editorial short assembly across `framed_archival` (landscape), `full_bleed_portrait` (`9:16` portrait), and `safe_rail_portrait` (`x<=828` wide burn-in guard) layouts passing `verify_rendered_output` + `ebur128` true-peak metering with scratch-path-free portable `.provenance.json`, YouTube DAE `video_indexer` verbatim cue extraction + `kitchen_videos.v1` handoff packet generation, and multi-act `-c:v copy` stitcher parity/mismatch/loudnorm honesty checks.
+
 ## 2026-11-16 — Initial offline staging and A/B/C benchmark contract suite
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_headless_video_orchestrator.py -o addopts=""`

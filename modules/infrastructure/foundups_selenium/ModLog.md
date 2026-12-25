@@ -1,5 +1,10 @@
 # ModLog — FoundUps Selenium
 
+## 2026-12-25 — Dual-Browser `012` `HumanBehavior` Rebinding & Contenteditable Polymer Cadence (`YT-DAE-S12`)
+
+- Updated `get_human_behavior` / `get_012_behavior` (`src/human_behavior.py`) to rebind cleanly per WebDriver instance so dual-browser sessions (Chrome `:9222` + Edge `:9223`) never share a stale driver reference.
+- Hardened `HumanBehavior.move_to_element_human_like` viewport/element geometry fallbacks and enhanced `HumanBehavior.human_type` for `contenteditable="true"` Polymer surfaces (YouTube Studio Ask Studio): preserves `human_click` Bezier travel + hover pause while skipping destructive `.clear()` calls and typing long structured JSON prompts in natural `012` 1–3 char bursts + word/punctuation/thinking pauses with zero uncleaned typos. WSP 22, 50, 77, 84, 97.
+
 ## 2026-11-15 — Fail-closed visual runner evidence
 
 Replace the assumed DOM pass with explicit unavailable/error evidence. Pass the

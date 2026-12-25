@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1984,
+  "total_tests": 1985,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -5113,6 +5113,21 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Deterministic offline tests for headless_video_orchestrator and Antifa FM staging."
+    },
+    {
+      "id": "test::modules::communication::headless_video_orchestrator::tests::test_video_lab_bridge",
+      "path": "modules/communication/headless_video_orchestrator/tests/test_video_lab_bridge.py",
+      "owner": "modules/communication/headless_video_orchestrator",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-headless-video-orchestrator-unit",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Deterministic offline tests for Video Lab bridge, editorial short assembler, and multi-act stitcher."
     },
     {
       "id": "test::modules::communication::intent_manager::tests::test_intent_manager",

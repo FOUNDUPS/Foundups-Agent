@@ -1,5 +1,14 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-25 — `012` `HumanBehavior` Ask Studio Wiring & `"I can't help with that"` Refusal Recovery (`YT-DAE-S12`)
+
+- **Reused `012` `HumanBehavior` (`foundups_selenium/src/human_behavior.py`) end-to-end (`src/studio_ask_indexer.py`)**: Routed `_open_ask_studio`, `_type_prompt_human`, and `_submit_ask_prompt` through `get_012_behavior` / `HumanBehavior` (`human_click` Bezier mouse travel + hover pause, `contenteditable`-safe `human_type` burst cadence, and `random_micro_movement`).
+- **Ask Studio Refusal Detection, Hashtag Sanitization & 1-Time Gentle Retry (`src/studio_ask_indexer.py`)**: Added `"i can't help with that"`, `"can you try something else"`, `"i'm unable to help"`, and sibling markers to `REFUSAL_MARKERS`; settled explicit refusals immediately in `_scrape_ask_response` instead of waiting out the full 150s–240s timeout; sanitized raw `#hashtag`/`@mention` prefixes and removed system-override imperatives in `_build_video_prompt`; and added a 1-time `012` `HumanBehavior` conversational retry (`_build_gentle_video_prompt`, omitting the raw unedited title string) before failing closed. WSP 15, 22, 50, 77, 84, 91, 97.
+
+## 2026-12-25 — Declarative Priority Historical Archive Indexing Queue (`S05-LAB`)
+
+- Wired `get_priority_historical_unindexed_video_ids` (`modules/communication/headless_video_orchestrator/src/historical_emergence.py`) into `StudioAskIndexer.index_channel_videos` (`upload` pass) immediately after `get_scheduled_unindexed_video_ids` so priority historical livestreams declared in `memory/video_lab/historical_emergence_targets.json` are Ask-Studio indexed read-only (preserving original public titles/descriptions) ahead of unranked catalog pages. WSP 15, 22, 84, 97.
+
 ## 2026-12-25 — Edit-surface priority in `_verify_channel_context`, Scheduled-First Memex Indexing & Ask Studio Title Upgrade Triggers (`YT-DAE-S11`)
 
 - **Edit-surface priority (`src/studio_ask_indexer.py:_verify_channel_context`)**: Checked `_edit_surface_present()` (`#title-textarea`) after page-title verification and before generic body-text `WRONG_CONTEXT_MARKERS` scanning so valid Video Details pages containing English copy words like `"permission"` or `"unavailable"` never false-fail as `wrong_channel_context`, while `title="Oops"` and non-editor permission error pages remain fail-closed.

@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-25 — `"I can't help with that"` Ask Studio Refusal Detection & `012` `HumanBehavior` Retry (`YT-DAE-S12`)
+
+- Extended `tests/test_studio_ask_human_input.py` with `"I can't help with that. Can you try something else?"` fail-closed parametrization, `_build_video_prompt` hashtag/imperative sanitization assertions, and `test_cant_help_with_that_refusal_retries_once_with_gentle_012_human_prompt` verifying 1-time title-free creator prompt recovery via `HumanBehavior`. WSP 5, 6, 22, 84, 97.
+
 ## 2026-12-25 — Word-boundary Ask Studio wrong-context regression (`Layer 10`)
 
 - Covered `StudioAskIndexer._detect_wrong_context` word-boundary matching (`"troops"` vs `"Oops"` / `"This page isn't available"`) in `modules/platform_integration/youtube_shorts_scheduler/tests/test_layer9_layer10_closure.py` alongside `test_studio_ask_channel_context.py`.

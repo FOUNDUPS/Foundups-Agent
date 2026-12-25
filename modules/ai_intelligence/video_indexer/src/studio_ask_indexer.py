@@ -39,10 +39,12 @@ from modules.ai_intelligence.video_indexer.src.video_index_store import (
 # HumanBehavior.human_type / human_delay rather than reinventing typing cadence.
 try:
     from modules.infrastructure.foundups_selenium.src.human_behavior import (
+        get_012_behavior,
         get_human_behavior,
     )
     HUMAN_BEHAVIOR_AVAILABLE = True
 except ImportError:  # pragma: no cover - import guard mirrors reply_executor
+    get_012_behavior = None
     get_human_behavior = None
     HUMAN_BEHAVIOR_AVAILABLE = False
 
@@ -456,6 +458,12 @@ class StudioAskIndexer:
         "transcript is unavailable",
         "i cannot analyze",
         "you canceled this response",
+        "i can't help with that",
+        "i cannot help with that",
+        "i'm unable to help",
+        "can you try something else",
+        "try asking something else",
+        "i'm still learning how to answer",
     )
 
     # Response is considered COMPLETE once its text stops growing for this many
@@ -707,29 +715,40 @@ Give a brief category and a few mood/genre topics only.""",
             return ""
 
     @staticmethod
-    def _build_video_prompt(title: str, video_id: str) -> str:
-        """
-        Build a SINGLE-LINE prompt that NAMES the exact video (title + video id +
-        studio URL) and requests a CLEAN JSON index.
+    def _sanitize_title_for_ask_prompt(title: str) -> str:
+        """Strip raw hashtag/mention prefixes that trip Ask Studio input guardrails while keeping readable words."""
+        cleaned = " ".join((title or "").split()).replace('"', "'")
+        cleaned = re.sub(r"(?:^|\s)[#@]+(?=\w)", " ", cleaned)
+        return " ".join(cleaned.split())[:120]
 
-        LIVE-PROVEN correctness requirement (STUDIO_ASK_GEMINI_READINESS_RETRY):
-        Ask Studio is a CHANNEL assistant. A query WITHOUT the specific video id
-        made Gemini analyze a DIFFERENT video even though the right one was loaded
-        (a data-integrity disaster). Naming title+id+url pins it to THIS video.
-        The JSON-requesting form is live-proven to return a clean JSON index
-        (content_category + topics[] + segments[{time,topic,summary}]). Single
-        line (no embedded "\\n") so the contenteditable never sees a stray ENTER.
+    @classmethod
+    def _build_video_prompt(cls, title: str, video_id: str) -> str:
         """
-        safe_title = " ".join((title or "").split()).replace('"', "'")
+        Build a SINGLE-LINE creator prompt that NAMES the exact video (title + video id +
+        studio URL) and requests a CLEAN JSON index without trigger imperatives.
+        """
+        safe_title = cls._sanitize_title_for_ask_prompt(title)
+        title_clause = f'titled "{safe_title}" ' if safe_title else ""
         return (
-            f'Analyze and SEO-audit the video titled "{safe_title}" (video id {video_id}, '
-            f"studio.youtube.com/video/{video_id}). Use only this clip, even if other videos share its title. "
-            "Use factual high-intent searchable topic terms grounded in the video's actual content. "
-            "Audit the current title and suggest one compelling, search-optimized title of at most 100 characters "
-            "(replace any raw date, filename, or generic phrasing; no clickbait lies or URLs). "
-            "Write a viewer-facing description with a strong 2-sentence above-the-fold search hook in the first 160 characters grounded strictly in this video (no URLs). "
-            "Use real timestamps starting at 0:00 and replace every placeholder. Respond ONLY with a JSON "
-            f'index: {{"source_video_id":"{video_id}",'
+            f"Please help me review my video {title_clause}(video id {video_id}, "
+            f"studio.youtube.com/video/{video_id}) using only this clip. "
+            "Summarize its factual high-intent searchable topic terms grounded in the video's actual content, "
+            "suggest one clear, accurate search-friendly title up to 100 characters "
+            "(replacing any raw date or filename, with no URLs), and draft a short 2-sentence viewer description "
+            "hook in the first 160 characters grounded strictly in this video (no URLs), plus real chapter timestamps starting at 0:00. "
+            f'Please format the summary as this JSON index: {{"source_video_id":"{video_id}",'
+            '"content_category":"...","topics":["..."],"suggested_title":"...","viewer_description":"...",'
+            '"segments":[{"time":"0:00","topic":"...","summary":"..."}]}'
+        )
+
+    @staticmethod
+    def _build_gentle_video_prompt(video_id: str) -> str:
+        """Title-free creator fallback prompt used once if a raw video title trips Ask Studio's input filter."""
+        return (
+            f"Could you summarize the spoken topics and key timestamps starting at 0:00 for my video "
+            f"(video id {video_id}, studio.youtube.com/video/{video_id}), along with a clear search-friendly "
+            "title idea up to 100 characters and a brief 2-sentence viewer description (no URLs)? "
+            f'Please share it in JSON format: {{"source_video_id":"{video_id}",'
             '"content_category":"...","topics":["..."],"suggested_title":"...","viewer_description":"...",'
             '"segments":[{"time":"0:00","topic":"...","summary":"..."}]}'
         )
@@ -1083,6 +1102,21 @@ Give a brief category and a few mood/genre topics only.""",
                 continue
         return None
 
+    @staticmethod
+    def _is_real_webdriver(driver) -> bool:
+        """True when driver is an attached Selenium WebDriver (Chrome/Edge) rather than a lightweight mock."""
+        return bool(driver is not None and getattr(driver, "session_id", None) and callable(getattr(driver, "execute_script", None)))
+
+    def _human_click_element(self, element) -> None:
+        """Click via 012 HumanBehavior Bezier movement + hover pause on real WebDrivers, falling back cleanly on mocks."""
+        if self.human is not None and self._is_real_webdriver(self.driver):
+            try:
+                self.human.human_click(element)
+                return
+            except Exception as exc:
+                logger.debug("[STUDIO-ASK] HumanBehavior.human_click fallback to direct click: %s", exc)
+        element.click()
+
     def _open_ask_studio(self) -> bool:
         """
         PRIMARY (Phase 1): open the Studio "Ask Studio" dialog from the header.
@@ -1096,7 +1130,7 @@ Give a brief category and a few mood/genre topics only.""",
             logger.info("[STUDIO-ASK] Ask Studio header button not found")
             return False
         try:
-            header_btn.click()
+            self._human_click_element(header_btn)
         except Exception as e:
             logger.info(f"[STUDIO-ASK] Ask Studio header click failed: {e}")
             return False
@@ -1613,13 +1647,14 @@ Give a brief category and a few mood/genre topics only.""",
             if baseline_answer and extracted == baseline_answer:
                 extracted = ""
 
-            if extracted and self._is_real_answer(extracted):
+            if extracted and (self._is_real_answer(extracted) or self._is_refusal(extracted)):
                 if extracted == answer_text:
-                    # Real answer unchanged since last poll -> may be done.
+                    # Real answer or explicit refusal unchanged since last poll -> settled.
                     stable_count += 1
                     if stable_count >= self.RESPONSE_STABLE_POLLS:
-                        # A timed-out partial response never authorizes metadata reuse.
-                        self._settled_answer = (prompt, answer_text)
+                        if not self._is_refusal(answer_text):
+                            # A timed-out partial response or refusal never authorizes metadata reuse.
+                            self._settled_answer = (prompt, answer_text)
                         break
                 else:
                     # Still streaming (answer grew/changed) -> reset stability.
@@ -1701,8 +1736,8 @@ Give a brief category and a few mood/genre topics only.""",
         """
         Submit the typed prompt EXACTLY ONCE.
 
-        PREFERRED: locate + click an Ask Studio send/submit button (mirror
-        reply_executor's button-click submit). If no button is present, send
+        PREFERRED: locate + click an Ask Studio send/submit button via 012 HumanBehavior
+        (mirror reply_executor's button-click submit). If no button is present, send
         EXACTLY ONE Keys.ENTER after the full prompt. Returns the method used
         ("button" or "enter") for observability/tests.
         """
@@ -1711,7 +1746,7 @@ Give a brief category and a few mood/genre topics only.""",
         send_btn = self._first_element(self.ASK_STUDIO_SELECTORS["send_button"])
         if send_btn is not None:
             try:
-                send_btn.click()
+                self._human_click_element(send_btn)
                 return "button"
             except Exception as e:
                 logger.info(f"[STUDIO-ASK] Send button click failed, using Enter: {e}")
@@ -2411,9 +2446,48 @@ Give a brief category and a few mood/genre topics only.""",
                     error="ask_studio_no_answer",
                 )
 
+            # Conversational 012 HumanBehavior retry: if Ask Studio rejected the raw title prompt
+            # ("I can't help with that. Can you try something else?"), pause naturally and try ONE
+            # title-free video-ID-pinned creator question when the prompt box cleared cleanly.
+            if used_ask_studio and self._is_refusal(response_text) and (time.monotonic() + 5.0 < total_deadline):
+                retry_box = self._first_element(self.ASK_STUDIO_SELECTORS["prompt_box"])
+                box_draft = ""
+                if retry_box is not None:
+                    try:
+                        box_draft = (retry_box.get_attribute("textContent") or getattr(retry_box, "text", "") or "").strip()
+                    except Exception:
+                        box_draft = "occupied"
+                if retry_box is not None and box_draft == "":
+                    logger.info(
+                        "[STUDIO-ASK] %s: Ask Studio rejected initial prompt -> pausing via 012 HumanBehavior and retrying once without raw title",
+                        video_id,
+                    )
+                    if self.human is not None and self._is_real_webdriver(self.driver):
+                        try:
+                            self.human.random_micro_movement()
+                        except Exception:
+                            pass
+                    await self._human_delay(2.2, 0.35)
+                    gentle_prompt = self._build_gentle_video_prompt(video_id)
+                    refusal_baseline = response_text
+                    try:
+                        self._type_prompt_human(retry_box, gentle_prompt)
+                        await self._human_delay(1.1, 0.3)
+                        self._submit_ask_prompt(retry_box)
+                        primary_prompt = gentle_prompt
+                        self._settled_answer = None
+                        response_text = await self._scrape_ask_response(
+                            gentle_prompt,
+                            start_monotonic=ask_start_monotonic,
+                            total_deadline=total_deadline,
+                            baseline_answer=refusal_baseline,
+                        )
+                    except Exception as retry_exc:
+                        logger.warning("[STUDIO-ASK] %s: gentle refusal retry failed: %s", video_id, retry_exc)
+
             # FAIL CLOSED on a refusal / no-answer: never persist a refusal as
             # index content (transcript_summary). success=False, store nothing.
-            if self._is_refusal(response_text):
+            if not response_text or self._is_refusal(response_text):
                 logger.warning(
                     f"[STUDIO-ASK] {video_id}: Ask Studio refusal/no-answer (fail closed)"
                 )
@@ -2726,7 +2800,27 @@ Give a brief category and a few mood/genre topics only.""",
                             content_type,
                             sched_missing[:max_videos],
                         )
-                    combined_queue = list(dict.fromkeys(sched_missing + ranked_pending))
+                    hist_missing: List[str] = []
+                    if content_type == "upload":
+                        try:
+                            from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                                get_priority_historical_unindexed_video_ids,
+                            )
+                            hist_missing = [
+                                vid for vid in get_priority_historical_unindexed_video_ids(
+                                    channel_id, channel_key, index_root=INDEX_ROOT
+                                )
+                                if _ASK_TIMEOUT_COOLDOWNS.get((channel_id, vid), 0.0) <= time.monotonic()
+                            ]
+                        except Exception:
+                            hist_missing = []
+                    if hist_missing:
+                        logger.info(
+                            "[STUDIO-ASK][HISTORICAL] Queuing %d priority historical archive video(s) for read-only indexing: %s",
+                            len(hist_missing[:max_videos]),
+                            hist_missing[:max_videos],
+                        )
+                    combined_queue = list(dict.fromkeys(sched_missing + hist_missing + ranked_pending))
                     video_ids = combined_queue[:max_videos]
 
                 if live_videos:

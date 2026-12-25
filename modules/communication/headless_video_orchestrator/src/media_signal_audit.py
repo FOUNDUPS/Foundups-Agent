@@ -410,3 +410,80 @@ def audit_satire_claims(claims: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             }
         )
     return {"ok": len(blocked_ids) == 0, "blocked_claim_ids": blocked_ids, "claims": results}
+
+
+def extract_24fps_audio_telemetry(
+    path: str | Path,
+    *,
+    fps: int = 24,
+    quantile: float = 0.85,
+) -> dict[str, Any]:
+    """Emit deterministic frame-grid RMS energy and positive onset_flux telemetry."""
+    if isinstance(fps, bool) or not isinstance(fps, int) or not (12 <= fps <= 60):
+        raise ValueError("fps must be an integer in [12, 60]")
+    if not (0.5 <= quantile < 1.0):
+        raise ValueError("quantile must be in [0.5, 1.0)")
+    target = Path(path).resolve()
+    sr, _, samples = _decode_pcm_samples(target, sample_rate=16000, mono=True)
+    if not samples:
+        raise ValueError(f"Decoded audio is empty: {target}")
+
+    total_dur = len(samples) / float(sr)
+    frame_count = max(1, int(math.ceil(total_dur * fps)))
+    rms_list: list[float] = []
+    for frame_idx in range(frame_count):
+        s0 = int(round(frame_idx * sr / float(fps)))
+        s1 = min(len(samples), max(s0 + 1, int(round((frame_idx + 1) * sr / float(fps)))))
+        chunk = samples[s0:s1]
+        rms = math.sqrt(sum((val / 32768.0) ** 2 for val in chunk) / len(chunk)) if chunk else 0.0
+        rms_list.append(rms)
+
+    max_rms = max(rms_list) or 1.0
+    norm_rms = [r / max_rms for r in rms_list]
+    onset_flux = [0.0] + [max(0.0, norm_rms[i] - norm_rms[i - 1]) for i in range(1, len(norm_rms))]
+    sorted_flux = sorted(onset_flux[1:]) if len(onset_flux) > 1 else [0.0]
+    thresh = sorted_flux[min(len(sorted_flux) - 1, int(quantile * len(sorted_flux)))]
+    peaks = [round(i / float(fps), 4) for i, fl in enumerate(onset_flux) if fl > 0.0 and fl >= thresh]
+    frames = [
+        {
+            "frame": i,
+            "t_sec": round(i / float(fps), 4),
+            "rms": round(rms_list[i], 6),
+            "norm_rms": round(norm_rms[i], 4),
+            "onset_flux": round(onset_flux[i], 4),
+        }
+        for i in range(frame_count)
+    ]
+    return {
+        "schema_version": "audio_telemetry.v1",
+        "sha256": sha256_file(target),
+        "fps": fps,
+        "duration_sec": round(total_dur, 6),
+        "frame_count": frame_count,
+        "quantile": quantile,
+        "onset_flux_threshold": round(thresh, 4),
+        "peak_onset_timestamps_sec": peaks[:240],
+        "frames": frames,
+    }
+
+
+def measure_ebur128_loudness_and_true_peak(path: str | Path) -> dict[str, Any]:
+    """Measure integrated loudness (LUFS) and oversampled stereo true peak (dBTP) via FFmpeg ebur128=peak=true."""
+    target = Path(path).resolve()
+    proc = subprocess.run(
+        [
+            "ffmpeg", "-nostdin", "-hide_banner", "-protocol_whitelist", "file,pipe",
+            "-i", str(target), "-af", "ebur128=peak=true", "-f", "null", "-",
+        ],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90, creationflags=_SUBPROCESS_FLAGS,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"ebur128 measurement failed for {target.name}")
+    log = proc.stderr or ""
+    i_matches = re.findall(r"Integrated loudness:\s*I:\s*(-?[0-9.]+)\s*LUFS", log, flags=re.DOTALL)
+    tp_matches = re.findall(r"True peak:\s*Peak:\s*(-?[0-9.]+)\s*dBFS", log, flags=re.DOTALL)
+    return {
+        "integrated_lufs": float(i_matches[-1]) if i_matches else None,
+        "true_peak_dbtp": float(tp_matches[-1]) if tp_matches else None,
+        "true_peak_measured": bool(tp_matches),
+    }

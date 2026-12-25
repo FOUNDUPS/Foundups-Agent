@@ -2,7 +2,27 @@
 
 **Module**: `headless_video_orchestrator`  
 **Domain**: `communication/`  
-**WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 84, WSP 91, WSP 97
+**WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 84, WSP 91, WSP 97, WSP 99
+
+## 2026-12-25 — Declarative Historical Livestream Sequence Reconciler & 1/Day Digestion Planner (`S05-LAB`)
+
+- Added `src/historical_emergence.py` (`<360` lines per WSP 62) reusing `probe_media_artifact`, `extract_verbatim_cues_from_video_index`, `check_duplicate_delivery`, `archive_discovery.find_clip_reviews`, and `ScheduleTracker.preview_copy()` (WSP 84):
+  - `validate_historical_sequence_manifest` & `reconcile_historical_sequence_inventory`: Declarative `historical_sequence.v1` contract (resolving `channel_id` via env/registry indirection, failing closed on non-public recordings, and reconciling PC working media cache `memory/video_cache/<id>.mp4`, YouTube DAE `video_index` JSONs, `archive_discovery` editorial clip reviews, and staged `.provenance.json` cuts without fabricating uninspected audiovisual status).
+  - `build_digestion_candidates_from_index`: Derives `9:16` Short candidate briefs (with `verbatim_cues_ready` provenance verification) and `0:00`-chaptered `16:9` multi-act Long-Form digest briefs from verified `video_indexer` / Ask Studio timestamped segments.
+  - `plan_daily_digestion_schedule`: Previews conflict-free 1-video-a-day publication slots reusing `ScheduleTracker.preview_copy()` + `get_peak_slots_et()` and blocking raw duplicate reposts via `check_duplicate_delivery`.
+  - `get_priority_historical_unindexed_video_ids`: Feeds declarative unindexed historical archive recordings into `StudioAskIndexer` (`upload` pass) in read-only index-preservation mode.
+- Updated `src/__init__.py`, `README.md`, `INTERFACE.md`, `ROADMAP.md`, `tests/test_video_lab_bridge.py`, and `tests/TestModLog.md`.
+
+## 2026-12-24 — Video Lab media editor/assembler bridge, 24fps telemetry, Shorts-safe assembler, and multi-act stitcher
+
+- Added `extract_24fps_audio_telemetry` (`audio_telemetry.v1`) and `measure_ebur128_loudness_and_true_peak` (`ebur128=peak=true`) to `src/media_signal_audit.py` reusing 16kHz mono PCM decoding and FFmpeg true-peak metering.
+- Added `src/video_lab_bridge.py` and `src/video_lab_assembler.py` (`<495` lines each per WSP 62) scoped strictly to Video Lab media editing/assembly (`YT-VIDEO-LAB-20261224#S02-S04`, zero ranking/scheduler/uploader/WRE duplication, zero hardcoded channel IDs/handles/OAuth sets):
+  - `resolve_declarative_channel_profile`: declarative channel & Brand subchannel (e.g. `@hornethuntercom` under `parent_account_key="undaodu"`) resolution via config + env/registry indirection.
+  - `check_stop_and_lease`, `validate_video_lab_job_manifest`, `stage_incoming_job_package`: canonical `WSP_99` `0102_m2m_v1` envelope wrapping `video_lab_job.v1`, hash-bound `job_id`, explicit `rights_state` (`"RIGHTS_VERIFIED"` vs. `"RIGHTS_PENDING_OFFLINE_REVIEW_ONLY"` requiring `rights_verified=False` and `publish_eligible=False`), finite UTC worker lease (`WSP_91 §3.0`), `STOP` guard, separate recording-label vs. publication-date provenance, explicit boolean `made_for_kids` / `contains_synthetic_media`, verbatim caption provenance enforcement, and immutable original-source preservation.
+  - `assemble_editorial_short`: `1080x1920` `30fps` `H.264/yuv420p` + `48kHz` `AAC` portrait archival/story assembler enforcing YouTube Shorts UI safe zones (`x<=888`, `y<=1440`, `caption_y` guarded in `[250..1260]`), supporting `framed_archival` (landscape), zero-pillarbox `full_bleed_portrait` (`9:16`), and `safe_rail_portrait` (`756x1344` at `x=[72..828]` keeping pre-existing wide burned-in source titles strictly `<=828px`), per-segment RMS leveling + boundary `afade`s, drifting end card with low-level ambient bed, `verify_rendered_output` + `ebur128` true-peak (`<=-0.5 dBTP`) gates, and scratch-path-free portable `.provenance.json` (`video_lab_output.v1`, fail-closed `publish_eligible=False`).
+  - `extract_verbatim_cues_from_video_index` & `build_kitchen_videos_handoff_packet`: direct YouTube DAE `video_indexer` -> Video Lab -> `social_media_orchestrator` (`kitchen_videos.v1`) seamless integration adapters.
+  - `stitch_multi_act_story`: stream-parity & SHA-256 verified multi-act stitcher using `-c:v copy` and reporting `audio_stream_copied_lossless=False` whenever `normalize_loudness_lufs` re-encodes audio.
+- Added deterministic offline test suite `tests/test_video_lab_bridge.py` and updated `README.md`, `INTERFACE.md`, `ROADMAP.md`, `tests/README.md`, and `tests/TestModLog.md`.
 
 ## 2026-11-16 — Antifa FM 720p staging, media/SRT signal audit, and A/B/C benchmark contracts
 
