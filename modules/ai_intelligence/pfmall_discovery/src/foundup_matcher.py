@@ -20,7 +20,7 @@ import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -231,3 +231,110 @@ def match_proposals(
         proposal.ambiguous_candidates = ambiguous
 
     return proposals
+
+
+# Canonical topic-to-Fractal-Mall-tile hints for A_rel cross-branch discovery.
+_TOPIC_TO_FRACTAL_TILES: Tuple[Tuple[Tuple[str, ...], str, str], ...] = (
+    (("hornet", "vespa", "wasp", "suzumebachi", "mandarinia", "bee", "beekeeping"), "hornethunter", "tile:investor:hornet_hunter"),
+    (("akiya", "vacant house", "fukui", "awara", "countryside home", "kominka"), "move2japan", "tile:market:japan_akiya.fukui"),
+    (("japan", "relocation", "expat", "mountain spring", "forest", "shikoku", "tokyo"), "move2japan", "tile:investor:move2japan"),
+    (("esingularity", "e-singularity", "ai koban", "yumori", "hyperscaler", "jhr"), "esingularity_001", "tile:opus:jhr"),
+    (("eduit", "storytime", "sumo phonics", "autonomous education", "obai"), "eduit", "tile:investor:eduit"),
+    (("return on compute", "roc", "eat the startup", "pavs", "demurrage", "cabr", "ups token"), "foundups_main", "tile:opus:roc"),
+    (("0102", "resp", "pqn", "bell state", "quantum", "duism", "dukkyo", "emergence"), "undaodu", "tile:opus:papers"),
+    (("schumerout", "schumer out", "hasan piker coalition", "hpc"), "hpc", "tile:space:hpc"),
+    (("ffcpln", "antifafm", "suno", "protest song", "radio", "lego music"), "antifafm", "tile:stream:lane.antifafm"),
+)
+
+
+def load_all_video_lane_targets(catalog_path: Optional[Path] = None) -> List[CatalogTarget]:
+    """Load both ``youtube_channel`` and ``derived`` video lanes from ``mall-video-catalog.json``."""
+    path = catalog_path or DEFAULT_CATALOG_PATH
+    if not path.exists():
+        return []
+    try:
+        catalog = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    targets: List[CatalogTarget] = []
+    for entry in catalog if isinstance(catalog, list) else ():
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("source_type") not in {"youtube_channel", "derived"}:
+            continue
+        targets.append(
+            CatalogTarget(
+                foundup_id=str(entry.get("foundup_id") or ""),
+                source_id=str(entry.get("source_id") or ""),
+                source_handle=str(entry.get("source_handle") or ""),
+                tags=[str(t).lower() for t in (entry.get("tags") or ()) if t],
+                category=str(entry.get("category") or "").lower(),
+            )
+        )
+    return targets
+
+
+def match_indexed_video_to_foundups(
+    channel_id: str,
+    title: str,
+    description: str = "",
+    *,
+    channel_key: str = "",
+    topics: Sequence[str] = (),
+    visual_tags: Sequence[str] = (),
+    catalog_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Map an indexed video or cutaway clip to primary + cross-linked Fractal Mall tiles.
+
+    Uses verified ``video_index`` topics and visual cues in addition to channel ID,
+    title, and description, emitting canonical ``A_rel`` tile targets without inventing
+    containment cycles.
+    """
+    yt_targets = load_catalog_targets(catalog_path)
+    all_targets = load_all_video_lane_targets(catalog_path) or yt_targets
+    enriched_desc = " ".join(
+        part for part in [description, " ".join(topics), " ".join(visual_tags)] if part
+    )
+    primary_id, reason, conf, ambiguous = match_to_foundup(
+        channel_id=channel_id,
+        title=title,
+        description=enriched_desc,
+        targets=yt_targets,
+    )
+    norm_ch = (channel_key or "").strip().lower()
+    if not primary_id and norm_ch:
+        alias_fid = "foundups_main" if norm_ch == "foundups" else norm_ch
+        if any(t.foundup_id == alias_fid for t in all_targets):
+            primary_id = alias_fid
+            reason = "channel_key_alias"
+            conf = max(conf, 0.85)
+
+    blob = f"{title} {enriched_desc}".lower()
+    related_fids: List[str] = []
+    tile_targets: List[str] = []
+    if primary_id:
+        related_fids.append(primary_id)
+        tile_targets.append(f"tile:stream:lane.{primary_id}")
+
+    for keywords, fid, tile_id in _TOPIC_TO_FRACTAL_TILES:
+        if any(kw in blob for kw in keywords):
+            if fid not in related_fids:
+                related_fids.append(fid)
+            if tile_id not in tile_targets:
+                tile_targets.append(tile_id)
+            lane_tid = f"tile:stream:lane.{fid}"
+            if any(t.foundup_id == fid for t in all_targets) and lane_tid not in tile_targets:
+                tile_targets.append(lane_tid)
+
+    for amb_fid in ambiguous:
+        if amb_fid not in related_fids:
+            related_fids.append(amb_fid)
+
+    return {
+        "primary_foundup_id": primary_id,
+        "match_reason": reason,
+        "confidence": round(float(conf), 3),
+        "related_foundup_ids": related_fids,
+        "a_rel_tile_targets": tile_targets,
+    }
+

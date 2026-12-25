@@ -30,6 +30,8 @@ from modules.infrastructure.shared_utilities.runtime_artifact_safety import (
     runtime_operation_lock,
 )
 
+from .cutaway_clip_classifier import CutawayClipsInventory, load_cutaway_policy
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_POLICY_PATH = Path(__file__).resolve().parent.parent / "config" / "video_lab_feeder_policy.json"
 DEFAULT_FEEDER_LEDGER = REPO_ROOT / "memory" / "video_lab" / "daily_feeder_ledger.json"
@@ -283,6 +285,7 @@ def discover_channel_mint_candidate(
     catalog_path: Optional[str | Path] = None,
     song_data_root: Optional[str | Path] = None,
     song_rotation_ledger_path: Optional[str | Path] = None,
+    cutaway_inventory_path: Optional[str | Path] = None,
 ) -> Optional[Dict[str, Any]]:
     """Select the next non-repeating daily content candidate for ``channel_entry``."""
     profile = resolve_channel_feeder_profile(channel_entry, policy=policy)
@@ -410,8 +413,17 @@ def discover_channel_mint_candidate(
             raw_pool.append((tier, sc, vid, vtitle, dur, None, []))
 
     # Prefer videos already cached in memory/video_cache/<vid>.mp4 so cuts execute immediately offline
+    cut_pol = load_cutaway_policy(policy)
+    cut_inv_ids = (
+        CutawayClipsInventory(cutaway_inventory_path or cut_pol["inventory_path"]).cutaway_video_ids()
+        if cut_pol["enabled"]
+        else set()
+    )
+    min_primary_dur = float(cut_pol["min_standalone_upload_duration_sec"]) if cut_pol["enabled"] else 0.0
     scored_candidates: List[Tuple[int, int, Dict[str, Any]]] = []
     for order_i, (tier, sc, vid, vtitle, dur, idoc, base_tags) in enumerate(raw_pool):
+        if vid in cut_inv_ids or (min_primary_dur > 0.0 and 0.0 < float(dur or 0.0) < min_primary_dur):
+            continue
         blob = _text_blob_for_video(vtitle, idoc)
         routed_away = False
         for route in sub_routes:

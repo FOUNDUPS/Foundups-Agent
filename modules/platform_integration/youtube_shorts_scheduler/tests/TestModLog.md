@@ -1,3 +1,7 @@
+## 2026-12-26 — Cutaway clip identification, `"clips"` playlist organizer & Fractal Mall B-roll inventory (`S10-CUTAWAY-FRACTAL-MALL`)
+
+- Added `test_cutaway_clips_and_playlist.py` (5 offline cases): `< 60s` / `"clips"` cutaway vs standalone long-form classification; `reconcile_unscheduled_upload_slot` removal of occupied slot and unknown reservation while preserving sibling bookings; end-to-end mocked Studio DOM `"clips"` assignment + `#first-container-expand-button` `Scheduled -> Unlisted` revert + persisted reload readback + `OperatorCommandQueue` scheduling hold & lease release; Brand-Account `CHANNEL_ID` mismatch refusal with zero DOM mutations; and `video_lab_feeder_policy` primary-source cutaway exclusion + `select_cutaway_media_paths` B-roll matching.
+
 ## 2026-12-25 — Declarative WSP 15 goal-gated daily content feeder (`S09B-DAE-FEEDER`)
 
 - Added `test_video_lab_daily_feeder.py` (4 offline FFmpeg/SQLite/spooler cases): declarative `us_story_time` & `made_for_kids: true` exclusion preserving `channel_complete_timeout`; `antifafm` song rotation + 1/day `DailyFeederLedger` quota enforcement + next-day non-repeating advancement; `foundups` cross-archive `EDUIT`/`eSingularity` selection from `undaodu` + `move2japan` `_rsi_view_cohort.json` top-performer highlight selection with hornet/nature routing to `hornethunter` + `assemble_editorial_short` render + `Unlisted` Studio uploader handoff; and `evaluate_channel_wsp15_spool` WSP 15 `MPS=16` (`unlisted_buffer_depleted`) vs `MPS=12` (`daily_goal_gated_mint`) ranking.

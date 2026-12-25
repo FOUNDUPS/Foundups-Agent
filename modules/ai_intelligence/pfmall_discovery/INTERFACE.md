@@ -57,6 +57,38 @@ Batch match proposals to FoundUps.
 
 **Returns:** `List[DiscoveryProposal]` with match fields populated
 
+#### `load_all_video_lane_targets(catalog_path=None) -> List[CatalogTarget]`
+
+Load both `youtube_channel` and `derived` lanes from `public/member/mall-video-catalog.json`.
+
+#### `match_indexed_video_to_foundups(channel_id, title, description="", *, channel_key="", topics=(), visual_tags=(), catalog_path=None) -> Dict[str, Any]`
+
+Map an indexed video or cutaway clip to `primary_foundup_id`, `related_foundup_ids`, and typed `A_rel` `a_rel_tile_targets` (`tile:investor:*`, `tile:opus:*`, `tile:market:*`, `tile:stream:lane.*`).
+
+### fractal_video_facets.py
+
+#### `extract_fractal_mall_video_facets(*, video_id, channel_key, channel_id="", title="", description="", content_type="upload", duration_sec=None, playlists=(), visibility="unlisted", index_doc=None, min_standalone_upload_duration_sec=60.0, clips_playlist_names=("clips", "Clips"), rights_state="RIGHTS_VERIFIED", is_transduced_derivative=False, catalog_path=None) -> Dict[str, Any]`
+
+Derive `fractal_mall_video_facets.v1` metadata:
+- `asset_role`: `"cutaway_clip" | "short" | "standalone_upload" | "livestream_archive" | "transduced_derivative"`
+- `visibility_scope`: `"principal_only"` for `Unlisted` / `"clips"` cutaways (never leaked into `public_mall`); `"public"` only for verified public catalog videos
+- `visual_cues`: `shot_type`, `gaze_or_action` (e.g. `character_looking`, `pov_walking`, `water_motion`, `rain_atmosphere`), `environment`, `mood`, `audio_profile`
+- `reuse_affordances`: `cutaway_broll`, `reaction_insert`, `mashup_segment`, `chapter_anchor`, `twin_lora_training`
+- `decomposed_intervals`: Fractal Mall Paper §4 `T_decompose` timestamped sub-anchors (`&t=<sec>s`)
+- `foundup_mappings`: `A_rel` cross-branch links
+
+#### `build_fractal_mall_ask_prompt(title, video_id, *, content_type="upload", duration_sec=None, in_clips_playlist=False, channel_entry=None, winning_topics=()) -> str`
+
+Single-line Ask Studio JSON prompt backward-compatible with `video_indexer.src.ask_answer.answer_summary` that captures `asset_role`, `visual_cues`, and `reuse_affordances`.
+
+### fractal_video_index_projector.py
+
+#### `project_indexed_videos_into_fractal_graph(base_graph, *, index_root=None, cutaway_inventory_path=None, mall_video_catalog_path=None, max_public_videos_per_lane=25) -> Dict[str, Any]`
+
+Return an enriched `012_architect` Fractal Tile Graph (`validate_tile_graph == []`, `scan_wsp71_leaks == []`):
+- Projects `Unlisted` `"clips"` cutaways under `tile:clips:root` -> `tile:clips:<channel_key>` -> `tile:clip:<channel_key>.<video_id>` (`visibility_scope="principal_only"`, `reusable_candidates -> tile:mod:communication.headless_video_orchestrator`) so `project_public_tile_graph` omits `100%` of private/unlisted cutaways from `public_mall`.
+- Enriches verified public `mall-video-catalog.json` lanes with `tile:video:<foundup_id>.<video_id>` children carrying `video_indexer` topics, `T_decompose` intervals, and `A_rel` cross-links.
+
 ### proposal_generator.py
 
 #### `generate_discovery_proposals(youtube_service, query, search_type="video", max_results=25, include_channels=False)`
