@@ -1,5 +1,16 @@
 # YouTube Shorts Scheduler - Interface Documentation
 
+## Cutaway Clip Classifier & Studio `"clips"` Organizer (`src.cutaway_clip_classifier`, `src.studio_cutaway_organizer`) — 2026-12-26
+
+- **`classify_upload_asset_role(*, video_id, channel_key, channel_id="", title="", description="", content_type="upload", duration_sec=None, playlists=(), visibility="unlisted", index_doc=None, policy=None) -> dict`**:
+  - Wraps `pfmall_discovery.src.fractal_video_facets.extract_fractal_mall_video_facets` with declarative `cutaway_clips` thresholds (`min_standalone_upload_duration_sec=60.0`, `playlist_names=["clips", "Clips"]`) and returns `is_cutaway_clip`, `reasons`, `target_playlist`, `target_visibility="unlisted"`, `exclude_from_public_schedule`, and `facets` (`fractal_mall_video_facets.v1`).
+- **`reconcile_unscheduled_upload_slot(channel_id, video_id, *, storage_dir=None, clear_reservation=True) -> dict`**:
+  - Atomically removes a reverted cutaway clip's slot and reservation from `schedule_upload_<channel_id>.json` under `channel_calendar_lock(channel_id, "upload")`.
+- **`CutawayClipsInventory(path=None)`**:
+  - Atomic JSON registry (`memory/video_lab/cutaway_clips_inventory.json`, `cutaway_clips_inventory.v1`) with `upsert_clip`, `is_cutaway_clip`, `list_clips`, and `select_cutaway_media_paths` for Video Lab B-roll and `012_architect` Fractal Mall projection.
+- **`designate_studio_cutaway_clip(*, channel_key, video_id, playlist_name=None, create_playlist_if_missing=None, force_cutaway=False, register_scheduling_hold=True, release_dae_lease=True, ...) -> dict`**:
+  - Acquires `OperatorCommandQueue.pause_studio`, verifies exact Brand-Account `CHANNEL_ID`, assigns `"clips"` in `ytcp-playlist-dialog`, expands `#first-container-expand-button` when `Scheduled` to revert visibility to `Unlisted`, commits header `Save`, verifies reload readback, cleans `schedule_upload_<channel_id>.json`, registers in `CutawayClipsInventory`, enqueues a 24h `scheduling_enabled=False` policy hold, and releases the Studio lease cleanly.
+
 ## Declarative Daily Video Lab Content Feeder (`src.video_lab_feeder_policy`, `src.video_lab_daily_feeder`) — 2026-12-25
 
 - **`load_feeder_policy(policy_path=None) -> dict` & `resolve_channel_feeder_profile(channel_entry, *, policy=None) -> dict`**:

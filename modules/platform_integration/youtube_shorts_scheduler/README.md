@@ -1,5 +1,12 @@
 # YouTube Shorts Scheduler
 
+## Cutaway Clip Identification, `"clips"` Playlist Routing & Fractal Mall Inventory (`S10`) — 2026-12-26
+
+`src.cutaway_clip_classifier`, `src.studio_cutaway_dom`, and `src.studio_cutaway_organizer` identify short horizontal building-block clips on `/videos/upload` (declaratively configured under `cutaway_clips` in `config/video_lab_feeder_policy.json`: `< min_standalone_upload_duration_sec` [`60.0s`], `"clips"` playlist membership, or Ask Studio `asset_role == "cutaway_clip"`):
+
+- Assigns reusable building-block clips to YouTube Studio's `"clips"` playlist (`ytcp-video-metadata-playlists`), reverts mistakenly `Scheduled` cutaways (e.g. `19s` `-N3r8tKFaio` on `UnDaoDu`) back to `Unlisted` with independent reload readback, purges the bogus slot from `schedule_upload_<channel_id>.json` (`reconcile_unscheduled_upload_slot`), and places a bounded `OperatorCommandQueue` `set_video_policy` (`scheduling_enabled=False`) hold.
+- Registers each clip + its `fractal_mall_video_facets.v1` visual/scene/training cues in `memory/video_lab/cutaway_clips_inventory.json` (`visibility_scope="principal_only"`), excluding cutaways as standalone primary Video Lab sources while supplying local PC-cached B-roll paths for `clip_montage` mashups and `012_architect` Fractal Mall discovery.
+
 ## Declarative WSP 15 Goal-Gated Daily Content Feeder (`S09B`) — 2026-12-25
 
 `src.video_lab_feeder_policy` (`config/video_lab_feeder_policy.json`) and `src.video_lab_daily_feeder` wire `headless_video_orchestrator` and `studio_dom_uploader` into the YouTube DAE `WSP 15` spooler (`video_lab_daily_mint`, master-gated by `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED`):

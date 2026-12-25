@@ -1,5 +1,18 @@
 {
   "schema_version": "video_lab_feeder_policy.v1",
+  "cutaway_clips": {
+    "enabled": true,
+    "min_standalone_upload_duration_sec": 60.0,
+    "playlist_names": [
+      "clips",
+      "Clips"
+    ],
+    "default_playlist_name": "clips",
+    "create_playlist_if_missing": true,
+    "target_visibility": "unlisted",
+    "exclude_from_public_schedule": true,
+    "inventory_path": "memory/video_lab/cutaway_clips_inventory.json"
+  },
   "defaults": {
     "enabled": false,
     "made_for_kids_default_enabled": false,

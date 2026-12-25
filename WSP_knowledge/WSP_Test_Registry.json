@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1989,
+  "total_tests": 1991,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -4015,6 +4015,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Tests for pfMALL YouTube Discovery module.\n\nTests:\n- Input parsing and validation\n- Proposal formatting\n- FoundUp matching logic\n- Duplicate suppression"
+    },
+    {
+      "id": "test::modules::ai_intelligence::pfmall_discovery::tests::test_fractal_video_discoverability",
+      "path": "modules/ai_intelligence/pfmall_discovery/tests/test_fractal_video_discoverability.py",
+      "owner": "modules/ai_intelligence/pfmall_discovery",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-pfmall-discovery-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Tests for Indexing -> Fractal Mall Video & Cutaway Clip Discoverability (S10)."
     },
     {
       "id": "test::modules::ai_intelligence::post_meeting_feedback::tests::test_post_meeting_feedback",
@@ -25991,6 +26004,19 @@
       "description": "Explicit per-channel cadence uses a complete calendar, including outstanding claims."
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_cutaway_clips_and_playlist",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_cutaway_clips_and_playlist.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline tests for Cutaway Clip Classifier, Studio ``\"clips\"`` Organizer & Daily Feeder B-Roll (S10)."
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_dual_pipe_and_hydration_layer1",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_dual_pipe_and_hydration_layer1.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
@@ -26389,7 +26415,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_schedule_rotation_fairness.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,

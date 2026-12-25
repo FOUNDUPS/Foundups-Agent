@@ -29,6 +29,7 @@ from modules.communication.headless_video_orchestrator.src import (
 )
 from modules.communication.livechat.src.automation_gates import stop_active
 
+from .cutaway_clip_classifier import CutawayClipsInventory, load_cutaway_policy
 from .index_weave import extract_winning_channel_hashtags
 from .studio_dom_uploader import upload_video_via_studio_dom
 from .video_lab_feeder_policy import (
@@ -233,6 +234,8 @@ def execute_daily_channel_mint(
     song_data_root: Optional[str | Path] = None,
     song_rotation_ledger_path: Optional[str | Path] = None,
     scheduler_mem_dir: Optional[str | Path] = None,
+    cutaway_inventory_path: Optional[str | Path] = None,
+    use_cutaway_broll: bool = False,
     visual_clip_paths: Sequence[str | Path] = (),
     visual_rights_verified: bool = False,
     acquire_missing_pc_video: bool = False,
@@ -259,14 +262,9 @@ def execute_daily_channel_mint(
     idx_path = Path(index_root) if index_root is not None else None
     cache_path = Path(video_cache_dir) if video_cache_dir is not None else None
     cand = discover_channel_mint_candidate(
-        channel_entry,
-        policy=policy,
-        ledger=led,
-        index_root=idx_path,
-        video_cache_dir=cache_path,
-        catalog_path=catalog_path,
-        song_data_root=song_data_root,
-        song_rotation_ledger_path=song_rotation_ledger_path,
+        channel_entry, policy=policy, ledger=led, index_root=idx_path, video_cache_dir=cache_path,
+        catalog_path=catalog_path, song_data_root=song_data_root,
+        song_rotation_ledger_path=song_rotation_ledger_path, cutaway_inventory_path=cutaway_inventory_path,
     )
     if cand is None:
         return {"ok": False, "status": "no_unconsumed_candidate", "channel_key": ch_key}
@@ -282,16 +280,19 @@ def execute_daily_channel_mint(
     strategy = str(cand["strategy"])
     if strategy == "antifafm_song_catalog":
         song = cand["song_record"]
-        v_mode = "clip_montage" if (visual_clip_paths and visual_rights_verified) else "lego_stepped"
+        eff_clips = list(visual_clip_paths)
+        eff_verified = bool(visual_rights_verified)
+        if not eff_clips and (use_cutaway_broll or profile.get("default_visual_mode") == "clip_montage"):
+            cut_pol = load_cutaway_policy(policy)
+            eff_clips = CutawayClipsInventory(cutaway_inventory_path or cut_pol["inventory_path"]).select_cutaway_media_paths(
+                video_cache_dir=cache_path, topic_hints=cand.get("topic_tags") or (), max_clips=3
+            )
+            eff_verified = bool(eff_clips)
+        v_mode = "clip_montage" if (eff_clips and eff_verified) else "lego_stepped"
         prov = render_antifafm_music_video(
-            song,
-            out_mp4,
-            visual_mode=v_mode,
-            orientation="portrait",
-            visual_clip_paths=visual_clip_paths,
-            visual_rights_verified=visual_rights_verified,
-            max_duration_sec=float(cand["end_sec"]),
-            stepped_fps=8,
+            song, out_mp4, visual_mode=v_mode, orientation="portrait",
+            visual_clip_paths=eff_clips, visual_rights_verified=eff_verified,
+            max_duration_sec=float(cand["end_sec"]), stepped_fps=8,
         )
         out_sha = str(prov["output_video_sha256"])
         dedup = check_duplicate_delivery(out_sha, led.known_output_sha256s())

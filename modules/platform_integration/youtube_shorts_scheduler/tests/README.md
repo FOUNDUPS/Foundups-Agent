@@ -1,3 +1,7 @@
+## 2026-12-26 - Cutaway clip classifier, `"clips"` playlist organizer & B-roll feeder (`S10`, offline)
+
+`test_cutaway_clips_and_playlist.py` verifies `< 60s` & `"clips"` playlist cutaway classification, atomic `reconcile_unscheduled_upload_slot` cleanup of `schedule_upload_<channel_id>.json`, synthetic Studio DOM `"clips"` checkbox + `#first-container-expand-button` `Scheduled -> Unlisted` revert + reload readback + DAE lease release, fail-closed Brand-Account `CHANNEL_ID` mismatch refusal, and `discover_channel_mint_candidate` primary-source exclusion + `CutawayClipsInventory.select_cutaway_media_paths` B-roll selection.
+
 ## 2026-12-25 - Declarative WSP 15 daily content feeder (`S09B`, offline)
 
 `test_video_lab_daily_feeder.py` verifies declarative exclusion of `us_story_time` and `made_for_kids: true` channels (preserving `channel_complete_timeout`), `antifafm` non-repeating song rotation + 1/day `DailyFeederLedger` quota, `foundups` cross-archive `EDUIT`/`eSingularity` candidate discovery from `undaodu`, `move2japan` top-cohort selection with hornet/nature subchannel routing to `hornethunter`, `Unlisted`-only `uploader_fn` handoff, and WSP 15 `MPS=16` (`unlisted_buffer_depleted`) vs `MPS=12` (`daily_goal_gated_mint`) prioritization.

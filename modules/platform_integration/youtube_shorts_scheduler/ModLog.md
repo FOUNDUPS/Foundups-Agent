@@ -1,5 +1,11 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-26 — Cutaway Clip Identification, `"clips"` Playlist Routing & Fractal Mall Inventory (`S10-CUTAWAY-FRACTAL-MALL`)
+
+- Added `src/cutaway_clip_classifier.py`, `src/studio_cutaway_dom.py`, and `src/studio_cutaway_organizer.py` (all `< 430` lines per WSP 62) plus declarative `cutaway_clips` policy in `config/video_lab_feeder_policy.json`, and wired `CutawayClipsInventory` into `src/video_lab_feeder_policy.py` and `src/video_lab_daily_feeder.py`:
+  - Classifies `< 60s` `/videos/upload` building-block clips and `"clips"` playlist members via `fractal_mall_video_facets.v1` (`pfmall_discovery`), keeping `scripts/reddog_backend_manifest.json` untouched (`1fe23e8c53bb4a5f6aa7cc9d28df7fe34b26237d59d2c644eda6e728b465a57b`).
+  - Assigns `"clips"` in YouTube Studio (`ytcp-video-metadata-playlists`), reverts mistakenly `Scheduled` standalone cutaways (`-N3r8tKFaio`, `18.74s` on `UnDaoDu`) back to `Unlisted` via `#first-container-expand-button`, verifies reload readback, purges the bogus slot from `schedule_upload_<channel_id>.json`, enqueues an `OperatorCommandQueue` `scheduling_enabled=False` hold, and registers B-roll clips in `memory/video_lab/cutaway_clips_inventory.json`. WSP 00, 10, 11, 15, 22, 49, 50, 62, 71, 84, 91, 97, 102.
+
 ## 2026-12-25 — Declarative WSP 15 Goal-Gated Daily Content Feeder (`S09B-DAE-FEEDER`)
 
 - Added `config/video_lab_feeder_policy.json`, `src/video_lab_feeder_policy.py` (`463` lines, `<500` per WSP 62), and `src/video_lab_daily_feeder.py` (`490` lines, `<500` per WSP 62) composing `headless_video_orchestrator`, `studio_dom_uploader`, and `dae_vitals.evaluate_channel_wsp15_spool` (`evaluate_channel_wsp15_spool_with_daily_feeder` + `run_daily_feeder_cycle`, Open-Closed without mutating RedDog's sealed backend manifest closure):
