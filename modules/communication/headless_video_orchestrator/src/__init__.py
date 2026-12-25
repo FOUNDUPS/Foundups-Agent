@@ -35,6 +35,14 @@ from .historical_emergence import (
     resolve_sequence_channel_id,
     validate_historical_sequence_manifest,
 )
+from .livestream_condenser import (
+    JumpCutSpan,
+    acquire_owned_livestream,
+    analyze_speech_and_dead_space,
+    plan_condensed_acts,
+    render_condensed_livestream,
+    resolve_ytdlp_binary,
+)
 from .video_lab_bridge import (
     EditorialSegmentSpec,
     EndCardSpec,
@@ -92,4 +100,10 @@ __all__ = [
     "plan_daily_digestion_schedule",
     "reconcile_historical_sequence_inventory",
     "resolve_sequence_channel_id",
+    "JumpCutSpan",
+    "acquire_owned_livestream",
+    "analyze_speech_and_dead_space",
+    "plan_condensed_acts",
+    "render_condensed_livestream",
+    "resolve_ytdlp_binary",
 ]
