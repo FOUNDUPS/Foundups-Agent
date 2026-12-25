@@ -1917,13 +1917,29 @@ Give a brief category and a few mood/genre topics only.""",
         """
         STEP 2: OBSERVABLE owner-context verification AFTER navigating
         channel-scoped context -> /video/{id}/edit. NOT URL-only. Requires:
-          - NO permission/not-found/sign-in/account-switch/Oops signal, AND
-          - the edit surface (title field) present within the timeout.
+          - NO permission/not-found/sign-in/account-switch/Oops page title, AND
+          - the edit surface (title field) present within the timeout (checked
+            BEFORE scanning generic body text so words like 'permission' or
+            'unavailable' inside a valid video's description never false-fail).
         Returns True if the owning-channel edit surface is observably present;
         False (-> wrong_channel_context) otherwise.
         """
         import time as _time
 
+        def _title_is_wrong_context() -> bool:
+            try:
+                t = (self.driver.title or "").lower()
+            except Exception:
+                t = ""
+            return self._contains_wrong_context_marker(t)
+
+        if _title_is_wrong_context():
+            logger.warning(
+                f"[STUDIO-ASK] STEP2 wrong-context page title detected for {video_id}"
+            )
+            return False
+        if self._edit_surface_present():
+            return True
         if self._detect_wrong_context():
             logger.warning(
                 f"[STUDIO-ASK] STEP2 wrong-context page detected for {video_id}"
@@ -1932,13 +1948,18 @@ Give a brief category and a few mood/genre topics only.""",
 
         deadline = _time.monotonic() + self.RESPONSE_TIMEOUT_SECONDS
         while _time.monotonic() < deadline:
+            if _title_is_wrong_context():
+                logger.warning(
+                    f"[STUDIO-ASK] STEP2 wrong-context title appeared for {video_id}"
+                )
+                return False
+            if self._edit_surface_present():
+                return True
             if self._detect_wrong_context():
                 logger.warning(
                     f"[STUDIO-ASK] STEP2 wrong-context appeared for {video_id}"
                 )
                 return False
-            if self._edit_surface_present():
-                return True
             await self._human_delay(1.0, 0.2)
         logger.warning(
             f"[STUDIO-ASK] STEP2 edit surface absent after timeout for {video_id}"
@@ -2682,7 +2703,31 @@ Give a brief category and a few mood/genre topics only.""",
                             continue
                         pending_ids.append(candidate_id)
                     from .archive_discovery import rank_catalog_work
-                    video_ids = rank_catalog_work(pending_ids, channel_id, INDEX_ROOT)[:max_videos]
+                    ranked_pending = rank_catalog_work(pending_ids, channel_id, INDEX_ROOT)
+                    # MEMEX SPOOL Q3 ("Are the videos scheduled indexed?"): prioritize any
+                    # scheduled posts in ScheduleTracker that still lack an Ask Studio index
+                    # BEFORE historical 2015-2020 archive videos.
+                    try:
+                        from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                            get_scheduled_unindexed_video_ids,
+                        )
+                        sched_missing = [
+                            vid for vid in get_scheduled_unindexed_video_ids(
+                                channel_id, channel_key, content_type=content_type, index_root=INDEX_ROOT
+                            )
+                            if _ASK_TIMEOUT_COOLDOWNS.get((channel_id, vid), 0.0) <= time.monotonic()
+                        ]
+                    except Exception:
+                        sched_missing = []
+                    if sched_missing:
+                        logger.info(
+                            "[STUDIO-ASK][MEMEX] Prioritizing %d scheduled unindexed %s video(s) first: %s",
+                            len(sched_missing[:max_videos]),
+                            content_type,
+                            sched_missing[:max_videos],
+                        )
+                    combined_queue = list(dict.fromkeys(sched_missing + ranked_pending))
+                    video_ids = combined_queue[:max_videos]
 
                 if live_videos:
                     logger.info(f"[STUDIO-ASK] Found {len(live_videos)} LIVE videos (prioritized)")
@@ -2989,11 +3034,36 @@ def _score_channel_indexing_need(
             pipe_met = False
 
     is_empty_tier = 1 if (empty_streak > 0 or (non_ask_backlog == 0 and sched_empty)) else 0
+    sched_unindexed_count = 0
+    if schedule_cache is None and channel_id:
+        try:
+            from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                get_scheduled_unindexed_video_ids,
+                is_channel_in_complete_timeout,
+            )
+            sched_unindexed_count = len(
+                get_scheduled_unindexed_video_ids(channel_id, channel_key, index_root=index_root)
+            )
+            if sched_unindexed_count == 0 and non_ask_backlog == 0:
+                in_complete_to, _ = is_channel_in_complete_timeout(
+                    channel_key, channel_id=channel_id, now_ts=now_val
+                )
+                if in_complete_to:
+                    in_cooldown = True
+                    is_empty_tier = 1
+        except Exception:
+            sched_unindexed_count = 0
+
+    if sched_unindexed_count > 0:
+        is_empty_tier = 0
+        in_cooldown = False
+
     unlisted_pressure = min(1.0, cached_unlisted / 200.0)
     pipe_boost = 1.5 if pipe_met else 1.0
-    if non_ask_backlog > 0:
+    if non_ask_backlog > 0 or sched_unindexed_count > 0:
         priority_score = round(
-            (non_ask_backlog * (1.0 - 0.5 * unlisted_pressure) * pipe_boost) / max(1, ask_count),
+            ((non_ask_backlog * (1.0 - 0.5 * unlisted_pressure) * pipe_boost) / max(1, ask_count))
+            + (25.0 * sched_unindexed_count),
             3,
         )
     else:

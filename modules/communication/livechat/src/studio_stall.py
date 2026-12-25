@@ -216,6 +216,175 @@ def finish_studio(dae, activity):
         activity.finished = True
 
 
+def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) -> dict:
+    """Inspect a stalled Studio browser and auto-rectify ONLY safe machine stalls.
+
+    Fail-closed on real 012 work: never touches Google auth pages, VerificationGate,
+    OperatorCommandQueue foreign_draft handoffs, multi-tab Studio sessions, or
+    any /video/<id>/edit editor with unsaved changes, open dialogs, or prompt drafts.
+    Auto-heals:
+      1. Studio 'Oops' Brand-Account URL/cookie mismatch -> redirects via https://studio.youtube.com/
+      2. Clean Studio catalog / dashboard / inbox left on /videos/upload or /videos/short
+      3. Clean saved /video/<id>/edit editor (save_disabled=True, prompt_open=False, no draft)
+    """
+    if browser not in ("chrome", "edge"):
+        return {"rectified": False, "reason": "invalid_browser"}
+    if callable(should_stop) and should_stop():
+        return {"rectified": False, "reason": "deferred"}
+
+    try:
+        from .operator_command_queue import OperatorCommandQueue
+        if OperatorCommandQueue(None).studio_handoff(browser) is not None:
+            return {"rectified": False, "reason": "operator_handoff_active"}
+    except Exception:
+        pass
+
+    owns_driver = False
+    if driver is None:
+        from modules.infrastructure.dependency_launcher.src.dae_dependencies import (
+            CHROME_DEBUG_PORT,
+            EDGE_DEBUG_PORT,
+            connect_chrome_with_retry,
+            connect_edge_with_retry,
+        )
+        from modules.infrastructure.foundups_selenium.src.youtube_verification import (
+            VerificationGate,
+            _auth_page,
+            _page_targets,
+        )
+
+        port, connect_fn = {
+            "chrome": (CHROME_DEBUG_PORT, connect_chrome_with_retry),
+            "edge": (EDGE_DEBUG_PORT, connect_edge_with_retry),
+        }[browser]
+        try:
+            if VerificationGate(port)._path().exists():
+                return {"rectified": False, "reason": "verification_gate_active"}
+            pages = [p for p in _page_targets(port) if p.get("type") == "page"]
+        except Exception:
+            return {"rectified": False, "reason": "cdp_targets_unavailable"}
+
+        if any(_auth_page(str(p.get("url") or "")) for p in pages):
+            return {"rectified": False, "reason": "auth_page_open"}
+        studio_pages = [p for p in pages if str(p.get("url") or "").startswith("https://studio.youtube.com/")]
+        if len(studio_pages) != 1:
+            return {"rectified": False, "reason": "studio_tab_ambiguous"}
+        driver = connect_fn(max_retries=1, relaunch_on_fail=False)
+        if driver is None:
+            return {"rectified": False, "reason": "driver_connect_failed"}
+        owns_driver = True
+
+    try:
+        if callable(should_stop) and should_stop():
+            return {"rectified": False, "reason": "deferred"}
+        url = str(getattr(driver, "current_url", "") or "")
+        title = str(getattr(driver, "title", "") or "").strip()
+        if not url.startswith("https://studio.youtube.com/"):
+            return {"rectified": False, "reason": "non_studio_url", "url": url}
+
+        # Case A: Video Details editor (/video/<11-char>/edit) -> strict fail-closed on drafts
+        edit_match = re.match(r"^https://studio\.youtube\.com/video/([\w-]{11})/edit", url)
+        if edit_match:
+            from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import DETAIL_SNAPSHOT_SCRIPT
+
+            snap = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+            has_draft = driver.execute_script(
+                """
+                const panel = document.querySelector('#PAcreator_chat_streaming');
+                if (panel && panel.querySelector('[aria-busy="true"]')) return true;
+                const boxes = panel ? [...panel.querySelectorAll('textarea,[contenteditable="true"]')] : [];
+                return boxes.some(b => b.getClientRects?.().length && ((b.value || b.textContent || '').trim() !== ''));
+                """
+            )
+            if (
+                not isinstance(snap, dict)
+                or snap.get("save_disabled") is not True
+                or snap.get("prompt_open") is not False
+                or bool(has_draft)
+            ):
+                return {"rectified": False, "reason": "unsaved_editor_draft_or_dialog", "url": url}
+
+            cid = snap.get("channel_id") if isinstance(snap.get("channel_id"), str) else ""
+            target_url = (
+                f"https://studio.youtube.com/channel/{cid}/videos/short"
+                if re.fullmatch(r"UC[\w-]{22}", cid)
+                else "https://studio.youtube.com/"
+            )
+            driver.get(target_url)
+            time.sleep(1.5)
+            return {
+                "rectified": True,
+                "action": "returned_from_clean_editor",
+                "url": str(getattr(driver, "current_url", target_url) or target_url),
+            }
+
+        # Case B: Studio 'Oops' Brand-Account URL/cookie mismatch page (zero user draft)
+        is_oops = title.casefold() == "oops"
+        if not is_oops:
+            try:
+                is_oops = bool(
+                    driver.execute_script(
+                        """
+                        const txt = (document.body?.innerText || '').slice(0, 1200).toLowerCase();
+                        return !document.querySelector('ytcp-video-row, #title-textarea')
+                            && (txt.includes("oops, you don't have permission")
+                                || txt.includes("don't have permission to view")
+                                || (document.title || '').trim().toLowerCase() === 'oops');
+                        """
+                    )
+                )
+            except Exception:
+                is_oops = False
+        if is_oops:
+            driver.get("https://studio.youtube.com/")
+            for _ in range(12):
+                time.sleep(0.35)
+                cur_title = str(getattr(driver, "title", "") or "").strip().casefold()
+                cur_url = str(getattr(driver, "current_url", "") or "")
+                if cur_title != "oops" and re.match(r"^https://studio\.youtube\.com/channel/UC[\w-]{22}", cur_url):
+                    return {
+                        "rectified": True,
+                        "action": "healed_oops_brand_mismatch",
+                        "url": cur_url,
+                    }
+            cur_title = str(getattr(driver, "title", "") or "").strip().casefold()
+            cur_url = str(getattr(driver, "current_url", "") or "")
+            if cur_title != "oops" and cur_url.startswith("https://studio.youtube.com/"):
+                return {"rectified": True, "action": "healed_oops_brand_mismatch", "url": cur_url}
+            return {"rectified": False, "reason": "oops_redirect_unresolved", "url": cur_url}
+
+        # Case C: Clean Studio channel catalog / dashboard / inbox (e.g. left on /videos/upload)
+        if re.match(r"^https://studio\.youtube\.com/channel/UC[\w-]{22}", url):
+            busy_or_draft = False
+            try:
+                busy_or_draft = bool(
+                    driver.execute_script(
+                        """
+                        const modal = [...document.querySelectorAll('tp-yt-paper-dialog#dialog, dialog[open], [aria-modal="true"]')]
+                            .some(el => el.getClientRects?.().length && getComputedStyle(el).display !== 'none');
+                        const activeInput = document.activeElement?.matches?.('input,textarea,[contenteditable="true"]')
+                            && ((document.activeElement.value || document.activeElement.textContent || '').trim() !== '');
+                        return Boolean(modal || activeInput);
+                        """
+                    )
+                )
+            except Exception:
+                busy_or_draft = False
+            if busy_or_draft:
+                return {"rectified": False, "reason": "catalog_dialog_or_input_active", "url": url}
+            return {"rectified": True, "action": "verified_clean_studio_surface", "url": url}
+
+        return {"rectified": False, "reason": "unrecognized_studio_surface", "url": url}
+    except Exception as exc:
+        return {"rectified": False, "reason": f"rectify_error:{type(exc).__name__}"}
+    finally:
+        if owns_driver and driver is not None:
+            try:
+                driver.service.stop()
+            except Exception:
+                pass
+
+
 async def supervise_studio(dae):
     """Remain independent of the telemetry writer and never claim a second browser."""
     import asyncio

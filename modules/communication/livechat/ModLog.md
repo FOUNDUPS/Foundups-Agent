@@ -1,3 +1,9 @@
+## 2026-12-25 — DAEmon Stall Auto-Rectification, CRITICAL Escalation, Fix Tracking & 6-Process Boot Schema (`YT-DAE-S11`)
+
+- **Safe Studio Stall Auto-Rectifier (`src/studio_stall.py`, `src/auto_moderator_dae.py`)**: Added `rectify_safe_studio_stall` and wired it into the 60s `AutoModeratorDAE` supervisor loop under `_browser_locks`. Auto-heals Studio `Oops` Brand-Account URL/cookie mismatches (`https://studio.youtube.com/` redirect), clean stranded `/videos/upload` catalogs, and clean saved editors while strictly preserving unsaved `012` drafts, active modals, auth pages, and `OperatorCommandQueue` handoffs.
+- **Escalating Heartbeat & Monitor Patterns (`src/youtube_dae_heartbeat.py`, `skillz/youtube_daemon_monitor.json`)**: Tracked per-browser stall durations (`stalled_browsers`), escalated persistent stalls (`>= YT_DAEMON_STALL_CRITICAL_SECONDS`, default `300s`) to `HeartbeatStatus.CRITICAL` (`total_errors_detected`), recorded autonomous supervisor recoveries via `record_fix_applied` (`total_fixes_applied`), projected compact `spool_memex` into `youtube_dae_heartbeat.jsonl`, and added `studio_stall_or_handoff` (`WSP 15 P0/17`) to `youtube_daemon_monitor.json`.
+- **6-Process Boot Schema & Timeout Settlement (`src/auto_moderator_dae.py`)**: Executed `run_dae_process_schema_audit` at supervisor boot and treated `complete_channel_timeout` / `no_unlisted_recent` skipped channel receipts as settled so sibling channels continue into Phase 2 Video Indexing. WSP 15, 22, 77, 84, 91, 97.
+
 ## 2026-12-24 — Honest browser-loop heartbeat degradation & `pipe_target_met` phase settlement
 
 - Tracked per-browser loop states (`running` vs `operator_handoff_required`/`held`) in `AutoModeratorDAE._browser_loop_states` and surfaced `browser_loops` in `YouTubeDAEHeartbeat`, degrading heartbeat status from `healthy` to `warning` whenever any browser loop is held or awaiting review.

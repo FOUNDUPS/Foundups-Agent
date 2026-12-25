@@ -1304,6 +1304,7 @@ class AutoModeratorDAE:
             "chrome": asyncio.Lock(),
             "edge": asyncio.Lock(),
         }
+        self._browser_locks = _browser_locks
         # Stop events: set when Phase 3 times out so the scheduler thread
         # knows to stop touching the browser ASAP.
         _scheduler_stop_events: dict = {
@@ -1352,11 +1353,30 @@ class AutoModeratorDAE:
             logger.info(f"[SUPERVISOR] {browser_name.upper()} loop task CREATED")
             return task
 
+        # Launch process verification schema audit before starting browser loops
+        try:
+            from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                run_dae_process_schema_audit,
+            )
+            _schema_report = await asyncio.to_thread(run_dae_process_schema_audit, probe_ports=True)
+            _verdicts = {
+                k: bool(v.get("ok"))
+                for k, v in (_schema_report.get("schemas") or {}).items()
+                if isinstance(v, dict)
+            }
+            logger.info(
+                "[DAEMON-SCHEMA] Boot verification ok=%s schemas=%s",
+                _schema_report.get("ok"),
+                _verdicts,
+            )
+        except Exception as _schema_err:
+            logger.debug("[DAEMON-SCHEMA] Boot verification skipped: %s", _schema_err)
+
         # Launch both loops
         for _browser in ("chrome", "edge"):
             _browser_tasks[_browser] = _create_browser_task(_browser)
 
-        # Supervision loop: monitor both tasks, restart individually on failure
+        # Supervision loop: monitor both tasks, auto-rectify safe stalls, restart individually on failure
         while True:
             try:
                 await asyncio.sleep(_HEALTH_CHECK_INTERVAL)
@@ -1381,8 +1401,11 @@ class AutoModeratorDAE:
                             and _task.exception() is None
                             and _task.result() == {'status': 'operator_handoff_required'}):
                         # An intentional editor handoff is not a crashed worker.
-                        # Keep this browser held while supervising its peer.
-                        continue
+                        # When running inside AutoModeratorDAE, inspect for safe machine stalls
+                        # (Oops Brand-Account mismatch / clean catalog) while preserving real 012 drafts.
+                        _rectify_fn = getattr(self, "_try_rectify_stalled_browser", None)
+                        if not callable(_rectify_fn) or not await _rectify_fn(_browser):
+                            continue
                     if _task is None or _task.done():
                         _tag = _browser.upper()
                         # Log what happened
@@ -1418,6 +1441,54 @@ class AutoModeratorDAE:
             except Exception as _sup_err:
                 logger.error(f"[SUPERVISOR] Health check error: {_sup_err}", exc_info=True)
                 await asyncio.sleep(10)
+
+    async def _try_rectify_stalled_browser(self, browser_name: str) -> bool:
+        """Auto-rectify safe machine Studio stalls while preserving real 012 drafts fail-closed."""
+        if getattr(self, "_live_stream_pending", False) or getattr(self, "_live_chat_active", False):
+            return False
+        tag = browser_name.upper()
+        locks = getattr(self, "_browser_locks", None)
+        lock = locks.get(browser_name) if isinstance(locks, dict) else None
+        try:
+            from modules.communication.livechat.src.studio_stall import rectify_safe_studio_stall
+            stop_fn = lambda: bool(
+                getattr(self, "_live_stream_pending", False)
+                or getattr(self, "_live_chat_active", False)
+            )
+            if lock is not None:
+                async with lock:
+                    rect = await asyncio.to_thread(rectify_safe_studio_stall, browser_name, should_stop=stop_fn)
+            else:
+                rect = await asyncio.to_thread(rectify_safe_studio_stall, browser_name, should_stop=stop_fn)
+        except Exception as rect_exc:
+            rect = {"rectified": False, "reason": f"supervisor_error:{type(rect_exc).__name__}"}
+        if not isinstance(rect, dict) or rect.get("rectified") is not True:
+            reason = (rect or {}).get("reason", "unverified") if isinstance(rect, dict) else "unverified"
+            recorder = getattr(self, "_record_browser_loop_state", None)
+            if callable(recorder):
+                recorder(browser_name, "operator_handoff_required", reason)
+            else:
+                states = getattr(self, "_browser_loop_states", None)
+                if not isinstance(states, dict):
+                    states = {}
+                    self._browser_loop_states = states
+                states[browser_name] = {
+                    "state": "operator_handoff_required",
+                    "reason": reason,
+                    "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                }
+            logger.info(f"[DAEMON-RECTIFY] {tag} hold retained ({reason})")
+            return False
+        holds = getattr(self, "_index_editor_holds", None)
+        if isinstance(holds, dict):
+            holds.pop(browser_name, None)
+        hb = getattr(self, "heartbeat_service", None)
+        if hb is not None and hasattr(hb, "record_fix_applied"):
+            hb.record_fix_applied(browser_name, str(rect.get("action") or "rectified"))
+        logger.warning(
+            f"[DAEMON-RECTIFY] {tag} stall auto-rectified ({rect.get('action')}) -> restarting browser spool"
+        )
+        return True
 
     async def _ensure_multi_channel_coordinator(self, runner, mode: str):
         """Lazy-init MultiChannelCoordinator with DAE callbacks (called once)."""
@@ -1605,10 +1676,18 @@ class AutoModeratorDAE:
                                     and row.get("saved_state_verified") is True
                                 )
                             )
-                            empty = (not sent and not row.get("scheduled") and not row.get("total_scheduled")
-                                     and row.get("status") == "no_eligible_candidates"
-                                     and (row.get("unlisted_inventory") or {}).get("complete") is True
-                                     and row["unlisted_inventory"].get("remaining") == 0)
+                            empty = (
+                                (not sent and not row.get("scheduled") and not row.get("total_scheduled")
+                                 and row.get("status") == "no_eligible_candidates"
+                                 and (row.get("unlisted_inventory") or {}).get("complete") is True
+                                 and row["unlisted_inventory"].get("remaining") == 0)
+                                or (
+                                    not sent
+                                    and not row.get("total_scheduled")
+                                    and row.get("skipped_reason") in {"no_unlisted_recent", "complete_channel_timeout"}
+                                    and row.get("prior_empty_pass_settled") is True
+                                )
+                            )
                             if (not row.get("channel_id") or row.get("channel_id") != row.get("requested_channel_id")
                                     or row.get("error") or row.get("errors") or row.get("hold_reason")
                                     or row.get("editor_hold") or not (confirmed or empty)):

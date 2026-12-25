@@ -1,5 +1,11 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-25 — Edit-surface priority in `_verify_channel_context`, Scheduled-First Memex Indexing & Ask Studio Title Upgrade Triggers (`YT-DAE-S11`)
+
+- **Edit-surface priority (`src/studio_ask_indexer.py:_verify_channel_context`)**: Checked `_edit_surface_present()` (`#title-textarea`) after page-title verification and before generic body-text `WRONG_CONTEXT_MARKERS` scanning so valid Video Details pages containing English copy words like `"permission"` or `"unavailable"` never false-fail as `wrong_channel_context`, while `title="Oops"` and non-editor permission error pages remain fail-closed.
+- **Scheduled-First Memex Indexing & Complete-Channel Timeout (`src/studio_ask_indexer.py`)**: Prioritized currently scheduled video IDs lacking an Ask Studio index (`get_scheduled_unindexed_video_ids`) ahead of historical archive rows in `index_channel_videos` and boosted their channel priority score in `_score_channel_indexing_need`, while respecting the 6h–12h complete-channel timeout (`is_channel_in_complete_timeout`).
+- **Ask Studio Title Optimization (`src/copy_review.py`, `skillz/studio_ask_seo/`)**: Added `seo_title_ask_upgrade_recommended` detection for Ask-flagged (`title_optimized: false`), clip-range/stream-dump (`0 - 0:55 from ...`), hashtag-stuffed (`>= 3` inline hashtags), and raw all-lowercase titles, plus the `ask_title_desc_question` skill action. WSP 15, 22, 50, 84, 95, 97.
+
 ## 2026-12-25 — Word-boundary Ask Studio wrong-context detection (`YT-DAE-S10`)
 
 - Added `StudioAskIndexer._contains_wrong_context_marker` in `src/studio_ask_indexer.py` using regex word boundaries (`\b`) for `WRONG_CONTEXT_MARKERS`, preventing English words in video titles/descriptions such as `"troops"` (`Move2Japan` `b1Fn-NH_D5Q`) from substring-matching `"oops"` as `wrong_channel_context` while preserving fail-closed detection of real `"Oops"` / `"don't have permission"` / `"This page isn't available"` pages. WSP 15, 22, 50, 97.

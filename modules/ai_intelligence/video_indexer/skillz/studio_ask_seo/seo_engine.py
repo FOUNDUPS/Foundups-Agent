@@ -84,4 +84,34 @@ async def execute_skill(
         )
         return {"ok": True, "video_id": video_id, "related": match}
 
+    if act == "ask_title_desc_question":
+        entry = get_channel_by_key(channel_key) if channel_key else None
+        rsi = load_channel_rsi_signals(channel_key) if channel_key else {}
+        issues = audit_video_seo(
+            title, description, video_id=video_id, content_type=content_type, index=index
+        )
+        title_issues = [
+            iss for iss in issues
+            if iss.startswith("title_") or iss.startswith("seo_title_")
+        ]
+        desc_issues = [
+            iss for iss in issues
+            if iss in {"description_missing", "seo_description_thin", "seo_chapters_missing"}
+        ]
+        prompt = build_seo_ask_prompt(
+            title,
+            video_id,
+            content_type=content_type,
+            channel_entry=entry,
+            winning_topics=rsi.get("winning_topics") or (),
+        )
+        return {
+            "ok": True,
+            "video_id": video_id,
+            "needs_title_upgrade": bool(title_issues),
+            "needs_description_upgrade": bool(desc_issues),
+            "issues": issues,
+            "ask_prompt": prompt,
+        }
+
     return {"ok": False, "error": f"unknown_action:{act}"}

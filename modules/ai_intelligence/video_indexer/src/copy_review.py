@@ -141,6 +141,11 @@ _RAW_SLUG_RE = re.compile(
     re.IGNORECASE,
 )
 
+_CLIP_RANGE_OR_STREAM_DUMP_RE = re.compile(
+    r"^(?:\d+(?::\d+){0,2}\s*-\s*\d+(?::\d+){1,2}\s+from\b|(?:clip|highlight|cut)\s+from\b|#\w+\s+.*\b\d{1,2}\s+\d{1,2}\s+20\d{2}\b)",
+    re.IGNORECASE,
+)
+
 _CHAPTER_LINE_RE = re.compile(r"(?m)^\s*0:00\b")
 
 
@@ -212,9 +217,16 @@ def audit_video_seo(
 
     issues = list(metadata_audit_issues(title or "", description or ""))
     title_prose = _prose_without_tags_or_urls(title or "")
+    inline_title_hashtags = re.findall(r"(?:^|\s)#\w+", title or "")
     if "title_missing_or_placeholder" not in issues:
         if len(title_prose) < 18 or _RAW_SLUG_RE.fullmatch(title_prose) or "_" in (title or ""):
             issues.append("seo_title_filename_or_stub")
+        elif (
+            _CLIP_RANGE_OR_STREAM_DUMP_RE.search((title or "").strip())
+            or len(inline_title_hashtags) >= 3
+            or (len(title_prose) >= 18 and any(ch.isalpha() for ch in title_prose) and title_prose == title_prose.lower())
+        ):
+            issues.append("seo_title_ask_upgrade_recommended")
 
     body = _human_body(description or "")
     body_prose = _prose_without_tags_or_urls(body)
@@ -226,6 +238,13 @@ def audit_video_seo(
         if not usable_creation_fields(answer):
             issues.append("seo_creation_fields_missing")
         category = str(answer.get("content_category") or "").strip().casefold()
+        if (
+            category != "ffcpln_music"
+            and (answer.get("title_optimized") is False or answer.get("title_needs_upgrade") is True)
+            and "seo_title_filename_or_stub" not in issues
+            and "seo_title_ask_upgrade_recommended" not in issues
+        ):
+            issues.append("seo_title_ask_upgrade_recommended")
         topics = [t for t in (answer.get("topics") or ()) if isinstance(t, str) and t.strip()]
         if category and category != "ffcpln_music" and topics and "seo_title_filename_or_stub" not in issues:
             topic_tokens = set()
@@ -355,6 +374,7 @@ def compose_seo_copy(
             "title_missing_or_placeholder",
             "seo_title_filename_or_stub",
             "seo_title_weak_topic_alignment",
+            "seo_title_ask_upgrade_recommended",
         }
     )
     if (allow_title_upgrade and title_needs_upgrade and _has_content(suggested_title)
