@@ -1,5 +1,10 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-25 — Multi-source condensed chronicle mashup offline suite (`S07-TRILOGY`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests -o addopts=""`
+Scope: Extended `test_livestream_condenser.py` with `test_condense_multi_source_chronicle_mashes_multiple_videos_with_dividers_and_offsets` verifying 2-source mashup rendering (`1280x720` H.264/AAC), Part divider title cards, `+16000s` full-VOD JSON3 caption offset shifting, `excluded_local_ranges` filtering, unified `0:00`-anchored YouTube chapters across parts, fail-closed `rights_state` inheritance (`publish_eligible=False`), and `true_peak_dbtp <= -0.5` (`13/13` passed).
+
 ## 2026-12-25 — Autonomous 2-pass livestream condenser offline suite (`S06-CONDENSE`)
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests -o addopts=""`

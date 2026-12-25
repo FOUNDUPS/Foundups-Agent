@@ -4,6 +4,12 @@
 **Domain**: `communication/`  
 **WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 84, WSP 91, WSP 97, WSP 99
 
+## 2026-12-25 — Multi-Source Condensed Chronicle Mashup Assembler (`S07-TRILOGY`)
+
+- Added `src/multi_source_chronicle.py` (`<300` lines per WSP 62) reusing `analyze_speech_and_dead_space`, `plan_condensed_acts`, `_draw_condensed_stage_overlay`, `_render_act_chunk`, and `stitch_multi_act_story` (WSP 84) to mash `2..12` historical livestreams/sections into a single `1280x720` `16:9` documentary chronicle (`condense_multi_source_chronicle`):
+  - Supports `source_offset_sec` full-VOD JSON3 caption shifting for `--download-sections` climax windows (displaying true full-livestream `VOD H:MM:SS` timecodes), `excluded_local_ranges` interval filtering, per-source `strip_music` & `rights_state` fail-closed inheritance, `2.6s` obsidian-and-gold Part divider cards, unified `0:00`-anchored YouTube chapters across all Parts/Acts, `-14.0 LUFS` EBU R128 mastering, and `video_lab_multi_source_chronicle.v1` `.provenance.json` (`publish_eligible=False`).
+- Added offline multi-video mashup test `test_condense_multi_source_chronicle_mashes_multiple_videos_with_dividers_and_offsets` in `tests/test_livestream_condenser.py`.
+
 ## 2026-12-25 — Autonomous 2-Pass Livestream Condenser (`S06-CONDENSE`)
 
 - Added `src/livestream_condenser.py` (`450` lines per WSP 62), `src/condensed_stage_renderer.py` (`379` lines per WSP 62), and `tests/test_livestream_condenser.py` (`145` lines) for autonomous owned-livestream download (`acquire_owned_livestream`, failing closed on `channel_mismatch` / non-public status without touching resident Studio browsers), 2-pass music + dead-space removal (`analyze_speech_and_dead_space` reusing `local_archive_parsers.parse_json_file` and `audio_content_classifier` with `>14s` breath-dip beat splitting), narrative act selection & `0:00` YouTube chapter generation (`plan_condensed_acts`), and `1280x720` `16:9` 30fps H.264/AAC condensed rendering (`render_condensed_livestream`, reusing `stitch_multi_act_story` for `-14.0 LUFS` EBU R128 mastering and `publish_eligible=False` `.provenance.json`).

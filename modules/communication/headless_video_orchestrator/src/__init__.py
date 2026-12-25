@@ -43,6 +43,10 @@ from .livestream_condenser import (
     render_condensed_livestream,
     resolve_ytdlp_binary,
 )
+from .multi_source_chronicle import (
+    ChronicleSourceSpec,
+    condense_multi_source_chronicle,
+)
 from .video_lab_bridge import (
     EditorialSegmentSpec,
     EndCardSpec,
@@ -106,4 +110,6 @@ __all__ = [
     "plan_condensed_acts",
     "render_condensed_livestream",
     "resolve_ytdlp_binary",
+    "ChronicleSourceSpec",
+    "condense_multi_source_chronicle",
 ]
