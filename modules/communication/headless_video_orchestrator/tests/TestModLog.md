@@ -1,5 +1,10 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-25 — Autonomous 2-pass livestream condenser offline suite (`S06-CONDENSE`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests -o addopts=""`
+Scope: `test_livestream_condenser.py` verifies fail-closed `channel_mismatch` and `non_public_source_excluded` ownership preflight gates, synthetic 36s VOD music-block + 7s dead-space stripping (`analyze_speech_and_dead_space`), 2-act chronological narrative planning with `0:00`-anchored YouTube chapters (`plan_condensed_acts`), and `1280x720` `16:9` H.264/AAC condensed rendering (`render_condensed_livestream`, `compression_ratio >= 2.0`, `true_peak_dbtp <= -0.5`, `publish_eligible=False`).
+
 ## 2026-12-25 — Historical sequence reconciler, Short-to-Long-Form digestion ladder, and 1/day cadence planner suite (`S05-LAB`)
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_headless_video_orchestrator.py modules/communication/headless_video_orchestrator/tests/test_video_lab_bridge.py -o addopts=""`
