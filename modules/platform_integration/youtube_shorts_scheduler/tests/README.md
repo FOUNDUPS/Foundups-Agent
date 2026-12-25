@@ -1,3 +1,7 @@
+## 2026-12-25 - Direct PC-to-Studio Brand-Account DOM uploader (offline)
+
+`test_studio_dom_uploader.py` verifies `src.studio_dom_uploader.upload_video_via_studio_dom` offline using synthetic Studio DOM and `OperatorCommandQueue` fixtures: exact Brand-Account `CHANNEL_ID` gating before `<input type="file">`, SHA-256 duplicate prevention and durable `unknown` locks on interrupted transfers, `<`/`>` and public-visibility policy gates, independent catalog readback, and sanctioned DAEmon lease release.
+
 ## 2026-11-16 - Bounded unlisted preview (offline)
 
 `test_reschedule_planner.py` retains the legacy rebalance cases and adds the

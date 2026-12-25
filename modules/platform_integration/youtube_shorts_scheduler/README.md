@@ -1,5 +1,14 @@
 # YouTube Shorts Scheduler
 
+## Direct PC-to-Studio Brand-Account Upload Seam (`S08-STUDIO-POST`) — 2026-12-25
+
+For PC-rendered Long-Form (`content_type="upload"`) or Short (`content_type="short"`) artifacts targeting Brand-Account channels that share a primary Google login (such as `UnDaoDu` `UCfHM9Fw9HD-NwiS0seD_oIA`, where OAuth token set 1 resolves `Move2Japan`), `src.studio_dom_uploader.upload_video_via_studio_dom(...)` uploads directly from local disk into YouTube Studio without routing multi-hundred-MB Long-Form renders through Google Drive:
+
+- Acquires a sanctioned `OperatorCommandQueue.pause_studio` browser handoff lease (preserving `memory/STOP_YT_AUTOMATION` and resident DAEmon `AutoModeratorDAE` continuity).
+- Switches and verifies exact Brand-Account identity (`confirm_index_catalog_channel` + `window.ytcfg.get('CHANNEL_ID') == expected_channel_id`) before touching `<input type="file">`.
+- Enforces durable SHA-256 duplicate prevention and `unknown`-outcome retry blocking in `memory/studio_dom_uploads.json`.
+- Stages uploads as `Unlisted` by default, verifies independent catalog readback on `/videos/{upload|short}`, returns the tab to a clean Shorts catalog, and releases the handoff lease so the resident DAEmon runs Ask Studio indexing, UI-TARS verification, and 20-item pipe scheduling automatically.
+
 ## First test after a stream ends
 
 For an already accepted, pending request, add `--inspect-request` to the native
