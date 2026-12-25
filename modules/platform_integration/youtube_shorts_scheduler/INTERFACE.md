@@ -1,5 +1,14 @@
 # YouTube Shorts Scheduler - Interface Documentation
 
+## Direct Studio Video Upload Scheduler & `16:9` Mashup Renderer (`src.studio_dom_scheduler`, `src.video_lab_mint_renderer`) — 2026-12-26
+
+- **`schedule_video_via_studio_dom(*, channel_key, video_ids, content_type="upload", update_metadata=False, dry_run=False, tracker_storage_dir=None, release_dae_lease=True, lock_wait_sec=30.0, ...) -> StudioDomScheduleResult`**:
+  - Acquires/reuses `OperatorCommandQueue.pause_studio(..., reason="operator_edit")`, verifies Brand-Account `CHANNEL_ID`, runs `YouTubeShortsScheduler(channel_key, content_type=content_type).run_scheduling_cycle(max_videos=len(video_ids), update_metadata=update_metadata, video_ids=list(video_ids))` with bounded calendar-lock retry, verifies independent saved-slot readback (`saved_state_verified=True`), updates `memory/video_index/<channel>/<video_id>.json`, and releases the Studio lease cleanly.
+- **`clear_cutaway_scheduling_hold(policy_id, *, command_path=None, acknowledgement_path=None) -> str`**:
+  - Enqueues `clear_video_policy` into `memory/012_manifest.json` for a previously placed cutaway scheduling hold.
+- **`render_mint_candidate_media(...) -> dict` & `compose_mint_metadata(..., youtube_chapters="") -> tuple[str, str]`**:
+  - Renders `1280x720` `16:9` condensed multi-act `0102` mashups (`content_type="upload"`) or `9:16` Shorts (`content_type="short"`), omitting `#Shorts` and weaving `0:00` `Chapters:` on Video Uploads.
+
 ## Cutaway Clip Classifier & Studio `"clips"` Organizer (`src.cutaway_clip_classifier`, `src.studio_cutaway_organizer`) — 2026-12-26
 
 - **`classify_upload_asset_role(*, video_id, channel_key, channel_id="", title="", description="", content_type="upload", duration_sec=None, playlists=(), visibility="unlisted", index_doc=None, policy=None) -> dict`**:

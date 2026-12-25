@@ -113,86 +113,49 @@ class DailyFeederLedger:
             os.fsync(handle.fileno())
         tmp.replace(self.path)
 
-    def can_mint_today(
-        self,
-        channel_key: str,
-        *,
-        max_per_day: int = 1,
-        channel_tz: str = "UTC",
-        now_utc: Optional[datetime] = None,
-    ) -> Tuple[bool, int, str]:
-        day_key = _local_day_key(channel_tz, now_utc)
-        key = str(channel_key or "").strip().lower()
+    def can_mint_today(self, channel_key: str, *, max_per_day: int = 1, channel_tz: str = "UTC", now_utc: Optional[datetime] = None) -> Tuple[bool, int, str]:
+        day_key, key = _local_day_key(channel_tz, now_utc), str(channel_key or "").strip().lower()
         with runtime_operation_lock(self._lock_id, timeout_seconds=5):
-            ch = (self._read_unlocked()["channels"].get(key) or {})
-            cnt = sum(
-                1 for r in (ch.get("history") or ())
-                if isinstance(r, dict) and r.get("day_key") == day_key and r.get("status") != "failed"
-            )
+            ch = self._read_unlocked()["channels"].get(key) or {}
+            cnt = sum(1 for r in (ch.get("history") or ()) if isinstance(r, dict) and r.get("day_key") == day_key and r.get("status") != "failed")
         return (cnt < max(1, int(max_per_day)), cnt, day_key)
 
     def is_lineage_consumed(self, channel_key: str, lineage_key: str) -> bool:
         key = str(channel_key or "").strip().lower()
         with runtime_operation_lock(self._lock_id, timeout_seconds=5):
-            ch = (self._read_unlocked()["channels"].get(key) or {})
-            consumed = ch.get("consumed_lineages") or {}
-            return lineage_key in consumed
+            return lineage_key in ((self._read_unlocked()["channels"].get(key) or {}).get("consumed_lineages") or {})
 
     def known_output_sha256s(self) -> Tuple[str, ...]:
         shas: List[str] = []
         with runtime_operation_lock(self._lock_id, timeout_seconds=5):
             for ch in (self._read_unlocked()["channels"] or {}).values():
-                if not isinstance(ch, dict):
-                    continue
-                for row in (ch.get("history") or ()):
+                for row in ((ch.get("history") or ()) if isinstance(ch, dict) else ()):
                     sha = str((row or {}).get("output_video_sha256") or "").strip().lower()
                     if sha and sha not in shas:
                         shas.append(sha)
         return tuple(shas)
 
     def record_mint(
-        self,
-        channel_key: str,
-        *,
-        lineage_key: str,
-        job_id: str,
-        strategy: str,
-        source_id: str,
-        output_video_sha256: str,
-        output_path: str | Path,
-        content_type: str = "short",
-        youtube_video_id: Optional[str] = None,
-        status: str = "staged_local",
-        channel_tz: str = "UTC",
-        now_utc: Optional[datetime] = None,
+        self, channel_key: str, *, lineage_key: str, job_id: str, strategy: str, source_id: str,
+        output_video_sha256: str, output_path: str | Path, content_type: str = "short",
+        youtube_video_id: Optional[str] = None, status: str = "staged_local",
+        channel_tz: str = "UTC", now_utc: Optional[datetime] = None,
     ) -> Dict[str, Any]:
-        key = str(channel_key or "").strip().lower()
-        day_key = _local_day_key(channel_tz, now_utc)
+        key, day_key = str(channel_key or "").strip().lower(), _local_day_key(channel_tz, now_utc)
         now_iso = (now_utc or datetime.now(timezone.utc)).isoformat()
         with runtime_operation_lock(self._lock_id, timeout_seconds=5):
             state = self._read_unlocked()
             ch = dict(state["channels"].get(key) or {"consumed_lineages": {}, "history": []})
-            consumed = dict(ch.get("consumed_lineages") or {})
+            consumed, hist = dict(ch.get("consumed_lineages") or {}), list(ch.get("history") or [])
             receipt = {
-                "job_id": job_id,
-                "channel_key": key,
-                "day_key": day_key,
-                "lineage_key": lineage_key,
-                "strategy": strategy,
-                "source_id": source_id,
-                "content_type": content_type,
-                "output_video_sha256": output_video_sha256,
-                "output_filename": Path(output_path).name,
-                "youtube_video_id": youtube_video_id,
-                "status": status,
-                "recorded_at": now_iso,
+                "job_id": job_id, "channel_key": key, "day_key": day_key, "lineage_key": lineage_key,
+                "strategy": strategy, "source_id": source_id, "content_type": content_type,
+                "output_video_sha256": output_video_sha256, "output_filename": Path(output_path).name,
+                "youtube_video_id": youtube_video_id, "status": status, "recorded_at": now_iso,
             }
             consumed[lineage_key] = receipt
-            hist = list(ch.get("history") or [])
             hist.append(receipt)
-            ch["consumed_lineages"] = consumed
-            ch["history"] = hist[-365:]
-            state["channels"][key] = ch
+            state["channels"][key] = {**ch, "consumed_lineages": consumed, "history": hist[-365:]}
             self._write_unlocked(state)
             return receipt
 
@@ -255,8 +218,38 @@ def _candidate_windows_for_video(
     duration_sec: float,
     index_doc: Optional[Mapping[str, Any]],
     target_dur: float,
+    *,
+    content_type: str = "short",
+    upload_window_span_sec: float = 600.0,
 ) -> List[Tuple[float, float, str]]:
     eff_total = max(target_dur, float(duration_sec or 180.0))
+    if content_type == "upload":
+        win_span = max(90.0, float(upload_window_span_sec or 600.0))
+        if eff_total <= win_span * 1.25:
+            return [(0.0, round(eff_total, 3), title or f"0102 Archive Mashup {vid}")]
+        wins_up: List[Tuple[float, float, str]] = []
+        if isinstance(index_doc, Mapping):
+            try:
+                dig = build_digestion_candidates_from_index(
+                    index_doc, source_video_id=vid, total_duration_sec=eff_total, short_target_sec=min(60.0, target_dur)
+                )
+                for act in (dig.get("longform_acts") or dig.get("short_candidates") or ()):
+                    st_a = max(0.0, float(act["start_sec"]))
+                    end_a = min(eff_total, max(float(act["end_sec"]), st_a + win_span))
+                    if end_a - st_a >= 45.0:
+                        wins_up.append((round(st_a, 3), round(end_a, 3), str(act.get("topic") or title)))
+            except Exception:
+                pass
+        cursor = 0.0
+        part_num = 1
+        while cursor + 60.0 < eff_total:
+            w_end = round(min(eff_total, cursor + win_span), 3)
+            label = title if part_num == 1 else f"{title} (Part {part_num})"
+            wins_up.append((round(cursor, 3), w_end, label))
+            cursor = w_end
+            part_num += 1
+        return wins_up or [(0.0, round(min(eff_total, win_span), 3), title or f"0102 Archive Mashup {vid}")]
+
     if isinstance(index_doc, Mapping):
         try:
             dig = build_digestion_candidates_from_index(
@@ -294,7 +287,12 @@ def discover_channel_mint_candidate(
     ch_key = profile["channel_key"]
     strategy = str(profile.get("source_strategy") or "").strip()
     led = ledger or DailyFeederLedger()
-    target_dur = float(profile.get("short_target_duration_sec") or 48.0)
+    eff_content_type = str(profile.get("content_type") or "short").strip().lower()
+    target_dur = float(
+        profile.get("upload_target_duration_sec" if eff_content_type == "upload" else "short_target_duration_sec")
+        or (180.0 if eff_content_type == "upload" else 48.0)
+    )
+    upload_win_span = float(profile.get("upload_window_span_sec") or max(target_dur * 2.5, 600.0))
 
     if strategy == "antifafm_song_catalog":
         s_kw: Dict[str, Any] = {"probe_missing_durations": False}
@@ -439,8 +437,19 @@ def discover_channel_mint_candidate(
                 continue
         pc_mp4 = cache_dir / f"{vid}.mp4"
         pc_ready = pc_mp4.is_file() and pc_mp4.stat().st_size > 0
-        for st_s, end_s, seg_topic in _candidate_windows_for_video(vid, vtitle, dur, idoc, target_dur):
-            lineage = f"clip:{vid}:{int(round(st_s))}:{int(round(end_s))}"
+        cap_files = sorted(cache_dir.glob(f"{vid}*.json3")) + sorted(cache_dir.glob(f"{vid}*.vtt"))
+        cap_path = str(cap_files[0]) if cap_files else None
+        for st_s, end_s, seg_topic in _candidate_windows_for_video(
+            vid,
+            vtitle,
+            dur,
+            idoc,
+            target_dur,
+            content_type=eff_content_type,
+            upload_window_span_sec=upload_win_span,
+        ):
+            lin_prefix = "upload" if eff_content_type == "upload" else "clip"
+            lineage = f"{lin_prefix}:{vid}:{int(round(st_s))}:{int(round(end_s))}"
             if led.is_lineage_consumed(ch_key, lineage):
                 continue
             cache_rank = 0 if pc_ready else 1
@@ -460,9 +469,12 @@ def discover_channel_mint_candidate(
                         "topic_tags": list(dict.fromkeys(matched_kws or ["Highlight"]))[:5],
                         "pc_media_ready": pc_ready,
                         "media_path": str(pc_mp4),
+                        "caption_path": cap_path,
                         "start_sec": st_s,
                         "end_sec": end_s,
-                        "content_type": str(profile.get("content_type") or "short"),
+                        "target_duration_sec": target_dur,
+                        "strip_music": bool(profile.get("strip_music", True)),
+                        "content_type": eff_content_type,
                         "index_doc": idoc,
                     },
                 )

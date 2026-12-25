@@ -1,36 +1,30 @@
 # -*- coding: utf-8 -*-
-"""YouTube DAE WSP 15 Goal-Gated Daily Content Feeder (``video_lab_daily_mint`` — S09B).
+"""YouTube DAE WSP 15 Goal-Gated Daily Content Feeder (``video_lab_daily_mint`` — S09B/S11).
 
-Integrates ``headless_video_orchestrator`` (AntifaFM ~300-song LEGO/clip MV factory +
-archive/livestream Shorts assembler) and ``studio_dom_uploader`` into the YouTube DAE
-WSP 15 spooler with 1/day per-channel caps, lineage deduplication, and fail-closed safety.
+Integrates ``headless_video_orchestrator`` (``16:9`` condensed ``0102`` mashup Video Uploads,
+AntifaFM ~300-song LEGO/clip MV factory, and archive/livestream Shorts), ``studio_dom_uploader``,
+``studio_dom_scheduler`` (immediate ``Content -> Videos -> Scheduled`` placement for ``012``
+inspection), and ``video_social_announcer`` (``012`` Digital Twin ``LinkedIn``/``X``/``Facebook``
+announcement queue/dispatch) into the YouTube DAE WSP 15 spooler.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+import logging
 import os
 from pathlib import Path
 import re
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Mapping, Optional, Sequence
 
 from modules.communication.headless_video_orchestrator.src import (
-    AntifaFMSongRotationLedger,
-    EditorialSegmentSpec,
-    EndCardSpec,
     acquire_owned_livestream,
-    assemble_editorial_short,
-    check_duplicate_delivery,
-    extract_verbatim_cues_from_video_index,
     plan_daily_digestion_schedule,
-    probe_media_artifact,
-    render_antifafm_music_video,
 )
 from modules.communication.livechat.src.automation_gates import stop_active
 
-from .cutaway_clip_classifier import CutawayClipsInventory, load_cutaway_policy
-from .index_weave import extract_winning_channel_hashtags
+from .studio_dom_scheduler import schedule_video_via_studio_dom
 from .studio_dom_uploader import upload_video_via_studio_dom
 from .video_lab_feeder_policy import (
     REPO_ROOT,
@@ -38,8 +32,15 @@ from .video_lab_feeder_policy import (
     discover_channel_mint_candidate,
     resolve_channel_feeder_profile,
 )
+from .video_lab_mint_renderer import (
+    compose_mint_metadata,
+    render_mint_candidate_media,
+    sanitize_studio_text as _sanitize_studio_text,
+)
 
+logger = logging.getLogger(__name__)
 DEFAULT_STAGING_DIR = REPO_ROOT / "memory" / "video_lab" / "daily_staged"
+_compose_mint_metadata = compose_mint_metadata
 
 
 def feeder_runtime_enabled(override: Optional[bool] = None) -> bool:
@@ -47,57 +48,6 @@ def feeder_runtime_enabled(override: Optional[bool] = None) -> bool:
     if isinstance(override, bool):
         return override
     return os.getenv("YT_VIDEO_LAB_DAILY_FEEDER_ENABLED", "false").strip().lower() in ("1", "true", "yes")
-
-
-def _sanitize_studio_text(value: str) -> str:
-    return re.sub(r"[<>]", "", value or "").strip()
-
-
-def _compose_mint_metadata(
-    profile: Mapping[str, Any],
-    candidate: Mapping[str, Any],
-    *,
-    index_root: Optional[Path] = None,
-) -> Tuple[str, str]:
-    ch_key = str(profile["channel_key"])
-    strategy = str(candidate["strategy"])
-    default_tag = str(profile.get("default_hashtag") or f"#{ch_key}").strip()
-    winning_tags = extract_winning_channel_hashtags(ch_key, base_dir=index_root, max_tags=3) if index_root else []
-    topic_tags = [
-        "#" + re.sub(r"[^A-Za-z0-9]", "", str(t).title())
-        for t in (candidate.get("topic_tags") or ())
-        if re.sub(r"[^A-Za-z0-9]", "", str(t))
-    ]
-    tags: List[str] = []
-    for tag in [default_tag, *winning_tags, *topic_tags, "#Shorts"]:
-        clean_t = _sanitize_studio_text(tag)
-        if clean_t.startswith("#") and len(clean_t) > 2 and clean_t.lower() not in {x.lower() for x in tags}:
-            tags.append(clean_t)
-        if len(tags) >= 6:
-            break
-
-    raw_seed = _sanitize_studio_text(str(candidate.get("title_seed") or "Highlight"))
-    if strategy == "antifafm_song_catalog":
-        title = f"{raw_seed} | antifaFM LEGO Session"[:96]
-        brand_url = str(profile.get("brand_url") or "https://antifaFM.com")
-        desc = (
-            f"{raw_seed} — original rights-verified radio cut from {brand_url}.\n\n"
-            f"Listen 24/7 at {brand_url}\n\n"
-            + " ".join(tags)
-        )
-    else:
-        src_id = str(candidate["source_id"])
-        src_title = _sanitize_studio_text(str(candidate.get("source_title") or raw_seed))
-        prefix = "EDUIT / FoundUps: " if any("eduit" in t.lower() or "esingularity" in t.lower() for t in (candidate.get("topic_tags") or ())) else ""
-        title = f"{prefix}{raw_seed}"[:96]
-        if len(title) < 12:
-            title = f"{src_title[:78]} | Highlight"
-        desc = (
-            f"{raw_seed}\n\n"
-            f"Condensed from original broadcast \"{src_title}\": https://www.youtube.com/watch?v={src_id}\n\n"
-            + " ".join(tags)
-        )
-    return (_sanitize_studio_text(title)[:98], _sanitize_studio_text(desc)[:4800])
 
 
 def evaluate_daily_feeder_wsp15_task(
@@ -162,6 +112,7 @@ def evaluate_daily_feeder_wsp15_task(
         "minted_today": minted_today,
         "candidate_preview": {
             "strategy": cand["strategy"],
+            "content_type": cand["content_type"],
             "source_channel_key": cand["source_channel_key"],
             "source_id": cand["source_id"],
             "lineage_key": cand["lineage_key"],
@@ -240,10 +191,14 @@ def execute_daily_channel_mint(
     visual_rights_verified: bool = False,
     acquire_missing_pc_video: bool = False,
     upload_to_studio: bool = False,
+    schedule_on_studio: Optional[bool] = None,
+    announce_on_social: Optional[bool] = None,
     uploader_fn: Optional[Callable[..., Any]] = None,
+    scheduler_fn: Optional[Callable[..., Any]] = None,
+    social_announcer_fn: Optional[Callable[..., Any]] = None,
     now_utc: Optional[datetime] = None,
 ) -> Dict[str, Any]:
-    """Render (and optionally Unlisted-upload via Studio DOM) 1 daily video for ``channel_entry``."""
+    """Render, optionally upload + immediately schedule on Studio, and queue/dispatch social announcement."""
     if stop_active("global"):
         return {"ok": False, "status": "blocked_stop_active"}
 
@@ -269,43 +224,10 @@ def execute_daily_channel_mint(
     if cand is None:
         return {"ok": False, "status": "no_unconsumed_candidate", "channel_key": ch_key}
 
-    digest_tok = hashlib.sha256(f"{ch_key}|{day_key}|{cand['lineage_key']}".encode("utf-8")).hexdigest()[:10]
-    job_id = f"{day_key.replace('-', '')}__{ch_key}__{digest_tok}"
-    out_root = Path(staging_dir or DEFAULT_STAGING_DIR).resolve() / ch_key
-    out_root.mkdir(parents=True, exist_ok=True)
-    out_mp4 = out_root / f"{job_id}.mp4"
-    if out_mp4.exists():
-        out_mp4.unlink()
-
     strategy = str(cand["strategy"])
-    if strategy == "antifafm_song_catalog":
-        song = cand["song_record"]
-        eff_clips = list(visual_clip_paths)
-        eff_verified = bool(visual_rights_verified)
-        if not eff_clips and (use_cutaway_broll or profile.get("default_visual_mode") == "clip_montage"):
-            cut_pol = load_cutaway_policy(policy)
-            eff_clips = CutawayClipsInventory(cutaway_inventory_path or cut_pol["inventory_path"]).select_cutaway_media_paths(
-                video_cache_dir=cache_path, topic_hints=cand.get("topic_tags") or (), max_clips=3
-            )
-            eff_verified = bool(eff_clips)
-        v_mode = "clip_montage" if (eff_clips and eff_verified) else "lego_stepped"
-        prov = render_antifafm_music_video(
-            song, out_mp4, visual_mode=v_mode, orientation="portrait",
-            visual_clip_paths=eff_clips, visual_rights_verified=eff_verified,
-            max_duration_sec=float(cand["end_sec"]), stepped_fps=8,
-        )
-        out_sha = str(prov["output_video_sha256"])
-        dedup = check_duplicate_delivery(out_sha, led.known_output_sha256s())
-        if not dedup["allow_upload"]:
-            out_mp4.unlink(missing_ok=True)
-            raise FileExistsError(f"Duplicate rendered video SHA256 refused: {out_sha}")
-        AntifaFMSongRotationLedger(song_rotation_ledger_path).record_production(
-            song_id=song.song_id,
-            format_kind="clip_short" if v_mode == "clip_montage" else "lego_short",
-            output_video_sha256=out_sha,
-            output_path=out_mp4,
-        )
-    else:
+    content_type = str(cand["content_type"])
+    media_p: Optional[Path] = None
+    if strategy != "antifafm_song_catalog":
         media_p = Path(str(cand["media_path"]))
         if not cand["pc_media_ready"]:
             if not acquire_missing_pc_video:
@@ -324,76 +246,123 @@ def execute_daily_channel_mint(
             )
             media_p = Path(str(acq["media_path"]))
 
-        probe = probe_media_artifact(media_p)
-        full_dur = float(probe["container_duration_sec"])
-        st_s = max(0.0, min(float(cand["start_sec"]), max(0.0, full_dur - 5.0)))
-        end_s = min(full_dur, max(st_s + 4.0, min(float(cand["end_sec"]), st_s + 56.0)))
-        idoc = cand.get("index_doc")
-        cues = extract_verbatim_cues_from_video_index(idoc, clip_start_sec=st_s, clip_end_sec=end_s) if isinstance(idoc, Mapping) else []
-        seg = EditorialSegmentSpec(
-            source_path=str(media_p),
-            start_sec=round(st_s, 3),
-            end_sec=round(end_s, 3),
-            header_left=ch_key.upper(),
-            header_right=f"SRC {cand['source_id'][:6]}",
-            credit_line=f"Source: youtu.be/{cand['source_id']}",
-        )
-        end_card = EndCardSpec(
-            duration_sec=3.0,
-            badge_left=ch_key.upper(),
-            badge_right="0102 ARCHIVE",
-            eyebrow="FULL BROADCAST LINK IN DESCRIPTION",
-            headline=str(cand["title_seed"])[:68],
-            provenance_subline=f"Original recording: youtube.com/watch?v={cand['source_id']}",
-            credit_line="FoundUps Video Lab • Verbatim Archive Cut",
-        )
-        prov = assemble_editorial_short(
-            job_id=job_id,
-            target_channel_key=ch_key,
-            segments=[seg],
-            captions=cues,
-            output_path=out_mp4,
-            made_for_kids=False,
-            contains_synthetic_media=False,
-            end_card=end_card,
-        )
-        out_sha = str(prov["output_video_sha256"])
-        dedup = check_duplicate_delivery(out_sha, led.known_output_sha256s())
-        if not dedup["allow_upload"]:
-            out_mp4.unlink(missing_ok=True)
-            raise FileExistsError(f"Duplicate rendered video SHA256 refused: {out_sha}")
+    digest_tok = hashlib.sha256(f"{ch_key}|{day_key}|{cand['lineage_key']}".encode("utf-8")).hexdigest()[:10]
+    job_id = f"{day_key.replace('-', '')}__{ch_key}__{digest_tok}"
+    out_root = Path(staging_dir or DEFAULT_STAGING_DIR).resolve() / ch_key
+    out_root.mkdir(parents=True, exist_ok=True)
+    out_mp4 = out_root / f"{job_id}.mp4"
+    if out_mp4.exists():
+        out_mp4.unlink()
 
-    title, description = _compose_mint_metadata(profile, cand, index_root=idx_path)
+    rendered = render_mint_candidate_media(
+        profile=profile,
+        candidate=cand,
+        job_id=job_id,
+        out_mp4=out_mp4,
+        ledger=led,
+        media_path=media_p,
+        video_cache_dir=cache_path,
+        song_rotation_ledger_path=song_rotation_ledger_path,
+        cutaway_inventory_path=cutaway_inventory_path,
+        use_cutaway_broll=use_cutaway_broll,
+        visual_clip_paths=visual_clip_paths,
+        visual_rights_verified=visual_rights_verified,
+        policy=policy,
+    )
+    out_sha = str(rendered["output_video_sha256"])
+    yt_chapters = str(rendered.get("youtube_chapters") or "")
+    title, description = compose_mint_metadata(
+        profile, cand, index_root=idx_path, youtube_chapters=yt_chapters
+    )
+
     slot_preview = None
     if re.fullmatch(r"UC[\w-]{22}", profile["channel_id"], re.ASCII):
         try:
             slot_preview = plan_daily_digestion_schedule(
                 channel_id=profile["channel_id"],
-                candidates=[{"job_id": job_id, "format": cand["content_type"], "source_video_id": cand["source_id"], "output_video_sha256": out_sha}],
+                candidates=[{"job_id": job_id, "format": content_type, "source_video_id": cand["source_id"], "output_video_sha256": out_sha}],
                 channel_tz=profile["timezone"],
-                content_type=str(cand["content_type"]),
+                content_type=content_type,
                 max_per_day=1,
                 tracker_storage_dir=scheduler_mem_dir,
             )
         except Exception:
             slot_preview = None
 
+    eff_schedule = (
+        bool(schedule_on_studio)
+        if isinstance(schedule_on_studio, bool)
+        else (bool(upload_to_studio) and bool(profile.get("auto_schedule_upload", False)) and uploader_fn is None)
+    )
+    eff_announce = (
+        bool(announce_on_social)
+        if isinstance(announce_on_social, bool)
+        else bool(profile.get("announce_social", False) and upload_to_studio)
+    )
+
     yt_vid: Optional[str] = None
     upload_status = "staged_local"
+    scheduled_receipt: Optional[Dict[str, Any]] = None
+    social_receipt: Optional[Dict[str, Any]] = None
+
     if upload_to_studio:
         up_fn = uploader_fn or upload_video_via_studio_dom
-        up_res = up_fn(
-            channel_key=ch_key,
-            video_path=out_mp4,
-            title=title,
-            description=description,
-            made_for_kids=False,
-            visibility="unlisted",
-            content_type=str(cand["content_type"]),
-            allow_public=False,
-        )
+        up_kw: Dict[str, Any] = {
+            "channel_key": ch_key,
+            "video_path": out_mp4,
+            "title": title,
+            "description": description,
+            "made_for_kids": False,
+            "visibility": "unlisted",
+            "content_type": content_type,
+            "allow_public": False,
+        }
+        if up_fn is upload_video_via_studio_dom and eff_schedule:
+            up_kw["release_dae_lease"] = False
+        up_res = up_fn(**up_kw)
         yt_vid = getattr(up_res, "video_id", None) if not isinstance(up_res, Mapping) else up_res.get("video_id")
         upload_status = "uploaded_unlisted"
+
+        if eff_schedule and yt_vid:
+            sch_fn = scheduler_fn or schedule_video_via_studio_dom
+            sch_res = sch_fn(
+                channel_key=ch_key,
+                video_ids=[str(yt_vid)],
+                content_type=content_type,
+                update_metadata=False,
+                tracker_storage_dir=Path(scheduler_mem_dir) if scheduler_mem_dir is not None else None,
+                release_dae_lease=True,
+            )
+            scheduled_receipt = sch_res.to_dict() if hasattr(sch_res, "to_dict") else dict(sch_res)
+            if scheduled_receipt.get("saved_state_verified"):
+                upload_status = "scheduled_studio"
+
+    if eff_announce and yt_vid:
+        try:
+            ann_fn = social_announcer_fn
+            if ann_fn is None:
+                from modules.platform_integration.social_media_orchestrator.src.video_social_announcer import (
+                    queue_or_dispatch_video_announcement,
+                )
+
+                ann_fn = queue_or_dispatch_video_announcement
+            first_sched = ((scheduled_receipt or {}).get("scheduled") or [None])[0] or {}
+            social_receipt = ann_fn(
+                channel_key=ch_key,
+                channel_id=profile["channel_id"],
+                video_id=str(yt_vid),
+                title=title,
+                description=description,
+                content_type=content_type,
+                visibility="scheduled" if upload_status == "scheduled_studio" else "unlisted",
+                schedule_et=first_sched.get("schedule_et"),
+                scheduled_date=first_sched.get("date"),
+                scheduled_time=first_sched.get("time"),
+                platforms=tuple(profile.get("social_platforms") or ("linkedin", "x_twitter", "facebook")),
+            )
+        except Exception as soc_exc:
+            logger.warning("[VIDEO-LAB] Social announcement queue/dispatch error for %s: %s", yt_vid, soc_exc)
+            social_receipt = {"ok": False, "error": str(soc_exc)}
 
     receipt = led.record_mint(
         ch_key,
@@ -403,7 +372,7 @@ def execute_daily_channel_mint(
         source_id=str(cand["source_id"]),
         output_video_sha256=out_sha,
         output_path=out_mp4,
-        content_type=str(cand["content_type"]),
+        content_type=content_type,
         youtube_video_id=yt_vid,
         status=upload_status,
         channel_tz=profile["timezone"],
@@ -413,6 +382,7 @@ def execute_daily_channel_mint(
         "ok": True,
         "status": upload_status,
         "channel_key": ch_key,
+        "content_type": content_type,
         "job_id": job_id,
         "strategy": strategy,
         "source_id": cand["source_id"],
@@ -421,8 +391,11 @@ def execute_daily_channel_mint(
         "output_video_sha256": out_sha,
         "title": title,
         "description": description,
+        "youtube_chapters": yt_chapters,
         "youtube_video_id": yt_vid,
         "slot_preview": slot_preview,
+        "scheduled_receipt": scheduled_receipt,
+        "social_announcement": social_receipt,
         "receipt": receipt,
     }
 
@@ -431,6 +404,8 @@ def run_daily_feeder_cycle(
     *,
     role: str = "shorts",
     upload_to_studio: bool = False,
+    schedule_on_studio: Optional[bool] = None,
+    announce_on_social: Optional[bool] = None,
     policy: Optional[Mapping[str, Any]] = None,
     ledger: Optional[DailyFeederLedger] = None,
     now_utc: Optional[datetime] = None,
@@ -456,7 +431,13 @@ def run_daily_feeder_cycle(
             results[key] = {"status": "skipped_not_eligible", "next_stage": (ev.get("wsp15_next_action") or {}).get("stage")}
             continue
         results[key] = execute_daily_channel_mint(
-            ch, policy=policy, ledger=ledger, upload_to_studio=upload_to_studio, now_utc=now_utc
+            ch,
+            policy=policy,
+            ledger=ledger,
+            upload_to_studio=upload_to_studio,
+            schedule_on_studio=schedule_on_studio,
+            announce_on_social=announce_on_social,
+            now_utc=now_utc,
         )
     return {"ok": True, "channels": results}
 
@@ -472,12 +453,25 @@ def _cli_main() -> int:
     parser.add_argument("--channel-key", help="Single channel key to mint")
     parser.add_argument("--cycle", action="store_true", help="Run daily feeder cycle across all registered channels")
     parser.add_argument("--upload-to-studio", action="store_true")
+    parser.add_argument("--schedule-on-studio", action="store_true")
+    parser.add_argument("--announce-social", action="store_true")
     args = parser.parse_args()
+    sch_flag = True if args.schedule_on_studio else None
+    ann_flag = True if args.announce_social else None
     if args.cycle:
-        res = run_daily_feeder_cycle(upload_to_studio=bool(args.upload_to_studio))
+        res = run_daily_feeder_cycle(
+            upload_to_studio=bool(args.upload_to_studio),
+            schedule_on_studio=sch_flag,
+            announce_on_social=ann_flag,
+        )
     elif args.channel_key:
         entry = get_channel_by_key(args.channel_key) or {"key": args.channel_key}
-        res = execute_daily_channel_mint(entry, upload_to_studio=bool(args.upload_to_studio))
+        res = execute_daily_channel_mint(
+            entry,
+            upload_to_studio=bool(args.upload_to_studio),
+            schedule_on_studio=sch_flag,
+            announce_on_social=ann_flag,
+        )
     else:
         parser.error("Specify --channel-key <key> or --cycle")
         return 2

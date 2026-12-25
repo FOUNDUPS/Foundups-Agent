@@ -1,5 +1,11 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-26 — Direct Studio Video Upload Scheduler, `16:9` `0102` Mashup Feeder & Social Announcer Handoff (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
+
+- Added `src/studio_dom_scheduler.py` (`schedule_video_via_studio_dom`, `< 300` lines per WSP 62) and `src/video_lab_mint_renderer.py` (`< 260` lines per WSP 62), and updated `config/video_lab_feeder_policy.json`, `src/video_lab_feeder_policy.py`, `src/video_lab_daily_feeder.py`, and `src/studio_cutaway_organizer.py` (`clear_cutaway_scheduling_hold`), keeping `scripts/reddog_backend_manifest.json` untouched (`1fe23e8c53bb4a5f6aa7cc9d28df7fe34b26237d59d2c644eda6e728b465a57b`):
+  - Configured `undaodu` and `foundups` as `content_type="upload"` (`16:9` `1280x720` condensed multi-act `0102` mashups via `analyze_speech_and_dead_space` + `plan_condensed_acts` + `render_condensed_livestream`, weaving `0:00` `Chapters:` without `#Shorts`) with `auto_schedule_upload=true` and `announce_social=true`.
+  - Chained `upload_video_via_studio_dom(..., release_dae_lease=False)` directly into `schedule_video_via_studio_dom(..., release_dae_lease=True)` so newly created `0102` mashup Video Uploads are scheduled immediately into YouTube Studio `Content -> Videos -> Scheduled` (`schedule_upload_<channel_id>.json`) for `012` inspection instead of sitting behind 233 legacy `Unlisted` uploads, then queued/dispatched across `LinkedIn`, `X`, and `Facebook` via `video_social_announcer`. WSP 00, 10, 11, 15, 22, 49, 50, 62, 71, 73, 84, 91, 97.
+
 ## 2026-12-26 — Cutaway Clip Identification, `"clips"` Playlist Routing & Fractal Mall Inventory (`S10-CUTAWAY-FRACTAL-MALL`)
 
 - Added `src/cutaway_clip_classifier.py`, `src/studio_cutaway_dom.py`, and `src/studio_cutaway_organizer.py` (all `< 430` lines per WSP 62) plus declarative `cutaway_clips` policy in `config/video_lab_feeder_policy.json`, and wired `CutawayClipsInventory` into `src/video_lab_feeder_policy.py` and `src/video_lab_daily_feeder.py`:

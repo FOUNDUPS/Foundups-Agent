@@ -1,3 +1,7 @@
+## 2026-12-26 - Direct Studio Video Upload scheduler & `16:9` `0102` mashup feeder (`S11`, offline)
+
+`test_studio_dom_scheduler_and_upload_feeder.py` verifies `schedule_video_via_studio_dom` lease acquisition, Brand-Account alignment, bounded `scheduling_channel_busy` lock retry, independent saved-slot readback, fail-closed foreign-lease / `editor_hold` retention, `clear_cutaway_scheduling_hold`, and `execute_daily_channel_mint` `1280x720` `16:9` condensed `0102` mashup FFmpeg rendering + Studio upload + immediate scheduling + `LinkedIn`/`X`/`Facebook` social announcer handoff.
+
 ## 2026-12-26 - Cutaway clip classifier, `"clips"` playlist organizer & B-roll feeder (`S10`, offline)
 
 `test_cutaway_clips_and_playlist.py` verifies `< 60s` & `"clips"` playlist cutaway classification, atomic `reconcile_unscheduled_upload_slot` cleanup of `schedule_upload_<channel_id>.json`, synthetic Studio DOM `"clips"` checkbox + `#first-container-expand-button` `Scheduled -> Unlisted` revert + reload readback + DAE lease release, fail-closed Brand-Account `CHANNEL_ID` mismatch refusal, and `discover_channel_mint_candidate` primary-source exclusion + `CutawayClipsInventory.select_cutaway_media_paths` B-roll selection.

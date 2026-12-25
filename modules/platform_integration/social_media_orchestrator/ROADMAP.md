@@ -1,3 +1,7 @@
+## `012` Digital Twin Video Release Social Announcer (`S11`) — 2026-12-26
+
+Added `UnifiedFacebookInterface` / `AntiDetectionFacebook`, `TabIsolatedLinkedInPoster`, `TabIsolatedXPoster`, and `video_social_announcer` (`queue_or_dispatch_video_announcement`, `dispatch_due_video_announcements` hooked into `SocialMediaDAE.run`), plus corrected `UnDaoDu` numeric LinkedIn ID (`68706058`) and `enable_facebook: true` in declarative routing configs without altering RedDog's sealed backend manifest. Live outward social dispatch remains gated by `YT_SOCIAL_ANNOUNCE_LIVE_ENABLED` and authenticated platform sessions/tokens.
+
 ## Bounded editorial review layer - 2026-11-18
 
 Local review/refinement contracts and existing-harness benchmark-task projection

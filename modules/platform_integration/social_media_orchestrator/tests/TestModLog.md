@@ -1,3 +1,7 @@
+## 2026-12-26 — `012` Digital Twin Facebook, X & LinkedIn video social announcer (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
+
+- Added `test_video_social_announcer_and_facebook.py` (4 offline cases): `compose_012_digital_twin_announcement` channel-authentic `012` Digital Twin voice, `0:00` chapters, and `<= 280`-char X truncation; `channels_config.json` / `channel_routing.json` `UnDaoDu` LinkedIn `68706058` & `enable_facebook: true` verification; `UnifiedFacebookInterface` Meta Graph Page API + tab-isolated `HumanBehavior` Selenium fallback + duplicate prevention; and `TabIsolatedLinkedInPoster` + `TabIsolatedXPoster` + `VideoSocialAnnouncementQueue` release-time hold & due-time dispatch preserving YouTube Studio's active tab handle untouched.
+
 ## 2026-11-18 - Canonical registry correction after hosted failure
 
 CI44186084958/test134403133146 correctly stopped at stale test registry before
