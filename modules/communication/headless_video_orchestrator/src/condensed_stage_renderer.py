@@ -281,6 +281,26 @@ def _render_act_chunk(
     )
 
 
+def _rollup_chunks_for_stitch(chunks: Sequence[Path], tmp_dir: Path, *, batch_size: int = 16) -> list[Path]:
+    """Losslessly roll up >24 rendered chunks via stream-copied stitch_multi_act_story batches."""
+    current = list(chunks)
+    round_idx = 0
+    while len(current) > 24:
+        round_idx += 1
+        rolled: list[Path] = []
+        for b_idx in range(0, len(current), batch_size):
+            batch = current[b_idx : b_idx + batch_size]
+            if len(batch) == 1:
+                rolled.append(batch[0])
+                continue
+            b_out = tmp_dir / f"rollup_r{round_idx}_{b_idx:03d}.mp4"
+            res = stitch_multi_act_story(batch, b_out, normalize_loudness_lufs=None)
+            Path(res["manifest_path"]).unlink(missing_ok=True)
+            rolled.append(b_out)
+        current = rolled
+    return current
+
+
 def render_condensed_livestream(
     media_path: str | Path,
     condensed_plan: Mapping[str, Any],
@@ -348,8 +368,9 @@ def render_condensed_livestream(
                 timeout=180,
             )
         else:
+            rolled_chunks = _rollup_chunks_for_stitch(chunk_mp4s, tmp)
             stitch_res = stitch_multi_act_story(
-                chunk_mp4s, out_file, normalize_loudness_lufs=target_lufs
+                rolled_chunks, out_file, normalize_loudness_lufs=target_lufs
             )
             Path(stitch_res["manifest_path"]).unlink(missing_ok=True)
 

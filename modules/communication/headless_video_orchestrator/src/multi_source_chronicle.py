@@ -22,6 +22,7 @@ from .condensed_stage_renderer import (
     DEFAULT_SIGNAL_KEYWORDS,
     _draw_condensed_stage_overlay,
     _render_act_chunk,
+    _rollup_chunks_for_stitch,
     plan_condensed_acts,
 )
 from .historical_emergence import format_chapter_timestamp
@@ -162,19 +163,21 @@ def condense_multi_source_chronicle(
     chronicle_title: str,
     signal_keywords: Sequence[str] = DEFAULT_SIGNAL_KEYWORDS,
     divider_duration_sec: float = 2.6,
+    max_spans_per_chunk: int = 12,
     dynamic_zoom: bool = True,
     target_lufs: float = -14.0,
 ) -> dict[str, Any]:
     """Condense and mash 2..12 source recordings into one 1280x720 16:9 chronicle upload."""
     if len(sources) < 2 or len(sources) > 12:
         raise ValueError("condense_multi_source_chronicle requires 2..12 ChronicleSourceSpec entries")
+    if max_spans_per_chunk < 1:
+        raise ValueError("max_spans_per_chunk must be >= 1")
 
     out_file = Path(output_path).resolve()
     if out_file.exists():
         raise FileExistsError(f"Refusing overwrite of chronicle output: {out_file}")
     out_file.parent.mkdir(parents=True, exist_ok=True)
 
-    max_spans_per_chunk = 12
     all_rights_verified = all(s.rights_state == "RIGHTS_VERIFIED" for s in sources)
     eff_rights = "RIGHTS_VERIFIED" if all_rights_verified else "RIGHTS_PENDING_OFFLINE_REVIEW_ONLY"
 
@@ -325,7 +328,8 @@ def condense_multi_source_chronicle(
                 }
             )
 
-        stitch_res = stitch_multi_act_story(chunk_mp4s, out_file, normalize_loudness_lufs=target_lufs)
+        rolled_chunks = _rollup_chunks_for_stitch(chunk_mp4s, tmp)
+        stitch_res = stitch_multi_act_story(rolled_chunks, out_file, normalize_loudness_lufs=target_lufs)
         Path(stitch_res["manifest_path"]).unlink(missing_ok=True)
 
     out_probe = probe_media_artifact(out_file)

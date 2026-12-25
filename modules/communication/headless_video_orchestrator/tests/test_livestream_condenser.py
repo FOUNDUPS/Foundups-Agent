@@ -185,18 +185,20 @@ def test_condense_multi_source_chronicle_mashes_multiple_videos_with_dividers_an
             rights_state="RIGHTS_VERIFIED",
         ),
     ]
+    # Repeat 7 synthetic sources with max_spans_per_chunk=1 (>24 rendered chunks) to exercise lossless rollup
     out_mp4 = tmp_path / "chronicle" / "trilogy_mashup.mp4"
     res = condense_multi_source_chronicle(
-        sources,
+        [*sources, *sources, *sources, sources[0]],
         out_mp4,
         job_id="job_trilogy_test",
         target_channel_key="undaodu",
         chronicle_title="4.4.25 Emergence Trilogy",
         divider_duration_sec=1.5,
+        max_spans_per_chunk=1,
     )
     assert out_mp4.is_file()
     assert Path(res["manifest_path"]).is_file()
-    assert res["source_count"] == 2
+    assert res["source_count"] == 7
     assert res["rights_state"] == "RIGHTS_PENDING_OFFLINE_REVIEW_ONLY"
     assert res["publish_eligible"] is False
     assert res["youtube_chapters"].startswith("0:00 PART I")
