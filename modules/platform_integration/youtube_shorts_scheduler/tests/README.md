@@ -1,3 +1,7 @@
+## 2026-12-25 - Declarative WSP 15 daily content feeder (`S09B`, offline)
+
+`test_video_lab_daily_feeder.py` verifies declarative exclusion of `us_story_time` and `made_for_kids: true` channels (preserving `channel_complete_timeout`), `antifafm` non-repeating song rotation + 1/day `DailyFeederLedger` quota, `foundups` cross-archive `EDUIT`/`eSingularity` candidate discovery from `undaodu`, `move2japan` top-cohort selection with hornet/nature subchannel routing to `hornethunter`, `Unlisted`-only `uploader_fn` handoff, and WSP 15 `MPS=16` (`unlisted_buffer_depleted`) vs `MPS=12` (`daily_goal_gated_mint`) prioritization.
+
 ## 2026-12-25 - Direct PC-to-Studio Brand-Account DOM uploader (offline)
 
 `test_studio_dom_uploader.py` verifies `src.studio_dom_uploader.upload_video_via_studio_dom` offline using synthetic Studio DOM and `OperatorCommandQueue` fixtures: exact Brand-Account `CHANNEL_ID` gating before `<input type="file">`, SHA-256 duplicate prevention and durable `unknown` locks on interrupted transfers, `<`/`>` and public-visibility policy gates, independent catalog readback, and sanctioned DAEmon lease release.
