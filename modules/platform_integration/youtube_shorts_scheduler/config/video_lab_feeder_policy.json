@@ -19,7 +19,17 @@
     "max_per_day": 1,
     "min_unlisted_buffer": 3,
     "content_type": "short",
-    "short_target_duration_sec": 48.0
+    "short_target_duration_sec": 48.0,
+    "upload_target_duration_sec": 180.0,
+    "upload_window_span_sec": 600.0,
+    "strip_music": true,
+    "auto_schedule_upload": false,
+    "announce_social": false,
+    "social_platforms": [
+      "linkedin",
+      "x_twitter",
+      "facebook"
+    ]
   },
   "channels": {
     "us_story_time": {
@@ -38,6 +48,8 @@
       "max_per_day": 1,
       "min_unlisted_buffer": 3,
       "short_target_duration_sec": 54.0,
+      "auto_schedule_upload": true,
+      "announce_social": true,
       "brand_url": "https://antifaFM.com",
       "default_hashtag": "#AntifaFMcom"
     },
@@ -49,10 +61,15 @@
       ],
       "historical_manifest": "memory/video_lab/historical_emergence_targets.json",
       "catalog_path": "public/member/mall-video-catalog.json",
-      "content_type": "short",
+      "content_type": "upload",
       "max_per_day": 1,
       "min_unlisted_buffer": 3,
       "short_target_duration_sec": 52.0,
+      "upload_target_duration_sec": 180.0,
+      "upload_window_span_sec": 600.0,
+      "strip_music": true,
+      "auto_schedule_upload": true,
+      "announce_social": true,
       "default_hashtag": "#0102"
     },
     "foundups": {
@@ -79,10 +96,15 @@
         "reddog"
       ],
       "catalog_path": "public/member/mall-video-catalog.json",
-      "content_type": "short",
+      "content_type": "upload",
       "max_per_day": 1,
       "min_unlisted_buffer": 3,
       "short_target_duration_sec": 52.0,
+      "upload_target_duration_sec": 180.0,
+      "upload_window_span_sec": 600.0,
+      "strip_music": true,
+      "auto_schedule_upload": true,
+      "announce_social": true,
       "default_hashtag": "#FoundUps"
     },
     "move2japan": {
@@ -110,6 +132,8 @@
       "max_per_day": 1,
       "min_unlisted_buffer": 3,
       "short_target_duration_sec": 50.0,
+      "auto_schedule_upload": true,
+      "announce_social": true,
       "default_hashtag": "#Move2Japan"
     },
     "hornethunter": {
@@ -133,6 +157,8 @@
       "max_per_day": 1,
       "min_unlisted_buffer": 2,
       "short_target_duration_sec": 48.0,
+      "auto_schedule_upload": true,
+      "announce_social": true,
       "default_hashtag": "#hornethuntercom"
     }
   }

@@ -1,3 +1,7 @@
+## 2026-12-26 — Direct Studio Video Upload scheduler & `16:9` `0102` mashup daily feeder (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
+
+- Added `test_studio_dom_scheduler_and_upload_feeder.py` (4 offline cases): `schedule_video_via_studio_dom` lease acquisition + `scheduling_channel_busy` lock retry + `YouTubeShortsScheduler` `content_type="upload"` delegation + index weave + lease release; fail-closed foreign-lease refusal & `editor_hold` lease retention; `undaodu` `1280x720` `16:9` condensed `0102` mashup FFmpeg render (`0:00` `Chapters:`, no `#Shorts`) + upload + immediate schedule + `LinkedIn`/`X`/`Facebook` announcement queue handoff; and `clear_cutaway_scheduling_hold` `clear_video_policy` command emission.
+
 ## 2026-12-26 — Cutaway clip identification, `"clips"` playlist organizer & Fractal Mall B-roll inventory (`S10-CUTAWAY-FRACTAL-MALL`)
 
 - Added `test_cutaway_clips_and_playlist.py` (5 offline cases): `< 60s` / `"clips"` cutaway vs standalone long-form classification; `reconcile_unscheduled_upload_slot` removal of occupied slot and unknown reservation while preserving sibling bookings; end-to-end mocked Studio DOM `"clips"` assignment + `#first-container-expand-button` `Scheduled -> Unlisted` revert + persisted reload readback + `OperatorCommandQueue` scheduling hold & lease release; Brand-Account `CHANNEL_ID` mismatch refusal with zero DOM mutations; and `video_lab_feeder_policy` primary-source cutaway exclusion + `select_cutaway_media_paths` B-roll matching.

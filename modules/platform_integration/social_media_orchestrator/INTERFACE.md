@@ -7,6 +7,15 @@
 
 ## Public API
 
+### `012` Digital Twin Video Social Announcer & Unified Facebook Interface (`S11`, 2026-12-26)
+
+- **`UnifiedFacebookInterface` (`src/unified_facebook_interface.py`) & `AntiDetectionFacebook` (`src/facebook_anti_detection_poster.py`)**:
+  - `await UnifiedFacebookInterface().post_to_facebook(FacebookPostRequest(...)) -> FacebookPostResult`: deduplicates per `(content_type, page, duplicate_check_key)` in `memory/unified_facebook_history.json` and delegates to Meta Graph Page API (`/{page_id}/feed`) or tab-isolated `HumanBehavior` browser composer (`isolated_browser_tab`).
+- **`TabIsolatedLinkedInPoster` & `TabIsolatedXPoster` (`src/social_tab_adapters.py`)**:
+  - Non-hijacking tab-isolated adapters honoring numeric `company_id` on LinkedIn (`68706058`, `104834798`, `1263645`) and `publish_verified_x` API-first + tab-isolated `012` `HumanBehavior` X posting (`<= 280` chars).
+- **`compose_012_digital_twin_announcement(...)`, `queue_or_dispatch_video_announcement(...)`, & `dispatch_due_video_announcements(...)` (`src/video_social_announcer.py`)**:
+  - Composes channel-authentic `012` Digital Twin copy (`watch_url`, `linkedin`, `x_twitter`, `facebook`), persists release-time records in `memory/video_social_announcements.json`, and dispatches due announcements on each `SocialMediaDAE` cycle when `YT_SOCIAL_ANNOUNCE_LIVE_ENABLED=true`.
+
 ### Bounded editorial review (local prototype)
 
 `src/content/editorial_review.py:evaluate_editorial_cycle(brief, topic_id, rounds)`

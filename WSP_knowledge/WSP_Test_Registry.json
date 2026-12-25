@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1991,
+  "total_tests": 1993,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -25169,6 +25169,19 @@
       "description": "Offline evidence for the API publication boundary; no application bootstrap.\n\nLoad the actual three owned leaves with inert package parents, use injected fake\nclients, and keep all SQLite effects inside each test's disposable directory.\nRun this file directly; do not discover the mixed live integration directory."
     },
     {
+      "id": "test::modules::platform_integration::social_media_orchestrator::tests::test_video_social_announcer_and_facebook",
+      "path": "modules/platform_integration/social_media_orchestrator/tests/test_video_social_announcer_and_facebook.py",
+      "owner": "modules/platform_integration/social_media_orchestrator",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-social-media-orchestrator-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline unit tests for 012 Digital Twin Facebook, X, and LinkedIn Video Announcer (S11)."
+    },
+    {
       "id": "test::modules::platform_integration::stream_resolver::scripts::test_live_detection",
       "path": "modules/platform_integration/stream_resolver/scripts/test_live_detection.py",
       "owner": "modules/platform_integration/stream_resolver",
@@ -26503,6 +26516,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Frozen stream selection and mandatory calendar boundaries with synthetic DOMs."
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_studio_dom_scheduler_and_upload_feeder",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_studio_dom_scheduler_and_upload_feeder.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline tests for Direct Studio Video Upload Scheduler & 16:9 0102 Mashup Feeder (S11)."
     },
     {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_studio_dom_uploader",

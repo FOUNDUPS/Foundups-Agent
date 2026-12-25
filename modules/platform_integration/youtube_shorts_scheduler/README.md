@@ -1,5 +1,13 @@
 # YouTube Shorts Scheduler
 
+## Direct Studio Video Upload Scheduling & `16:9` `0102` Mashup Social Handoff (`S11`) — 2026-12-26
+
+`src.studio_dom_scheduler` (`schedule_video_via_studio_dom`) and `src.video_lab_mint_renderer` concatenate `16:9` condensed `0102` mashup creation, direct Studio upload, immediate `Content -> Videos -> Scheduled` placement, and `012` Digital Twin cross-platform social announcements (`LinkedIn`, `X`, `Facebook`) into `src.video_lab_daily_feeder`:
+
+- **`undaodu` & `foundups` `16:9` `0102` Mashup Video Uploads (`content_type="upload"`)**: Declaratively configured in `config/video_lab_feeder_policy.json` to condense non-repeating `600s` livestream windows via `analyze_speech_and_dead_space` + `plan_condensed_acts` + `render_condensed_livestream` (`1280x720`, `-14 LUFS`, `0:00` `Chapters:` woven into description without `#Shorts`).
+- **Immediate Post-Upload Scheduling (`schedule_video_via_studio_dom`)**: Chains directly after `upload_video_via_studio_dom` under one unbroken `OperatorCommandQueue.pause_studio` handoff lease, delegating exact `video_ids` to `YouTubeShortsScheduler(..., content_type="upload")` so newly created `0102` mashups never sit unscheduled behind legacy `Unlisted` backlogs and appear immediately in YouTube Studio `Content -> Videos -> Scheduled` for `012` inspection.
+- **`012` Digital Twin Social Announcement Queue**: Automatically hands scheduled/uploaded releases to `social_media_orchestrator.src.video_social_announcer.queue_or_dispatch_video_announcement` across `LinkedIn`, `X`, and `Facebook`.
+
 ## Cutaway Clip Identification, `"clips"` Playlist Routing & Fractal Mall Inventory (`S10`) — 2026-12-26
 
 `src.cutaway_clip_classifier`, `src.studio_cutaway_dom`, and `src.studio_cutaway_organizer` identify short horizontal building-block clips on `/videos/upload` (declaratively configured under `cutaway_clips` in `config/video_lab_feeder_policy.json`: `< min_standalone_upload_duration_sec` [`60.0s`], `"clips"` playlist membership, or Ask Studio `asset_role == "cutaway_clip"`):

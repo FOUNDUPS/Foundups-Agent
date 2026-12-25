@@ -45,6 +45,7 @@ __all__ = [
     "StudioCutawayBlocked",
     "StudioCutawayError",
     "assign_playlist_on_detail_page",
+    "clear_cutaway_scheduling_hold",
     "designate_studio_cutaway_clip",
     "enqueue_cutaway_scheduling_hold",
     "inspect_studio_video_cutaway_state",
@@ -102,6 +103,32 @@ def enqueue_cutaway_scheduling_hold(
             "ttl_seconds": max(60, min(86400, int(ttl_seconds))),
             "context": "0102 cutaway clip in clips playlist; keep Unlisted out of standalone schedule.",
         },
+    }
+    return enqueue_operator_command(
+        cmd,
+        command_path=command_path,
+        acknowledgement_path=acknowledgement_path,
+    )
+
+
+def clear_cutaway_scheduling_hold(
+    policy_id: str,
+    *,
+    command_path: Optional[Path] = None,
+    acknowledgement_path: Optional[Path] = None,
+) -> str:
+    """Enqueue ``clear_video_policy`` for a previously placed cutaway scheduling hold."""
+    from modules.communication.livechat.src.operator_command_queue import (
+        enqueue_operator_command,
+    )
+
+    clean_pid = str(policy_id or "").strip()
+    if not clean_pid:
+        raise ValueError("policy_id_required")
+    cmd = {
+        "id": f"clear-{clean_pid[:48]}-{uuid.uuid4().hex[:8]}",
+        "action": "clear_video_policy",
+        "payload": {"policy_id": clean_pid},
     }
     return enqueue_operator_command(
         cmd,
