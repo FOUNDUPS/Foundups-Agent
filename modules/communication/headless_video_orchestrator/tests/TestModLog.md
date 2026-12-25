@@ -1,5 +1,10 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-25 — AntifaFM 300-song catalog rotation & LEGO/clip music-video factory offline suite (`S09A`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests -o addopts=""`
+Scope: Added `test_antifafm_song_catalog_and_mv.py` verifying `discover_antifafm_songs` ranking across `whisper_stt_ms` (`lyrics_cache.db`), `ffcpln_lyrics_proportional` (`ffcpln_lyrics.db`), and untranscribed MP3s, non-repeating `AntifaFMSongRotationLedger` epoch traversal & `StopIteration` guard, deterministic `lego_stepped` and `clip_montage` FFmpeg music-video renders passing `verify_rendered_output` (`TECHNICAL_DECODE_PASSED_REVIEW_REQUIRED`), and fail-closed `PermissionError` / `RuntimeError` (`FAILED_TECHNICAL_VERIFICATION`) on non-`RIGHTS_VERIFIED` tracks or frozen/black B-roll.
+
 ## 2026-12-25 — Multi-source condensed chronicle mashup offline suite (`S07-TRILOGY`)
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests -o addopts=""`
