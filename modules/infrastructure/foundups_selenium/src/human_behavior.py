@@ -126,8 +126,10 @@ class HumanBehavior:
         """
         Move mouse to element with human-like Bezier curve path.
         """
-        viewport_width = self.driver.execute_script("return window.innerWidth")
-        viewport_height = self.driver.execute_script("return window.innerHeight")
+        raw_vw = self.driver.execute_script("return window.innerWidth")
+        raw_vh = self.driver.execute_script("return window.innerHeight")
+        viewport_width = int(raw_vw) if isinstance(raw_vw, (int, float)) and raw_vw > 0 else 1280
+        viewport_height = int(raw_vh) if isinstance(raw_vh, (int, float)) and raw_vh > 0 else 720
         
         if self.last_x is None or self.last_y is None:
             current_x = viewport_width // 2
@@ -136,15 +138,17 @@ class HumanBehavior:
             current_x = self.last_x
             current_y = self.last_y
 
-        location = element.location
-        size = element.size
+        location = getattr(element, "location", None) or {"x": current_x, "y": current_y}
+        size = getattr(element, "size", None) or {"width": 24, "height": 24}
+        width = max(3, int(size.get("width") or 24))
+        height = max(3, int(size.get("height") or 24))
 
         # Target random point within element
-        offset_x = random.randint(-max(1, size['width']//3), max(1, size['width']//3))
-        offset_y = random.randint(-max(1, size['height']//3), max(1, size['height']//3))
+        offset_x = random.randint(-max(1, width // 3), max(1, width // 3))
+        offset_y = random.randint(-max(1, height // 3), max(1, height // 3))
 
-        target_x = location['x'] + size['width']//2 + offset_x
-        target_y = location['y'] + size['height']//2 + offset_y
+        target_x = int(location.get("x", current_x)) + width // 2 + offset_x
+        target_y = int(location.get("y", current_y)) + height // 2 + offset_y
 
         # Generate Bezier curve for mouse movement
         curve_points = self.bezier_curve(
@@ -197,14 +201,56 @@ class HumanBehavior:
         """Type text with human-like timing and occasional typos.
         
         Uses YT_012_TYPING_VARIANCE env var for configurable variance (default 0.5 = 50%).
+        Contenteditable Polymer surfaces (e.g. YouTube Studio Ask Studio) skip .clear()
+        and preserve exact token fidelity while maintaining 012 Bezier click + cadence.
         This is a reusable lego block for any social media DAE.
         """
         self.human_click(element)
-        element.clear()
+        is_contenteditable = False
+        try:
+            ce_attr = element.get_attribute("contenteditable")
+            is_contenteditable = isinstance(ce_attr, str) and ce_attr.strip().lower() == "true"
+        except Exception:
+            is_contenteditable = False
+
+        if not is_contenteditable:
+            element.clear()
         time.sleep(self.human_delay(0.2, 0.4))
         
         # 012 Behavior: Configurable typing variance (default 50%)
         typing_variance = float(os.getenv("YT_012_TYPING_VARIANCE", "0.5"))
+
+        if is_contenteditable and len(text) > 120:
+            # 012 natural burst cadence for long Studio contenteditable prompts:
+            # 1-3 char finger-roll bursts + space/punctuation/thinking pauses, zero lingering typos.
+            idx = 0
+            words_typed = 0
+            n = len(text)
+            while idx < n:
+                ch = text[idx]
+                if ch == " ":
+                    element.send_keys(ch)
+                    idx += 1
+                    words_typed += 1
+                    if words_typed % random.randint(10, 15) == 0:
+                        time.sleep(self.human_delay(0.26, typing_variance))
+                    else:
+                        time.sleep(self.human_delay(0.075, typing_variance + 0.1))
+                elif ch in ".,!?:;{}[]\"'":
+                    element.send_keys(ch)
+                    idx += 1
+                    time.sleep(self.human_delay(0.095, typing_variance))
+                else:
+                    burst_len = min(random.randint(1, 3), n - idx)
+                    end_idx = idx
+                    while end_idx < idx + burst_len and text[end_idx] not in " .,!?:;{}[]\"'\n":
+                        end_idx += 1
+                    chunk = text[idx:max(idx + 1, end_idx)]
+                    element.send_keys(chunk)
+                    idx += len(chunk)
+                    time.sleep(self.human_delay(0.028 * len(chunk), typing_variance))
+            time.sleep(self.human_delay(0.45, 0.5))
+            return
 
         for i, char in enumerate(text):
             if char == ' ':
@@ -214,7 +260,7 @@ class HumanBehavior:
             else:
                 delay = self.human_delay(0.064, typing_variance)  # 20% faster (was 0.08)
 
-            if random.random() < 0.05 and i > 0:
+            if not is_contenteditable and random.random() < 0.05 and i > 0:
                 # 2026-01-29: FIX - Use Keys.BACKSPACE instead of '\b'
                 # '\b' was NOT being interpreted as backspace by the browser,
                 # causing typos to remain in the final text (e.g., "btterlife" instead of "better life")
@@ -297,17 +343,17 @@ class HumanBehavior:
         time.sleep(self.human_delay(1.5, 0.6))
 
 
-# Singleton instance
+# Per-driver active instance (rebinds cleanly across dual-browser Chrome :9222 + Edge :9223)
 _human_behavior_instance = None
 
 def get_human_behavior(driver):
-    """Get or create HumanBehavior singleton (legacy name)."""
+    """Get or create HumanBehavior bound to the given driver (legacy name)."""
     global _human_behavior_instance
-    if _human_behavior_instance is None:
+    if _human_behavior_instance is None or (driver is not None and _human_behavior_instance.driver is not driver):
         _human_behavior_instance = HumanBehavior(driver)
     return _human_behavior_instance
 
 
 def get_012_behavior(driver):
-    """Get or create 012 behavior singleton (preferred name)."""
+    """Get or create 012 behavior instance bound to the given driver (preferred name)."""
     return get_human_behavior(driver)

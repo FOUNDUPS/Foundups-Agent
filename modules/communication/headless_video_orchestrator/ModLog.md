@@ -4,6 +4,15 @@
 **Domain**: `communication/`  
 **WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 84, WSP 91, WSP 97, WSP 99
 
+## 2026-12-25 — Declarative Historical Livestream Sequence Reconciler & 1/Day Digestion Planner (`S05-LAB`)
+
+- Added `src/historical_emergence.py` (`<360` lines per WSP 62) reusing `probe_media_artifact`, `extract_verbatim_cues_from_video_index`, `check_duplicate_delivery`, `archive_discovery.find_clip_reviews`, and `ScheduleTracker.preview_copy()` (WSP 84):
+  - `validate_historical_sequence_manifest` & `reconcile_historical_sequence_inventory`: Declarative `historical_sequence.v1` contract (resolving `channel_id` via env/registry indirection, failing closed on non-public recordings, and reconciling PC working media cache `memory/video_cache/<id>.mp4`, YouTube DAE `video_index` JSONs, `archive_discovery` editorial clip reviews, and staged `.provenance.json` cuts without fabricating uninspected audiovisual status).
+  - `build_digestion_candidates_from_index`: Derives `9:16` Short candidate briefs (with `verbatim_cues_ready` provenance verification) and `0:00`-chaptered `16:9` multi-act Long-Form digest briefs from verified `video_indexer` / Ask Studio timestamped segments.
+  - `plan_daily_digestion_schedule`: Previews conflict-free 1-video-a-day publication slots reusing `ScheduleTracker.preview_copy()` + `get_peak_slots_et()` and blocking raw duplicate reposts via `check_duplicate_delivery`.
+  - `get_priority_historical_unindexed_video_ids`: Feeds declarative unindexed historical archive recordings into `StudioAskIndexer` (`upload` pass) in read-only index-preservation mode.
+- Updated `src/__init__.py`, `README.md`, `INTERFACE.md`, `ROADMAP.md`, `tests/test_video_lab_bridge.py`, and `tests/TestModLog.md`.
+
 ## 2026-12-24 — Video Lab media editor/assembler bridge, 24fps telemetry, Shorts-safe assembler, and multi-act stitcher
 
 - Added `extract_24fps_audio_telemetry` (`audio_telemetry.v1`) and `measure_ebur128_loudness_and_true_peak` (`ebur128=peak=true`) to `src/media_signal_audit.py` reusing 16kHz mono PCM decoding and FFmpeg true-peak metering.

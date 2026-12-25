@@ -1,5 +1,10 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-25 — Historical sequence reconciler, Short-to-Long-Form digestion ladder, and 1/day cadence planner suite (`S05-LAB`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_headless_video_orchestrator.py modules/communication/headless_video_orchestrator/tests/test_video_lab_bridge.py -o addopts=""`
+Scope: Fail-closed rejection of non-public historical recordings (`visibility != "public"`), 4-surface reconciliation across PC `memory/video_cache`, YouTube DAE `video_index`, editorial clip reviews, and staged `.provenance.json` cuts (`PC_SOURCE_READY_FOR_INSPECTION_AND_CUTTING` vs `UNINSPECTED_AWAITING_ASK_INDEX_AND_PC_BYTES`), Short (`9:16`) + `0:00`-chaptered multi-act Long-Form (`16:9`) candidate extraction, `ScheduleTracker.preview_copy()` 1-video-a-day slot planning, duplicate render SHA-256 refusal, and priority historical unindexed target selection (`10/10` passed).
+
 ## 2026-12-24 — Video Lab bridge, Shorts-safe editorial assembler, and multi-act stitcher offline suite
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_headless_video_orchestrator.py modules/communication/headless_video_orchestrator/tests/test_video_lab_bridge.py -o addopts=""`

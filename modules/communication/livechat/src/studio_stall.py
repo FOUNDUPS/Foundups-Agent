@@ -190,6 +190,24 @@ def studio_halted():
     return activity is not None and (activity.finished or activity.stop.is_set())
 
 
+def handoff_on_draft_change(session) -> None:
+    """Pause the active Studio activity and persist a foreign_draft handoff for 012."""
+    activity = _active_studio.get()
+    if activity is None or activity.finished:
+        return
+    activity.stop.set()
+    handle = getattr(session, "window_handle", None)
+    if isinstance(handle, str) and handle:
+        from .operator_command_queue import OperatorCommandQueue
+        OperatorCommandQueue(None).pause_studio(
+            activity.browser,
+            session.channel_id,
+            session.video_id,
+            handle,
+            reason="foreign_draft",
+        )
+
+
 def studio_step(channel, video, stage, observer=None):
     activity = _active_studio.get()
     if activity is not None:
@@ -214,6 +232,64 @@ def finish_studio(dae, activity):
     with activity.lock:
         activity.owner = None
         activity.finished = True
+
+
+def returned_studio_catalog(handoff, *, should_stop=None) -> bool:
+    """Verify 012 returned the original tab to the clean target Shorts catalog."""
+    if not isinstance(handoff, dict) or (callable(should_stop) and should_stop()):
+        return False
+    browser = handoff.get("browser")
+    channel_id = handoff.get("channel_id")
+    handle = handoff.get("handle")
+    if browser not in ("chrome", "edge") or not isinstance(channel_id, str) or not isinstance(handle, str) or not handle:
+        return False
+
+    from modules.infrastructure.dependency_launcher.src import dae_dependencies as deps
+    from modules.infrastructure.foundups_selenium.src import youtube_verification as verification
+    from modules.platform_integration.youtube_shorts_scheduler.src import channel_config as catalog
+
+    port, connect_fn = {
+        "chrome": (deps.CHROME_DEBUG_PORT, deps.connect_chrome_with_retry),
+        "edge": (deps.EDGE_DEBUG_PORT, deps.connect_edge_with_retry),
+    }[browser]
+    if verification.VerificationGate(port)._path().exists():
+        return False
+    pages = [
+        p for p in verification._page_targets(port)
+        if p.get("type") == "page"
+        and not any(m in str(p.get("url") or "").lower() for m in ("chrome://glic", "chrome-untrusted://glic", "gemini.google.com/glic", "/glic"))
+    ]
+    if len(pages) != 1 or pages[0].get("id") != handle:
+        return False
+    url = str(pages[0].get("url") or "")
+    if verification._auth_page(url) or not catalog.is_index_catalog_url(url, channel_id, "short"):
+        return False
+
+    driver = connect_fn(max_retries=1, relaunch_on_fail=False)
+    if driver is None:
+        return False
+    try:
+        if (callable(should_stop) and should_stop()) or driver.current_window_handle != handle:
+            return False
+        if catalog._studio_source(driver, handle, {channel_id: {"id": channel_id}}) != (channel_id, url, "catalog"):
+            return False
+        clean_dom = driver.execute_script(
+            """
+            const open = [...document.querySelectorAll('dialog[open],[role="dialog"],[aria-modal="true"],tp-yt-paper-dialog,tp-yt-iron-dropdown')]
+                .some(el => el.getClientRects?.().length && getComputedStyle(el).display !== 'none');
+            return !open && Boolean(document.querySelector('ytcp-video-section-content, ytcp-video-row'));
+            """
+        )
+        if clean_dom is not True:
+            return False
+        if catalog.studio_channel_label(driver, channel_id, handle, url, role="shorts") is not None:
+            return False
+        return not (callable(should_stop) and should_stop())
+    finally:
+        try:
+            driver.service.stop()
+        except Exception:
+            pass
 
 
 def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) -> dict:
@@ -266,13 +342,36 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
 
         if any(_auth_page(str(p.get("url") or "")) for p in pages):
             return {"rectified": False, "reason": "auth_page_open"}
-        studio_pages = [p for p in pages if str(p.get("url") or "").startswith("https://studio.youtube.com/")]
-        if len(studio_pages) != 1:
+        non_glic_pages = [
+            p for p in pages
+            if not any(m in str(p.get("url") or "").lower() for m in ("chrome://glic", "chrome-untrusted://glic", "gemini.google.com/glic", "/glic"))
+        ]
+        studio_pages = [p for p in non_glic_pages if str(p.get("url") or "").startswith("https://studio.youtube.com/")]
+        cold_newtab_recover = False
+        if len(studio_pages) == 1:
+            target_handle = studio_pages[0].get("id")
+        elif len(studio_pages) == 0 and len(non_glic_pages) == 1 and str(non_glic_pages[0].get("url") or "").lower().startswith(
+            ("chrome://newtab", "edge://newtab", "about:blank")
+        ):
+            target_handle = non_glic_pages[0].get("id")
+            cold_newtab_recover = True
+        else:
             return {"rectified": False, "reason": "studio_tab_ambiguous"}
         driver = connect_fn(max_retries=1, relaunch_on_fail=False)
         if driver is None:
             return {"rectified": False, "reason": "driver_connect_failed"}
         owns_driver = True
+        try:
+            if target_handle and driver.current_window_handle != target_handle and target_handle in driver.window_handles:
+                driver.switch_to.window(target_handle)
+        except Exception:
+            pass
+        if cold_newtab_recover:
+            try:
+                driver.get("https://studio.youtube.com/")
+                time.sleep(2.0)
+            except Exception:
+                pass
 
     try:
         if callable(should_stop) and should_stop():

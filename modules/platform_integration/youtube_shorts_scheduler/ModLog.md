@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-25 — Declarative Historical Target Lookup for Read-Only Ask Studio Indexing (`S05-LAB`)
+
+- Added `get_priority_historical_unindexed_video_ids` to `src/dae_vitals.py` (`historical_sequence.v1` reader for `memory/video_lab/historical_emergence_targets.json`) so priority public historical livestreams are queued into `StudioAskIndexer` in read-only index-preservation mode without expanding `main.py`'s runtime closure. WSP 15, 22, 84, 97.
+
 ## 2026-12-25 — Unified Memex, WSP 15 Goal-Pivoting Spooler, 6h–12h Complete-Channel Timeout, Unlisted Pre-Optimization & 6-Process Verification Schema (`YT-DAE-S11`)
 
 - **Unified Channel Memex & WSP 15 MPS Spooler (`src/dae_vitals.py`, `skillz/dae_spool_pilot/`)**: Added canonical `memory/youtube_dae_memex.json` tracking per-channel commenting gate state, `short`/`upload` scheduled counts, furthest `horizon_end`, exact `next_pickup_slot` (`ScheduleTracker.preview_copy()`), `scheduled_unindexed_ids`, `scheduled_unoptimized_ids`, and WSP 15 4-factor MPS goal-pivoting (`schedule_refill` `P0/17` -> `scheduled_index_audit` `P1/15` -> `comment_engagement` `P1/14` -> `ask_studio_title_desc_optimize` `P1/14` -> `unlisted_pre_optimize` `P1/13` -> `catalog_archive_index` `P2/10` -> `channel_complete_timeout` `P4/4`).

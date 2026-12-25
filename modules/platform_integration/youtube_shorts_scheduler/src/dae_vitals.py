@@ -11,6 +11,7 @@ Provides real-time health monitoring for DAE operations with:
 - Console dashboard for 0102 observation
 """
 
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Dict, Any, Optional
@@ -866,6 +867,59 @@ def get_compact_memex_telemetry(scheduler_mem_dir: Optional[Path] = None) -> Dic
     return out
 
 
+def get_priority_historical_unindexed_video_ids(
+    channel_id: str,
+    channel_key: str,
+    *,
+    index_root: Optional[Path] = None,
+    targets_path: Optional[Path] = None,
+) -> List[str]:
+    """Return declarative unindexed public historical target video_ids for read-only Ask Studio indexing."""
+    p = Path(targets_path) if targets_path is not None else (REPO_ROOT / "memory" / "video_lab" / "historical_emergence_targets.json")
+    if not p.is_file():
+        return []
+    try:
+        manifest = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(manifest, dict) or manifest.get("schema") != "historical_sequence.v1":
+            return []
+        if str(manifest.get("channel_key") or "").strip().lower() != str(channel_key or "").strip().lower():
+            return []
+        env_key = str(manifest.get("channel_id_env") or "").strip()
+        resolved_cid = (os.getenv(env_key, "").strip() if env_key else "") or str(manifest.get("channel_id") or "").strip()
+        if not resolved_cid:
+            from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
+            resolved_cid = str((get_channel_by_key(channel_key) or {}).get("id") or "").strip()
+        if channel_id and resolved_cid and resolved_cid != channel_id:
+            return []
+        recs = [
+            r for r in (manifest.get("recordings") or ())
+            if isinstance(r, dict)
+            and str(r.get("visibility") or "").strip().lower() == "public"
+            and re.fullmatch(r"[\w-]{11}", str(r.get("video_id") or ""), re.ASCII)
+            and r.get("index_only_preserve_public_copy", True)
+        ]
+        recs.sort(key=lambda r: (int(r.get("priority_rank", 999)), str(r.get("published_at") or ""), str(r.get("video_id"))))
+    except Exception:
+        return []
+
+    idx_dir = Path(index_root) if index_root is not None else DEFAULT_INDEX_ROOT
+    ch_dir = idx_dir / str(channel_key).strip().lower()
+    out: List[str] = []
+    for r in recs:
+        vid = str(r["video_id"])
+        jf = ch_dir / f"{vid}.json"
+        if jf.is_file():
+            try:
+                jd = json.loads(jf.read_text(encoding="utf-8"))
+                if ((jd.get("metadata") or {}).get("provenance") or {}).get("provider") == "youtube_studio_ask":
+                    continue
+            except (OSError, ValueError):
+                pass
+        if vid not in out:
+            out.append(vid)
+    return out
+
+
 async def preoptimize_unlisted_batch(
     driver: Any,
     channel_key: str,
@@ -1064,7 +1118,7 @@ def run_dae_process_schema_audit(
 # CLI test
 if __name__ == "__main__":
     import time
-    
+
     vitals = DAEVitals()
     
     # Simulate operations

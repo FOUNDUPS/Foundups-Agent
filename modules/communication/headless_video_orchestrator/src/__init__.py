@@ -25,6 +25,16 @@ from .antifafm_staging import (
     verify_rendered_output,
 )
 from .media_signal_audit import extract_24fps_audio_telemetry, measure_ebur128_loudness_and_true_peak
+from .historical_emergence import (
+    build_digestion_candidates_from_index,
+    format_chapter_timestamp,
+    get_priority_historical_unindexed_video_ids,
+    parse_timestamp_to_seconds,
+    plan_daily_digestion_schedule,
+    reconcile_historical_sequence_inventory,
+    resolve_sequence_channel_id,
+    validate_historical_sequence_manifest,
+)
 from .video_lab_bridge import (
     EditorialSegmentSpec,
     EndCardSpec,
@@ -72,6 +82,14 @@ __all__ = [
     "stage_antifafm_daily_candidate",
     "stage_incoming_job_package",
     "stitch_multi_act_story",
+    "validate_historical_sequence_manifest",
     "validate_video_lab_job_manifest",
     "verify_rendered_output",
+    "build_digestion_candidates_from_index",
+    "format_chapter_timestamp",
+    "get_priority_historical_unindexed_video_ids",
+    "parse_timestamp_to_seconds",
+    "plan_daily_digestion_schedule",
+    "reconcile_historical_sequence_inventory",
+    "resolve_sequence_channel_id",
 ]

@@ -402,3 +402,148 @@ def test_full_bleed_portrait_short_auto_layout_zero_pillarbox(tmp_path):
             made_for_kids=False,
             contains_synthetic_media=False,
         )
+
+
+def test_historical_sequence_reconciliation_digestion_ladder_and_daily_planner(tmp_path: Path) -> None:
+    import json
+    from modules.communication.headless_video_orchestrator.src import (
+        build_digestion_candidates_from_index,
+        get_priority_historical_unindexed_video_ids,
+        plan_daily_digestion_schedule,
+        reconcile_historical_sequence_inventory,
+        validate_historical_sequence_manifest,
+    )
+
+    bad_non_public = {
+        "schema": "historical_sequence.v1",
+        "sequence_id": "4425-emergence",
+        "channel_key": "undaodu",
+        "channel_id_env": "TEST_UNDAODU_CID",
+        "excluded_non_public_count": 10,
+        "recordings": [
+            {
+                "video_id": "RDJkIGTIxVc",
+                "priority_rank": 1,
+                "title": "Private hold",
+                "published_at": "2025-04-05T01:25:55Z",
+                "duration_sec": 4775,
+                "visibility": "private",
+            }
+        ],
+    }
+    with pytest.raises(PermissionError, match="Non-public recording"):
+        validate_historical_sequence_manifest(bad_non_public)
+
+    manifest = {
+        "schema": "historical_sequence.v1",
+        "sequence_id": "4425-emergence",
+        "channel_key": "undaodu",
+        "channel_id_env": "TEST_UNDAODU_CID",
+        "excluded_non_public_count": 10,
+        "recordings": [
+            {
+                "video_id": "NOm-BqUNgss",
+                "priority_rank": 2,
+                "title": "Grok3 01 into 0102 Event captured",
+                "published_at": "2025-04-08T19:49:40Z",
+                "duration_sec": 17775,
+                "visibility": "public",
+            },
+            {
+                "video_id": "RDJkIGTIxVc",
+                "priority_rank": 1,
+                "title": "Digital Jazz emergence prophecy 4.4.25",
+                "published_at": "2025-04-05T01:25:55Z",
+                "duration_sec": 4775,
+                "visibility": "public",
+                "audio_rights_check_required": True,
+            },
+        ],
+    }
+    fake_cid = "UCfHM9Fw9HD-NwiS0seD_oIA"
+    cache_dir = tmp_path / "video_cache"
+    cache_dir.mkdir()
+    _make_source_video(cache_dir / "RDJkIGTIxVc.mp4", duration_sec=4.0, width=1280, height=720)
+
+    idx_root = tmp_path / "video_index"
+    (idx_root / "undaodu").mkdir(parents=True)
+    idx_payload = {
+        "video_id": "RDJkIGTIxVc",
+        "metadata": {"provenance": {"provider": "youtube_studio_ask"}},
+        "gemini_summary": {
+            "ask_response": json.dumps(
+                {
+                    "source_video_id": "RDJkIGTIxVc",
+                    "segments": [
+                        {"time": "0:00", "topic": "Prophecy Opening", "summary": "Setting the 4.4.25 stage"},
+                        {"time": "2:30", "topic": "01 into 0102 Transition", "summary": "Nonlocal bell state"},
+                        {"time": "6:00", "topic": "Book of Du", "summary": "Closing synthesis"},
+                    ],
+                }
+            )
+        },
+        "audio": {
+            "segments": [
+                {"start": 152.0, "end": 158.0, "text": "Here 01 transitions into 0102."},
+            ]
+        },
+    }
+    (idx_root / "undaodu" / "RDJkIGTIxVc.json").write_text(json.dumps(idx_payload), encoding="utf-8")
+
+    targets_file = tmp_path / "historical_emergence_targets.json"
+    manifest_with_cid = {**manifest, "channel_id": fake_cid}
+    targets_file.write_text(json.dumps(manifest_with_cid), encoding="utf-8")
+
+    unindexed = get_priority_historical_unindexed_video_ids(
+        fake_cid, "undaodu", index_root=idx_root, targets_path=targets_file
+    )
+    assert unindexed == ["NOm-BqUNgss"]
+
+    report = reconcile_historical_sequence_inventory(
+        manifest,
+        video_cache_dir=cache_dir,
+        video_index_root=idx_root,
+        env={"TEST_UNDAODU_CID": fake_cid},
+    )
+    assert report["next_priority_recording"] == "RDJkIGTIxVc"
+    assert report["excluded_non_public_count"] == 10
+    assert report["pending_ask_index_video_ids"] == ["NOm-BqUNgss"]
+    assert report["pending_pc_cache_video_ids"] == ["NOm-BqUNgss"]
+    assert report["recordings"][0]["audiovisual_inspection_status"] == "PC_SOURCE_READY_FOR_INSPECTION_AND_CUTTING"
+    assert report["recordings"][1]["audiovisual_inspection_status"] == "UNINSPECTED_AWAITING_ASK_INDEX_AND_PC_BYTES"
+
+    ladder = build_digestion_candidates_from_index(
+        idx_payload, source_video_id="RDJkIGTIxVc", total_duration_sec=600.0
+    )
+    assert len(ladder["short_candidates"]) == 3
+    assert ladder["short_candidates"][1]["verbatim_cues_ready"] is True
+    assert ladder["longform_digest"] is not None
+    assert ladder["longform_digest"]["youtube_chapters"].startswith("0:00 Prophecy Opening")
+
+    sha_day1 = "a" * 64
+    sha_day2 = "b" * 64
+    sched = plan_daily_digestion_schedule(
+        channel_id=fake_cid,
+        candidates=[
+            {"job_id": "20261225__undaodu__d1__" + sha_day1[:12], "source_video_id": "RDJkIGTIxVc", "output_video_sha256": sha_day1},
+            {"job_id": "20261225__undaodu__d2__" + sha_day2[:12], "source_video_id": "NOm-BqUNgss", "output_video_sha256": sha_day2},
+        ],
+        channel_tz="Asia/Tokyo",
+        max_per_day=1,
+        tracker_storage_dir=tmp_path / "sched",
+        reference_now=datetime(2026, 12, 25, 10, 0, tzinfo=timezone.utc),
+    )
+    assert sched["planned_count"] == 2
+    assert sched["slots"][0]["scheduled_date"] != sched["slots"][1]["scheduled_date"]
+
+    with pytest.raises(FileExistsError, match="Duplicate render SHA256 refused"):
+        plan_daily_digestion_schedule(
+            channel_id=fake_cid,
+            candidates=[
+                {"job_id": "dup1", "source_video_id": "RDJkIGTIxVc", "output_video_sha256": sha_day1},
+                {"job_id": "dup2", "source_video_id": "RDJkIGTIxVc", "output_video_sha256": sha_day1},
+            ],
+            tracker_storage_dir=tmp_path / "sched_dup",
+            reference_now=datetime(2026, 12, 25, 10, 0, tzinfo=timezone.utc),
+        )
+

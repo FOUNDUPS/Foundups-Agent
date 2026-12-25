@@ -147,6 +147,7 @@ class YouTubeDAEHeartbeat:
             crit_sec = 300.0
 
         loop_states = getattr(self.dae, "_browser_loop_states", None) or {}
+        studio_activities = getattr(self.dae, "_studio_activity", None) or {}
         stalled_browsers: Dict[str, Dict[str, Any]] = {}
         new_errors = 0
         has_critical = False
@@ -154,6 +155,15 @@ class YouTubeDAEHeartbeat:
 
         if isinstance(loop_states, dict):
             for browser, raw in loop_states.items():
+                active_studio = studio_activities.get(browser) if isinstance(studio_activities, dict) else None
+                if active_studio is not None and not getattr(active_studio, "finished", False):
+                    vitals = getattr(active_studio, "vitals", None)
+                    if vitals is not None and not vitals.is_stalled():
+                        self._stall_started_monotonic.pop(browser, None)
+                        self._counted_stall_episodes = {
+                            ep for ep in self._counted_stall_episodes if ep[0] != browser
+                        }
+                        continue
                 if isinstance(raw, dict):
                     st = str(raw.get("state") or "running")
                     reason = str(raw.get("reason") or st)

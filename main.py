@@ -255,6 +255,8 @@ async def monitor_youtube(disable_lock: bool = False, enable_ai_monitoring: bool
         for key, value in env_overrides.items():
             os.environ[key] = value
             logger.info(f"[CLI] Env override: {key}={value}")
+    if not enable_ai_monitoring and os.getenv("YT_AI_MONITORING_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        enable_ai_monitoring = True
     try:
         # Instance lock management (WSP 84: Don't duplicate processes)
         lock = None
