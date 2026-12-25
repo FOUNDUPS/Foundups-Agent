@@ -47,6 +47,12 @@ from .multi_source_chronicle import (
     ChronicleSourceSpec,
     condense_multi_source_chronicle,
 )
+from .antifafm_song_catalog import (
+    AntifaFMSongRecord,
+    AntifaFMSongRotationLedger,
+    discover_antifafm_songs,
+)
+from .lego_music_video_factory import render_antifafm_music_video
 from .video_lab_bridge import (
     EditorialSegmentSpec,
     EndCardSpec,
@@ -112,4 +118,8 @@ __all__ = [
     "resolve_ytdlp_binary",
     "ChronicleSourceSpec",
     "condense_multi_source_chronicle",
+    "AntifaFMSongRecord",
+    "AntifaFMSongRotationLedger",
+    "discover_antifafm_songs",
+    "render_antifafm_music_video",
 ]

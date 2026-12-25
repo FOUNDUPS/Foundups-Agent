@@ -4,6 +4,12 @@
 **Domain**: `communication/`  
 **WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 84, WSP 91, WSP 97, WSP 99
 
+## 2026-12-25 — AntifaFM 300-Song Catalog Rotation & LEGO / Clip Music-Video Factory (`S09A`)
+
+- Added `src/antifafm_song_catalog.py` (`318` lines, `<500` per WSP 62) joining local `suno_audio_cache/*.mp3` with `ffcpln_lyrics.db` and `lyrics_cache.db` millisecond Whisper-STT karaoke cues, plus `AntifaFMSongRotationLedger` for non-repeating per-format epoch rotation across the ~300-song `antifaFM.com` catalog.
+- Added `src/lego_music_video_factory.py` (`467` lines, `<500` per WSP 62) reusing `antifafm_staging.render_benchmark_excerpt`, `HeadlessVideoOrchestrator.build_music_video`, `stitch_multi_act_story`, and `verify_rendered_output` (WSP 84) to render both 2x-oversampled procedural LEGO brick-stage + minifig DJ stepped-plate music videos (`visual_mode="lego_stepped"`) and owned B-roll clip montages with ASS karaoke lyric burn-in and `1.10x` camera drift (`visual_mode="clip_montage"`), failing closed on unverified audio rights, unverified clip visual rights (`visual_rights_verified=False`), and `FAILED_TECHNICAL_VERIFICATION` frozen/black frames.
+- Added `tests/test_antifafm_song_catalog_and_mv.py` and updated `src/__init__.py`, `README.md`, `INTERFACE.md`, `ROADMAP.md`, `tests/README.md`, and `tests/TestModLog.md`.
+
 ## 2026-12-25 — Multi-Source Condensed Chronicle Mashup Assembler (`S07-TRILOGY`)
 
 - Added `src/multi_source_chronicle.py` (`<300` lines per WSP 62) reusing `analyze_speech_and_dead_space`, `plan_condensed_acts`, `_draw_condensed_stage_overlay`, `_render_act_chunk`, and `stitch_multi_act_story` (WSP 84) to mash `2..12` historical livestreams/sections into a single `1280x720` `16:9` documentary chronicle (`condense_multi_source_chronicle`):
