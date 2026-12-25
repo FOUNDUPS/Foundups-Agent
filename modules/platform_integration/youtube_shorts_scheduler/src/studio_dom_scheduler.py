@@ -23,7 +23,11 @@ from .dom_automation import YouTubeStudioDOM
 from .index_weave import update_index_after_schedule
 from .scheduler import YouTubeShortsScheduler
 from .studio_upload_guard import VIDEO_ID_RE
-from .studio_upload_wizard import align_brand_account_fallback, read_native_channel_id
+from .studio_upload_wizard import (
+    align_brand_account_fallback,
+    finalize_draft_video_to_unlisted_if_needed,
+    read_native_channel_id,
+)
 from .video_policy import require_public_gate
 
 logger = logging.getLogger(__name__)
@@ -104,6 +108,72 @@ def _is_clean_shorts_catalog(driver: Any, handle: str, channel_id: str) -> bool:
             f"https://studio.youtube.com/channel/{channel_id}/videos/short"
         )
     )
+
+
+def _preapply_scheduled_filter_for_cycle(
+    driver: Any,
+    dom: Any,
+    channel_id: str,
+    content_type: str,
+    sleep_fn: Callable[[float], None],
+    *,
+    skip_nav: bool = False,
+) -> bool:
+    """Apply Studio ``Filter -> Visibility -> Has schedule -> Apply`` on ``/videos/{content_type}``."""
+    if not hasattr(driver, "execute_script"):
+        return False
+    base_url = f"https://studio.youtube.com/channel/{channel_id}/videos/{content_type}"
+    cur_url = str(getattr(driver, "current_url", "") or "")
+    if not skip_nav and not cur_url.startswith(base_url):
+        driver.get(base_url)
+        sleep_fn(4.0)
+    clicked_inp = driver.execute_script(
+        """
+        const inp = document.querySelector('ytcp-chip-bar input#text-input, input[placeholder="Filter"]');
+        if (!inp) return false;
+        inp.click();
+        return true;
+        """
+    )
+    if not clicked_inp:
+        return False
+    sleep_fn(0.8)
+    clicked_vis = driver.execute_script(
+        """
+        const vis = el => !!(el && el.getClientRects && el.getClientRects().length);
+        const item = [...document.querySelectorAll('tp-yt-paper-item, [role="menuitem"], [role="option"]')]
+            .find(e => vis(e) && (e.innerText || '').trim().toLowerCase() === 'visibility');
+        if (!item) return false;
+        item.click();
+        return true;
+        """
+    )
+    if not clicked_vis:
+        return False
+    sleep_fn(0.8)
+    clicked_sched = driver.execute_script(
+        """
+        const vis = el => !!(el && el.getClientRects && el.getClientRects().length);
+        const lbl = [...document.querySelectorAll('ytcp-filter-dialog label, tp-yt-paper-dialog label, label')]
+            .find(e => vis(e) && (e.innerText || '').trim().toLowerCase() === 'has schedule');
+        if (!lbl) return false;
+        lbl.click();
+        return true;
+        """
+    )
+    if not clicked_sched:
+        return False
+    sleep_fn(0.5)
+    driver.execute_script(
+        """
+        const vis = el => !!(el && el.getClientRects && el.getClientRects().length);
+        const btn = [...document.querySelectorAll('ytcp-filter-dialog ytcp-button#apply-button, tp-yt-paper-dialog ytcp-button#apply-button, ytcp-button')]
+            .find(e => vis(e) && (e.innerText || '').trim().toLowerCase() === 'apply');
+        if (btn) (btn.querySelector('button') || btn).click();
+        """
+    )
+    sleep_fn(2.0)
+    return True
 
 
 def _release_lease_to_shorts(
@@ -224,11 +294,14 @@ def schedule_video_via_studio_dom(
         if read_native_channel_id(driver) != channel_id:
             align_fn = confirm_channel_fn or getattr(channel_config, "confirm_index_catalog_channel", None)
             reasons: List[str] = []
+            aligned = False
             if callable(align_fn):
-                aligned = asyncio.run(
-                    align_fn(driver, channel_id, content_type, handle, on_blocked=reasons.append, role="shorts")
+                aligned = bool(
+                    asyncio.run(
+                        align_fn(driver, channel_id, content_type, handle, on_blocked=reasons.append, role="shorts")
+                    )
                 )
-            else:
+            if not aligned and confirm_channel_fn is None and set(reasons) <= {"studio_source_unverified"}:
                 aligned = align_brand_account_fallback(
                     driver, channel_id, str(cfg.get("handle") or ""), content_type, sleep_fn
                 )
@@ -237,6 +310,10 @@ def schedule_video_via_studio_dom(
 
         if read_native_channel_id(driver) != channel_id:
             raise StudioScheduleBlocked(f"native_channel_mismatch:{read_native_channel_id(driver)}!={channel_id}")
+
+        if not dry_run:
+            for vid in clean_ids:
+                finalize_draft_video_to_unlisted_if_needed(driver, channel_id, vid, sleep_fn)
 
         sched_cls = scheduler_factory or YouTubeShortsScheduler
         scheduler = sched_cls(
@@ -248,6 +325,20 @@ def schedule_video_via_studio_dom(
         scheduler.driver = driver
         if getattr(scheduler, "dom", None) is None:
             scheduler.dom = YouTubeStudioDOM(driver, capture_diagnostics=not dry_run)
+
+        orig_verify_filter = getattr(scheduler.dom, "verify_visibility_filter", None)
+        if not dry_run and callable(orig_verify_filter):
+            def _verify_or_apply_has_schedule(vis: str = "UNLISTED") -> bool:
+                if orig_verify_filter(vis):
+                    return True
+                if str(vis or "").upper() == "SCHEDULED":
+                    _preapply_scheduled_filter_for_cycle(
+                        driver, scheduler.dom, channel_id, content_type, sleep_fn, skip_nav=True
+                    )
+                    return bool(orig_verify_filter(vis))
+                return False
+
+            scheduler.dom.verify_visibility_filter = _verify_or_apply_has_schedule
 
         deadline = time.monotonic() + max(0.5, float(lock_wait_sec))
         cycle_res: Optional[Dict[str, Any]] = None
