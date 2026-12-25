@@ -1,5 +1,10 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-25 — Direct PC-to-YouTube-Studio Brand-Account DOM Uploader (`S08-STUDIO-POST`)
+
+- Added `src/studio_upload_guard.py`, `src/studio_upload_wizard.py`, and `src/studio_dom_uploader.py` (`upload_video_via_studio_dom`, each `< 350` lines per WSP 62) so PC-rendered Long-Form (`content_type="upload"`) and Short (`content_type="short"`) videos post directly to Brand-Account YouTube Studio channels (e.g. `UnDaoDu` `UCfHM9Fw9HD-NwiS0seD_oIA`) without parking multi-hundred-MB Long-Form files in Google Drive or colliding with `Move2Japan` OAuth token set 1.
+- Enforced fail-closed Brand-Account identity verification (`confirm_index_catalog_channel` + `window.ytcfg.get('CHANNEL_ID') == channel_id`) prior to `<input type="file">` submission, durable SHA-256 duplicate and `unknown`-outcome locking (`memory/studio_dom_uploads.json`), sanctioned `OperatorCommandQueue.pause_studio` / `finish_studio_handoff` coordination with the resident YouTube DAEmon, default `Unlisted` staging, and independent Studio catalog readback. WSP 00, 10, 11, 15, 22, 50, 62, 71, 84, 91, 97.
+
 ## 2026-12-25 — Declarative Historical Target Lookup for Read-Only Ask Studio Indexing (`S05-LAB`)
 
 - Added `get_priority_historical_unindexed_video_ids` to `src/dae_vitals.py` (`historical_sequence.v1` reader for `memory/video_lab/historical_emergence_targets.json`) so priority public historical livestreams are queued into `StudioAskIndexer` in read-only index-preservation mode without expanding `main.py`'s runtime closure. WSP 15, 22, 84, 97.

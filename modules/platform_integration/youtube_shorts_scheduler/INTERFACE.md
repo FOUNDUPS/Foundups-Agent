@@ -1,5 +1,13 @@
 # YouTube Shorts Scheduler - Interface Documentation
 
+## Direct PC-to-Studio Brand-Account Uploader (`src.studio_dom_uploader`) — 2026-12-25
+
+- **`upload_video_via_studio_dom(*, channel_key, video_path, title, description, made_for_kids=False, visibility="unlisted", content_type="upload", allow_public=False, lease_anchor_video_id="RDJkIGTIxVc", release_dae_lease=True, upload_timeout_sec=900.0, ledger_path=None) -> StudioDomUploadResult`**:
+  - Validates local `.mp4`/`.mov`/`.webm` file stability (pre/post SHA-256 `size` + `mtime_ns`), YouTube angle-bracket prohibition, `metadata_audit_issues(title, description)`, `configured_audience(channel_id)` consistency, and `require_public_gate()`.
+  - Prevents duplicate or ambiguous retries via `StudioUploadLedger` (`memory/studio_dom_uploads.json`); interrupted transfers after `<input type="file">` submission persist `status="unknown"` and raise `StudioUploadOutcomeUnknown` while retaining the Studio handoff lease.
+  - Verifies exact Brand-Account `CHANNEL_ID` on `/videos/upload` via `confirm_index_catalog_channel` before opening Studio's `Create` (`ytcp-button.ytcpAppHeaderCreateIcon button[aria-label="Create"]`) -> `Upload videos` (`tp-yt-paper-item[test-id="upload"]`) dialog.
+  - Independently verifies the assigned 11-character `video_id` in the receiving channel's Studio catalog (`/videos/{upload|short}`) before marking `catalog_readback_verified=True` and releasing the `OperatorCommandQueue` Studio lease.
+
 ## Dual-Pipe (`short` + `upload`), UI-TARS Field Verification & Relative-View RSI — 2026-12-24
 
 - **`ScheduleTracker(channel_id, storage_dir=None, *, persist=True, content_type="short")`**:
