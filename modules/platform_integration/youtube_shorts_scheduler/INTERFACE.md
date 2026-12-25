@@ -1,5 +1,14 @@
 # YouTube Shorts Scheduler - Interface Documentation
 
+## Declarative Daily Video Lab Content Feeder (`src.video_lab_feeder_policy`, `src.video_lab_daily_feeder`) — 2026-12-25
+
+- **`load_feeder_policy(policy_path=None) -> dict` & `resolve_channel_feeder_profile(channel_entry, *, policy=None) -> dict`**:
+  - Merges `config/video_lab_feeder_policy.json` (`video_lab_feeder_policy.v1`) with optional registry `channel_entry["video_lab"]`; channels with `shorts.made_for_kids is True` default to `enabled=False` unless `allow_kids_lane is True` (zero hardcoded channel exclusions).
+- **`DailyFeederLedger(path=None)` & `discover_channel_mint_candidate(channel_entry, ...) -> Optional[dict]`**:
+  - Enforces 1/day per-channel mint quotas (`can_mint_today`) and durable `(channel_key, lineage_key)` + SHA-256 deduplication across `antifafm_song_catalog`, `historical_emergence_and_archive`, `topic_filtered_cross_archive` (`FoundUps` + `EDUIT`/`eSingularity` on `undaodu`), and `top_view_cohort_highlights` (`Move2Japan` `_rsi_view_cohort.json` with declarative subchannel topic routing to `hornethunter`).
+- **`evaluate_daily_feeder_wsp15_task(...) -> Optional[dict]` & `execute_daily_channel_mint(channel_entry, ..., upload_to_studio=False) -> dict`**:
+  - Emits `stage="video_lab_daily_mint"` (`P0 / MPS=16` when `unlisted_backlog < min_unlisted_buffer` and `pipe_deficit > 0`; `P2 / MPS=12` after scheduling/indexing goals settle) when `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED=true`, renders decode-verified `9:16` Shorts reusing `render_antifafm_music_video` / `assemble_editorial_short`, and optionally stages directly to YouTube Studio as `Unlisted` (`allow_public=False`) via `upload_video_via_studio_dom`.
+
 ## Direct PC-to-Studio Brand-Account Uploader (`src.studio_dom_uploader`) — 2026-12-25
 
 - **`upload_video_via_studio_dom(*, channel_key, video_path, title, description, made_for_kids=False, visibility="unlisted", content_type="upload", allow_public=False, lease_anchor_video_id="RDJkIGTIxVc", release_dae_lease=True, upload_timeout_sec=900.0, ledger_path=None) -> StudioDomUploadResult`**:

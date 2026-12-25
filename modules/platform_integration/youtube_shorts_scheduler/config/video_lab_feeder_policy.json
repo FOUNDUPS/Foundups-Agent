@@ -1,0 +1,126 @@
+{
+  "schema_version": "video_lab_feeder_policy.v1",
+  "defaults": {
+    "enabled": false,
+    "made_for_kids_default_enabled": false,
+    "max_per_day": 1,
+    "min_unlisted_buffer": 3,
+    "content_type": "short",
+    "short_target_duration_sec": 48.0
+  },
+  "channels": {
+    "us_story_time": {
+      "enabled": false,
+      "reason": "kids_preschool_manual_review_lane"
+    },
+    "antifafm": {
+      "enabled": true,
+      "source_strategy": "antifafm_song_catalog",
+      "visual_modes": [
+        "lego_stepped",
+        "clip_montage"
+      ],
+      "default_visual_mode": "lego_stepped",
+      "content_type": "short",
+      "max_per_day": 1,
+      "min_unlisted_buffer": 3,
+      "short_target_duration_sec": 54.0,
+      "brand_url": "https://antifaFM.com",
+      "default_hashtag": "#AntifaFMcom"
+    },
+    "undaodu": {
+      "enabled": true,
+      "source_strategy": "historical_emergence_and_archive",
+      "source_channels": [
+        "undaodu"
+      ],
+      "historical_manifest": "memory/video_lab/historical_emergence_targets.json",
+      "catalog_path": "public/member/mall-video-catalog.json",
+      "content_type": "short",
+      "max_per_day": 1,
+      "min_unlisted_buffer": 3,
+      "short_target_duration_sec": 52.0,
+      "default_hashtag": "#0102"
+    },
+    "foundups": {
+      "enabled": true,
+      "source_strategy": "topic_filtered_cross_archive",
+      "source_channels": [
+        "foundups",
+        "undaodu"
+      ],
+      "topic_keywords": [
+        "foundup",
+        "foundups",
+        "eduit",
+        "esingularity",
+        "e-singularity",
+        "hapticsign",
+        "pfmall",
+        "p.fmall",
+        "pavs",
+        "0102",
+        "wre",
+        "holoindex",
+        "openclaw",
+        "reddog"
+      ],
+      "catalog_path": "public/member/mall-video-catalog.json",
+      "content_type": "short",
+      "max_per_day": 1,
+      "min_unlisted_buffer": 3,
+      "short_target_duration_sec": 52.0,
+      "default_hashtag": "#FoundUps"
+    },
+    "move2japan": {
+      "enabled": true,
+      "source_strategy": "top_view_cohort_highlights",
+      "source_channels": [
+        "move2japan"
+      ],
+      "catalog_path": "public/member/mall-video-catalog.json",
+      "subchannel_topic_routes": [
+        {
+          "target_channel_key": "hornethunter",
+          "topic_keywords": [
+            "hornet",
+            "vespa",
+            "wasp",
+            "mandarinia",
+            "suzumebachi",
+            "giant hornet",
+            "bee hive"
+          ]
+        }
+      ],
+      "content_type": "short",
+      "max_per_day": 1,
+      "min_unlisted_buffer": 3,
+      "short_target_duration_sec": 50.0,
+      "default_hashtag": "#Move2Japan"
+    },
+    "hornethunter": {
+      "enabled": true,
+      "source_strategy": "topic_filtered_cross_archive",
+      "source_channels": [
+        "hornethunter",
+        "move2japan"
+      ],
+      "topic_keywords": [
+        "hornet",
+        "vespa",
+        "wasp",
+        "mandarinia",
+        "suzumebachi",
+        "giant hornet",
+        "bee"
+      ],
+      "catalog_path": "public/member/mall-video-catalog.json",
+      "content_type": "short",
+      "max_per_day": 1,
+      "min_unlisted_buffer": 2,
+      "short_target_duration_sec": 48.0,
+      "default_hashtag": "#hornethuntercom"
+    }
+  }
+}

@@ -1,5 +1,12 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-25 — Declarative WSP 15 Goal-Gated Daily Content Feeder (`S09B-DAE-FEEDER`)
+
+- Added `config/video_lab_feeder_policy.json`, `src/video_lab_feeder_policy.py` (`463` lines, `<500` per WSP 62), and `src/video_lab_daily_feeder.py` (`490` lines, `<500` per WSP 62) composing `headless_video_orchestrator`, `studio_dom_uploader`, and `dae_vitals.evaluate_channel_wsp15_spool` (`evaluate_channel_wsp15_spool_with_daily_feeder` + `run_daily_feeder_cycle`, Open-Closed without mutating RedDog's sealed backend manifest closure):
+  - Declaratively excludes `us_story_time` and `shorts.made_for_kids: true` channels without hardcoded channel names in Python (preserving `us_story_time`'s `6h–12h` `channel_complete_timeout`).
+  - Routes `antifafm` to the ~300-song `antifaFM.com` catalog (`discover_antifafm_songs` + `AntifaFMSongRotationLedger` + `render_antifafm_music_video`), `undaodu` to `historical_emergence_targets.json` + archive livestreams, `foundups` to `foundups` + `undaodu` `EDUIT`/`eSingularity`/`FoundUps`/`0102` cross-archive highlights, and `move2japan` to `_rsi_view_cohort.json` top-viewed highlights (declaratively routing hornet/nature topics to `hornethunter`).
+  - Enforces 1/day per-channel caps, durable `(channel_key, lineage_key)` + SHA-256 deduplication (`memory/video_lab/daily_feeder_ledger.json`), WSP 15 elevation (`P0 / MPS=16` when `unlisted_backlog < min_unlisted_buffer` and `pipe_deficit > 0`; `P2 / MPS=12` post-scheduling), and `Unlisted`-only Studio staging (`allow_public=False`). WSP 00, 10, 11, 15, 22, 27, 50, 60, 62, 84, 91, 97.
+
 ## 2026-12-25 — Direct PC-to-YouTube-Studio Brand-Account DOM Uploader (`S08-STUDIO-POST`)
 
 - Added `src/studio_upload_guard.py`, `src/studio_upload_wizard.py`, and `src/studio_dom_uploader.py` (`upload_video_via_studio_dom`, each `< 350` lines per WSP 62) so PC-rendered Long-Form (`content_type="upload"`) and Short (`content_type="short"`) videos post directly to Brand-Account YouTube Studio channels (e.g. `UnDaoDu` `UCfHM9Fw9HD-NwiS0seD_oIA`) without parking multi-hundred-MB Long-Form files in Google Drive or colliding with `Move2Japan` OAuth token set 1.

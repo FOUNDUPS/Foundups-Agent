@@ -1,5 +1,12 @@
 # YouTube Shorts Scheduler
 
+## Declarative WSP 15 Goal-Gated Daily Content Feeder (`S09B`) — 2026-12-25
+
+`src.video_lab_feeder_policy` (`config/video_lab_feeder_policy.json`) and `src.video_lab_daily_feeder` wire `headless_video_orchestrator` and `studio_dom_uploader` into the YouTube DAE `WSP 15` spooler (`video_lab_daily_mint`, master-gated by `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED`):
+
+- **Declarative channel profiles (zero hardcoded exclusions)**: `us_story_time` and `shorts.made_for_kids: true` channels resolve `enabled=False` declaratively and enter normal `6h–12h` `channel_complete_timeout`; `antifafm` rotates through all ~300 owned songs via `discover_antifafm_songs` + `AntifaFMSongRotationLedger` (`lego_stepped` / owned `clip_montage`); `undaodu` digests `historical_emergence_targets.json` + archive livestreams; `foundups` cross-mines `foundups` + `undaodu` (`EDUIT` / `eSingularity` / `FoundUps` / `0102`) topics; `move2japan` selects `_rsi_view_cohort.json` top-viewed highlights while routing hornet/nature topics to `hornethunter`.
+- **WSP 15 goal-gated priority & 1/day lineage ledger**: Scores `MPS = 16` (`P0`, `unlisted_buffer_depleted`) when `unlisted_backlog < min_unlisted_buffer` and `pipe_deficit > 0`, or `MPS = 12` (`P2`, `daily_goal_gated_mint`) once scheduling and indexing goals settle, bounded by `DailyFeederLedger` (`1/day` per channel + non-repeating segment/song lineage + SHA-256 duplicate refusal) and staged as `Unlisted` via `upload_video_via_studio_dom`.
+
 ## Direct PC-to-Studio Brand-Account Upload Seam (`S08-STUDIO-POST`) — 2026-12-25
 
 For PC-rendered Long-Form (`content_type="upload"`) or Short (`content_type="short"`) artifacts targeting Brand-Account channels that share a primary Google login (such as `UnDaoDu` `UCfHM9Fw9HD-NwiS0seD_oIA`, where OAuth token set 1 resolves `Move2Japan`), `src.studio_dom_uploader.upload_video_via_studio_dom(...)` uploads directly from local disk into YouTube Studio without routing multi-hundred-MB Long-Form renders through Google Drive:
