@@ -1,3 +1,8 @@
+## 2026-12-26 — Pre-Reaction Troll vs. Non-Troll Evaluation & Grounded Tier-0 Socratic Opportunity (`YT-DAE-S13a`)
+
+- **Pre-Reaction Commenter Evaluation (`skillz/tars_like_heart_reply/src/comment_processor.py`)**: Moved Layer 3 `classify_commenter()` ahead of `1. LIKE` and `2. HEART` (fixing integer tier mapping via `to_012_code()`). Trolls (`0✊`) receive **`Like=False, Heart=False`** (`troll_no_like`, `troll_no_heart`) and `100%` reply opportunity; Mods/Allies/`>=90d` loyal commenters (`2🖐️`) receive deterministic `Like=True, Heart=True, Reply=True`; Regular viewers (`1✋`) receive deterministic `Like=True`, merit-evaluated `Heart` (`_regular_comment_deserves_heart`), and deterministic `Reply=True` (removing the blind `50%` coin-flip skip unless `YT_FORCE_PROBABILISTIC_SKIP=true`).
+- **Tier-0 Socratic Opportunity Guidance (`src/intelligent_reply_generator.py`)**: When `semantic_context.get("tier") == 0` on `comments`, guided the writer to turn hostile/troll comments into a sharp Socratic question, dry laugh, or calm challenge grounded strictly in the commenter's own quoted words (with zero slurs or invented external facts so `inspect_reply` approves cleanly), while preserving the exact default `'No mockery'` guidance for non-trolls. WSP 15, 22, 50, 77, 84, 97.
+
 ## 2026-11-10 — Human verification gate before comment browser effects
 
 Wrap the worker's Chrome/Edge driver with the existing infrastructure handoff

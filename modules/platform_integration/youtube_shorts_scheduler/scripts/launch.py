@@ -1939,21 +1939,46 @@ def run_multi_channel_scheduler(
                 except Exception as cps_err:
                     print(f"[FALLBACK] CPS failed: {cps_err}")
 
-    # 2026-02-05: CALENDAR AUDIT — detect scheduling conflicts after rotation.
-    # Gated by YT_SCHEDULE_AUDIT_ENABLED (default: true).
+    # 2026-02-05 / 2026-12-26 (YT-DAE-S13b): CALENDAR AUDIT WITH MEMEX RETENTION
+    # Trust the last healthy archived calendar audit in Memex when 0 new videos were scheduled
+    # on that channel this pass, eliminating repetitive 'Has schedule' Studio table scans.
     audit_enabled = os.getenv("YT_SCHEDULE_AUDIT_ENABLED", "true").lower() in ("1", "true", "yes")
     if audit_enabled and not dry_run and not results.get("abort"):
-        print(f"\n[AUDIT] Running calendar audit for {len(channels)} channels...")
+        print(f"\n[AUDIT] Checking calendar audit / Memex archive for {len(channels)} channels...")
         for channel_key_audit in channels:
             try:
+                ch_cfg_audit = get_channel_by_key(channel_key_audit) or {}
+                ch_id_audit = str(ch_cfg_audit.get("id") or "").strip()
+                ch_res_audit = results["channels"].get(channel_key_audit) or {}
+                newly_scheduled = int(ch_res_audit.get("total_scheduled", 0) or 0) + int(
+                    (results["channels"].get(f"{channel_key_audit}_videos") or {}).get("total_scheduled", 0) or 0
+                )
+                from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                    load_archived_calendar_audit,
+                    runtime_feature_default,
+                    save_archived_calendar_audit,
+                )
+                if newly_scheduled == 0 and ch_id_audit and runtime_feature_default("YT_TRUST_MEMEX_CALENDAR_AUDIT", True):
+                    archived_audit = load_archived_calendar_audit(channel_key_audit, ch_id_audit)
+                    if archived_audit is not None:
+                        age_mins = float(archived_audit.get("archive_age_seconds") or 0.0) / 60.0
+                        print(
+                            f"[AUDIT][MEMEX] {channel_key_audit}: trusting last archived audit "
+                            f"({archived_audit.get('total_scheduled')} scheduled, 0 conflicts, age={age_mins:.0f}m)"
+                        )
+                        results["channels"].setdefault(channel_key_audit, {})["audit"] = archived_audit
+                        continue
+
                 from modules.platform_integration.youtube_shorts_scheduler.src.content_page_scheduler import ContentPageScheduler
                 audit_cps = ContentPageScheduler(driver)
                 audit_result = audit_cps.audit_calendar(channel_key_audit, max_per_day=8)
                 conflicts = len(audit_result.get("conflicts", []))
                 heavy_days = len(audit_result.get("heavy_days", []))
                 if audit_result.get("status") == "complete":
-                    total_scheduled = audit_result.get("total_scheduled")
-                    print(f"[AUDIT] {channel_key_audit}: {total_scheduled} scheduled, {conflicts} conflicts, {heavy_days} heavy days")
+                    total_scheduled_audit = audit_result.get("total_scheduled")
+                    print(f"[AUDIT] {channel_key_audit}: {total_scheduled_audit} scheduled, {conflicts} conflicts, {heavy_days} heavy days")
+                    if ch_id_audit:
+                        save_archived_calendar_audit(channel_key_audit, ch_id_audit, audit_result)
                 else:
                     print(f"[AUDIT] {channel_key_audit}: incomplete inventory; scheduled total unknown")
                 results["channels"].setdefault(channel_key_audit, {})["audit"] = audit_result

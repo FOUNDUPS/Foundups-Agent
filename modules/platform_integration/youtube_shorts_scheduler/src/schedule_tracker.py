@@ -606,6 +606,120 @@ class ScheduleTracker:
             current += timedelta(days=1)
         return None
 
+    def allocate_randomized_slot(
+        self,
+        time_slots: List[str],
+        max_per_day: Optional[int] = None,
+        start_date: Optional[datetime] = None,
+        end_date: Optional[datetime] = None,
+        channel_tz: Optional[str] = None,
+        *,
+        spread_days: Optional[int] = None,
+        rng: Optional[random.Random] = None,
+    ) -> Optional[Tuple[str, str]]:
+        """Allocate a randomized open slot across a multi-day horizon while keeping exact calendar tracking."""
+        if not self.calendar_ready:
+            return self.get_next_available_slot(time_slots, max_per_day, start_date, end_date, channel_tz)
+        if channel_tz != self.calendar_timezone:
+            raise ValueError("calendar_timezone_mismatch")
+
+        chooser = rng if rng is not None else random.SystemRandom()
+        if spread_days is None:
+            try:
+                spread_days = max(2, min(14, int(os.getenv("YT_SCHEDULE_SPREAD_DAYS", "5"))))
+            except ValueError:
+                spread_days = 5
+
+        source = pytz.timezone(PEAK_SLOTS_TZ)
+        today = datetime.now(source)
+        start_date = start_date or today + timedelta(days=1)
+        end_date = end_date or start_date + timedelta(days=60)
+        interval = channel_interval(self.channel_id)
+        if interval:
+            time_slots = interval.slots
+        elif is_move2japan(self.channel_id):
+            time_slots = get_peak_slots_et(self.channel_id)
+        if not time_slots:
+            raise ValueError("calendar_slots_required")
+
+        spacing = interval.minimum_minutes if interval else self._configured_spacing(time_slots)
+        entries = self._calendar_entries()
+        occupied = {self._slot_instant(r["date"], r["time"], channel_tz) for r in entries}
+        day_ids: Dict[str, set] = {}
+        for r in entries:
+            day_ids.setdefault(r["date"], set()).add(r["video_id"])
+        cap = channel_daily_cap(self.channel_id, max_per_day)
+        audience_days = self._audience_dates(entries) if interval else {}
+
+        pool: List[Tuple[str, str, int]] = []
+        open_days_collected = 0
+        current = start_date
+        while current.date() <= end_date.date() and open_days_collected < spread_days:
+            aud_count = len(audience_days.get(current.date(), ())) if interval else 0
+            if interval and aud_count >= cap:
+                current += timedelta(days=1)
+                continue
+            slots = interval.slots_on(current) if interval else time_slots
+            day_candidates: List[Tuple[str, str, int]] = []
+            for base_candidate in self._valid_local_candidates(slots, channel_tz, current):
+                candidate = base_candidate
+                if not interval:
+                    # Non-interval calendar (e.g. Long-Form uploads): apply :15-snapped jitter (+/-30m)
+                    jitter_offsets = [-30, -15, 0, 15, 30]
+                    chooser.shuffle(jitter_offsets)
+                    chosen_cand = None
+                    for offset_min in jitter_offsets:
+                        shifted = base_candidate + timedelta(minutes=offset_min)
+                        s_date = f"{shifted:%b} {shifted.day}, {shifted.year}"
+                        s_time = _format_bare_time(shifted)
+                        try:
+                            if self._slot_instant(s_date, s_time, channel_tz) != shifted:
+                                continue
+                        except pytz.InvalidTimeError:
+                            continue
+                        if shifted <= today or len(day_ids.get(s_date, set())) >= cap:
+                            continue
+                        if any(abs((shifted - old).total_seconds()) < spacing * 60 for old in occupied):
+                            continue
+                        chosen_cand = shifted
+                        break
+                    if chosen_cand is None:
+                        continue
+                    candidate = chosen_cand
+                date_str = f"{candidate:%b} {candidate.day}, {candidate.year}"
+                local_count = len(day_ids.get(date_str, set()))
+                if candidate <= today or local_count >= cap:
+                    continue
+                if any(abs((candidate - old).total_seconds()) < spacing * 60 for old in occupied):
+                    continue
+                weight = max(1, cap - max(local_count, aud_count))
+                day_candidates.append((date_str, _format_bare_time(candidate), weight))
+            if day_candidates:
+                pool.extend(day_candidates)
+                open_days_collected += 1
+            current += timedelta(days=1)
+
+        if not pool:
+            return self._next_unoccupied_slot(time_slots, max_per_day, start_date, end_date, channel_tz)
+
+        total_weight = sum(w for _, _, w in pool)
+        pick = chooser.uniform(0, total_weight)
+        acc = 0.0
+        chosen_date, chosen_time = pool[-1][0], pool[-1][1]
+        for d_str, t_str, w in pool:
+            acc += w
+            if pick <= acc:
+                chosen_date, chosen_time = d_str, t_str
+                break
+        logger.info(
+            "[TRACKER] Randomized calendar slot selected: %s at %s (pool=%d open slots across %d days)",
+            chosen_date,
+            chosen_time,
+            len(pool),
+            open_days_collected,
+        )
+        return chosen_date, chosen_time
+
     def reserve_slot(self, video_id, date, time, timezone):
         """Durably retain a proposed slot before a write; never retry a claim."""
         if (self.persist is not True or not self.calendar_ready or timezone != self.calendar_timezone

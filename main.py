@@ -255,6 +255,11 @@ async def monitor_youtube(disable_lock: bool = False, enable_ai_monitoring: bool
         for key, value in env_overrides.items():
             os.environ[key] = value
             logger.info(f"[CLI] Env override: {key}={value}")
+    os.environ.setdefault("YT_WSP15_COMMENTS_FIRST", "true")
+    os.environ.setdefault("YT_TRUST_MEMEX_CALENDAR_AUDIT", "true")
+    os.environ.setdefault("YT_TRUST_MEMEX_UNLISTED_CENSUS", "true")
+    os.environ.setdefault("YT_SCHEDULE_RANDOMIZE_CANDIDATES", "true")
+    os.environ.setdefault("YT_SCHEDULE_RANDOMIZE_SLOTS", "true")
     if not enable_ai_monitoring and os.getenv("YT_AI_MONITORING_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
         enable_ai_monitoring = True
     try:

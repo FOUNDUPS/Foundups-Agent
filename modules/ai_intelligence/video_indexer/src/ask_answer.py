@@ -153,3 +153,84 @@ def manually_pasted_answer(description, payload):
         if not tail.strip() and value == expected:
             return True
     return False
+
+
+NO_CAPTION_PROSE_MARKERS = (
+    "no captions or description available",
+    "not able to watch the video directly",
+    "unable to watch the video directly",
+    "without a transcript or summary",
+    "paste a rough transcript",
+    "can't review the actual content",
+    "cannot review the actual content",
+    "no transcript or captions available",
+    "there is no transcript available",
+    "there are no captions available",
+)
+
+
+def is_missing_transcript_prose(text: str) -> bool:
+    """Detect Ask Studio's prose response when a video clip lacks YouTube captions/transcript."""
+    if not isinstance(text, str) or not text.strip():
+        return False
+    stripped = text.strip()
+    if stripped.startswith("{") and stripped.endswith("}"):
+        try:
+            obj = json.loads(stripped)
+            if isinstance(obj, dict) and obj.get("segments"):
+                return False
+        except ValueError:
+            pass
+    low = " ".join(stripped.lower().split())
+    if any(marker in low for marker in NO_CAPTION_PROSE_MARKERS):
+        return True
+    has_caption_word = ("captions" in low or "transcript" in low)
+    has_unable_word = any(w in low for w in ("can't review", "cannot review", "unable to review", "without a transcript", "no captions"))
+    return bool(has_caption_word and has_unable_word)
+
+
+def format_rough_transcript_followup(
+    video_id: str,
+    segments,
+    *,
+    title: str = "",
+    content_type: str = "upload",
+    max_chars: int = 2400,
+) -> str:
+    """Build a single-line grounded Ask Studio follow-up prompt pasting local Whisper transcript lines."""
+    lines = []
+    for seg in (segments or ()):
+        if isinstance(seg, dict):
+            t_raw = seg.get("time")
+            sec = seg.get("start_time", seg.get("start", 0))
+            txt = str(seg.get("text") or "").strip()
+        else:
+            t_raw = getattr(seg, "time", None)
+            sec = getattr(seg, "start_time", 0)
+            txt = str(getattr(seg, "text", "") or "").strip()
+        if not txt:
+            continue
+        if isinstance(t_raw, str) and re.fullmatch(r"(?:\d+:[0-5]\d|\d+):[0-5]\d", t_raw.strip()):
+            stamp = t_raw.strip()
+        else:
+            total_s = max(0, int(float(sec or 0)))
+            stamp = f"{total_s // 60}:{total_s % 60:02d}"
+        clean_txt = " ".join(txt.split())
+        lines.append(f"[{stamp}] {clean_txt}")
+
+    if not lines:
+        return ""
+
+    header = (
+        f"Here is the timestamped transcript for video {video_id}. "
+        f"Using ONLY this transcript, return ONLY one valid JSON object with keys "
+        f'\"source_video_id\":\"{video_id}\", \"content_category\", \"topics\" (3-6 search terms), '
+        f'\"title_optimized\":false, \"suggested_title\" (<=95 chars, specific & search-friendly), '
+        f'\"viewer_description\" (2-sentence grounded hook), and \"segments\" ([{{\"time\":\"M:SS\",\"topic\":\"...\",\"summary\":\"...\"}}]). '
+        f"Transcript: "
+    )
+    budget = max(300, int(max_chars) - len(header))
+    transcript_body = " ".join(lines)
+    if len(transcript_body) > budget:
+        transcript_body = transcript_body[: budget - 3].rsplit(" ", 1)[0] + "..."
+    return (header + transcript_body).replace("\n", " ").strip()

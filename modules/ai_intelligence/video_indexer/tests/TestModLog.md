@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-26 — Ask Studio missing-caption prose detection & Faster-Whisper transcript bridge (`YT-DAE-S13c`)
+
+- Covered `is_missing_transcript_prose`, `format_rough_transcript_followup`, `StudioAskIndexer.ask_about_video` local transcript follow-up recovery, and silent-clip `studio_source_unavailable` panel close in `modules/communication/livechat/tests/test_s13_comments_memex_trump_quiz.py` while keeping `test_shorts_indexing_pass.py` green. WSP 5, 22, 84, 97.
+
 ## 2026-12-25 — `"I can't help with that"` Ask Studio Refusal Detection & `012` `HumanBehavior` Retry (`YT-DAE-S12`)
 
 - Extended `tests/test_studio_ask_human_input.py` with `"I can't help with that. Can you try something else?"` fail-closed parametrization, `_build_video_prompt` hashtag/imperative sanitization assertions, and `test_cant_help_with_that_refusal_retries_once_with_gentle_012_human_prompt` verifying 1-time title-free creator prompt recovery via `HumanBehavior`. WSP 5, 6, 22, 84, 97.

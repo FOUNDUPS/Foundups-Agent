@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1994,
+  "total_tests": 1995,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -7063,11 +7063,24 @@
       "description": "Test script to verify QWEN integration with YouTube DAE\nTests that QWEN intelligence features work without breaking existing functionality"
     },
     {
+      "id": "test::modules::communication::livechat::tests::test_s13_comments_memex_trump_quiz",
+      "path": "modules/communication/livechat/tests/test_s13_comments_memex_trump_quiz.py",
+      "owner": "modules/communication/livechat",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-livechat-unit-part-02",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Regression tests for YT-DAE-S13 (a/b/c/d) and MAGADOOM-TRUMP-QUIZ-20261226."
+    },
+    {
       "id": "test::modules::communication::livechat::tests::test_security_fix_toggle",
       "path": "modules/communication/livechat/tests/test_security_fix_toggle.py",
       "owner": "modules/communication/livechat",
       "suite_class": "unit",
-      "shard_id": "modules-communication-livechat-unit-part-02",
+      "shard_id": "modules-communication-livechat-unit-part-03",
       "capabilities": [
         "import_path_mutation"
       ],

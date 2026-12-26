@@ -1,5 +1,10 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-26 — Memex Audit Retention, Anti-Clustering Candidate Interleaving & Randomized Multi-Day Calendar Slots (`YT-DAE-S13b` / `YT-DAE-S13d`)
+
+- **WSP 15 P0 Comment Elevation & Memex Audit Retention (`src/dae_vitals.py`, `src/scheduler.py`, `scripts/launch.py`)**: Elevated `comment_engagement` to `P0` (`MPS=18`); added `load_archived_calendar_audit`, `save_archived_calendar_audit`, `load_archived_unlisted_census`, `save_archived_unlisted_census`, and `record_archived_census_disposition` (`YT_MEMEX_AUDIT_TTL_SECONDS=43200`, EffectGuard-safe under `PYTHON_DOTENV_DISABLED=1`) so post-rotation calendar audits and Unlisted scheduling trust the last verified Memex archive and fast-skip quarantined IDs (`no_ad_earnings`, `content_mismatch`) without re-scanning every page on load.
+- **Anti-Clustering Candidate Randomization & Multi-Day Slot Dispersion (`src/dae_vitals.py`, `src/schedule_tracker.py`, `src/scheduler.py`, `src/content_page_scheduler.py`)**: Added `candidate_topic_cluster_key` + `diversify_unlisted_candidates` to group clips from the same livestream/topic (`"Highlight ... from Move2Japan is live!"`, parent stream IDs, Ask Studio topics) and interleave them round-robin across clusters so consecutive bookings never dump 10 clips of the same stream back-to-back; added `ScheduleTracker.allocate_randomized_slot` (`YT_SCHEDULE_SPREAD_DAYS=5`) to scatter bookings randomly across open multi-day time windows (`ChannelInterval` and `:15`-jittered non-interval calendars) while retaining exact durable tracking in `occupied_slots` and `reservations`. WSP 15, 22, 50, 60, 84, 91, 97.
+
 ## 2026-12-26 — Hashtag Suggestion Popup Blur Before Studio Header Save (`YT-DAE-S12`)
 
 - Updated `src/dom_automation.py` (`_set_text_via_js`, `_edit_description_unchecked`, `click_save`) to dispatch `Escape` and blur `#title-textarea` / `#description-textarea` before header `Save` validation so trailing hashtag autocomplete menus (`ytcp-social-suggestions-textbox [role="dialog"]`) do not hold `prompt_open=True` and trigger `header_save_unverified` holds. WSP 22, 84, 91, 97.
