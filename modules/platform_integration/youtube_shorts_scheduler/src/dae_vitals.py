@@ -479,13 +479,27 @@ def load_archived_unlisted_census(
     if archived_ts <= 0.0 or (now_val - archived_ts) > ttl:
         return None
     quarantined = data.get("quarantined") if isinstance(data.get("quarantined"), dict) else {}
+    reframe_appeal_on = runtime_feature_default("YT_AUTO_REFRAME_AND_APPEAL_NO_AD", True)
+    active_quarantined: Dict[str, Any] = {}
+    for q_vid, q_meta in quarantined.items():
+        if not isinstance(q_meta, dict):
+            active_quarantined[q_vid] = q_meta
+            continue
+        q_reason = str(q_meta.get("reason") or "")
+        recheck_ts = q_meta.get("recheck_after_ts")
+        if isinstance(recheck_ts, (int, float)) and recheck_ts > 0 and now_val >= float(recheck_ts):
+            continue
+        if reframe_appeal_on and q_reason == "no_ad_earnings":
+            # Legacy unappealed 'no_ad_earnings' entries must re-enter candidate pool for Ask Studio reframe + Appeal.
+            continue
+        active_quarantined[q_vid] = q_meta
     scheduled_ids = set(data.get("scheduled_ids") or ())
     raw_videos = data.get("videos") if isinstance(data.get("videos"), list) else []
     eligible = [
         v for v in raw_videos
         if isinstance(v, dict)
         and v.get("video_id")
-        and v["video_id"] not in quarantined
+        and v["video_id"] not in active_quarantined
         and v["video_id"] not in scheduled_ids
     ]
     return {
@@ -497,7 +511,7 @@ def load_archived_unlisted_census(
         "archive_age_seconds": round(max(0.0, now_val - archived_ts), 1),
         "videos": raw_videos,
         "eligible_videos": eligible,
-        "quarantined": quarantined,
+        "quarantined": active_quarantined,
         "scheduled_ids": sorted(scheduled_ids),
         "from_memex_archive": True,
     }
@@ -594,6 +608,7 @@ def record_archived_census_disposition(
     content_type: str = "short",
     scheduler_mem_dir: Optional[Path] = None,
     now_ts: Optional[float] = None,
+    recheck_after_seconds: Optional[float] = None,
 ) -> None:
     """Record a video as 'quarantined' (e.g. no_ad_earnings, content_mismatch) or 'scheduled' in Memex census."""
     if not channel_id or not video_id or disposition not in {"quarantined", "scheduled"}:
@@ -627,11 +642,14 @@ def record_archived_census_disposition(
     quarantined = data.get("quarantined") if isinstance(data.get("quarantined"), dict) else {}
     sched_ids = set(data.get("scheduled_ids") or ())
     if disposition == "quarantined":
-        quarantined[video_id] = {
+        q_entry: Dict[str, Any] = {
             "reason": str(reason or "ineligible"),
             "quarantined_at": datetime.fromtimestamp(now_val, tz=timezone.utc).isoformat(),
             "quarantined_at_ts": now_val,
         }
+        if isinstance(recheck_after_seconds, (int, float)) and float(recheck_after_seconds) > 0:
+            q_entry["recheck_after_ts"] = round(now_val + float(recheck_after_seconds), 1)
+        quarantined[video_id] = q_entry
     elif disposition == "scheduled":
         sched_ids.add(video_id)
         quarantined.pop(video_id, None)

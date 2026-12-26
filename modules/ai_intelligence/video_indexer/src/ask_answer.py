@@ -157,6 +157,9 @@ def manually_pasted_answer(description, payload):
 
 NO_CAPTION_PROSE_MARKERS = (
     "no captions or description available",
+    "no transcript, captions, or description available",
+    "there's no transcript",
+    "share a quick summary or paste a transcript",
     "not able to watch the video directly",
     "unable to watch the video directly",
     "without a transcript or summary",
