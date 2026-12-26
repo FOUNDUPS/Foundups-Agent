@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-27 — Studio highlight metadata
+
+The pre-save audit flags inherited Studio highlight titles. Eligible descriptions reserve room for channel and format tags before adding cohort tags. WSP 5, 22, 50, 97.
+
 ## 2026-12-27 — COPPA Policy Enforcement, Empty-Catalog `"No content available"` Qualification, Complete-Timeout Priority & Provider-Verified Appeal Readback (`YT-DAE-S15`)
 
 - **COPPA Policy Re-Export & Child-Safe Weave (`src/channel_config.py`, `src/index_weave.py`, `src/scheduler.py`, `src/dae_vitals.py`)**: Re-exported declarative `is_coppa_kids_channel` and `coppa_feature_policy` from `youtube_channel_registry`; applied `sanitize_coppa_kids_metadata` across `build_index_metadata_context` for `made_for_kids: True` channels; and made `no_ad_appeal_enabled` explicit default-OFF (`YT_AUTO_REFRAME_AND_APPEAL_NO_AD=1/true`) and strictly disabled on COPPA channels across `scheduler.py` and `load_archived_unlisted_census`.

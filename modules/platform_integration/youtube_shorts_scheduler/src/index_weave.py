@@ -626,10 +626,12 @@ def _weave_ask_hashtags(
         return description
     from modules.ai_intelligence.video_indexer.src.ask_answer import manually_pasted_answer
     from modules.ai_intelligence.video_indexer.src.copy_review import seo_enhance_enabled
-    if manually_pasted_answer(original_description or "", payload):
+    original_head, _, original_index = (original_description or "").partition(prefix)
+    _, _, original_tail = original_index.partition("[/Ask Studio video index]")
+    if manually_pasted_answer(original_head, payload) or manually_pasted_answer(original_tail, payload):
         return description
 
-    raw_orig = (original_description or "").split(prefix, 1)[0].strip()
+    raw_orig = (original_head + original_tail).strip()
     authored_missing = not raw_orig or raw_orig.casefold() in {"n/a", "tbd", "description", "none"}
     explicit_opt_in = (
         os.getenv("YT_SCHEDULER_INDEX_TOPIC_HASHTAGS", "false").lower() in ("1", "true", "yes")
@@ -648,8 +650,8 @@ def _weave_ask_hashtags(
             clean = _sanitize_hashtag(topic)
             if len(clean) >= 2:
                 tags.append(f"#{clean}")
-    for wtag in extract_winning_channel_hashtags(channel_key, base_dir=base_dir, max_tags=2):
-        tags.append(wtag)
+    topic_count = len(tags)
+    winners = extract_winning_channel_hashtags(channel_key, base_dir=base_dir, max_tags=2)
     try:
         from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
         ch = get_channel_by_key(channel_key) or {}
@@ -665,17 +667,24 @@ def _weave_ask_hashtags(
         pass
     if content_type != "upload":
         tags.append("#Shorts")
+    # Reserve format/channel slots, then render in the existing topic, cohort,
+    # channel, format order so posts that already fit retain their tag line.
+    priority = dict.fromkeys(tag.casefold() for tag in [*tags, *winners])
+    selected = set(list(priority)[:6])
+    tags[topic_count:topic_count] = winners
 
     head, sep, tail = description.partition(prefix)
-    existing_lower = {t.casefold() for t in head.split() if t.startswith("#")}
+    _, _, after_index = tail.partition("[/Ask Studio video index]")
+    existing_lower = {t.casefold() for t in (head + " " + after_index).split() if t.startswith("#")}
     deduped: List[str] = []
     for tag in tags:
-        if tag.casefold() not in existing_lower:
-            existing_lower.add(tag.casefold())
+        key = tag.casefold()
+        if key in selected and key not in existing_lower:
             deduped.append(tag)
+            existing_lower.add(key)
     if not deduped:
         return description
-    tag_line = " ".join(deduped[:6])
+    tag_line = " ".join(deduped)
     candidate = f"{head.rstrip()}\n\n{tag_line}\n\n{sep}{tail}" if head.strip() else f"{tag_line}\n\n{sep}{tail}"
     if len(candidate.encode("utf-16-le")) // 2 > 5000:
         return description
@@ -738,6 +747,7 @@ def build_index_metadata_context(
             payload = description_payload(idx, video_id, channel_key)
             from modules.ai_intelligence.video_indexer.src.copy_review import (
                 audit_video_seo,
+                clip_title_suggestion,
                 compose_seo_copy,
                 current_review,
                 replacement_copy,
@@ -758,6 +768,8 @@ def build_index_metadata_context(
                     return _finalize_metadata_context(channel_key, new_title, body)
                 if reason:
                     return None
+            from .video_policy import STUDIO_HIGHLIGHT_PREFIX
+            inherited_title = STUDIO_HIGHLIGHT_PREFIX.match(original_title or "")
             if enhance_description and (seo_enhance_enabled() or rsi_enhance):
                 seo_issues = audit_video_seo(
                     original_title,
@@ -791,6 +803,9 @@ def build_index_metadata_context(
                         return _finalize_metadata_context(channel_key, seo_title, seo_desc)
                     except ValueError:
                         pass
+            new_title = original_title
+            if inherited_title:
+                new_title = clip_title_suggestion(original_title, json.loads(payload).get("suggested_title"))
             if enhance_description:
                 description = indexed_description(base_description, payload, video_id)
                 description = _weave_ask_hashtags(
@@ -801,7 +816,7 @@ def build_index_metadata_context(
                 description = base_description
         except ValueError:
             return None
-        return _finalize_metadata_context(channel_key, original_title, description)
+        return _finalize_metadata_context(channel_key, new_title, description)
 
     evidence = validated_video_evidence(idx, video_id)
     if evidence is None:

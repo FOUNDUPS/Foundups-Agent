@@ -168,6 +168,21 @@ def pending_reviews(channel_id, *, db_path):
                 ORDER BY notice IS NOT NULL, observed_at, video_id""", (channel_id,))]
 
 
+def clip_title_suggestion(title, suggested):
+    """For an inherited Studio title, require a usable title from the bound clip answer."""
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
+        STUDIO_HIGHLIGHT_PREFIX, clean_clip_title, metadata_audit_issues,
+    )
+    if not STUDIO_HIGHLIGHT_PREFIX.match(title or ""):
+        return suggested
+    if not isinstance(suggested, str) or re.search(r"[\r\n<>]|https?://|www\.", suggested, re.I):
+        raise ValueError("insufficient_clip_copy")
+    clean = clean_clip_title(suggested)
+    if metadata_audit_issues(clean, "Valid description.") or len(clean.encode("utf-16-le")) // 2 > 100:
+        raise ValueError("insufficient_clip_copy")
+    return clean
+
+
 def replacement_copy(title, body, payload, video_id):
     """Use one bound Ask answer and keep existing links. Reject unchanged or unsafe suggestions."""
     from .ask_answer import answer_summary, indexed_description
@@ -175,7 +190,7 @@ def replacement_copy(title, body, payload, video_id):
     if not answer_summary(payload, video_id):
         raise ValueError("unbound_answer")
     answer = json.loads(payload)
-    new_title = answer.get("suggested_title")
+    new_title = clip_title_suggestion(title, answer.get("suggested_title"))
     new_body = answer.get("viewer_description")
     if (not all(isinstance(s, str) and s.strip() for s in (new_title, new_body))
             or any(c in new_title for c in "\r\n<>") or any(c in new_body for c in "<>")
@@ -460,7 +475,7 @@ def compose_seo_copy(
     issue_set = set(seo_issues or ())
 
     new_title = (title or "").strip()
-    suggested_title = str(answer.get("suggested_title") or "").strip()
+    suggested_title = clip_title_suggestion(title, str(answer.get("suggested_title") or "").strip())
     title_needs_upgrade = bool(
         issue_set & {
             "title_missing_or_placeholder",
@@ -477,6 +492,14 @@ def compose_seo_copy(
         new_title = suggested_title
 
     raw_desc = description or ""
+    has_footer = "M2M_CONTEXT" in raw_desc or raw_desc.partition("[/Ask Studio video index]")[2].strip()
+    if has_footer and not is_kids:
+        # These descriptions carry publication data outside the viewer copy.
+        # Refresh the bound block in place, including on retries after title repair.
+        final_desc = indexed_description(raw_desc, payload, video_id)
+        if metadata_audit_issues(new_title, final_desc):
+            raise ValueError("seo_copy_failed_audit")
+        return new_title, final_desc
     authored = _human_body(raw_desc)
     if "[/Ask Studio video index]" in raw_desc:
         tail_after = raw_desc.split("[/Ask Studio video index]", 1)[1].strip()
@@ -926,15 +949,8 @@ def compose_no_ad_reframe_copy(
     if not usable_creation_fields(answer):
         raise ValueError("insufficient_clip_copy")
 
-    raw_title = str(answer.get("suggested_title") or "").strip()
-    # Strip any trailing/inline hashtags or inherited "Highlight X - Y from" prefix if Gemini echoed one.
-    clean_title = re.sub(r"(?:^|\s)#\w+", "", raw_title).strip()
-    clean_title = re.sub(
-        r"(?i)^\s*highlight\s+\d{1,2}:\d{2}(?::\d{2})?\s*[-–—]\s*\d{1,2}:\d{2}(?::\d{2})?\s+from\s+",
-        "",
-        clean_title,
-    ).strip(" -–—:|")
-    clean_title = " ".join(clean_title.split())
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import clean_clip_title
+    clean_title = clean_clip_title(answer["suggested_title"])
     if len(clean_title) > 98:
         clean_title = clean_title[:95].rsplit(" ", 1)[0].rstrip(" -–—,:;") + "..."
 

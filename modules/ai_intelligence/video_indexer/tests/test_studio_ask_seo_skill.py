@@ -153,6 +153,60 @@ def test_build_index_metadata_context_applies_seo_upgrade_and_omits_shorts_tag_o
     assert "#Shorts" not in ctx.new_description
 
 
+@pytest.mark.parametrize("inherited", [True, False])
+@pytest.mark.parametrize("content_type", ["short", "upload"])
+def test_ordinary_ask_publication_metadata(tmp_path, monkeypatch, inherited, content_type):
+    from modules.infrastructure.shared_utilities import youtube_channel_registry as registry
+    from modules.platform_integration.youtube_shorts_scheduler.src import index_weave, video_policy
+
+    topic_title = "How Federal Labor Policy Changes Affect Union Workers"
+    prefix = "Highlight 19:27 - 24:23 from "
+    title = prefix + "Parent stream" if inherited else "Highlight reel from the community meeting"
+    index, payload = _make_index(suggested_title=prefix + topic_title + " #Unions")
+    monkeypatch.setattr(index_weave, "load_index_json", lambda **kwargs: index)
+    monkeypatch.setattr(index_weave, "extract_winning_channel_hashtags", lambda *a, **kw: ["#One", "#Two"])
+    monkeypatch.setattr(registry, "get_channel_by_key", lambda _: {"shorts": {"description_hashtag": "#antifaFM"}})
+    monkeypatch.setenv("YT_SCHEDULER_INDEX_TOPIC_HASHTAGS", "true")
+    monkeypatch.setenv("YT_STUDIO_SEO_ENHANCE", "0")
+    body = "Credits: studio team.\nhttps://example.org/credits\n#Original"
+    kwargs = dict(channel_key="antifafm", video_id=VIDEO_ID, base_dir=tmp_path, content_type=content_type)
+    ctx = build_index_metadata_context(original_title=title, base_description=body, **kwargs)
+    assert ctx.new_title == (topic_title if inherited else title)
+    assert bool(video_policy.metadata_audit_issues(title, body)) is inherited
+    assert ctx.new_description.startswith(body + "\n\n")
+    head, block = ctx.new_description.split("[Ask Studio video index ")
+    assert "#CommunityDefense" in head and "#antifaFM" in head
+    assert ("#Shorts" in head) is (content_type == "short")
+    assert block.splitlines()[1:] == [payload, "[/Ask Studio video index]"]
+    retry = build_index_metadata_context(original_title=ctx.new_title, base_description=ctx.new_description, **kwargs)
+    assert retry == ctx
+    legacy = body + "\n\n[Ask Studio video index " + block + "\nPhoto credit: archive."
+    repaired = build_index_metadata_context(original_title=ctx.new_title, base_description=legacy, **kwargs)
+    assert repaired.new_description == ctx.new_description + "\nPhoto credit: archive."
+    if inherited:
+        monkeypatch.setenv("YT_STUDIO_SEO_ENHANCE", "1")
+        previous = legacy + '\nM2M_CONTEXT\n{"modality":"video"}'
+        updated = build_index_metadata_context(original_title=title, base_description=previous, **kwargs)
+        assert updated.new_title == topic_title
+        assert updated.new_description == repaired.new_description + '\nM2M_CONTEXT\n{"modality":"video"}'
+        repeat = build_index_metadata_context(
+            original_title=updated.new_title, base_description=updated.new_description, **kwargs,
+        )
+        assert repeat == updated
+
+
+def test_ordinary_highlight_without_a_bound_suggestion_holds(tmp_path, monkeypatch):
+    from modules.platform_integration.youtube_shorts_scheduler.src import index_weave
+
+    index, _ = _make_index(suggested_title=None)
+    monkeypatch.setattr(index_weave, "load_index_json", lambda **kwargs: index)
+    assert build_index_metadata_context(
+        original_title="Highlight 19:27 - 24:23 from Parent stream",
+        base_description="Credit to the interview team.", channel_key="antifafm",
+        video_id=VIDEO_ID, base_dir=tmp_path,
+    ) is None
+
+
 def test_build_seo_ask_prompt_is_single_line_video_pinned_and_rsi_aware():
     prompt = build_seo_ask_prompt(
         "August 7, 2026",
