@@ -1,5 +1,10 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-27 — Ask Studio `"Highlight"` Title, Description, Chapter & Hashtag Audit/Repair (`YT-DAE-S16`)
+
+- **`"Highlight"` Sanitization, Prompt De-Priming & SEO Copy Upgrade (`src/ask_answer.py`, `src/copy_review.py`, `skillz/studio_ask_seo/seo_engine.py`)**: Added `clean_suggested_title` and `clean_viewer_description_highlights` (stripping Studio UI chrome, `"Highlight <ts> - <ts> from "`, `"<Channel> Live Highlight:"`, `"Highlight from <Channel>"`, and `"is live!"` wrappers while failing closed on empty stubs in `usable_creation_fields`); updated `_build_video_prompt`, `_build_gentle_video_prompt`, `build_seo_ask_prompt`, `build_no_ad_reframe_ask_prompt`, and `format_rough_transcript_followup` so Ask Studio is never primed with `"Highlight"` and explicitly forbids `"Highlight"` / `"Highlights"` in `suggested_title`; added `seo_highlight_description_inherited` and `seo_hashtags_missing` to `audit_video_seo` and upgraded `compose_seo_copy` to replace inherited parent-livestream dump copy with clip-specific `viewer_description`, `0:00` `Chapters:` (`upload`), and preserved links.
+- **End-to-End Phase 2 Indexing & Phase 3 Scheduling `"Highlight"` Repair (`src/studio_ask_indexer.py`)**: Added `execute_highlight_metadata_repair` (re-querying Ask Studio when an index is missing or lacks `usable_creation_fields`, composing upgraded Title + Description + Chapters + `#hashtags` + signed `[Ask Studio video index ...]`, and saving with reload readback via `YouTubeStudioDOM.save_verified_metadata`) and wired `highlight_repair_ids` into `StudioAskIndexer.index_channel_videos`. WSP 15, 22, 50, 84, 91, 97.
+
 ## 2026-12-27 — Studio highlight metadata
 
 Studio clip title suggestions now use the same timestamp-prefix cleanup in ordinary and monetization-review metadata. WSP 5, 22, 50, 97.

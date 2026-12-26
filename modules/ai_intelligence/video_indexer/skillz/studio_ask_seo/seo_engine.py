@@ -96,7 +96,13 @@ async def execute_skill(
         ]
         desc_issues = [
             iss for iss in issues
-            if iss in {"description_missing", "seo_description_thin", "seo_chapters_missing"}
+            if iss in {
+                "description_missing",
+                "seo_description_thin",
+                "seo_chapters_missing",
+                "seo_highlight_description_inherited",
+                "seo_hashtags_missing",
+            }
         ]
         prompt = build_seo_ask_prompt(
             title,

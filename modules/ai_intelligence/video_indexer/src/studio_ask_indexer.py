@@ -710,16 +710,37 @@ Give a brief category and a few mood/genre topics only.""",
         if field is None:
             return ""
         try:
-            return field.get_attribute("value") or field.text or ""
+            raw = field.get_attribute("value") or field.get_attribute("textContent") or field.text or ""
+            lines = [
+                ln.strip()
+                for ln in str(raw).splitlines()
+                if ln.strip()
+                and ln.strip().casefold() not in {"title (required)", "suggested hashtags", "a/b testing"}
+            ]
+            return " ".join(lines)
         except Exception:
             return ""
 
     @staticmethod
     def _sanitize_title_for_ask_prompt(title: str) -> str:
-        """Strip raw hashtag/mention prefixes that trip Ask Studio input guardrails while keeping readable words."""
-        cleaned = " ".join((title or "").split()).replace('"', "'")
+        """Strip raw hashtag/mention prefixes and 'Highlight <ts> - <ts> from' wrappers that bias or trip Ask Studio."""
+        lines = [
+            ln.strip()
+            for ln in str(title or "").splitlines()
+            if ln.strip()
+            and ln.strip().casefold() not in {"title (required)", "suggested hashtags", "a/b testing"}
+        ]
+        cleaned = " ".join(" ".join(lines).split()).replace('"', "'")
+        cleaned = re.sub(
+            r"(?i)^\s*(?:live\s+)?(?:highlights?|clips?)\s+\d{1,2}:\d{2}(?::\d{2})?\s*[-–—]\s*\d{1,2}:\d{2}(?::\d{2})?\s+from\s+",
+            "",
+            cleaned,
+        )
+        cleaned = re.sub(r"(?i)\b(?:live\s+)?highlights?\b", " ", cleaned)
+        cleaned = re.sub(r"(?i)\b(?:show\s+)?is\s+live!?", " ", cleaned)
         cleaned = re.sub(r"(?:^|\s)[#@]+(?=\w)", " ", cleaned)
-        return " ".join(cleaned.split())[:120]
+        cleaned = " ".join(cleaned.split()).strip(" -–—:|,;")
+        return cleaned[:120]
 
     @classmethod
     def _build_video_prompt(cls, title: str, video_id: str) -> str:
@@ -734,7 +755,8 @@ Give a brief category and a few mood/genre topics only.""",
             f"studio.youtube.com/video/{video_id}) using only this clip. "
             "Summarize its factual high-intent searchable topic terms grounded in the video's actual content, "
             "suggest one clear, accurate search-friendly title up to 100 characters "
-            "(replacing any raw date or filename, with no URLs), and draft a short 2-sentence viewer description "
+            "(replacing any raw date, filename, or 'Highlight' / 'is live' label — never use the word Highlight or Highlights in suggested_title, with no URLs), "
+            "and draft a short 2-sentence viewer description "
             "hook in the first 160 characters grounded strictly in this video (no URLs), plus real chapter timestamps starting at 0:00. "
             f'Please format the summary as this JSON index: {{"source_video_id":"{video_id}",'
             '"content_category":"...","topics":["..."],"suggested_title":"...","viewer_description":"...",'
@@ -747,7 +769,7 @@ Give a brief category and a few mood/genre topics only.""",
         return (
             f"Could you summarize the spoken topics and key timestamps starting at 0:00 for my video "
             f"(video id {video_id}, studio.youtube.com/video/{video_id}), along with a clear search-friendly "
-            "title idea up to 100 characters and a brief 2-sentence viewer description (no URLs)? "
+            "title idea up to 100 characters (never using the word Highlight or Highlights) and a brief 2-sentence viewer description (no URLs)? "
             f'Please share it in JSON format: {{"source_video_id":"{video_id}",'
             '"content_category":"...","topics":["..."],"suggested_title":"...","viewer_description":"...",'
             '"segments":[{"time":"0:00","topic":"...","summary":"..."}]}'
@@ -2837,6 +2859,22 @@ Give a brief category and a few mood/genre topics only.""",
             live_videos = []
             regular_videos = []
             no_ad_reframe_ids = set()
+            highlight_repair_ids = set()
+            from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import is_highlight_title
+            try:
+                ch_idx_dir = INDEX_ROOT / channel_key
+                if ch_idx_dir.is_dir():
+                    for idx_file in ch_idx_dir.glob("*.json"):
+                        if idx_file.name.startswith("_"):
+                            continue
+                        try:
+                            idx_doc = json.loads(idx_file.read_text(encoding="utf-8"))
+                            if isinstance(idx_doc, dict) and is_highlight_title(str(idx_doc.get("title") or "")):
+                                highlight_repair_ids.add(idx_file.stem)
+                        except (OSError, ValueError):
+                            continue
+            except Exception:
+                pass
             try:
                 from .copy_review import has_submitted_appeal, no_ad_appeal_enabled, pending_no_ad_reviews
                 db_path_for_appeals = INDEX_ROOT / "metadata.sqlite3"
@@ -2868,11 +2906,16 @@ Give a brief category and a few mood/genre topics only.""",
                             if not vid_id or vid_id in seen_ids:
                                 continue
 
-                            row_text = row.text.lower()
+                            raw_row_text = row.text or ""
+                            row_text = raw_row_text.lower()
                             if not is_shorts_pass and ("short" in row_text or "#short" in row_text):
                                 continue
 
                             seen_ids.add(vid_id)
+                            row_first_line = next((ln.strip() for ln in raw_row_text.splitlines() if ln.strip()), "")
+                            link_title = str(link.get_attribute("title") or getattr(link, "text", "") or "").strip()
+                            if is_highlight_title(link_title or row_first_line):
+                                highlight_repair_ids.add(vid_id)
                             if appeal_feature_on and any(
                                 marker in row_text for marker in ("no ad earnings", "limited", "ineligible")
                             ):
@@ -2890,7 +2933,11 @@ Give a brief category and a few mood/genre topics only.""",
                     pending_now = ordered_now if force_reindex else [
                         candidate_id
                         for candidate_id in ordered_now
-                        if (not self._index_exists(INDEX_ROOT, channel_key, candidate_id) or candidate_id in no_ad_reframe_ids)
+                        if (
+                            not self._index_exists(INDEX_ROOT, channel_key, candidate_id)
+                            or candidate_id in no_ad_reframe_ids
+                            or candidate_id in highlight_repair_ids
+                        )
                     ]
                     if len(pending_now) >= max_videos:
                         break
@@ -2928,6 +2975,7 @@ Give a brief category and a few mood/genre topics only.""",
                         if (
                             self._index_exists(index_root=INDEX_ROOT, channel_key=channel_key, video_id=candidate_id)
                             and candidate_id not in no_ad_reframe_ids
+                            and candidate_id not in highlight_repair_ids
                         ):
                             skipped += 1
                             continue
@@ -3040,6 +3088,30 @@ Give a brief category and a few mood/genre topics only.""",
                         logger.warning("[STUDIO-ASK][NO-AD] %s existing-index reframe+appeal skipped: %s", vid_id, appeal_exc)
                     await self._human_delay(2.0, 0.3)
                     continue
+                if (
+                    vid_id in highlight_repair_ids
+                    and not force_reindex
+                    and self._index_exists(index_root=index_root, channel_key=channel_key, video_id=vid_id)
+                ):
+                    try:
+                        hl_out = await execute_highlight_metadata_repair(
+                            self.driver,
+                            channel_id=channel_id,
+                            channel_key=channel_key,
+                            video_id=vid_id,
+                            content_type=content_type,
+                            index_root=index_root,
+                            indexer=self,
+                        )
+                        logger.info(
+                            "[STUDIO-ASK][HIGHLIGHT] %s existing-index title/desc/hashtag repair result: %s",
+                            vid_id,
+                            hl_out.get("status"),
+                        )
+                    except Exception as hl_exc:
+                        logger.warning("[STUDIO-ASK][HIGHLIGHT] %s existing-index repair skipped: %s", vid_id, hl_exc)
+                    await self._human_delay(2.0, 0.3)
+                    continue
                 prev_ct = getattr(self, "_current_content_type", None)
                 self._current_content_type = content_type
                 try:
@@ -3101,6 +3173,24 @@ Give a brief category and a few mood/genre topics only.""",
                         )
 
                     store.save_index(vid_id, index_data)
+                    if is_highlight_title(result.title or "") or vid_id in highlight_repair_ids:
+                        try:
+                            hl_out = await execute_highlight_metadata_repair(
+                                self.driver,
+                                channel_id=channel_id,
+                                channel_key=channel_key,
+                                video_id=vid_id,
+                                content_type=content_type,
+                                index_root=index_root,
+                                indexer=self,
+                            )
+                            logger.info(
+                                "[STUDIO-ASK][HIGHLIGHT] %s post-index title/desc/hashtag repair result: %s",
+                                vid_id,
+                                hl_out.get("status"),
+                            )
+                        except Exception as hl_exc:
+                            logger.warning("[STUDIO-ASK][HIGHLIGHT] %s post-index repair skipped: %s", vid_id, hl_exc)
                     if appeal_feature_on and (
                         getattr(self, "_last_observed_earnings_notice", None) == "no_ad_earnings"
                         or vid_id in no_ad_reframe_ids
@@ -3176,6 +3266,198 @@ def _extract_verified_reframe_payload(index: Dict[str, Any], video_id: str, chan
         .replace("<", "\\u003c")
         .replace(">", "\\u003e")
     )
+
+
+async def execute_highlight_metadata_repair(
+    driver,
+    *,
+    channel_id: str,
+    channel_key: str,
+    video_id: str,
+    content_type: str = "upload",
+    index_root: Optional[Path] = None,
+    indexer: Optional[StudioAskIndexer] = None,
+    force_reask: bool = False,
+) -> Dict[str, Any]:
+    """Repair a 'Highlight' video via Ask Studio (title + description + chapters + hashtags + signed index) and Save."""
+    import asyncio
+    from datetime import timezone
+    from modules.platform_integration.youtube_shorts_scheduler.src.dom_automation import YouTubeStudioDOM
+    from modules.platform_integration.youtube_shorts_scheduler.src.index_weave import _weave_ask_hashtags
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
+        DETAIL_SNAPSHOT_SCRIPT,
+        is_highlight_title,
+        metadata_audit_issues,
+    )
+    from .copy_review import audit_video_seo, compose_seo_copy, observe_copy
+
+    root = Path(index_root) if index_root is not None else Path(os.getenv("VIDEO_INDEXER_ARTIFACT_PATH") or INDEX_ROOT)
+    db_path = root / "metadata.sqlite3"
+    ask_owner = indexer if indexer is not None else StudioAskIndexer(driver=driver)
+    dom = YouTubeStudioDOM(driver, capture_diagnostics=False)
+    store = VideoIndexStore(base_path=str(root / channel_key))
+    idx_path = store.base_path / f"{video_id}.json"
+
+    async def _ensure_clean_details_editor():
+        editor_url = f"https://studio.youtube.com/video/{video_id}/edit"
+        if getattr(driver, "current_url", "") != editor_url:
+            dom.navigate_to_video(video_id)
+            await asyncio.sleep(1.5)
+        try:
+            ask_owner._close_ask_studio_panel()
+        except Exception:
+            pass
+        await asyncio.sleep(0.6)
+        snap = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        if isinstance(snap, dict) and snap.get("save_disabled") is True and snap.get("prompt_open") is True:
+            driver.refresh()
+            await asyncio.sleep(2.5)
+            snap = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        if isinstance(snap, dict) and snap.get("save_disabled") is True and snap.get("prompt_open") is False:
+            return snap
+        return None
+
+    snap = await _ensure_clean_details_editor()
+    if not isinstance(snap, dict):
+        return {"ok": False, "status": "editor_not_clean", "video_id": video_id}
+
+    current_title = str(snap.get("title") or "")
+    current_desc = str(snap.get("description") or "")
+    visible_body = current_desc.split("[Ask Studio video index ", 1)[0]
+    has_hashtags = bool(re.search(r"(?<!\w)#\w{2,60}", visible_body))
+    has_signed_block = "[Ask Studio video index " in current_desc
+    if (
+        not force_reask
+        and not is_highlight_title(current_title)
+        and not metadata_audit_issues(current_title, current_desc)
+        and has_hashtags
+        and has_signed_block
+    ):
+        if idx_path.is_file():
+            try:
+                cur_doc = json.loads(idx_path.read_text(encoding="utf-8"))
+                if cur_doc.get("title") != current_title:
+                    cur_doc["title"] = current_title
+                    idx_path.write_text(json.dumps(cur_doc, indent=2, ensure_ascii=False), encoding="utf-8")
+            except Exception:
+                pass
+        return {"ok": True, "status": "already_clean", "video_id": video_id, "new_title": current_title}
+
+    existing_index: Optional[Dict[str, Any]] = None
+    if idx_path.is_file():
+        try:
+            existing_index = json.loads(idx_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            existing_index = None
+
+    payload = (
+        None
+        if force_reask
+        else (_extract_verified_reframe_payload(existing_index, video_id, channel_key) if existing_index else None)
+    )
+    if not payload:
+        prev_ct = getattr(ask_owner, "_current_content_type", None)
+        ask_owner._current_content_type = content_type
+        try:
+            ask_res = await ask_owner.ask_about_video(
+                video_id,
+                channel_entry=get_channel_by_id(channel_id),
+                channel_id=channel_id,
+            )
+        finally:
+            ask_owner._current_content_type = prev_ct
+
+        if not ask_res.success:
+            return {
+                "ok": False,
+                "status": f"ask_highlight_failed:{ask_res.error or 'unknown'}",
+                "video_id": video_id,
+            }
+
+        new_index_data = ask_owner._ask_result_to_index_data(
+            ask_res,
+            channel_key=channel_key,
+            content_type=content_type,
+        )
+        store.save_index(video_id, new_index_data)
+        try:
+            existing_index = json.loads(idx_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            existing_index = None
+
+        snap = await _ensure_clean_details_editor()
+        if not isinstance(snap, dict):
+            return {"ok": False, "status": "editor_not_clean_after_ask", "video_id": video_id}
+        current_title = str(snap.get("title") or current_title)
+        current_desc = str(snap.get("description") or current_desc)
+        payload = _extract_verified_reframe_payload(existing_index, video_id, channel_key) if existing_index else None
+        if not payload:
+            return {"ok": False, "status": "highlight_payload_unverified", "video_id": video_id}
+
+    seo_issues = audit_video_seo(
+        current_title,
+        current_desc,
+        video_id=video_id,
+        content_type=content_type,
+        index=existing_index,
+    )
+    try:
+        new_title, seo_desc = compose_seo_copy(
+            current_title,
+            current_desc,
+            payload,
+            video_id,
+            content_type=content_type,
+            seo_issues=seo_issues,
+            allow_title_upgrade=True,
+            allow_description_upgrade=True,
+            channel_id=channel_id,
+            channel_key=channel_key,
+        )
+        new_description = _weave_ask_hashtags(
+            seo_desc,
+            payload,
+            channel_key,
+            original_title=current_title if is_highlight_title(current_title) else "Highlight",
+            original_description=current_desc,
+            base_dir=root,
+            content_type=content_type,
+        )
+    except ValueError as exc:
+        return {"ok": False, "status": f"highlight_copy_invalid:{exc}", "video_id": video_id}
+
+    outcome = dom.save_verified_metadata(
+        channel_id,
+        video_id,
+        new_title,
+        new_description,
+        handle=getattr(driver, "current_window_handle", None),
+    )
+    if outcome.get("ok"):
+        resp_sha = (
+            (((existing_index or {}).get("metadata") or {}).get("provenance") or {}).get("response_sha256") or ""
+        )
+        try:
+            observe_copy(channel_id, video_id, new_title, new_description, db_path=db_path, notice=None)
+        except Exception:
+            pass
+        if idx_path.is_file():
+            try:
+                cur_doc = json.loads(idx_path.read_text(encoding="utf-8"))
+                cur_doc["title"] = new_title
+                cur_doc["description_sync"] = {
+                    "status": str(outcome.get("status") or "verified"),
+                    "channel": channel_key,
+                    "video_id": video_id,
+                    "response_sha256": str(resp_sha),
+                    "checked_at": datetime.now(timezone.utc).isoformat(),
+                    "title_sha256": hashlib.sha256(new_title.encode("utf-8")).hexdigest(),
+                    "description_sha256": hashlib.sha256(new_description.encode("utf-8")).hexdigest(),
+                }
+                idx_path.write_text(json.dumps(cur_doc, indent=2, ensure_ascii=False), encoding="utf-8")
+            except Exception:
+                pass
+    return {**outcome, "video_id": video_id, "new_title": new_title}
 
 
 async def execute_no_ad_reframe_and_appeal(

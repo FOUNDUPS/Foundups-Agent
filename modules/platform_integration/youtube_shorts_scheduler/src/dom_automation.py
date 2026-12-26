@@ -4678,7 +4678,7 @@ class YouTubeStudioDOM:
             "under_review": after.get("under_review"),
         }
 
-    def save_reframed_metadata_and_appeal(
+    def save_verified_metadata(
         self,
         channel_id: str,
         video_id: str,
@@ -4686,7 +4686,7 @@ class YouTubeStudioDOM:
         new_description: str,
         handle: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Save Ask-Studio reframed Title + Description + Hashtags on /video/<id>/edit, verify readback, then click Appeal."""
+        """Save verified Title + Description + Hashtags on /video/<id>/edit with policy-guarded reload readback."""
         from .video_policy import DETAIL_SNAPSHOT_SCRIPT, audience_target, detail_identity, require_public_gate
 
         require_public_gate()
@@ -4722,12 +4722,40 @@ class YouTubeStudioDOM:
             finally:
                 self._policy_scheduling = prev_sched_flag
 
+        return {
+            "ok": True,
+            "status": "verified" if metadata_changed else "matched_on_readback",
+            "metadata_saved": True,
+            "metadata_changed": metadata_changed,
+            "title": new_title,
+        }
+
+    def save_reframed_metadata_and_appeal(
+        self,
+        channel_id: str,
+        video_id: str,
+        new_title: str,
+        new_description: str,
+        handle: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Save Ask-Studio reframed Title + Description + Hashtags on /video/<id>/edit, verify readback, then click Appeal."""
+        active_handle = handle or self.driver.current_window_handle
+        meta_res = self.save_verified_metadata(
+            channel_id,
+            video_id,
+            new_title,
+            new_description,
+            handle=active_handle,
+        )
+        if not meta_res.get("ok"):
+            return meta_res
+
         appeal_result = self.submit_no_ad_earnings_appeal(channel_id, video_id, handle=active_handle)
         return {
             "ok": bool(appeal_result.get("ok")),
             "status": str(appeal_result.get("status") or "unknown"),
             "metadata_saved": True,
-            "metadata_changed": metadata_changed,
+            "metadata_changed": bool(meta_res.get("metadata_changed")),
             "title": new_title,
             "appeal": appeal_result,
         }

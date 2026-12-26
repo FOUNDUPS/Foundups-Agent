@@ -19,7 +19,7 @@ class PreSaveAuditBlocked(VideoPolicyBlocked):
 
 
 STUDIO_HIGHLIGHT_PREFIX = re.compile(
-    r"^\s*highlight\s+\d{1,2}:\d{2}(?::\d{2})?\s*[-–—]\s*"
+    r"^\s*(?:live\s+)?(?:highlights?|clips?)\s+\d{1,2}:\d{2}(?::\d{2})?\s*[-–—]\s*"
     r"\d{1,2}:\d{2}(?::\d{2})?\s+from\s+", re.I,
 )
 
@@ -28,6 +28,32 @@ def clean_clip_title(title):
     """Remove Studio's inherited clip range and title hashtags from a clip suggestion."""
     text = re.sub(r"(?:^|\s)#\w+", "", title).strip()
     return " ".join(STUDIO_HIGHLIGHT_PREFIX.sub("", text).strip(" -–—:|").split())
+
+
+def is_highlight_title(title) -> bool:
+    """True when a video title still carries a YouTube Studio 'Highlight' / 'Highlights' label."""
+    if not isinstance(title, str):
+        return False
+    title_subject = re.sub(r"(?:^|\s)#[^\s]+", "", title.strip()).strip()
+    return bool(re.search(r"\bhighlights?\b", title_subject, re.I))
+
+
+def is_studio_highlight_placeholder(title) -> bool:
+    """True for Studio auto-generated or Ask-echoed Highlight labels, excluding authored prose."""
+    if not isinstance(title, str):
+        return False
+    title_subject = re.sub(r"(?:^|\s)#[^\s]+", "", title.strip()).strip()
+    if not title_subject:
+        return False
+    if STUDIO_HIGHLIGHT_PREFIX.match(title_subject):
+        return True
+    if re.fullmatch(r"(?:live\s+)?highlights?(?:\s+overview)?(?:[\s#_-]*\d+)?", title_subject, re.I):
+        return True
+    if re.search(r"\blive\s+highlights?\b", title_subject, re.I):
+        return True
+    if re.search(r"\b(?:song|track|radio|music|stream|video|clip|channel)\s+highlights?\b", title_subject, re.I):
+        return True
+    return False
 
 
 def metadata_audit_issues(title, description):
@@ -41,12 +67,12 @@ def metadata_audit_issues(title, description):
     dated = (re.fullmatch(r"[\d\s./:,年月日_-]+", title_subject) or
              re.fullmatch(rf"(?:\d{{1,2}}\s+)?(?:{months})(?:[\s,.-]+\d{{1,4}})*", title_subject, re.I))
     generic = re.fullmatch(r"(?:highlight[s]? overview|untitled|no title|video|short[s]?)(?:[\s#_-]*\d+)?", title_subject, re.I)
-    if not title_subject or dated or generic or STUDIO_HIGHLIGHT_PREFIX.match(title):
+    if not title_subject or dated or generic or is_studio_highlight_placeholder(title):
         issues.append("title_missing_or_placeholder")
     elif len(title) > 100:
         issues.append("title_too_long")
     # An index trailer alone is provenance, not a human-facing description.
-    body = description.split("M2M_CONTEXT", 1)[0].strip()
+    body = description.split("M2M_CONTEXT", 1)[0].split("[Ask Studio video index ", 1)[0].strip()
     if not body or re.fullmatch(r"(?:n/a|tbd|description|none)", body, re.I):
         issues.append("description_missing")
     elif len(description) > 5000:

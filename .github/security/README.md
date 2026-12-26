@@ -1,3 +1,7 @@
+## 2026-12-27 — RedDog backend manifest digest renewal (`YT-DAE-S16`)
+
+Updates existing runtime owners across `video_indexer`, `youtube_shorts_scheduler`, and `main.py`, advancing `scripts/reddog_backend_manifest.json` (`1,528` runtime files) from LF SHA-256 `ab235b12484c29f0b611759adbf742e05a514500adb2c0891530ebc140c33efd` (`origin/main` `031edccf77`) to `a233162a3f9e84d9b8dfe526438a3c08ef9c3719f1db40df753cd5fb7f0064a0` (canonical digest `03b688e99b5172efce98091c8e3382031fbe482b0c359934295bbc2f498ec158`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6371` -> `6410` total). No scanner rules, exclusions, or workflow gates changed.
+
 ## 2026-12-27 — Studio highlight metadata manifest
 
 GitHub job 160860726840 reported 39 findings in the regenerated backend manifest at d55fd1e50. Each of the 37 generic-api-key and two discord-api-token matches was a source SHA-256. All 39 matched the corresponding Git blob and occupied the same line with identical content and a prior review fingerprint at dcf84eb3b. The history scan reported zero findings. The exact-finding ledger adds the 39 fingerprints for the new manifest bytes.

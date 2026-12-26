@@ -1,3 +1,7 @@
+## 2026-12-27 — `"Highlight"` pre-save audit gate, Highlight SEO/hashtag weave & `save_verified_metadata` regressions (`YT-DAE-S16`)
+
+- Covered `video_policy.is_highlight_title`, `metadata_audit_issues` `"Highlight"` placeholder blocking, `index_weave.build_index_metadata_context` + `_weave_ask_hashtags` automatic `"Highlight"` title/description/chapter/hashtag upgrade, and `YouTubeStudioDOM.save_verified_metadata` in `modules/ai_intelligence/video_indexer/tests/test_s16_highlight_ask_seo.py` while keeping all 9 `.github/scripts/youtube_repair_offline.py` suites (`1,084` tests) green. WSP 5, 15, 22, 97.
+
 ## 2026-12-27 — COPPA channel policy, passive COPPA help tab cleanup, 0-page recovery & multi-channel rotation flow (`YT-DAE-S15`)
 
 - Added `test_s15_coppa_and_rotation_flow.py` (6 offline cases): declarative `made_for_kids: True` COPPA role defaults & `MultiChannelCoordinator` defense-in-depth exclusion; COPPA metadata CTA/external-URL sanitization + Related-Video suppression; `close_passive_auxiliary_tabs` closing `support.google.com/youtube/answer/9528076` COPPA child-video help popups and MSN NTP tabs while failing closed on operator watch/editor tabs; `rectify_safe_studio_stall` 0-page Chrome `:9222` `open_devtools_page` spawn + Edge `:9223` `switched_off_non_comment_channel` pivot via `TarsAccountSwapper`; `'No content available'` 2-frame `collect_unlisted_inventory` qualification + cache-independent `is_channel_in_complete_timeout` skip/demotion; and `CommentEngagementDAE` 3-streak zero-action stall breaker. WSP 5, 15, 22, 97.

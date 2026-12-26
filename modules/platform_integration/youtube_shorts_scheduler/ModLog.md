@@ -1,5 +1,10 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-27 — `"Highlight"` Pre-Save Gate, Unconditional Highlight SEO/Hashtag Weave & Guarded `save_verified_metadata` (`YT-DAE-S16`)
+
+- **`"Highlight"` Pre-Save Completeness Gate (`src/video_policy.py`)**: Added `is_highlight_title` and `is_studio_highlight_placeholder`, updating `metadata_audit_issues` so Studio auto-generated and Ask-echoed `"Highlight"` / `"Highlights"` placeholders trigger `"title_missing_or_placeholder"` (blocking unreplaced Highlight titles at `audit_schedule`) and index-only descriptions without viewer prose trigger `"description_missing"`.
+- **Automatic Highlight Title, Description, Chapter & Hashtag Weave (`src/index_weave.py`, `src/scheduler.py`, `src/dom_automation.py`, `main.py`)**: Updated `build_topic_hashtags` and `_weave_ask_hashtags` to filter boilerplate `"highlight"` topics, resolve top-level or nested `description_hashtag` (plus channel-name fallback), and weave topic + winning-cohort + channel hashtags automatically on `"Highlight"` repairs; updated `build_index_metadata_context` and `YouTubeShortsScheduler._update_video_metadata` to acquire/apply Ask Studio title, description, `0:00` chapters, and hashtags automatically on `"Highlight"` clips; extracted `YouTubeStudioDOM.save_verified_metadata` (reused by `save_reframed_metadata_and_appeal`); and enabled `YT_STUDIO_SEO_ENHANCE=true` and `YT_SCHEDULER_INDEX_TOPIC_HASHTAGS=true` defaults in `main.py:monitor_youtube`. WSP 10, 15, 22, 50, 84, 91, 97.
+
 ## 2026-12-27 — Studio highlight metadata
 
 The pre-save audit flags inherited Studio highlight titles. Eligible descriptions reserve room for channel and format tags before adding cohort tags. WSP 5, 22, 50, 97.
