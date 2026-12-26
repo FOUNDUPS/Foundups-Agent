@@ -1,3 +1,7 @@
+## Studio rotation resilience during 24/7 radio streams — 2026-12-26
+
+Completed selective LiveChat Studio deferral and exact Studio `Oops` permission-surface detection (`studio_live_defer_guard.py`) so continuous HTTP-polled radio streams (`antifaFM`) and video titles containing `"Troops"`/`"Oops"` cannot stall Chrome (`:9222`) or Edge (`:9223`) Studio scheduling and Ask Studio indexing rotations.
+
 ## Studio heartbeat and DAE supervision — 2026-12-24
 
 A telemetry writer records browser progress during discovery as well as active work. The YouTube DAE supervises each owned Studio phase independently. After two missed pulse intervals or an unchanged work stage past the vitals timeout, request a scoped visual observation and pause the affected owner. Record a local incident for WRE. Ignore stale observations and protect live-chat handoffs.

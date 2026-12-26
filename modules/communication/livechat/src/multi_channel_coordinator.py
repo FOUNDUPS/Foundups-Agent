@@ -85,22 +85,12 @@ def _is_session_error(error_text: str) -> bool:
 
 
 def _is_oops_page(driver) -> bool:
-    """
-    Detect if current page is an 'Oops' permission error page.
+    """Detect genuine YouTube Studio 'Oops' permission-denial pages without matching video titles."""
+    from modules.communication.livechat.src.studio_live_defer_guard import (
+        is_studio_permission_oops_page,
+    )
 
-    Returns True if page shows permission error (wrong account logged in).
-    """
-    try:
-        page_text = driver.execute_script("return document.body?.innerText || '';")
-        page_lower = page_text.lower()
-        return (
-            "don't have permission" in page_lower or
-            "oops" in page_lower or
-            "you need permission" in page_lower or
-            "access denied" in page_lower
-        )
-    except Exception:
-        return False
+    return is_studio_permission_oops_page(driver)
 
 
 # Bidirectional fallback mapping (built from registry, per account section)
