@@ -1,6 +1,6 @@
 ## Studio Oops guard & selective LiveChat deferral — 2026-12-26
 
-`modules.communication.livechat.src.studio_live_defer_guard` exports:
+`modules.communication.livechat.src.ooda_activity_signal` additionally exports:
 - `is_studio_permission_oops_page(driver) -> bool`: Returns `False` whenever an authenticated Studio content surface (`ytcp-video-section-content`, `ytcp-video-row`, `ytcp-comments-section`, `ytcp-comment-thread`, `#title-textarea`) is rendered without `#selectaccount-link`; returns `True` only on genuine permission-denial surfaces (`title == "oops"`, `#selectaccount-link`, or explicit permission-denial copy).
 - `should_live_chat_defer_studio(browser_name, *, live_stream_pending, live_chat_active, confirmed_live_channel_id, browser_channels=None, env=None) -> bool`: Selective live-chat Studio deferral contract (`YT_DEFER_ALL_STUDIO_ON_LIVE`, `YT_DEFER_SAME_BROWSER_STUDIO_ON_LIVE`).
 

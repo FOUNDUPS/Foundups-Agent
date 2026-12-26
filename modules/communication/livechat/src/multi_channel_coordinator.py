@@ -86,7 +86,7 @@ def _is_session_error(error_text: str) -> bool:
 
 def _is_oops_page(driver) -> bool:
     """Detect genuine YouTube Studio 'Oops' permission-denial pages without matching video titles."""
-    from modules.communication.livechat.src.studio_live_defer_guard import (
+    from modules.communication.livechat.src.ooda_activity_signal import (
         is_studio_permission_oops_page,
     )
 

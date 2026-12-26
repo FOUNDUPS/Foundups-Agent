@@ -7183,8 +7183,8 @@
       "description": "DAEmon records progress. UI-TARS observes. Only the DAE requests a hold."
     },
     {
-      "id": "test::modules::communication::livechat::tests::test_studio_live_defer_and_oops_guard",
-      "path": "modules/communication/livechat/tests/test_studio_live_defer_and_oops_guard.py",
+      "id": "test::modules::communication::livechat::tests::test_studio_live_defer_and_oops_policy",
+      "path": "modules/communication/livechat/tests/test_studio_live_defer_and_oops_policy.py",
       "owner": "modules/communication/livechat",
       "suite_class": "unit",
       "shard_id": "modules-communication-livechat-unit-part-03",

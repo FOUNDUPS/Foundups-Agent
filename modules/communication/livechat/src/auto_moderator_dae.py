@@ -1444,7 +1444,7 @@ class AutoModeratorDAE:
 
     async def _try_rectify_stalled_browser(self, browser_name: str) -> bool:
         """Auto-rectify safe machine Studio stalls while preserving real 012 drafts fail-closed."""
-        from modules.communication.livechat.src.studio_live_defer_guard import (
+        from modules.communication.livechat.src.ooda_activity_signal import (
             should_live_chat_defer_studio,
         )
         stop_fn = lambda: should_live_chat_defer_studio(

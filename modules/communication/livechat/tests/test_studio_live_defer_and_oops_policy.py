@@ -9,7 +9,7 @@ from typing import Any, Dict
 import pytest
 
 from modules.communication.livechat.src.multi_channel_coordinator import _is_oops_page
-from modules.communication.livechat.src.studio_live_defer_guard import (
+from modules.communication.livechat.src.ooda_activity_signal import (
     is_studio_permission_oops_page,
     should_live_chat_defer_studio,
 )

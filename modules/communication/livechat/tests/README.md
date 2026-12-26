@@ -1,6 +1,6 @@
 ## Studio Oops & selective LiveChat deferral guard — 2026-12-26
 
-`test_studio_live_defer_and_oops_guard.py` verifies offline that authenticated YouTube Studio catalogs containing `"Troops"` / `"Loops"` / `"Oops"` in video titles are never misclassified as `Oops` permission pages, genuine Studio permission-denial pages return `True`, and confirmed 24/7 HTTP-polled radio streams (`antifaFM`) do not block Chrome/Edge Studio supervision while unbound or pending stream states fail closed.
+`test_studio_live_defer_and_oops_policy.py` verifies offline that authenticated YouTube Studio catalogs containing `"Troops"` / `"Loops"` / `"Oops"` in video titles are never misclassified as `Oops` permission pages, genuine Studio permission-denial pages return `True`, and confirmed 24/7 HTTP-polled radio streams (`antifaFM`) do not block Chrome/Edge Studio supervision while unbound or pending stream states fail closed.
 
 ## Recorded-source intake — 2026-11-10
 

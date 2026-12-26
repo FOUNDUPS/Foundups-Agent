@@ -20,7 +20,9 @@ unchanged); it only adds the channel-scoped truth the OODA log/breadcrumb emit.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+import os
+import re
+from typing import Any, Mapping, Optional, Sequence
 
 from modules.infrastructure.activity_control.src.activity_control import ActivityType
 
@@ -119,3 +121,96 @@ def derive_activity_signal(page_state: Optional[dict], live_chat_active: bool) -
         chrome_stale_during_live=bool(live_chat_active and chrome_on_comments),
         edge_stale_during_live=bool(live_chat_active and edge_on_comments),
     )
+
+
+_DENIAL_PHRASES = (
+    "oops, you don't have permission",
+    "oops, you dont have permission",
+    "don't have permission",
+    "dont have permission",
+    "do not have permission",
+    "you need permission",
+    "permission to view this page",
+    "access denied",
+)
+
+_OOPS_DOM_SNAPSHOT_JS = r"""
+const hasSurface = !!document.querySelector(
+    'ytcp-video-section-content, ytcp-video-row, ytcp-comments-section, ytcp-comment-thread, #title-textarea'
+);
+const hasApp = !!document.querySelector('ytcp-app');
+const hasSelectAccount = !!document.querySelector('#selectaccount-link');
+const title = (document.title || '').trim().toLowerCase();
+const text = ((document.body && document.body.innerText) || '').slice(0, 4000);
+return {hasSurface, hasApp, hasSelectAccount, title, text};
+"""
+
+
+def _truthy_env(val: Optional[str], default: str = "false") -> bool:
+    return str(val if val is not None else default).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _text_has_denial(raw_text: str, *, allow_standalone_oops: bool = False) -> bool:
+    norm = (raw_text or "").lower().replace("\u2019", "'")
+    if any(phrase in norm for phrase in _DENIAL_PHRASES):
+        return True
+    return bool(allow_standalone_oops and re.search(r"\boops\b", norm))
+
+
+def is_studio_permission_oops_page(driver: Any) -> bool:
+    """Return True only on genuine YouTube Studio permission-denial / Oops surfaces."""
+    try:
+        snap = driver.execute_script(_OOPS_DOM_SNAPSHOT_JS)
+        if isinstance(snap, Mapping):
+            if snap.get("hasSelectAccount") is True:
+                return True
+            if snap.get("hasSurface") is True:
+                return False
+            if str(snap.get("title") or "").strip().lower() == "oops":
+                return True
+            return _text_has_denial(
+                str(snap.get("text") or ""),
+                allow_standalone_oops=not bool(snap.get("hasApp")),
+            )
+        if isinstance(snap, str):
+            return _text_has_denial(snap, allow_standalone_oops=(snap.strip().lower() == "oops"))
+        return False
+    except Exception:
+        return False
+
+
+def should_live_chat_defer_studio(
+    browser_name: str,
+    *,
+    live_stream_pending: bool,
+    live_chat_active: bool,
+    confirmed_live_channel_id: Optional[str],
+    browser_channels: Optional[Sequence[Mapping[str, Any]]] = None,
+    env: Optional[Mapping[str, str]] = None,
+) -> bool:
+    """Selective LiveChat Studio deferral: fail-closed when unbound, non-blocking for HTTP radio LiveChat."""
+    if live_stream_pending:
+        return True
+    if not live_chat_active:
+        return False
+    live_cid = str(confirmed_live_channel_id or "").strip()
+    if not live_cid:
+        return True
+    env_map = os.environ if env is None else env
+    if _truthy_env(env_map.get("YT_DEFER_ALL_STUDIO_ON_LIVE"), "false"):
+        return True
+    roster = list(browser_channels) if browser_channels is not None else None
+    if roster is None:
+        try:
+            from modules.infrastructure.shared_utilities.youtube_channel_registry import (
+                group_channels_by_browser,
+            )
+
+            roster = list(group_channels_by_browser().get(str(browser_name or "").lower(), []))
+        except Exception:
+            return True
+    if not roster:
+        return True
+    if _truthy_env(env_map.get("YT_DEFER_SAME_BROWSER_STUDIO_ON_LIVE"), "false"):
+        return any(isinstance(ch, Mapping) and ch.get("id") == live_cid for ch in roster)
+    return False
