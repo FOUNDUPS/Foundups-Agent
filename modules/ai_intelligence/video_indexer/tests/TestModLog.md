@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-27 — Studio highlight metadata
+
+Added offline Short and upload cases for inherited titles, authored titles, missing suggestions, hashtag selection and repeat processing with preserved credits and index data. WSP 5, 22, 50, 97.
+
 ## 2026-12-27 — Default-Off Appeal Gate, COPPA Appeal Refusal & Provider-Verified Appeal Readback (`YT-DAE-S15`)
 
 - Extended `test_s14_no_ad_reframe_and_appeal.py` (8 offline cases) with `test_no_ad_appeal_default_off_and_coppa_disallowed` and reload-backed `appeal_provider_unconfirmed` fail-closed verification in `test_submit_no_ad_earnings_appeal_dom_flow_and_fail_closed_cancel`. WSP 5, 22, 84, 97.

@@ -18,6 +18,18 @@ class PreSaveAuditBlocked(VideoPolicyBlocked):
     """Incomplete draft: retain the page for diagnosis, without Save or Escape."""
 
 
+STUDIO_HIGHLIGHT_PREFIX = re.compile(
+    r"^\s*highlight\s+\d{1,2}:\d{2}(?::\d{2})?\s*[-–—]\s*"
+    r"\d{1,2}:\d{2}(?::\d{2})?\s+from\s+", re.I,
+)
+
+
+def clean_clip_title(title):
+    """Remove Studio's inherited clip range and title hashtags from a clip suggestion."""
+    text = re.sub(r"(?:^|\s)#\w+", "", title).strip()
+    return " ".join(STUDIO_HIGHLIGHT_PREFIX.sub("", text).strip(" -–—:|").split())
+
+
 def metadata_audit_issues(title, description):
     """Conservative completeness checks, not a content classifier or quality score."""
     issues = []
@@ -29,7 +41,7 @@ def metadata_audit_issues(title, description):
     dated = (re.fullmatch(r"[\d\s./:,年月日_-]+", title_subject) or
              re.fullmatch(rf"(?:\d{{1,2}}\s+)?(?:{months})(?:[\s,.-]+\d{{1,4}})*", title_subject, re.I))
     generic = re.fullmatch(r"(?:highlight[s]? overview|untitled|no title|video|short[s]?)(?:[\s#_-]*\d+)?", title_subject, re.I)
-    if not title_subject or dated or generic:
+    if not title_subject or dated or generic or STUDIO_HIGHLIGHT_PREFIX.match(title):
         issues.append("title_missing_or_placeholder")
     elif len(title) > 100:
         issues.append("title_too_long")

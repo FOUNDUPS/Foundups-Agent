@@ -1,5 +1,9 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-27 — Studio highlight metadata
+
+Studio clip title suggestions now use the same timestamp-prefix cleanup in ordinary and monetization-review metadata. WSP 5, 22, 50, 97.
+
 ## 2026-12-27 — COPPA Child-Safe Metadata Sanitization, Default-Off Appeal Gate & Provider Reconciliation (`YT-DAE-S15`)
 
 - **Default-Off & COPPA-Gated Appeal Policy (`src/copy_review.py`, `src/studio_ask_indexer.py`)**: Reconciled `S14` non-author review by making `no_ad_appeal_enabled` an explicit default-OFF opt-in gate (`YT_AUTO_REFRAME_AND_APPEAL_NO_AD=1/true`) that always returns `False` on COPPA `made_for_kids: True` channels, and guarded `execute_no_ad_reframe_and_appeal` with fail-closed `coppa_made_for_kids_appeal_disallowed`.

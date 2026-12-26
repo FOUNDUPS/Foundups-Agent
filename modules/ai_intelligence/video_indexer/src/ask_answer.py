@@ -66,10 +66,15 @@ def saved_ask_summary(index, video_id, channel_key):
 
 def usable_creation_fields(answer):
     """New metadata requests need a title and viewer-facing copy in the actual answer."""
-    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import metadata_audit_issues
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
+        STUDIO_HIGHLIGHT_PREFIX, clean_clip_title, metadata_audit_issues,
+    )
+    title = answer.get("suggested_title") if isinstance(answer, dict) else None
+    if isinstance(title, str) and STUDIO_HIGHLIGHT_PREFIX.match(title):
+        title = clean_clip_title(title)
     return (isinstance(answer, dict) and _has_content(answer.get("suggested_title"))
             and _has_content(answer.get("viewer_description"))
-            and not metadata_audit_issues(answer["suggested_title"], answer["viewer_description"]))
+            and not metadata_audit_issues(title, answer["viewer_description"]))
 
 
 def description_payload(index, video_id, channel_key):
