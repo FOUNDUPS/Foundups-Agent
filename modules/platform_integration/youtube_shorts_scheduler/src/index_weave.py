@@ -650,6 +650,8 @@ def _weave_ask_hashtags(
             clean = _sanitize_hashtag(topic)
             if len(clean) >= 2:
                 tags.append(f"#{clean}")
+    topic_count = len(tags)
+    winners = extract_winning_channel_hashtags(channel_key, base_dir=base_dir, max_tags=2)
     try:
         from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
         ch = get_channel_by_key(channel_key) or {}
@@ -665,22 +667,21 @@ def _weave_ask_hashtags(
         pass
     if content_type != "upload":
         tags.append("#Shorts")
-    tags.extend(extract_winning_channel_hashtags(channel_key, base_dir=base_dir, max_tags=2))
+    # Reserve format/channel slots, then render in the existing topic, cohort,
+    # channel, format order so posts that already fit retain their tag line.
+    priority = dict.fromkeys(tag.casefold() for tag in [*tags, *winners])
+    selected = set(list(priority)[:6])
+    tags[topic_count:topic_count] = winners
 
     head, sep, tail = description.partition(prefix)
     _, _, after_index = tail.partition("[/Ask Studio video index]")
     existing_lower = {t.casefold() for t in (head + " " + after_index).split() if t.startswith("#")}
     deduped: List[str] = []
-    selected = set()
     for tag in tags:
         key = tag.casefold()
-        if key in selected:
-            continue
-        selected.add(key)
-        if key not in existing_lower:
+        if key in selected and key not in existing_lower:
             deduped.append(tag)
-        if len(selected) == 6:
-            break
+            existing_lower.add(key)
     if not deduped:
         return description
     tag_line = " ".join(deduped)
