@@ -1,5 +1,10 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-26 — `"No ad earnings"` Ask Studio Reframing, Advertiser-Safe Hashtags & Automated Monetization Appeal (`YT-DAE-S14`)
+
+- **Advertiser-Safe Reframe Prompt, Copy Composer & Appeal Ledger (`src/copy_review.py`, `src/ask_answer.py`)**: Added `no_ad_appeal_enabled` (`YT_AUTO_REFRAME_AND_APPEAL_NO_AD`), `studio_monetization_appeals` SQLite ledger (`record_monetization_appeal`, `get_appeal_record`, `has_submitted_appeal`, `pending_no_ad_reviews`), single-line `build_no_ad_reframe_ask_prompt` (omitting raw inherited parent-livestream titles so profanity/trigger words never trip Ask Studio's prompt filter), `build_advertiser_safe_hashtags`, and `compose_no_ad_reframe_copy` (weaving clip-specific reframed title, advertiser-safe description, `0:00` chapters for `upload` clips, preserved links, topic + channel `#hashtags`, and signed `[Ask Studio video index ...]`). Added extra Studio missing-caption prose variants in `ask_answer.py`.
+- **End-to-End Phase 2 & Phase 3 Reframe + Appeal Orchestration (`src/studio_ask_indexer.py`)**: Updated `StudioAskIndexer.ask_about_video` and `index_channel_videos` to detect `"No ad earnings"` (`SCHEDULE_SNAPSHOT_SCRIPT` + catalog row/review markers), close `#PAcreator_chat_streaming` cleanly, save reframed Title + Description + `#hashtags`, and invoke `execute_no_ad_reframe_and_appeal` to submit Studio's `Request human review` appeal once per clip. WSP 15, 22, 50, 84, 91, 97.
+
 ## 2026-12-26 — Ask Studio Missing-Caption Prose Detection & Local Faster-Whisper Rough-Transcript Bridge (`YT-DAE-S13c`)
 
 - **Missing-Caption Prose Detection & Follow-Up Formatter (`src/ask_answer.py`)**: Added `is_missing_transcript_prose` (detecting Ask Studio prose responses when a clip has no captions/transcript available) and single-line `format_rough_transcript_followup`.

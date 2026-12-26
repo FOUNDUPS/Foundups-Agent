@@ -1558,6 +1558,8 @@ Give a brief category and a few mood/genre topics only.""",
     def _close_ask_studio_panel(self) -> None:
         """Best-effort close of the Ask Studio side panel so an unanswered/captionless clip leaves a clean editor."""
         close_selectors = (
+            "#PAcreator_chat_streaming button[aria-label='Close']",
+            "#PAcreator_chat_streaming ytcp-icon-button[aria-label='Close']",
             "ytcp-ask-studio-panel button[aria-label*='Close']",
             "ytcp-ask-studio-panel ytcp-icon-button[aria-label*='Close']",
             "ytcp-gemini-chat button[aria-label*='Close']",
@@ -2214,13 +2216,39 @@ Give a brief category and a few mood/genre topics only.""",
                 )
 
             title = self._ask_title()
+            self._last_observed_earnings_notice = None
+            reframe_no_ad = bool(getattr(self, "_force_no_ad_reframe", False))
+            if not reframe_no_ad:
+                try:
+                    from .copy_review import no_ad_appeal_enabled
+                    if no_ad_appeal_enabled() and self._is_real_webdriver(self.driver):
+                        from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
+                            SCHEDULE_SNAPSHOT_SCRIPT,
+                        )
+                        notice_snap = self.driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT)
+                        if isinstance(notice_snap, dict) and notice_snap.get("earnings_notice") == "no_ad_earnings":
+                            self._last_observed_earnings_notice = "no_ad_earnings"
+                            reframe_no_ad = True
+                            logger.info(
+                                "[STUDIO-ASK][NO-AD] %s has 'No ad earnings' -> requesting clean advertiser-friendly reframe copy",
+                                video_id,
+                            )
+                except Exception:
+                    pass
 
             used_ask_studio = False
             ask_clicked = False
             baseline_answer = ""
-            # PRIMARY prompt: NAME the exact video (title+id+url) + request JSON.
-            # Falls back to ask_prompt only if no title resolved (still id-pinned).
-            primary_prompt = self._build_video_prompt(title, video_id)
+            # PRIMARY prompt: NAME the exact video (title+id+url) + request JSON,
+            # or omit the inherited livestream title when reframing a 'No ad earnings' clip.
+            if reframe_no_ad:
+                from .copy_review import build_no_ad_reframe_ask_prompt
+                primary_prompt = build_no_ad_reframe_ask_prompt(
+                    video_id,
+                    content_type=getattr(self, "_current_content_type", "upload") or "upload",
+                )
+            else:
+                primary_prompt = self._build_video_prompt(title, video_id)
             from modules.communication.livechat.src.studio_stall import studio_step
             from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import observe_stalled_editor
             ask_tab = getattr(self.driver, "current_window_handle", None)
@@ -2808,6 +2836,16 @@ Give a brief category and a few mood/genre topics only.""",
             video_ids = []
             live_videos = []
             regular_videos = []
+            no_ad_reframe_ids = set()
+            try:
+                from .copy_review import has_submitted_appeal, no_ad_appeal_enabled, pending_no_ad_reviews
+                db_path_for_appeals = INDEX_ROOT / "metadata.sqlite3"
+                appeal_feature_on = no_ad_appeal_enabled()
+                if appeal_feature_on:
+                    no_ad_reframe_ids.update(pending_no_ad_reviews(channel_id, db_path=db_path_for_appeals))
+            except Exception:
+                appeal_feature_on = False
+                db_path_for_appeals = INDEX_ROOT / "metadata.sqlite3"
             try:
                 seen_ids = set()
                 stagnant_rounds = 0
@@ -2831,6 +2869,11 @@ Give a brief category and a few mood/genre topics only.""",
                                 continue
 
                             seen_ids.add(vid_id)
+                            if appeal_feature_on and any(
+                                marker in row_text for marker in ("no ad earnings", "limited", "ineligible")
+                            ):
+                                if not has_submitted_appeal(channel_id, vid_id, db_path=db_path_for_appeals):
+                                    no_ad_reframe_ids.add(vid_id)
                             is_live = any(
                                 kw in row_text
                                 for kw in ["live", "streamed", "premiered", "stream"]
@@ -2843,7 +2886,7 @@ Give a brief category and a few mood/genre topics only.""",
                     pending_now = ordered_now if force_reindex else [
                         candidate_id
                         for candidate_id in ordered_now
-                        if not self._index_exists(INDEX_ROOT, channel_key, candidate_id)
+                        if (not self._index_exists(INDEX_ROOT, channel_key, candidate_id) or candidate_id in no_ad_reframe_ids)
                     ]
                     if len(pending_now) >= max_videos:
                         break
@@ -2878,7 +2921,10 @@ Give a brief category and a few mood/genre topics only.""",
                     pending_ids = []
                     stale_age = max(600.0, self._effective_timeouts(content_type)[1] * 2)
                     for candidate_id in ordered_ids:
-                        if self._index_exists(index_root=INDEX_ROOT, channel_key=channel_key, video_id=candidate_id):
+                        if (
+                            self._index_exists(index_root=INDEX_ROOT, channel_key=channel_key, video_id=candidate_id)
+                            and candidate_id not in no_ad_reframe_ids
+                        ):
                             skipped += 1
                             continue
                         if _ASK_TIMEOUT_COOLDOWNS.get((channel_id, candidate_id), 0.0) > time.monotonic():
@@ -2965,6 +3011,31 @@ Give a brief category and a few mood/genre topics only.""",
             for vid_id in video_ids:
                 if studio_halted():
                     return {"channel_id": channel_id, "indexed": sum(r.success for r in results), "error": "studio_paused"}
+                if (
+                    appeal_feature_on
+                    and vid_id in no_ad_reframe_ids
+                    and not force_reindex
+                    and self._index_exists(index_root=index_root, channel_key=channel_key, video_id=vid_id)
+                ):
+                    try:
+                        appeal_out = await execute_no_ad_reframe_and_appeal(
+                            self.driver,
+                            channel_id=channel_id,
+                            channel_key=channel_key,
+                            video_id=vid_id,
+                            content_type=content_type,
+                            index_root=index_root,
+                            indexer=self,
+                        )
+                        logger.info(
+                            "[STUDIO-ASK][NO-AD] %s existing-index reframe+appeal result: %s",
+                            vid_id,
+                            appeal_out.get("status"),
+                        )
+                    except Exception as appeal_exc:
+                        logger.warning("[STUDIO-ASK][NO-AD] %s existing-index reframe+appeal skipped: %s", vid_id, appeal_exc)
+                    await self._human_delay(2.0, 0.3)
+                    continue
                 prev_ct = getattr(self, "_current_content_type", None)
                 self._current_content_type = content_type
                 try:
@@ -3026,6 +3097,23 @@ Give a brief category and a few mood/genre topics only.""",
                         )
 
                     store.save_index(vid_id, index_data)
+                    if appeal_feature_on and (
+                        getattr(self, "_last_observed_earnings_notice", None) == "no_ad_earnings"
+                        or vid_id in no_ad_reframe_ids
+                    ):
+                        try:
+                            appeal_out = await execute_no_ad_reframe_and_appeal(
+                                self.driver,
+                                channel_id=channel_id,
+                                channel_key=channel_key,
+                                video_id=vid_id,
+                                content_type=content_type,
+                                index_root=index_root,
+                                indexer=self,
+                            )
+                            logger.info("[STUDIO-ASK][NO-AD] %s reframe+appeal result: %s", vid_id, appeal_out.get("status"))
+                        except Exception as appeal_exc:
+                            logger.warning("[STUDIO-ASK][NO-AD] %s reframe+appeal skipped: %s", vid_id, appeal_exc)
                 else:
                     logger.warning(f"[STUDIO-ASK] ❌ {vid_id}: {result.error}")
                 
@@ -3045,6 +3133,238 @@ Give a brief category and a few mood/genre topics only.""",
         except Exception as e:
             logger.error(f"[STUDIO-ASK] Channel indexing failed: {e}")
             return {"error": str(e), "indexed": 0}
+
+
+def _extract_verified_reframe_payload(index: Dict[str, Any], video_id: str, channel_key: str) -> Optional[str]:
+    """Extract serialized bound Ask Studio JSON payload for reframing when creation fields are verified."""
+    from .ask_answer import answer_summary, description_payload, response_digest, usable_creation_fields
+
+    if not isinstance(index, dict) or index.get("video_id") != video_id or index.get("channel") != channel_key:
+        return None
+    try:
+        payload = description_payload(index, video_id, channel_key)
+        if usable_creation_fields(json.loads(payload)):
+            return payload
+    except Exception:
+        pass
+
+    origin = ((index.get("metadata") or {}).get("provenance") or {}) if isinstance(index.get("metadata"), dict) else {}
+    raw = (index.get("gemini_summary") or {}).get("ask_response") if isinstance(index.get("gemini_summary"), dict) else None
+    if (
+        not isinstance(origin, dict)
+        or origin.get("provider") != "youtube_studio_ask"
+        or origin.get("requested_video_id") != video_id
+        or origin.get("response_video_id") != video_id
+        or origin.get("identity_verified") is not True
+        or not isinstance(raw, str)
+        or response_digest(raw) != origin.get("response_sha256")
+        or not answer_summary(raw, video_id)
+    ):
+        return None
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        return None
+    if not usable_creation_fields(parsed):
+        return None
+    return (
+        json.dumps(parsed, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+    )
+
+
+async def execute_no_ad_reframe_and_appeal(
+    driver,
+    *,
+    channel_id: str,
+    channel_key: str,
+    video_id: str,
+    content_type: str = "short",
+    index_root: Optional[Path] = None,
+    indexer: Optional[StudioAskIndexer] = None,
+) -> Dict[str, Any]:
+    """Reframe a 'No ad earnings' clip via Ask Studio (title + description + hashtags), save, and click Appeal."""
+    import asyncio
+    from datetime import timezone
+    from modules.platform_integration.youtube_shorts_scheduler.src.dom_automation import YouTubeStudioDOM
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import DETAIL_SNAPSHOT_SCRIPT
+    from .copy_review import (
+        compose_no_ad_reframe_copy,
+        has_submitted_appeal,
+        observe_copy,
+        record_monetization_appeal,
+    )
+
+    root = Path(index_root) if index_root is not None else Path(os.getenv("VIDEO_INDEXER_ARTIFACT_PATH") or INDEX_ROOT)
+    db_path = root / "metadata.sqlite3"
+    if has_submitted_appeal(channel_id, video_id, db_path=db_path):
+        return {"ok": True, "status": "already_appealed", "video_id": video_id}
+
+    ask_owner = indexer if indexer is not None else StudioAskIndexer(driver=driver)
+    dom = YouTubeStudioDOM(driver, capture_diagnostics=False)
+    store = VideoIndexStore(base_path=str(root / channel_key))
+    idx_path = store.base_path / f"{video_id}.json"
+
+    async def _ensure_clean_details_editor() -> bool:
+        editor_url = f"https://studio.youtube.com/video/{video_id}/edit"
+        if getattr(driver, "current_url", "") != editor_url:
+            dom.navigate_to_video(video_id)
+            await asyncio.sleep(1.5)
+        try:
+            ask_owner._close_ask_studio_panel()
+        except Exception:
+            pass
+        await asyncio.sleep(0.6)
+        snap = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        if isinstance(snap, dict) and snap.get("save_disabled") is True and snap.get("prompt_open") is True:
+            driver.refresh()
+            await asyncio.sleep(2.5)
+            snap = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        return bool(isinstance(snap, dict) and snap.get("save_disabled") is True and snap.get("prompt_open") is False)
+
+    if not await _ensure_clean_details_editor():
+        return {"ok": False, "status": "editor_not_clean", "video_id": video_id}
+
+    notice_state = dom.inspect_earnings_notice_state(channel_id, video_id)
+    if notice_state.get("under_review"):
+        record_monetization_appeal(
+            channel_id,
+            video_id,
+            notice_state.get("title") or "",
+            notice_state.get("description") or "",
+            db_path=db_path,
+            status="already_under_review",
+            detail=str(notice_state.get("notice_text") or ""),
+        )
+        return {"ok": True, "status": "already_under_review", "video_id": video_id}
+    if notice_state.get("earnings_notice") != "no_ad_earnings" and not notice_state.get("appeal_button_present"):
+        return {"ok": True, "status": "notice_not_present", "video_id": video_id}
+
+    current_title = str(notice_state.get("title") or "")
+    current_desc = str(notice_state.get("description") or "")
+    existing_index: Optional[Dict[str, Any]] = None
+    if idx_path.is_file():
+        try:
+            existing_index = json.loads(idx_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            existing_index = None
+
+    reframed_pair = None
+    payload = _extract_verified_reframe_payload(existing_index, video_id, channel_key) if existing_index else None
+    if payload:
+        try:
+            reframed_pair = compose_no_ad_reframe_copy(
+                current_title,
+                current_desc,
+                payload,
+                video_id,
+                channel_id=channel_id,
+                channel_key=channel_key,
+                content_type=content_type,
+                index=existing_index,
+            )
+        except ValueError:
+            reframed_pair = None
+
+    if reframed_pair is None:
+        prev_ct = getattr(ask_owner, "_current_content_type", None)
+        prev_force = getattr(ask_owner, "_force_no_ad_reframe", False)
+        ask_owner._current_content_type = content_type
+        ask_owner._force_no_ad_reframe = True
+        try:
+            ask_res = await ask_owner.ask_about_video(
+                video_id,
+                channel_entry=get_channel_by_id(channel_id),
+                channel_id=channel_id,
+            )
+        finally:
+            ask_owner._current_content_type = prev_ct
+            ask_owner._force_no_ad_reframe = prev_force
+
+        if not ask_res.success:
+            return {
+                "ok": False,
+                "status": f"ask_reframe_failed:{ask_res.error or 'unknown'}",
+                "video_id": video_id,
+            }
+
+        new_index_data = ask_owner._ask_result_to_index_data(
+            ask_res,
+            channel_key=channel_key,
+            content_type=content_type,
+        )
+        store.save_index(video_id, new_index_data)
+        try:
+            existing_index = json.loads(idx_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            existing_index = None
+
+        if not await _ensure_clean_details_editor():
+            return {"ok": False, "status": "editor_not_clean_after_ask", "video_id": video_id}
+
+        refreshed_state = dom.inspect_earnings_notice_state(channel_id, video_id)
+        current_title = str(refreshed_state.get("title") or current_title)
+        current_desc = str(refreshed_state.get("description") or current_desc)
+        payload = _extract_verified_reframe_payload(existing_index, video_id, channel_key) if existing_index else None
+        if not payload:
+            return {"ok": False, "status": "reframe_payload_unverified", "video_id": video_id}
+        try:
+            reframed_pair = compose_no_ad_reframe_copy(
+                current_title,
+                current_desc,
+                payload,
+                video_id,
+                channel_id=channel_id,
+                channel_key=channel_key,
+                content_type=content_type,
+                index=existing_index,
+            )
+        except ValueError as exc:
+            return {"ok": False, "status": f"reframe_copy_invalid:{exc}", "video_id": video_id}
+
+    new_title, new_description = reframed_pair
+    outcome = dom.save_reframed_metadata_and_appeal(
+        channel_id,
+        video_id,
+        new_title,
+        new_description,
+        handle=getattr(driver, "current_window_handle", None),
+    )
+    if outcome.get("ok"):
+        resp_sha = (
+            (((existing_index or {}).get("metadata") or {}).get("provenance") or {}).get("response_sha256") or ""
+        )
+        appeal_rec = record_monetization_appeal(
+            channel_id,
+            video_id,
+            new_title,
+            new_description,
+            db_path=db_path,
+            status=str(outcome.get("status") or "appeal_submitted"),
+            response_sha256=str(resp_sha),
+            detail=json.dumps(outcome.get("appeal") or {}, ensure_ascii=False),
+        )
+        try:
+            observe_copy(channel_id, video_id, new_title, new_description, db_path=db_path, notice=None)
+        except Exception:
+            pass
+        if idx_path.is_file():
+            try:
+                cur_doc = json.loads(idx_path.read_text(encoding="utf-8"))
+                cur_doc["title"] = new_title
+                cur_doc["monetization_appeal"] = appeal_rec
+                cur_doc["description_sync"] = {
+                    "status": "verified",
+                    "channel": channel_key,
+                    "video_id": video_id,
+                    "response_sha256": str(resp_sha),
+                    "checked_at": datetime.now(timezone.utc).isoformat(),
+                }
+                idx_path.write_text(json.dumps(cur_doc, indent=2, ensure_ascii=False), encoding="utf-8")
+            except Exception:
+                pass
+    return {**outcome, "video_id": video_id, "new_title": new_title}
 
 
 # Canonical, ordered Studio list passes for a channel: long-form first, shorts

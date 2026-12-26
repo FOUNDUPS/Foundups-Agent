@@ -12,7 +12,13 @@ from .video_index_metadata_db import _connect
 
 
 def review_enabled():
-    return os.getenv("YT_STUDIO_COPY_REVIEW", "0") == "1"
+    return os.getenv("YT_STUDIO_COPY_REVIEW", "0").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def no_ad_appeal_enabled() -> bool:
+    """True in live DAE runtime (or when YT_AUTO_REFRAME_AND_APPEAL_NO_AD=1/true); deterministic False in unconfigured pytest."""
+    from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import runtime_feature_default
+    return runtime_feature_default("YT_AUTO_REFRAME_AND_APPEAL_NO_AD", True)
 
 
 def _fingerprint(text):
@@ -569,3 +575,309 @@ def select_related_longform_video(
             best_choice = (sort_key, payload)
 
     return best_choice[1] if best_choice is not None else None
+
+
+# =============================================================================
+# "No ad earnings" Reframing + Hashtags + Monetization Appeal Ledger (YT-DAE-S14)
+# =============================================================================
+
+_ADVERTISER_UNSAFE_TAG_TOKENS = frozenset({
+    "pedo", "p3do", "nazi", "naaazi", "fuck", "fck", "shit", "bitch",
+    "porn", "nsfw", "rape", "suicide", "terror", "kill", "murder",
+})
+
+
+def _ensure_appeals(conn):
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS studio_monetization_appeals (
+            channel_id TEXT NOT NULL,
+            video_id TEXT NOT NULL,
+            status TEXT NOT NULL,
+            title_digest TEXT NOT NULL,
+            body_digest TEXT NOT NULL,
+            response_sha256 TEXT,
+            appealed_at TEXT NOT NULL,
+            detail TEXT,
+            PRIMARY KEY(channel_id, video_id)
+        )"""
+    )
+
+
+def _has_appeals_table(conn):
+    return conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='studio_monetization_appeals'"
+    ).fetchone()
+
+
+def record_monetization_appeal(
+    channel_id: str,
+    video_id: str,
+    title: str,
+    description: str,
+    *,
+    db_path,
+    status: str = "appeal_submitted",
+    response_sha256: str = "",
+    detail: str = "",
+) -> dict:
+    """Persist durable per-video monetization appeal state so a clip is never appealed twice."""
+    if (
+        not re.fullmatch(r"UC[\w-]{22}", str(channel_id or ""), re.ASCII)
+        or not re.fullmatch(r"[\w-]{11}", str(video_id or ""), re.ASCII)
+    ):
+        raise ValueError("invalid_appeal_identity")
+    title_d, body_d = _pair(str(title or ""), str(description or ""))
+    at = datetime.now(timezone.utc).isoformat()
+    with _connect(Path(db_path)) as conn, conn:
+        _ensure_appeals(conn)
+        conn.execute(
+            """INSERT INTO studio_monetization_appeals
+               (channel_id, video_id, status, title_digest, body_digest, response_sha256, appealed_at, detail)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(channel_id, video_id) DO UPDATE SET
+                   status=excluded.status,
+                   title_digest=excluded.title_digest,
+                   body_digest=excluded.body_digest,
+                   response_sha256=CASE WHEN excluded.response_sha256<>'' THEN excluded.response_sha256 ELSE response_sha256 END,
+                   appealed_at=excluded.appealed_at,
+                   detail=excluded.detail""",
+            (channel_id, video_id, str(status), title_d, body_d, str(response_sha256 or ""), at, str(detail or "")),
+        )
+    return {
+        "channel_id": channel_id,
+        "video_id": video_id,
+        "status": str(status),
+        "title_digest": title_d,
+        "body_digest": body_d,
+        "response_sha256": str(response_sha256 or ""),
+        "appealed_at": at,
+        "detail": str(detail or ""),
+    }
+
+
+def get_appeal_record(channel_id: str, video_id: str, *, db_path):
+    """Read persisted monetization appeal record for (channel_id, video_id), or None."""
+    if not db_path or not Path(db_path).is_file():
+        return None
+    with _connect(Path(db_path)) as conn:
+        if not _has_appeals_table(conn):
+            return None
+        row = conn.execute(
+            """SELECT status, title_digest, body_digest, response_sha256, appealed_at, detail
+               FROM studio_monetization_appeals WHERE channel_id=? AND video_id=?""",
+            (channel_id, video_id),
+        ).fetchone()
+    if not row:
+        return None
+    return {
+        "channel_id": channel_id,
+        "video_id": video_id,
+        "status": row[0],
+        "title_digest": row[1],
+        "body_digest": row[2],
+        "response_sha256": row[3] or "",
+        "appealed_at": row[4],
+        "detail": row[5] or "",
+    }
+
+
+def has_submitted_appeal(channel_id: str, video_id: str, *, db_path) -> bool:
+    """Return True if this video has already had a Studio monetization appeal submitted or cleared."""
+    rec = get_appeal_record(channel_id, video_id, db_path=db_path)
+    if not isinstance(rec, dict):
+        return False
+    return str(rec.get("status") or "") in {"appeal_submitted", "already_under_review", "review_requested", "cleared"}
+
+
+def pending_no_ad_reviews(channel_id: str, *, db_path) -> list:
+    """Return observed 'no_ad_earnings' video_ids on channel_id that have not yet been appealed."""
+    if not db_path or not Path(db_path).is_file():
+        return []
+    with _connect(Path(db_path)) as conn:
+        if not _has_reviews(conn):
+            return []
+        appealed = set()
+        if _has_appeals_table(conn):
+            appealed = {
+                r[0]
+                for r in conn.execute(
+                    """SELECT video_id FROM studio_monetization_appeals
+                       WHERE channel_id=? AND status IN ('appeal_submitted','already_under_review','review_requested','cleared')""",
+                    (channel_id,),
+                )
+            }
+        rows = conn.execute(
+            """SELECT video_id FROM studio_copy_review
+               WHERE channel_id=? AND notice='no_ad_earnings'
+               ORDER BY observed_at, video_id""",
+            (channel_id,),
+        ).fetchall()
+    return [r[0] for r in rows if r[0] not in appealed]
+
+
+def build_no_ad_reframe_ask_prompt(video_id: str, *, content_type: str = "short") -> str:
+    """Build a single-line Ask Studio prompt for reframing a 'No ad earnings' clip.
+
+    Intentionally omits the raw inherited parent-livestream title so profanity or trigger words
+    from the parent stream never trip Ask Studio's prompt safety filter.
+    """
+    kind_hint = (
+        "long-form video clip (include >=2 chronological timestamped segments starting at 0:00)"
+        if content_type == "upload"
+        else "Short clip (include >=1 timestamped segment starting at 0:00)"
+    )
+    prompt = (
+        f"Analyze ONLY the actual spoken and visual content of the currently open YouTube {kind_hint} "
+        f"(video ID {video_id}, https://studio.youtube.com/video/{video_id}/edit). "
+        f"Ignore any inherited livestream title and generate clean, factual, advertiser-friendly metadata "
+        f"that accurately reframes what this specific clip discusses. "
+        f"Return ONLY one valid JSON object with no markdown fences: "
+        f'{{"source_video_id":"{video_id}",'
+        f'"content_category":"educational|personal_vlog|ice_remix|ffcpln_music|other",'
+        f'"topics":["3 to 6 advertiser-friendly searchable topic phrases grounded in this clip"],'
+        f'"title_optimized":false,'
+        f'"suggested_title":"<=90 chars, specific, factual, advertiser-friendly search title with no profanity, no raw episode numbers, and no hashtags",'
+        f'"viewer_description":"2 to 3 factual advertiser-friendly sentences summarizing what happens and why it matters in this clip (no URLs, no hashtags)",'
+        f'"segments":[{{"time":"0:00","topic":"specific chapter label","summary":"factual summary"}}]}}'
+    )
+    return " ".join(prompt.replace("\r", " ").replace("\n", " ").split())
+
+
+def build_advertiser_safe_hashtags(
+    index_or_answer: dict,
+    *,
+    channel_id: str = "",
+    channel_key: str = "",
+    max_topic_tags: int = 4,
+) -> list:
+    """Build advertiser-friendly topic hashtags + canonical channel hashtag from Ask Studio topics."""
+    topics = []
+    if isinstance(index_or_answer, dict):
+        if isinstance(index_or_answer.get("topics"), list):
+            topics.extend(index_or_answer["topics"])
+        meta_topics = (index_or_answer.get("metadata") or {}).get("topics")
+        if isinstance(meta_topics, list):
+            for item in meta_topics:
+                if item not in topics:
+                    topics.append(item)
+
+    channel_tag = ""
+    try:
+        from modules.infrastructure.shared_utilities.youtube_channel_registry import (
+            get_channel_by_id,
+            get_channel_by_key,
+        )
+        reg = (get_channel_by_id(channel_id) if channel_id else None) or (
+            get_channel_by_key(channel_key) if channel_key else None
+        ) or {}
+        raw_tag = reg.get("description_hashtag") or (reg.get("shorts") or {}).get("description_hashtag") or ""
+        if isinstance(raw_tag, str) and re.fullmatch(r"#\w{2,60}", raw_tag.strip()):
+            channel_tag = raw_tag.strip()
+        elif isinstance(reg.get("name"), str):
+            alnum_name = "".join(ch for ch in reg["name"] if ch.isalnum())
+            if 2 <= len(alnum_name) <= 48:
+                channel_tag = f"#{alnum_name}"
+    except Exception:
+        channel_tag = ""
+
+    tags = []
+    for raw_topic in topics:
+        if not isinstance(raw_topic, str):
+            continue
+        words = re.findall(r"[A-Za-z0-9]+", raw_topic)
+        if not words:
+            continue
+        camel = "".join(w[:1].upper() + w[1:] for w in words)[:32]
+        if len(camel) < 3:
+            continue
+        low_camel = camel.casefold()
+        if any(bad in low_camel for bad in _ADVERTISER_UNSAFE_TAG_TOKENS):
+            continue
+        candidate = f"#{camel}"
+        if channel_tag and candidate.casefold() == channel_tag.casefold():
+            continue
+        if all(candidate.casefold() != existing.casefold() for existing in tags):
+            tags.append(candidate)
+        if len(tags) >= max(1, int(max_topic_tags)):
+            break
+
+    if channel_tag and all(channel_tag.casefold() != existing.casefold() for existing in tags):
+        tags.append(channel_tag)
+    return tags
+
+
+def compose_no_ad_reframe_copy(
+    original_title: str,
+    original_description: str,
+    payload: str,
+    video_id: str,
+    *,
+    channel_id: str = "",
+    channel_key: str = "",
+    content_type: str = "short",
+    index=None,
+) -> tuple:
+    """Compose clean advertiser-friendly reframed (title, description_with_hashtags_and_index) from Ask Studio JSON."""
+    from .ask_answer import answer_summary, indexed_description, usable_creation_fields
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import metadata_audit_issues
+
+    if not answer_summary(payload, video_id):
+        raise ValueError("unbound_answer")
+    answer = json.loads(payload)
+    if not usable_creation_fields(answer):
+        raise ValueError("insufficient_clip_copy")
+
+    raw_title = str(answer.get("suggested_title") or "").strip()
+    # Strip any trailing/inline hashtags or inherited "Highlight X - Y from" prefix if Gemini echoed one.
+    clean_title = re.sub(r"(?:^|\s)#\w+", "", raw_title).strip()
+    clean_title = re.sub(
+        r"(?i)^\s*highlight\s+\d{1,2}:\d{2}(?::\d{2})?\s*[-–—]\s*\d{1,2}:\d{2}(?::\d{2})?\s+from\s+",
+        "",
+        clean_title,
+    ).strip(" -–—:|")
+    clean_title = " ".join(clean_title.split())
+    if len(clean_title) > 98:
+        clean_title = clean_title[:95].rsplit(" ", 1)[0].rstrip(" -–—,:;") + "..."
+
+    clean_viewer_desc = str(answer.get("viewer_description") or "").strip()
+    clean_viewer_desc = re.sub(r"[<>]", "", clean_viewer_desc).strip()
+
+    low_combined = (clean_title + " " + clean_viewer_desc).casefold()
+    if (
+        not clean_title
+        or not clean_viewer_desc
+        or any(c in clean_title for c in "\r\n<>")
+        or len(clean_title.encode("utf-16-le")) // 2 > 100
+        or _fingerprint(clean_title) == _fingerprint(original_title or "")
+        or _fingerprint(clean_title) == _fingerprint(clean_viewer_desc)
+        or any(bad in low_combined for bad in _ADVERTISER_UNSAFE_TAG_TOKENS)
+        or re.search(r"(?i)(?:https?://|www\.)", clean_title + "\n" + clean_viewer_desc)
+        or metadata_audit_issues(clean_title, clean_viewer_desc)
+    ):
+        raise ValueError("insufficient_clip_copy")
+
+    # Preserve legitimate authored URLs while discarding inherited parent-livestream trigger prose.
+    prior_authored = (original_description or "").split("[Ask Studio video index ", 1)[0].split("M2M_CONTEXT", 1)[0]
+    if "[/Ask Studio video index]" in (original_description or ""):
+        prior_authored += "\n" + (original_description or "").split("[/Ask Studio video index]", 1)[1]
+    links = list(dict.fromkeys(re.findall(r"(?i)https?://[^\s<>]+", prior_authored)))
+
+    sections = [clean_viewer_desc]
+    if content_type == "upload":
+        chapters = build_youtube_chapters(answer.get("segments") or [])
+        if chapters:
+            sections.append(chapters)
+    if links:
+        sections.append("\n".join(links[:6]))
+
+    safe_tags = build_advertiser_safe_hashtags(
+        index if isinstance(index, dict) else answer,
+        channel_id=channel_id,
+        channel_key=channel_key,
+        max_topic_tags=4,
+    )
+    if safe_tags:
+        sections.append(" ".join(safe_tags))
+
+    reframed_body = "\n\n".join(s for s in sections if s and s.strip())
+    return clean_title, indexed_description(reframed_body, payload, video_id)

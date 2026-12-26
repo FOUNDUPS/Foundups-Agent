@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-26 — `"No ad earnings"` Ask Studio Reframing, Hashtag Weave & Automated Studio Appeal (`YT-DAE-S14`)
+
+- Added `test_s14_no_ad_reframe_and_appeal.py` (7 offline cases): title-free `build_no_ad_reframe_ask_prompt` safety, `compose_no_ad_reframe_copy` advertiser-safe hashtag/chapter/link composition, `studio_monetization_appeals` duplicate-appeal prevention + Memex unappealed `no_ad_earnings` release & `recheck_after_seconds` TTL, `YouTubeStudioDOM.submit_no_ad_earnings_appeal` (`ytpp-limited-ads-appeal-dialog` `#ack-checkbox` unlock + fail-closed `Cancel`), `execute_no_ad_reframe_and_appeal` idempotency, `YouTubeShortsScheduler._check_or_reframe_studio_notice`, and additional missing-caption prose variants. WSP 5, 22, 84, 97.
+
 ## 2026-12-26 — Ask Studio missing-caption prose detection & Faster-Whisper transcript bridge (`YT-DAE-S13c`)
 
 - Covered `is_missing_transcript_prose`, `format_rough_transcript_followup`, `StudioAskIndexer.ask_about_video` local transcript follow-up recovery, and silent-clip `studio_source_unavailable` panel close in `modules/communication/livechat/tests/test_s13_comments_memex_trump_quiz.py` while keeping `test_shorts_indexing_pass.py` green. WSP 5, 22, 84, 97.

@@ -1,3 +1,7 @@
+## 2026-12-26 — `"No ad earnings"` Studio DOM appeal & scheduler reframe-then-appeal regressions (`YT-DAE-S14`)
+
+- Covered `YouTubeStudioDOM.submit_no_ad_earnings_appeal` (`ytpp-limited-ads-appeal-dialog` `#ack-checkbox` unlock + fail-closed `Cancel`), `YouTubeShortsScheduler._check_or_reframe_studio_notice`, and `load_archived_unlisted_census` / `record_archived_census_disposition` `recheck_after_seconds` TTL in `modules/ai_intelligence/video_indexer/tests/test_s14_no_ad_reframe_and_appeal.py` while preserving `test_schedule_include_private.py::test_notice_does_not_spend_a_slot_or_block_next_video` and `test_video_policy_save_readback.py`. WSP 5, 15, 22, 97.
+
 ## 2026-12-26 — Memex audit retention, anti-clustering candidate interleaving & randomized multi-day calendar slots (`YT-DAE-S13b` / `YT-DAE-S13d`)
 
 - Added regression tests in `modules/communication/livechat/tests/test_s13_comments_memex_trump_quiz.py` covering `P0` (`MPS=18`) comment precedence, Memex calendar/census archive retention + `no_ad_earnings` quarantine preservation across `refresh_all_channels_memex`, `diversify_unlisted_candidates` anti-clustering across livestream highlight bursts, and `ScheduleTracker.allocate_randomized_slot` multi-day/jittered reservation integrity alongside all 104 `test_calendar_reservations.py`, `test_channel_interval.py`, `test_schedule_include_private.py`, and `test_schedule_rotation_fairness.py` cases. WSP 5, 15, 22, 97.

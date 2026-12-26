@@ -746,6 +746,109 @@ class YouTubeShortsScheduler:
                     reason, visual, extra={"youtube_channel": self.channel_id})
         return True
 
+    async def _check_or_reframe_studio_notice(self, video_id, results) -> bool:
+        """When 'No ad earnings' is detected in live runtime, reframe via Ask Studio + hashtags + click Appeal."""
+        from modules.ai_intelligence.video_indexer.src.copy_review import no_ad_appeal_enabled
+        if self.dry_run or not no_ad_appeal_enabled():
+            return self._skip_studio_notice(video_id, results)
+
+        from .video_policy import observe_stalled_editor, scheduling_notice
+        from modules.ai_intelligence.video_indexer.skillz.transcript_ask.executor import assess_editor
+        from modules.ai_intelligence.video_indexer.src.copy_review import review_enabled
+        from modules.communication.livechat.src.studio_stall import studio_step
+
+        def remember(title, body, notice):
+            obs_reason = assess_editor(self.channel_id, video_id, title, body, notice=notice)
+            if obs_reason:
+                results.setdefault("metadata_review", {})[video_id] = obs_reason
+                logger.info("[SCHEDULER] Studio review queued reason=%s", obs_reason,
+                            extra={"youtube_channel": self.channel_id})
+
+        reason, visual = scheduling_notice(
+            self.driver,
+            self.channel_id,
+            video_id,
+            on_observation=remember if review_enabled() else None,
+        )
+        handle = self.driver.current_window_handle
+        if not reason:
+            studio_step(
+                self.channel_id,
+                video_id,
+                "editor_checked",
+                lambda: observe_stalled_editor(self.driver, self.channel_id, video_id, handle),
+            )
+            return False
+
+        if reason == "no_ad_earnings":
+            from modules.ai_intelligence.video_indexer.src.studio_ask_indexer import (
+                execute_no_ad_reframe_and_appeal,
+            )
+            appeal_res = await execute_no_ad_reframe_and_appeal(
+                self.driver,
+                channel_id=self.channel_id,
+                channel_key=self.channel_key,
+                video_id=video_id,
+                content_type=getattr(self, "content_type", "short"),
+            )
+            results.setdefault("no_ad_appeals", {})[video_id] = appeal_res
+            logger.info(
+                "[SCHEDULER][NO-AD] %s Ask Studio reframe + Appeal outcome=%s",
+                video_id,
+                appeal_res.get("status"),
+                extra={"youtube_channel": self.channel_id},
+            )
+            reason, visual = scheduling_notice(self.driver, self.channel_id, video_id)
+            if not reason:
+                studio_step(
+                    self.channel_id,
+                    video_id,
+                    "editor_checked",
+                    lambda: observe_stalled_editor(self.driver, self.channel_id, video_id, handle),
+                )
+                return False
+            if appeal_res.get("ok"):
+                skip_reason = "no_ad_earnings_appeal_pending"
+                try:
+                    recheck_sec = max(300.0, float(os.getenv("YT_NO_AD_APPEAL_RECHECK_SEC", "14400")))
+                except ValueError:
+                    recheck_sec = 14400.0
+            else:
+                skip_reason = str(reason)
+                recheck_sec = 3600.0
+        else:
+            skip_reason = str(reason)
+            recheck_sec = None
+
+        studio_step(
+            self.channel_id,
+            video_id,
+            "notice_held",
+            lambda: observe_stalled_editor(self.driver, self.channel_id, video_id, handle),
+        )
+        results["skipped"].append({"video_id": video_id, "reason": skip_reason, "visual": visual})
+        try:
+            from .dae_vitals import record_archived_census_disposition
+            record_archived_census_disposition(
+                self.channel_key,
+                self.channel_id,
+                video_id,
+                "quarantined",
+                reason=skip_reason,
+                content_type=getattr(self, "content_type", "short"),
+                scheduler_mem_dir=getattr(self.tracker, "storage_dir", None),
+                recheck_after_seconds=recheck_sec,
+            )
+        except Exception:
+            pass
+        logger.info(
+            "[SCHEDULER] Unlisted candidate deferred reason=%s observation=%s",
+            skip_reason,
+            visual,
+            extra={"youtube_channel": self.channel_id},
+        )
+        return True
+
     async def _run_visibility_pass(
         self,
         target: str,
@@ -1200,7 +1303,7 @@ class YouTubeShortsScheduler:
                             })
                             continue
 
-                        if (not is_private and request is None and self._skip_studio_notice(video_id, results)):
+                        if (not is_private and request is None and await self._check_or_reframe_studio_notice(video_id, results)):
                             continue
 
                         # Update metadata if requested

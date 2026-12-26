@@ -1,5 +1,10 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-26 — `"No ad earnings"` Studio DOM Appeal Automation & Scheduler Reframe-Then-Appeal Hook (`YT-DAE-S14`)
+
+- **Live-Verified Studio Appeal DOM Automation (`src/dom_automation.py`)**: Added `inspect_earnings_notice_state`, `submit_no_ad_earnings_appeal` (hovering `ytcp-video-notices`, clicking `button[aria-label="Appeal"]`, checking `ytcp-checkbox-lit#ack-checkbox` in `ytpp-limited-ads-appeal-dialog`, verifying `ytcp-button#submit-button` unlocks, clicking `Request review`, and failing closed via `Cancel` if any precondition fails), and `save_reframed_metadata_and_appeal` (metadata-only Save + reload readback before submitting Appeal).
+- **Scheduler Notice Reframe Hook & Memex Recheck TTL (`src/scheduler.py`, `src/dae_vitals.py`, `main.py`)**: Added `_check_or_reframe_studio_notice` so Unlisted Shorts/Highlights with `"No ad earnings"` trigger Ask Studio Title + Description + Hashtag reframing and Appeal immediately instead of permanent skip, deferring slot booking as `no_ad_earnings_appeal_pending` with a bounded `recheck_after_seconds` TTL (`YT_NO_AD_APPEAL_RECHECK_SEC=14400`) while releasing legacy unappealed `no_ad_earnings` Memex entries. WSP 15, 22, 50, 60, 84, 91, 97.
+
 ## 2026-12-26 — Memex Audit Retention, Anti-Clustering Candidate Interleaving & Randomized Multi-Day Calendar Slots (`YT-DAE-S13b` / `YT-DAE-S13d`)
 
 - **WSP 15 P0 Comment Elevation & Memex Audit Retention (`src/dae_vitals.py`, `src/scheduler.py`, `scripts/launch.py`)**: Elevated `comment_engagement` to `P0` (`MPS=18`); added `load_archived_calendar_audit`, `save_archived_calendar_audit`, `load_archived_unlisted_census`, `save_archived_unlisted_census`, and `record_archived_census_disposition` (`YT_MEMEX_AUDIT_TTL_SECONDS=43200`, EffectGuard-safe under `PYTHON_DOTENV_DISABLED=1`) so post-rotation calendar audits and Unlisted scheduling trust the last verified Memex archive and fast-skip quarantined IDs (`no_ad_earnings`, `content_mismatch`) without re-scanning every page on load.
