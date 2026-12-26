@@ -1,3 +1,7 @@
+## 2026-12-26 — Memex audit retention, anti-clustering candidate interleaving & randomized multi-day calendar slots (`YT-DAE-S13b` / `YT-DAE-S13d`)
+
+- Added regression tests in `modules/communication/livechat/tests/test_s13_comments_memex_trump_quiz.py` covering `P0` (`MPS=18`) comment precedence, Memex calendar/census archive retention + `no_ad_earnings` quarantine preservation across `refresh_all_channels_memex`, `diversify_unlisted_candidates` anti-clustering across livestream highlight bursts, and `ScheduleTracker.allocate_randomized_slot` multi-day/jittered reservation integrity alongside all 104 `test_calendar_reservations.py`, `test_channel_interval.py`, `test_schedule_include_private.py`, and `test_schedule_rotation_fairness.py` cases. WSP 5, 15, 22, 97.
+
 ## 2026-12-26 — Direct Studio Video Upload scheduler & `16:9` `0102` mashup daily feeder (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
 
 - Added `test_studio_dom_scheduler_and_upload_feeder.py` (4 offline cases): `schedule_video_via_studio_dom` lease acquisition + `scheduling_channel_busy` lock retry + `YouTubeShortsScheduler` `content_type="upload"` delegation + index weave + lease release; fail-closed foreign-lease refusal & `editor_hold` lease retention; `undaodu` `1280x720` `16:9` condensed `0102` mashup FFmpeg render (`0:00` `Chapters:`, no `#Shorts`) + upload + immediate schedule + `LinkedIn`/`X`/`Facebook` announcement queue handoff; and `clear_cutaway_scheduling_hold` `clear_video_policy` command emission.

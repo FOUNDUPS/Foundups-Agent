@@ -217,7 +217,7 @@ class CommandHandler:
             logger.debug(f"[SHORTS] Shorts commands unavailable: {e}")
             return None
 
-    def handle_whack_command(self, text: str, username: str, user_id: str, role: str, is_member: bool = False) -> Optional[str]:
+    def handle_whack_command(self, text: str, username: str, user_id: str, role: str, is_member: bool = False, *, _skip_flood_check: bool = False) -> Optional[str]:
         """Handle whack gamification commands.
 
         Permission Hierarchy:
@@ -227,41 +227,59 @@ class CommandHandler:
         - SUBSCRIBER (is_member): Player commands
         - USER (no sub): Blocked from game (must subscribe)
         """
+        import re
         text_lower = text.lower().strip()
         logger.info(f"[GAME] Processing whack command: '{text_lower}' from {username} (role: {role}, id: {user_id}, member: {is_member})")
         # Normalize mention to avoid double '@' when display names already include it
         mention = f"@{username.lstrip('@')}"
+        mention_budget = len(mention) + 1
 
-        # PRIORITY -1: Check flood detection FIRST (before any processing)
-        is_cooldown, troll_msg = self.flood_detector.check_flood(role)
-        if is_cooldown:
-            return troll_msg  # Returns troll message on first flood, None during cooldown
+        # PRIORITY -1: Check flood detection FIRST (once per inbound command; no double count on !1-!4 alias)
+        if not _skip_flood_check:
+            is_cooldown, troll_msg = self.flood_detector.check_flood(role)
+            if is_cooldown:
+                return troll_msg  # Returns troll message on first flood, None during cooldown
 
         # PRIORITY -0.5: Subscriber gate for PLAYER commands
         # MOD/OWNER bypass, subscribers allowed, non-subscribers blocked
         # This forces MAGAs to subscribe if they want to play
         has_player_access = role in ['MOD', 'OWNER'] or is_member
+        is_trump_quiz_cmd = bool(re.match(r'^[!/]trump(?:\s+(?:[1-4]|leaderboard|scores))?$', text_lower))
 
         # Check if this is a player command (not MOD/OWNER commands like /toggle, /fuc)
         player_commands = ['/score', '/rank', '/whacks', '/frags', '/leaderboard',
                           '/whacked', '/sprees', '/quiz', '/quizboard', '/quizleader',
                           '/level', '/answer', '/top', '!about']
-        is_player_command = any(text_lower.startswith(cmd) for cmd in player_commands)
+        is_player_command = is_trump_quiz_cmd or any(text_lower.startswith(cmd) for cmd in player_commands)
 
         if is_player_command and not has_player_access:
             logger.info(f"[GAME] Blocking non-subscriber {username} from player command")
             return f"{mention} 🔒 Subscribe to play MAGADOOM! Members get full access ✊✋🖐️"
 
-        # PRIORITY 0: Quiz answers with !# syntax (must come BEFORE Shorts routing!)
-        import re
+        # PRIORITY 0: Quiz answers with !# syntax (must come BEFORE Shorts routing, single flood check!)
         quiz_answer_match = re.match(r'^!([1-4])$', text_lower.strip())
         if quiz_answer_match:
             if not has_player_access:
                 return f"{mention} 🔒 Subscribe to answer quizzes! ✊✋🖐️"
             answer_num = quiz_answer_match.group(1)
             logger.info(f"[BOOKS] Quiz answer detected: !{answer_num} from {username}")
-            # Route to quiz handler as /quiz #
-            return self.handle_whack_command(f"/quiz {answer_num}", username, user_id, role, is_member)
+            return self.handle_whack_command(
+                f"/quiz {answer_num}", username, user_id, role, is_member, _skip_flood_check=True
+            )
+
+        # PRIORITY 0.5: !trump / /trump source-backed educational public-record quiz
+        if is_trump_quiz_cmd:
+            observe_command('!trump', 0.0)
+            trump_args = re.sub(r'^[!/]trump\b', '', text_lower).strip()
+            if trump_args in {'leaderboard', 'scores'}:
+                leaderboard_msg = self.quiz_engine.get_quiz_leaderboard(limit=5)
+                return f"{mention} {leaderboard_msg}"
+            result = self.quiz_engine.handle_trump_quiz_command(
+                user_id, username, trump_args, mention_budget=mention_budget
+            )
+            if result:
+                return f"{mention} {result}"[:200]
+            return f"{mention} 📊 Fact quiz starting up. Try !trump again!"
 
         # Check for !about command - FoundUps vision
         if text_lower.startswith('!about'):
@@ -522,6 +540,16 @@ class CommandHandler:
                 else:
                     return f"{mention} Toggle command not available"
             
+            elif text_lower.startswith('/quizboard') or text_lower.startswith('/quizleader'):
+                # Quiz leaderboard showing top quiz winners (must precede /quiz prefix check!)
+                observe_command('/quizboard', 0.0)
+                try:
+                    leaderboard_msg = self.quiz_engine.get_quiz_leaderboard(limit=10)
+                    return f"{mention} {leaderboard_msg}"
+                except Exception as e:
+                    logger.error(f"[BOOKS] Error getting quiz leaderboard: {e}")
+                    return f"{mention} [BOOKS] Quiz leaderboard unavailable. Try /quiz to initialize!"
+
             elif text_lower.startswith('/quiz'):
                 logger.warning(f"[AI]🔴[AI] REACHED /QUIZ ELIF BLOCK from {username}")
                 logger.warning(f"[AI]🔴[AI] Text: '{text_lower}' | User: {username} | ID: {user_id}")
@@ -542,7 +570,9 @@ class CommandHandler:
                     logger.info(f"[AI] CHECKING quiz_engine attribute...")
                     if hasattr(self, 'quiz_engine') and self.quiz_engine:
                         logger.info(f"[AI] Quiz engine EXISTS! Starting quiz for {username} with args: '{text[5:].strip()}'")
-                        result = self.quiz_engine.handle_quiz_command(user_id, username, text[5:].strip())
+                        result = self.quiz_engine.handle_quiz_command(
+                            user_id, username, text[5:].strip(), mention_budget=mention_budget
+                        )
                         logger.info(f"[AI] Quiz result for {username}: {result[:100] if result else 'NONE'}...")
                         if result:
                             response = f"{mention} {result}"
@@ -558,7 +588,9 @@ class CommandHandler:
                         self.quiz_engine = QuizEngine()
                         logger.info("[AI] Quiz engine initialized successfully")
                         # Try again now that it's initialized
-                        result = self.quiz_engine.handle_quiz_command(user_id, username, text[5:].strip())
+                        result = self.quiz_engine.handle_quiz_command(
+                            user_id, username, text[5:].strip(), mention_budget=mention_budget
+                        )
                         logger.info(f"[AI] NEW ENGINE result: {result[:100] if result else 'NONE'}...")
                         if result:
                             response = f"{mention} {result}"
@@ -571,16 +603,6 @@ class CommandHandler:
                     logger.error(f"[AI][FAIL] EXCEPTION in quiz command: {e}", exc_info=True)
                     # DON'T waste quota on error messages - just log it silently
                     return None  # Suppress error response to save quota
-
-            elif text_lower.startswith('/quizboard') or text_lower.startswith('/quizleader'):
-                # Quiz leaderboard showing top quiz winners
-                observe_command('/quizboard', 0.0)
-                try:
-                    leaderboard_msg = self.quiz_engine.get_quiz_leaderboard(limit=10)
-                    return f"{mention} {leaderboard_msg}"
-                except Exception as e:
-                    logger.error(f"[BOOKS] Error getting quiz leaderboard: {e}")
-                    return f"{mention} [BOOKS] Quiz leaderboard unavailable. Try /quiz to initialize!"
 
             elif text_lower.startswith('/facts'):
                 # Educational 1933 -> 2025 parallels
@@ -859,7 +881,7 @@ class CommandHandler:
 
                 # Category 1: Player Commands (requires SUBSCRIBER or MOD+)
                 help_msgs.append(f"{mention} 🎮 PLAYER (sub/mod):")
-                help_msgs.append("/score /rank /whacks /whacked /leaderboard /sprees /quiz")
+                help_msgs.append("/score /rank /whacks /whacked /leaderboard /sprees /quiz !trump")
 
                 # Category 2: MOD+ Commands (MOD, Managing Director, OWNER)
                 if role in ['MOD', 'OWNER'] or is_managing_director:

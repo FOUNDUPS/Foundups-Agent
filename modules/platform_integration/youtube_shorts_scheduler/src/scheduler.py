@@ -728,6 +728,20 @@ class YouTubeShortsScheduler:
         if not reason:
             return False
         results["skipped"].append({"video_id": video_id, "reason": reason, "visual": visual})
+        if not self.dry_run:
+            try:
+                from .dae_vitals import record_archived_census_disposition
+                record_archived_census_disposition(
+                    self.channel_key,
+                    self.channel_id,
+                    video_id,
+                    "quarantined",
+                    reason=str(reason),
+                    content_type=getattr(self, "content_type", "short"),
+                    scheduler_mem_dir=getattr(self.tracker, "storage_dir", None),
+                )
+            except Exception:
+                pass
         logger.info("[SCHEDULER] Unlisted candidate skipped before edits reason=%s observation=%s",
                     reason, visual, extra={"youtube_channel": self.channel_id})
         return True
@@ -826,13 +840,99 @@ class YouTubeShortsScheduler:
         # Process batches of videos until none remain under this filter.
         batch_num = 0
         total_processed = 0
+        ct_for_memex = getattr(self, "content_type", "short")
+        memex_dir = getattr(self.tracker, "storage_dir", None)
+        archived_census = None
+        from .dae_vitals import runtime_feature_default
+        trust_memex_census = runtime_feature_default("YT_TRUST_MEMEX_UNLISTED_CENSUS", True)
+        if (
+            trust_memex_census
+            and not self.dry_run
+            and target == "UNLISTED"
+            and video_ids is None
+            and getattr(self, "stream_schedule_request", None) is None
+        ):
+            try:
+                from .dae_vitals import load_archived_unlisted_census
+                archived_census = load_archived_unlisted_census(
+                    self.channel_key,
+                    self.channel_id,
+                    content_type=ct_for_memex,
+                    scheduler_mem_dir=memex_dir,
+                )
+                if archived_census and archived_census.get("eligible_videos"):
+                    logger.info(
+                        "[SCHEDULER][MEMEX] Loaded archived Unlisted census for %s (%d eligible, %d quarantined, age=%.0fs)",
+                        self.channel_key,
+                        len(archived_census["eligible_videos"]),
+                        len(archived_census.get("quarantined") or {}),
+                        archived_census.get("archive_age_seconds", 0.0),
+                    )
+            except Exception:
+                archived_census = None
 
         while True:
                 batch_num += 1
                 logger.info(f"[SCHEDULER] === BATCH {batch_num} ===")
 
                 # Step 2: Get videos for this batch under the active filter.
-                unlisted = selected_rows if selected_rows is not None else self._scrape_videos_for_visibility(target)
+                if selected_rows is not None:
+                    unlisted = list(selected_rows)
+                elif (
+                    batch_num == 1
+                    and archived_census is not None
+                    and archived_census.get("eligible_videos")
+                    and trust_memex_census
+                ):
+                    unlisted = list(archived_census["eligible_videos"])
+                    logger.info(
+                        f"[SCHEDULER][MEMEX] Trusting archived Unlisted pool ({len(unlisted)} eligible candidates)"
+                    )
+                else:
+                    unlisted = self._scrape_videos_for_visibility(target)
+                    if (
+                        not self.dry_run
+                        and target == "UNLISTED"
+                        and video_ids is None
+                        and getattr(self, "stream_schedule_request", None) is None
+                        and unlisted
+                    ):
+                        # Sample up to YT_RANDOM_EXTRA_PAGES additional pages when page 1 is dominated by one source stream
+                        try:
+                            from .dae_vitals import candidate_topic_cluster_key, save_archived_unlisted_census
+                            extra_pages = max(0, min(3, int(os.getenv("YT_RANDOM_EXTRA_PAGES", "2"))))
+                            clusters_p1 = {
+                                candidate_topic_cluster_key(v, self.channel_key, fallback_idx=idx)
+                                for idx, v in enumerate(unlisted)
+                            }
+                            if extra_pages > 0 and len(clusters_p1) <= 2 and hasattr(self.dom, "has_next_page") and self.dom.has_next_page():
+                                pages_walked = 0
+                                seen_vids = {v.get("video_id") for v in unlisted if v.get("video_id")}
+                                while pages_walked < extra_pages and self.dom.has_next_page():
+                                    self.dom.click_next_page()
+                                    await asyncio.sleep(1.0)
+                                    pages_walked += 1
+                                    more = self._scrape_videos_for_visibility(target)
+                                    for row in (more or ()):
+                                        rvid = row.get("video_id")
+                                        if rvid and rvid not in seen_vids:
+                                            seen_vids.add(rvid)
+                                            unlisted.append(row)
+                                logger.info(
+                                    "[SCHEDULER][DIVERSIFY] Sampled %d extra page(s) -> pool expanded to %d Unlisted candidates",
+                                    pages_walked,
+                                    len(unlisted),
+                                )
+                            save_archived_unlisted_census(
+                                self.channel_key,
+                                self.channel_id,
+                                unlisted,
+                                content_type=ct_for_memex,
+                                complete=not bool(hasattr(self.dom, "has_next_page") and self.dom.has_next_page()),
+                                scheduler_mem_dir=memex_dir,
+                            )
+                        except Exception as census_exc:
+                            logger.debug(f"[SCHEDULER][MEMEX] Census save/expand skipped: {census_exc}")
                 logger.info(f"[SCHEDULER] Found {len(unlisted)} {target} videos in batch {batch_num}")
 
                 if not unlisted:
@@ -845,10 +945,46 @@ class YouTubeShortsScheduler:
                             empty_kw = {"content_type": ct} if ct != "short" else {}
                             if verified_empty_unlisted(self.dom, self.channel_id, **empty_kw):
                                 results["unlisted_inventory"] = {"complete": True, "remaining": 0}
+                                try:
+                                    from .dae_vitals import save_archived_unlisted_census
+                                    save_archived_unlisted_census(
+                                        self.channel_key,
+                                        self.channel_id,
+                                        [],
+                                        content_type=ct_for_memex,
+                                        complete=True,
+                                        scheduler_mem_dir=memex_dir,
+                                    )
+                                except Exception:
+                                    pass
                     else:
                         results["message"] = f"All {target} videos processed after {batch_num - 1} batches"
                     logger.info(f"[SCHEDULER] No more {target} videos - continuous processing complete")
                     break
+
+                # Anti-clustering & candidate randomization (YT-DAE-S13d):
+                # Never schedule 10 clips of the same livestream/topic sequentially.
+                quarantined_map = (archived_census or {}).get("quarantined") if isinstance(archived_census, dict) else {}
+                allow_randomize_candidates = (
+                    (video_ids is None or getattr(self, "_randomize_candidates", False))
+                    and getattr(self, "stream_schedule_request", None) is None
+                    and runtime_feature_default("YT_SCHEDULE_RANDOMIZE_CANDIDATES", True)
+                )
+                if allow_randomize_candidates and len(unlisted) > 1:
+                    try:
+                        from .dae_vitals import diversify_unlisted_candidates
+                        unlisted = diversify_unlisted_candidates(
+                            unlisted,
+                            channel_key=self.channel_key,
+                            tracker=self.tracker,
+                            quarantined=quarantined_map,
+                        )
+                        logger.info(
+                            "[SCHEDULER][DIVERSIFY] Interleaved %d candidates across topic/source clusters",
+                            len(unlisted),
+                        )
+                    except Exception as div_exc:
+                        logger.debug(f"[SCHEDULER][DIVERSIFY] Candidate diversification skipped: {div_exc}")
 
                 # Step 4: Process each video in this batch
                 processed = 0
@@ -873,6 +1009,13 @@ class YouTubeShortsScheduler:
                         except VideoPolicyBlocked:
                             results["skipped"].append({"video_id": video_id, "reason": "operator_policy_blocked"})
                             return True
+
+                    # MEMEX QUARANTINE FAST-SKIP: Do not re-open /video/<id>/edit for quarantined IDs
+                    if not self.dry_run and video_ids is None and isinstance(quarantined_map, dict) and video_id in quarantined_map:
+                        q_reason = (quarantined_map.get(video_id) or {}).get("reason") or "quarantined"
+                        logger.info(f"[SCHEDULER][MEMEX] Fast-skipping quarantined candidate {video_id} ({q_reason})")
+                        results["skipped"].append({"video_id": video_id, "reason": f"memex_quarantined:{q_reason}"})
+                        continue
 
                     # RESUME CAPABILITY: Skip already-scheduled videos
                     if (video_id in self.tracker.reservations
@@ -922,6 +1065,20 @@ class YouTubeShortsScheduler:
                                             "reason": f"Content mismatch confirmed: {new_content_type} on {self.channel_key}",
                                             "classification": reclassification,
                                         })
+                                        if not self.dry_run:
+                                            try:
+                                                from .dae_vitals import record_archived_census_disposition
+                                                record_archived_census_disposition(
+                                                    self.channel_key,
+                                                    self.channel_id,
+                                                    video_id,
+                                                    "quarantined",
+                                                    reason=f"content_mismatch:{new_content_type}",
+                                                    content_type=ct_for_memex,
+                                                    scheduler_mem_dir=memex_dir,
+                                                )
+                                            except Exception:
+                                                pass
                                         continue
                                     # Reclassification passed - proceed with scheduling.
                                     logger.info(f"[SCHEDULER] [GATE] Reclassified as {new_content_type} - proceeding")
@@ -948,12 +1105,27 @@ class YouTubeShortsScheduler:
 
                     results['attempted_video_ids'].append(video_id)
                     try:
-                        # Get next available slot
-                        slot = self.tracker.get_next_available_slot(
-                            self.time_slots,
-                            self.max_per_day,
-                            channel_tz=self.channel_tz,
+                        # Get next available slot (randomized across multi-day window in routine live scheduling)
+                        use_random_slot = (
+                            not self.dry_run
+                            and (video_ids is None or getattr(self, "_randomize_slots", False))
+                            and getattr(self, "stream_schedule_request", None) is None
+                            and hasattr(self.tracker, "allocate_randomized_slot")
+                            and getattr(self.tracker, "calendar_ready", False) is True
+                            and runtime_feature_default("YT_SCHEDULE_RANDOMIZE_SLOTS", True)
                         )
+                        if use_random_slot:
+                            slot = self.tracker.allocate_randomized_slot(
+                                self.time_slots,
+                                self.max_per_day,
+                                channel_tz=self.channel_tz,
+                            )
+                        else:
+                            slot = self.tracker.get_next_available_slot(
+                                self.time_slots,
+                                self.max_per_day,
+                                channel_tz=self.channel_tz,
+                            )
 
                         if not slot:
                             logger.warning("[SCHEDULER] No available slots in date range - slots exhausted")
@@ -1068,6 +1240,19 @@ class YouTubeShortsScheduler:
                             receipt = getattr(self.dom._policy_edit(), 'verified_schedule', None)
                             if isinstance(receipt, dict) and receipt.get('video_id') == video_id:
                                 self.tracker.record_verified_schedule(receipt)
+                                try:
+                                    from .dae_vitals import record_archived_census_disposition
+                                    record_archived_census_disposition(
+                                        self.channel_key,
+                                        self.channel_id,
+                                        video_id,
+                                        "scheduled",
+                                        reason="verified_schedule",
+                                        content_type=ct_for_memex,
+                                        scheduler_mem_dir=memex_dir,
+                                    )
+                                except Exception:
+                                    pass
                                 studio_step(self.channel_id, video_id, "schedule_verified")
                                 if not any(row['video_id'] == video_id for row in results['scheduled']):
                                     results['scheduled'].append(receipt)

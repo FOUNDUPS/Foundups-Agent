@@ -373,13 +373,13 @@ class MessageProcessor:
             # Check for Move2Japan FoundUp commands (!move2japan, !m2j, !japan)
             has_m2j_command = self._check_m2j_command(message_text)
 
-            # Check for whack commands (score, level, rank, etc)
+            # Check for whack commands (score, level, rank, !trump, etc)
             has_whack_command = self._check_whack_command(message_text)
 
-            # Check for MAGA content (WSP: use existing detector)
+            # Check for MAGA content (WSP: use existing detector; never classify an explicit command like !trump as MAGA trolling)
             maga_response = None
             allow_maga = self.persona_config.get("allow_maga_trolling", True)
-            if allow_maga:
+            if allow_maga and not has_whack_command:
                 maga_response = self.greeting_generator.get_response_to_maga(message_text)
             has_maga = maga_response is not None
 
@@ -515,9 +515,9 @@ class MessageProcessor:
             # Learn from mod/owner patterns
             self.self_improvement.observe_command(message_text, 1.0)
 
-        # Engagement gate: engage mods/owner only, troll trolls if enabled
+        # Engagement gate: engage mods/owner only, troll trolls if enabled; explicit commands enforce their own subscriber/role gate in CommandHandler
         if _env_truthy("YT_LIVECHAT_ENGAGE_MODS_ONLY", "true") and role == 'USER':
-            if processed_message.get("is_superchat"):
+            if processed_message.get("is_superchat") or processed_message.get("has_whack_command"):
                 pass
             elif processed_message.get("has_maga") and _env_truthy("YT_LIVECHAT_TROLL_TROLLS", "true"):
                 pass
@@ -1160,8 +1160,8 @@ class MessageProcessor:
         - Quiz answers: !1, !2, !3, !4
         """
         commands = [
-            '/score', '/rank', '/stats', '/leaderboard', '/frags', '/whacks',
-            '/help', '/quiz', '/facts', '/sprees', '/toggle', '/session',
+            '/score', '/rank', '/stats', '/leaderboard', '/frags', '/whacks', '/whacked',
+            '/help', '/quizboard', '/quizleader', '/quiz', '/facts', '/sprees', '/toggle', '/session',
             '/fuc',  # FFCPLN Mining economy (OWNER only)
             # antifaFM schema commands (with typo variants)
             '/karaoke', '/karaoki', '/karaokie', '/lyrics',
@@ -1173,12 +1173,9 @@ class MessageProcessor:
             '/level', '/answer', '/top', '/fscale', '/rate'
         ]
 
-        # Quiz answer shortcuts
-        quiz_answers = ['!1', '!2', '!3', '!4']
-
         # Additional ! commands routed through CommandHandler (non-quiz)
         bang_commands = [
-            '!party',
+            '!party', '!about',
             # antifaFM schema commands (with typo variants)
             '!karaoke', '!karaoki', '!karaokie', '!lyrics',
             '!video', '!grid', '!full', '!news',
@@ -1189,16 +1186,17 @@ class MessageProcessor:
 
         text_lower = text.lower().strip()
 
+        # Exact token match for quiz answers (!1-!4) and !trump / /trump fact quiz (never matches !trumpet etc.)
+        has_quiz_answer = bool(re.match(r'^![1-4]$', text_lower))
+        has_trump_quiz = bool(re.match(r'^[!/]trump(?:\s+(?:[1-4]|leaderboard|scores))?$', text_lower))
+
         # Check / commands
         has_slash_command = any(text_lower.startswith(cmd) for cmd in commands)
-
-        # Check quiz answers (!1-!4)
-        has_quiz_answer = any(text_lower.startswith(cmd) for cmd in quiz_answers)
 
         # Check non-quiz ! commands
         has_bang_command = any(text_lower.startswith(cmd) for cmd in bang_commands)
 
-        has_command = has_slash_command or has_quiz_answer or has_bang_command
+        has_command = has_slash_command or has_quiz_answer or has_trump_quiz or has_bang_command
 
         if has_command:
             logger.info(f"[GAME] Detected gamification command: {text_lower}")

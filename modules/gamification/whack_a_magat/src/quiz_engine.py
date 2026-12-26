@@ -3,8 +3,10 @@ Quiz Engine for Educational Anti-Fascist Games
 WSP-Compliant implementation (<500 lines)
 """
 
+import csv
 import json
 import random
+import re
 import sqlite3
 import os
 from datetime import datetime
@@ -15,15 +17,23 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_CHOICE_TO_INDEX = {"A": 0, "B": 1, "C": 2, "D": 3}
+
+
 @dataclass
 class QuizQuestion:
-    """A quiz question about fascism/authoritarianism"""
+    """A quiz question about fascism/authoritarianism or source-backed public records."""
     question: str
     options: List[str]
     correct_index: int
     explanation: str
     category: str = "general"
     difficulty: int = 1  # 1-5 scale
+    question_id: str = ""
+    source_url: str = ""
+    evidence_class: str = ""
+    event_date: str = ""
 
 @dataclass
 class FScaleQuestion:
@@ -48,15 +58,23 @@ class QuizEngine:
     Handles quizzes, F-scale tests, and scoring
     """
     
-    def __init__(self, db_path: str = None):
+    def __init__(self, db_path: str = None, trump_csv_path: str = None):
         # WSP-compliant: Store data within module directory
+        module_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         if db_path is None:
-            module_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
             db_path = os.path.join(module_dir, "data", "quiz_data.db")
+        if trump_csv_path is None:
+            cfg_candidate = os.path.join(module_dir, "config", "trump_quiz_bank.csv")
+            data_candidate = os.path.join(module_dir, "data", "trump_quiz_bank.csv")
+            trump_csv_path = cfg_candidate if os.path.isfile(cfg_candidate) else data_candidate
         self.db_path = db_path
+        self.trump_csv_path = trump_csv_path
         self.sessions: Dict[str, QuizSession] = {}
+        self._last_question_id_by_user: Dict[str, str] = {}
+        self.trump_questions: List[QuizQuestion] = []
         self._init_database()
         self._load_questions()
+        self.trump_questions = self._load_trump_quiz_bank(self.trump_csv_path)
     
     def _init_database(self):
         """Initialize SQLite database for quiz persistence"""
@@ -450,17 +468,136 @@ class QuizEngine:
             )
         ]
     
-    def start_quiz(self, user_id: str, compact_mode: bool = False) -> Tuple[QuizQuestion, str]:
+    @classmethod
+    def validate_trump_quiz_csv(cls, csv_path: str) -> List[QuizQuestion]:
+        """Fail-closed RFC4180 validator for REVIEW_APPROVED primary-record Trump quiz rows."""
+        if not csv_path or not os.path.isfile(csv_path):
+            return []
+        required_cols = {
+            "question_id", "category", "event_date", "question",
+            "option_a", "option_b", "option_c", "option_d",
+            "correct_choice", "short_explanation", "evidence_class",
+            "source_url", "review_status", "difficulty",
+        }
+        approved: List[QuizQuestion] = []
+        seen_ids: set = set()
+        with open(csv_path, "r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            fieldnames = set(reader.fieldnames or ())
+            if not required_cols.issubset(fieldnames):
+                raise ValueError(f"trump_quiz_csv_missing_columns:{sorted(required_cols - fieldnames)}")
+            for row_num, row in enumerate(reader, start=2):
+                if not isinstance(row, dict):
+                    continue
+                status = str(row.get("review_status") or "").strip()
+                if status != "REVIEW_APPROVED":
+                    raise ValueError(f"trump_quiz_row_unapproved:line_{row_num}:{status}")
+                qid = str(row.get("question_id") or "").strip()
+                if not re.fullmatch(r"TR-[A-Z0-9]+-\d{3}", qid) or qid in seen_ids:
+                    raise ValueError(f"trump_quiz_invalid_or_duplicate_id:line_{row_num}:{qid}")
+                seen_ids.add(qid)
+                q_text = " ".join(str(row.get("question") or "").split())
+                expl = " ".join(str(row.get("short_explanation") or "").split())
+                opts = [" ".join(str(row.get(k) or "").split()) for k in ("option_a", "option_b", "option_c", "option_d")]
+                choice = str(row.get("correct_choice") or "").strip().upper()
+                src_url = str(row.get("source_url") or "").strip()
+                ev_class = str(row.get("evidence_class") or "").strip()
+                ev_date = str(row.get("event_date") or "").strip()
+                if (
+                    not q_text
+                    or not expl
+                    or choice not in _CHOICE_TO_INDEX
+                    or len(set(opts)) != 4
+                    or any(not o for o in opts)
+                    or not src_url.startswith("https://")
+                    or not ev_class
+                ):
+                    raise ValueError(f"trump_quiz_malformed_row:{qid}")
+                for cell in (qid, q_text, expl, *opts):
+                    if cell.startswith(_FORMULA_PREFIXES):
+                        raise ValueError(f"trump_quiz_formula_injection_blocked:{qid}")
+                try:
+                    diff = max(1, min(5, int(str(row.get("difficulty") or "2").strip())))
+                except ValueError as exc:
+                    raise ValueError(f"trump_quiz_invalid_difficulty:{qid}") from exc
+                approved.append(
+                    QuizQuestion(
+                        question=q_text,
+                        options=opts,
+                        correct_index=_CHOICE_TO_INDEX[choice],
+                        explanation=expl,
+                        category=str(row.get("category") or "trump_record").strip() or "trump_record",
+                        difficulty=diff,
+                        question_id=qid,
+                        source_url=src_url,
+                        evidence_class=ev_class,
+                        event_date=ev_date,
+                    )
+                )
+        return approved
+
+    def _load_trump_quiz_bank(self, csv_path: Optional[str]) -> List[QuizQuestion]:
+        try:
+            bank = self.validate_trump_quiz_csv(csv_path or "")
+            if bank:
+                logger.info("[BOOKS] Loaded %d REVIEW_APPROVED !trump fact quiz items", len(bank))
+            return bank
+        except Exception as exc:
+            logger.error("[BOOKS] Rejecting trump quiz bank (%s) — fail-closed", exc)
+            return []
+
+    @staticmethod
+    def _format_compact_question(question: QuizQuestion, max_chars: int = 200) -> str:
+        """Format a compact livechat quiz prompt strictly <= max_chars without cutting option numbers."""
+        limit = max(80, min(200, int(max_chars)))
+        q_clean = question.question.rstrip("?").strip()
+        prefix = f"📊 [{question.question_id}] " if question.question_id else "[BOOKS] Q: "
+        tail = " (!1-!4)" if question.question_id else " !answer #"
+
+        for opt_words, q_cap in ((4, 110), (3, 95), (2, 75), (2, 55), (1, 42)):
+            opt_parts = []
+            for idx, opt in enumerate(question.options, start=1):
+                words = opt.split()
+                short_o = " ".join(words[:opt_words])
+                if len(short_o) > 18:
+                    short_o = short_o[:17].rstrip() + "…"
+                opt_parts.append(f"{idx}){short_o}")
+            opts_str = " ".join(opt_parts)
+            avail_q = limit - len(prefix) - len("? ") - len(opts_str) - len(tail)
+            eff_q_cap = min(q_cap, max(18, avail_q))
+            q_part = q_clean if len(q_clean) <= eff_q_cap else (q_clean[: max(15, eff_q_cap - 1)].rstrip() + "…")
+            candidate = f"{prefix}{q_part}? {opts_str}{tail}"
+            if len(candidate) <= limit:
+                return candidate
+        return candidate[:limit]
+
+    def start_quiz(
+        self,
+        user_id: str,
+        compact_mode: bool = False,
+        *,
+        bank: str = "general",
+        mention_budget: int = 0,
+    ) -> Tuple[Optional[QuizQuestion], str]:
         """
-        Start a new quiz for a user
+        Start a new quiz for a user.
 
         Args:
             user_id: User identifier
             compact_mode: If True, format for YouTube Live Chat (200 char limit)
+            bank: 'general' or 'trump'
+            mention_budget: Reserved chars for '@username ' prefix in livechat
 
         Returns: (question, formatted_message)
         """
-        question = random.choice(self.quiz_questions)
+        pool = self.trump_questions if bank == "trump" else self.quiz_questions
+        if not pool:
+            return None, "📊 Fact quiz bank unavailable right now."
+
+        last_qid = self._last_question_id_by_user.get(user_id)
+        candidates = [q for q in pool if (q.question_id or q.question) != last_qid] if len(pool) > 1 else list(pool)
+        question = random.choice(candidates or pool)
+        self._last_question_id_by_user[user_id] = question.question_id or question.question
 
         self.sessions[user_id] = QuizSession(
             user_id=user_id,
@@ -469,27 +606,14 @@ class QuizEngine:
         )
 
         if compact_mode:
-            # YouTube Live Chat optimized format (200 char limit)
-            # Format: "[BOOKS] Q: [question]? 1) [opt1] 2) [opt2] 3) [opt3] 4) [opt4] !answer #"
-            message = f"[BOOKS] Q: {question.question}? "
-            for i, option in enumerate(question.options):
-                # Shorten options to first few words
-                short_opt = ' '.join(option.split()[:3])  # First 3 words
-                message += f"{i+1}) {short_opt} "
-            message += "!answer #"
-
-            # Final check: if still too long, truncate question
-            if len(message) > 197:  # 200 - "..."
-                max_question_len = 30  # Drastically shorten question
-                short_question = question.question[:max_question_len]
-                message = f"[BOOKS] Q: {short_question}? "
-                for i, option in enumerate(question.options):
-                    short_opt = ' '.join(option.split()[:2])  # First 2 words only
-                    message += f"{i+1}) {short_opt} "
-                message += "!answer #"
+            max_chars = max(80, 200 - max(0, int(mention_budget)))
+            message = self._format_compact_question(question, max_chars=max_chars)
         else:
             # Original format for platforms with longer limits
-            message = f"[BOOKS] FASCISM AWARENESS QUIZ\n"
+            header = "[BOOKS] PUBLIC RECORD FACT QUIZ" if bank == "trump" else "[BOOKS] FASCISM AWARENESS QUIZ"
+            message = f"{header}\n"
+            if question.question_id:
+                message += f"Ref: {question.question_id}\n"
             message += f"Difficulty: {'[U+2B50]' * question.difficulty}\n"
             message += f"Category: {question.category.replace('_', ' ').title()}\n\n"
             message += f"Question: {question.question}\n\n"
@@ -497,25 +621,39 @@ class QuizEngine:
             for i, option in enumerate(question.options):
                 message += f"{i+1}. {option}\n"
 
-            message += f"\nReply with !answer [number] to answer"
+            message += "\nReply with !1, !2, !3, or !4 to answer"
 
         return question, message
     
-    def answer_quiz(self, user_id: str, answer_index: int, username: str = "Unknown") -> Tuple[bool, str]:
+    def answer_quiz(
+        self,
+        user_id: str,
+        answer_index: int,
+        username: str = "Unknown",
+        *,
+        compact_mode: bool = False,
+        mention_budget: int = 0,
+    ) -> Tuple[bool, str]:
         """
         Process a quiz answer
         Awards 500 MAGADOOM XP for FIRST correct answer!
         Returns: (is_correct, response_message)
         """
         if user_id not in self.sessions:
-            return False, "No active quiz session. Start with !quiz"
+            return False, "No active quiz session. Start with !quiz or !trump"
 
         session = self.sessions[user_id]
         if not session.current_question:
-            return False, "No active question. Start with !quiz"
+            return False, "No active question. Start with !quiz or !trump"
 
         question = session.current_question
+        if type(answer_index) is not int or not (0 <= answer_index < len(question.options)):
+            # Preserve active session on out-of-range answers!
+            return False, "Invalid choice! Reply with !1, !2, !3, or !4."
+
         is_correct = (answer_index == question.correct_index)
+        ref_suffix = f" [Ref: {question.question_id}]" if question.question_id else ""
+        xp_awarded = 0
 
         if is_correct:
             # Check if this is user's FIRST correct answer
@@ -536,19 +674,36 @@ class QuizEngine:
                 profile.monthly_score += xp_awarded  # Monthly leaderboard
                 _profiles_repo.save(profile)  # Save and update rank
 
-                message = f"[OK] CORRECT! [CELEBRATE] FIRST QUIZ WIN! (+{xp_awarded} MAGADOOM XP!)\n"
-                message += f"[U+1F4D6] {question.explanation}\n"
-                message += f"[U+1F3C6] Your MAGADOOM Rank: {profile.rank} (Total XP: {profile.score})"
+                if compact_mode:
+                    head = f"✅ Correct! (+{xp_awarded} XP) "
+                else:
+                    message = f"[OK] CORRECT! [CELEBRATE] FIRST QUIZ WIN! (+{xp_awarded} MAGADOOM XP!)\n"
+                    message += f"[U+1F4D6] {question.explanation}{ref_suffix}\n"
+                    message += f"[U+1F3C6] Your MAGADOOM Rank: {profile.rank} (Total XP: {profile.score})"
             else:
                 # Regular correct answer (no XP, just educational)
                 session.score += question.difficulty
-                message = f"[OK] CORRECT! (+{question.difficulty} education points)\n"
-                message += f"[U+1F4D6] {question.explanation}\n"
-                message += f"[BOOKS] Quiz session score: {session.score}"
+                if compact_mode:
+                    head = f"✅ Correct! (+{question.difficulty}pt) "
+                else:
+                    message = f"[OK] CORRECT! (+{question.difficulty} education points)\n"
+                    message += f"[U+1F4D6] {question.explanation}{ref_suffix}\n"
+                    message += f"[BOOKS] Quiz session score: {session.score}"
         else:
             correct_option = question.options[question.correct_index]
-            message = f"[FAIL] INCORRECT! The answer was: {correct_option}\n"
-            message += f"[U+1F4D6] {question.explanation}"
+            if compact_mode:
+                head = f"❌ Ans: {correct_option}. "
+            else:
+                message = f"[FAIL] INCORRECT! The answer was: {correct_option}\n"
+                message += f"[U+1F4D6] {question.explanation}{ref_suffix}"
+
+        if compact_mode:
+            limit = max(80, 200 - max(0, int(mention_budget)))
+            avail_expl = limit - len(head) - len(ref_suffix)
+            expl = question.explanation
+            if len(expl) > max(12, avail_expl):
+                expl = expl[: max(10, avail_expl - 1)].rstrip() + "…"
+            message = f"{head}{expl}{ref_suffix}"[:limit]
 
         # Update database (track wins for leaderboard)
         session.questions_answered += 1
@@ -589,29 +744,56 @@ class QuizEngine:
         
         return question, message
     
-    def handle_quiz_command(self, user_id: str, username: str, args: str) -> str:
+    def handle_quiz_command(self, user_id: str, username: str, args: str, *, mention_budget: int = 0) -> str:
         """Handle quiz commands and answers"""
-        if not args:
+        clean_args = (args or "").strip()
+        if not clean_args:
             # Check cooldown (unless owner)
             if not self._check_quiz_cooldown(user_id, username):
                 cooldown_msg = self._get_cooldown_message(user_id)
                 return cooldown_msg
 
             # Start a new quiz (YouTube Live Chat = 200 char limit)
-            question, message = self.start_quiz(user_id, compact_mode=True)
+            _, message = self.start_quiz(user_id, compact_mode=True, bank="general", mention_budget=mention_budget)
             return message
 
         # Check if it's an answer (number)
-        try:
-            answer_index = int(args) - 1  # Convert to 0-based
-            is_correct, message = self.answer_quiz(user_id, answer_index, username)
-
-            # NO BONUS - Fixed double scoring bug!
-            # XP is awarded inside answer_quiz() for MAGADOOM integration
-
+        if re.fullmatch(r"[+-]?\d+", clean_args):
+            answer_index = int(clean_args) - 1  # Convert to 0-based
+            active_q = getattr(self.sessions.get(user_id), "current_question", None)
+            use_compact = bool(active_q and active_q.question_id) or mention_budget > 0
+            _, message = self.answer_quiz(
+                user_id,
+                answer_index,
+                username,
+                compact_mode=use_compact,
+                mention_budget=mention_budget,
+            )
             return message
-        except (ValueError, IndexError):
-            return "Invalid answer! Use /quiz to get a question, then reply with 1, 2, 3, or 4"
+        return "Invalid answer! Reply with !1, !2, !3, or !4."
+
+    def handle_trump_quiz_command(self, user_id: str, username: str, args: str = "", *, mention_budget: int = 0) -> str:
+        """Handle !trump and /trump educational public-record fact quiz commands."""
+        clean_args = (args or "").strip()
+        if not clean_args:
+            if not self.trump_questions:
+                return "📊 Fact quiz bank unavailable right now."
+            if not self._check_quiz_cooldown(user_id, username):
+                return self._get_cooldown_message(user_id)
+            _, message = self.start_quiz(user_id, compact_mode=True, bank="trump", mention_budget=mention_budget)
+            return message
+
+        if re.fullmatch(r"[+-]?\d+", clean_args):
+            answer_index = int(clean_args) - 1
+            _, message = self.answer_quiz(
+                user_id,
+                answer_index,
+                username,
+                compact_mode=True,
+                mention_budget=mention_budget,
+            )
+            return message
+        return "Invalid choice! Reply with !1, !2, !3, or !4."
     
     def rate_fscale(self, user_id: str, rating: int) -> str:
         """Process F-scale rating (1-5)"""
@@ -796,8 +978,8 @@ class QuizEngine:
         Returns: True if allowed, False if on cooldown
         """
         # OWNER BYPASS - Can always trigger quiz for testing
-        owner_usernames = ["Move2Japan", "UnDaoDu", "Foundups"]
-        if username in owner_usernames:
+        owner_usernames = {"move2japan", "undaodu", "foundups", "antifafm"}
+        if str(username or "").strip().lstrip("@").lower() in owner_usernames:
             logger.info(f"[U+1F451] Owner {username} bypassing quiz cooldown")
             return True
 

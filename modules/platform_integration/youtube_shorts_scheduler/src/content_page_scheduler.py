@@ -902,14 +902,33 @@ class ContentPageScheduler:
         if stop_event is not None and stop_event.is_set():
             return {**blocked, "reason": "stop_requested"}
         rows = self.get_video_rows_with_data()
-        ids = [r["video_id"] for r in rows if r.get("visibility", "").lower() == "unlisted"]
-        if not ids:
+        unlisted_rows = [r for r in rows if r.get("visibility", "").lower() == "unlisted" and r.get("video_id")]
+        if not unlisted_rows:
             empty_reason = "no_unlisted_shorts" if tracker_type == "short" else "no_unlisted_uploads"
             return {**blocked, "total_errors": 0, "reason": empty_reason}
+        from .dae_vitals import diversify_unlisted_candidates, runtime_feature_default
+        rand_cands = runtime_feature_default("YT_SCHEDULE_RANDOMIZE_CANDIDATES", True)
+        rand_slots = runtime_feature_default("YT_SCHEDULE_RANDOMIZE_SLOTS", True)
+        if (
+            len(unlisted_rows) > 1
+            and getattr(tracker, "calendar_ready", False) is True
+            and rand_cands
+        ):
+            try:
+                unlisted_rows = diversify_unlisted_candidates(
+                    unlisted_rows,
+                    channel_key=keys[0],
+                    tracker=tracker,
+                )
+            except Exception:
+                pass
+        ids = [r["video_id"] for r in unlisted_rows]
         owner = YouTubeShortsScheduler(keys[0], content_type=tracker_type)
         owner.driver, owner.dom, owner.tracker = self.driver, self.dom, tracker
         owner.request_driver, owner.stop_event = self.driver, stop_event
         owner.max_per_day = min(owner.max_per_day, max_per_day)
+        owner._randomize_slots = rand_slots
+        owner._randomize_candidates = rand_cands
         # A stale row snapshot authorizes only these IDs, never an entire backlog.
         return await owner.run_scheduling_cycle(video_ids=list(dict.fromkeys(ids)), max_videos=max_videos)
 

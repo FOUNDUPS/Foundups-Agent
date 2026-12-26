@@ -1,5 +1,9 @@
 # video_comments TestModLog
 
+## 2026-12-26 — Pre-reaction troll Like/Heart suppression & Tier-0 Socratic guidance (`YT-DAE-S13a`)
+
+Added offline regression coverage in `modules/communication/livechat/tests/test_s13_comments_memex_trump_quiz.py` verifying `0✊` troll Like/Heart suppression with `100%` reply execution, `1✋` merit Heart evaluation, and Tier-0 Socratic guidance in `IntelligentReplyGenerator.generate_reply`, while preserving all pinned `quality` and `quality_stop` suites unchanged. WSP 5, 22, 97.
+
 ## 2026-11-10 — Preserve package context in manifest inspection fixtures
 
 The stdlib AST fixture now retains module metadata when supplying typing names,

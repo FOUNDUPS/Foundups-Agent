@@ -1,5 +1,10 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-26 — Ask Studio Missing-Caption Prose Detection & Local Faster-Whisper Rough-Transcript Bridge (`YT-DAE-S13c`)
+
+- **Missing-Caption Prose Detection & Follow-Up Formatter (`src/ask_answer.py`)**: Added `is_missing_transcript_prose` (detecting Ask Studio prose responses when a clip has no captions/transcript available) and single-line `format_rough_transcript_followup`.
+- **Faster-Whisper Transcript Bridge & Local Cache Priority (`src/studio_ask_indexer.py`, `youtube_live_audio.py`)**: Updated `StudioAskIndexer.ask_about_video` to bridge missing-caption prose by transcribing audio locally via `AudioAnalyzer` (`FasterWhisperSTT`), pasting the bounded timestamped rough transcript (`<=2,400` chars) back into Ask Studio via `012` `HumanBehavior`, and capturing the grounded JSON index + title + hook + chapters; silent/unreachable clips close the Ask Studio panel cleanly (`_close_ask_studio_panel`) and return `studio_source_unavailable` on cooldown without stalling. Hardened `VideoArchiveExtractor.extract_audio` to check `memory/video_cache/<video_id>.*` first and unlink 0-byte temp files before `yt_dlp` download (`js_runtimes={'node': {}}`). WSP 15, 22, 50, 84, 91, 97.
+
 ## 2026-12-25 — `012` `HumanBehavior` Ask Studio Wiring & `"I can't help with that"` Refusal Recovery (`YT-DAE-S12`)
 
 - **Reused `012` `HumanBehavior` (`foundups_selenium/src/human_behavior.py`) end-to-end (`src/studio_ask_indexer.py`)**: Routed `_open_ask_studio`, `_type_prompt_human`, and `_submit_ask_prompt` through `get_012_behavior` / `HumanBehavior` (`human_click` Bezier mouse travel + hover pause, `contenteditable`-safe `human_type` burst cadence, and `random_micro_movement`).

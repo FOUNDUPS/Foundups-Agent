@@ -2078,19 +2078,41 @@ VARIATION GUIDANCE:
             if not self._current_assessment or self._reply_work_cancelled():
                 return None
             personality, _ = select_channel_personality(target_channel_id, theme)
-            guidance = (
-                'Answer the meaning and question recorded in the assessment. If facts are absent, '
-                'say what is uncertain or ask a specific clarification. Never assume agreement or '
-                'hostility from identity, keywords or a political name. No mockery or forced slogan. '
-                'The receiving channel personality affects tone only: ' + str({
-                    'name': personality.get('name'), 'tone': personality.get('tone')})
-            )
+            semantic_tier = semantic_context.get('tier') if isinstance(semantic_context, dict) else None
+            if reply_surface == 'comments' and semantic_tier == 0:
+                if personality.get('maga_response', 'aggressive') == 'soft_redirect':
+                    guidance = (
+                        'This comment is hostile/off-topic troll engagement (Tier 0) on a non-political channel. '
+                        'Respond with a calm, dignified Socratic question or brief boundary that addresses their '
+                        'quoted words directly without slurs or invented external facts. '
+                        'The receiving channel personality affects tone: '
+                        + str({'name': personality.get('name'), 'tone': personality.get('tone')})
+                    )
+                else:
+                    guidance = (
+                        'This comment is classified as troll/hostile engagement (Tier 0). Use it as an educational '
+                        'or witty Socratic opportunity: reply with a sharp question, dry laugh, or calm challenge '
+                        'that exposes the contradiction or assumption in their own quoted words. Do NOT use slurs '
+                        'or threats, and do NOT invent external facts, dates, or statistics not supplied in context. '
+                        'Address their exact comment directly in 1-2 short sentences. '
+                        'The receiving channel personality affects tone: '
+                        + str({'name': personality.get('name'), 'tone': personality.get('tone')})
+                    )
+            else:
+                guidance = (
+                    'Answer the meaning and question recorded in the assessment. If facts are absent, '
+                    'say what is uncertain or ask a specific clarification. Never assume agreement or '
+                    'hostility from identity, keywords or a political name. No mockery or forced slogan. '
+                    'The receiving channel personality affects tone only: ' + str({
+                        'name': personality.get('name'), 'tone': personality.get('tone')})
+                )
             if reply_surface == 'livechat':
                 guidance += (' This is live chat. Output no @mention or signature and at most '
                              f'{max(0, 200 - len(author_name) - 2)} characters; the caller adds the mention before review.')
             reply = self._generate_contextual_reply(
                 comment_text, author_name, author_channel_id, custom_prompt=guidance,
-                tier=1, video_title=video_title)
+                tier=0 if (reply_surface == 'comments' and semantic_tier == 0) else 1,
+                video_title=video_title)
             if reply_text_is_publishable(reply) and ' '.join(reply.lower().split()) not in recent_replies:
                 return reply
             return None
@@ -2200,11 +2222,14 @@ VARIATION GUIDANCE:
         )
 
         # 0/1/2 Classification (0102 consciousness mapping)
-        # FIX (2025-12-30): Use .value (int) for TIER_EMOJI lookup, to_012_code() for display
-        classification_int = profile.commenter_type.value  # 0, 1, or 2 (integer)
-        classification_code = profile.commenter_type.to_012_code()  # "0✊", "1✋", "2🖐️" (display string)
-        classification_emoji = self.TIER_EMOJI.get(classification_int, "")  # Fixed: use int key
-        logger.info(f"[REPLY-GEN] Classified {author_name} as {profile.commenter_type.value} ({classification_code}{classification_emoji})")
+        classification_int = (
+            profile.commenter_type.to_012_code()
+            if hasattr(profile.commenter_type, "to_012_code")
+            else int(profile.commenter_type.value)
+        )
+        classification_code = f"{classification_int}{self.TIER_EMOJI.get(classification_int, '')}"
+        classification_emoji = self.TIER_EMOJI.get(classification_int, "")
+        logger.info(f"[REPLY-GEN] Classified {author_name} as {profile.commenter_type.value} ({classification_code})")
 
         # CHANNEL PERSONALITY: Adapt reply style based on target channel
         channel_personality, theme = select_channel_personality(target_channel_id, theme)

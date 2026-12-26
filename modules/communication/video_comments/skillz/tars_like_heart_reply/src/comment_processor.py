@@ -818,6 +818,35 @@ class CommentProcessor:
 
         days = conversions.get(unit, 0)
         return int(days)
+
+    @staticmethod
+    def _regular_comment_deserves_heart(comment_text: str, is_subscriber: bool = False) -> bool:
+        """Evaluate whether a Tier 1 (1✋ non-troll) comment deserves a Creator Heart."""
+        text = (comment_text or "").strip()
+        if not text:
+            return False
+        low = text.lower()
+        negative_markers = (
+            "boring", "trash", "garbage", "stupid", "dumb", "hate this",
+            "unsubscribe", "unsub", "dislike", "cringe", "worst", "shut up",
+            "clickbait", "waste of time", "sucks",
+        )
+        if any(m in low for m in negative_markers):
+            return False
+        if is_subscriber:
+            return True
+        positive_markers = (
+            "thank", "arigat", "love", "great", "awesome", "amazing", "good",
+            "nice", "helpful", "agree", "true", "facts", "respect", "support",
+            "congrats", "keep it up", "well said", "interesting", "cool", "fire",
+            "❤️", "❤", "🔥", "👏", "🙌", "🇯🇵", "🎌", "👍", "🙏", "💯", "✊", "✋", "🖐",
+        )
+        if any(m in low or m in text for m in positive_markers):
+            return True
+        words = text.split()
+        if "?" in text and len(words) >= 3:
+            return True
+        return len(words) >= 5
     
     async def engage_comment(
         self,
@@ -959,6 +988,110 @@ class CommentProcessor:
                 bool(self.ui_tars_bridge),
             )
 
+        # ============================================================
+        # PHASE 1A (S13a): PRE-REACTION COMMENTER EVALUATION (0✊ / 1✋ / 2🖐️)
+        # Evaluate every comment BEFORE Like or Heart:
+        #   - 0✊ Troll: Like=False, Heart=False, Reply=True (Socratic/witty opportunity)
+        #   - 2🖐️ Mod / Ally / >=90d Loyal: Like=True, Heart=True, Reply=True (100%)
+        #   - 1✋ Regular: Like=True (100%), Heart=selective merit, Reply=True (100%)
+        # ============================================================
+        classified_pre_reaction = False
+        deterministic_like = bool(results.get("owned_channel_detected"))
+        deterministic_heart = bool(results.get("owned_channel_detected"))
+        force_prob_skip = os.getenv("YT_FORCE_PROBABILISTIC_SKIP", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+        if (
+            not results.get("owned_channel_detected")
+            and not self.no_classification
+            and not self.reply_basic_only
+            and INTELLIGENT_REPLIES_AVAILABLE
+        ):
+            hb_stop = asyncio.Event()
+            hb_task = asyncio.create_task(self._thinking_heartbeat("Layer 3 (Pre-Reaction Classification)", hb_stop))
+            try:
+                async def _classify_pre_reaction():
+                    generator = get_reply_generator()
+                    return generator.classify_commenter(
+                        author_name=comment_data.get('author_name', ''),
+                        comment_text=comment_data.get('text', ''),
+                        author_channel_id=comment_data.get('channel_id'),
+                        is_mod=comment_data.get('is_mod', False) or bool(results.get('moderator_detected')),
+                        is_subscriber=comment_data.get('is_subscriber', False),
+                    )
+
+                profile = await asyncio.wait_for(_classify_pre_reaction(), timeout=3.0)
+                hb_stop.set()
+                classified_pre_reaction = True
+                results['commenter_type'] = profile.commenter_type.value
+                tier = (
+                    profile.commenter_type.to_012_code()
+                    if hasattr(profile.commenter_type, "to_012_code")
+                    else int(profile.commenter_type.value)
+                )
+                days_ago = self.parse_comment_age_days(comment_data.get('published_time'))
+                if tier == 1 and days_ago is not None and days_ago >= 90:
+                    logger.info(f"  [STRATEGY] Loyalty Escalation ({days_ago}d old): Tier 1 -> Tier 2")
+                    tier = 2
+
+                comment_data['tier'] = tier
+                comment_data['is_ally'] = bool(getattr(profile, 'is_ally', False))
+                logger.info(
+                    f"  [PRE-EVAL] @{results['author_name']} classified as {profile.commenter_type.value} (Tier {tier})"
+                )
+
+                if tier == 0:
+                    # TROLLS (0✊): NEVER reward with Like or Heart; use Reply as educational/troll opportunity!
+                    if do_like:
+                        do_like = False
+                        action_plan["like"]["intended"] = False
+                        action_plan["like"]["reason"] = "troll_no_like"
+                    if do_heart:
+                        do_heart = False
+                        action_plan["heart"]["intended"] = False
+                        action_plan["heart"]["reason"] = "troll_no_heart"
+                    logger.info("  [PRE-EVAL] ✊ Troll detected -> Suppressing LIKE & HEART; keeping REPLY opportunity active")
+                elif tier == 2:
+                    deterministic_like = True
+                    deterministic_heart = True
+                else:
+                    # REGULAR (1✋): Like deserving engagement; Heart only when earned
+                    deterministic_like = True
+                    if do_heart:
+                        if self._regular_comment_deserves_heart(
+                            comment_data.get('text', ''),
+                            is_subscriber=bool(profile.is_subscriber or comment_data.get('is_subscriber')),
+                        ):
+                            deterministic_heart = True
+                        else:
+                            do_heart = False
+                            action_plan["heart"]["intended"] = False
+                            action_plan["heart"]["reason"] = "undeserved_low_effort_or_negative"
+                            logger.info("  [PRE-EVAL] ✋ Regular comment did not earn Creator Heart (low-effort/negative)")
+
+                if do_reply and force_prob_skip:
+                    bias = (1.0 - self.reply_skip_probability) if tier == 1 else (0.88 if tier == 2 else 0.65)
+                    do_it, p = self._should_attempt("reply", bias)
+                    if not do_it:
+                        logger.info(f"  [STRATEGY] Probabilistic skip opted-in (tier={tier}, p≈{p:.2f})")
+                        do_reply = False
+                        action_plan["reply"]["intended"] = False
+                        action_plan["reply"]["reason"] = f"random_skip(p≈{p:.2f})"
+            except asyncio.TimeoutError:
+                hb_stop.set()
+                logger.warning("  [PRE-EVAL] Classification TIMEOUT (3s) - proceeding with default non-troll policy")
+                results['commenter_type'] = 'unknown'
+            except Exception as e:
+                hb_stop.set()
+                logger.warning(f"  [PRE-EVAL] Classification ERROR: {e}")
+                results['commenter_type'] = 'unknown'
+            finally:
+                if not hb_task.done():
+                    hb_stop.set()
+                    try:
+                        await hb_task
+                    except Exception:
+                        pass
+
         # Anti-Detection (WSP 49): Random action order + probabilistic execution
         # Build action queue with requested actions
         action_queue = []
@@ -1013,8 +1146,11 @@ class CommentProcessor:
                 logger.info("  [LIKE] Already liked (pressed) - skipping to avoid unliking")
                 results["like"] = False
             else:
-                # Probabilistic execution (dynamic by default; fixed if YT_ACTION_RANDOMNESS_MODE=fixed)
-                do_it, p = self._should_attempt("like", self.like_probability)
+                # Deterministic execution when pre-reaction policy evaluated comment merit
+                if deterministic_like and not force_prob_skip:
+                    do_it, p = True, 1.0
+                else:
+                    do_it, p = self._should_attempt("like", self.like_probability)
                 if not do_it:
                     action_plan["like"]["intended"] = False
                     action_plan["like"]["reason"] = f"random_skip(p≈{p:.2f})"
@@ -1066,8 +1202,9 @@ class CommentProcessor:
                     logger.info(f"  [LIKE] {'OK' if results['like'] else 'FAIL'}")
         else:
             action_plan["like"]["intended"] = False
-            action_plan["like"]["reason"] = "disabled"
-            logger.info("  [LIKE] DISABLED (do_like=False)")
+            if not action_plan["like"].get("reason"):
+                action_plan["like"]["reason"] = "disabled"
+            logger.info(f"  [LIKE] DISABLED (do_like=False, reason={action_plan['like']['reason']})")
 
             # 2026-02-04: Reduced inter-action delay from 1.0s→0.3s
             random_mult = self._get_random_delay_multiplier()
@@ -1114,7 +1251,10 @@ class CommentProcessor:
                 logger.info("  [HEART] Already hearted (pressed) - skipping to avoid removing heart")
                 results["heart"] = False
             else:
-                do_it, p = self._should_attempt("heart", self.heart_probability)
+                if deterministic_heart and not force_prob_skip:
+                    do_it, p = True, 1.0
+                else:
+                    do_it, p = self._should_attempt("heart", self.heart_probability)
                 if not do_it:
                     action_plan["heart"]["intended"] = False
                     action_plan["heart"]["reason"] = f"random_skip(p≈{p:.2f})"
@@ -1166,8 +1306,9 @@ class CommentProcessor:
                     logger.info(f"  [HEART] {'OK' if results['heart'] else 'FAIL'}")
         else:
             action_plan["heart"]["intended"] = False
-            action_plan["heart"]["reason"] = "disabled"
-            logger.info("  [HEART] DISABLED (do_heart=False)")
+            if not action_plan["heart"].get("reason"):
+                action_plan["heart"]["reason"] = "disabled"
+            logger.info(f"  [HEART] DISABLED (do_heart=False, reason={action_plan['heart']['reason']})")
 
             # 2026-02-04: Reduced inter-action delay from 1.0s→0.3s
             random_mult = self._get_random_delay_multiplier()
@@ -1191,12 +1332,11 @@ class CommentProcessor:
             # Determine reply text (initially basic)
             actual_reply_text = reply_text
             
-            # Default state (Tier 1 = Regular)
-            tier = 1
+            # Default state (Tier 1 = Regular, or pre-evaluated tier from Phase 1A)
+            tier = comment_data.get('tier', 1)
 
-            # Layer 3: Commenter Classification (MOVED BEFORE LAYER 2)
-            # We need classification first to determine the reply strategy (Tier)
-            if not self.no_classification and not self.reply_basic_only and INTELLIGENT_REPLIES_AVAILABLE:
+            # Layer 3: Commenter Classification (skipped when already completed in Phase 1A)
+            if not classified_pre_reaction and not self.no_classification and not self.reply_basic_only and INTELLIGENT_REPLIES_AVAILABLE:
                 
                 # Start Heartbeat
                 hb_stop = asyncio.Event()
@@ -1218,42 +1358,26 @@ class CommentProcessor:
                     hb_stop.set()
                     
                     results['commenter_type'] = profile.commenter_type.value
+                    tier = (
+                        profile.commenter_type.to_012_code()
+                        if hasattr(profile.commenter_type, "to_012_code")
+                        else int(profile.commenter_type.value)
+                    )
+                    logger.info(f"  [STRATEGY] Class: {profile.commenter_type.value} -> Base Tier: {tier}")
                     
-                    # === SMART ENGAGEMENT STRATEGY (Phase 3) ===
-                    # 1. Base Tier Determination
-                    # FIX (2025-12-30): Use .value (int 0/1/2) not .to_012_code() (string "0✊"/"1✋"/"2🖐️")
-                    # TIER_EMOJI expects int keys: {0: "✊", 1: "✋", 2: "🖐️"}
-                    tier = profile.commenter_type.value
-                    logger.info(f"  [STRATEGY] Class: {profile.commenter_type.value} -> Base Tier: {tier} ({profile.commenter_type.to_012_code()})")
-                    
-                    # 2. Tier Escalation (Loyalty Reward)
-                    # If Regular (1) and Older than 90 days -> Mod treatment (2)
                     days_ago = self.parse_comment_age_days(comment_data.get('published_time'))
-                    if tier == 1 and days_ago >= 90:
+                    if tier == 1 and days_ago is not None and days_ago >= 90:
                          logger.info(f"  [STRATEGY] Loyalty Escalation! Comment is {days_ago} days old. Promoting Tier 1 -> Tier 2.")
                          tier = 2
                     
-                    # 3. Probabilistic Gating (Natural Pace)
-                    # Tier 1 (Regular) -> configurable skip probability (YT_012_REPLY_SKIP_PROB)
-                    if tier == 1:
-                         do_it, p = self._should_attempt("reply", 1.0 - self.reply_skip_probability)
-                         # reply_skip_probability is a skip rate; convert to bias for "do reply"
-                         if not do_it:
-                             logger.info(f"  [STRATEGY] Randomly skipping reply for Tier 1 user (dynamic p≈{p:.2f}).")
-                             do_reply = False
-                             actual_reply_text = None
-                    elif tier in (0, 2):
-                         # Non-fixed gating for other tiers too (requested: don't always reply)
-                         # Tier 2 (mod/subscriber): high bias, but still occasional skip
-                         # Tier 0 (unknown): medium bias
-                         base = 0.88 if tier == 2 else 0.65
-                         do_it, p = self._should_attempt("reply", base)
+                    if force_prob_skip:
+                         bias = (1.0 - self.reply_skip_probability) if tier == 1 else (0.88 if tier == 2 else 0.65)
+                         do_it, p = self._should_attempt("reply", bias)
                          if not do_it:
                              logger.info(f"  [STRATEGY] Randomly skipping reply (tier={tier}, dynamic p≈{p:.2f}).")
                              do_reply = False
                              actual_reply_text = None
                     
-                    # Store Final Tier for Layer 2
                     comment_data['tier'] = tier
 
                 except asyncio.TimeoutError:

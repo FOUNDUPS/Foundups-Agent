@@ -1567,6 +1567,107 @@ class AutoModeratorDAE:
                 logger.info(f"[{tag}-LOOP]   Shorts scheduling: {'ENABLED' if self._shorts_scheduler_available else 'UNAVAILABLE'}")
                 logger.info("=" * 60)
 
+                comments_processed = 0
+                ran_comments_first = _env_truthy("YT_WSP15_COMMENTS_FIRST", "false")
+
+                async def _execute_phase1_comments() -> int:
+                    p1_hdr = "PHASE 1"
+                    p1_start = time.time()
+                    p1_timeout = int(os.getenv("COMMUNITY_PHASE1_TIMEOUT", "5400"))
+                    p1_processed = 0
+                    c_enabled = os.getenv("YT_COMMENTS_ENABLED", "true").lower() in ("1", "true", "yes")
+                    logger.info(f"[{tag}-LOOP] {p1_hdr}: YT_COMMENTS_ENABLED={c_enabled}")
+                    try:
+                        from modules.communication.livechat.src.breadcrumb_telemetry import get_breadcrumb_telemetry
+                        telemetry = get_breadcrumb_telemetry()
+                        telemetry.store_breadcrumb(
+                            source_dae="comment_engagement",
+                            event_type="comment_engagement_active",
+                            message=f"{tag} comment engagement starting cycle #{cycle_count}",
+                            phase="COMMENT-ENGAGEMENT",
+                            metadata={"browser": browser_name, "cycle": cycle_count},
+                        )
+                    except Exception:
+                        pass
+
+                    use_rot_sup = _env_truthy("YT_USE_ROTATION_SUPERVISOR", "false")
+                    rot_result = None
+                    if self._comments_halted():
+                        logger.warning(f"[{tag}-LOOP] {p1_hdr} HALTED: comments require explicit recovery")
+                    elif not c_enabled:
+                        logger.info(f"[{tag}-LOOP] {p1_hdr} SKIPPED: comments disabled via YT_COMMENTS_ENABLED=false")
+                    elif use_rot_sup:
+                        logger.info(f"[{tag}-LOOP] {p1_hdr}: Using RotationSupervisor (stall detection ENABLED)")
+                        try:
+                            supervisor = RotationSupervisor(
+                                browser=browser_name,
+                                heartbeat_timeout=float(os.getenv("YT_ROTATION_HEARTBEAT_TIMEOUT", "60")),
+                                task_timeout=float(os.getenv("YT_ROTATION_TASK_TIMEOUT", "300")),
+                                get_confirmed_live_channel=self._get_confirmed_live_channel,
+                            )
+                            rot_result = await run_owned_rotation(
+                                self, supervisor, browser_name, max_comments, RotationOperation.COMMENTS
+                            )
+                            p1_processed = rot_result.total_comments
+                            if rot_result.halted:
+                                self._comments_halted({'halted_for_comments_stop': True})
+                            if rot_result.failed_channels and not rot_result.halted:
+                                report_stall(stall_episodes, browser_name, "comments", "worker_failed", reason="rotation_channel_failed")
+                            elif not rot_result.halted and not rot_result.deferred_channels:
+                                stall_episodes.pop("comments", None)
+                        except Exception as e:
+                            if not self._comments_halted():
+                                report_stall(stall_episodes, browser_name, "comments", "worker_failed", reason="rotation_supervisor_failed")
+                            logger.error(f"[{tag}-LOOP] {p1_hdr} RotationSupervisor error: {e}", exc_info=True)
+                            p1_processed = 0
+                    else:
+                        if browser_lock:
+                            logger.info(f"[{tag}-LOOP] {p1_hdr}: Acquiring browser lock...")
+                            await browser_lock.acquire()
+                            logger.info(f"[{tag}-LOOP] {p1_hdr}: Browser lock ACQUIRED")
+                        try:
+                            logger.info(f"[{tag}-LOOP] {p1_hdr}: COMMENT ENGAGEMENT starting (timeout={p1_timeout}s)...")
+                            try:
+                                p1_processed = await asyncio.wait_for(
+                                    self.multi_channel_coordinator.run_browser_engagement(
+                                        browser=browser_name,
+                                        runner=runner,
+                                        max_comments=max_comments,
+                                        mode=mode,
+                                    ),
+                                    timeout=p1_timeout,
+                                )
+                                if self.multi_channel_coordinator._comments_halt():
+                                    self._comments_halted(self.multi_channel_coordinator._comments_halt_receipt)
+                            except asyncio.TimeoutError:
+                                report_stall(stall_episodes, browser_name, "comments", "timeout")
+                                logger.error(f"[{tag}-LOOP] {p1_hdr} TIMEOUT after {p1_timeout}s — skipping to next phase")
+                            else:
+                                stall_episodes.pop("comments", None)
+                        finally:
+                            if browser_lock and browser_lock.locked():
+                                browser_lock.release()
+                                logger.debug(f"[{tag}-LOOP] {p1_hdr}: Browser lock RELEASED")
+                    p1_elapsed = time.time() - p1_start
+                    if self._comments_halted():
+                        logger.warning(f"[{tag}-LOOP] {p1_hdr}: COMMENT ENGAGEMENT halted ({p1_elapsed:.1f}s)")
+                    elif "comments" not in stall_episodes and c_enabled and not (
+                        use_rot_sup and rot_result is not None and rot_result.deferred_channels
+                    ):
+                        logger.info(f"[{tag}-LOOP] {p1_hdr}: COMMENT ENGAGEMENT complete ({p1_elapsed:.1f}s, {p1_processed} comments)")
+                        try:
+                            activity_router = get_activity_router()
+                            activity_router.signal_activity_complete(
+                                ActivityType.COMMENT_ENGAGEMENT,
+                                metadata={"cycle": cycle_count, "browser": browser_name, "comments": p1_processed},
+                            )
+                        except Exception as e:
+                            logger.debug(f"[{tag}-LOOP] [ACTIVITY-ROUTER] Signal failed: {e}")
+                    return p1_processed
+
+                if ran_comments_first:
+                    comments_processed = await _execute_phase1_comments()
+
                 # ============================================
                 # PHASE 3: SHORTS SCHEDULING (this browser only)
                 # ============================================
@@ -1692,6 +1793,12 @@ class AutoModeratorDAE:
                                     and row.get("skipped_reason") in {"no_unlisted_recent", "complete_channel_timeout"}
                                     and row.get("prior_empty_pass_settled") is True
                                 )
+                                or (
+                                    not sent
+                                    and not row.get("total_scheduled")
+                                    and row.get("total_errors", 0) == 0
+                                    and row.get("reason") in {"long_form_calendar_unqualified", "no_unlisted_uploads", "no_unlisted_shorts"}
+                                )
                             )
                             if (not row.get("channel_id") or row.get("channel_id") != row.get("requested_channel_id")
                                     or row.get("error") or row.get("errors") or row.get("hold_reason")
@@ -1800,129 +1907,10 @@ class AutoModeratorDAE:
                         return {"status": "operator_handoff_required"}
 
                 # ============================================
-                # PHASE 1: COMMENT ENGAGEMENT (this browser only)
-                # HARDENED: 90-minute timeout prevents infinite hang if
-                # WebDriver connect, OOPS recovery, or subprocess stalls.
-                # 2026-02-01: Browser lock prevents contention with leaked
-                # Phase 3 scheduler threads from the previous cycle.
-                # 2026-03-10: DAEmon switch for visibility (YT_COMMENTS_ENABLED)
+                # PHASE 1: COMMENT ENGAGEMENT (this browser only; skipped if already executed at P0 top of cycle)
                 # ============================================
-                phase1_start = time.time()
-                phase1_timeout = int(os.getenv("COMMUNITY_PHASE1_TIMEOUT", "5400"))  # 90 min default
-                comments_processed = 0
-                comments_enabled = os.getenv("YT_COMMENTS_ENABLED", "true").lower() in ("1", "true", "yes")
-                logger.info(f"[{tag}-LOOP] PHASE 1: YT_COMMENTS_ENABLED={comments_enabled}")
-
-                # FIX 2026-02-06: Emit breadcrumb so stream resolver knows to skip vision detection
-                try:
-                    from modules.communication.livechat.src.breadcrumb_telemetry import get_breadcrumb_telemetry
-                    telemetry = get_breadcrumb_telemetry()
-                    telemetry.store_breadcrumb(
-                        source_dae="comment_engagement",
-                        event_type="comment_engagement_active",
-                        message=f"{tag} comment engagement starting cycle #{cycle_count}",
-                        phase="COMMENT-ENGAGEMENT",
-                        metadata={"browser": browser_name, "cycle": cycle_count}
-                    )
-                except Exception:
-                    pass  # Telemetry not critical
-
-                # 2026-03-07: RotationSupervisor toggle - uses spawn/heartbeat/kill paradigm
-                # instead of nested async loops. Detects stalls and auto-rotates.
-                use_rotation_supervisor = _env_truthy("YT_USE_ROTATION_SUPERVISOR", "false")
-
-                # 2026-03-10: DAEmon switch - skip comment engagement if disabled
-                if self._comments_halted():
-                    logger.warning(f"[{tag}-LOOP] PHASE 1 HALTED: comments require explicit recovery")
-                elif not comments_enabled:
-                    logger.info(f"[{tag}-LOOP] PHASE 1 SKIPPED: comments disabled via YT_COMMENTS_ENABLED=false")
-                elif use_rotation_supervisor:
-                    result = None
-                    # NEW: Task-based rotation with heartbeat stall detection
-                    logger.info(f"[{tag}-LOOP] PHASE 1: Using RotationSupervisor (stall detection ENABLED)")
-                    try:
-                        supervisor = RotationSupervisor(
-                            browser=browser_name,
-                            heartbeat_timeout=float(os.getenv("YT_ROTATION_HEARTBEAT_TIMEOUT", "60")),
-                            task_timeout=float(os.getenv("YT_ROTATION_TASK_TIMEOUT", "300")),
-                            get_confirmed_live_channel=self._get_confirmed_live_channel,
-                        )
-                        result = await run_owned_rotation(
-                            self, supervisor, browser_name, max_comments, RotationOperation.COMMENTS)
-                        comments_processed = result.total_comments
-                        if result.halted:
-                            self._comments_halted({'halted_for_comments_stop': True})
-
-                        # Emit stall detection breadcrumb for AI Overseer
-                        if result.failed_channels and not result.halted:
-                            report_stall(stall_episodes, browser_name, "comments", "worker_failed",
-                                         reason="rotation_channel_failed")
-                        elif not result.halted and not result.deferred_channels:
-                            stall_episodes.pop("comments", None)
-                        if result.failed_channels:
-                            try:
-                                from modules.communication.livechat.src.breadcrumb_telemetry import get_breadcrumb_telemetry
-                                telemetry = get_breadcrumb_telemetry()
-                                telemetry.store_breadcrumb(
-                                    source_dae="rotation_supervisor",
-                                    event_type="stall_detected",
-                                    message=f"{tag} rotation stalled on: {result.failed_channels}",
-                                    phase="COMMENT-ENGAGEMENT",
-                                    metadata={"failed": result.failed_channels, "browser": browser_name},
-                                )
-                            except Exception:
-                                pass
-                    except Exception as e:
-                        if not self._comments_halted():
-                            report_stall(stall_episodes, browser_name, "comments", "worker_failed",
-                                         reason="rotation_supervisor_failed")
-                        logger.error(f"[{tag}-LOOP] PHASE 1 RotationSupervisor error: {e}", exc_info=True)
-                        comments_processed = 0
-                else:
-                    # LEGACY: Nested async loops (no stall detection)
-                    if browser_lock:
-                        logger.info(f"[{tag}-LOOP] PHASE 1: Acquiring browser lock...")
-                        await browser_lock.acquire()
-                        logger.info(f"[{tag}-LOOP] PHASE 1: Browser lock ACQUIRED")
-                    try:
-                        logger.info(f"[{tag}-LOOP] PHASE 1: COMMENT ENGAGEMENT starting (timeout={phase1_timeout}s)...")
-                        try:
-                            comments_processed = await asyncio.wait_for(
-                                self.multi_channel_coordinator.run_browser_engagement(
-                                    browser=browser_name,
-                                    runner=runner,
-                                    max_comments=max_comments,
-                                    mode=mode,
-                                ),
-                                timeout=phase1_timeout,
-                            )
-                            if self.multi_channel_coordinator._comments_halt():
-                                self._comments_halted(self.multi_channel_coordinator._comments_halt_receipt)
-                        except asyncio.TimeoutError:
-                            report_stall(stall_episodes, browser_name, "comments", "timeout")
-                            logger.error(f"[{tag}-LOOP] PHASE 1 TIMEOUT after {phase1_timeout}s — skipping to next phase")
-                        else:
-                            stall_episodes.pop("comments", None)
-                    finally:
-                        if browser_lock and browser_lock.locked():
-                            browser_lock.release()
-                            logger.debug(f"[{tag}-LOOP] PHASE 1: Browser lock RELEASED")
-                phase1_elapsed = time.time() - phase1_start
-                if self._comments_halted():
-                    logger.warning(f"[{tag}-LOOP] PHASE 1: COMMENT ENGAGEMENT halted ({phase1_elapsed:.1f}s)")
-                elif "comments" not in stall_episodes and comments_enabled and not (
-                    use_rotation_supervisor and result is not None and result.deferred_channels
-                ):
-                    logger.info(f"[{tag}-LOOP] PHASE 1: COMMENT ENGAGEMENT complete ({phase1_elapsed:.1f}s, {comments_processed} comments)")
-                    # ACTIVITY ROUTING: Only settled non-halted comment work completes.
-                    try:
-                        activity_router = get_activity_router()
-                        activity_router.signal_activity_complete(
-                            ActivityType.COMMENT_ENGAGEMENT,
-                            metadata={"cycle": cycle_count, "browser": browser_name, "comments": comments_processed}
-                        )
-                    except Exception as e:
-                        logger.debug(f"[{tag}-LOOP] [ACTIVITY-ROUTER] Signal failed: {e}")
+                if not ran_comments_first:
+                    comments_processed = await _execute_phase1_comments()
 
                 # ============================================
                 # PHASE 4: LINKEDIN FEED ENGAGEMENT (Edge only)

@@ -1544,16 +1544,57 @@ Give a brief category and a few mood/genre topics only.""",
             survivor = driver.current_window_handle
         except Exception:
             survivor = None
-        for handle in created:
-            if handle == survivor:
-                # Keep the active working tab; just drop it from bookkeeping.
-                if handle in self._created_handles:
-                    try:
-                        self._created_handles.remove(handle)
-                    except ValueError:
-                        pass
-                continue
-            self._close_handle(handle, restore_to=survivor)
+            for handle in created:
+                if handle == survivor:
+                    # Keep the active working tab; just drop it from bookkeeping.
+                    if handle in self._created_handles:
+                        try:
+                            self._created_handles.remove(handle)
+                        except ValueError:
+                            pass
+                    continue
+                self._close_handle(handle, restore_to=survivor)
+
+    def _close_ask_studio_panel(self) -> None:
+        """Best-effort close of the Ask Studio side panel so an unanswered/captionless clip leaves a clean editor."""
+        close_selectors = (
+            "ytcp-ask-studio-panel button[aria-label*='Close']",
+            "ytcp-ask-studio-panel ytcp-icon-button[aria-label*='Close']",
+            "ytcp-gemini-chat button[aria-label*='Close']",
+            "tp-yt-paper-dialog button[aria-label*='Close']",
+        )
+        btn = self._first_element(close_selectors)
+        if btn is not None:
+            try:
+                self._human_click_element(btn)
+            except Exception:
+                try:
+                    btn.click()
+                except Exception:
+                    pass
+
+    def _transcribe_local_fallback_segments(self, video_id: str, channel_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Generate a rough timestamped transcript via local AudioAnalyzer (Faster-Whisper) when Studio captions are absent."""
+        if os.getenv("PYTHON_DOTENV_DISABLED") == "1":
+            return []
+        if os.getenv("YT_ASK_LOCAL_TRANSCRIPT_FALLBACK", "true").strip().lower() not in {"1", "true", "yes", "on"}:
+            return []
+        try:
+            from .audio_analyzer import AudioAnalyzer
+            whisper_model = os.getenv("YT_ASK_WHISPER_MODEL", "base").strip() or "base"
+            analyzer = AudioAnalyzer(whisper_model=whisper_model, enable_diarization=False)
+            res = analyzer.transcribe_video(video_id, channel_id=channel_id)
+            out: List[Dict[str, Any]] = []
+            for seg in (getattr(res, "segments", None) or ()):
+                txt = str(getattr(seg, "text", "") or "").strip()
+                if not txt:
+                    continue
+                sec = max(0, int(float(getattr(seg, "start_time", 0.0) or 0.0)))
+                out.append({"time": f"{sec // 60}:{sec % 60:02d}", "start_time": sec, "text": txt})
+            return out
+        except Exception as exc:
+            logger.warning("[STUDIO-ASK] %s: local Faster-Whisper fallback unavailable (%s)", video_id, type(exc).__name__)
+            return []
 
     @staticmethod
     def _is_refusal(text: str) -> bool:
@@ -2491,6 +2532,7 @@ Give a brief category and a few mood/genre topics only.""",
                 logger.warning(
                     f"[STUDIO-ASK] {video_id}: Ask Studio refusal/no-answer (fail closed)"
                 )
+                self._close_ask_studio_panel()
                 self._cleanup_created_tabs()
                 return AskResult(
                     video_id=video_id,
@@ -2501,6 +2543,77 @@ Give a brief category and a few mood/genre topics only.""",
                     success=False,
                     error="ask_studio_no_answer",
                 )
+
+            # NO-CAPTION PROSE BRIDGE (YT-DAE-S13c):
+            # When Ask Studio replies in prose that no captions/transcript exist ("I can't review the actual
+            # content... If you'd like to paste a rough transcript..."), auto-transcribe locally via
+            # Faster-Whisper and paste the timestamped rough transcript back into Ask Studio via 012 HumanBehavior.
+            from .ask_answer import format_rough_transcript_followup, is_missing_transcript_prose
+            if is_missing_transcript_prose(response_text):
+                logger.info(
+                    "[STUDIO-ASK] %s: Ask Studio reported missing captions/transcript -> attempting local Faster-Whisper bridge",
+                    video_id,
+                )
+                local_segments = await asyncio.to_thread(
+                    self._transcribe_local_fallback_segments, video_id, resolved_channel_id
+                )
+                followup_prompt = (
+                    format_rough_transcript_followup(
+                        video_id,
+                        local_segments,
+                        title=title,
+                        content_type=getattr(self, "_current_content_type", "upload") or "upload",
+                    )
+                    if local_segments
+                    else ""
+                )
+                bridged_ok = False
+                if used_ask_studio and followup_prompt and (time.monotonic() + 8.0 < total_deadline):
+                    retry_box = self._first_element(self.ASK_STUDIO_SELECTORS["prompt_box"])
+                    box_draft = ""
+                    if retry_box is not None:
+                        try:
+                            box_draft = (retry_box.get_attribute("textContent") or getattr(retry_box, "text", "") or "").strip()
+                        except Exception:
+                            box_draft = "occupied"
+                    if retry_box is not None and box_draft == "":
+                        prose_baseline = response_text
+                        await self._human_delay(1.6, 0.3)
+                        try:
+                            self._type_prompt_human(retry_box, followup_prompt)
+                            await self._human_delay(1.0, 0.25)
+                            self._submit_ask_prompt(retry_box)
+                            primary_prompt = followup_prompt
+                            self._settled_answer = None
+                            response_text = await self._scrape_ask_response(
+                                followup_prompt,
+                                start_monotonic=ask_start_monotonic,
+                                total_deadline=total_deadline,
+                                baseline_answer=prose_baseline,
+                            )
+                            bridged_ok = bool(
+                                response_text
+                                and not self._is_refusal(response_text)
+                                and not is_missing_transcript_prose(response_text)
+                            )
+                        except Exception as bridge_exc:
+                            logger.warning("[STUDIO-ASK] %s: local transcript follow-up failed: %s", video_id, bridge_exc)
+                if not bridged_ok:
+                    logger.warning(
+                        "[STUDIO-ASK] %s: captions/transcript unavailable and no speech bridge resolved -> studio_source_unavailable",
+                        video_id,
+                    )
+                    self._close_ask_studio_panel()
+                    self._cleanup_created_tabs()
+                    return AskResult(
+                        video_id=video_id,
+                        title=title,
+                        response_text="",
+                        topics=[],
+                        timestamps=[],
+                        success=False,
+                        error="studio_source_unavailable",
+                    )
 
             # Parse response (JSON block FIRST, prose fallback). content_category
             # is enum-normalized; content_category_raw keeps Gemini's rich label.
@@ -2860,7 +2973,7 @@ Give a brief category and a few mood/genre topics only.""",
                     )
                 finally:
                     self._current_content_type = prev_ct
-                if not result.success and result.error in {"ask_studio_timeout", "ask_studio_no_answer"}:
+                if not result.success and result.error in {"ask_studio_timeout", "ask_studio_no_answer", "studio_source_unavailable"}:
                     try:
                         cooldown_sec = max(60.0, float(os.getenv("YT_ASK_VIDEO_TIMEOUT_COOLDOWN", "3600")))
                     except ValueError:
