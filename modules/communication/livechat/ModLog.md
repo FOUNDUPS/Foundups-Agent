@@ -1,7 +1,7 @@
-## 2026-12-26 — Exact Studio `Oops` Detection & Non-Blocking 24/7 Radio LiveChat Deferral Guard (`YT-DAE-S12`)
+## 2026-12-26 — Exact Studio `Oops` Detection, Non-Blocking 24/7 Radio LiveChat Deferral, Passive Multi-Tab Dedup & `save_pending` Self-Discard (`YT-DAE-S12`)
 
-- Enhanced existing `src/ooda_activity_signal.py` (`is_studio_permission_oops_page`, `should_live_chat_defer_studio`) and delegated `multi_channel_coordinator._is_oops_page` and `AutoModeratorDAE._try_rectify_stalled_browser` to it (WSP 84).
-- Eliminates false-positive `[OOPS] Permission error` aborts on `Move2Japan` when video titles contain `"Troops"`, `"Loops"`, `"Whoops"`, or `"Oops"` (`"oops"` substring match), and prevents 24/7 HTTP-polled radio streams (`antifaFM` `UCVSmg5aOhP4tnQ9KFUg97qA`) from freezing Chrome (`:9222`) and Edge (`:9223`) YouTube Studio supervision while preserving fail-closed deferral when `live_stream_pending=True` or `confirmed_live_channel_id` is unbound. WSP 15, 22, 62, 84, 91, 97.
+- Enhanced existing `src/ooda_activity_signal.py` (`is_studio_permission_oops_page`, `should_live_chat_defer_studio`, `deduplicate_passive_studio_tabs`, `try_discard_own_save_pending_draft`) and delegated `multi_channel_coordinator._is_oops_page`, `AutoModeratorDAE._try_rectify_stalled_browser`, and `studio_stall.rectify_safe_studio_stall` / `supervise_studio` to it (WSP 84).
+- Eliminates false-positive `[OOPS] Permission error` aborts on `Move2Japan` when video titles contain `"Troops"`, `"Loops"`, `"Whoops"`, or `"Oops"` (`"oops"` substring match), prevents 24/7 HTTP-polled radio/stream LiveChat from freezing Chrome (`:9222`) and Edge (`:9223`) YouTube Studio supervision, deduplicates passive session-restored `/comments/inbox` Studio tabs (`studio_tab_ambiguous` on Edge), and discards interrupted DAE-owned `save_pending` drafts verified by exact `draft_sha256` while keeping any `012` edit fail-closed. WSP 15, 22, 62, 84, 91, 97.
 
 ## 2026-12-25 — Multi-Tab Studio Window Binding, Cold New-Tab Recovery & Active `StudioActivity` Non-Stall Guard (`YT-DAE-S11b`/`S12`)
 

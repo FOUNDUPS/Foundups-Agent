@@ -211,3 +211,143 @@ async def test_try_rectify_stalled_browser_runs_on_chrome_while_antifafm_livecha
     assert ok is True
     assert "chrome" not in dae._index_editor_holds
     assert fixes == [("chrome", "recovered_clean_catalog")]
+
+
+def test_deduplicate_passive_studio_tabs_closes_passive_inbox_and_blocks_drafts() -> None:
+    from modules.communication.livechat.src.ooda_activity_signal import (
+        deduplicate_passive_studio_tabs,
+    )
+
+    class MultiTabDriver:
+        def __init__(self, tabs: dict[str, dict]):
+            self.tabs = dict(tabs)
+            self.current_window_handle = next(iter(tabs))
+            self.closed: list[str] = []
+            self.switch_to = SimpleNamespace(window=self._switch)
+
+        @property
+        def window_handles(self) -> list[str]:
+            return list(self.tabs.keys())
+
+        @property
+        def current_url(self) -> str:
+            return self.tabs[self.current_window_handle]["url"]
+
+        def _switch(self, hid: str) -> None:
+            self.current_window_handle = hid
+
+        def execute_script(self, _js: str) -> bool:
+            return bool(self.tabs[self.current_window_handle].get("busy", False))
+
+        def close(self) -> None:
+            hid = self.current_window_handle
+            self.closed.append(hid)
+            del self.tabs[hid]
+
+    # Case 1: 1 held editor tab + 1 passive session-restored /comments/inbox tab -> closes passive tab
+    pages = [
+        {"id": "h_inbox", "url": "https://studio.youtube.com/channel/UCVSmg5aOhP4tnQ9KFUg97qA/comments/inbox"},
+        {"id": "h_edit", "url": "https://studio.youtube.com/video/0SKo6GvK2i4/edit"},
+    ]
+    drv = MultiTabDriver({
+        "h_inbox": {"url": pages[0]["url"], "busy": False},
+        "h_edit": {"url": pages[1]["url"], "busy": False},
+    })
+    res = deduplicate_passive_studio_tabs(drv, pages)
+    assert res == {"ok": True, "handle": "h_edit", "closed": 1}
+    assert drv.closed == ["h_inbox"]
+    assert drv.current_window_handle == "h_edit"
+
+    # Case 2: Extra inbox tab has an active comment reply draft -> fail-closed
+    drv_draft = MultiTabDriver({
+        "h_inbox": {"url": pages[0]["url"], "busy": True},
+        "h_edit": {"url": pages[1]["url"], "busy": False},
+    })
+    res_draft = deduplicate_passive_studio_tabs(drv_draft, pages)
+    assert res_draft == {"ok": False, "reason": "extra_studio_tab_has_draft"}
+    assert drv_draft.closed == []
+
+    # Case 3: Two editor tabs open -> fail-closed
+    two_edits = [
+        {"id": "e1", "url": "https://studio.youtube.com/video/0SKo6GvK2i4/edit"},
+        {"id": "e2", "url": "https://studio.youtube.com/video/pPo_ZoJTtSM/edit"},
+    ]
+    drv_two = MultiTabDriver({
+        "e1": {"url": two_edits[0]["url"], "busy": False},
+        "e2": {"url": two_edits[1]["url"], "busy": False},
+    })
+    assert deduplicate_passive_studio_tabs(drv_two, two_edits) == {
+        "ok": False,
+        "reason": "multiple_studio_editor_tabs",
+    }
+
+
+def test_try_discard_own_save_pending_draft_requires_exact_sha256_match(tmp_path) -> None:
+    import json
+    from modules.communication.livechat.src.ooda_activity_signal import (
+        try_discard_own_save_pending_draft,
+    )
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
+        save_digest,
+    )
+
+    cid = "UC-LSSlOZwpGIRIYihaz8zCw"
+    vid = "pPo_ZoJTtSM"
+    staged = {
+        "title": "Highlight 40:32 - 45:32 from OMG — Cursor!!",
+        "description": "See how a modular app architecture is built.\n\n#Move2Japan",
+    }
+    digest = save_digest(cid, vid, staged)
+    ch_dir = tmp_path / "move2japan"
+    ch_dir.mkdir()
+    idx_file = ch_dir / f"{vid}.json"
+    idx_file.write_text(
+        json.dumps(
+            {
+                "video_id": vid,
+                "description_sync": {
+                    "status": "save_pending",
+                    "channel": "move2japan",
+                    "video_id": vid,
+                    "draft_sha256": digest,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    class EditorDriver:
+        def __init__(self):
+            self.discarded = False
+
+        def execute_script(self, script: str):
+            if "#discard" in script:
+                self.discarded = True
+                return True
+            return {"save_disabled": self.discarded, "prompt_open": False}
+
+    # 1-char human edit mismatch -> fail-closed (never clicks #discard!)
+    human_drv = EditorDriver()
+    human_snap = {
+        "channel_id": cid,
+        "save_disabled": False,
+        "prompt_open": False,
+        "title": staged["title"] + "!",
+        "description": staged["description"],
+    }
+    assert try_discard_own_save_pending_draft(human_drv, human_snap, vid, index_base_dir=tmp_path) is False
+    assert human_drv.discarded is False
+
+    # Exact SHA-256 match to DAE's save_pending draft -> clicks #discard and marks discarded_for_retry
+    own_drv = EditorDriver()
+    own_snap = {
+        "channel_id": cid,
+        "save_disabled": False,
+        "prompt_open": False,
+        "title": staged["title"],
+        "description": staged["description"],
+    }
+    assert try_discard_own_save_pending_draft(own_drv, own_snap, vid, index_base_dir=tmp_path) is True
+    assert own_drv.discarded is True
+    saved_doc = json.loads(idx_file.read_text(encoding="utf-8"))
+    assert saved_doc["description_sync"]["status"] == "discarded_for_retry"
