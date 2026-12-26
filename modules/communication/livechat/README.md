@@ -1,3 +1,9 @@
+## Non-blocking 24/7 radio LiveChat & exact Studio Oops detection — 2026-12-26
+
+`ooda_activity_signal.py` prevents two resident YouTube DAEmon browser rotation stalls:
+1. `is_studio_permission_oops_page(driver)` replaces bare `"oops" in innerText` substring checks so authenticated Studio catalogs containing video titles like `"Troops"`, `"Loops"`, `"Whoops"`, or `"Oops"` never fire false-positive `[OOPS] Permission error` aborts.
+2. `should_live_chat_defer_studio(browser_name, ...)` keeps Chrome (`:9222`) and Edge (`:9223`) Studio supervision active while a confirmed 24/7 HTTP-polled radio stream (`antifaFM` `UCVSmg5aOhP4tnQ9KFUg97qA`) is active on `LiveChatCore`, while failing closed during `live_stream_pending` or unbound live channel identity.
+
 ## Frozen stream scheduling — 2026-11-10
 
 The existing private manifest accepts `schedule_stream_shorts` with a bounded

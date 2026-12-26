@@ -1,3 +1,11 @@
+## Studio Oops guard & selective LiveChat deferral — 2026-12-26
+
+`modules.communication.livechat.src.ooda_activity_signal` additionally exports:
+- `is_studio_permission_oops_page(driver) -> bool`: Returns `False` whenever an authenticated Studio content surface (`ytcp-video-section-content`, `ytcp-video-row`, `ytcp-comments-section`, `ytcp-comment-thread`, `#title-textarea`) is rendered without `#selectaccount-link`; returns `True` only on genuine permission-denial surfaces (`title == "oops"`, `#selectaccount-link`, or explicit permission-denial copy).
+- `should_live_chat_defer_studio(browser_name, *, live_stream_pending, live_chat_active, confirmed_live_channel_id, browser_channels=None, env=None) -> bool`: Selective live-chat Studio deferral contract (`YT_DEFER_ALL_STUDIO_ON_LIVE`, `YT_DEFER_SAME_BROWSER_STUDIO_ON_LIVE`).
+- `deduplicate_passive_studio_tabs(driver, studio_pages, *, preferred_handle=None) -> dict`: Closes extra passive non-editor Studio tabs (e.g. session-restored `/comments/inbox`) so single-tab Studio attachment and stall rectification proceed cleanly; fails closed whenever multiple editor/upload tabs or any extra Studio tab draft/dialog is present.
+- `try_discard_own_save_pending_draft(driver, snap, video_id, *, index_base_dir=None) -> bool`: Discards an unsaved `/video/<id>/edit` draft via `#discard` only when `save_digest` matches the DAE's own `description_sync.status == "save_pending"` `draft_sha256` receipt, keeping any `012` human edit fail-closed.
+
 ## Progress, observation and action — 2026-12-24
 
 YouTubeDAEHeartbeat emits a studio object keyed by active browser with phase, stage, changes, silent_seconds and inspection_requested. Only a successful write advances the pulse clock. Per-video work tokens are internal. No titles, answers, screenshots or video IDs appear in that object.

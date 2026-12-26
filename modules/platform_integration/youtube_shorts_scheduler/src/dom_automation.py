@@ -2736,6 +2736,9 @@ class YouTubeStudioDOM:
             el.focus();
             el.textContent = text;
             el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+            el.blur();
             """,
             element,
             text,
@@ -3073,6 +3076,13 @@ class YouTubeStudioDOM:
             ActionChains(self.driver).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).perform()
             time.sleep(self.human_delay(0.25, 0.15))
             desc_input.send_keys(new_description)
+            try:
+                self.driver.execute_script(
+                    "const el=arguments[0]; if(el){el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true})); el.blur();}",
+                    desc_input,
+                )
+            except Exception:
+                pass
         except VerificationHandoff:
             raise
         except Exception as e:
@@ -3162,11 +3172,27 @@ class YouTubeStudioDOM:
         pre_save_delay = float(os.getenv("YT_SCHEDULER_PRE_SAVE_DELAY_SEC", "1.0"))
         time.sleep(pre_save_delay)
 
-        # Best-effort: wait for any visible visibility dialog to disappear so it doesn't intercept clicks.
+        # Dismiss any lingering hashtag/mention suggestion dropdown before checking prompt_open.
+        try:
+            self.driver.execute_script(
+                """
+                const a = document.activeElement;
+                if (a && a.closest && a.closest('#title-textarea, #description-textarea')) {
+                    a.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+                    a.blur();
+                }
+                """
+            )
+        except VerificationHandoff:
+            raise
+        except Exception:
+            pass
+
+        # Best-effort: wait for any visible visibility/suggestion dialog to disappear so it doesn't block prompt_open.
         try:
             WebDriverWait(self.driver, 6).until(
                 lambda d: not [
-                    el for el in d.find_elements(By.CSS_SELECTOR, "tp-yt-paper-dialog#dialog")
+                    el for el in d.find_elements(By.CSS_SELECTOR, "tp-yt-paper-dialog#dialog, ytcp-social-suggestions-textbox [role='dialog']")
                     if el.is_displayed()
                 ]
             )

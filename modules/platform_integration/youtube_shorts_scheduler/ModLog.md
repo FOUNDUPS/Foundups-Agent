@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-26 — Hashtag Suggestion Popup Blur Before Studio Header Save (`YT-DAE-S12`)
+
+- Updated `src/dom_automation.py` (`_set_text_via_js`, `_edit_description_unchecked`, `click_save`) to dispatch `Escape` and blur `#title-textarea` / `#description-textarea` before header `Save` validation so trailing hashtag autocomplete menus (`ytcp-social-suggestions-textbox [role="dialog"]`) do not hold `prompt_open=True` and trigger `header_save_unverified` holds. WSP 22, 84, 91, 97.
+
 ## 2026-12-26 — Direct Studio Video Upload Scheduler, `16:9` `0102` Mashup Feeder & Social Announcer Handoff (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
 
 - Added `src/studio_dom_scheduler.py` (`schedule_video_via_studio_dom`, `< 300` lines per WSP 62) and `src/video_lab_mint_renderer.py` (`< 260` lines per WSP 62), and updated `config/video_lab_feeder_policy.json`, `src/video_lab_feeder_policy.py`, `src/video_lab_daily_feeder.py`, and `src/studio_cutaway_organizer.py` (`clear_cutaway_scheduling_hold`), keeping `scripts/reddog_backend_manifest.json` untouched (`1fe23e8c53bb4a5f6aa7cc9d28df7fe34b26237d59d2c644eda6e728b465a57b`):

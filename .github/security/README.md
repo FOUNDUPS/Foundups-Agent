@@ -1,3 +1,7 @@
+## 2026-12-26 — PR #2619 RedDog backend manifest digest renewal (`YT-DAE-S12`)
+
+PR `#2619` updates existing runtime files (`modules/communication/livechat/src/ooda_activity_signal.py`, `studio_stall.py`, and `modules/platform_integration/youtube_shorts_scheduler/src/dom_automation.py`), advancing `scripts/reddog_backend_manifest.json` (`1,528` runtime files) from LF SHA-256 `3fc8af664e0ae78a6cfa501eaf9020b20d1e40f6b5fa7ee6eb2bde0a7ed80d5f` (`origin/main` `931ab9127f`) to `cdb36dbbbc812d8d8b72f47d42b945c61dc917d95438d3a2bfdb4770d1283d93` (canonical digest `f4595b1d6b26743158dccbf12efa15242b006e1b3fc05ba1be0e8e69d0a32cf6`). All 39 flagged source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the same line numbers; introduced commit history has zero findings. Append only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6,176` -> `6,215` total; sorted compact JSON SHA-256 `44ccaf7746fcb2d952c67cd8b5342e364d29729e6e3b9716079662bf3f603953`). No scanner rules, exclusions, or workflow gates changed.
+
 ## 2026-12-16 — WAVE pilot changelog exact binding candidate
 
 PR2591 security job153381356796 reported one tracked-tree `generic-api-key`

@@ -1,3 +1,7 @@
+## 2026-12-26 — Studio Oops false-positive, selective LiveChat deferral, passive multi-tab dedup & `save_pending` self-discard (`YT-DAE-S12`)
+
+Added `test_studio_live_defer_and_oops_policy.py` (10 offline cases across parametrized video titles, permission-denial DOM snapshots, selective LiveChat deferral matrices, passive session-restored `/comments/inbox` tab deduplication, exact SHA-256 `save_pending` self-discard vs. fail-closed `012` edit protection, and `AutoModeratorDAE._try_rectify_stalled_browser` rectification while radio LiveChat is active) and verified zero regression across `test_live_handoff_selective_cancellation.py`, `test_browser_loop_phase2_indexing.py`, and `test_studio_heartbeat.py`. WSP 5, 22, 62, 97.
+
 ## DAEmon pulse and DAE recovery — 2026-12-24
 
 Exercise pulse loss, no progress, late observations, live handoff, no AI writes, per-browser progress, operator watcher lifecycle and scheduler-before-index order. Added blocked analysis with a second pulse and independent DAE supervision, plus recovery during visual inspection without a false incident.

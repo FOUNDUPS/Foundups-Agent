@@ -1444,17 +1444,22 @@ class AutoModeratorDAE:
 
     async def _try_rectify_stalled_browser(self, browser_name: str) -> bool:
         """Auto-rectify safe machine Studio stalls while preserving real 012 drafts fail-closed."""
-        if getattr(self, "_live_stream_pending", False) or getattr(self, "_live_chat_active", False):
+        from modules.communication.livechat.src.ooda_activity_signal import (
+            should_live_chat_defer_studio,
+        )
+        stop_fn = lambda: should_live_chat_defer_studio(
+            browser_name,
+            live_stream_pending=bool(getattr(self, "_live_stream_pending", False)),
+            live_chat_active=bool(getattr(self, "_live_chat_active", False)),
+            confirmed_live_channel_id=self._get_confirmed_live_channel() if hasattr(self, "_get_confirmed_live_channel") else None,
+        )
+        if stop_fn():
             return False
         tag = browser_name.upper()
         locks = getattr(self, "_browser_locks", None)
         lock = locks.get(browser_name) if isinstance(locks, dict) else None
         try:
             from modules.communication.livechat.src.studio_stall import rectify_safe_studio_stall
-            stop_fn = lambda: bool(
-                getattr(self, "_live_stream_pending", False)
-                or getattr(self, "_live_chat_active", False)
-            )
             if lock is not None:
                 async with lock:
                     rect = await asyncio.to_thread(rectify_safe_studio_stall, browser_name, should_stop=stop_fn)

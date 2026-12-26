@@ -293,21 +293,11 @@ def returned_studio_catalog(handoff, *, should_stop=None) -> bool:
 
 
 def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) -> dict:
-    """Inspect a stalled Studio browser and auto-rectify ONLY safe machine stalls.
-
-    Fail-closed on real 012 work: never touches Google auth pages, VerificationGate,
-    OperatorCommandQueue foreign_draft handoffs, multi-tab Studio sessions, or
-    any /video/<id>/edit editor with unsaved changes, open dialogs, or prompt drafts.
-    Auto-heals:
-      1. Studio 'Oops' Brand-Account URL/cookie mismatch -> redirects via https://studio.youtube.com/
-      2. Clean Studio catalog / dashboard / inbox left on /videos/upload or /videos/short
-      3. Clean saved /video/<id>/edit editor (save_disabled=True, prompt_open=False, no draft)
-    """
+    """Auto-rectify safe machine Studio stalls while preserving 012 drafts fail-closed."""
     if browser not in ("chrome", "edge"):
         return {"rectified": False, "reason": "invalid_browser"}
     if callable(should_stop) and should_stop():
         return {"rectified": False, "reason": "deferred"}
-
     try:
         from .operator_command_queue import OperatorCommandQueue
         if OperatorCommandQueue(None).studio_handoff(browser) is not None:
@@ -318,17 +308,11 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
     owns_driver = False
     if driver is None:
         from modules.infrastructure.dependency_launcher.src.dae_dependencies import (
-            CHROME_DEBUG_PORT,
-            EDGE_DEBUG_PORT,
-            connect_chrome_with_retry,
-            connect_edge_with_retry,
+            CHROME_DEBUG_PORT, EDGE_DEBUG_PORT, connect_chrome_with_retry, connect_edge_with_retry,
         )
         from modules.infrastructure.foundups_selenium.src.youtube_verification import (
-            VerificationGate,
-            _auth_page,
-            _page_targets,
+            VerificationGate, _auth_page, _page_targets,
         )
-
         port, connect_fn = {
             "chrome": (CHROME_DEBUG_PORT, connect_chrome_with_retry),
             "edge": (EDGE_DEBUG_PORT, connect_edge_with_retry),
@@ -339,7 +323,6 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
             pages = [p for p in _page_targets(port) if p.get("type") == "page"]
         except Exception:
             return {"rectified": False, "reason": "cdp_targets_unavailable"}
-
         if any(_auth_page(str(p.get("url") or "")) for p in pages):
             return {"rectified": False, "reason": "auth_page_open"}
         non_glic_pages = [
@@ -347,20 +330,31 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
             if not any(m in str(p.get("url") or "").lower() for m in ("chrome://glic", "chrome-untrusted://glic", "gemini.google.com/glic", "/glic"))
         ]
         studio_pages = [p for p in non_glic_pages if str(p.get("url") or "").startswith("https://studio.youtube.com/")]
-        cold_newtab_recover = False
+        cold_newtab_recover = multi_studio_dedup = False
         if len(studio_pages) == 1:
             target_handle = studio_pages[0].get("id")
+        elif len(studio_pages) > 1:
+            target_handle, multi_studio_dedup = None, True
         elif len(studio_pages) == 0 and len(non_glic_pages) == 1 and str(non_glic_pages[0].get("url") or "").lower().startswith(
             ("chrome://newtab", "edge://newtab", "about:blank")
         ):
-            target_handle = non_glic_pages[0].get("id")
-            cold_newtab_recover = True
+            target_handle, cold_newtab_recover = non_glic_pages[0].get("id"), True
         else:
             return {"rectified": False, "reason": "studio_tab_ambiguous"}
         driver = connect_fn(max_retries=1, relaunch_on_fail=False)
         if driver is None:
             return {"rectified": False, "reason": "driver_connect_failed"}
         owns_driver = True
+        if multi_studio_dedup:
+            from .ooda_activity_signal import deduplicate_passive_studio_tabs
+            dedup = deduplicate_passive_studio_tabs(driver, studio_pages)
+            if not dedup.get("ok"):
+                try:
+                    driver.service.stop()
+                except Exception:
+                    pass
+                return {"rectified": False, "reason": str(dedup.get("reason") or "studio_tab_ambiguous")}
+            target_handle = dedup.get("handle")
         try:
             if target_handle and driver.current_window_handle != target_handle and target_handle in driver.window_handles:
                 driver.switch_to.window(target_handle)
@@ -385,6 +379,7 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
         edit_match = re.match(r"^https://studio\.youtube\.com/video/([\w-]{11})/edit", url)
         if edit_match:
             from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import DETAIL_SNAPSHOT_SCRIPT
+            from .ooda_activity_signal import try_discard_own_save_pending_draft
 
             snap = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
             has_draft = driver.execute_script(
@@ -395,9 +390,17 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
                 return boxes.some(b => b.getClientRects?.().length && ((b.value || b.textContent || '').trim() !== ''));
                 """
             )
+            discarded_own = False
+            if (
+                isinstance(snap, dict)
+                and snap.get("save_disabled") is False
+                and snap.get("prompt_open") is False
+                and not bool(has_draft)
+            ):
+                discarded_own = try_discard_own_save_pending_draft(driver, snap, edit_match.group(1))
             if (
                 not isinstance(snap, dict)
-                or snap.get("save_disabled") is not True
+                or (snap.get("save_disabled") is not True and not discarded_own)
                 or snap.get("prompt_open") is not False
                 or bool(has_draft)
             ):
@@ -413,27 +416,14 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
             time.sleep(1.5)
             return {
                 "rectified": True,
-                "action": "returned_from_clean_editor",
+                "action": "discarded_own_save_pending_draft" if discarded_own else "returned_from_clean_editor",
                 "url": str(getattr(driver, "current_url", target_url) or target_url),
             }
 
         # Case B: Studio 'Oops' Brand-Account URL/cookie mismatch page (zero user draft)
-        is_oops = title.casefold() == "oops"
-        if not is_oops:
-            try:
-                is_oops = bool(
-                    driver.execute_script(
-                        """
-                        const txt = (document.body?.innerText || '').slice(0, 1200).toLowerCase();
-                        return !document.querySelector('ytcp-video-row, #title-textarea')
-                            && (txt.includes("oops, you don't have permission")
-                                || txt.includes("don't have permission to view")
-                                || (document.title || '').trim().toLowerCase() === 'oops');
-                        """
-                    )
-                )
-            except Exception:
-                is_oops = False
+        from .ooda_activity_signal import is_studio_permission_oops_page
+
+        is_oops = title.casefold() == "oops" or is_studio_permission_oops_page(driver)
         if is_oops:
             driver.get("https://studio.youtube.com/")
             for _ in range(12):
@@ -441,11 +431,7 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
                 cur_title = str(getattr(driver, "title", "") or "").strip().casefold()
                 cur_url = str(getattr(driver, "current_url", "") or "")
                 if cur_title != "oops" and re.match(r"^https://studio\.youtube\.com/channel/UC[\w-]{22}", cur_url):
-                    return {
-                        "rectified": True,
-                        "action": "healed_oops_brand_mismatch",
-                        "url": cur_url,
-                    }
+                    return {"rectified": True, "action": "healed_oops_brand_mismatch", "url": cur_url}
             cur_title = str(getattr(driver, "title", "") or "").strip().casefold()
             cur_url = str(getattr(driver, "current_url", "") or "")
             if cur_title != "oops" and cur_url.startswith("https://studio.youtube.com/"):
@@ -487,11 +473,19 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
 async def supervise_studio(dae):
     """Remain independent of the telemetry writer and never claim a second browser."""
     import asyncio
+    from .ooda_activity_signal import should_live_chat_defer_studio
+
     service = dae.heartbeat_service
     started = time.monotonic()
     while True:
         await asyncio.sleep(service.heartbeat_interval)
         for activity in tuple(getattr(dae, "_studio_activity", {}).values()):
-            if getattr(dae, "_live_stream_pending", False) or getattr(dae, "_live_chat_active", False):
+            live_cid = dae._get_confirmed_live_channel() if hasattr(dae, "_get_confirmed_live_channel") else None
+            if should_live_chat_defer_studio(
+                activity.browser,
+                live_stream_pending=bool(getattr(dae, "_live_stream_pending", False)),
+                live_chat_active=bool(getattr(dae, "_live_chat_active", False)),
+                confirmed_live_channel_id=live_cid,
+            ):
                 continue
             await activity.check({}, lambda: getattr(service, "last_pulse_at", started), service.heartbeat_interval)
