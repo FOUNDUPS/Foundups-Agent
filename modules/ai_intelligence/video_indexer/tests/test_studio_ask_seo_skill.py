@@ -189,6 +189,10 @@ def test_ordinary_ask_publication_metadata(tmp_path, monkeypatch, inherited, con
         updated = build_index_metadata_context(original_title=title, base_description=previous, **kwargs)
         assert updated.new_title == topic_title
         assert updated.new_description == repaired.new_description + '\nM2M_CONTEXT\n{"modality":"video"}'
+        repeat = build_index_metadata_context(
+            original_title=updated.new_title, base_description=updated.new_description, **kwargs,
+        )
+        assert repeat == updated
 
 
 def test_ordinary_highlight_without_a_bound_suggestion_holds(tmp_path, monkeypatch):

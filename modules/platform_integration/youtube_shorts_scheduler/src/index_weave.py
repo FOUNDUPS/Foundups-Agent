@@ -769,12 +769,7 @@ def build_index_metadata_context(
                     return None
             from .video_policy import STUDIO_HIGHLIGHT_PREFIX
             inherited_title = STUDIO_HIGHLIGHT_PREFIX.match(original_title or "")
-            # For an already indexed highlight, repair the title in place. Rebuilding
-            # viewer copy would move credits or discard a legacy metadata trailer.
-            preserve_indexed_body = inherited_title and (
-                "[Ask Studio video index " in base_description or "M2M_CONTEXT" in base_description
-            )
-            if enhance_description and not preserve_indexed_body and (seo_enhance_enabled() or rsi_enhance):
+            if enhance_description and (seo_enhance_enabled() or rsi_enhance):
                 seo_issues = audit_video_seo(
                     original_title,
                     base_description,

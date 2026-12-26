@@ -492,6 +492,14 @@ def compose_seo_copy(
         new_title = suggested_title
 
     raw_desc = description or ""
+    has_footer = "M2M_CONTEXT" in raw_desc or raw_desc.partition("[/Ask Studio video index]")[2].strip()
+    if has_footer and not is_kids:
+        # These descriptions carry publication data outside the viewer copy.
+        # Refresh the bound block in place, including on retries after title repair.
+        final_desc = indexed_description(raw_desc, payload, video_id)
+        if metadata_audit_issues(new_title, final_desc):
+            raise ValueError("seo_copy_failed_audit")
+        return new_title, final_desc
     authored = _human_body(raw_desc)
     if "[/Ask Studio video index]" in raw_desc:
         tail_after = raw_desc.split("[/Ask Studio video index]", 1)[1].strip()
