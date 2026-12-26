@@ -4785,7 +4785,9 @@
       "owner": "modules/ai_intelligence/video_indexer",
       "suite_class": "unit",
       "shard_id": "modules-ai-intelligence-video-indexer-unit",
-      "capabilities": [],
+      "capabilities": [
+        "network"
+      ],
       "execution_type": "unit",
       "collectable": true,
       "timeout_s": 180,

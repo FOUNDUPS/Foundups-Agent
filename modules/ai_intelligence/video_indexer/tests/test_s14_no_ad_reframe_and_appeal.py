@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -97,8 +98,14 @@ def test_compose_no_ad_reframe_copy_weaves_advertiser_safe_hashtags_chapters_and
     assert new_title == "How Federal Labor Policy Changes Affect Union Workers"
     assert "pedo" not in new_title.lower() and "p3do" not in new_desc.lower()
     assert "Chapters:\n0:00 Union Contract Breakdown\n2:15 Japan Work-Life Comparison" in new_desc
-    assert "https://foundups.com/join" in new_desc
-    assert "https://move2japan.info/guide" in new_desc
+    parsed_urls = {
+        (u.scheme, u.hostname, u.path)
+        for ln in new_desc.splitlines()
+        if ln.strip().startswith("http")
+        for u in (urlsplit(ln.strip()),)
+    }
+    assert ("https", "foundups.com", "/join") in parsed_urls
+    assert ("https", "move2japan.info", "/guide") in parsed_urls
     assert "#LaborUnionPolicy" in new_desc
     assert "#Move2Japan" in new_desc
     assert "#PedophileTrigger" not in new_desc
@@ -377,7 +384,13 @@ def test_execute_no_ad_reframe_and_appeal_end_to_end_and_idempotency(tmp_path, m
     _, _, saved_title, saved_desc = saved_calls[0]
     assert saved_title == "Media Accountability and Public Standards Discussion in Japan"
     assert "#MediaLiteracy" in saved_desc and "#Move2Japan" in saved_desc
-    assert "https://move2japan.info" in saved_desc
+    saved_urls = {
+        (u.scheme, u.hostname, u.path)
+        for ln in saved_desc.splitlines()
+        if ln.strip().startswith("http")
+        for u in (urlsplit(ln.strip()),)
+    }
+    assert ("https", "move2japan.info", "") in saved_urls
 
     artifact = json.loads((tmp_path / "move2japan" / f"{VID_SHORT}.json").read_text(encoding="utf-8"))
     assert artifact["monetization_appeal"]["status"] == "appeal_submitted"
