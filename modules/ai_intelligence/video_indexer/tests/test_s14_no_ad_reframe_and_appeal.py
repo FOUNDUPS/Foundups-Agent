@@ -284,8 +284,77 @@ def test_submit_no_ad_earnings_appeal_dom_flow_and_fail_closed_cancel(monkeypatc
     ok_res = dom.submit_no_ad_earnings_appeal(M2J_CHANNEL, VID_SHORT, handle="tab-1")
     assert ok_res["ok"] is True
     assert ok_res["status"] == "appeal_submitted"
+    assert ok_res["provider_verified"] is True
     assert ok_res["under_review"] is True
     assert ok_res["appeal_button_present"] is False
+
+    # 3) Fail-closed provider readback: if modal closes without transitioning to Under review or clearing notice
+    #    (even after one same-tab driver.refresh()), return ok=False / appeal_provider_unconfirmed.
+    refreshes = []
+
+    def unconfirmed_exec(script, *args):
+        if script and "return {submitted: true" in script:
+            state["dialog_open"] = False
+            return {"submitted": True, "caption": "Request review"}
+        out = fake_exec(script, *args)
+        if isinstance(out, dict) and "under_review" in out:
+            return {"notice_text": "No ad earnings", "appeal_button_present": True, "under_review": False}
+        if isinstance(out, dict) and "earnings_notice" in out:
+            return {**out, "earnings_notice": "no_ad_earnings"}
+        return out
+
+    driver_unconf = SimpleNamespace(
+        current_window_handle="tab-1",
+        current_url=f"https://studio.youtube.com/video/{VID_SHORT}/edit",
+        execute_script=unconfirmed_exec,
+        refresh=lambda: refreshes.append(True),
+    )
+    dom_unconf = YouTubeStudioDOM(driver_unconf, capture_diagnostics=False)
+    dom_unconf.human_delay = lambda base=0.1, var=0.0: 0.0
+    state.update(dialog_open=False, checked=False, submitted=False, canceled=False, unlock_allowed=True)
+    unconf_res = dom_unconf.submit_no_ad_earnings_appeal(M2J_CHANNEL, VID_SHORT, handle="tab-1")
+    assert unconf_res["ok"] is False
+    assert unconf_res["status"] == "appeal_provider_unconfirmed"
+    assert unconf_res["provider_verified"] is False
+    assert len(refreshes) == 1
+
+
+def test_no_ad_appeal_default_off_and_coppa_disallowed(monkeypatch, tmp_path):
+    from modules.ai_intelligence.video_indexer.src.copy_review import no_ad_appeal_enabled
+    from modules.infrastructure.shared_utilities import youtube_channel_registry as reg
+
+    # Explicit default-OFF even when PYTHON_DOTENV_DISABLED is absent
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED", raising=False)
+    monkeypatch.delenv("YT_AUTO_REFRAME_AND_APPEAL_NO_AD", raising=False)
+    assert no_ad_appeal_enabled(channel_id=M2J_CHANNEL, channel_key="move2japan") is False
+
+    # Opt-in ON for adult channel, but strictly OFF for COPPA made_for_kids channel
+    monkeypatch.setenv("YT_AUTO_REFRAME_AND_APPEAL_NO_AD", "1")
+    kids_cid = "UCfo9NxwyjAQvaVn3cEjXT4g"
+    kids_entry = reg._normalize_channel(
+        {"key": "us_story_time", "id": kids_cid, "name": "Us Story Time", "shorts": {"made_for_kids": True}}
+    )
+    adult_entry = reg._normalize_channel(
+        {"key": "move2japan", "id": M2J_CHANNEL, "name": "Move2Japan", "shorts": {"made_for_kids": False}}
+    )
+    monkeypatch.setattr(reg, "get_channels_readonly", lambda role=None: [adult_entry, kids_entry])
+    assert no_ad_appeal_enabled(channel_id=M2J_CHANNEL, channel_key="move2japan") is True
+    assert no_ad_appeal_enabled(channel_id=kids_cid, channel_key="us_story_time") is False
+
+    denied = asyncio.run(
+        execute_no_ad_reframe_and_appeal(
+            SimpleNamespace(),
+            channel_id=kids_cid,
+            channel_key="us_story_time",
+            video_id=VID_SHORT,
+            index_root=tmp_path,
+        )
+    )
+    assert denied == {
+        "ok": False,
+        "status": "coppa_made_for_kids_appeal_disallowed",
+        "video_id": VID_SHORT,
+    }
 
 
 def test_execute_no_ad_reframe_and_appeal_end_to_end_and_idempotency(tmp_path, monkeypatch):

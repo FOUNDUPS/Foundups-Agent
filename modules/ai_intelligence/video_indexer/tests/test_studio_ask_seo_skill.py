@@ -316,6 +316,6 @@ def test_rsi_lift_ledger_evaluates_24h_and_7d_deltas_and_boosts_winning_hashtags
     assert lift["positive_lift_count"] == 1
     assert lift["positive_hashtag_lift"]["#RapidResponse"] == 4000
 
-    insights = extract_top_performer_insights("antifafm", rows, base_dir=tmp_path)
+    insights = extract_top_performer_insights("antifafm", rows, base_dir=tmp_path, now=now)
     assert "#RapidResponse" in insights["winning_hashtags"]
     assert insights["lift_summary"]["positive_lift_count"] == 1

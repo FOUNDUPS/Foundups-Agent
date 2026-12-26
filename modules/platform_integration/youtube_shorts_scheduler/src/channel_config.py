@@ -17,7 +17,9 @@ import socket
 
 from modules.infrastructure.shared_utilities import youtube_channel_registry as _yt_registry
 from modules.infrastructure.shared_utilities.youtube_channel_registry import (
+    coppa_feature_policy,
     get_channels_readonly,
+    is_coppa_kids_channel,
     registry_signature,
 )
 
@@ -107,6 +109,7 @@ def _build_channel_config() -> Dict[str, Dict[str, Any]]:
             "description_hashtag": shorts.get("description_hashtag"),
             "content_types": ch.get("content_types") or ["short"],
             "made_for_kids": shorts.get("made_for_kids"),
+            "coppa_made_for_kids": shorts.get("made_for_kids") is True,
         }
     return channels
 

@@ -479,7 +479,11 @@ def load_archived_unlisted_census(
     if archived_ts <= 0.0 or (now_val - archived_ts) > ttl:
         return None
     quarantined = data.get("quarantined") if isinstance(data.get("quarantined"), dict) else {}
-    reframe_appeal_on = runtime_feature_default("YT_AUTO_REFRAME_AND_APPEAL_NO_AD", True)
+    try:
+        from modules.ai_intelligence.video_indexer.src.copy_review import no_ad_appeal_enabled
+        reframe_appeal_on = no_ad_appeal_enabled(channel_id=channel_id, channel_key=channel_key)
+    except Exception:
+        reframe_appeal_on = False
     active_quarantined: Dict[str, Any] = {}
     for q_vid, q_meta in quarantined.items():
         if not isinstance(q_meta, dict):

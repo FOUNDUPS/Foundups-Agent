@@ -154,14 +154,16 @@ CHANNEL_NAMES = {v: k for k, v in CHANNEL_IDS.items()}
 
 
 def _get_ordered_accounts_by_browser() -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
-    """Build ordered channel lists for Chrome and Edge based on registry rotation order."""
+    """Build ordered channel lists for Chrome and Edge based on registry rotation order (excluding COPPA kids channels)."""
+    from modules.infrastructure.shared_utilities.youtube_channel_registry import is_coppa_kids_channel
+
     ordered_keys = get_rotation_order(role="comments")
     channel_map = {ch.get("key"): ch for ch in get_channels(role="comments")}
     chrome_accounts: List[Tuple[str, str]] = []
     edge_accounts: List[Tuple[str, str]] = []
     for key in ordered_keys:
         ch = channel_map.get(key)
-        if not ch:
+        if not ch or is_coppa_kids_channel(channel_entry=ch):
             continue
         name = ch.get("name")
         cid = ch.get("id")

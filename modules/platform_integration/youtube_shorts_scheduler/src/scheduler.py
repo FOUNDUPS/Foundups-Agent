@@ -747,9 +747,9 @@ class YouTubeShortsScheduler:
         return True
 
     async def _check_or_reframe_studio_notice(self, video_id, results) -> bool:
-        """When 'No ad earnings' is detected in live runtime, reframe via Ask Studio + hashtags + click Appeal."""
+        """When 'No ad earnings' is detected and explicitly opted in (non-COPPA), reframe via Ask Studio + hashtags + click Appeal."""
         from modules.ai_intelligence.video_indexer.src.copy_review import no_ad_appeal_enabled
-        if self.dry_run or not no_ad_appeal_enabled():
+        if self.dry_run or not no_ad_appeal_enabled(channel_id=self.channel_id, channel_key=self.channel_key):
             return self._skip_studio_notice(video_id, results)
 
         from .video_policy import observe_stalled_editor, scheduling_notice

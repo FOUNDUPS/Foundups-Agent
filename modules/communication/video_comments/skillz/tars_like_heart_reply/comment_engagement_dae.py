@@ -930,6 +930,11 @@ class CommentEngagementDAE:
         total_processed = 0
         first_iteration = True  # FIX (2025-12-30): Track first iteration for proper wait
         bot_replied_threads = set()  # Training Mode: Track threads where bot posted replies
+        zero_action_streak = 0
+        try:
+            max_zero_action_streak = max(1, int(os.getenv("YT_COMMENT_MAX_ZERO_ACTION_STREAK", "3") or "3"))
+        except ValueError:
+            max_zero_action_streak = 3
 
         while total_processed < effective_max:
             halted = comment_stop_result()
@@ -1093,6 +1098,26 @@ class CommentEngagementDAE:
 
             # Add nested results to telemetry
             all_results.extend(nested_results)
+            did_engage_thread = bool(
+                result.get("like")
+                or result.get("heart")
+                or result.get("reply")
+                or any(
+                    isinstance(nr, dict) and (nr.get("like") or nr.get("heart") or nr.get("reply"))
+                    for nr in (nested_results or ())
+                )
+            )
+            if did_engage_thread:
+                zero_action_streak = 0
+            else:
+                zero_action_streak += 1
+                if zero_action_streak >= max_zero_action_streak:
+                    logger.warning(
+                        "[DAEMON][STALL-GUARD] Breaking comment loop after %d consecutive zero-action iterations on head thread (channel=%s)",
+                        zero_action_streak,
+                        self.channel_id,
+                    )
+                    break
             if nested_results:
                 logger.info(f"[NESTED] Engaged with {len(nested_results)} nested replies in this thread")
 

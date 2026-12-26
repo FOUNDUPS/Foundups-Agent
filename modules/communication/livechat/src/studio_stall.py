@@ -292,6 +292,73 @@ def returned_studio_catalog(handoff, *, should_stop=None) -> bool:
             pass
 
 
+def _pivot_off_non_comment_channel_if_needed(driver, browser: str, active_cid: str) -> str | None:
+    """When a browser sits idle on a comments=False or COPPA kids channel, switch to its primary comment channel."""
+    import asyncio
+    import concurrent.futures
+
+    if browser not in ("chrome", "edge") or not re.fullmatch(r"UC[\w-]{22}", str(active_cid or "")):
+        return None
+    try:
+        from modules.infrastructure.shared_utilities.youtube_channel_registry import (
+            get_channels_readonly,
+            group_channels_by_browser_readonly,
+            is_coppa_kids_channel,
+        )
+        all_by_browser = group_channels_by_browser_readonly(role=None)
+        browser_roster = list(all_by_browser.get(browser, ()))
+        active_entry = next((ch for ch in browser_roster if ch.get("id") == active_cid), None)
+        if active_entry is None:
+            active_entry = next((ch for ch in get_channels_readonly() if ch.get("id") == active_cid), None)
+        if not isinstance(active_entry, dict):
+            return None
+        comments_enabled = bool((active_entry.get("roles") or {}).get("comments", True))
+        is_kids = is_coppa_kids_channel(channel_id=active_cid, channel_entry=active_entry)
+        if comments_enabled and not is_kids:
+            return None
+
+        active_sec = int((active_entry.get("browser") or {}).get("account_section", 0))
+        candidates = [
+            ch for ch in browser_roster
+            if ch.get("id")
+            and ch.get("id") != active_cid
+            and bool((ch.get("roles") or {}).get("comments", True))
+            and not is_coppa_kids_channel(channel_entry=ch)
+        ]
+        if not candidates:
+            return None
+        candidates.sort(
+            key=lambda ch: 0 if int((ch.get("browser") or {}).get("account_section", 0)) == active_sec else 1
+        )
+        target_ch = candidates[0]
+        target_name = str(target_ch.get("studio_label") or target_ch.get("name") or "").strip()
+        if not target_name:
+            return None
+
+        from modules.communication.video_comments.skillz.tars_account_swapper.account_swapper_skill import (
+            TarsAccountSwapper,
+        )
+
+        async def _do_swap():
+            swapper = TarsAccountSwapper(driver, ui_tars_verify=False)
+            return await swapper.swap_to(target_name, navigate_to_comments=True)
+
+        try:
+            asyncio.get_running_loop()
+            loop_running = True
+        except RuntimeError:
+            loop_running = False
+
+        if loop_running:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                swapped = bool(pool.submit(asyncio.run, _do_swap()).result(timeout=45))
+        else:
+            swapped = bool(asyncio.run(_do_swap()))
+        return target_name if swapped else None
+    except Exception:
+        return None
+
+
 def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) -> dict:
     """Auto-rectify safe machine Studio stalls while preserving 012 drafts fail-closed."""
     if browser not in ("chrome", "edge"):
@@ -306,12 +373,23 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
         pass
 
     owns_driver = False
+    closed_aux_count = 0
+    spawned_zero_page = False
     if driver is None:
         from modules.infrastructure.dependency_launcher.src.dae_dependencies import (
-            CHROME_DEBUG_PORT, EDGE_DEBUG_PORT, connect_chrome_with_retry, connect_edge_with_retry,
+            CHROME_DEBUG_PORT,
+            EDGE_DEBUG_PORT,
+            connect_chrome_with_retry,
+            connect_edge_with_retry,
+            open_devtools_page,
         )
         from modules.infrastructure.foundups_selenium.src.youtube_verification import (
             VerificationGate, _auth_page, _page_targets,
+        )
+        from .ooda_activity_signal import (
+            close_passive_auxiliary_tabs,
+            deduplicate_passive_studio_tabs,
+            is_passive_auxiliary_tab_url,
         )
         port, connect_fn = {
             "chrome": (CHROME_DEBUG_PORT, connect_chrome_with_retry),
@@ -329,16 +407,37 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
             p for p in pages
             if not any(m in str(p.get("url") or "").lower() for m in ("chrome://glic", "chrome-untrusted://glic", "gemini.google.com/glic", "/glic"))
         ]
+        # Zero-page CDP recovery (e.g. Chrome :9222 running with only background glic target after window close)
+        if len(non_glic_pages) == 0:
+            if open_devtools_page(port, url="https://studio.youtube.com/"):
+                spawned_zero_page = True
+                time.sleep(1.2)
+                try:
+                    pages = [p for p in _page_targets(port) if p.get("type") == "page"]
+                except Exception:
+                    return {"rectified": False, "reason": "cdp_targets_unavailable"}
+                if any(_auth_page(str(p.get("url") or "")) for p in pages):
+                    return {"rectified": False, "reason": "auth_page_open"}
+                non_glic_pages = [
+                    p for p in pages
+                    if not any(m in str(p.get("url") or "").lower() for m in ("chrome://glic", "chrome-untrusted://glic", "gemini.google.com/glic", "/glic"))
+                ]
+
         studio_pages = [p for p in non_glic_pages if str(p.get("url") or "").startswith("https://studio.youtube.com/")]
+        other_pages = [p for p in non_glic_pages if not str(p.get("url") or "").startswith("https://studio.youtube.com/")]
+        if other_pages and not all(is_passive_auxiliary_tab_url(p.get("url")) for p in other_pages):
+            return {"rectified": False, "reason": "studio_tab_ambiguous"}
+
         cold_newtab_recover = multi_studio_dedup = False
         if len(studio_pages) == 1:
             target_handle = studio_pages[0].get("id")
         elif len(studio_pages) > 1:
             target_handle, multi_studio_dedup = None, True
-        elif len(studio_pages) == 0 and len(non_glic_pages) == 1 and str(non_glic_pages[0].get("url") or "").lower().startswith(
-            ("chrome://newtab", "edge://newtab", "about:blank")
+        elif len(studio_pages) == 0 and len(other_pages) >= 1 and all(
+            is_passive_auxiliary_tab_url(p.get("url")) for p in other_pages
         ):
-            target_handle, cold_newtab_recover = non_glic_pages[0].get("id"), True
+            target_handle, cold_newtab_recover = other_pages[0].get("id"), True
+            other_pages = other_pages[1:]
         else:
             return {"rectified": False, "reason": "studio_tab_ambiguous"}
         driver = connect_fn(max_retries=1, relaunch_on_fail=False)
@@ -346,7 +445,6 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
             return {"rectified": False, "reason": "driver_connect_failed"}
         owns_driver = True
         if multi_studio_dedup:
-            from .ooda_activity_signal import deduplicate_passive_studio_tabs
             dedup = deduplicate_passive_studio_tabs(driver, studio_pages)
             if not dedup.get("ok"):
                 try:
@@ -355,6 +453,15 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
                     pass
                 return {"rectified": False, "reason": str(dedup.get("reason") or "studio_tab_ambiguous")}
             target_handle = dedup.get("handle")
+        if other_pages and target_handle:
+            aux_res = close_passive_auxiliary_tabs(driver, other_pages, keep_handle=str(target_handle))
+            if not aux_res.get("ok"):
+                try:
+                    driver.service.stop()
+                except Exception:
+                    pass
+                return {"rectified": False, "reason": str(aux_res.get("reason") or "studio_tab_ambiguous")}
+            closed_aux_count = int(aux_res.get("closed") or 0)
         try:
             if target_handle and driver.current_window_handle != target_handle and target_handle in driver.window_handles:
                 driver.switch_to.window(target_handle)
@@ -439,7 +546,8 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
             return {"rectified": False, "reason": "oops_redirect_unresolved", "url": cur_url}
 
         # Case C: Clean Studio channel catalog / dashboard / inbox (e.g. left on /videos/upload)
-        if re.match(r"^https://studio\.youtube\.com/channel/UC[\w-]{22}", url):
+        chan_match = re.match(r"^https://studio\.youtube\.com/channel/(UC[\w-]{22})", url)
+        if chan_match:
             busy_or_draft = False
             try:
                 busy_or_draft = bool(
@@ -457,7 +565,26 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
                 busy_or_draft = False
             if busy_or_draft:
                 return {"rectified": False, "reason": "catalog_dialog_or_input_active", "url": url}
-            return {"rectified": True, "action": "verified_clean_studio_surface", "url": url}
+
+            extra_meta = {}
+            if closed_aux_count:
+                extra_meta["closed_auxiliary_tabs"] = closed_aux_count
+            if spawned_zero_page:
+                extra_meta["spawned_zero_page"] = True
+            active_cid = chan_match.group(1)
+            pivoted_to = _pivot_off_non_comment_channel_if_needed(driver, browser, active_cid)
+            if pivoted_to:
+                cur_url = str(getattr(driver, "current_url", url) or url)
+                return {
+                    "rectified": True,
+                    "action": "switched_off_non_comment_channel",
+                    "from_channel_id": active_cid,
+                    "to_channel": pivoted_to,
+                    "url": cur_url,
+                    **extra_meta,
+                }
+            action_name = "spawned_studio_tab_from_zero_page" if spawned_zero_page else "verified_clean_studio_surface"
+            return {"rectified": True, "action": action_name, "url": url, **extra_meta}
 
         return {"rectified": False, "reason": "unrecognized_studio_surface", "url": url}
     except Exception as exc:

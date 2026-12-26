@@ -1,3 +1,7 @@
+## 2026-12-27 — Consecutive Zero-Action Head-Thread Stall Guard (`YT-DAE-S15`)
+
+- Added `YT_COMMENT_MAX_ZERO_ACTION_STREAK` (default `3`) consecutive zero-action stall breaker in `skillz/tars_like_heart_reply/comment_engagement_dae.py:engage_all_comments` so an un-clearable head thread under `UNLIMITED` (`max_comments=0`) breaks cleanly in ~15s instead of refreshing the same row for 90 minutes (`5,400s`). WSP 15, 22, 91, 97.
+
 ## 2026-12-26 — Pre-Reaction Troll vs. Non-Troll Evaluation & Grounded Tier-0 Socratic Opportunity (`YT-DAE-S13a`)
 
 - **Pre-Reaction Commenter Evaluation (`skillz/tars_like_heart_reply/src/comment_processor.py`)**: Moved Layer 3 `classify_commenter()` ahead of `1. LIKE` and `2. HEART` (fixing integer tier mapping via `to_012_code()`). Trolls (`0✊`) receive **`Like=False, Heart=False`** (`troll_no_like`, `troll_no_heart`) and `100%` reply opportunity; Mods/Allies/`>=90d` loyal commenters (`2🖐️`) receive deterministic `Like=True, Heart=True, Reply=True`; Regular viewers (`1✋`) receive deterministic `Like=True`, merit-evaluated `Heart` (`_regular_comment_deserves_heart`), and deterministic `Reply=True` (removing the blind `50%` coin-flip skip unless `YT_FORCE_PROBABILISTIC_SKIP=true`).

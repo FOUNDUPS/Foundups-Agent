@@ -1,5 +1,9 @@
 # WSP Module ModLog: Shared Utilities
 
+## 2026-12-27 — Declarative COPPA / `made_for_kids` Channel Policy & Read-Only Browser Grouping (`YT-DAE-S15`)
+
+- Added declarative `is_coppa_kids_channel`, `coppa_feature_policy`, and EffectGuard-safe `group_channels_by_browser_readonly` in `youtube_channel_registry.py`, and defaulted `_normalize_channel` `roles.comments` and `roles.live_check` to `False` (`coppa_made_for_kids: True`) whenever `shorts.made_for_kids is True` unless explicitly overridden. WSP 15, 22, 50, 84, 97.
+
 ## Opt-in Shorts cadence — 2026-12-24
 
 Preserve interval and start-window configuration by registry identity for the existing scheduler.

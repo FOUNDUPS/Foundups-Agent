@@ -2840,7 +2840,11 @@ Give a brief category and a few mood/genre topics only.""",
             try:
                 from .copy_review import has_submitted_appeal, no_ad_appeal_enabled, pending_no_ad_reviews
                 db_path_for_appeals = INDEX_ROOT / "metadata.sqlite3"
-                appeal_feature_on = no_ad_appeal_enabled()
+                appeal_feature_on = no_ad_appeal_enabled(
+                    channel_id=channel_id,
+                    channel_key=channel_key,
+                    channel_entry=channel_entry,
+                )
                 if appeal_feature_on:
                     no_ad_reframe_ids.update(pending_no_ad_reviews(channel_id, db_path=db_path_for_appeals))
             except Exception:
@@ -3195,6 +3199,14 @@ async def execute_no_ad_reframe_and_appeal(
         observe_copy,
         record_monetization_appeal,
     )
+
+    from modules.infrastructure.shared_utilities.youtube_channel_registry import is_coppa_kids_channel
+    if is_coppa_kids_channel(channel_id=channel_id, channel_key=channel_key):
+        return {
+            "ok": False,
+            "status": "coppa_made_for_kids_appeal_disallowed",
+            "video_id": video_id,
+        }
 
     root = Path(index_root) if index_root is not None else Path(os.getenv("VIDEO_INDEXER_ARTIFACT_PATH") or INDEX_ROOT)
     db_path = root / "metadata.sqlite3"
