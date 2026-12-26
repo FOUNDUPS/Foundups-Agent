@@ -177,15 +177,12 @@ def _is_verified_empty_channel(channel_key: str, cache: Optional[dict], *, chann
 
 def _should_skip_channel(channel_key: str, cache: dict, *, channel_id: str = None) -> bool:
     """
-    Return True if this channel had 0 unlisted videos on the last cycle
-    AND either its WSP 15 complete-channel timeout (6h -> 12h) or its adaptive
-    empty-audit cooldown hasn't expired yet.
+    Return True if this channel is currently in its WSP 15 complete-channel timeout (6h -> 12h),
+    OR had 0 unlisted videos on the last cycle and its adaptive empty-audit cooldown hasn't expired yet.
 
     Channels that had videos (even if all were already-scheduled "skips")
-    are NEVER skipped — new uploads could appear at any time.
+    are NEVER skipped unless explicitly placed in complete-channel timeout.
     """
-    if not _is_verified_empty_channel(channel_key, cache, channel_id=channel_id):
-        return False
     try:
         from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
             is_channel_in_complete_timeout,
@@ -195,6 +192,8 @@ def _should_skip_channel(channel_key: str, cache: dict, *, channel_id: str = Non
             return True
     except Exception:
         pass
+    if not _is_verified_empty_channel(channel_key, cache, channel_id=channel_id):
+        return False
     entry = cache.get(channel_key) or {}
     last_ts = entry.get("last_checked_ts", 0)
     elapsed = _time.time() - last_ts
@@ -313,12 +312,25 @@ def _refill_rotation(channels, target, *, schedule_cache: Optional[dict] = None)
             observed[key] = None
         logger.info("[ROTATION] %s confirmed_future=%s minimum=%d", key, observed[key], target)
 
+    def _in_complete_timeout(key, native):
+        try:
+            from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                is_channel_in_complete_timeout,
+            )
+            in_to, _ = is_channel_in_complete_timeout(key, channel_id=native)
+            return bool(in_to)
+        except Exception:
+            return False
+
     if not isinstance(schedule_cache, dict) or not schedule_cache:
-        return sorted(channels, key=lambda key: min(observed[key] or 0, target)), observed
+        return sorted(
+            channels,
+            key=lambda key: (1 if _in_complete_timeout(key, native_by_key.get(key)) else 0, min(observed[key] or 0, target)),
+        ), observed
 
     def _workload_key(key):
         native = native_by_key.get(key)
-        is_empty = _is_verified_empty_channel(key, schedule_cache, channel_id=native)
+        is_empty = _is_verified_empty_channel(key, schedule_cache, channel_id=native) or _in_complete_timeout(key, native)
         entry = schedule_cache.get(key) if isinstance(schedule_cache.get(key), dict) else {}
         cached_unlisted = 0
         if native and entry.get("channel_id") == native:

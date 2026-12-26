@@ -4618,8 +4618,52 @@ class YouTubeStudioDOM:
             return {"ok": False, "status": "appeal_submit_readback_timeout"}
 
         after = self.inspect_earnings_notice_state(channel_id, video_id)
+        provider_confirmed = bool(after.get("under_review")) or (
+            after.get("earnings_notice") is None and not after.get("appeal_button_present")
+        )
+        if (
+            not provider_confirmed
+            and callable(getattr(self.driver, "refresh", None))
+            and self.driver.current_window_handle == active_handle
+        ):
+            try:
+                self.driver.refresh()
+                refresh_deadline = time_module.monotonic() + 6.0
+                while time_module.monotonic() < refresh_deadline:
+                    time_module.sleep(max(0.25, self.human_delay(0.6, 0.1)))
+                    snap = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+                    try:
+                        detail_identity(snap, channel_id, video_id)
+                    except Exception:
+                        continue
+                    if snap.get("prompt_open") is False and snap.get("save_disabled") is True:
+                        break
+                after = self.inspect_earnings_notice_state(channel_id, video_id)
+                provider_confirmed = bool(after.get("under_review")) or (
+                    after.get("earnings_notice") is None and not after.get("appeal_button_present")
+                )
+            except Exception as refresh_exc:
+                logger.warning("[DOM][NO-AD-APPEAL] Post-submit provider reload readback failed: %s", refresh_exc)
+
+        if not provider_confirmed:
+            logger.warning(
+                "[DOM][NO-AD-APPEAL] Appeal click did not produce provider Under-review/cleared readback for %s (post_notice=%r, appeal_btn=%s)",
+                video_id,
+                after.get("notice_text"),
+                after.get("appeal_button_present"),
+            )
+            return {
+                "ok": False,
+                "status": "appeal_provider_unconfirmed",
+                "provider_verified": False,
+                "post_earnings_notice": after.get("earnings_notice"),
+                "post_notice_text": after.get("notice_text", ""),
+                "appeal_button_present": after.get("appeal_button_present"),
+                "under_review": after.get("under_review"),
+            }
+
         logger.info(
-            "[DOM][NO-AD-APPEAL] Submitted human review request for %s (post_notice=%r, appeal_btn=%s)",
+            "[DOM][NO-AD-APPEAL] Provider-confirmed human review request for %s (post_notice=%r, appeal_btn=%s)",
             video_id,
             after.get("notice_text"),
             after.get("appeal_button_present"),
@@ -4627,6 +4671,7 @@ class YouTubeStudioDOM:
         return {
             "ok": True,
             "status": "appeal_submitted",
+            "provider_verified": True,
             "post_earnings_notice": after.get("earnings_notice"),
             "post_notice_text": after.get("notice_text", ""),
             "appeal_button_present": after.get("appeal_button_present"),

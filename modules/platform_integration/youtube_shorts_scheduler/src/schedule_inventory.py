@@ -93,12 +93,18 @@ const nativeIds = Array.from(new Set(nativeLocations.filter(value => typeof valu
 const text = list ? (list.innerText || '') : '';
 const loading = all(list, '[aria-busy="true"], tp-yt-paper-spinner[active]').some(visible);
 const painted = n => n && n.getBoundingClientRect().height > 0 && getComputedStyle(n).visibility === 'visible';
-const emptyHeaders = all(list, '.video-table-content .no-content .no-content-header-with-filter').filter(painted);
+const emptyHeaders = all(
+    list,
+    '.video-table-content .no-content .no-content-header-with-filter, ' +
+    '.video-table-content .no-content .no-content-header, ' +
+    '.no-content-header-with-filter, .no-content-header'
+).filter(painted);
 const noPaging = !all(document, 'ytcp-table-footer,#navigate-after,#navigate-before').some(painted)
     && ![next, previous].some(painted);
 const route = new URL(window.location.href);
 const globalEmpty = !loading && rows.length === 0 && noPaging && painted(list) && painted(filter)
-    && emptyHeaders.length === 1 && emptyHeaders[0].innerText.trim() === 'No matching videos'
+    && emptyHeaders.length === 1
+    && ['No matching videos', 'No content available'].includes(emptyHeaders[0].innerText.trim())
     && [...route.searchParams.keys()].every(k => k === 'filter' || k === 'sort') && !route.hash;
 
 return {
@@ -114,7 +120,7 @@ return {
     chip_texts: chips.map(el => (el.innerText || el.textContent || '').trim()),
     search_text: (first(filter, 'input#text-input') || {}).value || '',
     loading: loading,
-    empty: rows.length === 0 && !!list && /(^|\n)\s*(No videos found|No matching videos|No videos)\s*(\n|$)/i.test(text),
+    empty: rows.length === 0 && !!list && /(^|\n)\s*(No videos found|No matching videos|No content available|No videos)\s*(\n|$)/i.test(text),
     next_page: next && visible(next) ? !(next.disabled || next.hasAttribute('disabled') || next.getAttribute('aria-disabled') === 'true') : null,
     previous_page: previous && visible(previous) ? !(previous.disabled || previous.hasAttribute('disabled') || previous.getAttribute('aria-disabled') === 'true') : null,
     rows: rows.map(row => {
@@ -541,6 +547,25 @@ def _collect_unlisted(dom, channel_id, title, *, max_pages, all_shorts, should_s
             if not isinstance(page, dict):
                 result['reason'] = 'page_snapshot_invalid'
                 return result
+            if (
+                page_number == 1
+                and page.get('native_filtered_empty') is True
+                and page.get('empty') is True
+                and not (page.get('rows') or ())
+                and page.get('previous_page') is None
+                and page.get('next_page') is None
+            ):
+                import time
+                first_handle = getattr(dom.driver, 'current_window_handle', None)
+                time.sleep(0.25)
+                if (
+                    isinstance(first_handle, str)
+                    and bool(first_handle)
+                    and dom.driver.current_window_handle == first_handle
+                    and dom.driver.execute_script(SCHEDULED_PAGE_SCRIPT) == page
+                    and dom.driver.current_window_handle == first_handle
+                ):
+                    page = dict(page, previous_page=False, next_page=False)
             # Content-free observations help diagnose a real page without copying
             # channel/video identifiers, titles, search input or native page text.
             diagnostics = result['diagnostics']
@@ -653,7 +678,7 @@ return {
     chip_texts: chips.map(el => (el.innerText || el.textContent || '').trim()),
     search_text: (first(filter, 'input#text-input') || {}).value || '',
     loading: loading,
-    empty: rows.length === 0 && !!list && /(^|\n)\s*(No videos found|No matching videos|No videos)\s*(\n|$)/i.test(text),
+    empty: rows.length === 0 && !!list && /(^|\n)\s*(No videos found|No matching videos|No content available|No videos)\s*(\n|$)/i.test(text),
     next_page: next && visible(next) ? !(next.disabled || next.hasAttribute('disabled') || next.getAttribute('aria-disabled') === 'true') : False,
     previous_page: previous && visible(previous) ? !(previous.disabled || previous.hasAttribute('disabled') || previous.getAttribute('aria-disabled') === 'true') : False,
     rows: rows.map(row => {

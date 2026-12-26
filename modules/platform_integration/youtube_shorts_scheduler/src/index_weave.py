@@ -682,6 +682,18 @@ def _weave_ask_hashtags(
     return candidate
 
 
+def _finalize_metadata_context(channel_key: str, new_title: str, new_description: str) -> MetadataContext:
+    """Apply COPPA child-safe sanitization when channel_key is a made_for_kids channel."""
+    try:
+        from modules.infrastructure.shared_utilities.youtube_channel_registry import is_coppa_kids_channel
+        if is_coppa_kids_channel(channel_key=channel_key):
+            from modules.ai_intelligence.video_indexer.src.copy_review import sanitize_coppa_kids_metadata
+            new_title, new_description = sanitize_coppa_kids_metadata(new_title, new_description)
+    except Exception:
+        pass
+    return MetadataContext(new_title=new_title, new_description=new_description, used_index=True)
+
+
 def build_index_metadata_context(
     *,
     channel_key: str,
@@ -743,7 +755,7 @@ def build_index_metadata_context(
                         body, payload, channel_key, original_description=base_description,
                         rsi_enhance=rsi_enhance, base_dir=base_dir, content_type=content_type,
                     )
-                    return MetadataContext(new_title=new_title, new_description=body, used_index=True)
+                    return _finalize_metadata_context(channel_key, new_title, body)
                 if reason:
                     return None
             if enhance_description and (seo_enhance_enabled() or rsi_enhance):
@@ -765,6 +777,7 @@ def build_index_metadata_context(
                             seo_issues=seo_issues,
                             allow_title_upgrade=bool(inform_title or seo_enhance_enabled() or rsi_enhance),
                             allow_description_upgrade=True,
+                            channel_key=channel_key,
                         )
                         seo_desc = _weave_ask_hashtags(
                             seo_desc,
@@ -775,7 +788,7 @@ def build_index_metadata_context(
                             base_dir=base_dir,
                             content_type=content_type,
                         )
-                        return MetadataContext(new_title=seo_title, new_description=seo_desc, used_index=True)
+                        return _finalize_metadata_context(channel_key, seo_title, seo_desc)
                     except ValueError:
                         pass
             if enhance_description:
@@ -788,7 +801,7 @@ def build_index_metadata_context(
                 description = base_description
         except ValueError:
             return None
-        return MetadataContext(new_title=original_title, new_description=description, used_index=True)
+        return _finalize_metadata_context(channel_key, original_title, description)
 
     evidence = validated_video_evidence(idx, video_id)
     if evidence is None:
@@ -839,11 +852,7 @@ def build_index_metadata_context(
         logger.info("[INDEX-WEAVE] Metadata exceeds platform limits for %s", video_id)
         return None
 
-    return MetadataContext(
-        new_title=new_title,
-        new_description=new_description,
-        used_index=True,
-    )
+    return _finalize_metadata_context(channel_key, new_title, new_description)
 
 
 def update_index_after_schedule(

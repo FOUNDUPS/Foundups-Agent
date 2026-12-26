@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1996,
+  "total_tests": 1997,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -26422,6 +26422,19 @@
       "description": "Unit tests for the reschedule_plan SKILLz + reschedule_planner (Mode B Phase 1).\n\nSlice: SHORTS_RESCHEDULE_PLAN_PHASE1\n\nModel under test\n----------------\nGiven the persisted per-channel schedule tracker (date -> count, date -> [ids]),\ncompute a dry-run REBALANCE PLAN: for any day with count > HARD_CAP_PER_DAY, move\nthe excess (count - cap) onto the nearest under-target upcoming days, into US-ET\npeak slots converted to the channel tz, NEVER exceeding the cap on a target day.\n\nThese tests are mock"
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_s15_coppa_and_rotation_flow",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_s15_coppa_and_rotation_flow.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline regression suite for YT-DAE-S15: COPPA policy, passive tab cleanup, 0-page recovery, and rotation flow."
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_saved_schedule_observation",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_saved_schedule_observation.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
@@ -26456,7 +26469,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_schedule_include_private.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,

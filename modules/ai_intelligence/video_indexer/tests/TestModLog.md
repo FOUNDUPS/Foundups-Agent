@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-27 — Default-Off Appeal Gate, COPPA Appeal Refusal & Provider-Verified Appeal Readback (`YT-DAE-S15`)
+
+- Extended `test_s14_no_ad_reframe_and_appeal.py` (8 offline cases) with `test_no_ad_appeal_default_off_and_coppa_disallowed` and reload-backed `appeal_provider_unconfirmed` fail-closed verification in `test_submit_no_ad_earnings_appeal_dom_flow_and_fail_closed_cancel`. WSP 5, 22, 84, 97.
+
 ## 2026-12-26 — `"No ad earnings"` Ask Studio Reframing, Hashtag Weave & Automated Studio Appeal (`YT-DAE-S14`)
 
 - Added `test_s14_no_ad_reframe_and_appeal.py` (7 offline cases): title-free `build_no_ad_reframe_ask_prompt` safety, `compose_no_ad_reframe_copy` advertiser-safe hashtag/chapter/link composition, `studio_monetization_appeals` duplicate-appeal prevention + Memex unappealed `no_ad_earnings` release & `recheck_after_seconds` TTL, `YouTubeStudioDOM.submit_no_ad_earnings_appeal` (`ytpp-limited-ads-appeal-dialog` `#ack-checkbox` unlock + fail-closed `Cancel`), `execute_no_ad_reframe_and_appeal` idempotency, `YouTubeShortsScheduler._check_or_reframe_studio_notice`, and additional missing-caption prose variants. WSP 5, 22, 84, 97.

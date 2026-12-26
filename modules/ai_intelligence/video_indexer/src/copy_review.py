@@ -15,10 +15,76 @@ def review_enabled():
     return os.getenv("YT_STUDIO_COPY_REVIEW", "0").strip().lower() in {"1", "true", "yes", "on"}
 
 
-def no_ad_appeal_enabled() -> bool:
-    """True in live DAE runtime (or when YT_AUTO_REFRAME_AND_APPEAL_NO_AD=1/true); deterministic False in unconfigured pytest."""
-    from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import runtime_feature_default
-    return runtime_feature_default("YT_AUTO_REFRAME_AND_APPEAL_NO_AD", True)
+def no_ad_appeal_enabled(*, channel_id: str = "", channel_key: str = "", channel_entry=None) -> bool:
+    """Explicit default-OFF opt-in gate (YT_AUTO_REFRAME_AND_APPEAL_NO_AD=1/true); always False on COPPA kids channels."""
+    raw = os.getenv("YT_AUTO_REFRAME_AND_APPEAL_NO_AD", "0").strip().lower()
+    if raw not in {"1", "true", "yes", "on"}:
+        return False
+    if channel_id or channel_key or isinstance(channel_entry, dict):
+        try:
+            from modules.infrastructure.shared_utilities.youtube_channel_registry import is_coppa_kids_channel
+            if is_coppa_kids_channel(channel_id=channel_id, channel_key=channel_key, channel_entry=channel_entry):
+                return False
+        except Exception:
+            pass
+    return True
+
+
+_COPPA_DISALLOWED_CTA_PATTERNS = (
+    re.compile(r"(?i)\b(?:leave|drop|write|post)\s+(?:a\s+|your\s+)?comments?\b[^.\n!]*[.!]?"),
+    re.compile(r"(?i)\bcomment\s+(?:down\s+)?below\b[^.\n!]*[.!]?"),
+    re.compile(r"(?i)\blet\s+(?:us|me)\s+know\s+in\s+the\s+comments\b[^.\n!]*[.!]?"),
+    re.compile(r"(?i)\b(?:turn\s+on|ring|hit|smash)\s+(?:the\s+|all\s+)?(?:notification\s+bell|notifications|bell)\b[^.\n!]*[.!]?"),
+    re.compile(r"(?i)\b(?:follow|dm|message)\s+(?:us|me)\s+on\b[^.\n!]*[.!]?"),
+    re.compile(r"(?i)\bjoin\s+(?:our|the)\s+(?:discord|patreon|telegram)\b[^.\n!]*[.!]?"),
+)
+
+
+def sanitize_coppa_kids_metadata(title: str, description: str) -> tuple:
+    """Sanitize title and description for COPPA made_for_kids channels while preserving index blocks intact."""
+    clean_title = str(title or "").strip()
+    for pat in _COPPA_DISALLOWED_CTA_PATTERNS:
+        clean_title = pat.sub("", clean_title)
+    clean_title = re.sub(r"(?i)(?:https?://|www\.)\S+", "", clean_title)
+    clean_title = " ".join(clean_title.split()).strip(" -–—|,:;") or str(title or "").strip()
+
+    raw_desc = str(description or "")
+    ask_block = ""
+    m2m_block = ""
+    working = raw_desc
+    if "[Ask Studio video index " in working and "[/Ask Studio video index]" in working:
+        head_a, _, rest_a = working.partition("[Ask Studio video index ")
+        inner_a, _, tail_a = rest_a.partition("[/Ask Studio video index]")
+        ask_block = f"[Ask Studio video index {inner_a}[/Ask Studio video index]"
+        working = f"{head_a.rstrip()}\n{tail_a.lstrip()}".strip()
+    if "\n\nM2M_CONTEXT\n" in working:
+        head_m, _, tail_m = working.rpartition("\n\nM2M_CONTEXT\n")
+        m2m_block = f"M2M_CONTEXT\n{tail_m}"
+        working = head_m
+
+    cleaned_lines = []
+    for raw_line in working.splitlines():
+        line = raw_line
+        for pat in _COPPA_DISALLOWED_CTA_PATTERNS:
+            line = pat.sub("", line)
+        line = re.sub(r"(?i)(?:https?://|www\.)\S+", "", line)
+        tokens = []
+        for tok in line.split():
+            low_tok = tok.casefold()
+            if any(bad in low_tok for bad in _ADVERTISER_UNSAFE_TAG_TOKENS):
+                continue
+            tokens.append(tok)
+        rebuilt = " ".join(tokens).strip()
+        if rebuilt:
+            cleaned_lines.append(rebuilt)
+        elif cleaned_lines and cleaned_lines[-1] != "":
+            cleaned_lines.append("")
+
+    while cleaned_lines and cleaned_lines[-1] == "":
+        cleaned_lines.pop()
+    prose_body = "\n".join(cleaned_lines).strip()
+    parts = [p for p in (prose_body, ask_block, m2m_block) if p]
+    return clean_title, "\n\n".join(parts)
 
 
 def _fingerprint(text):
@@ -324,18 +390,28 @@ def build_seo_ask_prompt(
              "and a crisp 2-sentence above-the-fold viewer_description (110-240 chars) grounded strictly in the clip."
     )
     voice_clause = ""
+    is_kids_entry = False
     if isinstance(channel_entry, dict):
         ch_name = " ".join(str(channel_entry.get("name") or "").split()).replace('"', "'")
-        shorts_cfg = channel_entry.get("shorts") or {}
-        if shorts_cfg.get("made_for_kids") is True:
-            voice_clause = f" Channel is {ch_name} (family-friendly kids storytime tone; no adult/political framing)."
+        try:
+            from modules.infrastructure.shared_utilities.youtube_channel_registry import is_coppa_kids_channel
+            is_kids_entry = is_coppa_kids_channel(channel_entry=channel_entry)
+        except Exception:
+            is_kids_entry = (channel_entry.get("shorts") or {}).get("made_for_kids") is True
+        if is_kids_entry:
+            voice_clause = (
+                f" Channel is {ch_name} (COPPA made_for_kids children's channel: family-friendly kids storytime tone; "
+                "do NOT include 'comment below', notification-bell CTAs, external social links, or adult/political framing)."
+            )
         elif ch_name:
             voice_clause = f" Align tone with channel {ch_name} while staying 100% faithful to this video's actual audio/visuals."
 
     clean_winners = [
         " ".join(str(t).split()).replace('"', "'")
         for t in (winning_topics or ())
-        if isinstance(t, str) and str(t).strip()
+        if isinstance(t, str)
+        and str(t).strip()
+        and (not is_kids_entry or not any(bad in str(t).casefold() for bad in _ADVERTISER_UNSAFE_TAG_TOKENS))
     ][:4]
     cohort_clause = (
         f" Where factually relevant to this video, weave natural phrasing related to top channel themes ({', '.join(clean_winners)})."
@@ -363,10 +439,20 @@ def compose_seo_copy(
     seo_issues=(),
     allow_title_upgrade: bool = True,
     allow_description_upgrade: bool = True,
+    channel_id: str = "",
+    channel_key: str = "",
 ):
     """Compose upgraded (title, indexed_description) from a verified Ask Studio payload."""
     from .ask_answer import _has_content, answer_summary, indexed_description
     from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import metadata_audit_issues
+
+    is_kids = False
+    if channel_id or channel_key:
+        try:
+            from modules.infrastructure.shared_utilities.youtube_channel_registry import is_coppa_kids_channel
+            is_kids = is_coppa_kids_channel(channel_id=channel_id, channel_key=channel_key)
+        except Exception:
+            is_kids = False
 
     if not answer_summary(payload, video_id):
         raise ValueError("unbound_answer")
@@ -397,10 +483,12 @@ def compose_seo_copy(
         if tail_after:
             authored = f"{authored}\n{tail_after}".strip() if authored else tail_after
 
-    links = list(dict.fromkeys(re.findall(r"(?i)(?:https?://|www\.)[^\s<>]+", authored)))
+    links = [] if is_kids else list(dict.fromkeys(re.findall(r"(?i)(?:https?://|www\.)[^\s<>]+", authored)))
     existing_tags = list(dict.fromkeys(re.findall(r"(?<!\w)#\w{2,60}", authored)))
     viewer_desc = str(answer.get("viewer_description") or "").strip() or (answer_summary(payload, video_id) or "").strip()
     viewer_desc = re.sub(r"[<>]+", "", viewer_desc).strip()
+    if is_kids and viewer_desc:
+        _, viewer_desc = sanitize_coppa_kids_metadata("", viewer_desc)
 
     body = authored
     if allow_description_upgrade:
@@ -422,6 +510,9 @@ def compose_seo_copy(
             chapters = build_youtube_chapters(answer.get("segments") or ())
             if chapters:
                 body = f"{body.rstrip()}\n\n{chapters}".strip() if body.strip() else chapters
+
+    if is_kids:
+        new_title, body = sanitize_coppa_kids_metadata(new_title, body)
 
     final_desc = indexed_description(body, payload, video_id)
     if metadata_audit_issues(new_title, final_desc):
@@ -472,7 +563,15 @@ def select_related_longform_video(
     if not isinstance(channel_key, str) or not channel_key.strip() or not short_video_id:
         return None
     from modules.platform_integration.youtube_shorts_scheduler.src.index_weave import get_index_base_dir
-    from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
+    from modules.infrastructure.shared_utilities.youtube_channel_registry import (
+        get_channel_by_key,
+        is_coppa_kids_channel,
+    )
+    if (
+        is_coppa_kids_channel(channel_key=channel_key)
+        and os.getenv("YT_COPPA_ALLOW_RELATED_VIDEO", "0").strip().lower() not in {"1", "true", "yes", "on"}
+    ):
+        return None
 
     root = Path(base_dir) if base_dir is not None else get_index_base_dir()
     ch_dir = root / channel_key.strip().lower()

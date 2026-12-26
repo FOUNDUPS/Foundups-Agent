@@ -217,6 +217,57 @@ def should_live_chat_defer_studio(
 
 
 _EDITOR_TAB_URL_RE = re.compile(r"^https://studio\.youtube\.com/video/[\w-]{11}/edit")
+_PASSIVE_AUXILIARY_TAB_URL_RE = re.compile(
+    r"^(?:"
+    r"about:blank(?:[#?].*)?|"
+    r"(?:chrome|edge)://newtab/?(?:[#?].*)?|"
+    r"https://ntp\.msn\.com/(?:edge/ntp)?.*|"
+    r"https://www\.msn\.com/spartan/ntp.*|"
+    r"https://support\.google\.com/youtube/(?:answer|topic|community)?.*"
+    r")$",
+    re.IGNORECASE,
+)
+
+
+def is_passive_auxiliary_tab_url(url: Any) -> bool:
+    """True only for passive browser new-tab pages and YouTube Help / COPPA documentation tabs."""
+    raw = str(url or "").strip()
+    if not raw:
+        return False
+    return bool(_PASSIVE_AUXILIARY_TAB_URL_RE.match(raw))
+
+
+def close_passive_auxiliary_tabs(
+    driver: Any,
+    auxiliary_pages: Sequence[Mapping[str, Any]],
+    *,
+    keep_handle: str,
+) -> Dict[str, Any]:
+    """Close verified passive auxiliary tabs (e.g. Studio COPPA help popups or NTP) and focus keep_handle."""
+    handles = list(getattr(driver, "window_handles", ()) or ())
+    if not keep_handle or keep_handle not in handles:
+        return {"ok": False, "reason": "keep_handle_missing", "closed": 0}
+    extras = [
+        p for p in (auxiliary_pages or ())
+        if isinstance(p, Mapping) and p.get("id") in handles and str(p.get("id")) != keep_handle
+    ]
+    for page in extras:
+        if not is_passive_auxiliary_tab_url(page.get("url")):
+            return {"ok": False, "reason": "non_passive_auxiliary_tab_open", "closed": 0}
+    closed = 0
+    for page in extras:
+        hid = str(page["id"])
+        if hid not in list(getattr(driver, "window_handles", ()) or ()):
+            continue
+        driver.switch_to.window(hid)
+        live_url = str(getattr(driver, "current_url", "") or "")
+        if not is_passive_auxiliary_tab_url(live_url):
+            driver.switch_to.window(keep_handle)
+            return {"ok": False, "reason": "auxiliary_tab_mutated", "closed": closed}
+        driver.close()
+        closed += 1
+    driver.switch_to.window(keep_handle)
+    return {"ok": True, "handle": keep_handle, "closed": closed}
 _PASSIVE_TAB_BUSY_JS = r"""
 const modal = [...document.querySelectorAll('tp-yt-paper-dialog#dialog, dialog[open], [aria-modal="true"]')]
     .some(el => el.getClientRects?.().length && getComputedStyle(el).display !== 'none');

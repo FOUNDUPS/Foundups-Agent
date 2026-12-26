@@ -1,5 +1,10 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-27 — COPPA Child-Safe Metadata Sanitization, Default-Off Appeal Gate & Provider Reconciliation (`YT-DAE-S15`)
+
+- **Default-Off & COPPA-Gated Appeal Policy (`src/copy_review.py`, `src/studio_ask_indexer.py`)**: Reconciled `S14` non-author review by making `no_ad_appeal_enabled` an explicit default-OFF opt-in gate (`YT_AUTO_REFRAME_AND_APPEAL_NO_AD=1/true`) that always returns `False` on COPPA `made_for_kids: True` channels, and guarded `execute_no_ad_reframe_and_appeal` with fail-closed `coppa_made_for_kids_appeal_disallowed`.
+- **COPPA Child-Safe Copy & Related-Video Suppression (`src/copy_review.py`)**: Added `sanitize_coppa_kids_metadata` (stripping `"comment below"` / notification-bell CTAs, external social URLs, and adult tokens while preserving signed `[Ask Studio video index ...]` and `M2M_CONTEXT` blocks), hardened `build_seo_ask_prompt` and `compose_seo_copy` for `is_coppa_kids_channel`, and disabled `select_related_longform_video` by default on COPPA channels. WSP 15, 22, 50, 84, 97.
+
 ## 2026-12-26 — `"No ad earnings"` Ask Studio Reframing, Advertiser-Safe Hashtags & Automated Monetization Appeal (`YT-DAE-S14`)
 
 - **Advertiser-Safe Reframe Prompt, Copy Composer & Appeal Ledger (`src/copy_review.py`, `src/ask_answer.py`)**: Added `no_ad_appeal_enabled` (`YT_AUTO_REFRAME_AND_APPEAL_NO_AD`), `studio_monetization_appeals` SQLite ledger (`record_monetization_appeal`, `get_appeal_record`, `has_submitted_appeal`, `pending_no_ad_reviews`), single-line `build_no_ad_reframe_ask_prompt` (omitting raw inherited parent-livestream titles so profanity/trigger words never trip Ask Studio's prompt filter), `build_advertiser_safe_hashtags`, and `compose_no_ad_reframe_copy` (weaving clip-specific reframed title, advertiser-safe description, `0:00` chapters for `upload` clips, preserved links, topic + channel `#hashtags`, and signed `[Ask Studio video index ...]`). Added extra Studio missing-caption prose variants in `ask_answer.py`.

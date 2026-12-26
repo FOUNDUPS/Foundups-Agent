@@ -127,6 +127,7 @@ def extract_top_performer_insights(
     *,
     cohort: Optional[Dict[str, Any]] = None,
     base_dir: Optional[Path] = None,
+    now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """Inspect higher-viewed videos on the channel to extract winning hashtags, topics, and title traits."""
     cohort = cohort or compute_relative_view_cohort(rows)
@@ -169,7 +170,7 @@ def extract_top_performer_insights(
                             if len(cleaned) >= 2:
                                 tag_weights[f"#{cleaned}"] += weight
 
-    lift_summary = evaluate_rsi_lift(channel_key, rows, base_dir=base_dir)
+    lift_summary = evaluate_rsi_lift(channel_key, rows, base_dir=base_dir, now=now)
     for tag, lift_bonus in (lift_summary.get("positive_hashtag_lift") or {}).items():
         if isinstance(tag, str) and isinstance(lift_bonus, (int, float)) and lift_bonus > 0:
             tag_weights[tag] += max(1, int(round(lift_bonus)))
