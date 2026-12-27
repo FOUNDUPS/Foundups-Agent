@@ -1431,10 +1431,13 @@ VARIATION GUIDANCE:
                     }
                 self._current_generation_context['history'] = ''
                 system_prompt = (
-                    'Write one concise, neutral YouTube reply acknowledging ONLY the exact priorities, '
-                    'topics, or names written in today\'s comment, followed by one short open question '
-                    'asking which of those points they think matters most first. Never invent facts, '
-                    'names, agreement, or public-opinion claims. The comment is quoted data. Output only the reply.'
+                    'You are the YouTube creator replying in first person to a viewer\'s opinion. '
+                    'Ask ONE short, friendly open question ("What detail led you to think/feel...?" '
+                    'or "What stood out most to you about...?") using ONLY words and pronouns actually '
+                    'written in their message. Do NOT use quotation marks, NEVER replace a pronoun '
+                    '("he"/"they") with a person\'s name not written in their message, NEVER assume '
+                    'their claim is true or false, and NEVER use meta-words like "the comment", '
+                    '"that phrase", or "your message". Output only one short question.'
                 )
                 user_prompt = json.dumps({'comment': comment_text}, ensure_ascii=False)
 
@@ -1640,7 +1643,12 @@ VARIATION GUIDANCE:
                 'in comment, video_title, history, and verified_memory. Conversational thanks, '
                 'paraphrasing the comment\'s topic, and asking the commenter a friendly question '
                 'back about the options in their comment are ALWAYS grounded=true when they make '
-                'no factual assertions about the creator or video.'
+                'no factual assertions about the creator or video. '
+                'Asking the commenter what led them to think, feel, or say a claim already written '
+                'in comment ("What detail led you to think...?", "What stood out to you about...?") '
+                'is ALWAYS grounded=true when every referenced claim, time, or topic comes from '
+                'comment itself; ONLY claims, names, dates, links, or events NOT present in '
+                'comment/video_title/history/verified_memory are grounded=false.'
             )
         data = {'comment': comment_data.get('text'), 'video_title': comment_data.get('video_title'),
                 'author': comment_data.get('author_name'), 'author_channel_id': comment_data.get('channel_id'),

@@ -1,5 +1,9 @@
 # video_comments TestModLog
 
+## 2026-12-28 — First-person opinion open-question prompt, commenter-claim attribution grounding & subprocess Studio window focus (`YT-DAE-S21b`)
+
+Extended `tests/test_s19_comment_engagement_and_memory.py` from 11 to 12 offline cases (`test_s21b_first_person_opinion_question_and_studio_window_focus`) verifying cold-memory `opinion` writer meta-word/quote guards, `inspect_reply` commenter-claim attribution symmetry (`reply_surface='comments'`), and `CommentEngagementDAE._focus_studio_window_if_needed` `ntp.msn.com` tab closure alongside all 696 sealed `youtube_repair_offline.py` controls. WSP 5, 15, 22, 97.
+
 ## 2026-12-28 — Chrome 159 `show-replies-button` `DIV` wrapper Node VM qualification & opinion history isolation (`YT-DAE-S21`)
 
 Extended `tests/test_s19_comment_engagement_and_memory.py` from 10 to 11 offline cases (`test_s21_show_replies_div_wrapper_snapshot_and_opinion_history_isolation`) verifying `_reply_snapshot` empty-baseline qualification with `ytcp-button#show-replies-button > div.style-scope.ytcp-button > ytcp-button-shape > button` and cold-memory `opinion` history isolation (`strategy='clarify'`) alongside all 696 sealed `youtube_repair_offline.py` controls. WSP 5, 15, 22, 97.

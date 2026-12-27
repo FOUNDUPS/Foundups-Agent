@@ -785,6 +785,39 @@ class CommentEngagementDAE:
         if callable(to_thread):
             return bool(await to_thread(_probe_and_load))
         return _probe_and_load()
+
+    def _focus_studio_window_if_needed(self) -> None:
+        """Focus active studio.youtube.com window handle and prune auxiliary browser NTP tabs."""
+        drv = getattr(self, "driver", None)
+        raw_drv = getattr(drv, "_driver", None) or drv
+        if raw_drv is None:
+            return
+        try:
+            from urllib.parse import urlsplit as _urlsplit
+            handles = list(getattr(raw_drv, "window_handles", None) or [])
+            if len(handles) <= 1:
+                return
+            studio_h = None
+            ntp_handles = []
+            for h in handles:
+                raw_drv.switch_to.window(h)
+                cur_u = str(getattr(raw_drv, "current_url", "") or "").strip()
+                parsed_h = _urlsplit(cur_u).hostname
+                if parsed_h == "studio.youtube.com" and studio_h is None:
+                    studio_h = h
+                elif parsed_h == "ntp.msn.com" or cur_u in (
+                    "about:blank", "edge://newtab/", "edge://newtab", "chrome://newtab/", "chrome://newtab"
+                ):
+                    ntp_handles.append(h)
+            if studio_h is not None:
+                for nh in ntp_handles:
+                    if nh != studio_h:
+                        raw_drv.switch_to.window(nh)
+                        raw_drv.close()
+                raw_drv.switch_to.window(studio_h)
+                logger.info(f"[DAE-CONNECT] Focused Studio tab and closed {len(ntp_handles)} auxiliary blank/NTP tab(s)")
+        except Exception as exc:
+            logger.debug(f"[DAE-CONNECT] Studio tab focus check skipped: {exc}")
     
     async def navigate_to_inbox(self) -> None:
         """

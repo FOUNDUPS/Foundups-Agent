@@ -417,6 +417,7 @@ Or use individual switches for custom configuration.
         logger.info(f"[DAEMON][DAE-CONNECT] 🔌 Connecting to {browser_type} (port {args.browser_port})...")
         await dae.connect()
         logger.info(f"[DAEMON][DAE-CONNECT] ✅ Connected successfully")
+        dae._focus_studio_window_if_needed()
         if not args.no_reply and not args.no_intelligent_reply:
             await dae._ensure_reply_model_resident()
 
