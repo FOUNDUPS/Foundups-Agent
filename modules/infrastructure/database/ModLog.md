@@ -3,8 +3,9 @@
 ## 2026-12-27 · HoloIndex post-merge task transitions
 
 The four public AgentDB methods for claiming, starting, failing and completing a
-post-merge task now delegate to two database modules. The file ceiling falls
-from 2,634 to 2,362 lines and the AgentDB class ceiling from 2,507 to 2,238.
+post-merge task now delegate to the existing HoloIndex task lifecycle module.
+The file ceiling falls from 2,634 to 2,360 lines and the AgentDB class ceiling
+from 2,507 to 2,238. The existing runtime manifest byte limit still applies.
 The database still needs a smaller independent-assurance implementation. The
 existing September 30 exemption remains expired.
 

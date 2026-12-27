@@ -107,8 +107,6 @@ CURRENT_SECURITY_RUNTIME_FILES = {
 }
 BOUNDED_DATABASE_SECURITY_FILES = {
     "modules/infrastructure/database/src/holoindex_postmerge_claim_contract.py",
-    "modules/infrastructure/database/src/holoindex_postmerge_claim_transitions.py",
-    "modules/infrastructure/database/src/holoindex_postmerge_completion.py",
     "modules/infrastructure/database/src/signed_worker_assurance_completion.py",
     "modules/infrastructure/database/src/signed_worker_assurance_request.py",
     "modules/infrastructure/database/src/signed_worker_assurance_staging.py",
@@ -338,6 +336,12 @@ def test_new_database_security_files_are_bounded_without_exemption() -> None:
         target = REPO_ROOT / relative_path
         assert len(target.read_text(encoding="utf-8").splitlines()) <= 200
         assert all(size <= 50 for size in _named_sizes(target).values())
+
+
+def test_postmerge_lifecycle_stays_bounded_without_an_exemption() -> None:
+    path = DATABASE_ROOT / "src/holoindex_postmerge_task_namespace.py"
+    assert len(path.read_text(encoding="utf-8").splitlines()) <= 500
+    assert _oversized_function_sizes(path, threshold=50) == {}
 
 
 def test_inherited_agent_db_monolith_has_exact_no_growth_remediation() -> None:

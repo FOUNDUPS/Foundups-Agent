@@ -26,8 +26,6 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from .db_manager import DatabaseManager
 from . import holoindex_postmerge_task_namespace as _postmerge_tasks
-from . import holoindex_postmerge_claim_transitions as _postmerge_claims
-from . import holoindex_postmerge_completion as _postmerge_completion
 from .holoindex_postmerge_claim_contract import MAX_POSTMERGE_CLAIM_LEASE_SECONDS
 from .signed_worker_assignment import assign_signed_worker_task as _assign_signed_worker_task
 from .signed_worker_execution_lease import ensure_execution_lease_schema
@@ -842,7 +840,7 @@ class AgentDB(_postmerge_tasks.HoloIndexPostmergeTaskNamespaceMixin):
         lease_seconds: int = MAX_POSTMERGE_CLAIM_LEASE_SECONDS,
     ) -> str:
         """Claim one exact-SHA task and return its immutable claim ID."""
-        return _postmerge_claims.claim_holoindex_postmerge_task(
+        return _postmerge_tasks.claim_holoindex_postmerge_task(
             self, task_id, agent_id, expected_source=expected_source,
             expected_schema_version=expected_schema_version,
             expected_target_repo_head_sha=expected_target_repo_head_sha,
@@ -859,7 +857,7 @@ class AgentDB(_postmerge_tasks.HoloIndexPostmergeTaskNamespaceMixin):
         claim_binding_digest: str,
     ) -> bool:
         """Consume one exact claim before any post-merge authority effect."""
-        return _postmerge_claims.start_holoindex_postmerge_execution(
+        return _postmerge_tasks.start_holoindex_postmerge_execution(
             self, task_id, agent_id, claim_id=claim_id, claim_binding_digest=claim_binding_digest,
         )
 
@@ -873,7 +871,7 @@ class AgentDB(_postmerge_tasks.HoloIndexPostmergeTaskNamespaceMixin):
         status: str = "failed",
     ) -> bool:
         """Finalize a claimed post-merge task into a bounded failure state."""
-        return _postmerge_claims.fail_holoindex_postmerge_task(
+        return _postmerge_tasks.fail_holoindex_postmerge_task(
             self, task_id, agent_id, claim_id=claim_id,
             claim_binding_digest=claim_binding_digest, status=status,
         )
@@ -891,7 +889,7 @@ class AgentDB(_postmerge_tasks.HoloIndexPostmergeTaskNamespaceMixin):
         claim_binding_digest: str,
     ) -> bool:
         """Atomically publish post-merge proof and finalize its task/request."""
-        return _postmerge_completion.commit_holoindex_postmerge_completion(
+        return _postmerge_tasks.commit_holoindex_postmerge_completion(
             self, task_id=task_id, agent_id=agent_id, request_event_id=request_event_id,
             request_payload_digest=request_payload_digest, completion_event_id=completion_event_id,
             completion_payload=completion_payload, claim_id=claim_id,
