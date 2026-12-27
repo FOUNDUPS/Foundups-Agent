@@ -1208,7 +1208,11 @@ def evaluate_channel_wsp15_spool(
         "channel_id": channel_id,
         "channel_key": channel_key,
         "channel_name": channel_entry.get("name") or channel_key,
-        "browser": (channel_entry.get("browser") or {}).get("preferred_browser", "chrome"),
+        "browser": (
+            (channel_entry.get("browser") or {}).get("preferred_browser")
+            or (channel_entry.get("browser") or {}).get("comment_browser")
+            or ("edge" if (channel_entry.get("browser") or {}).get("preferred_port") == 9223 else "chrome")
+        ),
         "evaluated_at": datetime.now(timezone.utc).isoformat(),
         "evaluated_at_ts": now_val,
         "comments": {

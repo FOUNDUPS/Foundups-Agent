@@ -39,10 +39,10 @@ def test_run_daily_feeder_cycle_filters_by_browser_acquires_pc_video_and_isolate
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     roster = [
-        {"key": "undaodu", "id": "UCfHM9Fw9HD-NwiS0seD_oIA", "browser": {"preferred_browser": "chrome"}, "roles": ["shorts"]},
+        {"key": "undaodu", "id": "UCfHM9Fw9HD-NwiS0seD_oIA", "browser": {"comment_browser": "chrome", "preferred_port": 9222}, "roles": ["shorts"]},
         {"key": "move2japan", "id": "UC-LSSlOZwpGIRIYihaz8zCw", "browser": {"preferred_browser": "chrome"}, "roles": ["shorts"]},
-        {"key": "antifafm", "id": "UCVSmg5aOhP4tnQ9KFUg97qA", "browser": {"preferred_browser": "edge"}, "roles": ["shorts"]},
-        {"key": "us_story_time", "id": "UCfo9NxwyjAQvaVn3cEjXT4g", "browser": {"preferred_browser": "edge"}, "shorts": {"made_for_kids": True}, "roles": ["shorts"]},
+        {"key": "antifafm", "id": "UCVSmg5aOhP4tnQ9KFUg97qA", "browser": {"comment_browser": "edge", "preferred_port": 9223}, "roles": ["shorts"]},
+        {"key": "us_story_time", "id": "UCfo9NxwyjAQvaVn3cEjXT4g", "browser": {"preferred_port": 9223}, "shorts": {"made_for_kids": True}, "roles": ["shorts"]},
     ]
     monkeypatch.setattr(
         "modules.infrastructure.shared_utilities.youtube_channel_registry.get_channels_readonly",
@@ -439,10 +439,14 @@ def test_dae_video_lab_auto_governor_turns_on_and_off_with_backoff_disk_and_anti
     )
     assert p0_task is not None and p0_task["trigger"] == "unlisted_buffer_depleted" and p0_task["mps_score"] == 16
 
-    # 4. Saturated unlisted backlog (>= max_unlisted_backlog=12) turns Video Lab OFF even in force ('true') mode
+    # 4. Auto-scheduled channel is NOT false-locked by historical channel unlisted count (66), but staging-only is capped at 12
     assert feeder.evaluate_daily_feeder_wsp15_task(
-        ch_entry, unlisted_known=True, unlisted_count=12, total_pipe_deficit=8, ledger=led, now_utc=now,
-        feeder_enabled_override="true",
+        ch_entry, unlisted_known=True, unlisted_count=66, total_pipe_deficit=4, ledger=led, now_utc=now,
+    ) is not None
+    staging_pol = {"schema_version": "video_lab_feeder_policy.v1", "channels": {"move2japan": {"enabled": True, "auto_schedule_upload": False}}}
+    assert feeder.evaluate_daily_feeder_wsp15_task(
+        ch_entry, unlisted_known=True, unlisted_count=12, total_pipe_deficit=8, policy=staging_pol, ledger=led,
+        now_utc=now, feeder_enabled_override="true",
     ) is None
 
     # 5. Failure circuit-breaker & exponential backoff turns OFF during cooldown and trips daily cap at 3 failures
@@ -460,9 +464,9 @@ def test_dae_video_lab_auto_governor_turns_on_and_off_with_backoff_disk_and_anti
     assert (in_b, reason) == (True, "daily_failure_cap_reached")
     assert led.is_in_failure_backoff("move2japan", max_failures_per_day=3, channel_tz="Asia/Tokyo", now_utc=now + timedelta(hours=16)) == (False, None)
 
-    # 6. Low free-disk floor (< min_free_disk_gb) blocks mint before yt-dlp/ffmpeg runs
+    # 6. Low free-disk floor (< min_free_disk_gb) blocks mint before yt-dlp/ffmpeg runs (using real stop_active('scheduling'))
     led_clean = DailyFeederLedger(tmp_path / "disk_ledger.json")
-    monkeypatch.setattr(feeder, "stop_active", lambda _s="global": False)
+    monkeypatch.setenv("YT_AUTOMATION_STOP_FILE", str(tmp_path / "ABSENT_STOP_FILE"))
     monkeypatch.setenv("YT_VIDEO_LAB_MIN_FREE_DISK_GB", "999999")
     low_disk = feeder.execute_daily_channel_mint(ch_entry, staging_dir=tmp_path / "staged", ledger=led_clean, now_utc=now)
     assert low_disk["ok"] is False and low_disk["status"] == "blocked_low_disk_space"
