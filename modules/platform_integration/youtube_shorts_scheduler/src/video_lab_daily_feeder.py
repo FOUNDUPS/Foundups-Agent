@@ -33,6 +33,7 @@ from .video_lab_feeder_policy import (
     resolve_channel_feeder_profile,
 )
 from .video_lab_mint_renderer import (
+    check_free_disk_budget,
     compose_mint_metadata,
     render_mint_candidate_media,
     sanitize_studio_text as _sanitize_studio_text,
@@ -43,11 +44,21 @@ DEFAULT_STAGING_DIR = REPO_ROOT / "memory" / "video_lab" / "daily_staged"
 _compose_mint_metadata = compose_mint_metadata
 
 
-def feeder_runtime_enabled(override: Optional[bool] = None) -> bool:
+def feeder_runtime_mode(override: Optional[bool | str] = None) -> str:
+    """Resolve Video Lab governor mode: ``'off'`` | ``'auto'`` | ``'force'``."""
+    if override is False:
+        return "off"
+    raw = (str(override) if isinstance(override, str) else os.getenv("YT_VIDEO_LAB_DAILY_FEEDER_ENABLED", "false")).strip().lower()
+    if override is True:
+        return "auto" if raw == "auto" else "force"
+    if raw == "auto":
+        return "auto"
+    return "force" if raw in {"1", "true", "yes", "on"} else "off"
+
+
+def feeder_runtime_enabled(override: Optional[bool | str] = None) -> bool:
     """Master runtime switch for DAE daily content minting (default off in offline runs)."""
-    if isinstance(override, bool):
-        return override
-    return os.getenv("YT_VIDEO_LAB_DAILY_FEEDER_ENABLED", "false").strip().lower() in ("1", "true", "yes")
+    return feeder_runtime_mode(override) != "off"
 
 
 def evaluate_daily_feeder_wsp15_task(
@@ -64,44 +75,48 @@ def evaluate_daily_feeder_wsp15_task(
     song_data_root: Optional[Path] = None,
     song_rotation_ledger_path: Optional[Path] = None,
     now_utc: Optional[datetime] = None,
-    feeder_enabled_override: Optional[bool] = None,
+    feeder_enabled_override: Optional[bool | str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Return WSP 15 ``video_lab_daily_mint`` task dict when eligible, else ``None``."""
     from .dae_vitals import score_wsp15
 
-    if not feeder_runtime_enabled(feeder_enabled_override):
+    mode = feeder_runtime_mode(feeder_enabled_override)
+    if mode == "off":
         return None
     profile = resolve_channel_feeder_profile(channel_entry, policy=policy)
     if not profile["enabled"]:
         return None
 
+    min_buf = int(profile.get("min_unlisted_buffer", 3))
+    max_backlog = int(profile.get("max_unlisted_backlog", 12))
+    if unlisted_known and unlisted_count >= max_backlog:
+        return None
+    if mode == "auto" and total_pipe_deficit <= 0 and unlisted_known and unlisted_count >= min_buf:
+        return None
+
     led = ledger or DailyFeederLedger()
+    in_backoff, _reason = led.is_in_failure_backoff(
+        profile["channel_key"], max_failures_per_day=profile["max_failures_per_day"],
+        channel_tz=profile["timezone"], now_utc=now_utc,
+    )
+    if in_backoff:
+        return None
     allowed, minted_today, day_key = led.can_mint_today(
-        profile["channel_key"],
-        max_per_day=profile["max_per_day"],
-        channel_tz=profile["timezone"],
-        now_utc=now_utc,
+        profile["channel_key"], max_per_day=profile["max_per_day"], channel_tz=profile["timezone"], now_utc=now_utc,
     )
     if not allowed:
         return None
 
     cand = discover_channel_mint_candidate(
-        channel_entry,
-        policy=policy,
-        ledger=led,
-        index_root=index_root,
-        video_cache_dir=video_cache_dir,
-        catalog_path=catalog_path,
-        song_data_root=song_data_root,
-        song_rotation_ledger_path=song_rotation_ledger_path,
+        channel_entry, policy=policy, ledger=led, index_root=index_root, video_cache_dir=video_cache_dir,
+        catalog_path=catalog_path, song_data_root=song_data_root, song_rotation_ledger_path=song_rotation_ledger_path,
     )
     if cand is None:
         return None
 
-    min_buf = int(profile.get("min_unlisted_buffer", 3))
     unlisted_starved = bool(unlisted_known and unlisted_count < min_buf and total_pipe_deficit > 0)
     wsp15 = score_wsp15(3, 5, 4, 4) if unlisted_starved else score_wsp15(3, 3, 3, 3)
-    trigger = "unlisted_buffer_depleted" if unlisted_starved else "daily_goal_gated_mint"
+    trigger = "unlisted_buffer_depleted" if unlisted_starved else ("auto_pipe_replenish" if mode == "auto" else "daily_goal_gated_mint")
 
     return {
         "stage": "video_lab_daily_mint",
@@ -147,19 +162,12 @@ def evaluate_channel_wsp15_spool_with_daily_feeder(
     now_ts = float(base.get("evaluated_at_ts") or datetime.now(timezone.utc).timestamp())
 
     feeder_task = evaluate_daily_feeder_wsp15_task(
-        channel_entry,
-        unlisted_known=unlisted_known,
-        unlisted_count=unlisted_count,
-        total_pipe_deficit=short_def + upload_def,
-        policy=feeder_policy,
-        ledger=feeder_ledger,
-        index_root=spool_kwargs.get("index_root"),
-        video_cache_dir=video_cache_dir,
-        catalog_path=catalog_path,
-        song_data_root=song_data_root,
+        channel_entry, unlisted_known=unlisted_known, unlisted_count=unlisted_count,
+        total_pipe_deficit=short_def + upload_def, policy=feeder_policy, ledger=feeder_ledger,
+        index_root=spool_kwargs.get("index_root"), video_cache_dir=video_cache_dir,
+        catalog_path=catalog_path, song_data_root=song_data_root,
         song_rotation_ledger_path=song_rotation_ledger_path,
-        now_utc=datetime.fromtimestamp(now_ts, tz=timezone.utc),
-        feeder_enabled_override=video_lab_enabled,
+        now_utc=datetime.fromtimestamp(now_ts, tz=timezone.utc), feeder_enabled_override=video_lab_enabled,
     )
     if feeder_task is None:
         return base
@@ -199,7 +207,7 @@ def execute_daily_channel_mint(
     now_utc: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """Render, optionally upload + immediately schedule on Studio, and queue/dispatch social announcement."""
-    if stop_active("global"):
+    if stop_active("youtube") or stop_active("global"):
         return {"ok": False, "status": "blocked_stop_active"}
 
     profile = resolve_channel_feeder_profile(channel_entry, policy=policy)
@@ -208,11 +216,21 @@ def execute_daily_channel_mint(
         return {"ok": False, "status": "disabled_by_policy", "channel_key": ch_key, "reason": profile.get("reason")}
 
     led = ledger or DailyFeederLedger()
+    in_backoff, backoff_reason = led.is_in_failure_backoff(
+        ch_key, max_failures_per_day=profile["max_failures_per_day"], channel_tz=profile["timezone"], now_utc=now_utc,
+    )
+    if in_backoff:
+        return {"ok": False, "status": "deferred_failure_backoff", "channel_key": ch_key, "reason": backoff_reason}
     allowed, minted_today, day_key = led.can_mint_today(
         ch_key, max_per_day=profile["max_per_day"], channel_tz=profile["timezone"], now_utc=now_utc
     )
     if not allowed:
         return {"ok": True, "status": "daily_quota_reached", "channel_key": ch_key, "day_key": day_key, "minted_today": minted_today}
+
+    out_base = Path(staging_dir or DEFAULT_STAGING_DIR).resolve()
+    disk_ok, free_gb = check_free_disk_budget(out_base, min_free_gb=profile["min_free_disk_gb"])
+    if not disk_ok:
+        return {"ok": False, "status": "blocked_low_disk_space", "channel_key": ch_key, "free_disk_gb": free_gb}
 
     idx_path = Path(index_root) if index_root is not None else None
     cache_path = Path(video_cache_dir) if video_cache_dir is not None else None
@@ -231,43 +249,22 @@ def execute_daily_channel_mint(
         media_p = Path(str(cand["media_path"]))
         if not cand["pc_media_ready"]:
             if not acquire_missing_pc_video:
-                return {
-                    "ok": False,
-                    "status": "deferred_awaiting_pc_cache",
-                    "channel_key": ch_key,
-                    "source_channel_key": cand["source_channel_key"],
-                    "source_id": cand["source_id"],
-                    "lineage_key": cand["lineage_key"],
-                }
-            acq = acquire_owned_livestream(
-                str(cand["source_id"]),
-                channel_key=str(cand["source_channel_key"]),
-                cache_dir=cache_path or (REPO_ROOT / "memory" / "video_cache"),
-            )
+                return {"ok": False, "status": "deferred_awaiting_pc_cache", "channel_key": ch_key, "source_channel_key": cand["source_channel_key"], "source_id": cand["source_id"], "lineage_key": cand["lineage_key"]}
+            acq = acquire_owned_livestream(str(cand["source_id"]), channel_key=str(cand["source_channel_key"]), cache_dir=cache_path or (REPO_ROOT / "memory" / "video_cache"))
             media_p = Path(str(acq["media_path"]))
 
     digest_tok = hashlib.sha256(f"{ch_key}|{day_key}|{cand['lineage_key']}".encode("utf-8")).hexdigest()[:10]
     job_id = f"{day_key.replace('-', '')}__{ch_key}__{digest_tok}"
-    out_root = Path(staging_dir or DEFAULT_STAGING_DIR).resolve() / ch_key
+    out_root = out_base / ch_key
     out_root.mkdir(parents=True, exist_ok=True)
     out_mp4 = out_root / f"{job_id}.mp4"
-    if out_mp4.exists():
-        out_mp4.unlink()
+    out_mp4.unlink(missing_ok=True)
 
     rendered = render_mint_candidate_media(
-        profile=profile,
-        candidate=cand,
-        job_id=job_id,
-        out_mp4=out_mp4,
-        ledger=led,
-        media_path=media_p,
-        video_cache_dir=cache_path,
-        song_rotation_ledger_path=song_rotation_ledger_path,
-        cutaway_inventory_path=cutaway_inventory_path,
-        use_cutaway_broll=use_cutaway_broll,
-        visual_clip_paths=visual_clip_paths,
-        visual_rights_verified=visual_rights_verified,
-        policy=policy,
+        profile=profile, candidate=cand, job_id=job_id, out_mp4=out_mp4, ledger=led,
+        media_path=media_p, video_cache_dir=cache_path, song_rotation_ledger_path=song_rotation_ledger_path,
+        cutaway_inventory_path=cutaway_inventory_path, use_cutaway_broll=use_cutaway_broll,
+        visual_clip_paths=visual_clip_paths, visual_rights_verified=visual_rights_verified, policy=policy,
     )
     out_sha = str(rendered["output_video_sha256"])
     yt_chapters = str(rendered.get("youtube_chapters") or "")
@@ -365,112 +362,111 @@ def execute_daily_channel_mint(
             social_receipt = {"ok": False, "error": str(soc_exc)}
 
     receipt = led.record_mint(
-        ch_key,
-        lineage_key=cand["lineage_key"],
-        job_id=job_id,
-        strategy=strategy,
-        source_id=str(cand["source_id"]),
-        output_video_sha256=out_sha,
-        output_path=out_mp4,
-        content_type=content_type,
-        youtube_video_id=yt_vid,
-        status=upload_status,
-        channel_tz=profile["timezone"],
-        now_utc=now_utc,
+        ch_key, lineage_key=cand["lineage_key"], job_id=job_id, strategy=strategy, source_id=str(cand["source_id"]),
+        output_video_sha256=out_sha, output_path=out_mp4, content_type=content_type, youtube_video_id=yt_vid,
+        status=upload_status, channel_tz=profile["timezone"], now_utc=now_utc,
     )
     return {
-        "ok": True,
-        "status": upload_status,
-        "channel_key": ch_key,
-        "content_type": content_type,
-        "job_id": job_id,
-        "strategy": strategy,
-        "source_id": cand["source_id"],
-        "lineage_key": cand["lineage_key"],
-        "output_path": str(out_mp4),
-        "output_video_sha256": out_sha,
-        "title": title,
-        "description": description,
-        "youtube_chapters": yt_chapters,
-        "youtube_video_id": yt_vid,
-        "slot_preview": slot_preview,
-        "scheduled_receipt": scheduled_receipt,
-        "social_announcement": social_receipt,
-        "receipt": receipt,
+        "ok": True, "status": upload_status, "channel_key": ch_key, "content_type": content_type,
+        "job_id": job_id, "strategy": strategy, "source_id": cand["source_id"], "lineage_key": cand["lineage_key"],
+        "output_path": str(out_mp4), "output_video_sha256": out_sha, "title": title, "description": description,
+        "youtube_chapters": yt_chapters, "youtube_video_id": yt_vid, "slot_preview": slot_preview,
+        "scheduled_receipt": scheduled_receipt, "social_announcement": social_receipt, "receipt": receipt,
     }
 
 
 def run_daily_feeder_cycle(
     *,
     role: str = "shorts",
+    browser: Optional[str] = None,
     upload_to_studio: bool = False,
+    acquire_missing_pc_video: Optional[bool] = None,
     schedule_on_studio: Optional[bool] = None,
     announce_on_social: Optional[bool] = None,
     policy: Optional[Mapping[str, Any]] = None,
     ledger: Optional[DailyFeederLedger] = None,
+    should_stop: Optional[Callable[[], bool]] = None,
+    uploader_fn: Optional[Callable[..., Any]] = None,
+    scheduler_fn: Optional[Callable[..., Any]] = None,
+    social_announcer_fn: Optional[Callable[..., Any]] = None,
     now_utc: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """Evaluate WSP 15 spool across registered channels and mint 1 daily video per eligible channel."""
-    from modules.infrastructure.shared_utilities.youtube_channel_registry import (
-        get_channels_readonly,
-    )
+    from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channels_readonly
 
+    norm_browser = str(browser or "").strip().lower()
+    eff_acquire = (
+        acquire_missing_pc_video
+        if isinstance(acquire_missing_pc_video, bool)
+        else (upload_to_studio and os.getenv("YT_VIDEO_LAB_ACQUIRE_PC_VIDEO", "true").strip().lower() in ("1", "true", "yes"))
+    )
+    led = ledger or DailyFeederLedger()
+    eff_mode = feeder_runtime_mode()
+    cycle_mode: bool | str = eff_mode if eff_mode != "off" else "auto"
     results: Dict[str, Any] = {}
     for ch in get_channels_readonly(role=role):
         if not isinstance(ch, dict) or not ch.get("key"):
             continue
+        if norm_browser in {"chrome", "edge"}:
+            ch_browser = str((ch.get("browser") or {}).get("preferred_browser") or "chrome").strip().lower()
+            if ch_browser != norm_browser:
+                continue
         key = str(ch["key"]).strip().lower()
+        if callable(should_stop) and should_stop():
+            results[key] = {"status": "deferred_stop_or_live"}
+            break
         ev = evaluate_channel_wsp15_spool_with_daily_feeder(
-            ch,
-            video_lab_enabled=True,
-            feeder_policy=policy,
-            feeder_ledger=ledger,
+            ch, video_lab_enabled=cycle_mode, feeder_policy=policy, feeder_ledger=led,
         )
-        has_mint = any(t.get("stage") == "video_lab_daily_mint" for t in (ev.get("wsp15_queue") or ()))
-        if not has_mint:
+        if not any(t.get("stage") == "video_lab_daily_mint" for t in (ev.get("wsp15_queue") or ())):
             results[key] = {"status": "skipped_not_eligible", "next_stage": (ev.get("wsp15_next_action") or {}).get("stage")}
             continue
-        results[key] = execute_daily_channel_mint(
-            ch,
-            policy=policy,
-            ledger=ledger,
-            upload_to_studio=upload_to_studio,
-            schedule_on_studio=schedule_on_studio,
-            announce_on_social=announce_on_social,
-            now_utc=now_utc,
-        )
-    return {"ok": True, "channels": results}
+        try:
+            results[key] = execute_daily_channel_mint(
+                ch, policy=policy, ledger=led, acquire_missing_pc_video=eff_acquire,
+                upload_to_studio=upload_to_studio, schedule_on_studio=schedule_on_studio,
+                announce_on_social=announce_on_social, uploader_fn=uploader_fn,
+                scheduler_fn=scheduler_fn, social_announcer_fn=social_announcer_fn, now_utc=now_utc,
+            )
+        except Exception as exc:
+            prof = resolve_channel_feeder_profile(ch, policy=policy)
+            brk = led.record_failure(
+                key, error=f"{type(exc).__name__}:{exc}",
+                base_backoff_sec=prof["failure_backoff_base_sec"],
+                channel_tz=prof["timezone"], now_utc=now_utc,
+            )
+            logger.warning("[VIDEO-LAB] Daily feeder failed for %s (backoff until %s): %s", key, brk["cooldown_until_ts"], exc)
+            results[key] = {"ok": False, "status": "mint_or_upload_failed", "channel_key": key, "error": f"{type(exc).__name__}:{exc}", "breaker": brk}
+    return {"ok": True, "browser": norm_browser or None, "governor_mode": cycle_mode, "channels": results}
 
 
 def _cli_main() -> int:
     import argparse
     import json
-    from modules.infrastructure.shared_utilities.youtube_channel_registry import (
-        get_channel_by_key,
-    )
+    from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
 
     parser = argparse.ArgumentParser(description="Bounded Video Lab daily channel feeder worker")
     parser.add_argument("--channel-key", help="Single channel key to mint")
-    parser.add_argument("--cycle", action="store_true", help="Run daily feeder cycle across all registered channels")
+    parser.add_argument("--cycle", action="store_true", help="Run daily feeder cycle across registered channels")
+    parser.add_argument("--browser", choices=("chrome", "edge"), help="Restrict --cycle to a single browser")
+    parser.add_argument("--acquire-missing-pc-video", action="store_true")
     parser.add_argument("--upload-to-studio", action="store_true")
     parser.add_argument("--schedule-on-studio", action="store_true")
     parser.add_argument("--announce-social", action="store_true")
     args = parser.parse_args()
     sch_flag = True if args.schedule_on_studio else None
     ann_flag = True if args.announce_social else None
+    acq_flag = True if args.acquire_missing_pc_video else None
     if args.cycle:
         res = run_daily_feeder_cycle(
-            upload_to_studio=bool(args.upload_to_studio),
-            schedule_on_studio=sch_flag,
-            announce_on_social=ann_flag,
+            browser=args.browser, upload_to_studio=bool(args.upload_to_studio),
+            acquire_missing_pc_video=acq_flag, schedule_on_studio=sch_flag, announce_on_social=ann_flag,
         )
     elif args.channel_key:
         entry = get_channel_by_key(args.channel_key) or {"key": args.channel_key}
         res = execute_daily_channel_mint(
-            entry,
-            upload_to_studio=bool(args.upload_to_studio),
-            schedule_on_studio=sch_flag,
-            announce_on_social=ann_flag,
+            entry, acquire_missing_pc_video=bool(args.acquire_missing_pc_video),
+            upload_to_studio=bool(args.upload_to_studio), schedule_on_studio=sch_flag, announce_on_social=ann_flag,
         )
     else:
         parser.error("Specify --channel-key <key> or --cycle")

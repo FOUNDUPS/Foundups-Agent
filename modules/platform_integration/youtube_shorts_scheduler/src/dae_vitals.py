@@ -1255,7 +1255,21 @@ def refresh_all_channels_memex(
         prev_row = prev_channels.get(key) if isinstance(prev_channels.get(key), dict) else {}
         prev_ct = (prev_row.get("completion_timeout") or {}) if isinstance(prev_row, dict) else {}
         prev_audits = prev_row.get("archived_audits") if isinstance(prev_row.get("archived_audits"), dict) else None
-        ev = evaluate_channel_wsp15_spool(ch, scheduler_mem_dir=scheduler_mem_dir, index_root=index_root, now_ts=now_val)
+        ev = None
+        try:
+            from .video_lab_daily_feeder import (
+                evaluate_channel_wsp15_spool_with_daily_feeder,
+                feeder_runtime_enabled,
+            )
+
+            if feeder_runtime_enabled():
+                ev = evaluate_channel_wsp15_spool_with_daily_feeder(
+                    ch, scheduler_mem_dir=scheduler_mem_dir, index_root=index_root, now_ts=now_val
+                )
+        except Exception:
+            ev = None
+        if ev is None:
+            ev = evaluate_channel_wsp15_spool(ch, scheduler_mem_dir=scheduler_mem_dir, index_root=index_root, now_ts=now_val)
         if prev_audits:
             ev["archived_audits"] = prev_audits
         if ev["all_goals_complete"]:

@@ -69,6 +69,10 @@ def resolve_channel_feeder_profile(
     merged["enabled"] = bool(merged.get("enabled", False))
     merged["max_per_day"] = max(1, int(merged.get("max_per_day", 1) or 1))
     merged["min_unlisted_buffer"] = max(0, int(merged.get("min_unlisted_buffer", 3) or 0))
+    merged["max_unlisted_backlog"] = max(1, int(merged.get("max_unlisted_backlog", 12) or 12))
+    merged["max_failures_per_day"] = max(1, int(merged.get("max_failures_per_day", 3) or 3))
+    merged["failure_backoff_base_sec"] = max(60, int(merged.get("failure_backoff_base_sec", 1800) or 1800))
+    merged["min_free_disk_gb"] = max(0.0, float(merged.get("min_free_disk_gb", 8.0) or 0.0))
 
     made_for_kids = (channel_entry.get("shorts") or {}).get("made_for_kids") if isinstance(channel_entry.get("shorts"), Mapping) else None
     if made_for_kids is True and merged.get("allow_kids_lane") is not True:
@@ -135,6 +139,41 @@ class DailyFeederLedger:
                         shas.append(sha)
         return tuple(shas)
 
+    def is_in_failure_backoff(
+        self, channel_key: str, *, max_failures_per_day: int = 3, channel_tz: str = "UTC", now_utc: Optional[datetime] = None
+    ) -> Tuple[bool, Optional[str]]:
+        key, day_key = str(channel_key or "").strip().lower(), _local_day_key(channel_tz, now_utc)
+        now_ts = (now_utc or datetime.now(timezone.utc)).timestamp()
+        with runtime_operation_lock(self._lock_id, timeout_seconds=5):
+            brk = ((self._read_unlocked()["channels"].get(key) or {}).get("breaker")) or {}
+        if brk.get("day_key") == day_key and int(brk.get("failures_today") or 0) >= max(1, int(max_failures_per_day)):
+            return (True, "daily_failure_cap_reached")
+        if float(brk.get("cooldown_until_ts") or 0.0) > now_ts:
+            return (True, "failure_backoff_active")
+        return (False, None)
+
+    def record_failure(
+        self, channel_key: str, *, error: str, base_backoff_sec: int = 1800,
+        channel_tz: str = "UTC", now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        key, day_key = str(channel_key or "").strip().lower(), _local_day_key(channel_tz, now_utc)
+        ref = now_utc or datetime.now(timezone.utc)
+        with runtime_operation_lock(self._lock_id, timeout_seconds=5):
+            state = self._read_unlocked()
+            ch = dict(state["channels"].get(key) or {"consumed_lineages": {}, "history": []})
+            prev = dict(ch.get("breaker") or {})
+            consec = int(prev.get("consecutive_failures") or 0) + 1
+            today_cnt = (int(prev.get("failures_today") or 0) + 1) if prev.get("day_key") == day_key else 1
+            cooldown_s = min(21600, max(60, int(base_backoff_sec)) * (2 ** min(4, consec - 1)))
+            brk = {
+                "day_key": day_key, "failures_today": today_cnt, "consecutive_failures": consec,
+                "cooldown_until_ts": round(ref.timestamp() + cooldown_s, 3),
+                "last_error": str(error)[:240], "recorded_at": ref.isoformat(),
+            }
+            state["channels"][key] = {**ch, "breaker": brk}
+            self._write_unlocked(state)
+            return brk
+
     def record_mint(
         self, channel_key: str, *, lineage_key: str, job_id: str, strategy: str, source_id: str,
         output_video_sha256: str, output_path: str | Path, content_type: str = "short",
@@ -155,6 +194,7 @@ class DailyFeederLedger:
             }
             consumed[lineage_key] = receipt
             hist.append(receipt)
+            ch.pop("breaker", None)
             state["channels"][key] = {**ch, "consumed_lineages": consumed, "history": hist[-365:]}
             self._write_unlocked(state)
             return receipt
@@ -170,13 +210,9 @@ def _clean_index_title(raw_title: str, index_doc: Optional[Mapping[str, Any]], v
                     return " ".join(sug.split())
             except ValueError:
                 pass
-    lines = [
-        ln.strip()
-        for ln in (raw_title or "").splitlines()
-        if ln.strip() and ln.strip().lower() not in {"title (required)", "a/b testing", "description", "suggested hashtags"}
-    ]
-    cleaned = " ".join(lines).strip()
-    return cleaned if cleaned else f"Highlight {vid}"
+    lines = [ln.strip() for ln in (raw_title or "").splitlines() if ln.strip() and ln.strip().lower() not in {"title (required)", "a/b testing", "description", "suggested hashtags"}]
+    cleaned = re.sub(r"(?i)^highlights?\s+\d{1,2}:\d{2}(?::\d{2})?\s*[-–—]\s*\d{1,2}:\d{2}(?::\d{2})?\s+from\s+", "", " ".join(lines)).strip()
+    return cleaned if cleaned else f"Archive Cut {vid}"
 
 
 def _text_blob_for_video(title: str, index_doc: Optional[Mapping[str, Any]]) -> str:
@@ -265,7 +301,7 @@ def _candidate_windows_for_video(
         except Exception:
             pass
     end_s = round(min(eff_total, max(12.0, target_dur)), 3)
-    return [(0.0, end_s, title or f"Archive Highlight {vid}")]
+    return [(0.0, end_s, title or f"Archive Cut {vid}")]
 
 
 def discover_channel_mint_candidate(
@@ -316,20 +352,12 @@ def discover_channel_mint_candidate(
                     song, lineage = alt, alt_lin
                     break
         return {
-            "strategy": strategy,
-            "target_channel_key": ch_key,
-            "target_channel_id": profile["channel_id"],
-            "source_channel_key": ch_key,
-            "source_id": song.song_id,
-            "lineage_key": lineage,
-            "title_seed": f"{song.title} — {song.artist}",
-            "topic_tags": [song.style or "antifaFM", " LEGO Music Video"],
+            "strategy": strategy, "target_channel_key": ch_key, "target_channel_id": profile["channel_id"],
+            "source_channel_key": ch_key, "source_id": song.song_id, "lineage_key": lineage,
+            "title_seed": f"{song.title} — {song.artist}", "topic_tags": [song.style or "antifaFM", " LEGO Music Video"],
             "visual_mode": str(profile.get("default_visual_mode") or "lego_stepped"),
-            "pc_media_ready": Path(song.audio_path).is_file(),
-            "media_path": song.audio_path,
-            "start_sec": 0.0,
-            "end_sec": target_dur,
-            "content_type": str(profile.get("content_type") or "short"),
+            "pc_media_ready": Path(song.audio_path).is_file(), "media_path": song.audio_path,
+            "start_sec": 0.0, "end_sec": target_dur, "content_type": str(profile.get("content_type") or "short"),
             "song_record": song,
         }
 
@@ -440,45 +468,26 @@ def discover_channel_mint_candidate(
         cap_files = sorted(cache_dir.glob(f"{vid}*.json3")) + sorted(cache_dir.glob(f"{vid}*.vtt"))
         cap_path = str(cap_files[0]) if cap_files else None
         for st_s, end_s, seg_topic in _candidate_windows_for_video(
-            vid,
-            vtitle,
-            dur,
-            idoc,
-            target_dur,
-            content_type=eff_content_type,
-            upload_window_span_sec=upload_win_span,
+            vid, vtitle, dur, idoc, target_dur, content_type=eff_content_type, upload_window_span_sec=upload_win_span,
         ):
             lin_prefix = "upload" if eff_content_type == "upload" else "clip"
             lineage = f"{lin_prefix}:{vid}:{int(round(st_s))}:{int(round(end_s))}"
             if led.is_lineage_consumed(ch_key, lineage):
                 continue
-            cache_rank = 0 if pc_ready else 1
-            scored_candidates.append(
-                (
-                    cache_rank,
-                    tier * 10000 + order_i,
-                    {
-                        "strategy": strategy,
-                        "target_channel_key": ch_key,
-                        "target_channel_id": profile["channel_id"],
-                        "source_channel_key": sc,
-                        "source_id": vid,
-                        "lineage_key": lineage,
-                        "title_seed": seg_topic or vtitle,
-                        "source_title": vtitle,
-                        "topic_tags": list(dict.fromkeys(matched_kws or ["Highlight"]))[:5],
-                        "pc_media_ready": pc_ready,
-                        "media_path": str(pc_mp4),
-                        "caption_path": cap_path,
-                        "start_sec": st_s,
-                        "end_sec": end_s,
-                        "target_duration_sec": target_dur,
-                        "strip_music": bool(profile.get("strip_music", True)),
-                        "content_type": eff_content_type,
-                        "index_doc": idoc,
-                    },
-                )
-            )
+            scored_candidates.append((
+                0 if pc_ready else 1,
+                tier * 10000 + order_i,
+                {
+                    "strategy": strategy, "target_channel_key": ch_key, "target_channel_id": profile["channel_id"],
+                    "source_channel_key": sc, "source_id": vid, "lineage_key": lineage,
+                    "title_seed": seg_topic or vtitle, "source_title": vtitle,
+                    "topic_tags": list(dict.fromkeys(matched_kws or [ch_key]))[:5],
+                    "pc_media_ready": pc_ready, "media_path": str(pc_mp4), "caption_path": cap_path,
+                    "start_sec": st_s, "end_sec": end_s, "target_duration_sec": target_dur,
+                    "strip_music": bool(profile.get("strip_music", True)), "content_type": eff_content_type,
+                    "index_doc": idoc,
+                },
+            ))
             break
 
     if not scored_candidates:

@@ -1,3 +1,7 @@
+## 2026-12-27 — Rebind attached Chromium drivers off background `glic` / non-page targets (`YT-DAE-S17`)
+
+Added `_bind_primary_page_target(driver, port)` inside `_guard_attached_chromium_driver` (`src/dae_dependencies.py`) so Chrome/Edge Selenium sessions that initially land on a Chromium background target (`other` `gemini.google.com/glic` or `other` `edge://newtab/`) automatically switch to the active normal `type == "page"` Studio tab when its handle is present in `driver.window_handles`, preserving synthetic unit-test doubles untouched. WSP 22, 50, 84, 91, 97.
+
 ## 2026-11-10 — Isolate attached Chromium command routes
 
 Copy the Selenium connection command map and pin each Chrome/Edge attachment's

@@ -9,8 +9,10 @@ Video Uploads with dead-space jump-cuts, music stripping, and ``0:00`` YouTube c
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import tempfile
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -37,9 +39,35 @@ from .index_weave import extract_winning_channel_hashtags
 from .video_lab_feeder_policy import DailyFeederLedger
 
 
+_HIGHLIGHT_PREFIX_RE = re.compile(
+    r"(?i)^highlights?\s+(?:\d{1,2}:\d{2}(?::\d{2})?\s*[-–—]\s*\d{1,2}:\d{2}(?::\d{2})?\s+from\s+|from\s+)",
+)
+
+
 def sanitize_studio_text(value: str) -> str:
     """Strip ``<`` and ``>`` prohibited by YouTube Studio metadata validators."""
     return re.sub(r"[<>]", "", value or "").strip()
+
+
+def strip_highlight_placeholder(value: str, fallback: str = "Archive Cut") -> str:
+    """Remove Studio auto-'Highlight ... from' prefixes and standalone 'Highlight' words."""
+    cleaned = _HIGHLIGHT_PREFIX_RE.sub("", sanitize_studio_text(value)).strip(" -|–—:")
+    cleaned = re.sub(r"(?i)\bhighlights?\b", "Cut", cleaned)
+    cleaned = " ".join(cleaned.split()).strip(" -|–—:")
+    return cleaned if len(cleaned) >= 4 else fallback
+
+
+def check_free_disk_budget(target_path: Path, min_free_gb: float = 8.0) -> Tuple[bool, float]:
+    """Verify free disk GiB on ``target_path`` meets ``min_free_gb`` floor before caching/rendering."""
+    env_raw = os.getenv("YT_VIDEO_LAB_MIN_FREE_DISK_GB", "").strip()
+    floor_gb = max(0.0, float(env_raw) if env_raw else float(min_free_gb))
+    if floor_gb <= 0.0:
+        return (True, 999.0)
+    probe_dir = target_path if target_path.exists() else target_path.parent
+    while not probe_dir.exists() and probe_dir.parent != probe_dir:
+        probe_dir = probe_dir.parent
+    free_gb = round(shutil.disk_usage(probe_dir).free / float(1024 ** 3), 2)
+    return (free_gb >= floor_gb, free_gb)
 
 
 def compose_mint_metadata(
@@ -59,6 +87,7 @@ def compose_mint_metadata(
         "#" + re.sub(r"[^A-Za-z0-9]", "", str(t).title())
         for t in (candidate.get("topic_tags") or ())
         if re.sub(r"[^A-Za-z0-9]", "", str(t))
+        and re.sub(r"[^A-Za-z0-9]", "", str(t)).lower() not in {"highlight", "highlights"}
     ]
     tail_tags = [] if content_type == "upload" else ["#Shorts"]
     tags: List[str] = []
@@ -69,7 +98,7 @@ def compose_mint_metadata(
         if len(tags) >= 6:
             break
 
-    raw_seed = sanitize_studio_text(str(candidate.get("title_seed") or "Highlight"))
+    raw_seed = strip_highlight_placeholder(str(candidate.get("title_seed") or ""), fallback=f"{ch_key.upper()} Archive Cut")
     if strategy == "antifafm_song_catalog":
         suffix = "antifaFM Visual Session" if content_type == "upload" else "antifaFM LEGO Session"
         title = f"{raw_seed} | {suffix}"[:96]
@@ -82,7 +111,7 @@ def compose_mint_metadata(
         return (sanitize_studio_text(title)[:98], sanitize_studio_text(desc)[:4800])
 
     src_id = str(candidate["source_id"])
-    src_title = sanitize_studio_text(str(candidate.get("source_title") or raw_seed))
+    src_title = strip_highlight_placeholder(str(candidate.get("source_title") or raw_seed), fallback=raw_seed)
     has_eduit = any("eduit" in str(t).lower() or "esingularity" in str(t).lower() for t in (candidate.get("topic_tags") or ()))
     if content_type == "upload":
         prefix = "EDUIT / FoundUps: " if has_eduit else ""
@@ -102,7 +131,7 @@ def compose_mint_metadata(
         prefix = "EDUIT / FoundUps: " if has_eduit else ""
         title = f"{prefix}{raw_seed}"[:96]
         if len(title) < 12:
-            title = f"{src_title[:78]} | Highlight"
+            title = f"{src_title[:76]} | Archive Cut"
         desc = (
             f"{raw_seed}\n\n"
             f"Condensed from original broadcast \"{src_title}\": https://www.youtube.com/watch?v={src_id}\n\n"

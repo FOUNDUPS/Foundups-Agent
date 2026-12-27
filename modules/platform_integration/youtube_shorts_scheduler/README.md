@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler
 
+## Autonomous Per-Browser Video Creation Lab DAEmon Integration (`YT-DAE-S17`) — 2026-12-27
+
+`src.video_lab_daily_feeder.run_daily_feeder_cycle(browser="chrome" | "edge", upload_to_studio=True, acquire_missing_pc_video=True)` is invoked autonomously inside `AutoModeratorDAE._browser_engagement_loop` (`PHASE 2.5`) under each browser's lock with `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED=auto` (default in `main.py:monitor_youtube`; default-off `"false"` in offline imports), dynamically turning Video Creation Lab ON when a channel's scheduled pipe (`< 20`) or unlisted reserve (`< min_unlisted_buffer`) needs replenishment and turning it OFF when pipe + reserve are healthy, `unlisted_backlog >= max_unlisted_backlog` (`12`), failure circuit-breaker cooldown is active, or free disk `< min_free_disk_gb` (`8.0 GiB`). Mints 1 non-repeating daily video per eligible channel (`us_story_time` declaratively excluded, `"Highlight"` placeholder titles/hashtags sanitized at mint), acquires uncached owned sources via `acquire_owned_livestream` when needed, uploads as `Unlisted` via `upload_video_via_studio_dom`, schedules via `schedule_video_via_studio_dom`, and queues `012` Digital Twin social announcements.
+
 ## Direct Studio Video Upload Scheduling & `16:9` `0102` Mashup Social Handoff (`S11`) — 2026-12-26
 
 `src.studio_dom_scheduler` (`schedule_video_via_studio_dom`) and `src.video_lab_mint_renderer` concatenate `16:9` condensed `0102` mashup creation, direct Studio upload, immediate `Content -> Videos -> Scheduled` placement, and `012` Digital Twin cross-platform social announcements (`LinkedIn`, `X`, `Facebook`) into `src.video_lab_daily_feeder`:

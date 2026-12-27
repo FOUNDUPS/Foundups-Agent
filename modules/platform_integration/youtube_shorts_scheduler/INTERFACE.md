@@ -1,5 +1,13 @@
 # YouTube Shorts Scheduler - Interface Documentation
 
+## Browser-Scoped Daily Feeder & DAE Auto-Governor (`src.video_lab_daily_feeder`) — 2026-12-27
+
+- **`feeder_runtime_mode(override=None) -> str`** (`"off"` | `"auto"` | `"force"`):
+  - Default `"off"` when `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED` is unset (preserving offline unit tests & library imports); `main.py:monitor_youtube` defaults `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED="auto"` so the DAE dynamically turns Video Creation Lab ON when a channel's scheduled pipe (`< 20`) or unlisted reserve (`< min_unlisted_buffer`) needs replenishment and turns it OFF when the pipe & reserve are healthy, when `unlisted_backlog >= max_unlisted_backlog` (`12`), during `DailyFeederLedger` exponential failure backoff / daily failure cap (`3`), or when free disk drops below `min_free_disk_gb` (`8.0 GiB`).
+- **`run_daily_feeder_cycle(*, role="shorts", browser=None, upload_to_studio=False, acquire_missing_pc_video=None, schedule_on_studio=None, announce_on_social=None, policy=None, ledger=None, should_stop=None, uploader_fn=None, scheduler_fn=None, social_announcer_fn=None, now_utc=None) -> dict`**:
+  - Filters registered channels to `browser` (`"chrome"` or `"edge"`) when supplied so each `AutoModeratorDAE` browser loop mints, uploads, and schedules only its own channels under its own `browser_lock`.
+  - Defaults `acquire_missing_pc_video=True` when `upload_to_studio=True` (`YT_VIDEO_LAB_ACQUIRE_PC_VIDEO`), honors cooperative `should_stop`, and isolates per-channel failures as `status="mint_or_upload_failed"` while recording `DailyFeederLedger.record_failure` backoff.
+
 ## Direct Studio Video Upload Scheduler & `16:9` Mashup Renderer (`src.studio_dom_scheduler`, `src.video_lab_mint_renderer`) — 2026-12-26
 
 - **`schedule_video_via_studio_dom(*, channel_key, video_ids, content_type="upload", update_metadata=False, dry_run=False, tracker_storage_dir=None, release_dae_lease=True, lock_wait_sec=30.0, ...) -> StudioDomScheduleResult`**:
