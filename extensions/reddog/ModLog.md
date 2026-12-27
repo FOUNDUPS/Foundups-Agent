@@ -1,6 +1,6 @@
 ## 2026-12-28 — YouTube comment engagement & moderator/chat memory runtime digest sync (`YT-DAE-S19`)
 
-Synchronized `EXPECTED_MANIFEST_SHA256` (`76c4d7a57c45e74bd6107b085d85de9a922cb4866d9c0e3b0d3f3256f9442b64`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `dae_dependencies`, `video_comments`, and `livechat` comment/stall owners. WSP 11, 22, 50, 71, 97.
+Synchronized `EXPECTED_MANIFEST_SHA256` (`ab5852417f1f4a7be38909e652c16fb3d0cf9190f6ea9d868c20ec33c2b2263c`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `dae_dependencies`, `video_comments`, and `livechat` comment/stall owners. WSP 11, 22, 50, 71, 97.
 
 ## 2026-12-27 — Multi-channel LIVE mashup runtime closure sync (`YT-DAE-S18`)
 

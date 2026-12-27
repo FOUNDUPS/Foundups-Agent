@@ -591,6 +591,8 @@ class ThreadRunner(EngagementRunner):
 
                 try:
                     loop.run_until_complete(dae.connect())
+                    if switches.do_reply and switches.use_intelligent_reply and hasattr(dae, "_ensure_reply_model_resident"):
+                        loop.run_until_complete(dae._ensure_reply_model_resident())
                     loop.run_until_complete(dae.navigate_to_inbox())
 
                     result = loop.run_until_complete(

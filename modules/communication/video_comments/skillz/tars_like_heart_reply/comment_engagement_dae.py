@@ -722,7 +722,6 @@ class CommentEngagementDAE:
                 self.use_vision = False
                 self.comment_processor.use_vision = False
 
-        await self._ensure_reply_model_resident()
         return True
 
     async def _ensure_reply_model_resident(self) -> bool:
@@ -1548,6 +1547,8 @@ async def execute_skill(
     
     try:
         await dae.connect()
+        if use_intelligent_reply and not reply_text:
+            await dae._ensure_reply_model_resident()
         await dae.navigate_to_inbox()
         
         return await dae.engage_all_comments(
