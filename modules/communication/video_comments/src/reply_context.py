@@ -65,7 +65,38 @@ def parse_comment_assessment(raw, comment):
             if not isinstance(value.get(key), str) or len(value[key]) > 1000:
                 return None
         quote = value['evidence_quote'].strip()
-        if not value['meaning'].strip() or not quote or quote not in comment:
+        import re as _re
+        _qmap = str.maketrans({'“': '"', '”': '"', '‘': "'", '’': "'", '—': '-', '–': '-'})
+        def _punct_norm(s):
+            return ' '.join(_re.sub(r'([.!?,;:])\1+', r'\1', s.translate(_qmap)).split())
+        norm_quote = ' '.join(quote.translate(_qmap).split()).strip('"\'').strip()
+        norm_quote_trimmed = norm_quote.rstrip('.…').strip('"\'').strip()
+        norm_comment = ' '.join(comment.translate(_qmap).split())
+        pnorm_quote = _punct_norm(norm_quote_trimmed)
+        pnorm_comment = _punct_norm(norm_comment)
+        def _ellipsis_spans_match(q_str, c_str):
+            if '...' not in q_str and '…' not in q_str:
+                return False
+            parts = [p.strip(' "\'') for p in _re.split(r'\.{3,}|…', q_str) if p.strip(' "\'')]
+            if len(parts) < 2 or any(len(p) < 4 for p in parts):
+                return False
+            pos = 0
+            c_low = _punct_norm(c_str).lower()
+            for part in parts:
+                p_low = _punct_norm(part).lower()
+                idx = c_low.find(p_low, pos)
+                if idx < 0:
+                    return False
+                pos = idx + len(p_low)
+            return True
+        quote_matches = bool(quote) and (
+            quote in comment
+            or (bool(norm_quote_trimmed) and norm_quote_trimmed in norm_comment)
+            or (len(norm_quote_trimmed) >= 8 and norm_quote_trimmed.lower() in norm_comment.lower())
+            or (len(pnorm_quote) >= 8 and pnorm_quote.lower() in pnorm_comment.lower())
+            or _ellipsis_spans_match(norm_quote, norm_comment)
+        )
+        if not value['meaning'].strip() or not quote_matches:
             return None
         if type(value.get('theme_relevant', False)) is not bool:
             return None
@@ -255,7 +286,7 @@ def build_grounded_prompt(comment_text, author_name, custom_prompt, tier, video_
     user_prompt = _base_prompt(comment_text, author_name, custom_prompt, tier)
     if video_title:
         user_prompt += (
-            "\n\nVIDEO CONTEXT (ground the reply in this exact video):"
+            "\n\nVIDEO TITLE (metadata only — never assume facts or link ambiguous words to this title unless the comment itself names them):"
             f'\n- Title: "{video_title}"'
         )
 
