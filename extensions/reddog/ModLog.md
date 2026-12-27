@@ -1,6 +1,6 @@
 ## 2026-12-28 — YouTube `<img class="emoji">` extraction & local comment stage/review budget runtime digest sync (`YT-DAE-S20`)
 
-Synchronized `EXPECTED_MANIFEST_SHA256` (`f3736bbfbdc52fe8ae69c6a42ca2a617ca2070bfbaa651ad5ec3584cdf2dfb4b`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `ai_gateway`, `video_comments`, and `livechat` comment engagement owners. WSP 11, 22, 50, 71, 97.
+Synchronized `EXPECTED_MANIFEST_SHA256` (`b6993beddbf2573cf88628e29051fa89b6adee72ff290e19e548072140dc2e3f`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `ai_gateway`, `video_comments`, and `livechat` comment engagement owners. WSP 11, 22, 50, 71, 97.
 
 ## 2026-12-28 — YouTube comment engagement & moderator/chat memory runtime digest sync (`YT-DAE-S19`)
 

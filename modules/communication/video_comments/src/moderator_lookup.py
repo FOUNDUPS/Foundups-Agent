@@ -380,6 +380,7 @@ class ModeratorLookup:
         author_channel_id: Optional[str] = None,
         max_chat_messages: int = 5,
         max_mod_lines: int = 3,
+        include_role_badge: bool = True,
     ) -> List[str]:
         """Format bounded livechat + moderator session words for reply prompt grounding."""
         activity = self.get_user_recent_activity(
@@ -389,11 +390,9 @@ class ModeratorLookup:
             max_mod_lines=max_mod_lines,
         )
         lines: List[str] = []
-        if activity.get("is_moderator"):
+        if include_role_badge and activity.get("is_moderator"):
             lines.append(
-                f"About the commenter (@{str(author_name or '').lstrip('@')}): "
-                f"Recognized channel moderator ({activity.get('moderator_name') or author_name}) — "
-                "this describes the commenter, NOT you (you reply as the channel creator)."
+                f"Community role: Recognized channel moderator ({activity.get('moderator_name') or author_name})."
             )
         chat_messages = activity.get("chat_messages") or []
         if chat_messages:
@@ -404,10 +403,18 @@ class ModeratorLookup:
             )
             lines.append(f"Recent live chat messages {scope_note} (oldest to newest, quoted context):")
             for msg in chat_messages:
-                lines.append(f"- [{msg['role']}] {msg['text']}")
+                if include_role_badge:
+                    lines.append(f"- [{msg['role']}] {msg['text']}")
+                else:
+                    lines.append(f"- \"{msg['text']}\"")
         mod_words = activity.get("mod_session_words") or []
         if mod_words:
-            lines.append("Moderator live session words (stripped session log, oldest to newest):")
+            header = (
+                "Moderator live session words (stripped session log, oldest to newest):"
+                if include_role_badge
+                else "Prior live session remarks by this commenter (oldest to newest):"
+            )
+            lines.append(header)
             for w in mod_words:
                 lines.append(f"- \"{w}\"")
         return lines
