@@ -1,3 +1,8 @@
+## 2026-12-28 — Idle Studio Subpage Rectification, Closed-Browser CDP Auto-Relaunch & 15m Unlimited Comment Slice (`YT-DAE-S19`)
+
+- **`src/studio_stall.py`**: Extended `rectify_safe_studio_stall` to auto-relaunch Edge (`:9223`) or Chrome (`:9222`) once via `launch_edge` / `launch_chrome` when `cdp_targets_unavailable` (`YT_AUTO_RELAUNCH_STALLED_BROWSER=true`), and added Case D so clean non-channel Studio subpages (such as `/post/<id>/comments/inbox` left open with zero active dialog or reply draft) return cleanly to `https://studio.youtube.com/`.
+- **`src/engagement_runner.py`, `src/community_monitor.py`**: Lowered default `COMMUNITY_UNLIMITED_TIMEOUT` from `3600s` to `900s` (`15m`) so 24/7 channel rotation never stalls for an hour on a single channel pass. WSP 15, 22, 84, 91, 97.
+
 ## 2026-12-27 — `stop_active("scheduling")` Scope Alignment & Owned Worker Settlement Under `browser_lock` (`YT-DAE-S17b`)
 
 - **`src/auto_moderator_dae.py`**: Aligned `_execute_video_lab_daily_feeder_phase` deferral check from `stop_active("youtube")` (not in `automation_gates.stop_active`'s allowed scope tuple, causing fail-closed `True`) to `stop_active("scheduling") or stop_active("global")`; passed canonical `browser_name` (`"chrome"` / `"edge"`) to `studio_handoff` (distinguishing internal `"operator_edit"` transfers from foreign `012` drafts inside the worker); and added an owned `threading.Event` `stop_event` + `asyncio.shield` worker settlement loop so `browser_lock` never releases while the `to_thread` worker is still unwinding after `TimeoutError` or P0 `CancelledError`. WSP 22, 91, 97.

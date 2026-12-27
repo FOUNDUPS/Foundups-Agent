@@ -413,6 +413,8 @@ Or use individual switches for custom configuration.
         logger.info(f"[DAEMON][DAE-CONNECT] 🔌 Connecting to {browser_type} (port {args.browser_port})...")
         await dae.connect()
         logger.info(f"[DAEMON][DAE-CONNECT] ✅ Connected successfully")
+        if not args.no_reply and not args.no_intelligent_reply:
+            await dae._ensure_reply_model_resident()
 
         # Start heartbeat writer if supervisor provided heartbeat file
         if args.heartbeat_file:

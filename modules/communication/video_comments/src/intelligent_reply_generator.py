@@ -178,8 +178,17 @@ def check_moderator_in_db(username: str, channel_id: Optional[str] = None) -> bo
         "all the way absurd",
     }
     
-    if username and username.lower() in KNOWN_MODS:
+    norm_username = username.strip().lstrip("@").lower() if username else ""
+    if username and (username.lower() in KNOWN_MODS or norm_username in KNOWN_MODS or f"@{norm_username}" in KNOWN_MODS):
         return True
+
+    try:
+        from modules.communication.video_comments.src.moderator_lookup import ModeratorLookup
+        is_mod, _ = ModeratorLookup().is_moderator(channel_id, username=username)
+        if is_mod:
+            return True
+    except Exception:
+        pass
     
     if not MOD_DB_PATH.exists():
         return False
@@ -1212,6 +1221,23 @@ VARIATION GUIDANCE:
                         lines.append(f"- [{role}] {text}")
             except Exception as e:
                 logger.debug(f"[REPLY-GEN] Live chat history lookup failed: {e}")
+
+        # 3) Root livechat SQLite (memory/chat_logs.db) + stripped moderator session logs (mod_messages.txt)
+        try:
+            from modules.communication.video_comments.src.moderator_lookup import ModeratorLookup
+            extra_lines = ModeratorLookup().format_personalization_lines(
+                author_name=author_name,
+                author_channel_id=author_channel_id,
+                max_chat_messages=max_chat_messages,
+            )
+            if extra_lines:
+                has_chat_section = any("Recent live chat messages" in ln for ln in lines)
+                for ln in extra_lines:
+                    if has_chat_section and ln.startswith("Recent live chat messages"):
+                        break
+                    lines.append(ln)
+        except Exception as e:
+            logger.debug(f"[REPLY-GEN] Extended livechat/session lookup skipped: {e}")
 
         return "\n".join(lines).strip()
 

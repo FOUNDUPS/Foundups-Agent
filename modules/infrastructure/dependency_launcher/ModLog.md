@@ -1,3 +1,7 @@
+## 2026-12-28 — Canonical YouTube Studio Unresponded + Newest Comment Inbox Filter (`YT-DAE-S19`)
+
+Updated `STUDIO_FILTER` in `src/dae_dependencies.py` to `SORT_BY_NEWEST` + `COMMENT_CATEGORY_NOT_ENGAGED` (removing `PARENT_ENTITY_CONTENT_TYPE` `"Videos, Shorts +1"`), matching current YouTube Studio filter behavior so engaged comments clear immediately on refresh. WSP 15, 22, 50, 97.
+
 ## 2026-12-27 — Rebind attached Chromium drivers off background `glic` / non-page targets (`YT-DAE-S17`)
 
 Added `_bind_primary_page_target(driver, port)` inside `_guard_attached_chromium_driver` (`src/dae_dependencies.py`) so Chrome/Edge Selenium sessions that initially land on a Chromium background target (`other` `gemini.google.com/glic` or `other` `edge://newtab/`) automatically switch to the active normal `type == "page"` Studio tab when its handle is present in `driver.window_handles`, preserving synthetic unit-test doubles untouched. WSP 22, 50, 84, 91, 97.

@@ -36,9 +36,10 @@ CHROME_PROFILE = Path(os.getenv(
     "CHROME_PROFILE_PATH",
     "O:/Foundups-Agent/modules/platform_integration/browser_profiles/youtube_move2japan/chrome"
 ))
-# FIX (2025-12-30): Added NOT_ENGAGED filter to show only unprocessed comments
-# Without this filter, already-liked/hearted comments still appear and cause 0-comment detection
-STUDIO_FILTER = "%5B%7B%22isDisabled%22%3Afalse%2C%22isPinned%22%3Atrue%2C%22name%22%3A%22SORT_BY%22%2C%22value%22%3A%22SORT_BY_MOST_RELEVANT%22%7D%2C%7B%22name%22%3A%22ENGAGED_STATUS%22%2C%22value%22%3A%5B%22COMMENT_CATEGORY_NOT_ENGAGED%22%5D%7D%2C%7B%22name%22%3A%22PARENT_ENTITY_CONTENT_TYPE%22%2C%22value%22%3A%5B%22PARENT_ENTITY_CONTENT_TYPE_WATCH%22%2C%22PARENT_ENTITY_CONTENT_TYPE_SHORT%22%2C%22PARENT_ENTITY_CONTENT_TYPE_CREATOR_POST%22%5D%7D%5D"
+# FIX (2025-12-30 / 2026-12-28 YT-DAE-S19): Canonical Unresponded + Newest Studio filter.
+# Omitting PARENT_ENTITY_CONTENT_TYPE ("Videos, Shorts +1") and using SORT_BY_NEWEST +
+# COMMENT_CATEGORY_NOT_ENGAGED ensures engaged comments clear immediately on refresh.
+STUDIO_FILTER = "%5B%7B%22isDisabled%22%3Afalse%2C%22isPinned%22%3Atrue%2C%22name%22%3A%22SORT_BY%22%2C%22value%22%3A%22SORT_BY_NEWEST%22%7D%2C%7B%22name%22%3A%22ENGAGED_STATUS%22%2C%22value%22%3A%5B%22COMMENT_CATEGORY_NOT_ENGAGED%22%5D%7D%5D"
 YOUTUBE_STUDIO_URL = f"https://studio.youtube.com/channel/UC-LSSlOZwpGIRIYihaz8zCw/comments/inbox?filter={STUDIO_FILTER}"
 
 EDGE_DEBUG_PORT = int(os.getenv("FOUNDUPS_EDGE_PORT", os.getenv("EDGE_DEBUG_PORT", "9223")))

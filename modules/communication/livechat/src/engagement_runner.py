@@ -215,10 +215,10 @@ class SubprocessRunner(EngagementRunner):
         )
 
     def _timeout_seconds(self, max_comments):
-        # Calculate timeout (unified default: 3600s = 1 hour)
+        # Calculate timeout (YT-DAE-S19: 900s = 15m bounded slice for 24/7 rotation)
         if max_comments == 0:
-            timeout = int(os.getenv("COMMUNITY_UNLIMITED_TIMEOUT", "3600"))
-            logger.info(f"[DAEMON][CARDIOVASCULAR] ⏱️ UNLIMITED mode - timeout: {timeout}s ({timeout/3600:.1f} hours)")
+            timeout = int(os.getenv("COMMUNITY_UNLIMITED_TIMEOUT", "900"))
+            logger.info(f"[DAEMON][CARDIOVASCULAR] ⏱️ UNLIMITED mode - timeout: {timeout}s ({timeout/3600:.2f} hours)")
         else:
             timeout = (max_comments * 240) + 60
             logger.info(f"[DAEMON][CARDIOVASCULAR] ⏱️ Limited mode - timeout: {timeout}s for {max_comments} comments")
@@ -514,9 +514,9 @@ class ThreadRunner(EngagementRunner):
         # FIX 2026-02-18: Extract browser_port from kwargs (9223=Edge, 9222=Chrome)
         browser_port = kwargs.get("browser_port", 9222)
 
-        # Calculate timeout (unified default: 3600s = 1 hour)
+        # Calculate timeout (YT-DAE-S19: 900s = 15m bounded slice for 24/7 rotation)
         if max_comments == 0:
-            timeout = int(os.getenv("COMMUNITY_UNLIMITED_TIMEOUT", "3600"))
+            timeout = int(os.getenv("COMMUNITY_UNLIMITED_TIMEOUT", "900"))
         else:
             timeout = (max_comments * 240) + 60
 
@@ -591,6 +591,8 @@ class ThreadRunner(EngagementRunner):
 
                 try:
                     loop.run_until_complete(dae.connect())
+                    if switches.do_reply and switches.use_intelligent_reply and hasattr(dae, "_ensure_reply_model_resident"):
+                        loop.run_until_complete(dae._ensure_reply_model_resident())
                     loop.run_until_complete(dae.navigate_to_inbox())
 
                     result = loop.run_until_complete(
