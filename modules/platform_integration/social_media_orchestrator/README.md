@@ -271,3 +271,10 @@ For detailed technical architecture documentation:
 - main.py now registers social_media as a broker-managed runtime with a real stop hook.
 - stop social media dae maps to stop_social_media_dae() instead of returning stop_unsupported.
 - The cadence wait is interruptible, so stop requests do not sit behind the full sleep interval.
+
+## Offline provenance staging (2026-12-27)
+
+The existing SocialMediaDAE accepts an optional local provenance rotation. It is
+off by default and missing idle evidence holds. Reddit/Substack remain
+DRAFT_OR_HANDOFF_ONLY; no provider transport or publication authority is added.
+See [contract and source audit](docs/PROVENANCE_STAGING.md).

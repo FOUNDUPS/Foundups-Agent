@@ -1,3 +1,12 @@
+## 2026-12-27 - Offline provenance staging candidate
+
+Reuse existing SocialMediaDAE cadence with an injected default-off local stage.
+Add deterministic review derivatives, bounded public-payload admission and atomic
+local SQLite destination/digest receipts. Missing/stale/busy proof holds and
+preemption rolls back the bundle. No model, browser, provider or publishing route.
+Source audit/limitations: docs/PROVENANCE_STAGING.md. Private evidence and drafts
+remain outside Git. Independent candidate review and release checks pending.
+
 ## 2026-12-26 — `012` Digital Twin Video Release Social Announcer (`LinkedIn`, `X`, `Facebook`) (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
 
 - Added `src/facebook_anti_detection_poster.py`, `src/unified_facebook_interface.py`, `src/social_tab_adapters.py`, and `src/video_social_announcer.py` (all `< 390` lines per WSP 62), wired `dispatch_due_video_announcements` into `scripts/launch.py` (`SocialMediaDAE.run`), and updated `config/channels_config.json`, `config/channel_routing.json`, and `config/social_accounts.yaml`, keeping `scripts/reddog_backend_manifest.json` untouched (`1fe23e8c53bb4a5f6aa7cc9d28df7fe34b26237d59d2c644eda6e728b465a57b`):

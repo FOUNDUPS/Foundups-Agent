@@ -309,3 +309,17 @@ All tests follow WSP 49 (Module Directory Structure) and WSP 22 (ModLog Document
 - Real API calls only when explicitly enabled
 - Comprehensive mocking for external dependencies
 - Rate limiting awareness in all test scenarios
+
+## Local provenance staging — synthetic only
+
+```powershell
+$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'
+python -B -m pytest -c NUL --noconftest -p no:cacheprovider -q modules/platform_integration/social_media_orchestrator/tests/test_provenance_staging.py
+```
+
+This selection uses fictional content and temporary SQLite, denies application
+socket connections and replaces old provider-capable imports before running the
+actual resident loop entrypoint. It does not run the resident process or prove
+live activity leases, provider timeout settlement, rights, truth or approval.
+Do not run `test_launch_runtime.py` under an inherited production environment;
+its existing stop fixture initializes real skill triggers and announcement paths.

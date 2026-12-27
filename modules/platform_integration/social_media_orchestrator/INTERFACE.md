@@ -489,3 +489,16 @@ provider call, memory/store write, scheduling or publication. Unknown keys,
 duplicate JSON keys, malformed/bounded data and authority/effect flags reject.
 The existing SOCIAL adapter dispatches this content action without a new route.
 See [input, state and remaining integration contracts](docs/CONTENT_CAMPAIGN.md#publication-reconciliation--2026-11-16).
+
+## Local provenance review derivatives (2026-12-27)
+
+`src.provenance_content_synthesizer.synthesize(packet, sanitizer)` is pure and
+returns deterministic `provenance_drafts.v1` with PENDING_012 review state.
+`PublicSanitizer(allowed_urls, private_identifiers=())` checks all metadata and
+returns generic rejection codes. `PublishingRotation` requires injected bounded
+job/probe/clock, exact destinations and activity owner. `cycle` writes only its
+local SQLite draft ledger; `hold_unknown` fences a known receipt.
+`run_provenance_staging_cycle()` returns OFF by default, HELD when enabled without
+dependencies. The existing `SocialMediaDAE(..., provenance_rotation=None)` calls
+it after existing social work. No API enables provider publication.
+See [full limitations and gates](docs/PROVENANCE_STAGING.md).
