@@ -1,3 +1,7 @@
+## 2026-12-27 - Video Creation Lab DAEmon wiring & Chrome/Edge hold repairs (`YT-DAE-S17`, offline)
+
+`test_s17_video_lab_daemon_and_holds.py` verifies browser-scoped `run_daily_feeder_cycle(browser="chrome" | "edge")` channel filtering, PC source acquisition, and per-channel exception isolation; `AutoModeratorDAE._execute_video_lab_daily_feeder_phase` lock discipline without `_active_studio` lease self-deadlock; `_bind_primary_page_target` switching off Chromium `gemini.google.com/glic` non-page targets; `rectify_safe_studio_stall` dismissal of passive `"Welcome to YouTube Studio"` promo modals while retaining real `012` drafts; `upload_video_via_studio_dom` `/comments/inbox` fallback & pre-transfer lease release; and `refresh_all_channels_memex` `video_lab_daily_mint` queue projection.
+
 ## 2026-12-26 - Direct Studio Video Upload scheduler & `16:9` `0102` mashup feeder (`S11`, offline)
 
 `test_studio_dom_scheduler_and_upload_feeder.py` verifies `schedule_video_via_studio_dom` lease acquisition, Brand-Account alignment, bounded `scheduling_channel_busy` lock retry, independent saved-slot readback, fail-closed foreign-lease / `editor_hold` retention, `clear_cutaway_scheduling_hold`, and `execute_daily_channel_mint` `1280x720` `16:9` condensed `0102` mashup FFmpeg rendering + Studio upload + immediate scheduling + `LinkedIn`/`X`/`Facebook` social announcer handoff.

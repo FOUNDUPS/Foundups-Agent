@@ -1,3 +1,7 @@
+## 2026-12-27 — Video Creation Lab DAEmon runtime closure sync (`YT-DAE-S17`)
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`a355a1e2926813afb3ea82b383c9ae87cc684778c4eab0bc54629541349643e5`), `MAX_RUNTIME_FILES` (`1528 -> 1560`), and `MAX_MANIFEST_BYTES` (`340 KiB -> 360 KiB`) in `backend_compatibility_constants.js` after wiring `video_lab_daily_feeder`, `headless_video_orchestrator`, `studio_dom_uploader`, `studio_dom_scheduler`, `pfmall_discovery`, and `video_social_announcer` into `AutoModeratorDAE` (`PHASE 2.5`) and `dae_vitals`. WSP 11, 22, 50, 71, 97.
+
 ## 2026-12-15 — FoundUps work skill discovery, Kitchen rules concatenation & conversation-plane parity
 
 Added advisory routes for Kitchen orders, rules/closeout/00A archive requests, repository work, pitches and contact lookup. Aligned `.claude/skills/foundups-kitchen/SKILL.md` (projected to `.agents/skills/foundups-kitchen/SKILL.md`) and `.claude/skills/contact_memory/SKILL.md` with live `00B` communication/handoff rules, active-only `00`, non-strike claims, receipt-bound `00A` closeout, and merged WRE/Memex/WAVE repository owners (`work_authority=False`). Extended the fast skill-discovery suite and shared JS/Python conversation-plane vectors for Kitchen checks and claim/close intents.

@@ -486,8 +486,12 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
         edit_match = re.match(r"^https://studio\.youtube\.com/video/([\w-]{11})/edit", url)
         if edit_match:
             from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import DETAIL_SNAPSHOT_SCRIPT
-            from .ooda_activity_signal import try_discard_own_save_pending_draft
+            from .ooda_activity_signal import (
+                dismiss_passive_studio_promo_dialogs,
+                try_discard_own_save_pending_draft,
+            )
 
+            dismissed_promos = dismiss_passive_studio_promo_dialogs(driver)
             snap = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
             has_draft = driver.execute_script(
                 """
@@ -521,11 +525,14 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
             )
             driver.get(target_url)
             time.sleep(1.5)
-            return {
+            out = {
                 "rectified": True,
                 "action": "discarded_own_save_pending_draft" if discarded_own else "returned_from_clean_editor",
                 "url": str(getattr(driver, "current_url", target_url) or target_url),
             }
+            if dismissed_promos:
+                out["dismissed_promo_dialogs"] = dismissed_promos
+            return out
 
         # Case B: Studio 'Oops' Brand-Account URL/cookie mismatch page (zero user draft)
         from .ooda_activity_signal import is_studio_permission_oops_page
@@ -548,13 +555,16 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
         # Case C: Clean Studio channel catalog / dashboard / inbox (e.g. left on /videos/upload)
         chan_match = re.match(r"^https://studio\.youtube\.com/channel/(UC[\w-]{22})", url)
         if chan_match:
+            from .ooda_activity_signal import dismiss_passive_studio_promo_dialogs
+
+            dismissed_promos = dismiss_passive_studio_promo_dialogs(driver)
             busy_or_draft = False
             try:
                 busy_or_draft = bool(
                     driver.execute_script(
                         """
                         const modal = [...document.querySelectorAll('tp-yt-paper-dialog#dialog, dialog[open], [aria-modal="true"]')]
-                            .some(el => el.getClientRects?.().length && getComputedStyle(el).display !== 'none');
+                            .some(el => el.getClientRects?.().length && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden' && ((el.innerText || '').trim() !== ''));
                         const activeInput = document.activeElement?.matches?.('input,textarea,[contenteditable="true"]')
                             && ((document.activeElement.value || document.activeElement.textContent || '').trim() !== '');
                         return Boolean(modal || activeInput);
@@ -567,6 +577,8 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
                 return {"rectified": False, "reason": "catalog_dialog_or_input_active", "url": url}
 
             extra_meta = {}
+            if dismissed_promos:
+                extra_meta["dismissed_promo_dialogs"] = dismissed_promos
             if closed_aux_count:
                 extra_meta["closed_auxiliary_tabs"] = closed_aux_count
             if spawned_zero_page:

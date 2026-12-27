@@ -821,6 +821,91 @@ def get_dependency_status() -> Dict[str, bool]:
     }
 
 
+def _bind_primary_page_target(driver, port: int) -> None:
+    """Switch off Chromium non-page / glic side-panel targets onto the active normal page tab."""
+    if driver is None or not hasattr(driver, "window_handles") or not hasattr(driver, "switch_to"):
+        return
+    try:
+        import json as _json
+        import urllib.request as _req
+        from modules.communication.livechat.src.ooda_activity_signal import (
+            is_glic_or_internal_browser_url,
+        )
+
+        handles = list(getattr(driver, "window_handles", ()) or ())
+        if not handles or not all(isinstance(h, str) and h for h in handles):
+            return
+        cur_url = str(getattr(driver, "current_url", "") or "").strip()
+        needs_rebind = (
+            not cur_url
+            or cur_url == "about:blank"
+            or is_glic_or_internal_browser_url(cur_url)
+        )
+        if not needs_rebind:
+            return
+
+        targets = None
+        if callable(getattr(driver, "execute_cdp_cmd", None)):
+            try:
+                raw_cdp = driver.execute_cdp_cmd("Target.getTargets", {})
+                if isinstance(raw_cdp, dict) and isinstance(raw_cdp.get("targetInfos"), list):
+                    targets = [
+                        {
+                            "type": t.get("type"),
+                            "id": t.get("targetId") or t.get("id"),
+                            "url": t.get("url"),
+                        }
+                        for t in raw_cdp["targetInfos"]
+                        if isinstance(t, dict)
+                    ]
+            except Exception:
+                targets = None
+
+        if targets is None:
+            exec_mod = type(getattr(driver, "command_executor", None)).__module__
+            if not is_glic_or_internal_browser_url(cur_url) and not str(exec_mod).startswith("selenium."):
+                return
+            with _req.urlopen(f"http://127.0.0.1:{port}/json", timeout=1.5) as resp:
+                targets = _json.loads(resp.read().decode("utf-8"))
+        if not isinstance(targets, list):
+            return
+
+        def _match_handle(tid: str) -> Optional[str]:
+            if tid in handles:
+                return tid
+            suffix = f"-{tid}"
+            for h in handles:
+                if h.endswith(suffix):
+                    return h
+            return None
+
+        normal_pages = []
+        for t in targets:
+            if (
+                isinstance(t, dict)
+                and t.get("type") == "page"
+                and isinstance(t.get("id"), str)
+                and not is_glic_or_internal_browser_url(t.get("url"))
+            ):
+                matched_h = _match_handle(t["id"])
+                if matched_h:
+                    normal_pages.append({"handle": matched_h, "url": str(t.get("url") or "")})
+        if not normal_pages:
+            return
+        cur_handle = getattr(driver, "current_window_handle", None)
+        normal_handles = {str(p["handle"]) for p in normal_pages}
+        if cur_handle in normal_handles and not is_glic_or_internal_browser_url(cur_url):
+            return
+        studio_pages = [
+            p for p in normal_pages if p["url"].startswith("https://studio.youtube.com/")
+        ]
+        preferred = studio_pages[0]["handle"] if len(studio_pages) == 1 else normal_pages[0]["handle"]
+        if preferred and preferred != cur_handle and preferred in handles:
+            driver.switch_to.window(preferred)
+    except Exception:
+        return
+
+
 def _guard_attached_chromium_driver(driver, port: int, vendor_prefix: str):
     """Bind CDP routing to this connection before exposing the driver."""
     from modules.infrastructure.foundups_selenium.src.youtube_verification import install_youtube_verification_guard
@@ -835,7 +920,9 @@ def _guard_attached_chromium_driver(driver, port: int, vendor_prefix: str):
         **commands,
         "executeCdpCommand": ("POST", f"/session/$sessionId/{vendor_prefix}/cdp/execute"),
     }
-    return install_youtube_verification_guard(driver, port)
+    guarded = install_youtube_verification_guard(driver, port)
+    _bind_primary_page_target(guarded, port)
+    return guarded
 
 
 def connect_chrome_with_retry(

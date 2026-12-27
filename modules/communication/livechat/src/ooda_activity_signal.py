@@ -432,3 +432,74 @@ def try_discard_own_save_pending_draft(
                 pass
             return True
     return False
+
+
+_DISMISS_PASSIVE_STUDIO_PROMO_JS = r"""
+const vis = el => !!(el && el.getClientRects?.().length && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none');
+let dismissed = 0;
+const candidates = [
+  ...document.querySelectorAll('ytcp-dialog#welcome-dialog, ytcp-warm-welcome-dialog, ytcp-feature-discovery-dialog'),
+  ...document.querySelectorAll('tp-yt-paper-dialog, ytcp-dialog, [role="dialog"]')
+];
+const seen = new Set();
+for (const dlg of candidates) {
+  if (!dlg || seen.has(dlg) || !vis(dlg)) continue;
+  seen.add(dlg);
+  if (dlg.closest('ytcp-uploads-dialog, ytcp-confirmation-dialog, ytpp-limited-ads-appeal-dialog, ytcp-playlist-dialog, ytcp-video-visibility-edit-popup')) continue;
+  if ([...dlg.querySelectorAll('input, textarea, [contenteditable="true"], tp-yt-paper-radio-button, ytcp-checkbox-lit')].some(vis)) continue;
+  const txt = (dlg.innerText || '').trim();
+  const low = txt.toLowerCase();
+  const isWelcome = dlg.id === 'welcome-dialog' || dlg.matches('ytcp-warm-welcome-dialog, ytcp-feature-discovery-dialog')
+    || (low.startsWith('welcome to youtube studio') && low.includes('continue') && txt.length < 320);
+  if (!isWelcome) continue;
+  const btn = [...dlg.querySelectorAll('ytcp-button, button')].find(b => {
+    if (!vis(b)) return false;
+    const lbl = ((b.innerText || b.getAttribute('aria-label') || '')).trim().toLowerCase();
+    return lbl === 'continue' || lbl === 'got it' || lbl === 'dismiss' || lbl === 'close';
+  });
+  if (btn) {
+    (btn.querySelector?.('button') || btn).click();
+    dismissed += 1;
+  }
+}
+return dismissed;
+"""
+
+
+def is_glic_or_internal_browser_url(url: Any) -> bool:
+    """True for Chromium background side-panel / omnibox / extension URLs (urlsplit-validated)."""
+    from urllib.parse import urlsplit
+
+    raw = str(url or "").strip()
+    if not raw:
+        return False
+    parsed = urlsplit(raw)
+    scheme = (parsed.scheme or "").lower()
+    host = (parsed.hostname or "").lower()
+    path = (parsed.path or "").lower()
+    if scheme == "chrome-extension":
+        return True
+    if scheme in {"chrome", "chrome-untrusted"} and (
+        host in {"glic", "omnibox-popup.top-chrome"} or host.startswith("omnibox-popup")
+    ):
+        return True
+    if scheme in {"https", "http"} and host == "gemini.google.com" and (
+        path == "/glic" or path.startswith("/glic/")
+    ):
+        return True
+    return False
+
+
+def dismiss_passive_studio_promo_dialogs(driver: Any) -> int:
+    """Dismiss only passive YouTube Studio onboarding promo modals (e.g. #welcome-dialog -> Continue)."""
+    if driver is None or not hasattr(driver, "execute_script"):
+        return 0
+    try:
+        count = int(driver.execute_script(_DISMISS_PASSIVE_STUDIO_PROMO_JS) or 0)
+        if count > 0:
+            import time
+
+            time.sleep(0.35)
+        return max(0, count)
+    except Exception:
+        return 0

@@ -264,6 +264,7 @@ async def monitor_youtube(disable_lock: bool = False, enable_ai_monitoring: bool
     os.environ.setdefault("YT_STUDIO_SEO_ENHANCE", "true")
     os.environ.setdefault("YT_SCHEDULER_INDEX_TOPIC_HASHTAGS", "true")
     os.environ.setdefault("YT_AUTO_REFRAME_AND_APPEAL_NO_AD", "false")
+    os.environ.setdefault("YT_VIDEO_LAB_DAILY_FEEDER_ENABLED", "auto")
     if not enable_ai_monitoring and os.getenv("YT_AI_MONITORING_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
         enable_ai_monitoring = True
     try:

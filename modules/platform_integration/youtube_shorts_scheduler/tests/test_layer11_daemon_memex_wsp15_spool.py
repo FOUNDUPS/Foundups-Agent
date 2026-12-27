@@ -280,13 +280,21 @@ def test_memex_continuity_wsp15_pivoting_and_complete_channel_6h_timeout(tmp_pat
     idx_dir.mkdir(parents=True)
     monkeypatch.setenv("YT_COMPLETE_CHANNEL_TIMEOUT_SECONDS", "21600")
 
-    # Seed ScheduleTracker for Move2Japan with 2 scheduled Shorts (1 indexed, 1 unindexed)
+    # Seed ScheduleTracker for Move2Japan with 2 future scheduled Shorts (1 indexed, 1 unindexed)
+    from datetime import datetime, timedelta
+    import pytz
+
+    now_jst = datetime.now(pytz.timezone("Asia/Tokyo"))
+    d1 = now_jst + timedelta(days=2)
+    d2 = now_jst + timedelta(days=3)
+    date_1 = f"{d1.strftime('%b')} {d1.day}, {d1.year}"
+    date_2 = f"{d2.strftime('%b')} {d2.day}, {d2.year}"
     tracker = ScheduleTracker(CH_M2J, storage_dir=sched_dir, content_type="short")
-    tracker.schedule = {"Dec 27, 2026": 1, "Dec 28, 2026": 1}
-    tracker.video_ids = {"Dec 27, 2026": [VID_1], "Dec 28, 2026": [VID_2]}
+    tracker.schedule = {date_1: 1, date_2: 1}
+    tracker.video_ids = {date_1: [VID_1], date_2: [VID_2]}
     tracker.occupied_slots = [
-        {"video_id": VID_1, "date": "Dec 27, 2026", "time": "9:15 AM", "timezone": "Asia/Tokyo"},
-        {"video_id": VID_2, "date": "Dec 28, 2026", "time": "9:15 PM", "timezone": "Asia/Tokyo"},
+        {"video_id": VID_1, "date": date_1, "time": "9:15 AM", "timezone": "Asia/Tokyo"},
+        {"video_id": VID_2, "date": date_2, "time": "9:15 PM", "timezone": "Asia/Tokyo"},
     ]
     tracker.save()
     _write_ask_index(idx_dir, "move2japan", VID_1)
@@ -329,7 +337,7 @@ def test_memex_continuity_wsp15_pivoting_and_complete_channel_6h_timeout(tmp_pat
         comments_gate={"comments_stop_active": True, "comment_reactions": True},
         pipe_target=20,
     )
-    assert ev_m2j["scheduling"]["short"]["horizon_end"] == "Dec 28, 2026 @ 9:15 PM"
+    assert ev_m2j["scheduling"]["short"]["horizon_end"] == f"{date_2} @ 9:15 PM"
     assert ev_m2j["scheduling"]["short"]["next_pickup_slot"] is not None
     assert ev_m2j["wsp15_next_action"]["stage"] == "schedule_refill"
     assert ev_m2j["wsp15_next_action"]["mps_score"] == 17

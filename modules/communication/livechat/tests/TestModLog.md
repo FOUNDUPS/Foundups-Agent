@@ -1,3 +1,7 @@
+## 2026-12-27 — Video Creation Lab `PHASE 2.5` hook & passive Studio welcome-dialog dismissal (`YT-DAE-S17`)
+
+Covered `AutoModeratorDAE._execute_video_lab_daily_feeder_phase`, `is_glic_or_internal_browser_url`, `dismiss_passive_studio_promo_dialogs`, and `rectify_safe_studio_stall` welcome-promo dismissal vs. `012` draft retention in `modules/platform_integration/youtube_shorts_scheduler/tests/test_s17_video_lab_daemon_and_holds.py`. WSP 5, 15, 22, 97.
+
 ## 2026-12-27 — COPPA passive tab cleanup, 0-page recovery & non-comment sibling pivot (`YT-DAE-S15`)
 
 Covered `is_passive_auxiliary_tab_url`, `close_passive_auxiliary_tabs`, `rectify_safe_studio_stall` 0-page `open_devtools_page` recovery + `switched_off_non_comment_channel` pivot, and `_get_ordered_accounts_by_browser` COPPA exclusion in `modules/platform_integration/youtube_shorts_scheduler/tests/test_s15_coppa_and_rotation_flow.py`. WSP 5, 15, 22, 97.
