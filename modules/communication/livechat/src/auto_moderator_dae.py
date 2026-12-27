@@ -2081,13 +2081,13 @@ class AutoModeratorDAE:
         if not feeder_runtime_enabled():
             return {"status": "disabled", "minted": 0, "uploaded": 0, "scheduled": 0}
 
-        def _should_defer() -> bool:
-            if stop_active("youtube") or stop_active("global"):
+        def _should_defer(*, in_worker: bool = False) -> bool:
+            if stop_active("scheduling") or stop_active("global"):
                 return True
             q = getattr(self, "operator_command_queue", None) or getattr(self, "_operator_command_queue", None)
             if q is not None and callable(getattr(q, "studio_handoff", None)):
-                port = 9223 if browser_name == "edge" else 9222
-                if q.studio_handoff(port) is not None:
+                handoff = q.studio_handoff(browser_name)
+                if handoff is not None and (not in_worker or handoff.get("reason") != "operator_edit"):
                     return True
             live_cid = self._get_confirmed_live_channel() if hasattr(self, "_get_confirmed_live_channel") else None
             return should_live_chat_defer_studio(
@@ -2103,8 +2103,13 @@ class AutoModeratorDAE:
 
         upload_enabled = _env_truthy("YT_VIDEO_LAB_UPLOAD_TO_STUDIO", "true")
         acquire_enabled = _env_truthy("YT_VIDEO_LAB_ACQUIRE_PC_VIDEO", "true")
-        phase_timeout = max(60, int(os.getenv("YT_VIDEO_LAB_PHASE_TIMEOUT", "2700")))
+        phase_timeout = max(1.0, float(os.getenv("YT_VIDEO_LAB_PHASE_TIMEOUT", "2700")))
         started = time.time()
+        stop_event = threading.Event()
+
+        def _worker_should_stop() -> bool:
+            return stop_event.is_set() or _should_defer(in_worker=True)
+
         logger.info(
             f"[{tag}-LOOP] PHASE 2.5: VIDEO CREATION LAB DAILY FEEDER starting "
             f"(upload={upload_enabled}, acquire_pc={acquire_enabled})..."
@@ -2112,23 +2117,43 @@ class AutoModeratorDAE:
 
         # Do NOT bind _active_studio here: studio_dom_uploader / studio_dom_scheduler
         # acquire and release their own sanctioned OperatorCommandQueue Studio lease.
+        # Hold browser_lock until the worker thread fully settles on timeout/cancel.
         lock_ctx = browser_lock if browser_lock is not None else asyncio.Lock()
         async with lock_ctx:
-            try:
-                cycle_res = await asyncio.wait_for(
-                    asyncio.to_thread(
-                        run_daily_feeder_cycle,
-                        browser=browser_name,
-                        upload_to_studio=upload_enabled,
-                        acquire_missing_pc_video=acquire_enabled,
-                        should_stop=_should_defer,
-                    ),
-                    timeout=phase_timeout,
+            worker_task = asyncio.create_task(
+                asyncio.to_thread(
+                    run_daily_feeder_cycle,
+                    browser=browser_name,
+                    upload_to_studio=upload_enabled,
+                    acquire_missing_pc_video=acquire_enabled,
+                    should_stop=_worker_should_stop,
                 )
+            )
+
+            async def _settle_worker() -> None:
+                while not worker_task.done():
+                    try:
+                        await asyncio.shield(worker_task)
+                    except asyncio.CancelledError:
+                        await asyncio.sleep(0.02)
+                    except Exception:
+                        break
+
+            try:
+                cycle_res = await asyncio.wait_for(asyncio.shield(worker_task), timeout=phase_timeout)
             except asyncio.TimeoutError:
-                logger.error(f"[{tag}-LOOP] PHASE 2.5 [VIDEO-LAB] TIMEOUT after {phase_timeout}s")
+                stop_event.set()
+                logger.error(f"[{tag}-LOOP] PHASE 2.5 [VIDEO-LAB] TIMEOUT after {phase_timeout}s; settling worker under browser_lock")
+                await _settle_worker()
                 return {"status": "timeout", "minted": 0, "uploaded": 0, "scheduled": 0}
+            except asyncio.CancelledError:
+                stop_event.set()
+                logger.info(f"[{tag}-LOOP] PHASE 2.5 [VIDEO-LAB] cancelled; settling worker under browser_lock")
+                await _settle_worker()
+                raise
             except Exception as exc:
+                stop_event.set()
+                await _settle_worker()
                 logger.error(f"[{tag}-LOOP] PHASE 2.5 [VIDEO-LAB] error: {exc}", exc_info=True)
                 return {"status": "error", "minted": 0, "uploaded": 0, "scheduled": 0, "error": str(exc)}
 

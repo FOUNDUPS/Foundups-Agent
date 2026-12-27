@@ -172,7 +172,24 @@ def _preapply_scheduled_filter_for_cycle(
         if (btn) (btn.querySelector('button') || btn).click();
         """
     )
-    sleep_fn(2.0)
+    for _ in range(12):
+        sleep_fn(0.5)
+        settled = driver.execute_script(
+            """
+            const loading = document.querySelector('tp-yt-paper-progress:not([hidden]), ytcp-animatable[loading]');
+            if (loading && loading.getClientRects && loading.getClientRects().length) return false;
+            const rows = [...document.querySelectorAll('ytcp-video-row')];
+            if (!rows.length) return !!document.querySelector('ytcp-video-section-content');
+            return rows.every(r => {
+                const cell = r.querySelector('div.tablecell-visibility');
+                const txt = ((cell && cell.innerText) || '').trim().toLowerCase();
+                return !txt || txt.includes('scheduled');
+            });
+            """
+        )
+        if not isinstance(settled, bool) or settled:
+            break
+    sleep_fn(1.0)
     return True
 
 
@@ -414,7 +431,7 @@ def schedule_video_via_studio_dom(
             dae_lease_released=lease_released,
         )
     except Exception:
-        if not entered_scheduler_cycle and acquired_own_lease and has_handoff_api and lease is not None:
+        if not entered_scheduler_cycle and (acquired_own_lease or release_dae_lease) and has_handoff_api and lease is not None:
             try:
                 active_cid = read_native_channel_id(driver) or channel_id
                 _release_lease_to_shorts(

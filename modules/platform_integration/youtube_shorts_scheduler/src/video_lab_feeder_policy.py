@@ -82,14 +82,11 @@ def resolve_channel_feeder_profile(
 
 
 def _local_day_key(channel_tz: str, now_utc: Optional[datetime] = None) -> str:
-    ref = now_utc.astimezone(timezone.utc) if isinstance(now_utc, datetime) and now_utc.tzinfo else (
-        now_utc.replace(tzinfo=timezone.utc) if isinstance(now_utc, datetime) else datetime.now(timezone.utc)
-    )
+    ref = now_utc.astimezone(timezone.utc) if isinstance(now_utc, datetime) and now_utc.tzinfo else (now_utc.replace(tzinfo=timezone.utc) if isinstance(now_utc, datetime) else datetime.now(timezone.utc))
     try:
-        tz = pytz.timezone(channel_tz or "UTC")
+        return ref.astimezone(pytz.timezone(channel_tz or "UTC")).strftime("%Y-%m-%d")
     except Exception:
-        tz = pytz.UTC
-    return ref.astimezone(tz).strftime("%Y-%m-%d")
+        return ref.astimezone(pytz.UTC).strftime("%Y-%m-%d")
 
 
 class DailyFeederLedger:
@@ -128,6 +125,12 @@ class DailyFeederLedger:
         key = str(channel_key or "").strip().lower()
         with runtime_operation_lock(self._lock_id, timeout_seconds=5):
             return lineage_key in ((self._read_unlocked()["channels"].get(key) or {}).get("consumed_lineages") or {})
+
+    def unscheduled_mint_count(self, channel_key: str) -> int:
+        key = str(channel_key or "").strip().lower()
+        with runtime_operation_lock(self._lock_id, timeout_seconds=5):
+            hist = ((self._read_unlocked()["channels"].get(key) or {}).get("history")) or ()
+            return sum(1 for r in hist if isinstance(r, dict) and r.get("status") == "uploaded_unlisted")
 
     def known_output_sha256s(self) -> Tuple[str, ...]:
         shas: List[str] = []
