@@ -26,12 +26,9 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from .db_manager import DatabaseManager
 from . import holoindex_postmerge_task_namespace as _postmerge_tasks
-from .holoindex_postmerge_claim_contract import (
-    MAX_POSTMERGE_CLAIM_LEASE_SECONDS, begin_holoindex_postmerge_write_fence,
-    build_holoindex_postmerge_claim_context,
-    holoindex_postmerge_claim_binding_valid,
-    holoindex_postmerge_completed_replay_valid,
-)
+from . import holoindex_postmerge_claim_transitions as _postmerge_claims
+from . import holoindex_postmerge_completion as _postmerge_completion
+from .holoindex_postmerge_claim_contract import MAX_POSTMERGE_CLAIM_LEASE_SECONDS
 from .signed_worker_assignment import assign_signed_worker_task as _assign_signed_worker_task
 from .signed_worker_execution_lease import ensure_execution_lease_schema
 from .signed_worker_result_ledger import ensure_result_history_schema
@@ -845,75 +842,13 @@ class AgentDB(_postmerge_tasks.HoloIndexPostmergeTaskNamespaceMixin):
         lease_seconds: int = MAX_POSTMERGE_CLAIM_LEASE_SECONDS,
     ) -> str:
         """Claim one exact-SHA task and return its immutable claim ID."""
-        try:
-            with self.db.get_connection() as conn:
-                row = conn.execute(
-                    """
-                    SELECT status, assigned_to, context
-                    FROM agents_autonomous_tasks
-                    WHERE task_id = ?
-                    """ + begin_holoindex_postmerge_write_fence(self.db, conn),
-                    (task_id,),
-                ).fetchone()
-                if row is None:
-                    return ""
-                raw_context = str(row.get("context") or "")
-                context = self._parse_task_context(dict(row))
-                target_sha = str(context.get("target_repo_head_sha") or "")
-                authority_digest = str(context.get("authority_root_digest") or "")
-                if (
-                    str(row.get("status") or "") != "pending"
-                    or str(row.get("assigned_to") or "").strip()
-                    or context.get("source") != expected_source
-                    or context.get("schema_version") != expected_schema_version
-                    or target_sha != expected_target_repo_head_sha
-                    or task_id != f"holoindex_postmerge_refresh:{target_sha}"
-                    or len(target_sha) != 40
-                    or any(char not in "0123456789abcdef" for char in target_sha)
-                    or authority_digest != expected_authority_root_digest
-                    or not authority_digest.startswith("sha256:")
-                    or len(authority_digest) != 71
-                    or any(
-                        char not in "0123456789abcdef"
-                        for char in authority_digest[7:]
-                    )
-                    or type(lease_seconds) is not int
-                    or not 1 <= lease_seconds <= MAX_POSTMERGE_CLAIM_LEASE_SECONDS
-                ):
-                    return ""
-                claim_id = "hpmc_" + uuid.uuid4().hex
-                now = datetime.now(timezone.utc)
-                claimed_context = build_holoindex_postmerge_claim_context(
-                    task_id=task_id,
-                    agent_id=agent_id,
-                    base_context=context,
-                    claim_id=claim_id,
-                    issued_at=now,
-                    lease_seconds=lease_seconds,
-                )
-                if claimed_context is None:
-                    return ""
-                claimed = conn.execute(
-                    """
-                    UPDATE agents_autonomous_tasks
-                    SET assigned_to = ?, assigned_at = ?, status = 'assigned',
-                        context = ?
-                    WHERE task_id = ?
-                      AND status = 'pending'
-                      AND (assigned_to IS NULL OR assigned_to = '')
-                      AND context = ?
-                    """,
-                    (
-                        agent_id,
-                        now.isoformat(),
-                        json.dumps(claimed_context),
-                        task_id,
-                        raw_context,
-                    ),
-                ).rowcount
-                return claim_id if claimed == 1 else ""
-        except Exception:
-            return ""
+        return _postmerge_claims.claim_holoindex_postmerge_task(
+            self, task_id, agent_id, expected_source=expected_source,
+            expected_schema_version=expected_schema_version,
+            expected_target_repo_head_sha=expected_target_repo_head_sha,
+            expected_authority_root_digest=expected_authority_root_digest,
+            lease_seconds=lease_seconds,
+        )
 
     def start_holoindex_postmerge_execution(
         self,
@@ -924,48 +859,9 @@ class AgentDB(_postmerge_tasks.HoloIndexPostmergeTaskNamespaceMixin):
         claim_binding_digest: str,
     ) -> bool:
         """Consume one exact claim before any post-merge authority effect."""
-        try:
-            with self.db.get_connection() as conn:
-                row = conn.execute(
-                    """
-                    SELECT status, assigned_to, assigned_at, context
-                    FROM agents_autonomous_tasks
-                    WHERE task_id = ?
-                    """ + begin_holoindex_postmerge_write_fence(self.db, conn),
-                    (task_id,),
-                ).fetchone()
-                if row is None:
-                    return False
-                raw_context = str(row.get("context") or "")
-                context = self._parse_task_context(dict(row))
-                if (
-                    str(row.get("status") or "") != "assigned"
-                    or str(row.get("assigned_to") or "") != agent_id
-                    or not holoindex_postmerge_claim_binding_valid(
-                        task_id=task_id,
-                        agent_id=agent_id,
-                        assigned_at=row.get("assigned_at"),
-                        context=context,
-                        expected_claim_id=claim_id,
-                        expected_digest=claim_binding_digest,
-                        require_active=True,
-                    )
-                ):
-                    return False
-                started = conn.execute(
-                    """
-                    UPDATE agents_autonomous_tasks
-                    SET status = 'executing'
-                    WHERE task_id = ?
-                      AND status = 'assigned'
-                      AND assigned_to = ?
-                      AND context = ?
-                    """,
-                    (task_id, agent_id, raw_context),
-                ).rowcount
-                return started == 1
-        except Exception:
-            return False
+        return _postmerge_claims.start_holoindex_postmerge_execution(
+            self, task_id, agent_id, claim_id=claim_id, claim_binding_digest=claim_binding_digest,
+        )
 
     def fail_holoindex_postmerge_task(
         self,
@@ -977,56 +873,10 @@ class AgentDB(_postmerge_tasks.HoloIndexPostmergeTaskNamespaceMixin):
         status: str = "failed",
     ) -> bool:
         """Finalize a claimed post-merge task into a bounded failure state."""
-        if status not in {"failed", "superseded"}:
-            return False
-        try:
-            with self.db.get_connection() as conn:
-                row = conn.execute(
-                    """
-                    SELECT status, assigned_to, assigned_at, context
-                    FROM agents_autonomous_tasks
-                    WHERE task_id = ?
-                    """,
-                    (task_id,),
-                ).fetchone()
-                if row is None:
-                    return False
-                raw_context = str(row.get("context") or "")
-                context = self._parse_task_context(dict(row))
-                if (
-                    str(row.get("status") or "")
-                    not in {"assigned", "executing"}
-                    or str(row.get("assigned_to") or "") != agent_id
-                    or not holoindex_postmerge_claim_binding_valid(
-                        task_id=task_id,
-                        agent_id=agent_id,
-                        assigned_at=row.get("assigned_at"),
-                        context=context,
-                        expected_claim_id=claim_id,
-                        expected_digest=claim_binding_digest,
-                    )
-                ):
-                    return False
-                finalized = conn.execute(
-                    """
-                    UPDATE agents_autonomous_tasks
-                    SET status = ?, completed_at = ?
-                    WHERE task_id = ?
-                      AND status IN ('assigned', 'executing')
-                      AND assigned_to = ?
-                      AND context = ?
-                    """,
-                    (
-                        status,
-                        datetime.now(timezone.utc).isoformat(),
-                        task_id,
-                        agent_id,
-                        raw_context,
-                    ),
-                ).rowcount
-                return finalized == 1
-        except Exception:
-            return False
+        return _postmerge_claims.fail_holoindex_postmerge_task(
+            self, task_id, agent_id, claim_id=claim_id,
+            claim_binding_digest=claim_binding_digest, status=status,
+        )
 
     def commit_holoindex_postmerge_completion(
         self,
@@ -1041,134 +891,12 @@ class AgentDB(_postmerge_tasks.HoloIndexPostmergeTaskNamespaceMixin):
         claim_binding_digest: str,
     ) -> bool:
         """Atomically publish post-merge proof and finalize its task/request."""
-        try:
-            with self.db.get_connection() as conn:
-                task = conn.execute(
-                    """
-                    SELECT status, assigned_to, assigned_at, completed_at, context
-                    FROM agents_autonomous_tasks
-                    WHERE task_id = ?
-                    """ + begin_holoindex_postmerge_write_fence(self.db, conn),
-                    (task_id,),
-                ).fetchone()
-                request = conn.execute(
-                    """
-                    SELECT resolution_status, payload
-                    FROM agents_coordination_events
-                    WHERE event_id = ?
-                    """,
-                    (request_event_id,),
-                ).fetchone()
-                existing = conn.execute(
-                    """
-                    SELECT payload
-                    FROM agents_coordination_events
-                    WHERE event_id = ?
-                    """,
-                    (completion_event_id,),
-                ).fetchone()
-                expected_payload_json = json.dumps(completion_payload)
-                task_context_raw = (
-                    str(task.get("context") or "")
-                    if task is not None
-                    else ""
-                )
-                request_payload_raw = (
-                    str(request.get("payload") or "")
-                    if request is not None
-                    else ""
-                )
-                task_context = (
-                    self._parse_task_context(dict(task))
-                    if task is not None
-                    else {}
-                )
-                if existing is not None:
-                    return bool(task is not None) and (
-                        holoindex_postmerge_completed_replay_valid(
-                            task_id=task_id, agent_id=agent_id, task=task,
-                            context=task_context, request=request,
-                            existing_payload_raw=existing.get("payload"),
-                            completion_payload=completion_payload,
-                            claim_id=claim_id,
-                            claim_binding_digest=claim_binding_digest,
-                        )
-                    )
-
-                completion_now = datetime.now(timezone.utc)
-                if (
-                    task is None
-                    or str(task.get("status") or "") != "executing"
-                    or str(task.get("assigned_to") or "") != agent_id
-                    or not holoindex_postmerge_claim_binding_valid(
-                        task_id=task_id,
-                        agent_id=agent_id,
-                        assigned_at=task.get("assigned_at"),
-                        context=task_context,
-                        expected_claim_id=claim_id,
-                        expected_digest=claim_binding_digest,
-                        now=completion_now,
-                        require_active=True,
-                    )
-                    or request is None
-                    or str(request.get("resolution_status") or "") != "pending"
-                ):
-                    return False
-                try:
-                    request_payload = json.loads(str(request.get("payload") or ""))
-                except (TypeError, ValueError):
-                    return False
-                if (
-                    not isinstance(request_payload, dict)
-                    or request_payload.get("payload_digest") != request_payload_digest
-                ):
-                    return False
-
-                conn.execute(
-                    """
-                    INSERT INTO agents_coordination_events
-                    (event_id, event_type, initiator_agent, target_agents, payload)
-                    VALUES (?, ?, ?, ?, ?)
-                    """,
-                    (
-                        completion_event_id,
-                        "holoindex_postmerge_maintenance_completed",
-                        agent_id,
-                        json.dumps(["wre"]),
-                        expected_payload_json,
-                    ),
-                )
-                request_count = conn.execute(
-                    """
-                    UPDATE agents_coordination_events
-                    SET resolution_status = 'completed'
-                    WHERE event_id = ?
-                      AND resolution_status = 'pending'
-                      AND payload = ?
-                    """,
-                    (request_event_id, request_payload_raw),
-                ).rowcount
-                task_count = conn.execute(
-                    """
-                    UPDATE agents_autonomous_tasks
-                    SET completed_at = ?, status = 'completed'
-                    WHERE task_id = ?
-                      AND status = 'executing'
-                      AND assigned_to = ?
-                      AND context = ?
-                    """,
-                    (
-                        completion_now.isoformat(),
-                        task_id,
-                        agent_id,
-                        task_context_raw,
-                    ),
-                ).rowcount
-                if request_count != 1 or task_count != 1:
-                    raise RuntimeError("holoindex_postmerge_completion_conflict")
-                return True
-        except Exception:
-            return False
+        return _postmerge_completion.commit_holoindex_postmerge_completion(
+            self, task_id=task_id, agent_id=agent_id, request_event_id=request_event_id,
+            request_payload_digest=request_payload_digest, completion_event_id=completion_event_id,
+            completion_payload=completion_payload, claim_id=claim_id,
+            claim_binding_digest=claim_binding_digest,
+        )
 
     # ============================================================================
     # INDEPENDENT ASSURANCE CAPACITY RESERVATIONS

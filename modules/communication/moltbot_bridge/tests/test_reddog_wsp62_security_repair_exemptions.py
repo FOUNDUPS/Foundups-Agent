@@ -107,6 +107,8 @@ CURRENT_SECURITY_RUNTIME_FILES = {
 }
 BOUNDED_DATABASE_SECURITY_FILES = {
     "modules/infrastructure/database/src/holoindex_postmerge_claim_contract.py",
+    "modules/infrastructure/database/src/holoindex_postmerge_claim_transitions.py",
+    "modules/infrastructure/database/src/holoindex_postmerge_completion.py",
     "modules/infrastructure/database/src/signed_worker_assurance_completion.py",
     "modules/infrastructure/database/src/signed_worker_assurance_request.py",
     "modules/infrastructure/database/src/signed_worker_assurance_staging.py",
