@@ -338,6 +338,12 @@ def test_new_database_security_files_are_bounded_without_exemption() -> None:
         assert all(size <= 50 for size in _named_sizes(target).values())
 
 
+def test_postmerge_lifecycle_stays_bounded_without_an_exemption() -> None:
+    path = DATABASE_ROOT / "src/holoindex_postmerge_task_namespace.py"
+    assert len(path.read_text(encoding="utf-8").splitlines()) <= 500
+    assert _oversized_function_sizes(path, threshold=50) == {}
+
+
 def test_inherited_agent_db_monolith_has_exact_no_growth_remediation() -> None:
     items = _exemptions(DATABASE_ROOT / "wsp_62_exemptions.yaml")
     assert len(items) == 1

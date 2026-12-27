@@ -1,5 +1,13 @@
 # Database Module - Test Evolution Log
 
+## 2026-12-27 · Completion rollback and retry
+
+`test_holoindex_postmerge_claim_atomicity.py` now skips the final task update
+inside a temporary SQLite fixture. The public completion call must roll back
+the event and the request update together. Removing the fixture trigger lets
+the same claim finish. The existing writer-contention and PostgreSQL row-lock
+tests continue to exercise the other transaction boundaries.
+
 ## Entry: HoloIndex Post-Merge Claim-Clock Writer Fencing
 **Date**: 2026-08-28
 **Test File**: `test_holoindex_postmerge_claim_atomicity.py`

@@ -1,5 +1,14 @@
 # Database Module - ModLog
 
+## 2026-12-27 · HoloIndex post-merge task transitions
+
+The four public AgentDB methods for claiming, starting, failing and completing a
+post-merge task now delegate to the existing HoloIndex task lifecycle module.
+The file ceiling falls from 2,634 to 2,360 lines and the AgentDB class ceiling
+from 2,507 to 2,238. The existing runtime manifest byte limit still applies.
+The database still needs a smaller independent-assurance implementation. The
+existing September 30 exemption remains expired.
+
 ## Entry: WSP 62 R2 AgentDB Schema/Query Decomposition
 **Date**: 2026-12-14
 **What Changed**: Extracted DDL schema bootstrap (`_CORE_DDL_STATEMENTS`, `_ASSURANCE_AND_MODULE_DDL_STATEMENTS`, `init_agent_db_tables`), legacy table migration (`migrate_legacy_agent_db_tables`), and cross-surface recursive CTE query (`query_cross_surface_activity`) into `src/agent_db_schema.py` (412 lines, all functions <= 50 lines).

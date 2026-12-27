@@ -57,13 +57,13 @@ def _seed(agent_db: AgentDB) -> dict[str, Any]:
     return context
 
 
-def _seed_and_claim(agent_db: AgentDB) -> tuple[str, str]:
+def _seed_and_claim(agent_db: AgentDB, *, lease_seconds: int = 1) -> tuple[str, str]:
     context = _seed(agent_db)
     claim_id = agent_db.claim_holoindex_postmerge_task(
         TASK_ID, AGENT_ID, expected_source=context["source"],
         expected_schema_version=context["schema_version"],
         expected_target_repo_head_sha=HEAD,
-        expected_authority_root_digest=AUTHORITY_DIGEST, lease_seconds=1,
+        expected_authority_root_digest=AUTHORITY_DIGEST, lease_seconds=lease_seconds,
     )
     task = agent_db.get_autonomous_task_by_id(TASK_ID)
     assert task is not None and claim_id
@@ -150,6 +150,40 @@ def test_completion_rechecks_expiry_after_sqlite_writer_wait(
     assert not accepted
     assert agent_db.get_autonomous_task_by_id(TASK_ID)["status"] == "executing"
     assert agent_db.get_coordination_event_by_id(COMPLETION_ID) is None
+
+
+def test_completion_rolls_back_event_and_request_when_task_update_is_skipped(agent_db: AgentDB) -> None:
+    claim_id, digest = _seed_and_claim(agent_db, lease_seconds=60)
+    assert agent_db.start_holoindex_postmerge_execution(
+        TASK_ID, AGENT_ID, claim_id=claim_id, claim_binding_digest=digest,
+    )
+    with agent_db.db.get_connection() as conn:
+        conn.execute(
+            """
+            CREATE TRIGGER skip_test_completion BEFORE UPDATE OF status ON agents_autonomous_tasks
+            WHEN NEW.status = 'completed' BEGIN SELECT RAISE(IGNORE); END
+            """
+        )
+
+    def complete() -> bool:
+        return agent_db.commit_holoindex_postmerge_completion(
+            task_id=TASK_ID, agent_id=AGENT_ID, request_event_id=REQUEST_ID,
+            request_payload_digest=REQUEST_DIGEST, completion_event_id=COMPLETION_ID,
+            completion_payload={"payload_digest": "sha256:" + "d" * 64},
+            claim_id=claim_id, claim_binding_digest=digest,
+        )
+
+    assert not complete()
+    assert agent_db.get_coordination_event_by_id(COMPLETION_ID) is None
+    assert agent_db.get_coordination_event_by_id(REQUEST_ID)["resolution_status"] == "pending"
+    assert agent_db.get_autonomous_task_by_id(TASK_ID)["status"] == "executing"
+
+    with agent_db.db.get_connection() as conn:
+        conn.execute("DROP TRIGGER skip_test_completion")
+    assert complete()
+    assert agent_db.get_coordination_event_by_id(COMPLETION_ID) is not None
+    assert agent_db.get_coordination_event_by_id(REQUEST_ID)["resolution_status"] == "completed"
+    assert agent_db.get_autonomous_task_by_id(TASK_ID)["status"] == "completed"
 
 
 def test_postgres_fence_emits_row_lock_without_eager_statement() -> None:

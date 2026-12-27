@@ -1,3 +1,16 @@
+## 2026-12-27 · AgentDB post-merge lifecycle manifest (#2627)
+
+[Security job 160968940840](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/52059480332/job/160968940840)
+reported 39 tracked-tree matches in the backend manifest and zero unreviewed
+introduced-history matches. At candidate `750fef404` and paired merge
+`3e206a6e4`, the manifest bytes match. Every reported path/checksum row
+matches the same line at base `8b2e5f674`, its prior review binding and
+the normalized bytes of the named source. The builder and a separate reader
+recomputed all 39 (37 generic-api-key, two discord-api-token).
+The ledger retains all 6,410 prior bindings and appends 39 exact bindings
+for the new manifest. The sorted compact JSON array of appended IDs hashes to
+`fbbb1a42e1a055fb38beb4333f94ffc6048755af3aa6b366ba7a35782eda6622`.
+
 ## 2026-12-27 — RedDog backend manifest digest renewal (`YT-DAE-S16`)
 
 Updates existing runtime owners across `video_indexer`, `youtube_shorts_scheduler`, and `main.py`, advancing `scripts/reddog_backend_manifest.json` (`1,528` runtime files) from LF SHA-256 `ab235b12484c29f0b611759adbf742e05a514500adb2c0891530ebc140c33efd` (`origin/main` `031edccf77`) to `a233162a3f9e84d9b8dfe526438a3c08ef9c3719f1db40df753cd5fb7f0064a0` (canonical digest `03b688e99b5172efce98091c8e3382031fbe482b0c359934295bbc2f498ec158`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6371` -> `6410` total). No scanner rules, exclusions, or workflow gates changed.
