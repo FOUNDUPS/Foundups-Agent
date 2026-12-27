@@ -344,3 +344,10 @@ social_media_orchestrator/
 
 **Target Completion**: End of current development session  
 **Next Review**: After Phase 2 completion
+
+## Provenance staging — 2026-12-27
+
+Offline synthesizer, sanitizer and local draft ledger are candidate scope.
+Independent review/CI and private editorial review are pending. Reddit/Substack
+transport, production activity proof, destination/rules qualification and any
+live effect remain deferred with their existing owners. No rollout is implied.

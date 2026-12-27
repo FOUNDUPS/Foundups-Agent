@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1998,
+  "total_tests": 1999,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -25046,6 +25046,21 @@
         "module_scope_process_stream_mutation"
       ],
       "description": "Test PostSafetyMonitor cancellation detection functionality"
+    },
+    {
+      "id": "test::modules::platform_integration::social_media_orchestrator::tests::test_provenance_staging",
+      "path": "modules/platform_integration/social_media_orchestrator/tests/test_provenance_staging.py",
+      "owner": "modules/platform_integration/social_media_orchestrator",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-social-media-orchestrator-unit",
+      "capabilities": [
+        "network"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Synthetic, socket-denied local staging regressions; no browser/provider startup."
     },
     {
       "id": "test::modules::platform_integration::social_media_orchestrator::tests::test_qwen_integration",

@@ -1,3 +1,20 @@
+## 2026-12-27 - Local provenance synthetic regressions
+
+89 tests passed in 0.66s with plugins/conftest/cache disabled on vetted Python.
+Privacy/encoded metadata, mandatory qualifications, deterministic digest,
+OFF/missing dependency zero calls, exact resource-owner/staleness/busy guards,
+P0 rollback at each checkpoint, STOP/cancel/elapsed bound, restart/unknown fencing,
+SQLite concurrent dedupe, local caps and actual stubbed DAE entrypoint covered.
+Windows private asyncio control socket created before application socket denial.
+Independent pre-freeze review found five gaps: multiline encoded text, numeric
+contacts, local paths, noncanonical URLs/ports and ephemeral replay. Corrected
+with 16 added regressions. No provider/browser calls, publication or editorial approval. Independent review
+and fixed offline YouTube selections recorded separately in the private receipt.
+Fixed credential-free rotation35/35 and quality_stop68/68 pass; manifest
+--write/--check reproduces unchanged canonical digest and 1528-file closure.
+Test registry current: 1999 programs, 263 quarantined; only one new program.
+Three more regressions reject forged remote-effect approval payloads.
+
 ## 2026-12-26 — `012` Digital Twin Facebook, X & LinkedIn video social announcer (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
 
 - Added `test_video_social_announcer_and_facebook.py` (4 offline cases): `compose_012_digital_twin_announcement` channel-authentic `012` Digital Twin voice, `0:00` chapters, and `<= 280`-char X truncation; `channels_config.json` / `channel_routing.json` `UnDaoDu` LinkedIn `68706058` & `enable_facebook: true` verification; `UnifiedFacebookInterface` Meta Graph Page API + tab-isolated `HumanBehavior` Selenium fallback + duplicate prevention; and `TabIsolatedLinkedInPoster` + `TabIsolatedXPoster` + `VideoSocialAnnouncementQueue` release-time hold & due-time dispatch preserving YouTube Studio's active tab handle untouched.

@@ -36,7 +36,8 @@ class SocialMediaDAE:
     Long-running social-domain DAE that fires WRE social skills on a cadence.
     """
 
-    def __init__(self, cadence_minutes: int = 15):
+    def __init__(self, cadence_minutes: int = 15, *, provenance_rotation=None):
+        self._provenance_rotation = provenance_rotation
         self.cadence_minutes = cadence_minutes
         self.active = False
         self._stop_event: asyncio.Event | None = None
@@ -101,6 +102,19 @@ class SocialMediaDAE:
                     logger.debug("[SOCIAL-DAE] Cycle %d: trigger mixin unavailable", cycle)
             except Exception as exc:
                 logger.error("[SOCIAL-DAE] Cycle %d error: %s", cycle, exc)
+
+            # Lowest-priority local staging only; no provider or browser transport.
+            try:
+                from modules.platform_integration.social_media_orchestrator.src.publishing_rotation import (
+                    run_provenance_staging_cycle,
+                )
+                run_provenance_staging_cycle(
+                    self._provenance_rotation,
+                    cancelled=lambda: not self.active or self._stop_event.is_set(),
+                )
+            except Exception:
+                # Never log rejected source text or private provider diagnostics.
+                logger.warning("[SOCIAL-DAE] Provenance staging held")
 
             try:
                 await asyncio.wait_for(
