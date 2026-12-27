@@ -1,3 +1,7 @@
+## 2026-12-28 — First-person opinion open-question & subprocess Studio focus runtime digest sync (`YT-DAE-S21b`)
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`9ac5f3ab3731df857194b89176cfa4de1998077cbf8238e3c9dd145384c5f6af`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `intelligent_reply_generator.py`, `comment_engagement_dae.py`, and `run_skill.py`. WSP 11, 22, 50, 71, 97.
+
 ## 2026-12-28 — Chrome 159 `show-replies-button` `DIV` wrapper & opinion history isolation runtime digest sync (`YT-DAE-S21`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`5d592b9c2588eb02ed7e2cb135ef0c482dce6a550eb3b5db6956d75d4d6d610f`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `reply_executor.py`, `intelligent_reply_generator.py`, and `multi_channel_coordinator.py`. WSP 11, 22, 50, 71, 97.

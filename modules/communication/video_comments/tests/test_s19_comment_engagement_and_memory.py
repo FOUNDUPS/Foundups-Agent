@@ -873,4 +873,124 @@ def test_s21_show_replies_div_wrapper_snapshot_and_opinion_history_isolation():
     assert op_res.context["assessment"]["strategy"] == "clarify"
 
 
+def test_s21b_first_person_opinion_question_and_studio_window_focus():
+    import json as _json
+    import threading
+    from types import SimpleNamespace
+
+    # 1) Verify cold-memory opinion writer forbids meta-words / pronoun-name swaps & reviewer clarifies commenter-claim attribution
+    gen = object.__new__(IntelligentReplyGenerator)
+    gen._generation_lock = threading.RLock()
+    gen._load_reply_theme_for_surface = lambda _s: None
+    gen._semantic_reply_history = lambda *_a: (True, set())
+    gen._load_personalization_context = lambda **_k: ""
+    gen._load_voice_memory_context = lambda *_a, **_k: ""
+    seen = {}
+
+    def fake_model(system, prompt, stage, **_k):
+        seen[stage] = (system, prompt)
+        if stage == "assess":
+            return SimpleNamespace(
+                success=True,
+                response=_json.dumps({
+                    "intent": "opinion",
+                    "meaning": "Skeptical of narrative",
+                    "question": "",
+                    "stance": "unclear",
+                    "uncertainty": "",
+                    "evidence_quote": "Trumpnoccio knew about it a year ago",
+                    "strategy": "answer",
+                    "theme_relevant": False,
+                }),
+                provider="lm_studio_local",
+                model="qwen3.5-4b",
+                route_id="test",
+                reason=None,
+            )
+        if stage == "write":
+            return SimpleNamespace(
+                success=True,
+                response="What detail led you to think Trumpnoccio knew about it a year ago?",
+                provider="lm_studio_local",
+                model="qwen3.5-4b",
+                route_id="test",
+                reason=None,
+            )
+        return SimpleNamespace(
+            success=True,
+            response=_json.dumps({
+                "addresses_comment": True,
+                "coherent": True,
+                "grounded": True,
+                "no_internal_instructions": True,
+                "relevance": 0.95,
+                "coherence": 0.92,
+            }),
+            provider="lm_studio_local",
+            model="qwen3.5-4b",
+            route_id="test",
+            reason=None,
+        )
+
+    gen._call_language_model = fake_model
+    gen.reply_theme_is_current = lambda *_a, **_k: True
+    ctext = "Trumpnoccio knew about it a year ago and made millions."
+    res = gen.generate_reply_with_source(
+        comment_text=ctext,
+        author_name="Viewer",
+        author_channel_id=None,
+        target_channel_id="UC-LSSlOZwpGIRIYihaz8zCw",
+        video_title="Nvidia Video",
+        semantic_context={"text": ctext, "author_name": "Viewer", "tier": 1},
+    )
+    assert "never use meta-words" in seen["write"][0].lower()
+    assert "do not use quotation marks" in seen["write"][0].lower()
+    rev = gen.inspect_reply(
+        {
+            "text": ctext,
+            "video_title": "Nvidia Video",
+            "author_name": "Viewer",
+            "channel_id": None,
+            "_target_channel_id": "UC-LSSlOZwpGIRIYihaz8zCw",
+            "_reply_surface": "comments",
+            "_generation_context": res.context,
+            "_reply_theme": res.theme,
+        },
+        res.text,
+    )
+    assert rev["approved"] is True
+    assert "what detail led you to think" in seen["review"][0].lower()
+
+    # 2) Verify CommentEngagementDAE._focus_studio_window_if_needed closes ntp.msn.com and focuses studio.youtube.com
+    pages = {
+        "h_ntp": "https://ntp.msn.com/edge/ntp?locale=ja",
+        "h_studio": "https://studio.youtube.com/channel/UCVSmg5aOhP4tnQ9KFUg97qA/comments/inbox",
+    }
+    closed = []
+    state = {"cur": "h_ntp"}
+
+    class FakeRawDriver:
+        @property
+        def window_handles(self):
+            return [h for h in pages if h not in closed]
+
+        @property
+        def current_url(self):
+            return pages[state["cur"]]
+
+        @property
+        def switch_to(self):
+            return SimpleNamespace(window=lambda h: state.__setitem__("cur", h))
+
+        def close(self):
+            closed.append(state["cur"])
+
+    dae = object.__new__(CommentEngagementDAE)
+    dae.driver = SimpleNamespace(_driver=FakeRawDriver())
+    dae._focus_studio_window_if_needed()
+    assert closed == ["h_ntp"]
+    assert state["cur"] == "h_studio"
+
+
+
 
