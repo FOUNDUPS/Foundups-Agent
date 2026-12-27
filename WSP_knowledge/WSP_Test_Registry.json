@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 2000,
+  "total_tests": 2001,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -14631,6 +14631,22 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Separate exact delivery evidence from optional visual locator observations."
+    },
+    {
+      "id": "test::modules::communication::video_comments::tests::test_s19_comment_engagement_and_memory",
+      "path": "modules/communication/video_comments/tests/test_s19_comment_engagement_and_memory.py",
+      "owner": "modules/communication/video_comments",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-video-comments-unit-part-02",
+      "capabilities": [
+        "network",
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Regression suite for YT-DAE-S19: Studio filter, DOM reaction state, moderator/chat memory, and 24/7 timeouts."
     },
     {
       "id": "test::modules::communication::video_comments::tests::test_studio_row_identity",

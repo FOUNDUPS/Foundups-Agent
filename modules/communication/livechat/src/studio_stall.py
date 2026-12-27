@@ -5,6 +5,7 @@ from threading import Lock
 import json
 import logging
 import math
+import os
 import re
 import time
 
@@ -400,7 +401,27 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
                 return {"rectified": False, "reason": "verification_gate_active"}
             pages = [p for p in _page_targets(port) if p.get("type") == "page"]
         except Exception:
-            return {"rectified": False, "reason": "cdp_targets_unavailable"}
+            auto_relaunch = os.getenv("YT_AUTO_RELAUNCH_STALLED_BROWSER", "true").strip().lower() in {
+                "1", "true", "yes", "on"
+            }
+            if not auto_relaunch or (callable(should_stop) and should_stop()):
+                return {"rectified": False, "reason": "cdp_targets_unavailable"}
+            try:
+                from modules.infrastructure.dependency_launcher.src.dae_dependencies import (
+                    launch_chrome,
+                    launch_edge,
+                )
+                ready, detail = (
+                    launch_edge() if browser == "edge" else launch_chrome(blank_window=True)
+                )
+                if not ready:
+                    return {"rectified": False, "reason": f"cdp_relaunch_failed:{detail}"}
+                time.sleep(2.0)
+                if VerificationGate(port)._path().exists():
+                    return {"rectified": False, "reason": "verification_gate_active"}
+                pages = [p for p in _page_targets(port) if p.get("type") == "page"]
+            except Exception:
+                return {"rectified": False, "reason": "cdp_targets_unavailable"}
         if any(_auth_page(str(p.get("url") or "")) for p in pages):
             return {"rectified": False, "reason": "auth_page_open"}
         non_glic_pages = [
@@ -598,7 +619,36 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
             action_name = "spawned_studio_tab_from_zero_page" if spawned_zero_page else "verified_clean_studio_surface"
             return {"rectified": True, "action": action_name, "url": url, **extra_meta}
 
-        return {"rectified": False, "reason": "unrecognized_studio_surface", "url": url}
+        # Case D: Idle non-channel Studio subpage (e.g. /post/<id>/comments/inbox or Studio root) with zero active draft/dialog
+        from .ooda_activity_signal import dismiss_passive_studio_promo_dialogs
+
+        dismissed_sub_promos = dismiss_passive_studio_promo_dialogs(driver)
+        sub_busy = False
+        try:
+            sub_busy = bool(
+                driver.execute_script(
+                    """
+                    const shown = el => el.getClientRects?.().length && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+                    const modal = [...document.querySelectorAll('tp-yt-paper-dialog#dialog, dialog[open], [aria-modal="true"]')]
+                        .some(el => shown(el) && ((el.innerText || '').trim() !== ''));
+                    const draft = [...document.querySelectorAll('ytcp-comment-creator textarea, ytcp-comment-creator [contenteditable="true"], textarea, [contenteditable="true"]')]
+                        .some(el => shown(el) && ((el.value || el.textContent || '').trim() !== ''));
+                    return Boolean(modal || draft);
+                    """
+                )
+            )
+        except Exception:
+            sub_busy = True
+        if sub_busy:
+            return {"rectified": False, "reason": "studio_subpage_dialog_or_draft_active", "url": url}
+
+        driver.get("https://studio.youtube.com/")
+        time.sleep(1.5)
+        cur_url = str(getattr(driver, "current_url", "https://studio.youtube.com/") or "https://studio.youtube.com/")
+        out_d = {"rectified": True, "action": "returned_from_idle_studio_subpage", "url": cur_url}
+        if dismissed_sub_promos:
+            out_d["dismissed_promo_dialogs"] = dismissed_sub_promos
+        return out_d
     except Exception as exc:
         return {"rectified": False, "reason": f"rectify_error:{type(exc).__name__}"}
     finally:

@@ -47,8 +47,10 @@ function rowThumbnailId(image) {
     const raw = image.getAttribute('src');
     if (!raw || !raw.startsWith('https://')) return null;
     const url = trustedRowUrl(raw, ['i.ytimg.com']);
-    return url && !url.search && !url.hash &&
-        (url.pathname.match(/^\/vi\/([A-Za-z0-9_-]{11})\/default\.jpg$/) || [])[1] || null;
+    if (!url || url.search || url.hash) return null;
+    const match = url.pathname.match(/^\/vi\/([A-Za-z0-9_-]{11})\/default\.jpg$/) ||
+        url.pathname.match(/^\/vi_webp\/([A-Za-z0-9_-]{11})\/default\.webp$/);
+    return match && match[1] || null;
 }
 function rowVideoMetadata(row) {
     const original = rowOriginalComment(row), ids = new Set(), urls = new Map(), titles = new Set();
@@ -85,9 +87,12 @@ function rowVideoMetadata(row) {
 function rowVideoIdentity(row) { return rowVideoMetadata(row).video_id; }
 function rowAuthorIdentity(row) {
     const original = rowOriginalComment(row);
+    const authorSelector = '#author-text, yt-formatted-string.author-text, a#name, .author-name, ytcp-comment-author';
     let identity = null;
-    for (const author of original.querySelectorAll('#author-text, yt-formatted-string.author-text, a#name, .author-name, ytcp-comment-author')) {
+    for (const author of original.querySelectorAll(authorSelector)) {
         if (!rowOwnsNode(row, original, author)) continue;
+        const outerAuthor = author.parentElement && author.parentElement.closest(authorSelector);
+        if (outerAuthor && rowOwnsNode(row, original, outerAuthor)) continue;
         const handle = (author.textContent || '').trim().replace(/\s+/g, ' ');
         if (!handle) continue;
         const link = author.matches('a[href]') ? author : author.querySelector('a[href]');

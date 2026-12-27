@@ -1,5 +1,9 @@
 # video_comments TestModLog
 
+## 2026-12-28 — Studio Unresponded filter, modern nested author/WebP identity, DOM Like/Heart anti-untoggle, moderator/chat personalization & 24/7 timeout controls (`YT-DAE-S19`)
+
+Added `tests/test_s19_comment_engagement_and_memory.py` (6 offline cases including Node VM qualification of nested `a#name > yt-formatted-string.author-text` + `/vi_webp/<id>/default.webp` extraction) verifying canonical `SORT_BY_NEWEST` + `COMMENT_CATEGORY_NOT_ENGAGED` filter enforcement, non-troll Heart eligibility + already-liked anti-untoggle guard, `ModeratorLookup` + `IntelligentReplyGenerator._load_personalization_context` across `auto_moderator.db`, `chat_logs.db`, and `mod_messages.txt`, 24/7 random-break disabling, and idle `/post/<id>/comments/inbox` subpage auto-rectification while preserving all sealed `youtube_repair_offline.py` suites unchanged. WSP 5, 15, 22, 97.
+
 ## 2026-12-26 — Pre-reaction troll Like/Heart suppression & Tier-0 Socratic guidance (`YT-DAE-S13a`)
 
 Added offline regression coverage in `modules/communication/livechat/tests/test_s13_comments_memex_trump_quiz.py` verifying `0✊` troll Like/Heart suppression with `100%` reply execution, `1✋` merit Heart evaluation, and Tier-0 Socratic guidance in `IntelligentReplyGenerator.generate_reply`, while preserving all pinned `quality` and `quality_stop` suites unchanged. WSP 5, 22, 97.

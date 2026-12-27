@@ -451,7 +451,7 @@ class CommunityMonitor:
             # - For unlimited mode (max_comments=0), use a larger ceiling (configurable).
             # - For bounded runs, assume UI-TARS may take ~2-4 minutes per comment (model inference + UI latency).
             if max_comments == 0:
-                timeout = int(os.getenv("COMMUNITY_UNLIMITED_TIMEOUT", "3600"))  # unified default: 1 hour
+                timeout = int(os.getenv("COMMUNITY_UNLIMITED_TIMEOUT", "900"))  # YT-DAE-S19: 15m bounded slice
             else:
                 timeout = (max_comments * 240) + 60  # 4 min/comment + buffer
 

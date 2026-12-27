@@ -1,0 +1,411 @@
+"""Regression suite for YT-DAE-S19: Studio filter, DOM reaction state, moderator/chat memory, and 24/7 timeouts."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import threading
+from pathlib import Path
+from types import SimpleNamespace
+from urllib.parse import unquote
+
+import pytest
+
+from modules.communication.livechat.src.studio_stall import rectify_safe_studio_stall
+from modules.communication.video_comments.skillz.tars_like_heart_reply.comment_engagement_dae import (
+    CommentEngagementDAE,
+)
+from modules.communication.video_comments.skillz.tars_like_heart_reply.src.comment_processor import (
+    CommentProcessor,
+)
+from modules.communication.video_comments.skillz.tars_like_heart_reply.src.comment_row_context import (
+    COMMENT_IDENTITY_SCRIPT,
+    COMMENT_ROW_SCRIPT,
+)
+from modules.communication.video_comments.src.intelligent_reply_generator import (
+    CommenterProfile,
+    CommenterType,
+    IntelligentReplyGenerator,
+)
+from modules.communication.video_comments.src.moderator_lookup import ModeratorLookup
+from modules.infrastructure.dependency_launcher.src.dae_dependencies import STUDIO_FILTER
+
+
+def test_studio_filter_matches_canonical_unresponded_newest_contract():
+    decoded = json.loads(unquote(STUDIO_FILTER))
+    assert decoded == [
+        {
+            "isDisabled": False,
+            "isPinned": True,
+            "name": "SORT_BY",
+            "value": "SORT_BY_NEWEST",
+        },
+        {
+            "name": "ENGAGED_STATUS",
+            "value": ["COMMENT_CATEGORY_NOT_ENGAGED"],
+        },
+    ]
+
+
+def test_navigate_to_inbox_enforces_canonical_filter_and_preserves_operator_draft():
+    dae = object.__new__(CommentEngagementDAE)
+    dae.channel_id = "UC-LSSlOZwpGIRIYihaz8zCw"
+    dae.human = None
+    navigated = []
+    draft_active = {"value": False}
+
+    class FakeDriver:
+        current_url = (
+            "https://studio.youtube.com/channel/UC-LSSlOZwpGIRIYihaz8zCw/comments/inbox"
+            "?filter=OLD_STALE_FILTER"
+        )
+
+        def execute_script(self, _script):
+            return draft_active["value"]
+
+        def get(self, url):
+            navigated.append(url)
+            self.current_url = url
+
+    dae.driver = FakeDriver()
+
+    # When operator draft is active, do not overwrite current surface
+    draft_active["value"] = True
+    asyncio.run(dae.navigate_to_inbox())
+    assert navigated == []
+
+    # When clean, enforce exact canonical STUDIO_FILTER even if already on /comments/inbox
+    draft_active["value"] = False
+    asyncio.run(dae.navigate_to_inbox())
+    expected_url = (
+        f"https://studio.youtube.com/channel/{dae.channel_id}/comments/inbox?filter={STUDIO_FILTER}"
+    )
+    assert navigated == [expected_url]
+
+    # Second call on canonical URL skips redundant reload
+    asyncio.run(dae.navigate_to_inbox())
+    assert navigated == [expected_url]
+
+
+def test_modern_nested_author_and_webp_thumbnail_extract_cleanly_in_node():
+    node = os.environ.get("NODE_BINARY") or shutil.which("node")
+    if not node:
+        pytest.skip("Node binary unavailable")
+
+    js_harness = r"""
+const vm = require('node:vm');
+let payload = '';
+process.stdin.on('data', c => payload += c);
+process.stdin.on('end', () => {
+  const { script } = JSON.parse(payload);
+  class El {
+    constructor(tag, attrs = {}, text = '') {
+      this.tagName = tag.toUpperCase();
+      this.attrs = { ...attrs };
+      this.ownText = text;
+      this.children = [];
+      this.parentElement = null;
+    }
+    append(...els) { for (const e of els) { e.parentElement = this; this.children.push(e); } return this; }
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? String(this.attrs[k]) : null; }
+    get id() { return this.getAttribute('id') || ''; }
+    get href() { const r = this.getAttribute('href'); return r ? new URL(r, 'https://studio.youtube.com').href : ''; }
+    get src() { const r = this.getAttribute('src'); return r ? new URL(r, 'https://studio.youtube.com').href : ''; }
+    get textContent() { return this.ownText + this.children.map(c => c.textContent).join(''); }
+    contains(o) { for (let n = o; n; n = n.parentElement) if (n === this) return true; return false; }
+    atomMatches(el, part) {
+      let m = part.match(/^([a-z0-9-]+)?(?:#([a-z0-9_-]+))?(?:\.([a-z0-9_-]+))?(?:\[href\])?$/i);
+      if (!m) return false;
+      if (m[1] && el.tagName.toLowerCase() !== m[1].toLowerCase()) return false;
+      if (m[2] && el.id !== m[2]) return false;
+      if (m[3] && !(el.getAttribute('class') || '').split(/\s+/).includes(m[3])) return false;
+      if (part.includes('[href]') && !el.getAttribute('href')) return false;
+      return true;
+    }
+    matches(sel) {
+      return sel.split(',').map(s => s.trim()).some(part => {
+        const tokens = part.split(/\s+/).filter(Boolean);
+        if (!tokens.length || !this.atomMatches(this, tokens[tokens.length - 1])) return false;
+        let cur = this.parentElement;
+        for (let i = tokens.length - 2; i >= 0; i--) {
+          while (cur && !this.atomMatches(cur, tokens[i])) cur = cur.parentElement;
+          if (!cur) return false;
+          cur = cur.parentElement;
+        }
+        return true;
+      });
+    }
+    closest(sel) { for (let n = this; n; n = n.parentElement) if (n.matches(sel)) return n; return null; }
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = n => { for (const c of n.children) { if (c.matches(sel)) out.push(c); walk(c); } };
+      walk(this);
+      return out;
+    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  }
+  const el = (t, a, txt) => new El(t, a, txt);
+  const doc = el('document');
+  const row = el('ytcp-comment-thread');
+  const orig = el('ytcp-comment', { id: 'comment', 'comment-id': 'UgzModernLiveRow01' });
+  const aName = el('a', { id: 'name', href: 'http://www.youtube.com/@KevinS19' });
+  const fmtAuthor = el('yt-formatted-string', { class: 'author-text style-scope ytcp-comment' }, '@KevinS19');
+  aName.append(fmtAuthor);
+  const content = el('yt-formatted-string', { id: 'content-text' }, 'Antifa FM 😊');
+  const thumb = el('ytcp-comment-video-thumbnail', { id: 'video-thumbnail' }).append(
+    el('div', { id: 'video-title' }, 'Antifa FM Live Broadcast'),
+    el('ytcp-img-with-fallback', { id: 'video-thumbnail' }).append(
+      el('img', { id: 'img-with-fallback', src: 'https://i.ytimg.com/vi_webp/-8u_0NEKa-U/default.webp' })
+    )
+  );
+  const timeSpan = el('span', { class: 'published-time' }, '2 hours ago');
+  orig.append(aName, content, thumb, timeSpan);
+  row.append(orig);
+  doc.append(row);
+  const ctx = { document: doc, URL, console: { log() {} } };
+  const extracted = vm.runInNewContext('(function(){' + script + '}).apply(null, [0])', ctx);
+  process.stdout.write(JSON.stringify(extracted));
+});
+"""
+    proc = subprocess.run(
+        [node, "-e", js_harness],
+        input=json.dumps({"script": COMMENT_IDENTITY_SCRIPT + COMMENT_ROW_SCRIPT}),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=5,
+    )
+    extracted = json.loads(proc.stdout)
+    assert extracted["author_name"] == "KevinS19"
+    assert extracted["author_handle"] == "@KevinS19"
+    assert extracted["author_url"] == "http://www.youtube.com/@KevinS19"
+    assert extracted["comment_id"] == "UgzModernLiveRow01"
+    assert extracted["video_id"] == "-8u_0NEKa-U"
+    assert extracted["text"] == "Antifa FM 😊"
+
+
+def test_short_positive_comment_earns_heart_and_already_liked_never_untoggles(monkeypatch):
+    import modules.communication.video_comments.skillz.tars_like_heart_reply.src.comment_processor as cp_mod
+
+    assert CommentProcessor._regular_comment_deserves_heart("Antifa FM 😊") is True
+    assert CommentProcessor._regular_comment_deserves_heart("boring") is False
+
+    cp = object.__new__(CommentProcessor)
+    cp.driver = SimpleNamespace(get_screenshot_as_png=lambda: b"", current_url="https://studio.youtube.com/")
+    cp.human = None
+    cp.stats = {"likes": 0, "hearts": 0, "replies": 0, "moderators_detected": 0}
+    cp.selectors = {"like": "#like-button", "heart": "#creator-heart-button", "comment_thread": "ytcp-comment-thread"}
+    cp.VISION_DESCRIPTIONS = {"like_verify": "liked", "heart_verify": "hearted", "like_click": "like", "heart_click": "heart"}
+    cp.use_vision = True
+    cp.use_dom = True
+    cp.ui_tars_bridge = SimpleNamespace(
+        verify=lambda **_kw: (_ for _ in ()).throw(AssertionError("UI-TARS verify must not run when DOM confirms active state")),
+        click=lambda **_kw: (_ for _ in ()).throw(AssertionError("UI-TARS click must not re-click DOM-clicked control")),
+    )
+    cp.check_moderators = True
+    cp.mod_lookup = SimpleNamespace(is_active_moderator=lambda *_a, **_kw: (False, None))
+    cp.reply_debug_tags = False
+    cp.video_title = "Antifa FM Live"
+    cp.target_channel_id = "UC-LSSlOZwpGIRIYihaz8zCw"
+    cp.session_id = "s19_test"
+    cp.like_ui_switch = True
+    cp.heart_ui_switch = True
+    cp._snap_dir = Path(".")
+    cp.behavior_profile = "0102"
+    cp.randomness_mode = "fixed"
+    cp.delay_range = (0.0, 0.0)
+    cp.delay_multiplier = 0.0
+    cp.randomize_action_order = False
+    cp.reply_basic_only = False
+    cp.no_classification = False
+    cp.no_semantic_state = True
+    cp.action_debug = False
+    cp.like_probability = 1.0
+    cp.heart_probability = 1.0
+    cp.reply_skip_probability = 0.0
+
+    cp._existing_comments_halt = lambda results=None: None
+    cp.extract_comment_data = lambda _idx: {
+        "author_name": "KevinS19",
+        "author_handle": "@KevinS19",
+        "channel_id": None,
+        "text": "Antifa FM 😊",
+        "published_time": "1 hour ago",
+        "is_mod": False,
+        "is_subscriber": False,
+        "comment_id": "Ugz123",
+        "video_id": "pCxBU7UTreA",
+    }
+    cp._get_context_flags = lambda _d: {}
+    cp.get_comment_count = lambda: 2
+    cp._capture_pre_action_snapshot = lambda **_kw: None
+
+    # Simulate Like ALREADY active (pressed=True), Heart initially unpressed then becomes pressed=True after DOM click
+    dom_clicks = []
+    heart_pressed = {"value": False}
+
+    def read_ui(_idx, kind):
+        if kind == "like":
+            return CommentProcessor._UIActionState(found=True, disabled=False, pressed=True)
+        return CommentProcessor._UIActionState(found=True, disabled=False, pressed=heart_pressed["value"])
+
+    async def click_dom(_idx, kind):
+        dom_clicks.append(kind)
+        if kind == "heart":
+            heart_pressed["value"] = True
+        return True
+
+    async def fake_hb(*_a, **_kw):
+        return None
+
+    async def fake_await_reply(cdata):
+        cdata["_generation_context"] = {"assessment": {"intent": "appreciation"}}
+        return ("Appreciate you tuning into Antifa FM!", "lm_studio")
+
+    async def fake_inspect(_cdata, _rtext):
+        return {"approved": True}
+
+    async def fake_exec(_idx, _rtext, **_kw):
+        dom_clicks.append("reply")
+        return True
+
+    async def fake_inspect_posted(*_a, **_kw):
+        return {"status": "not_requested"}
+
+    cp._read_action_ui_state = read_ui
+    cp.click_element_dom = click_dom
+    cp._thinking_heartbeat = fake_hb
+    cp._await_reply_generation = fake_await_reply
+    cp._inspect_reply = fake_inspect
+    cp._inspect_posted_reply = fake_inspect_posted
+    cp.reply_executor = SimpleNamespace(
+        execute_reply=fake_exec,
+        last_submission_status="verified",
+        last_attempt_id=None,
+        history_store=None,
+    )
+
+    profile = CommenterProfile(name="KevinS19", commenter_type=CommenterType.REGULAR)
+    fake_gen = SimpleNamespace(
+        classify_commenter=lambda **_kw: profile,
+        reply_theme_is_current=lambda _t: True,
+        _add_0102_signature=lambda text, tier=1: text,
+    )
+    monkeypatch.setattr(cp_mod, "INTELLIGENT_REPLIES_AVAILABLE", True)
+    monkeypatch.setattr(cp_mod, "get_reply_generator", lambda: fake_gen)
+
+    res = asyncio.run(cp.engage_comment(1, do_like=True, do_heart=True, do_reply=True))
+    assert "like" not in dom_clicks  # Must NOT re-click an already-liked comment!
+    assert dom_clicks == ["heart", "reply"]
+    assert res["like"] is True and res.get("like_already_active") is True
+    assert res["heart"] is True
+    assert res["reply"] is True
+
+
+def test_moderator_and_livechat_session_memory_personalization(tmp_path, monkeypatch):
+    mod_db = tmp_path / "auto_moderator.db"
+    conn = sqlite3.connect(mod_db)
+    conn.execute(
+        "CREATE TABLE users (user_id TEXT PRIMARY KEY, username TEXT, role TEXT, last_seen TEXT, message_count INTEGER)"
+    )
+    conn.execute(
+        "INSERT INTO users VALUES ('UCmod001', 'Edward Thornton', 'MOD', '2026-12-27T12:00:00', 42)"
+    )
+    conn.commit()
+    conn.close()
+
+    chat_db = tmp_path / "chat_logs.db"
+    cconn = sqlite3.connect(chat_db)
+    cconn.execute(
+        "CREATE TABLE chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, user_id TEXT, username TEXT, message_text TEXT, role TEXT, timestamp REAL, created_at TEXT)"
+    )
+    cconn.execute(
+        "INSERT INTO chat_messages (session_id, user_id, username, message_text, role, timestamp, created_at) "
+        "VALUES ('s1', 'UCmod001', 'Edward Thornton', 'Holding down the stream from Hokkaido!', 'MOD', 100.0, '2026-12-27T11:00:00')"
+    )
+    cconn.execute(
+        "INSERT INTO chat_messages (session_id, user_id, username, message_text, role, timestamp, created_at) "
+        "VALUES ('s1', NULL, '@KevinS19', 'Loving the new AntifaFM ska tracks tonight', 'USER', 101.0, '2026-12-27T11:05:00')"
+    )
+    cconn.commit()
+    cconn.close()
+
+    conv_dir = tmp_path / "conversation"
+    sess_dir = conv_dir / "session_20261227_110000"
+    sess_dir.mkdir(parents=True)
+    (sess_dir / "mod_messages.txt").write_text(
+        "JS: Whacked three spam bots in five seconds\n"
+        "Edward Thornton: Keep the jazz playlist rolling!\n",
+        encoding="utf-8",
+    )
+
+    lookup = ModeratorLookup(db_path=mod_db, chat_db_path=chat_db, conversation_dir=conv_dir)
+    # Match by handle without channel_id (modern Studio @handle case)
+    assert lookup.is_moderator(None, username="@EdwardThornton") == (True, "Edward Thornton")
+    # Match moderator purely from stripped session mod_messages.txt
+    assert lookup.is_moderator(None, username="@JS") == (True, "JS")
+    # Regular chatter is NOT promoted to moderator, but their chat history IS retrieved
+    assert lookup.is_moderator(None, username="@KevinS19") == (False, None)
+
+    kevin_lines = "\n".join(lookup.format_personalization_lines(author_name="@KevinS19"))
+    assert "Loving the new AntifaFM ska tracks tonight" in kevin_lines
+    assert "Recognized channel moderator" not in kevin_lines
+
+    edward_lines = "\n".join(lookup.format_personalization_lines(author_name="@EdwardThornton"))
+    assert "Recognized channel moderator" in edward_lines
+    assert "Holding down the stream from Hokkaido!" in edward_lines
+    assert "Keep the jazz playlist rolling!" in edward_lines
+
+    # Verify IntelligentReplyGenerator._load_personalization_context bridges this memory automatically
+    monkeypatch.setenv("YT_LIVECHAT_DB_PATH", str(chat_db))
+    monkeypatch.setenv("YT_CONVERSATION_LOG_DIR", str(conv_dir))
+    gen = object.__new__(IntelligentReplyGenerator)
+    gen._generation_lock = threading.RLock()
+    gen.commenter_history_store = None
+    gen.chat_history_store = None
+    ctx = gen._load_personalization_context(author_name="@KevinS19", author_channel_id=None)
+    assert "Loving the new AntifaFM ska tracks tonight" in ctx
+
+
+def test_24_7_continuous_breaks_disabled_and_idle_subpage_rectified(monkeypatch):
+    monkeypatch.delenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", raising=False)
+    dae = object.__new__(CommentEngagementDAE)
+    dae._sessions_since_long_break = 99
+    dae._on_break_until = 9999999999.0
+    dae._last_break_reason = "off_day"
+    assert dae._should_take_break(25) is False
+    assert dae.is_on_break() is False
+    assert dae._on_break_until == 0
+
+    # Idle /post/<id>/comments/inbox subpage auto-recovers to https://studio.youtube.com/ when no draft open
+    visited = []
+    draft_open = {"value": False}
+
+    class SubpageDriver:
+        current_url = "https://studio.youtube.com/post/UgkxIdlePost123/comments/inbox"
+        title = "Post comments - YouTube Studio"
+
+        def execute_script(self, script, *_args):
+            if "ytcp-comment-creator" in script:
+                return draft_open["value"]
+            return 0
+
+        def get(self, url):
+            visited.append(url)
+            self.current_url = "https://studio.youtube.com/channel/UC-LSSlOZwpGIRIYihaz8zCw"
+
+    drv = SubpageDriver()
+    draft_open["value"] = True
+    held = rectify_safe_studio_stall("chrome", driver=drv)
+    assert held["rectified"] is False
+    assert held["reason"] == "studio_subpage_dialog_or_draft_active"
+
+    draft_open["value"] = False
+    healed = rectify_safe_studio_stall("chrome", driver=drv)
+    assert healed["rectified"] is True
+    assert healed["action"] == "returned_from_idle_studio_subpage"
+    assert visited == ["https://studio.youtube.com/"]
