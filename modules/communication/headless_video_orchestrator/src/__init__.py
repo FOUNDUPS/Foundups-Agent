@@ -47,6 +47,12 @@ from .multi_source_chronicle import (
     ChronicleSourceSpec,
     condense_multi_source_chronicle,
 )
+from .live_stream_harvester import (
+    discover_completed_channel_lives,
+    export_own_video_via_studio_dom,
+    load_or_refresh_live_streams_catalog,
+    parse_iso8601_duration,
+)
 from .antifafm_song_catalog import (
     AntifaFMSongRecord,
     AntifaFMSongRotationLedger,
@@ -118,6 +124,10 @@ __all__ = [
     "resolve_ytdlp_binary",
     "ChronicleSourceSpec",
     "condense_multi_source_chronicle",
+    "discover_completed_channel_lives",
+    "export_own_video_via_studio_dom",
+    "load_or_refresh_live_streams_catalog",
+    "parse_iso8601_duration",
     "AntifaFMSongRecord",
     "AntifaFMSongRotationLedger",
     "discover_antifafm_songs",
