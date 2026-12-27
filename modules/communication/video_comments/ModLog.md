@@ -1,3 +1,8 @@
+## 2026-12-28 — Chrome 159 `show-replies-button` `DIV.style-scope.ytcp-button` Wrapper Qualification & Opinion History Isolation (`YT-DAE-S21`)
+
+- **Modern `ytcp-button#show-replies-button` `DIV` Wrapper (`skillz/tars_like_heart_reply/src/reply_executor.py`)**: Updated `_reply_snapshot` toolbar association check so `ytcp-button#show-replies-button > div.style-scope.ytcp-button > ytcp-button-shape > button` (observed on YouTube Studio Chrome/Edge 159) qualifies the `0 replies` / `expanded` baseline alongside legacy direct `host > ytcp-button-shape > button`, unblocking `BrowserReplyExecutor.execute_reply` (`not_attempted` -> live typing, submission, and `modernCreator` readback verification) while preserving all 138 sealed `studio` controls.
+- **Opinion Comment History Isolation (`src/intelligent_reply_generator.py`)**: Isolated cold-memory (`voice == ""`) `intent == 'opinion'` comment generation to the exact quoted comment (`history = ''`, `strategy = 'clarify'`) so months-old unrelated `chat_logs.db` names never contaminate today's comment draft or trigger `grounded=false` review halts. WSP 15, 22, 50, 77, 84, 97.
+
 ## 2026-12-28 — Multi-Line Evidence-Quote Normalization, Single-Word Reaction Abstention & Symmetric Cold-Memory Grounding (`YT-DAE-S20b`)
 
 - **Multi-Line Smart-Quote / Punctuation / Ellipsis Evidence-Quote Matching (`src/reply_context.py`)**: Updated `parse_comment_assessment` to normalize smart quotes/dashes, multi-line whitespace, repeated punctuation runs, and ordered `...`/`…` spans (`>= 4` chars per span) while still rejecting fabricated quotes, and relabeled `VIDEO TITLE` in `build_grounded_prompt` as metadata so ambiguous comments do not inherit invented video claims.

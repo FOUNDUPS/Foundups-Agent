@@ -1,5 +1,9 @@
 # video_comments TestModLog
 
+## 2026-12-28 — Chrome 159 `show-replies-button` `DIV` wrapper Node VM qualification & opinion history isolation (`YT-DAE-S21`)
+
+Extended `tests/test_s19_comment_engagement_and_memory.py` from 10 to 11 offline cases (`test_s21_show_replies_div_wrapper_snapshot_and_opinion_history_isolation`) verifying `_reply_snapshot` empty-baseline qualification with `ytcp-button#show-replies-button > div.style-scope.ytcp-button > ytcp-button-shape > button` and cold-memory `opinion` history isolation (`strategy='clarify'`) alongside all 696 sealed `youtube_repair_offline.py` controls. WSP 5, 15, 22, 97.
+
 ## 2026-12-28 — Multi-line quote matching, single-word reaction abstention & cold-memory clarify grounding (`YT-DAE-S20b`)
 
 Extended `tests/test_s19_comment_engagement_and_memory.py` from 9 to 10 offline cases (`test_s20b_multiline_quote_matching_single_word_abstention_and_cold_question_clarify`) and isolated `comment_stop_result` in `test_s20_local_comment_stage_timeouts_and_stuck_row_advance`, verifying smart-quote/punctuation/ordered-ellipsis `parse_comment_assessment` matching + fabricated-quote rejection, single-word `<=6`-char non-question reaction abstention vs `"Why?"` progression, and cold-memory (`voice == ""`) `strategy='clarify'` alignment alongside all 696 sealed `youtube_repair_offline.py` controls. WSP 5, 15, 22, 97.

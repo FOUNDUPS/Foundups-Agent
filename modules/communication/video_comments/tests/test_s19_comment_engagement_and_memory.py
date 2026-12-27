@@ -752,3 +752,125 @@ def test_s20b_multiline_quote_matching_single_word_abstention_and_cold_question_
     assert why_res.context["assessment"]["strategy"] == "clarify"
 
 
+def test_s21_show_replies_div_wrapper_snapshot_and_opinion_history_isolation():
+    import ast
+    import json as _json
+    import shutil
+    import subprocess
+    import threading
+    from types import SimpleNamespace
+    import modules.communication.video_comments.tests.test_studio_row_identity as sri
+
+    # 1) Verify _reply_snapshot qualifies 0-replies baseline when Chrome 159 wraps ytcp-button-shape in DIV.style-scope.ytcp-button
+    node = shutil.which("node")
+    assert node, "node binary required"
+    exec_path = (
+        Path(__file__).resolve().parents[1]
+        / "skillz" / "tars_like_heart_reply" / "src" / "reply_executor.py"
+    )
+    row_ctx_path = (
+        Path(__file__).resolve().parents[1]
+        / "skillz" / "tars_like_heart_reply" / "src" / "comment_row_context.py"
+    )
+    row_ast = ast.parse(row_ctx_path.read_text(encoding="utf-8"))
+    values = {
+        n.targets[0].id: ast.literal_eval(n.value)
+        for n in row_ast.body
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name)
+        and n.targets[0].id in {"COMMENT_IDENTITY_SCRIPT", "COMMENT_ROW_SCRIPT"}
+    }
+    exec_ast = ast.parse(exec_path.read_text(encoding="utf-8"))
+    scripts = {"extract": values["COMMENT_IDENTITY_SCRIPT"] + values["COMMENT_ROW_SCRIPT"]}
+    for action, name in (("bind", "_bind_reply_target"), ("snapshot", "_reply_snapshot"), ("submit", "_execute_reply_unverified")):
+        fn = next(n for n in ast.walk(exec_ast) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name)
+        ops = [
+            n.args[0] for n in ast.walk(fn)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "execute_script"
+            and n.args and isinstance(n.args[0], ast.BinOp)
+        ]
+        assert len(ops) == 1
+        scripts[action] = values["COMMENT_IDENTITY_SCRIPT"] + ast.literal_eval(ops[0].right)
+
+    wrapped_dom_js = sri.STUDIO_DOM.replace(
+        "host.append(node('ytcp-button-shape').append(button));",
+        "host.append(node('div',{'class':'style-scope ytcp-button'}).append(node('ytcp-button-shape').append(button)));",
+        1,
+    )
+    assert "style-scope ytcp-button" in wrapped_dom_js
+    payload = {
+        "scripts": scripts,
+        "operation": "delivery",
+        "expected": {
+            "text": "Where can I watch the film?",
+            "author_name": "Aki",
+            "author_handle": "@Aki",
+            "channel_id": None,
+            "comment_id": "UgxOriginal001",
+            "video_id": "AbCdEfGhI_1",
+            "author_url": "http://www.youtube.com/@Aki",
+            "_target_channel_id": "UCRRRRRRRRRRRRRRRRRRRRRR",
+            "_target_channel_handle": "@Creator",
+        },
+        "draft": "Thanks for asking.",
+    }
+    proc = subprocess.run([node, "-e", wrapped_dom_js], input=_json.dumps(payload), capture_output=True, text=True, check=True, timeout=5)
+    out = _json.loads(proc.stdout)["result"]
+    assert out["bound"] is True
+    assert out["before"] == {"complete": True, "ids": [], "matching_ids": []}
+    assert out["submission"]["success"] is True
+    assert out["after"]["complete"] is True
+    assert out["after"]["matching_ids"] == ["UgxOriginal001.NewReply001"]
+
+    # 2) Verify opinion comment isolates prompt from stale unrelated chat_logs history and sets strategy='clarify'
+    gen = object.__new__(IntelligentReplyGenerator)
+    gen._generation_lock = threading.RLock()
+    gen._load_reply_theme_for_surface = lambda _s: None
+    gen._semantic_reply_history = lambda *_a: (True, set())
+    gen._load_personalization_context = lambda **_k: 'Recent live chat messages:\n- "Hakeem Jeffries and Josh Hawley"'
+    gen._load_voice_memory_context = lambda *_a, **_k: ""
+    seen_write_prompts = []
+
+    def fake_model(system, prompt, stage, **_k):
+        if stage == "assess":
+            return SimpleNamespace(
+                success=True,
+                response=_json.dumps({
+                    "intent": "opinion",
+                    "meaning": "Urges support for Pressley and Van Hollen",
+                    "question": "",
+                    "stance": "support",
+                    "uncertainty": "",
+                    "evidence_quote": "Pressley for house speaker",
+                    "strategy": "answer",
+                    "theme_relevant": False,
+                }),
+                provider="lm_studio_local",
+                model="qwen3.5-4b",
+                route_id="test",
+                reason=None,
+            )
+        seen_write_prompts.append(prompt)
+        return SimpleNamespace(
+            success=True,
+            response="You named Pressley and Van Hollen — which chamber vote do you think comes first?",
+            provider="lm_studio_local",
+            model="qwen3.5-4b",
+            route_id="test",
+            reason=None,
+        )
+
+    gen._call_language_model = fake_model
+    op_res = gen.generate_reply_with_source(
+        comment_text="Call your congressman: Pressley for house speaker. Van Hollen for senate speaker.",
+        author_name="JamesMod",
+        author_channel_id=None,
+        target_channel_id="UC-LSSlOZwpGIRIYihaz8zCw",
+        video_title="Senate Discussion",
+        semantic_context={"text": "Call your congressman: Pressley for house speaker. Van Hollen for senate speaker.", "author_name": "JamesMod", "tier": 2},
+    )
+    assert "Hakeem Jeffries" not in seen_write_prompts[0]
+    assert op_res.context["history"] == ""
+    assert op_res.context["assessment"]["strategy"] == "clarify"
+
+
+
