@@ -1,5 +1,16 @@
 # YouTube Shorts Scheduler - Interface Documentation
 
+## Multi-Channel LIVE Mashups & Dynamic Dual-Pipe (`upload` <-> `short`) Pivot (`src.video_lab_live_mashup`, `src.video_lab_feeder_policy`, `src.dae_vitals`) — 2026-12-27
+
+- **`resolve_dynamic_content_type(profile, *, shorts_scheduled=None, uploads_scheduled=None, min_scheduled_per_pipe=20) -> str`**:
+  - Evaluates `profile["supported_content_types"]` (e.g. `["short", "upload"]` on `antifaFM`, `Move2Japan`, `FoundUps`, `UnDaoDu`; `["short"]` on `HornetHunter`; disabled on `us_story_time`) against observed per-pipe scheduled counts and pivots dynamically to whichever pipe has the larger deficit below `min_scheduled_per_pipe` (`20`).
+- **`resolve_or_acquire_candidate_media(candidate, *, video_cache_dir, acquire_missing=False, allow_studio_dom_export=True, max_duration_sec=28800, acquire_fn=None) -> tuple[bool, dict]`**:
+  - Resolves single-LIVE and multi-LIVE (`source_ids=[...]`, `2..3` distinct owned completed `was_live` broadcasts) cache paths in `memory/video_cache/<video_id>.mp4`, falling back from `yt-dlp` to first-party Creator YouTube Studio `Options (⋮) -> Download` (`export_own_video_via_studio_dom`) under an `OperatorCommandQueue` Studio lease without ever bypassing anti-bot challenges.
+- **`discover_channel_mint_candidate(..., live_catalog=None, target_content_type=None) -> Optional[dict]`**:
+  - Merges completed `was_live` broadcasts from `memory/video_lab/live_streams_catalog.json` (`live_stream_harvester.load_or_refresh_live_streams_catalog`) with `memory/video_index`, enforces declarative `excluded_source_ids` (e.g. `CX4oJw_IL6A`), `exclude_keywords` (e.g. `["hentai"]` on `FoundUps`), and topic routing (`hornet`/`suzumebachi` -> `HornetHunter`), and emits `multi_live_mashup=True` (`multi_live:<a>+<b>`) when `>= 2` distinct channel-appropriate LIVEs are eligible on `content_type="upload"`.
+- **`get_priority_historical_unindexed_video_ids(..., live_catalog_path=None) -> list[str]`**:
+  - Feeds unindexed completed `was_live` video IDs from `memory/video_lab/live_streams_catalog.json` across `FoundUps`, `UnDaoDu`, `Move2Japan`, and `antifaFM` into Phase 2 `StudioAskIndexer` (`upload` pass).
+
 ## Browser-Scoped Daily Feeder & DAE Auto-Governor (`src.video_lab_daily_feeder`) — 2026-12-27
 
 - **`feeder_runtime_mode(override=None) -> str`** (`"off"` | `"auto"` | `"force"`):

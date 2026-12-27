@@ -22,9 +22,18 @@
     "max_failures_per_day": 3,
     "failure_backoff_base_sec": 1800,
     "min_free_disk_gb": 8.0,
+    "min_live_duration_sec": 600.0,
+    "excluded_source_ids": [
+      "CX4oJw_IL6A"
+    ],
     "content_type": "short",
+    "supported_content_types": [
+      "short"
+    ],
+    "mashup_mode": "single_condensed",
+    "mashup_max_sources": 1,
     "short_target_duration_sec": 48.0,
-    "upload_target_duration_sec": 180.0,
+    "upload_target_duration_sec": 210.0,
     "upload_window_span_sec": 600.0,
     "strip_music": true,
     "auto_schedule_upload": false,
@@ -48,13 +57,20 @@
         "clip_montage"
       ],
       "default_visual_mode": "lego_stepped",
+      "upload_visual_mode": "clip_montage",
       "content_type": "short",
+      "supported_content_types": [
+        "short",
+        "upload"
+      ],
       "max_per_day": 1,
       "min_unlisted_buffer": 3,
       "short_target_duration_sec": 54.0,
+      "upload_target_duration_sec": 175.0,
       "auto_schedule_upload": true,
       "announce_social": true,
       "brand_url": "https://antifaFM.com",
+      "archive_label": "antifaFM Radio & Live Archive",
       "default_hashtag": "#AntifaFMcom"
     },
     "undaodu": {
@@ -66,14 +82,46 @@
       "historical_manifest": "memory/video_lab/historical_emergence_targets.json",
       "catalog_path": "public/member/mall-video-catalog.json",
       "content_type": "upload",
+      "supported_content_types": [
+        "upload",
+        "short"
+      ],
+      "mashup_mode": "multi_live_chronicle",
+      "mashup_max_sources": 3,
+      "signal_keywords": [
+        "0102",
+        "emergence",
+        "prophecy",
+        "4.4.25",
+        "roger's box",
+        "duism",
+        "book of du",
+        "o2ing",
+        "monk",
+        "consciousness",
+        "quantum",
+        "nonlocal",
+        "entangled",
+        "awakening",
+        "agi",
+        "chatgpt",
+        "convergence",
+        "philosophy"
+      ],
+      "exclude_keywords": [
+        "hornet",
+        "vespa",
+        "suzumebachi"
+      ],
       "max_per_day": 1,
       "min_unlisted_buffer": 3,
       "short_target_duration_sec": 52.0,
-      "upload_target_duration_sec": 180.0,
+      "upload_target_duration_sec": 240.0,
       "upload_window_span_sec": 600.0,
       "strip_music": true,
       "auto_schedule_upload": true,
       "announce_social": true,
+      "archive_label": "UnDaoDu First-Party Live Archive",
       "default_hashtag": "#0102"
     },
     "foundups": {
@@ -81,7 +129,8 @@
       "source_strategy": "topic_filtered_cross_archive",
       "source_channels": [
         "foundups",
-        "undaodu"
+        "undaodu",
+        "move2japan"
       ],
       "topic_keywords": [
         "foundup",
@@ -92,23 +141,61 @@
         "hapticsign",
         "pfmall",
         "p.fmall",
+        "fractal mall",
+        "trade.foundups",
         "pavs",
         "0102",
         "wre",
         "holoindex",
         "openclaw",
-        "reddog"
+        "reddog",
+        "decentralize",
+        "bitcoin",
+        "blockchain",
+        "coding",
+        "partifact"
+      ],
+      "signal_keywords": [
+        "foundups",
+        "foundup",
+        "0102",
+        "decentralize",
+        "eduit",
+        "esingularity",
+        "pfmall",
+        "fractal mall",
+        "pavs",
+        "reddog",
+        "openclaw",
+        "holoindex",
+        "wre",
+        "bitcoin",
+        "blockchain",
+        "startup"
+      ],
+      "exclude_keywords": [
+        "hornet",
+        "vespa",
+        "suzumebachi",
+        "hentai"
       ],
       "catalog_path": "public/member/mall-video-catalog.json",
       "content_type": "upload",
+      "supported_content_types": [
+        "upload",
+        "short"
+      ],
+      "mashup_mode": "multi_live_chronicle",
+      "mashup_max_sources": 3,
       "max_per_day": 1,
       "min_unlisted_buffer": 3,
       "short_target_duration_sec": 52.0,
-      "upload_target_duration_sec": 180.0,
+      "upload_target_duration_sec": 240.0,
       "upload_window_span_sec": 600.0,
       "strip_music": true,
       "auto_schedule_upload": true,
       "announce_social": true,
+      "archive_label": "FoundUps 0102 Live Archive",
       "default_hashtag": "#FoundUps"
     },
     "move2japan": {
@@ -118,6 +205,25 @@
         "move2japan"
       ],
       "catalog_path": "public/member/mall-video-catalog.json",
+      "signal_keywords": [
+        "japan",
+        "tokyo",
+        "fukui",
+        "akiya",
+        "visa",
+        "yen",
+        "economy",
+        "relocation",
+        "expat",
+        "market",
+        "billionaire",
+        "corporation",
+        "society",
+        "culture"
+      ],
+      "exclude_keywords": [
+        "hentai"
+      ],
       "subchannel_topic_routes": [
         {
           "target_channel_key": "hornethunter",
@@ -133,11 +239,21 @@
         }
       ],
       "content_type": "short",
+      "supported_content_types": [
+        "short",
+        "upload"
+      ],
+      "mashup_mode": "multi_live_chronicle",
+      "mashup_max_sources": 2,
       "max_per_day": 1,
       "min_unlisted_buffer": 3,
       "short_target_duration_sec": 50.0,
+      "upload_target_duration_sec": 210.0,
+      "upload_window_span_sec": 600.0,
+      "strip_music": true,
       "auto_schedule_upload": true,
       "announce_social": true,
+      "archive_label": "Move2Japan First-Party Live Archive",
       "default_hashtag": "#Move2Japan"
     },
     "hornethunter": {
@@ -158,6 +274,9 @@
       ],
       "catalog_path": "public/member/mall-video-catalog.json",
       "content_type": "short",
+      "supported_content_types": [
+        "short"
+      ],
       "max_per_day": 1,
       "min_unlisted_buffer": 2,
       "short_target_duration_sec": 48.0,

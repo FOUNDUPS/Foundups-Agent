@@ -127,7 +127,7 @@ def plan_condensed_acts(
             "condensed_duration_sec": round(sum(s.duration_sec for s in cl), 3),
             "raw_window_duration_sec": round(cl[-1].end_sec - cl[0].start_sec, 3),
             "dead_air_cut_inside_act_sec": 0.0, "score": 1.0, "keyword_hits": [],
-            "headline": "Live Session Highlights", "highlight_quote": cl[0].verbatim_quote, "spans": list(cl),
+            "headline": "Live Session Dialogue", "highlight_quote": cl[0].verbatim_quote, "spans": list(cl),
         }]
 
     ranked = sorted(candidate_acts, key=lambda a: (-a["score"], a["source_start_sec"]))

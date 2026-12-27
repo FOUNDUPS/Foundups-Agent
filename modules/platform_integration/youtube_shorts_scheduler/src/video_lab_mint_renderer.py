@@ -37,6 +37,7 @@ from modules.communication.headless_video_orchestrator.src.media_signal_audit im
 from .cutaway_clip_classifier import CutawayClipsInventory, load_cutaway_policy
 from .index_weave import extract_winning_channel_hashtags
 from .video_lab_feeder_policy import DailyFeederLedger
+from .video_lab_live_mashup import render_multi_live_chronicle_upload
 
 
 _HIGHLIGHT_PREFIX_RE = re.compile(
@@ -113,18 +114,28 @@ def compose_mint_metadata(
     src_id = str(candidate["source_id"])
     src_title = strip_highlight_placeholder(str(candidate.get("source_title") or raw_seed), fallback=raw_seed)
     has_eduit = any("eduit" in str(t).lower() or "esingularity" in str(t).lower() for t in (candidate.get("topic_tags") or ()))
+    mashup_sources = list(candidate.get("mashup_sources") or ())
     if content_type == "upload":
         prefix = "EDUIT / FoundUps: " if has_eduit else ""
-        badge = "0102 Digest" if has_eduit else ("0102 Archive Mashup" if ch_key == "undaodu" else "FoundUps 0102 Digest")
+        badge_map = {"undaodu": "0102 Archive Mashup", "foundups": "FoundUps 0102 Digest", "move2japan": "Move2Japan Live Mashup", "antifafm": "antifaFM Live Mashup"}
+        badge = "0102 Digest" if has_eduit else badge_map.get(ch_key, f"{ch_key.upper()} Live Mashup")
         seeded = f"{prefix}{raw_seed}".strip()
         title = (f"{seeded} | {badge}" if badge.lower() not in seeded.lower() else seeded)[:96]
         if len(title) < 16:
             title = f"{prefix}{src_title[:62]} | {badge}"[:96]
         chapters_block = f"\n\nChapters:\n{youtube_chapters.strip()}" if youtube_chapters.strip().startswith("0:00") else ""
+        if len(mashup_sources) >= 2:
+            src_lines = "\n".join(
+                f"- Part {i}: \"{strip_highlight_placeholder(str(s.get('source_title') or s['source_id']))}\" — https://www.youtube.com/watch?v={s['source_id']}"
+                for i, s in enumerate(mashup_sources, start=1)
+            )
+            src_block = f"Source livestreams mashed in this chronicle:\n{src_lines}"
+        else:
+            src_block = f"Original full livestream \"{src_title}\": https://www.youtube.com/watch?v={src_id}"
         desc = (
-            f"{raw_seed} — condensed 0102 multi-act archive mashup with dead air stripped for direct digestion."
+            f"{raw_seed} — condensed multi-act live archive mashup with dead air stripped for direct digestion."
             f"{chapters_block}\n\n"
-            f"Original full livestream \"{src_title}\": https://www.youtube.com/watch?v={src_id}\n\n"
+            f"{src_block}\n\n"
             + " ".join(tags)
         )
     else:
@@ -176,6 +187,7 @@ def render_mint_candidate_media(
     out_mp4: Path,
     ledger: DailyFeederLedger,
     media_path: Optional[Path] = None,
+    mashup_media_paths: Sequence[Path] = (),
     video_cache_dir: Optional[Path] = None,
     song_rotation_ledger_path: Optional[str | Path] = None,
     cutaway_inventory_path: Optional[str | Path] = None,
@@ -193,7 +205,8 @@ def render_mint_candidate_media(
         song = candidate["song_record"]
         eff_clips = list(visual_clip_paths)
         eff_verified = bool(visual_rights_verified)
-        if not eff_clips and (use_cutaway_broll or profile.get("default_visual_mode") == "clip_montage"):
+        want_clips = use_cutaway_broll or candidate.get("visual_mode") == "clip_montage" or profile.get("default_visual_mode") == "clip_montage"
+        if not eff_clips and want_clips:
             cut_pol = load_cutaway_policy(policy)
             eff_clips = CutawayClipsInventory(cutaway_inventory_path or cut_pol["inventory_path"]).select_cutaway_media_paths(
                 video_cache_dir=video_cache_dir, topic_hints=candidate.get("topic_tags") or (), max_clips=3
@@ -211,13 +224,21 @@ def render_mint_candidate_media(
         if not dedup["allow_upload"]:
             out_mp4.unlink(missing_ok=True)
             raise FileExistsError(f"Duplicate rendered video SHA256 refused: {out_sha}")
+        fmt_rec = (
+            ("clip_landscape" if content_type == "upload" else "clip_short")
+            if v_mode == "clip_montage"
+            else ("lego_landscape" if content_type == "upload" else "lego_short")
+        )
         AntifaFMSongRotationLedger(song_rotation_ledger_path).record_production(
-            song_id=song.song_id,
-            format_kind="clip_short" if v_mode == "clip_montage" else "lego_short",
-            output_video_sha256=out_sha,
-            output_path=out_mp4,
+            song_id=song.song_id, format_kind=fmt_rec, output_video_sha256=out_sha, output_path=out_mp4,
         )
         return {"output_video_sha256": out_sha, "youtube_chapters": "", "provenance": prov}
+
+    if content_type == "upload" and candidate.get("is_multi_live_mashup") and len(mashup_media_paths) >= 2:
+        return render_multi_live_chronicle_upload(
+            profile=profile, candidate=candidate, job_id=job_id, out_mp4=out_mp4,
+            ledger=ledger, resolved_media_paths=mashup_media_paths, shift_json3_fn=_shift_json3_window,
+        )
 
     assert media_path is not None
     probe = probe_media_artifact(media_path)
@@ -269,12 +290,15 @@ def render_mint_candidate_media(
                         verbatim_quote=str(candidate.get("title_seed") or ""),
                     )
                 ]
-            plan = plan_condensed_acts(
-                spans,
-                min_act_speech_sec=min(8.0, max(3.0, w_dur * 0.2)),
-                target_total_sec=target_dur,
-                max_total_sec=max(target_dur + 60.0, target_dur * 1.35),
-            )
+            sig_kws = tuple(profile.get("signal_keywords") or profile.get("topic_keywords") or ())
+            plan_kw: Dict[str, Any] = {
+                "min_act_speech_sec": min(8.0, max(3.0, w_dur * 0.2)),
+                "target_total_sec": target_dur,
+                "max_total_sec": max(target_dur + 60.0, target_dur * 1.35),
+            }
+            if sig_kws:
+                plan_kw["signal_keywords"] = sig_kws
+            plan = plan_condensed_acts(spans, **plan_kw)
             prov = render_condensed_livestream(
                 work_mp4,
                 plan,

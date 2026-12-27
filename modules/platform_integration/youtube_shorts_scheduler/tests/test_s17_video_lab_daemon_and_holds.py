@@ -335,6 +335,10 @@ def test_refresh_all_channels_memex_projects_video_lab_daily_mint_when_enabled(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("YT_VIDEO_LAB_DAILY_FEEDER_ENABLED", "true")
+    monkeypatch.setattr(
+        "modules.platform_integration.youtube_shorts_scheduler.src.video_lab_feeder_policy.DEFAULT_FEEDER_LEDGER",
+        tmp_path / "feeder_ledger.json",
+    )
     roster = [
         {"key": "antifafm", "id": "UCVSmg5aOhP4tnQ9KFUg97qA", "name": "antifaFM", "roles": ["shorts"], "content_types": ["short"]},
         {"key": "us_story_time", "id": "UCfo9NxwyjAQvaVn3cEjXT4g", "name": "Us Story Time", "shorts": {"made_for_kids": True}, "roles": ["shorts"], "content_types": ["short"]},

@@ -1,42 +1,31 @@
 # -*- coding: utf-8 -*-
-"""YouTube DAE WSP 15 Goal-Gated Daily Content Feeder (``video_lab_daily_mint`` — S09B/S11).
+"""YouTube DAE WSP 15 Goal-Gated Daily Content Feeder (``video_lab_daily_mint`` — S09B/S11/S18).
 
-Integrates ``headless_video_orchestrator`` (``16:9`` condensed ``0102`` mashup Video Uploads,
-AntifaFM ~300-song LEGO/clip MV factory, and archive/livestream Shorts), ``studio_dom_uploader``,
-``studio_dom_scheduler`` (immediate ``Content -> Videos -> Scheduled`` placement for ``012``
-inspection), and ``video_social_announcer`` (``012`` Digital Twin ``LinkedIn``/``X``/``Facebook``
-announcement queue/dispatch) into the YouTube DAE WSP 15 spooler.
+Integrates ``headless_video_orchestrator`` multi-LIVE ``16:9`` mashups, ``9:16`` Shorts, and
+AntifaFM ~300-song LEGO/LIVE-clip MVs with ``studio_dom_uploader``, ``studio_dom_scheduler``,
+and ``video_social_announcer`` under dynamic dual-pipe ``auto`` DAE governance.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
-import hashlib
-import logging
-import os
+import hashlib, logging, os, re
 from pathlib import Path
-import re
-from typing import Any, Callable, Dict, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 from modules.communication.headless_video_orchestrator.src import (
-    acquire_owned_livestream,
-    plan_daily_digestion_schedule,
+    acquire_owned_livestream, load_or_refresh_live_streams_catalog, plan_daily_digestion_schedule,
 )
 from modules.communication.livechat.src.automation_gates import stop_active
 
 from .studio_dom_scheduler import schedule_video_via_studio_dom
 from .studio_dom_uploader import upload_video_via_studio_dom
 from .video_lab_feeder_policy import (
-    REPO_ROOT,
-    DailyFeederLedger,
-    discover_channel_mint_candidate,
-    resolve_channel_feeder_profile,
+    REPO_ROOT, DailyFeederLedger, discover_channel_mint_candidate, load_feeder_policy, resolve_channel_feeder_profile,
 )
+from .video_lab_live_mashup import resolve_dynamic_content_type, resolve_or_acquire_candidate_media
 from .video_lab_mint_renderer import (
-    check_free_disk_budget,
-    compose_mint_metadata,
-    render_mint_candidate_media,
-    sanitize_studio_text as _sanitize_studio_text,
+    check_free_disk_budget, compose_mint_metadata, render_mint_candidate_media, sanitize_studio_text as _sanitize_studio_text,
 )
 
 logger = logging.getLogger(__name__)
@@ -84,6 +73,8 @@ def evaluate_daily_feeder_wsp15_task(
     index_root: Optional[Path] = None,
     video_cache_dir: Optional[Path] = None,
     catalog_path: Optional[Path] = None,
+    live_catalog_path: Optional[Path] = None,
+    content_type_override: Optional[str] = None,
     song_data_root: Optional[Path] = None,
     song_rotation_ledger_path: Optional[Path] = None,
     now_utc: Optional[datetime] = None,
@@ -124,7 +115,8 @@ def evaluate_daily_feeder_wsp15_task(
 
     cand = discover_channel_mint_candidate(
         channel_entry, policy=policy, ledger=led, index_root=index_root, video_cache_dir=video_cache_dir,
-        catalog_path=catalog_path, song_data_root=song_data_root, song_rotation_ledger_path=song_rotation_ledger_path,
+        catalog_path=catalog_path, live_catalog_path=live_catalog_path, content_type_override=content_type_override,
+        song_data_root=song_data_root, song_rotation_ledger_path=song_rotation_ledger_path,
     )
     if cand is None:
         return None
@@ -175,15 +167,16 @@ def evaluate_channel_wsp15_spool_with_daily_feeder(
     short_def = int(((sched.get("short") or {}).get("pipe_deficit")) or 0)
     upload_def = int(((sched.get("upload") or {}).get("pipe_deficit")) or 0)
     prof = resolve_channel_feeder_profile(channel_entry, policy=feeder_policy)
-    ch_cts = {str(c).strip().lower() for c in (channel_entry.get("content_types") or ("short",))}
-    eff_def = upload_def if (str(prof.get("content_type") or "short").strip().lower() == "upload" and "upload" in ch_cts) else short_def
+    dyn_ct, eff_def = resolve_dynamic_content_type(
+        prof, channel_entry, short_deficit=short_def, upload_deficit=upload_def
+    )
     now_ts = float(base.get("evaluated_at_ts") or datetime.now(timezone.utc).timestamp())
 
     feeder_task = evaluate_daily_feeder_wsp15_task(
         channel_entry, unlisted_known=unlisted_known, unlisted_count=unlisted_count,
         total_pipe_deficit=eff_def, policy=feeder_policy, ledger=feeder_ledger,
         index_root=spool_kwargs.get("index_root"), video_cache_dir=video_cache_dir,
-        catalog_path=catalog_path, song_data_root=song_data_root,
+        catalog_path=catalog_path, content_type_override=dyn_ct, song_data_root=song_data_root,
         song_rotation_ledger_path=song_rotation_ledger_path,
         now_utc=datetime.fromtimestamp(now_ts, tz=timezone.utc), feeder_enabled_override=video_lab_enabled,
     )
@@ -208,6 +201,8 @@ def execute_daily_channel_mint(
     index_root: Optional[str | Path] = None,
     video_cache_dir: Optional[str | Path] = None,
     catalog_path: Optional[str | Path] = None,
+    live_catalog_path: Optional[str | Path] = None,
+    content_type_override: Optional[str] = None,
     song_data_root: Optional[str | Path] = None,
     song_rotation_ledger_path: Optional[str | Path] = None,
     scheduler_mem_dir: Optional[str | Path] = None,
@@ -258,24 +253,19 @@ def execute_daily_channel_mint(
     cache_path = Path(video_cache_dir) if video_cache_dir is not None else None
     cand = discover_channel_mint_candidate(
         channel_entry, policy=policy, ledger=led, index_root=idx_path, video_cache_dir=cache_path,
-        catalog_path=catalog_path, song_data_root=song_data_root,
-        song_rotation_ledger_path=song_rotation_ledger_path, cutaway_inventory_path=cutaway_inventory_path,
+        catalog_path=catalog_path, live_catalog_path=live_catalog_path, content_type_override=content_type_override,
+        song_data_root=song_data_root, song_rotation_ledger_path=song_rotation_ledger_path, cutaway_inventory_path=cutaway_inventory_path,
     )
     if cand is None:
         return {"ok": False, "status": "no_unconsumed_candidate", "channel_key": ch_key}
 
-    strategy = str(cand["strategy"])
-    content_type = str(cand["content_type"])
-    media_p: Optional[Path] = None
-    if strategy != "antifafm_song_catalog":
-        media_p = Path(str(cand["media_path"]))
-        if not cand["pc_media_ready"]:
-            if not acquire_missing_pc_video:
-                return {"ok": False, "status": "deferred_awaiting_pc_cache", "channel_key": ch_key, "source_channel_key": cand["source_channel_key"], "source_id": cand["source_id"], "lineage_key": cand["lineage_key"]}
-            if _stopping():
-                return {"ok": False, "status": "deferred_stop_or_live", "channel_key": ch_key}
-            acq = acquire_owned_livestream(str(cand["source_id"]), channel_key=str(cand["source_channel_key"]), cache_dir=cache_path or (REPO_ROOT / "memory" / "video_cache"))
-            media_p = Path(str(acq["media_path"]))
+    strategy, content_type = str(cand["strategy"]), str(cand["content_type"])
+    media_p, mashup_paths, defer_res = resolve_or_acquire_candidate_media(
+        cand, ch_key=ch_key, cache_path=cache_path, acquire_missing_pc_video=acquire_missing_pc_video,
+        upload_to_studio=upload_to_studio, stopping_fn=_stopping, should_stop=should_stop, acquire_fn=acquire_owned_livestream,
+    )
+    if defer_res is not None:
+        return defer_res
     if _stopping():
         return {"ok": False, "status": "deferred_stop_or_live", "channel_key": ch_key}
 
@@ -288,7 +278,7 @@ def execute_daily_channel_mint(
 
     rendered = render_mint_candidate_media(
         profile=profile, candidate=cand, job_id=job_id, out_mp4=out_mp4, ledger=led,
-        media_path=media_p, video_cache_dir=cache_path, song_rotation_ledger_path=song_rotation_ledger_path,
+        media_path=media_p, mashup_media_paths=mashup_paths, video_cache_dir=cache_path, song_rotation_ledger_path=song_rotation_ledger_path,
         cutaway_inventory_path=cutaway_inventory_path, use_cutaway_broll=use_cutaway_broll,
         visual_clip_paths=visual_clip_paths, visual_rights_verified=visual_rights_verified, policy=policy,
     )
@@ -302,31 +292,16 @@ def execute_daily_channel_mint(
     if re.fullmatch(r"UC[\w-]{22}", profile["channel_id"], re.ASCII):
         try:
             slot_preview = plan_daily_digestion_schedule(
-                channel_id=profile["channel_id"],
+                channel_id=profile["channel_id"], channel_tz=profile["timezone"], content_type=content_type,
                 candidates=[{"job_id": job_id, "format": content_type, "source_video_id": cand["source_id"], "output_video_sha256": out_sha}],
-                channel_tz=profile["timezone"],
-                content_type=content_type,
-                max_per_day=1,
-                tracker_storage_dir=scheduler_mem_dir,
+                max_per_day=1, tracker_storage_dir=scheduler_mem_dir,
             )
         except Exception:
             slot_preview = None
 
-    eff_schedule = (
-        bool(schedule_on_studio)
-        if isinstance(schedule_on_studio, bool)
-        else (bool(upload_to_studio) and bool(profile.get("auto_schedule_upload", False)) and (uploader_fn is None or scheduler_fn is not None))
-    )
-    eff_announce = (
-        bool(announce_on_social)
-        if isinstance(announce_on_social, bool)
-        else bool(profile.get("announce_social", False) and upload_to_studio)
-    )
-
-    yt_vid: Optional[str] = None
-    upload_status = "staged_local"
-    scheduled_receipt: Optional[Dict[str, Any]] = None
-    social_receipt: Optional[Dict[str, Any]] = None
+    eff_schedule = bool(schedule_on_studio) if isinstance(schedule_on_studio, bool) else (bool(upload_to_studio) and bool(profile.get("auto_schedule_upload", False)) and (uploader_fn is None or scheduler_fn is not None))
+    eff_announce = bool(announce_on_social) if isinstance(announce_on_social, bool) else bool(profile.get("announce_social", False) and upload_to_studio)
+    yt_vid, upload_status, scheduled_receipt, social_receipt = None, "staged_local", None, None
 
     if upload_to_studio:
         if _stopping():
@@ -431,8 +406,20 @@ def run_daily_feeder_cycle(
     led = ledger or DailyFeederLedger()
     eff_mode = feeder_runtime_mode()
     cycle_mode: bool | str = eff_mode if eff_mode != "off" else "auto"
+    roster_channels = list(get_channels_readonly(role=role) or ())
+    if upload_to_studio and uploader_fn is None:
+        try:
+            pol_obj = dict(policy) if isinstance(policy, Mapping) else load_feeder_policy()
+            defs = pol_obj.get("defaults") or {}
+            load_or_refresh_live_streams_catalog(
+                channels=roster_channels, allow_network=True,
+                excluded_source_ids=tuple(defs.get("excluded_source_ids") or ()),
+                min_duration_sec=float(defs.get("min_live_duration_sec") or 600.0),
+            )
+        except Exception as cat_exc:
+            logger.debug("[VIDEO-LAB] Live catalog refresh skipped: %s", cat_exc)
     results: Dict[str, Any] = {}
-    for ch in get_channels_readonly(role=role):
+    for ch in roster_channels:
         if not isinstance(ch, dict) or not ch.get("key"):
             continue
         if norm_browser in {"chrome", "edge"}:
@@ -445,12 +432,14 @@ def run_daily_feeder_cycle(
         ev = evaluate_channel_wsp15_spool_with_daily_feeder(
             ch, video_lab_enabled=cycle_mode, feeder_policy=policy, feeder_ledger=led,
         )
-        if not any(t.get("stage") == "video_lab_daily_mint" for t in (ev.get("wsp15_queue") or ())):
+        mint_tasks = [t for t in (ev.get("wsp15_queue") or ()) if t.get("stage") == "video_lab_daily_mint"]
+        if not mint_tasks:
             results[key] = {"status": "skipped_not_eligible", "next_stage": (ev.get("wsp15_next_action") or {}).get("stage")}
             continue
+        dyn_ct = str(((mint_tasks[0].get("candidate_preview") or {}).get("content_type")) or "").strip().lower() or None
         try:
             results[key] = execute_daily_channel_mint(
-                ch, policy=policy, ledger=led, acquire_missing_pc_video=eff_acquire,
+                ch, policy=policy, ledger=led, content_type_override=dyn_ct, acquire_missing_pc_video=eff_acquire,
                 upload_to_studio=upload_to_studio, schedule_on_studio=schedule_on_studio,
                 announce_on_social=announce_on_social, should_stop=should_stop, uploader_fn=uploader_fn,
                 scheduler_fn=scheduler_fn, social_announcer_fn=social_announcer_fn, now_utc=now_utc,

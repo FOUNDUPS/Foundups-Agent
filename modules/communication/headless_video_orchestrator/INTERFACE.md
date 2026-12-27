@@ -2,6 +2,12 @@
 
 ## Public API
 
+### Completed LIVE Harvester & Studio Own-Video Exporter (`src/live_stream_harvester.py` — `YT-DAE-S18`)
+
+- `parse_iso8601_duration(raw: str) -> float`: Converts YouTube Data API ISO-8601 durations (`PT2H41M50S`) into seconds.
+- `discover_completed_channel_lives(channel_id, channel_key, *, youtube_service=None, excluded_source_ids=(), min_duration_sec=600.0, max_results=30, allow_unlisted_own_lives=False) -> list[dict]` & `load_or_refresh_live_streams_catalog(...) -> dict`: Uses authorized first-party YouTube Data API v3 (`channels.list` -> `playlistItems.list` -> `videos.list`, 3 quota units/channel) to discover completed `was_live` broadcasts (`liveStreamingDetails.actualEndTime` present, `duration >= min_duration_sec`), excluding held/restricted IDs declaratively and persisting a 6h TTL cache in `memory/video_lab/live_streams_catalog.json`.
+- `export_own_video_via_studio_dom(video_id, *, channel_key, expected_channel_id, cache_dir="memory/video_cache", should_stop=None, ...) -> dict`: Exports a creator's own MP4 via YouTube Studio `Options ⋮ -> Download` under a sanctioned `OperatorCommandQueue` Studio handoff lease and CDP `Browser.setDownloadBehavior`, providing a first-party fallback for `acquire_owned_livestream(..., allow_studio_dom_export=True)` without bypassing anti-bot or authentication gates.
+
 ### `HeadlessVideoOrchestrator` (`src/orchestrator.py`)
 
 `MusicVideoRequest` adds optional `render_profile` (`"legacy"` default or `"staging_720p"`), `max_duration_sec` (default `178.5`, strictly `<180.0` for Shorts staging), and `audio_fade_out_sec`. Profile, orientation, 4K refusal, and `<180.0s` bounds are validated upfront **before** any FFmpeg subprocess runs. `_overlay_audio` explicitly maps `0:v:0` and `1:a:0` with finite timeouts and Windows `CREATE_NO_WINDOW`.

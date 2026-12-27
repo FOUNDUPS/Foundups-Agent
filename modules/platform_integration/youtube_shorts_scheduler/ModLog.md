@@ -1,5 +1,10 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-27 — Multi-Channel Completed-LIVE Discovery, Dual-Pipe `upload`<->`short` Auto-Pivot & Channel-Appropriate Multi-LIVE Mashups (`YT-DAE-S18`)
+
+- **Multi-Channel LIVE Harvester & Phase 2 Ask Studio LIVE Queue (`src/video_lab_live_mashup.py`, `src/dae_vitals.py`, `src/video_lab_daily_feeder.py`)**: Integrated `load_or_refresh_live_streams_catalog` (`memory/video_lab/live_streams_catalog.json`) into `run_daily_feeder_cycle`, `discover_channel_mint_candidate`, and `get_priority_historical_unindexed_video_ids` so completed `was_live` broadcasts (`>= 600s`) across `FoundUps`, `UnDaoDu`, `Move2Japan`, and `antifaFM` are prioritized for Ask Studio indexing and Video Lab mashup production while declaratively excluding held Content-ID sources (`CX4oJw_IL6A`).
+- **Channel-Appropriate Multi-LIVE Chronicles & Dual-Pipe Auto-Pivot (`config/video_lab_feeder_policy.json`, `src/video_lab_feeder_policy.py`, `src/video_lab_mint_renderer.py`, `src/video_lab_live_mashup.py`)**: Added `supported_content_types` + `resolve_dynamic_content_type` so channels automatically pivot between `upload` (`16:9` multi-LIVE `condense_multi_source_chronicle` mashups / `antifaFM` landscape MVs) and `short` (`9:16`) based on real 20-video pipe deficits (e.g. pivoting `antifaFM` to `16:9` `upload` when `Shorts >= 20` and `Videos = 6/20`), enforcing channel-specific `signal_keywords` and `exclude_keywords` (`"hentai"`, `"hornet"` subchannel routing) and keeping every Video Lab Python module `< 500` lines (`WSP 62`). WSP 15, 22, 50, 62, 84, 91, 97.
+
 ## 2026-12-27 — `comment_browser` / `:9223` Edge Routing & Historical Unlisted Archive Governor Disambiguation (`YT-DAE-S17b`)
 
 - **`resolve_channel_browser` (`src/video_lab_daily_feeder.py`, `src/dae_vitals.py`)**: Resolved canonical channel browser across `preferred_browser`, `comment_browser`, and `preferred_port` (`9223 -> "edge"`, `9222 -> "chrome"`) so `youtube_channel_registry` Edge channels (`antifafm`, `foundups`, `us_story_time`) dispatch on the Edge `:9223` loop rather than falling back to `"chrome"`.
