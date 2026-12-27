@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-27 — Ask Studio `"Highlight"` Title, Description, Chapter & Hashtag Audit/Repair (`YT-DAE-S16`)
+
+- Added `test_s16_highlight_ask_seo.py` (10 offline cases): `is_highlight_title` & `metadata_audit_issues` flagging all Studio `"Highlight"` placeholder variants; `clean_suggested_title` & `usable_creation_fields` wrapper stripping vs empty-stub rejection; Ask Studio prompt de-priming & explicit `"Highlight"` prohibition; `build_index_metadata_context` automatic `gihRD6PvINI` `"Highlight"` title, inherited-stream description, `0:00` `Chapters:`, and topic + `#AntifaFMcom` hashtag upgrade (filtering `#antifaFMlivehighlight` and `#Shorts` on `upload`); `execute_highlight_metadata_repair` legacy re-ask, `save_verified_metadata` readback, and idempotency; and COPPA `made_for_kids` URL/CTA sanitization on `"Live highlight"` clips. WSP 5, 22, 84, 97.
+
 ## 2026-12-27 — Studio highlight metadata
 
 Added offline Short and upload cases for inherited titles, authored titles, missing suggestions, hashtag selection and repeat processing with preserved credits and index data. WSP 5, 22, 50, 97.

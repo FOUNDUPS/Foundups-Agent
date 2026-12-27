@@ -1577,10 +1577,46 @@ class YouTubeShortsScheduler:
             if ct != "short":
                 ctx_kw["content_type"] = ct
             from modules.ai_intelligence.video_indexer.src.copy_review import seo_enhance_enabled
+            from .video_policy import is_highlight_title
+            orig_is_highlight = is_highlight_title(original_title)
+            if orig_is_highlight and not self.dry_run and getattr(self, "driver", None) is not None:
+                existing_idx = load_index_json(channel_key=self.channel_key, video_id=video_id)
+                from modules.ai_intelligence.video_indexer.src.studio_ask_indexer import (
+                    StudioAskIndexer,
+                    _extract_verified_reframe_payload,
+                )
+                if StudioAskIndexer._is_real_webdriver(self.driver) and not _extract_verified_reframe_payload(
+                    existing_idx or {}, video_id, self.channel_key
+                ):
+                    try:
+                        from modules.ai_intelligence.video_indexer.src.video_index_store import VideoIndexStore
+                        from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_id
+                        ask_owner = StudioAskIndexer(driver=self.driver)
+                        ask_owner._current_content_type = ct
+                        ask_res = await ask_owner.ask_about_video(
+                            video_id,
+                            channel_entry=get_channel_by_id(self.channel_id),
+                            channel_id=self.channel_id,
+                        )
+                        if ask_res.success:
+                            idx_store = VideoIndexStore(base_path=str(get_index_base_dir() / self.channel_key))
+                            idx_store.save_index(
+                                video_id,
+                                ask_owner._ask_result_to_index_data(
+                                    ask_res, channel_key=self.channel_key, content_type=ct
+                                ),
+                            )
+                            try:
+                                ask_owner._close_ask_studio_panel()
+                            except Exception:
+                                pass
+                    except Exception as ask_exc:
+                        logger.warning("[SCHEDULER][HIGHLIGHT] Ask Studio pre-schedule title/desc acquisition skipped for %s: %s", video_id, ask_exc)
             inform_title_flag = (
                 os.getenv("YT_SCHEDULER_INDEX_INFORM_TITLE", "false").lower() in ("1", "true", "yes")
                 or seo_enhance_enabled()
                 or bool(rsi_enhance)
+                or orig_is_highlight
             )
             ctx = build_index_metadata_context(
                 channel_key=self.channel_key, video_id=video_id,

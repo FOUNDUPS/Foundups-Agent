@@ -64,17 +64,63 @@ def saved_ask_summary(index, video_id, channel_key):
     return answer_summary(raw, video_id)
 
 
+def clean_suggested_title(raw_title) -> str:
+    """Strip Studio UI chrome, inline hashtags, and inherited 'Highlight' wrappers from a suggested title."""
+    if not isinstance(raw_title, str):
+        return ""
+    cleaned = raw_title.replace("\r\n", "\n").replace("\r", "\n")
+    kept_lines = [
+        ln.strip()
+        for ln in cleaned.splitlines()
+        if ln.strip()
+        and ln.strip().casefold() not in {"title (required)", "suggested hashtags", "a/b testing"}
+    ]
+    cleaned = " ".join(kept_lines)
+    cleaned = re.sub(r"(?:^|\s)#\w+", "", cleaned).strip()
+    # Strip leading "Highlight 0:00 - 3:50 from ..." / "Clip 1:00 - 2:00 from ..."
+    cleaned = re.sub(
+        r"(?i)^\s*(?:live\s+)?(?:highlights?|clips?)\s+\d{1,2}:\d{2}(?::\d{2})?\s*[-–—]\s*\d{1,2}:\d{2}(?::\d{2})?\s+from\s+",
+        "",
+        cleaned,
+    )
+    # Strip leading "<Channel> Live Highlight:" / "Live Highlight:" / "Highlight:"
+    cleaned = re.sub(r"(?i)^\s*(?:[\w.-]+\s+)?(?:live\s+)?highlights?\s*[:\-–—|]\s*", "", cleaned)
+    # Convert trailing "Highlight from <Channel>" -> "| <Channel>"
+    cleaned = re.sub(r"(?i)\s+\bhighlights?\s+from\s+([\w.@ -]{2,40})$", r" | \1", cleaned)
+    # Strip inline/trailing "Live Highlight" / "Highlight(s)" modifiers
+    cleaned = re.sub(r"(?i)\blive\s+highlights?\b", "", cleaned)
+    cleaned = re.sub(r"(?i)\bhighlights?\b", "", cleaned)
+    cleaned = re.sub(r"(?i)\b(?:show\s+)?is\s+live!?", "", cleaned)
+    cleaned = re.sub(r"\s*\|\s*\|\s*", " | ", cleaned)
+    cleaned = re.sub(r"\s+([:|—–-])", r" \1", cleaned)
+    cleaned = re.sub(r"([:|—–-])\s*([:|—–-])+", r"\1", cleaned)
+    cleaned = " ".join(cleaned.split()).strip(" -–—:|,;")
+    if len(cleaned) > 98:
+        cleaned = cleaned[:95].rsplit(" ", 1)[0].rstrip(" -–—,:;|") + "..."
+    return cleaned
+
+
+def clean_viewer_description_highlights(text) -> str:
+    """Normalize boilerplate 'live highlight' / 'song highlight' phrasing in Ask Studio viewer descriptions."""
+    if not isinstance(text, str):
+        return ""
+    cleaned = re.sub(r"(?i)\blive\s+highlights?\b", "clip", text)
+    cleaned = re.sub(r"(?i)\b(song|track|radio|music|stream|video)\s+highlights?\b", r"\1", cleaned)
+    cleaned = re.sub(r"(?i)\bthis\s+highlights?\b", "this video", cleaned)
+    return " ".join(cleaned.split()) if "\n" not in text else "\n".join(" ".join(ln.split()) for ln in cleaned.splitlines())
+
+
 def usable_creation_fields(answer):
     """New metadata requests need a title and viewer-facing copy in the actual answer."""
-    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
-        STUDIO_HIGHLIGHT_PREFIX, clean_clip_title, metadata_audit_issues,
-    )
-    title = answer.get("suggested_title") if isinstance(answer, dict) else None
-    if isinstance(title, str) and STUDIO_HIGHLIGHT_PREFIX.match(title):
-        title = clean_clip_title(title)
-    return (isinstance(answer, dict) and _has_content(answer.get("suggested_title"))
-            and _has_content(answer.get("viewer_description"))
-            and not metadata_audit_issues(title, answer["viewer_description"]))
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import metadata_audit_issues
+    if not isinstance(answer, dict):
+        return False
+    raw_title = answer.get("suggested_title")
+    raw_desc = answer.get("viewer_description")
+    if not (_has_content(raw_title) and _has_content(raw_desc)):
+        return False
+    cleaned_title = clean_suggested_title(raw_title)
+    return bool(_has_content(cleaned_title) and not metadata_audit_issues(cleaned_title, raw_desc))
 
 
 def description_payload(index, video_id, channel_key):
@@ -233,7 +279,7 @@ def format_rough_transcript_followup(
         f"Here is the timestamped transcript for video {video_id}. "
         f"Using ONLY this transcript, return ONLY one valid JSON object with keys "
         f'\"source_video_id\":\"{video_id}\", \"content_category\", \"topics\" (3-6 search terms), '
-        f'\"title_optimized\":false, \"suggested_title\" (<=95 chars, specific & search-friendly), '
+        f'\"title_optimized\":false, \"suggested_title\" (<=95 chars, specific & search-friendly, never using the word Highlight or Highlights), '
         f'\"viewer_description\" (2-sentence grounded hook), and \"segments\" ([{{\"time\":\"M:SS\",\"topic\":\"...\",\"summary\":\"...\"}}]). '
         f"Transcript: "
     )

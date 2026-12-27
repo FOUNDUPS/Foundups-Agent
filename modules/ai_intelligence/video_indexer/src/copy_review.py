@@ -170,14 +170,15 @@ def pending_reviews(channel_id, *, db_path):
 
 def clip_title_suggestion(title, suggested):
     """For an inherited Studio title, require a usable title from the bound clip answer."""
+    from .ask_answer import clean_suggested_title
     from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
-        STUDIO_HIGHLIGHT_PREFIX, clean_clip_title, metadata_audit_issues,
+        is_studio_highlight_placeholder, metadata_audit_issues,
     )
-    if not STUDIO_HIGHLIGHT_PREFIX.match(title or ""):
+    if not is_studio_highlight_placeholder(title or ""):
         return suggested
     if not isinstance(suggested, str) or re.search(r"[\r\n<>]|https?://|www\.", suggested, re.I):
         raise ValueError("insufficient_clip_copy")
-    clean = clean_clip_title(suggested)
+    clean = clean_suggested_title(suggested)
     if metadata_audit_issues(clean, "Valid description.") or len(clean.encode("utf-16-le")) // 2 > 100:
         raise ValueError("insufficient_clip_copy")
     return clean
@@ -229,7 +230,7 @@ _RAW_SLUG_RE = re.compile(
 )
 
 _CLIP_RANGE_OR_STREAM_DUMP_RE = re.compile(
-    r"^(?:\d+(?::\d+){0,2}\s*-\s*\d+(?::\d+){1,2}\s+from\b|(?:clip|highlight|cut)\s+from\b|#\w+\s+.*\b\d{1,2}\s+\d{1,2}\s+20\d{2}\b)",
+    r"(?:^(?:\d+(?::\d+){0,2}\s*[-–—]\s*\d+(?::\d+){1,2}\s+from\b|(?:clip|highlights?|cut)\b.*\bfrom\b|#\w+\s+.*\b\d{1,2}\s+\d{1,2}\s+20\d{2}\b)|\bis\s+live!|\bhighlights?\b)",
     re.IGNORECASE,
 )
 
@@ -299,8 +300,11 @@ def audit_video_seo(
     Returns ordered diagnostic reason codes (empty list when copy is already SEO-sound).
     Never mutates DOM or artifacts.
     """
-    from .ask_answer import usable_creation_fields
-    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import metadata_audit_issues
+    from .ask_answer import clean_viewer_description_highlights, usable_creation_fields
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
+        is_highlight_title,
+        metadata_audit_issues,
+    )
 
     issues = list(metadata_audit_issues(title or "", description or ""))
     title_prose = _prose_without_tags_or_urls(title or "")
@@ -320,10 +324,25 @@ def audit_video_seo(
     if "description_missing" not in issues and len(body_prose) < 60:
         issues.append("seo_description_thin")
 
+    existing_hashtags = re.findall(r"(?<!\w)#\w{2,60}", body)
     answer = _parsed_ask_answer(index, video_id) if video_id and isinstance(index, dict) else None
     if isinstance(index, dict) and video_id and answer is not None:
         if not usable_creation_fields(answer):
             issues.append("seo_creation_fields_missing")
+        raw_vdesc = clean_viewer_description_highlights(str(answer.get("viewer_description") or "").strip())
+        if (
+            is_highlight_title(title or "")
+            and raw_vdesc
+            and raw_vdesc[:48].casefold() not in body.casefold()
+            and "description_missing" not in issues
+        ):
+            issues.append("seo_highlight_description_inherited")
+        topics_for_tags = [
+            t for t in (answer.get("topics") or ())
+            if isinstance(t, str) and t.strip() and "highlight" not in t.casefold()
+        ]
+        if not existing_hashtags and (topics_for_tags or is_highlight_title(title or "")):
+            issues.append("seo_hashtags_missing")
         category = str(answer.get("content_category") or "").strip().casefold()
         if (
             category != "ffcpln_music"
@@ -395,7 +414,9 @@ def build_seo_ask_prompt(
     winning_topics=(),
 ) -> str:
     """Build a single-line, video-ID-pinned Ask Studio prompt tailored for SEO title & description quality."""
-    safe_title = " ".join((title or "").split()).replace('"', "'")
+    from .ask_answer import clean_suggested_title
+    safe_title = clean_suggested_title(title) or " ".join((title or "").split()).replace('"', "'")
+    safe_title = safe_title.replace('"', "'")
     kind_rule = (
         "Format is Long-Form Video (16:9): craft a compelling 50-85 char search-intent suggested_title, "
         "a 2-paragraph keyword-rich viewer_description (180-420 chars, strongest search hook in the first 140 chars), "
@@ -433,10 +454,12 @@ def build_seo_ask_prompt(
         if clean_winners
         else ""
     )
+    title_clause = f'titled "{safe_title}" ' if safe_title and "highlight" not in safe_title.casefold() else ""
     return (
-        f'Analyze and SEO-audit the video titled "{safe_title}" (video id {video_id}, '
+        f"Analyze and SEO-audit the video {title_clause}(video id {video_id}, "
         f"studio.youtube.com/video/{video_id}). {kind_rule}{voice_clause}{cohort_clause} "
-        "Audit the current title and replace dated, filename, or generic phrasing with specific searchable terms grounded in the video; "
+        "Audit the current title and replace dated, filename, 'Highlight', 'is live!', or generic phrasing with specific searchable terms grounded in the video "
+        "(never include the word Highlight or Highlights or raw timestamp ranges in suggested_title); "
         "never invent links or URLs. Use real timestamps starting at 0:00 and replace every placeholder. "
         f'Respond ONLY with a JSON index: {{"source_video_id":"{video_id}",'
         '"content_category":"...","topics":["..."],"suggested_title":"...","viewer_description":"...",'
@@ -458,8 +481,17 @@ def compose_seo_copy(
     channel_key: str = "",
 ):
     """Compose upgraded (title, indexed_description) from a verified Ask Studio payload."""
-    from .ask_answer import _has_content, answer_summary, indexed_description
-    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import metadata_audit_issues
+    from .ask_answer import (
+        _has_content,
+        answer_summary,
+        clean_suggested_title,
+        clean_viewer_description_highlights,
+        indexed_description,
+    )
+    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
+        is_highlight_title,
+        metadata_audit_issues,
+    )
 
     is_kids = False
     if channel_id or channel_key:
@@ -473,10 +505,16 @@ def compose_seo_copy(
         raise ValueError("unbound_answer")
     answer = json.loads(payload)
     issue_set = set(seo_issues or ())
+    orig_was_highlight = is_highlight_title(title or "")
 
     new_title = (title or "").strip()
-    suggested_title = clip_title_suggestion(title, str(answer.get("suggested_title") or "").strip())
-    title_needs_upgrade = bool(
+    raw_suggested = str(answer.get("suggested_title") or "").strip()
+    suggested_title = (
+        ""
+        if any(c in raw_suggested for c in "\r\n<>") or re.search(r"(?i)(?:https?://|www\.)", raw_suggested)
+        else clean_suggested_title(raw_suggested)
+    )
+    title_needs_upgrade = orig_was_highlight or bool(
         issue_set & {
             "title_missing_or_placeholder",
             "seo_title_filename_or_stub",
@@ -508,20 +546,34 @@ def compose_seo_copy(
 
     links = [] if is_kids else list(dict.fromkeys(re.findall(r"(?i)(?:https?://|www\.)[^\s<>]+", authored)))
     existing_tags = list(dict.fromkeys(re.findall(r"(?<!\w)#\w{2,60}", authored)))
-    viewer_desc = str(answer.get("viewer_description") or "").strip() or (answer_summary(payload, video_id) or "").strip()
-    viewer_desc = re.sub(r"[<>]+", "", viewer_desc).strip()
+    raw_vdesc = str(answer.get("viewer_description") or "").strip() or (answer_summary(payload, video_id) or "").strip()
+    viewer_desc = clean_viewer_description_highlights(re.sub(r"[<>]+", "", raw_vdesc).strip())
     if is_kids and viewer_desc:
         _, viewer_desc = sanitize_coppa_kids_metadata("", viewer_desc)
 
     body = authored
     if allow_description_upgrade:
-        if ("description_missing" in issue_set or "seo_description_thin" in issue_set) and viewer_desc:
+        needs_body_upgrade = bool(
+            issue_set & {"description_missing", "seo_description_thin", "seo_highlight_description_inherited"}
+        ) or (
+            orig_was_highlight
+            and viewer_desc
+            and viewer_desc[:48].casefold() not in authored.casefold()
+        )
+        if needs_body_upgrade and viewer_desc:
             if not re.search(r"(?i)(?:https?://|www\.)", viewer_desc):
                 parts = [viewer_desc]
                 prose_only = _prose_without_tags_or_urls(authored)
-                if (len(prose_only) >= 12
-                        and prose_only.casefold() not in {"tbd", "n/a", "description", "none"}
-                        and prose_only.casefold() not in viewer_desc.casefold()):
+                # When replacing an inherited Highlight livestream blurb, keep URLs/hashtags
+                # but drop raw parent-stream dump copy ('is live', 'highlight', etc.).
+                keep_prior_prose = (
+                    not orig_was_highlight
+                    and "seo_highlight_description_inherited" not in issue_set
+                    and len(prose_only) >= 12
+                    and prose_only.casefold() not in {"tbd", "n/a", "description", "none"}
+                    and prose_only.casefold() not in viewer_desc.casefold()
+                )
+                if keep_prior_prose:
                     parts.append(prose_only)
                 if links:
                     parts.append("\n".join(links))
@@ -529,7 +581,12 @@ def compose_seo_copy(
                     parts.append(" ".join(existing_tags))
                 body = "\n\n".join(p for p in parts if p)
 
-        if content_type == "upload" and "seo_chapters_missing" in issue_set and not _CHAPTER_LINE_RE.search(body):
+        has_chapters_ready = (
+            content_type == "upload"
+            and ("seo_chapters_missing" in issue_set or orig_was_highlight)
+            and not _CHAPTER_LINE_RE.search(body)
+        )
+        if has_chapters_ready:
             chapters = build_youtube_chapters(answer.get("segments") or ())
             if chapters:
                 body = f"{body.rstrip()}\n\n{chapters}".strip() if body.strip() else chapters
@@ -858,7 +915,7 @@ def build_no_ad_reframe_ask_prompt(video_id: str, *, content_type: str = "short"
         f'"content_category":"educational|personal_vlog|ice_remix|ffcpln_music|other",'
         f'"topics":["3 to 6 advertiser-friendly searchable topic phrases grounded in this clip"],'
         f'"title_optimized":false,'
-        f'"suggested_title":"<=90 chars, specific, factual, advertiser-friendly search title with no profanity, no raw episode numbers, and no hashtags",'
+        f'"suggested_title":"<=90 chars, specific, factual, advertiser-friendly search title with no profanity, no Highlight/Highlights label, no raw episode numbers, and no hashtags",'
         f'"viewer_description":"2 to 3 factual advertiser-friendly sentences summarizing what happens and why it matters in this clip (no URLs, no hashtags)",'
         f'"segments":[{{"time":"0:00","topic":"specific chapter label","summary":"factual summary"}}]}}'
     )
@@ -904,7 +961,7 @@ def build_advertiser_safe_hashtags(
 
     tags = []
     for raw_topic in topics:
-        if not isinstance(raw_topic, str):
+        if not isinstance(raw_topic, str) or "highlight" in raw_topic.casefold():
             continue
         words = re.findall(r"[A-Za-z0-9]+", raw_topic)
         if not words:
@@ -940,7 +997,13 @@ def compose_no_ad_reframe_copy(
     index=None,
 ) -> tuple:
     """Compose clean advertiser-friendly reframed (title, description_with_hashtags_and_index) from Ask Studio JSON."""
-    from .ask_answer import answer_summary, indexed_description, usable_creation_fields
+    from .ask_answer import (
+        answer_summary,
+        clean_suggested_title,
+        clean_viewer_description_highlights,
+        indexed_description,
+        usable_creation_fields,
+    )
     from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import metadata_audit_issues
 
     if not answer_summary(payload, video_id):
@@ -949,13 +1012,10 @@ def compose_no_ad_reframe_copy(
     if not usable_creation_fields(answer):
         raise ValueError("insufficient_clip_copy")
 
-    from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import clean_clip_title
-    clean_title = clean_clip_title(answer["suggested_title"])
-    if len(clean_title) > 98:
-        clean_title = clean_title[:95].rsplit(" ", 1)[0].rstrip(" -–—,:;") + "..."
-
-    clean_viewer_desc = str(answer.get("viewer_description") or "").strip()
-    clean_viewer_desc = re.sub(r"[<>]", "", clean_viewer_desc).strip()
+    clean_title = clean_suggested_title(str(answer.get("suggested_title") or "").strip())
+    clean_viewer_desc = clean_viewer_description_highlights(
+        re.sub(r"[<>]", "", str(answer.get("viewer_description") or "").strip()).strip()
+    )
 
     low_combined = (clean_title + " " + clean_viewer_desc).casefold()
     if (
