@@ -414,7 +414,7 @@ class BrowserReplyExecutor:
                     (authorUrl.pathname.match(/^\/channel\/([^/]+)/) || [])[1];
                 const owner = reply.querySelector('[class*="creator-badge"], [aria-label*="owner"], [aria-label*="Owner"]');
                 if (((owner && channel === expected._target_channel_id) || (!link && modernCreator(reply, id))) &&
-                    exact(text.textContent) === exact(draft)) matching.push(id);
+                    exact(rowContentText(text)) === exact(draft)) matching.push(id);
             }
             return {complete: true, ids: ids, matching_ids: matching};
         ''', selector, expected, reply_text)

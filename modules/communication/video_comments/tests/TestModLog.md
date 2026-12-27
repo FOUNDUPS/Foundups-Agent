@@ -1,5 +1,9 @@
 # video_comments TestModLog
 
+## 2026-12-28 — YouTube `<img class="emoji">` row extraction, bare-emoji quiet abstention, local comment stage/review budgets & persisted-row advance (`YT-DAE-S20`)
+
+Extended `tests/test_s19_comment_engagement_and_memory.py` from 6 to 9 offline cases covering Node VM qualification of `<img class="small-emoji emoji" alt="...">` extraction + `matchesCommentTarget` binding + Creator Heart eligibility, bare-emoji quiet abstention without LLM review-rejection halt, `YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC` / `YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC` request budgets, and `engage_all_comments` `active_comment_idx` advancement past persisted uncleared head rows. WSP 5, 15, 22, 97.
+
 ## 2026-12-28 — Studio Unresponded filter, modern nested author/WebP identity, DOM Like/Heart anti-untoggle, moderator/chat personalization & 24/7 timeout controls (`YT-DAE-S19`)
 
 Added `tests/test_s19_comment_engagement_and_memory.py` (6 offline cases including Node VM qualification of nested `a#name > yt-formatted-string.author-text` + `/vi_webp/<id>/default.webp` extraction) verifying canonical `SORT_BY_NEWEST` + `COMMENT_CATEGORY_NOT_ENGAGED` filter enforcement, non-troll Heart eligibility + already-liked anti-untoggle guard, `ModeratorLookup` + `IntelligentReplyGenerator._load_personalization_context` across `auto_moderator.db`, `chat_logs.db`, and `mod_messages.txt`, 24/7 random-break disabling, and idle `/post/<id>/comments/inbox` subpage auto-rectification while preserving all sealed `youtube_repair_offline.py` suites unchanged. WSP 5, 15, 22, 97.

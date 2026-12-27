@@ -1637,6 +1637,13 @@ class CommentProcessor:
                  logger.info("  [REPLY] DISABLED (do_reply=False)")
 
         action_plan["reply"]["success"] = bool(results.get("reply"))
+        results["comment_id"] = comment_data.get("comment_id")
+        results["published_time"] = comment_data.get("published_time")
+        results["did_new_action"] = bool(
+            (results.get("like") and not results.get("like_already_active"))
+            or (results.get("heart") and not results.get("heart_already_active"))
+            or results.get("reply")
+        )
 
         # ============================================================
         # DAEmon VISIBILITY: Clear interaction summary for 012 monitoring
@@ -1714,17 +1721,21 @@ class CommentProcessor:
         hb_task = asyncio.create_task(self._thinking_heartbeat("Layer 2 (Intelligence)", hb_stop))
         generation_cancel = Event()
         try:
+            gen_timeout = max(10.0, float(os.getenv("YT_COMMENT_REPLY_GEN_TIMEOUT_SEC", "10.0") or 10.0))
+        except ValueError:
+            gen_timeout = 10.0
+        try:
             generation = await asyncio.wait_for(
                 asyncio.to_thread(self._generate_intelligent_reply, comment_data,
                                   with_source=True, cancel_event=generation_cancel),
-                timeout=10.0,
+                timeout=gen_timeout,
             )
             comment_data['_reply_theme'] = getattr(generation, 'theme', None)
             comment_data['_generation_context'] = getattr(generation, 'context', None)
             comment_data['_reply_rejection_reason'] = getattr(generation, 'rejection_reason', None)
             return generation.text, generation.source
         except asyncio.TimeoutError:
-            logger.warning("[HARD-THINK] Layer 2 TIMEOUT (10s) - skipping this generation")
+            logger.warning(f"[HARD-THINK] Layer 2 TIMEOUT ({gen_timeout:.0f}s) - skipping this generation")
             return None, "unknown"
         except Exception as exc:
             logger.error("[HARD-THINK] Layer 2 ERROR: %s", type(exc).__name__)
@@ -1778,9 +1789,13 @@ class CommentProcessor:
     async def _inspect_reply(self, comment_data, reply_text):
         review_cancel = Event()
         try:
+            rev_timeout = max(5.0, float(os.getenv("YT_COMMENT_REPLY_REVIEW_TIMEOUT_SEC", "5.0") or 5.0))
+        except ValueError:
+            rev_timeout = 5.0
+        try:
             return await asyncio.wait_for(asyncio.to_thread(
                 get_reply_generator().inspect_reply, dict(comment_data), reply_text,
-                cancel_event=review_cancel), timeout=5)
+                cancel_event=review_cancel), timeout=rev_timeout)
         except Exception as exc:
             logger.warning('[REPLY-INSPECT] No approval: %s', type(exc).__name__)
             return {'approved': False, 'reason': 'review_unavailable'}
