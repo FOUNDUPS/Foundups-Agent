@@ -1,3 +1,7 @@
+## 2026-12-28 — Canonical Unresponded Filter on Inbox Verification & Subprocess Local Comment Timeout Propagation (`YT-DAE-S20`)
+
+- **`src/auto_moderator_dae.py`, `src/engagement_runner.py`**: Updated `_verify_studio_inbox_clear` to navigate with `STUDIO_FILTER` (`SORT_BY_NEWEST` + `COMMENT_CATEGORY_NOT_ENGAGED`) when not already on the channel inbox, and propagated `YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC=25` / `YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC=20` defaults to `run_skill.py` comment engagement subprocesses. WSP 15, 22, 91, 97.
+
 ## 2026-12-28 — Idle Studio Subpage Rectification, Closed-Browser CDP Auto-Relaunch & 15m Unlimited Comment Slice (`YT-DAE-S19`)
 
 - **`src/studio_stall.py`**: Extended `rectify_safe_studio_stall` to auto-relaunch Edge (`:9223`) or Chrome (`:9222`) once via `launch_edge` / `launch_chrome` when `cdp_targets_unavailable` (`YT_AUTO_RELAUNCH_STALLED_BROWSER=true`), and added Case D so clean non-channel Studio subpages (such as `/post/<id>/comments/inbox` left open with zero active dialog or reply draft) return cleanly to `https://studio.youtube.com/`.

@@ -373,13 +373,18 @@ class SubprocessRunner(EngagementRunner):
                         # Log everything else (errors, warnings, info)
                         logger.info(f"[REPLY] {text}")
 
+        child_env = os.environ.copy()
+        child_env.setdefault("YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC", "25")
+        child_env.setdefault("YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC", "20")
+        child_env.setdefault("YT_COMMENT_REPLY_GEN_TIMEOUT_SEC", "45")
+        child_env.setdefault("YT_COMMENT_REPLY_REVIEW_TIMEOUT_SEC", "22")
         # Shield creation so cancellation cannot lose a child before its handle arrives.
         spawn_task = asyncio.create_task(asyncio.create_subprocess_exec(
             *cmd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             cwd=str(self.repo_root),
-            env=os.environ.copy(),
+            env=child_env,
         ))
         drains = []
         wait_task = None

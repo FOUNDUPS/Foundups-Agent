@@ -256,6 +256,10 @@ async def monitor_youtube(disable_lock: bool = False, enable_ai_monitoring: bool
             os.environ[key] = value
             logger.info(f"[CLI] Env override: {key}={value}")
     os.environ.setdefault("YT_WSP15_COMMENTS_FIRST", "true")
+    os.environ.setdefault("YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC", "25")
+    os.environ.setdefault("YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC", "20")
+    os.environ.setdefault("YT_COMMENT_REPLY_GEN_TIMEOUT_SEC", "45")
+    os.environ.setdefault("YT_COMMENT_REPLY_REVIEW_TIMEOUT_SEC", "22")
     os.environ.setdefault("YT_TRUST_MEMEX_CALENDAR_AUDIT", "true")
     os.environ.setdefault("YT_TRUST_MEMEX_UNLISTED_CENSUS", "true")
     os.environ.setdefault("YT_SCHEDULE_RANDOMIZE_CANDIDATES", "true")

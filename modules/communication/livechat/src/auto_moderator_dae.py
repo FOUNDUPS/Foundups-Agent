@@ -280,14 +280,16 @@ class AutoModeratorDAE:
             logger.warning(f"[VERIFY] {account_name} inbox check skipped: no browser driver")
             return None
 
-        target_url = f"https://studio.youtube.com/channel/{channel_id}/comments/inbox"
+        from modules.infrastructure.dependency_launcher.src.dae_dependencies import STUDIO_FILTER
+        base_inbox_url = f"https://studio.youtube.com/channel/{channel_id}/comments/inbox"
+        target_url = f"{base_inbox_url}?filter={STUDIO_FILTER}"
         try:
             current_url = driver.current_url
         except Exception as e:
             logger.warning(f"[VERIFY] {account_name} inbox check skipped: browser session error ({e})")
             return None
 
-        if target_url not in (current_url or ""):
+        if base_inbox_url not in (current_url or ""):
             logger.info(f"[VERIFY] Navigating to {account_name} inbox for final check: {target_url}")
             try:
                 driver.get(target_url)

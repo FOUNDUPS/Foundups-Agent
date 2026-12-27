@@ -408,6 +408,10 @@ Or use individual switches for custom configuration.
                 pass  # Non-critical
             await asyncio.sleep(5)  # Write every 5s
 
+    os.environ.setdefault("YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC", "25")
+    os.environ.setdefault("YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC", "20")
+    os.environ.setdefault("YT_COMMENT_REPLY_GEN_TIMEOUT_SEC", "45")
+    os.environ.setdefault("YT_COMMENT_REPLY_REVIEW_TIMEOUT_SEC", "22")
     try:
         browser_type = "Edge" if args.browser_port == 9223 else "Chrome"
         logger.info(f"[DAEMON][DAE-CONNECT] 🔌 Connecting to {browser_type} (port {args.browser_port})...")

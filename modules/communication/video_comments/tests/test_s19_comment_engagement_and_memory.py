@@ -409,3 +409,233 @@ def test_24_7_continuous_breaks_disabled_and_idle_subpage_rectified(monkeypatch)
     assert healed["rectified"] is True
     assert healed["action"] == "returned_from_idle_studio_subpage"
     assert visited == ["https://studio.youtube.com/"]
+
+
+def test_s20_youtube_img_emoji_extraction_and_target_matching():
+    node = os.environ.get("NODE_BINARY") or shutil.which("node")
+    if not node:
+        pytest.skip("Node binary unavailable")
+
+    js_harness = r"""
+const vm = require('node:vm');
+let payload = '';
+process.stdin.on('data', c => payload += c);
+process.stdin.on('end', () => {
+  const { identityScript, rowScript } = JSON.parse(payload);
+  class El {
+    constructor(tag, attrs = {}, text = '') {
+      this.tagName = tag.toUpperCase();
+      this.attrs = { ...attrs };
+      this.ownText = text;
+      this.children = [];
+      this.parentElement = null;
+    }
+    append(...els) { for (const e of els) { e.parentElement = this; this.children.push(e); } return this; }
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? String(this.attrs[k]) : null; }
+    hasAttribute(k) { return this.getAttribute(k) !== null; }
+    get id() { return this.getAttribute('id') || ''; }
+    get isConnected() { return true; }
+    get href() { const r = this.getAttribute('href'); return r ? new URL(r, 'https://studio.youtube.com').href : ''; }
+    get src() { const r = this.getAttribute('src'); return r ? new URL(r, 'https://studio.youtube.com').href : ''; }
+    get textContent() { return this.ownText + this.children.map(c => c.textContent).join(''); }
+    contains(o) { for (let n = o; n; n = n.parentElement) if (n === this) return true; return false; }
+    atomMatches(el, part) {
+      let m = part.match(/^([a-z0-9-]+)?(?:#([a-z0-9_-]+))?(?:\.([a-z0-9_-]+))?(?:\[href\])?$/i);
+      if (!m) return false;
+      if (m[1] && el.tagName.toLowerCase() !== m[1].toLowerCase()) return false;
+      if (m[2] && el.id !== m[2]) return false;
+      if (m[3] && !(el.getAttribute('class') || '').split(/\s+/).includes(m[3])) return false;
+      if (part.includes('[href]') && !el.getAttribute('href')) return false;
+      return true;
+    }
+    matches(sel) {
+      return sel.split(',').map(s => s.trim()).some(part => {
+        const tokens = part.split(/\s+/).filter(Boolean);
+        if (!tokens.length || !this.atomMatches(this, tokens[tokens.length - 1])) return false;
+        let cur = this.parentElement;
+        for (let i = tokens.length - 2; i >= 0; i--) {
+          while (cur && !this.atomMatches(cur, tokens[i])) cur = cur.parentElement;
+          if (!cur) return false;
+          cur = cur.parentElement;
+        }
+        return true;
+      });
+    }
+    closest(sel) { for (let n = this; n; n = n.parentElement) if (n.matches(sel)) return n; return null; }
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = n => { for (const c of n.children) { if (c.matches(sel)) out.push(c); walk(c); } };
+      walk(this);
+      return out;
+    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  }
+  const el = (t, a, txt) => new El(t, a, txt);
+  const doc = el('document');
+  const row = el('ytcp-comment-thread');
+  const orig = el('ytcp-comment', { id: 'comment', 'comment-id': 'UgzEmojiOnlyRow01' });
+  const aName = el('a', { id: 'name', href: 'http://www.youtube.com/@MiguelMarinez-nm3sk' }).append(
+    el('yt-formatted-string', { class: 'author-text' }, '@MiguelMarinez-nm3sk')
+  );
+  const content = el('yt-formatted-string', { id: 'content-text' }).append(
+    el('img', { class: 'small-emoji emoji style-scope yt-formatted-string', alt: '😂' }),
+    el('img', { class: 'small-emoji emoji style-scope yt-formatted-string', alt: '😮' }),
+    el('img', { class: 'small-emoji emoji style-scope yt-formatted-string', alt: '😢' })
+  );
+  const thumb = el('ytcp-comment-video-thumbnail', { id: 'video-thumbnail' }).append(
+    el('div', { id: 'video-title' }, 'Live Commentary'),
+    el('ytcp-img-with-fallback', { id: 'video-thumbnail' }).append(
+      el('img', { id: 'img-with-fallback', src: 'https://i.ytimg.com/vi_webp/Y-3rA4Cxk3s/default.webp' })
+    )
+  );
+  orig.append(aName, content, thumb, el('span', { class: 'published-time' }, '11 days ago'));
+  row.append(orig);
+  doc.append(row);
+  const targetChannel = 'UC-LSSlOZwpGIRIYihaz8zCw';
+  const ctx = {
+    document: doc,
+    URL,
+    location: { origin: 'https://studio.youtube.com', pathname: '/channel/' + targetChannel + '/comments/inbox' },
+    window: { ytcfg: { get: () => targetChannel }, yt: { config_: { CHANNEL_ID: targetChannel } } },
+    console: { log() {} },
+  };
+  const extracted = vm.runInNewContext('(function(){' + identityScript + rowScript + '}).apply(null, [0])', ctx);
+  const expected = {
+    ...extracted,
+    _target_channel_id: targetChannel,
+    _target_channel_handle: '@Move2Japan',
+  };
+  const matched = vm.runInNewContext(
+    '(function(row, exp){' + identityScript + '; return matchesCommentTarget(row, exp); })',
+    ctx
+  )(row, expected);
+  process.stdout.write(JSON.stringify({ extracted, matched }));
+});
+"""
+    proc = subprocess.run(
+        [node, "-e", js_harness],
+        input=json.dumps({"identityScript": COMMENT_IDENTITY_SCRIPT, "rowScript": COMMENT_ROW_SCRIPT}),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=5,
+    )
+    out = json.loads(proc.stdout)
+    assert out["extracted"]["text"] == "😂😮😢"
+    assert out["extracted"]["comment_id"] == "UgzEmojiOnlyRow01"
+    assert out["extracted"]["video_id"] == "Y-3rA4Cxk3s"
+    assert out["matched"] is True
+    assert CommentProcessor._regular_comment_deserves_heart(out["extracted"]["text"]) is True
+
+
+def test_s20_bare_emoji_comment_abstains_from_prose_reply_without_quality_halt():
+    gen = object.__new__(IntelligentReplyGenerator)
+    gen._generation_lock = threading.RLock()
+    gen.commenter_history_store = None
+    gen.chat_history_store = None
+    gen._load_reply_theme_for_surface = lambda _surface: None
+
+    # Bare emoji reaction returns intentional "" abstention without invoking LLM assessment/writer
+    assessed = []
+    gen._assess_comment = lambda *_a, **_k: assessed.append(True)
+    res = gen.generate_reply_with_source(
+        semantic_context={"text": "😂😂😮😮😢", "receiving_channel_id": "UC-LSSlOZwpGIRIYihaz8zCw"},
+        comment_text="😂😂😮😮😢",
+        author_name="MiguelMarinez-nm3sk",
+        target_channel_id="UC-LSSlOZwpGIRIYihaz8zCw",
+    )
+    assert res.text == ""
+    assert assessed == []
+
+
+def test_s20_local_comment_stage_timeouts_and_stuck_row_advance(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import modules.ai_intelligence.ai_gateway.src.youtube_model_routing as ymr
+
+    monkeypatch.setattr(ymr, "_incumbent_model", lambda: "qwen3.5-4b")
+    seen_timeouts = []
+    monkeypatch.setattr(
+        ymr,
+        "_local_call",
+        lambda _model, _payload, *_a, request_timeout=3, **_k: seen_timeouts.append(request_timeout) or "Approved reply.",
+    )
+    monkeypatch.delenv("YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC", raising=False)
+    monkeypatch.delenv("YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC", raising=False)
+    gw = SimpleNamespace(providers={})
+    assert ymr.call_youtube_task(gw, system_prompt="s", prompt="p", stage="write", surface="comments").success
+    assert ymr.call_youtube_task(gw, system_prompt="s", prompt="p", stage="review", surface="comments").success
+    assert seen_timeouts == [10, 5]
+
+    monkeypatch.setenv("YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC", "25")
+    monkeypatch.setenv("YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC", "20")
+    seen_timeouts.clear()
+    assert ymr.call_youtube_task(gw, system_prompt="s", prompt="p", stage="assess", surface="comments").success
+    assert ymr.call_youtube_task(gw, system_prompt="s", prompt="p", stage="review", surface="comments").success
+    assert seen_timeouts == [25, 20]
+
+    # Verify engage_all_comments advances row_idx past a persisted uncleared head row instead of spinning on row 1
+    dae = object.__new__(CommentEngagementDAE)
+    dae.channel_id = "UC-LSSlOZwpGIRIYihaz8zCw"
+    dae.session_id = "s20_test"
+    dae.parent_pid = None
+    dae.livechat_sender = None
+    dae.human = None
+    dae.stats = {"comments_processed": 0, "likes": 0, "hearts": 0, "replies": 0, "errors": 0, "moderators_detected": 0}
+    dae.driver = SimpleNamespace(current_url="https://studio.youtube.com/channel/UC-LSSlOZwpGIRIYihaz8zCw/comments/inbox", refresh=lambda: None)
+
+    async def _wait_loaded(timeout=15.0):
+        return 2
+
+    dae._wait_for_comments_loaded = _wait_loaded
+    dae.get_comment_count = lambda: 2
+    dae._has_empty_inbox_indicator = lambda: False
+
+    called_indices = []
+
+    class FakeProcessor:
+        delay_multiplier = 0.0
+        driver = None
+
+        async def engage_comment(self, idx, *_a, **_k):
+            called_indices.append(idx)
+            if idx == 1:
+                return {
+                    "comment_idx": 1,
+                    "comment_id": "UgzPersistedHead01",
+                    "like": True,
+                    "like_already_active": len(called_indices) > 1,
+                    "heart": False,
+                    "reply": False,
+                    "did_new_action": len(called_indices) == 1,
+                    "author_name": "PersistedUser",
+                    "commenter_type": "regular",
+                }
+            return {
+                "comment_idx": 2,
+                "comment_id": "UgzSecondRow02",
+                "like": True,
+                "heart": True,
+                "reply": True,
+                "did_new_action": True,
+                "author_name": "SecondUser",
+                "commenter_type": "regular",
+            }
+
+    class FakeReplyExec:
+        async def process_nested_replies(self, **_k):
+            return []
+
+    import modules.communication.video_comments.skillz.tars_like_heart_reply.comment_engagement_dae as dae_mod
+
+    monkeypatch.setattr(dae_mod, "FAM_DAEMON_AVAILABLE", False)
+    monkeypatch.setattr(dae_mod, "TELEMETRY_DIR", tmp_path)
+    dae.use_vision = False
+    dae._sessions_since_long_break = 0
+    dae._save_break_state = lambda: None
+    dae.comment_processor = FakeProcessor()
+    dae.reply_executor = FakeReplyExec()
+    dae._should_take_break = lambda *_a, **_k: False
+    monkeypatch.setenv("YT_COMMENT_MAX_ZERO_ACTION_STREAK", "3")
+    asyncio.run(dae.engage_all_comments(max_comments=3, refresh_between=True))
+    assert called_indices == [1, 1, 2]
+

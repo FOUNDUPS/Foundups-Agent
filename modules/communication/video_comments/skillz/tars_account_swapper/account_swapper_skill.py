@@ -79,25 +79,26 @@ class TarsAccountSwapper:
         undaodu_id = os.getenv("UNDAODU_CHANNEL_ID", "UCfHM9Fw9HD-NwiS0seD_oIA")
         foundups_id = os.getenv("FOUNDUPS_CHANNEL_ID", "UCSNTUXjAgpd4sgWYP0xoJgw")
         antifafm_id = os.getenv("ANTIFAFM_CHANNEL_ID", "UCVSmg5aOhP4tnQ9KFUg97qA")
+        from modules.infrastructure.dependency_launcher.src.dae_dependencies import STUDIO_FILTER
         channels: Dict[str, Any] = {
             "Move2Japan": {
                 "id": m2j_id,
-                "url": f"https://studio.youtube.com/channel/{m2j_id}/comments/inbox",
+                "url": f"https://studio.youtube.com/channel/{m2j_id}/comments/inbox?filter={STUDIO_FILTER}",
                 "match_terms": ["move2japan", "@move2japan", "move 2 japan"],
             },
             "UnDaoDu": {
                 "id": undaodu_id,
-                "url": f"https://studio.youtube.com/channel/{undaodu_id}/comments/inbox",
+                "url": f"https://studio.youtube.com/channel/{undaodu_id}/comments/inbox?filter={STUDIO_FILTER}",
                 "match_terms": ["undaodu", "@undaodu", "un dao du"],
             },
             "FoundUps": {
                 "id": foundups_id,
-                "url": f"https://studio.youtube.com/channel/{foundups_id}/comments/inbox",
+                "url": f"https://studio.youtube.com/channel/{foundups_id}/comments/inbox?filter={STUDIO_FILTER}",
                 "match_terms": ["foundups", "@foundups", "found ups"],
             },
             "antifaFM": {
                 "id": antifafm_id,
-                "url": f"https://studio.youtube.com/channel/{antifafm_id}/comments/inbox",
+                "url": f"https://studio.youtube.com/channel/{antifafm_id}/comments/inbox?filter={STUDIO_FILTER}",
                 "match_terms": ["antifafm", "@antifafm", "antifa fm"],
             },
         }
@@ -118,7 +119,7 @@ class TarsAccountSwapper:
                         terms.append(low)
                 entry = {
                     "id": cid,
-                    "url": f"https://studio.youtube.com/channel/{cid}/comments/inbox",
+                    "url": f"https://studio.youtube.com/channel/{cid}/comments/inbox?filter={STUDIO_FILTER}",
                     "match_terms": terms,
                 }
                 if name not in channels:

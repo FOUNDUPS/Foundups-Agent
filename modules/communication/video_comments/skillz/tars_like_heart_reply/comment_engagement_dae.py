@@ -766,7 +766,7 @@ class CommentEngagementDAE:
             creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
             try:
                 proc = subprocess.run(
-                    [str(lms_bin), "load", model_id, "-y", "--context-length", "8192"],
+                    [str(lms_bin), "load", model_id, "-y", "--gpu", "max", "--context-length", "4096", "--parallel", "1"],
                     capture_output=True,
                     text=True,
                     timeout=35,
@@ -817,6 +817,15 @@ class CommentEngagementDAE:
 
         logger.info("[DAE-NAV] Navigating to Studio inbox with SORT_BY_NEWEST + COMMENT_CATEGORY_NOT_ENGAGED filter...")
         self.driver.get(target_url)
+
+        nav_deadline = time.time() + 5.0
+        while time.time() < nav_deadline:
+            try:
+                if "studio.youtube.com" in str(self.driver.current_url or ""):
+                    break
+            except Exception:
+                pass
+            await asyncio.sleep(0.4)
 
         if self.human:
             await asyncio.sleep(self.human.human_delay(3.0, 0.3))
@@ -876,8 +885,15 @@ class CommentEngagementDAE:
         logger.info(f"[DAE-WAIT] Waiting for comments to load (timeout: {timeout}s)...")
 
         while (time.time() - start_time) < timeout:
-            # Check for comment threads
-            count = self.get_comment_count()
+            # Check for comment threads (tolerate transient post-navigation CDP target settling)
+            try:
+                count = self.get_comment_count()
+            except Exception as exc:
+                if "verification_observation_unavailable" in str(exc):
+                    logger.debug("[DAE-WAIT] Transient post-navigation observation settling; retrying in 1.0s")
+                    await asyncio.sleep(1.0)
+                    continue
+                raise
             if count > 0:
                 elapsed = time.time() - start_time
                 logger.info(f"[DAE-WAIT] ✅ Found {count} comment(s) after {elapsed:.1f}s")
@@ -1008,14 +1024,16 @@ class CommentEngagementDAE:
         first_iteration = True  # FIX (2025-12-30): Track first iteration for proper wait
         bot_replied_threads = set()  # Training Mode: Track threads where bot posted replies
         zero_action_streak = 0
+        active_comment_idx = 1
+        processed_row_signatures = set()
         try:
             max_zero_action_streak = max(1, int(os.getenv("YT_COMMENT_MAX_ZERO_ACTION_STREAK", "3") or "3"))
         except ValueError:
             max_zero_action_streak = 3
         try:
-            per_item_timeout = max(0.0, float(os.getenv("YT_COMMENT_PER_ITEM_TIMEOUT_SEC", "75") or "75"))
+            per_item_timeout = max(0.0, float(os.getenv("YT_COMMENT_PER_ITEM_TIMEOUT_SEC", "110") or "110"))
         except ValueError:
-            per_item_timeout = 75.0
+            per_item_timeout = 110.0
         try:
             session_timeout = max(0.0, float(os.getenv("YT_COMMENT_SESSION_TIMEOUT_SEC", "600") or "600"))
         except ValueError:
@@ -1094,15 +1112,20 @@ class CommentEngagementDAE:
                 break
 
             logger.info(f"[DAEMON][PHASE--1] ✅ Comment detected (count: {comment_count})")
+            if active_comment_idx > comment_count:
+                logger.info(
+                    "[DAEMON][STALL-GUARD] All %d visible inbox row(s) already evaluated without clearing; ending pass",
+                    comment_count,
+                )
+                break
             
-            # Always process the FIRST visible comment (index 1)
-            # After reply + refresh, the next comment becomes first
+            # Process target visible comment (index 1 by default; advances if an uncleared row persists after refresh)
             max_label = "UNLIMITED" if unlimited_mode else str(max_comments)
-            logger.info(f"\n[DAEMON][PHASE-2] 🎯 AGENTIC EXECUTION: Comment {total_processed + 1}/{max_label}")
+            logger.info(f"\n[DAEMON][PHASE-2] 🎯 AGENTIC EXECUTION: Comment {total_processed + 1}/{max_label} (row_idx={active_comment_idx})")
             logger.info(f"[DAE] === Comment {total_processed + 1}/{max_label} ===")
 
             engage_coro = self.comment_processor.engage_comment(
-                1,  # Always first comment (shifts after refresh)
+                active_comment_idx,
                 do_like,
                 do_heart,
                 reply_text,
@@ -1203,7 +1226,7 @@ class CommentEngagementDAE:
             # Process nested replies (BEFORE refresh!)
             # This engages with ongoing conversations in the thread
             nested_results = await self.reply_executor.process_nested_replies(
-                parent_thread_idx=1,  # Always first thread (same as parent comment)
+                parent_thread_idx=active_comment_idx,
                 do_like=do_like,
                 do_heart=do_heart,
                 use_intelligent_reply=use_intelligent_reply
@@ -1211,10 +1234,32 @@ class CommentEngagementDAE:
 
             # Add nested results to telemetry
             all_results.extend(nested_results)
+            row_sig = str(
+                result.get("comment_id")
+                or (
+                    f"{result.get('author_name')}|{result.get('video_id')}|{result.get('published_time')}"
+                    if result.get("author_name") and result.get("author_name") != "Unknown"
+                    else ""
+                )
+            ).strip()
+            if row_sig:
+                if row_sig in processed_row_signatures:
+                    active_comment_idx += 1
+                    logger.info(
+                        "[DAEMON][STALL-GUARD] Row %s persisted after refresh; advancing row_idx to %d",
+                        row_sig,
+                        active_comment_idx,
+                    )
+                else:
+                    processed_row_signatures.add(row_sig)
+
+            did_new_primary = (
+                bool(result.get("did_new_action"))
+                if "did_new_action" in result
+                else bool(result.get("like") or result.get("heart") or result.get("reply"))
+            )
             did_engage_thread = bool(
-                result.get("like")
-                or result.get("heart")
-                or result.get("reply")
+                did_new_primary
                 or any(
                     isinstance(nr, dict) and (nr.get("like") or nr.get("heart") or nr.get("reply"))
                     for nr in (nested_results or ())

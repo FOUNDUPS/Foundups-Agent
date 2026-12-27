@@ -391,7 +391,9 @@ class ModeratorLookup:
         lines: List[str] = []
         if activity.get("is_moderator"):
             lines.append(
-                f"Community role: Recognized channel moderator ({activity.get('moderator_name') or author_name})."
+                f"About the commenter (@{str(author_name or '').lstrip('@')}): "
+                f"Recognized channel moderator ({activity.get('moderator_name') or author_name}) — "
+                "this describes the commenter, NOT you (you reply as the channel creator)."
             )
         chat_messages = activity.get("chat_messages") or []
         if chat_messages:
