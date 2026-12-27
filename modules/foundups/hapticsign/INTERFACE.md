@@ -29,6 +29,8 @@ Offline, deterministic Horizon 1 trust-boundary engine. Python stdlib only; no n
 - `verify_envelope(raw_wire, *, policy, store, now_epoch, require_canonical_wire=True) -> EnvelopeResult`
   - Verifies canonical JSON, top-level schema, strict int `ts_epoch`, principal match, sender allowlist, key ID/revocation/binding, HMAC-SHA256 MAC, audience match, scope allowlist, symmetric freshness bounds (`[now - max_skew, now + max_skew]`), and atomic nonce claim. Nested `data` / forwarded messages remain inert.
 - `evaluate_action_gate(envelope_res, *, approval_receipt, policy, store, now_epoch) -> ActionGateResult`
+  - Requires the exact process-local result issued by `verify_envelope`, unchanged result/policy snapshots, the same policy and replay-store objects and the same explicit integer `now_epoch`. Copied or manually constructed result values fail closed before consuming approval. Use `process_wire_message` for one verification/evaluation call; serialize wire messages, not verification authority.
+  - This identity seal is defensive call-chain binding inside trusted Python, not isolation from arbitrary in-process code. The gate uses detached verified action data. The legacy `effect_executed` field is a simulated fixture result, not evidence of external execution; this module calls no executor.
   - Fails closed (`BLOCKED`) unless `envelope_res.decision == "ACCEPT_MESSAGE"`.
   - Requires exact 9-field principal-signed `approval_receipt`, checks revocation and expiry, verifies `(principal_id, action, target, params_digest, artifact_digest)` binding, and atomically consumes `single_use` receipts.
 - `process_wire_message(raw_wire, *, approval_receipt, policy, store, now_epoch, require_canonical_wire=True) -> VerificationOutcome`

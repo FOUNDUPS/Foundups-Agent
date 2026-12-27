@@ -20,6 +20,13 @@ Harmonic HapticSign v2 (`hapticsign`, ticker `HAPTIC`) couples two strictly sepa
 
 ## What this module is NOT (deferred / out of scope)
 
+The original 18-case suite is offline evidence only. The action gate additionally
+binds the exact process-local verified result, unchanged result/policy snapshots,
+replay-store identity and integer evaluation time. Copied result data is not
+verification authority. Prefer `process_wire_message`; no Python in-process
+isolation, production executor or external-effect receipt is claimed. The legacy
+`effect_executed` field describes simulated authorization in these fixtures.
+
 - No live domain deployment (`hapticsign.foundups.com` is a proposed target only, not live).
 - No live biometric/tactile hardware drivers, LLM latent-vector extraction, bookings, payments, token issuance, or pfMALL public catalog listing.
 - No clinical, prenatal, pediatric, or live animal experiments (any future animal research requires accredited animal-behaviorist co-investigation, formal IACUC/ethics approval, and explicit separate 012 authorization).

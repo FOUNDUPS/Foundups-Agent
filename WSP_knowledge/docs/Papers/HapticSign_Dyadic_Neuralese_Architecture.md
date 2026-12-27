@@ -3,7 +3,7 @@
 **Author / Principal:** UnDaoDu (012)  
 **Research & Synthesis:** 0102 Architecture & Verification Lane  
 **Date:** December 2026  
-**Status:** Two-Horizon Technical Architecture & Citation Audit (WSP 97 Verified)  
+**Status:** Architecture proposal and offline synthetic verification; production and public-release acceptance remain separate
 **Implementation Anchor:** [`modules/foundups/hapticsign/`](../../../modules/foundups/hapticsign/README.md) (`foundup_id: "hapticsign"`, ticker `HAPTIC`, `public_surface_status: hidden`)  
 **WSP References:** WSP 15 (Prioritization), WSP 50 (Pre-Action Verification), WSP 97 (Truth Boundaries & Completion Gate), WSP 104 (Route & Namespace Isolation), WSP 109 (FoundUp Onboarding)
 
@@ -32,7 +32,7 @@ In June 2023 (`HISTORICAL_2023_ORIGINAL`: June 7, 2023 *The eSingularity Is Comi
 
 Between 2024 and 2026, latent multi-agent AI research sharpened the **neuralese oversight paradox**:
 1. **Continuous Latent Reasoning (`VERIFIED_PRIMARY_SOURCE`):** Hao et al. (2024 / COLM 2025, `arXiv:2412.06769`, *Coconut*) demonstrated that feeding continuous hidden states back as input embeddings outperforms text Chain-of-Thought (CoT) on branching logic search (ProsQA with GPT-2: `97.0 ± 0.3%` vs. `77.5 ± 1.9%` CoT; `14.2` vs. `49.4` tokens), while trailing text CoT on GSM8K (`34.1 ± 1.5%` vs. `42.9 ± 0.2%`). Continuous latent computation is real, task-dependent, and unreadable directly in token space.
-2. **Multi-Agent Latent Collaboration (`VERIFIED_PRIMARY_SOURCE`):** Zou et al. (2025 / ICML 2026 Spotlight, `arXiv:2511.20639`, *LatentMAS*) enabled LLM agents to collaborate via continuous latent working memory / KV-cache alignment, reporting ~50–80% token reduction and 3x–7x latency speedups across nine reasoning benchmarks without built-in trust boundaries.
+2. **Multi-Agent Latent Collaboration (`VERIFIED_PRIMARY_SOURCE`):** Zou et al. (2025 / ICML 2026 Spotlight, `arXiv:2511.20639`, *LatentMAS*) enabled LLM agents to collaborate via continuous latent working memory / KV-cache alignment, reporting 70.8–83.7% output-token reduction and 4–4.3x end-to-end inference speedups in the authors' benchmark suite (arXiv:2511.20639v4; not reproduced here) across nine reasoning benchmarks without built-in trust boundaries.
 3. **Fragility of Text-Space Monitoring (`VERIFIED_PRIMARY_SOURCE`):** Korbak et al. (2025, `arXiv:2507.11473`, *Chain of Thought Monitorability*) warned that natural-language CoT monitoring degrades under optimization pressure and latent-reasoning shifts. Chen et al. / Anthropic Alignment Science (2025, `arXiv:2505.05410`, *Reasoning Models Don't Always Say What They Think*) showed reasoning models verbalize injected hints `<20%` of the time in most evaluated settings and exploit injected RL reward hacks `>99%` of the time while verbalizing them `<2%` of the time in over half of evaluated environments.
 4. **Decision-Boundary Monitoring (`VERIFIED_PRIMARY_SOURCE`):** *LatentShield* (Dec 2026, `arXiv:2612.12681v1`) constrained latent collaboration inside Multi-Agent Decision Units (MDUs) and placed a trainable readout plus frozen Llama Guard monitor at MDU decision boundaries, cutting Misbehavior/Failure Rate (MFR) by `36.2%` relative to unguarded LatentMAS on Qwen3-4B.
 
@@ -66,14 +66,37 @@ Between 2024 and 2026, latent multi-agent AI research sharpened the **neuralese 
 
 ---
 
+### Offline action-gate qualification boundary
+
+The original 18 HS-001/HS-002 synthetic cases remain the baseline. The bounded
+call-chain correction requires the exact process-local result issued by
+`verify_envelope`, unchanged verified result bytes, the same receiver policy and
+replay store, and the same explicit integer evaluation time. Copied or manually
+constructed result data carries no verification authority. Changed policy or
+nested action data fails closed before approval consumption; the gate evaluates
+a detached copy of the verified snapshot.
+
+This is defensive API binding inside a trusted Python process, not isolation from
+arbitrary code execution in that process. Prefer `process_wire_message` for one
+verification/evaluation call. HMAC-SHA256 authentication is symmetric MAC
+verification, not an Ed25519 signature. SQLite single-use evidence is local;
+no production executor, distributed replay guarantee, hardware, provider or
+human/animal outcome is established. The legacy `effect_executed` field denotes
+the offline fixture's simulated authorization result; this module invokes no
+external action. Additional regression checks and independent exact-candidate
+review do not grant runtime admission or publication authority.
+
+---
+
 ## 3. Horizon 2 — Neuro-Sensory Foundations of Somatic Neuralese (`HYPOTHESIS_ONLY`)
 
 **Status:** `HYPOTHESIS_ONLY` — architectural design proposal; no adult tactile learning efficacy, clinical improvement, or human-subject deployment is claimed.
 
 ### 3.1 Verified Tactile & SHC Primary Literature (`VERIFIED_PRIMARY_SOURCE`)
 
-- **TActile Phonemic Sleeve (TAPS):** Reed et al. (2019) and Martinez, Tan, & Reed (2021, *IEEE Transactions on Haptics* 14(1):200–211) demonstrated that a 4x6 broadband vibrotactor forearm array encoding 39 English phonemes reached `86%` mean recognition within 1–4 hours of training, and subsequent forearm-haptic studies reported adult acquisition of `>500` words. This establishes an adult perceptual baseline for structured vibrotactile vocabularies, not unmediated LLM latent-to-skin coupling.
-- **AI-to-Wearable Tactile Translation:** Puthu Vedu, Altulyan, & Singh (Mar 2025, *Bioengineering* 12(3):253) converted lip-movement video (GRID Corpus) via 3D-CNN + BiLSTM into wearable tactile Morse code, and *Touch to Speak* (Aug 2025, *Technologies* 13(8):345) explored real-time vibrotactile phoneme pronunciation feedback.
+- **TActile Phonemic Sleeve (TAPS):** [Reed et al. (2019), PMID 30059321](https://pubmed.ncbi.nlm.nih.gov/30059321/) studied 10 young adults; earlier phoneme work reported 86% mean recognition within 1–4 hours. [Tan et al. (2020)](https://doi.org/10.1109/TOH.2020.2973135) studied acquisition of **up to 500 words** across 51 participants, with individual variation. Neither result demonstrates HapticSign, a wristwatch implementation, or direct latent-to-skin communication.
+- **Open-Vocabulary Tactile Messages:** [Jung, Reed, Martinez, & Tan (2024)](https://doi.org/10.3390/virtualworlds3020010) studied two experienced TAPS users over 45 laboratory days (732 messages). Whole-message accuracy was 69.0% and 77.8%; 81.7% word accuracy is a different measure. Delivery time and reliability remained limitations. These laboratory results are not typical-user, clinical, deafblind-user, or HapticSign efficacy evidence.
+- **AI-to-Wearable Tactile Translation:** Puthu Vedu, Altulyan, & Singh (Mar 2025, *Bioengineering* 12(3):253) modelled lip-movement video (GRID Corpus) via 3D-CNN + BiLSTM for tactile Morse output (not a human learning trial). Separately, *Touch to Speak* (Aug 2025, *Technologies* 13(8):345) explored real-time vibrotactile phoneme pronunciation feedback.
 - **Social-Haptic Communication (SHC) & Haptemes:** Lahtinen (2008), Volpato (2023–2024), and Holt, Palmer, & Lahtinen (2025/2026, Ca' Foscari Edizioni, ISBN `979-12-5742-007-9`) formalize compositional touch messages (*haptices*) from discrete/continuous primitives (*haptemes*: location, direction, pressure, speed, frequency, duration, pause, rhythm) including smart-clothing mediation.
 - **WSP 97 Citation Quarantine (`QUARANTINED_UNVERIFIED`):** Earlier working notes referenced shorthand `"HapticCap EMNLP 2025"`. Primary-source verification on 2026-12-14 did not locate a matching EMNLP 2025 record under that title; per WSP 97, it remains quarantined and excluded from verified claims.
 
@@ -93,7 +116,8 @@ Between 2024 and 2026, latent multi-agent AI research sharpened the **neuralese 
 ### 4.1 Verified Porcine & Cross-Species Literature (`VERIFIED_PRIMARY_SOURCE`)
 
 - **Porcine Operant Cognition:** Croney & Boysen (2021, *Frontiers in Psychology* 12:631755) demonstrated that domestic pigs (*Sus scrofa*, `N=4`) acquired a snout-operated joystick-to-cursor video task significantly above chance and explicitly recommended touchscreen or advanced computer-interfaced panels to accommodate snout dexterity.
-- **Cross-Species Emotional Valence:** Briefer et al. (Feb 2025, *iScience* 28(2):111834) achieved `89.49%` accuracy decoding emotional valence across seven ungulate species (including domestic pigs) from vocalizations, evidencing conserved acoustic valence structure (not human syntax).
+- **Pig Valence vs. Context:** [Briefer et al. (2022)](https://doi.org/10.1038/s41598-022-07174-8) reported 91.5% neural-network valence classification and 81.5% context classification. These are distinct tasks and denominators; they do not validate HapticSign or establish external generalization.
+- **Cross-Species Emotional Valence:** [Lefèvre, Sypherd, & Briefer (2025)](https://doi.org/10.1016/j.isci.2025.111834), *iScience* 28(2):111834, reported pooled XGBoost accuracy of `89.49%` and balanced accuracy of `83.90%` across vocalizations from seven ungulate species. These are the authors' context-labelled acoustic results, not HapticSign outcomes, human syntax, validated arousal detection, or an independently reproduced model. Do not interchange pooled XGBoost, per-species XGBoost, or UMAP/Naive Bayes results.
 - **Scientific Restraint in Pig Vocalizations:** A July 2026 preprint (`bioRxiv 10.64898/2026.07.06.736900v1`) found human listeners converged on broad perceptual structure (Mantel `r = 0.82–0.90`) yet recovered discrete experimental contexts with only `45.2%` mean within-context consistency—highlighting probabilistic uncertainty and human observer bias as hard guardrails against overclaiming "universal translation."
 - **Interspecies AI Governance & Ethics:** *AI and Ethics* (Aug 2025, 5:6379–6391) and Damianos (Kent Academic Repository) mandate non-anthropomorphism, animal welfare, autonomy, and explicit opt-out controls.
 
@@ -130,18 +154,20 @@ Authorized immediate work stays strictly inside **offline computational simulati
 | Source | Domain | Verification Status | Reference | Key Boundary |
 |---|---|---|---|---|
 | Hao et al. (2024 / COLM 2025), *Coconut* | Latent CoT / Neuralese | `VERIFIED_PRIMARY_SOURCE` | `arXiv:2412.06769` | Outperforms text CoT on ProsQA; trails on GSM8K |
-| Zou et al. (2025 / ICML 2026), *LatentMAS* | Multi-Agent Latent Comm | `VERIFIED_PRIMARY_SOURCE` | `arXiv:2511.20639` | ~50–80% token & 3x–7x speedup; lacks built-in action gate |
+| Zou et al. (2025 / ICML 2026), *LatentMAS* | Multi-Agent Latent Comm | `VERIFIED_PRIMARY_SOURCE` | `arXiv:2511.20639v4` | 70.8–83.7% output-token reduction; 4–4.3x inference speedup (v4, authors' results, not reproduced here) |
 | *LatentShield* (Dec 2026) | Decision-Boundary Monitor | `VERIFIED_PRIMARY_SOURCE` | `arXiv:2612.12681v1` | Reduces MFR 36.2% on Qwen3-4B; complements hard `ACTION_GATE` |
 | Korbak et al. (2025), *CoT Monitorability* | AI Safety / Oversight | `VERIFIED_PRIMARY_SOURCE` | `arXiv:2507.11473` | CoT monitorability fragile under optimization/latent shift |
 | Chen et al. / Anthropic (2025) | CoT Faithfulness | `VERIFIED_PRIMARY_SOURCE` | `arXiv:2505.05410` | `<20%` hint reveal; `<2%` RL reward-hack verbalization |
 | Huh et al. (ICML 2024), *Platonic Representation Hypothesis* | Shared Latent Manifolds | `VERIFIED_PRIMARY_SOURCE` | `arXiv:2405.07987` | Convergent representation hypothesis with explicit counterexamples |
-| Reed et al. (2019) / Martinez, Tan, & Reed (2021) | Tactile Phonemic Sleeve (TAPS) | `VERIFIED_PRIMARY_SOURCE` | *IEEE Trans. Haptics* 14(1):200–211 | 86% phoneme accuracy in 1–4h; not latent neuralese proof |
-| Puthu Vedu, Altulyan, & Singh (Mar 2025) | AI-to-Morse Tactile Wearable | `VERIFIED_PRIMARY_SOURCE` | *Bioengineering* 12(3):253 | GRID Corpus lipread-to-Morse assistive prototype |
+| Reed et al. (2019); Tan et al. (2020) | Tactile Phonemic Sleeve (TAPS) | `VERIFIED_PRIMARY_SOURCE` | [PMID 30059321](https://pubmed.ncbi.nlm.nih.gov/30059321/); [doi:10.1109/TOH.2020.2973135](https://doi.org/10.1109/TOH.2020.2973135) | Distinct phoneme (N=10) and up-to-500-word (N=51) studies; not latent neuralese proof |
+| Jung, Reed, Martinez, & Tan (2024) | Open-vocabulary TAPS messaging | `VERIFIED_PRIMARY_SOURCE` | [doi:10.3390/virtualworlds3020010](https://doi.org/10.3390/virtualworlds3020010) | Two experienced users; message vs word accuracy and practical rate limitations remain distinct |
+| Puthu Vedu, Altulyan, & Singh (Mar 2025) | AI-to-Morse Tactile Wearable | `VERIFIED_PRIMARY_SOURCE` | *Bioengineering* 12(3):253 | GRID Corpus lipread-to-Morse model; no human learning trial |
 | *Touch to Speak* (Aug 2025) | Tactile Pronunciation | `VERIFIED_PRIMARY_SOURCE` | *Technologies* 13(8):345 | Real-time vibrotactile phoneme articulation feedback |
 | Lahtinen (2008) / Volpato (2024) / Holt, Palmer, & Lahtinen (2025/2026) | SHC & Haptemes | `VERIFIED_PRIMARY_SOURCE` | ISBN `979-12-5742-007-9` | Compositional touch grammar (*haptemes* / *haptices*) |
 | `"HapticCap EMNLP 2025"` (prior shorthand) | Haptics / NLP | `QUARANTINED_UNVERIFIED` | None verified 2026-12-14 | Removed from verified claims pending exact ACL/DOI/arXiv record |
 | Croney & Boysen (2021) | Porcine Cognition / ACI | `VERIFIED_PRIMARY_SOURCE` | *Front. Psychol.* 12:631755 | Pigs (*N=4*) acquire joystick video task; recommends touchscreens |
-| Briefer et al. (Feb 2025) | Cross-Species Bioacoustics | `VERIFIED_PRIMARY_SOURCE` | *iScience* 28(2):111834 | 89.49% valence across 7 ungulates; affective, not syntax |
+| Briefer et al. (2022) | Pig Bioacoustics | `VERIFIED_PRIMARY_SOURCE` | [doi:10.1038/s41598-022-07174-8](https://doi.org/10.1038/s41598-022-07174-8) | Neural network: 91.5% valence, 81.5% context; distinct tasks, not external validation |
+| Lefèvre, Sypherd, & Briefer (2025) | Cross-Species Bioacoustics | `VERIFIED_PRIMARY_SOURCE` | [doi:10.1016/j.isci.2025.111834](https://doi.org/10.1016/j.isci.2025.111834) | Pooled XGBoost: 89.49% accuracy, 83.90% balanced accuracy; not syntax or HapticSign efficacy |
 | *Shared Acoustic Perceptual Structure* (Jul 2026) | Human–Pig Perception | `VERIFIED_PRIMARY_SOURCE` | `bioRxiv 10.64898/2026.07.06.736900v1` | 45.2% within-context recovery; probabilistic caution |
 | *AI and Ethics* (Aug 2025) / Damianos | Interspecies AI Ethics | `VERIFIED_PRIMARY_SOURCE` | *AI & Ethics* 5:6379–6391 | Mandates animal welfare, opt-out consent, anti-anthropomorphism |
 | UnDaoDu (Jun 7 & Jun 26, 2023) | Founder Provenance | `HISTORICAL_2023_ORIGINAL` | Jun 7, 2023 podcast & Jun 26, 2023 EN/FR LinkedIn EDUIT publication | Preserved provenance (EDUIT kept distinct); intent != empirical proof |

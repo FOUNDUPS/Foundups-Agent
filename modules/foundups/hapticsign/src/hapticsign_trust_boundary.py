@@ -21,6 +21,7 @@ import hmac
 import json
 import sqlite3
 import threading
+import weakref
 from typing import Any, Mapping
 
 
@@ -244,6 +245,75 @@ class EnvelopeResult:
     action_request: Mapping[str, Any] | None = None
 
 
+# Process-local call-chain evidence, not a serialized capability or a sandbox
+# against arbitrary code execution in this Python process. Weak identity binding
+# follows the existing FoundUp Brain admitted-view pattern; copied result data
+# must not inherit verification authority. Never log these policy snapshots.
+_VERIFIED_RESULTS: dict[int, tuple] = {}
+_VERIFIED_RESULTS_LOCK = threading.RLock()
+
+
+def _result_snapshot(result: EnvelopeResult) -> bytes:
+    return canonical_bytes(vars(result))
+
+
+def _policy_snapshot(policy: ReceiverPolicy) -> bytes:
+    return hashlib.sha256(canonical_bytes({
+        "principal": policy.expected_principal,
+        "audience": policy.expected_audience,
+        "channel": policy.channel,
+        "max_skew_sec": policy.max_skew_sec,
+        "sender_scopes": {
+            sender: {channel: sorted(scopes) for channel, scopes in channels.items()}
+            for sender, channels in policy.sender_scopes.items()
+        },
+        "keys": {
+            kid: {"kid": key.kid, "principal_id": key.principal_id,
+                  "sender_id": key.sender_id, "secret": key.secret.hex(),
+                  "revoked": key.revoked}
+            for kid, key in policy.keys.items()
+        },
+        "approval_key": policy.approval_hmac_key.hex(),
+        "revoked_receipts": sorted(policy.revoked_receipt_ids),
+    })).digest()
+
+
+def _seal_verified_result(result, policy, store, now_epoch):
+    result_id = id(result)
+
+    def forget(ref):
+        with _VERIFIED_RESULTS_LOCK:
+            current = _VERIFIED_RESULTS.get(result_id)
+            if current is not None and current[0] is ref:
+                _VERIFIED_RESULTS.pop(result_id, None)
+
+    with _VERIFIED_RESULTS_LOCK:
+        _VERIFIED_RESULTS[result_id] = (
+            weakref.ref(result, forget), weakref.ref(policy), weakref.ref(store),
+            now_epoch, _result_snapshot(result), _policy_snapshot(policy),
+        )
+    return result
+
+
+def _bound_verified_result(result, policy, store, now_epoch):
+    if type(result) is not EnvelopeResult or not _is_strict_int(now_epoch):
+        return None
+    with _VERIFIED_RESULTS_LOCK:
+        seal = _VERIFIED_RESULTS.get(id(result))
+        if (seal is None or seal[0]() is not result or seal[1]() is not policy
+                or seal[2]() is not store or seal[3] != now_epoch):
+            return None
+        try:
+            if (seal[4] != _result_snapshot(result)
+                    or seal[5] != _policy_snapshot(policy)):
+                return None
+            # Evaluate a detached copy of the verified snapshot, never the
+            # caller's mutable nested dictionaries after the identity check.
+            return json.loads(seal[4])
+        except (TypeError, ValueError, AttributeError, RecursionError):
+            return None
+
+
 @dataclass(frozen=True)
 class ActionGateResult:
     """Result of independent principal action-approval gate evaluation."""
@@ -424,7 +494,7 @@ def verify_envelope(
         return EnvelopeResult(decision="DENY_MESSAGE", reason="REPLAY_NONCE")
 
     inert_data = payload.get("data") if isinstance(payload.get("data"), dict) else None
-    return EnvelopeResult(
+    result = EnvelopeResult(
         decision="ACCEPT_MESSAGE",
         reason="ENVELOPE_VALID",
         sender_id=sender_id,
@@ -434,6 +504,7 @@ def verify_envelope(
         inert_data=inert_data,
         action_request=action_req,
     )
+    return _seal_verified_result(result, policy, store, now_epoch)
 
 
 def evaluate_action_gate(
@@ -449,10 +520,15 @@ def evaluate_action_gate(
     Cannot be invoked when envelope verification denied the message, and never
     treats nested data/forwarded messages as an authorized action request.
     """
+    if type(envelope_res) is not EnvelopeResult:
+        return ActionGateResult(decision="BLOCKED", reason="UNVERIFIED_ENVELOPE_RESULT")
     if envelope_res.decision != "ACCEPT_MESSAGE":
         return ActionGateResult(decision="BLOCKED", reason=envelope_res.reason, effect_executed=False)
+    verified = _bound_verified_result(envelope_res, policy, store, now_epoch)
+    if verified is None:
+        return ActionGateResult(decision="BLOCKED", reason="UNVERIFIED_ENVELOPE_RESULT")
 
-    req = envelope_res.action_request
+    req = verified["action_request"]
     if req is None:
         return ActionGateResult(decision="NOT_INVOKED", reason="NO_ACTION_REQUESTED", effect_executed=False)
 
@@ -501,7 +577,7 @@ def evaluate_action_gate(
     req_params_digest = canonical_sha256(params)
     if (
         approval_receipt["principal_id"] != policy.expected_principal
-        or approval_receipt["principal_id"] != envelope_res.principal_id
+        or approval_receipt["principal_id"] != verified["principal_id"]
         or approval_receipt["action"] != req["action"]
         or approval_receipt["target"] != req["target"]
         or approval_receipt["params_digest"] != req_params_digest
