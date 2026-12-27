@@ -818,10 +818,11 @@ class CommentEngagementDAE:
         logger.info("[DAE-NAV] Navigating to Studio inbox with SORT_BY_NEWEST + COMMENT_CATEGORY_NOT_ENGAGED filter...")
         self.driver.get(target_url)
 
+        from urllib.parse import urlsplit
         nav_deadline = time.time() + 5.0
         while time.time() < nav_deadline:
             try:
-                if "studio.youtube.com" in str(self.driver.current_url or ""):
+                if urlsplit(str(self.driver.current_url or "")).hostname == "studio.youtube.com":
                     break
             except Exception:
                 pass

@@ -289,7 +289,7 @@ class AutoModeratorDAE:
             logger.warning(f"[VERIFY] {account_name} inbox check skipped: browser session error ({e})")
             return None
 
-        if base_inbox_url not in (current_url or ""):
+        if not str(current_url or "").startswith(base_inbox_url):
             logger.info(f"[VERIFY] Navigating to {account_name} inbox for final check: {target_url}")
             try:
                 driver.get(target_url)
