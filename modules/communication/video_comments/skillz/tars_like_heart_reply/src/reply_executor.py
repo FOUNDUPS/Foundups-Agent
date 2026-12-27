@@ -372,7 +372,9 @@ class BrowserReplyExecutor:
                 const associated = rowOwnsNode(row, original, host) && toolbar && actions &&
                     toolbar.matches('div#toolbar.style-scope.ytcp-comment-action-buttons') &&
                     actions.matches('ytcp-comment-action-buttons#action-buttons') && rowOwnsNode(row, original, actions) &&
-                    button && button.parentElement.parentElement === host &&
+                    button && (button.parentElement.parentElement === host ||
+                        (button.parentElement.parentElement && button.parentElement.parentElement.tagName === 'DIV' &&
+                         button.parentElement.parentElement.parentElement === host)) &&
                     host.getAttribute('aria-expanded') !== 'false' && button.getAttribute('aria-expanded') !== 'false';
                 const existing = Array.from(row.querySelectorAll('ytcp-comment-replies, [class*="replies-renderer"]'))
                     .some(container => container.querySelector('[id="content-text"], ytcp-comment, ytcp-comment-view, ytcp-comment-view-model'));

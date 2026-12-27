@@ -1,3 +1,7 @@
+## 2026-12-28 — Edge Studio Tab Focus & Automatic MSN/NTP Tab Pruning (`YT-DAE-S21`)
+
+- **`src/multi_channel_coordinator.py`**: Added post-attach Studio window focus and automatic `ntp.msn.com` / `edge://newtab` / `about:blank` tab closure in `_run_edge_engagement` (using `urlsplit(...).hostname`) so Edge comment engagement never hits `VerificationHandoff("verification_observation_unavailable")` on an auxiliary Edge startup tab. WSP 15, 22, 91, 97.
+
 ## 2026-12-28 — Canonical Unresponded Filter on Inbox Verification & Subprocess Local Comment Timeout Propagation (`YT-DAE-S20`)
 
 - **`src/auto_moderator_dae.py`, `src/engagement_runner.py`**: Updated `_verify_studio_inbox_clear` to navigate with `STUDIO_FILTER` (`SORT_BY_NEWEST` + `COMMENT_CATEGORY_NOT_ENGAGED`) when not already on the channel inbox, and propagated `YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC=25` / `YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC=20` defaults to `run_skill.py` comment engagement subprocesses. WSP 15, 22, 91, 97.

@@ -1,3 +1,7 @@
+## 2026-12-28 — Chrome 159 `show-replies-button` `DIV` wrapper & opinion history isolation runtime digest sync (`YT-DAE-S21`)
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`5d592b9c2588eb02ed7e2cb135ef0c482dce6a550eb3b5db6956d75d4d6d610f`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `reply_executor.py`, `intelligent_reply_generator.py`, and `multi_channel_coordinator.py`. WSP 11, 22, 50, 71, 97.
+
 ## 2026-12-28 — Multi-line comment quote matching & cold-memory grounding runtime digest sync (`YT-DAE-S20b`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`0ee50e7261bdb594b53ffdc7389b2dfe10a2025dd2b065f303d6f989f4ebb7ae`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `reply_context.py` and `intelligent_reply_generator.py`. WSP 11, 22, 50, 71, 97.
