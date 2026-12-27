@@ -3,6 +3,7 @@
 from dataclasses import replace
 import gc
 import tempfile
+import threading
 import unittest
 
 from modules.foundups.hapticsign.src import hapticsign_trust_boundary as boundary
@@ -100,6 +101,68 @@ class TestActionGateVerificationBinding(unittest.TestCase):
         result = self.verified()
         self.assertEqual(self.gate(result).decision, "ALLOW_ACTION")
         self.assertEqual(self.gate(result).reason, "CONSUMED_APPROVAL")
+
+    def test_drift_during_receipt_validation_blocks_before_consumption(self):
+        result = self.verified()
+        paused, changed = threading.Event(), threading.Event()
+        policy = self.policy
+
+        class PausedReceipt(dict):
+            def keys(receipt):
+                paused.set()
+                if not changed.wait(5):
+                    raise RuntimeError("synthetic revocation barrier timed out")
+                return super().keys()
+
+        def revoke():
+            if paused.wait(5):
+                policy.sender_scopes["agent-A"]["dyadic_bus"] = frozenset()
+                changed.set()
+
+        thread = threading.Thread(target=revoke)
+        thread.start()
+        try:
+            self.denied_without_consumption(result, approval_receipt=PausedReceipt(self.receipt))
+        finally:
+            changed.set()
+            thread.join(5)
+        self.assertFalse(thread.is_alive())
+
+    def test_host_serializes_processing_and_policy_revocation(self):
+        # This is an explicit host contract fixture, not a lock supplied by the
+        # module. Both the operation and policy writer must use the same lock.
+        lifecycle_lock = threading.RLock()
+        writer_ready, revoked = threading.Event(), threading.Event()
+
+        def revoke():
+            writer_ready.set()
+            with lifecycle_lock:
+                self.policy.sender_scopes["agent-A"]["dyadic_bus"] = frozenset()
+                revoked.set()
+
+        wire = _make_signed_wire(self.policy, scope="write_private_note",
+                                  payload={"action_request": self.request})
+        with lifecycle_lock:
+            thread = threading.Thread(target=revoke)
+            thread.start()
+            self.assertTrue(writer_ready.wait(5))
+            self.assertFalse(revoked.is_set())
+            outcome = boundary.process_wire_message(
+                wire, approval_receipt=self.receipt, policy=self.policy,
+                store=self.store, now_epoch=NOW_EPOCH)
+            self.assertEqual(outcome.action_gate.decision, "ALLOW_ACTION")
+            self.assertFalse(revoked.is_set())
+        thread.join(5)
+        self.assertFalse(thread.is_alive())
+        self.assertTrue(revoked.is_set())
+        after = boundary.process_wire_message(
+            _make_signed_wire(self.policy, nonce="after-revocation", scope="write_private_note",
+                              payload={"action_request": self.request}),
+            approval_receipt=self.receipt, policy=self.policy,
+            store=self.store, now_epoch=NOW_EPOCH)
+        self.assertEqual(after.envelope.decision, "DENY_MESSAGE")
+        self.assertEqual(after.envelope.reason, "SCOPE_VIOLATION")
+        self.assertEqual(after.action_gate.decision, "BLOCKED")
 
     def test_verification_registry_does_not_keep_result_alive(self):
         import weakref

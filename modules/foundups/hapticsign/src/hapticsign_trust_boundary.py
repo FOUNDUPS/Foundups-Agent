@@ -519,6 +519,12 @@ def evaluate_action_gate(
 
     Cannot be invoked when envelope verification denied the message, and never
     treats nested data/forwarded messages as an authorized action request.
+
+    Trusted callers must serialize policy updates with the entire
+    verify_envelope -> evaluate_action_gate operation (prefer
+    process_wire_message under that host lock). Snapshot checks detect drift;
+    they do not provide atomic policy revocation against concurrent mutation.
+    SQLite atomicity covers nonce/approval single-use consumption only.
     """
     if type(envelope_res) is not EnvelopeResult:
         return ActionGateResult(decision="BLOCKED", reason="UNVERIFIED_ENVELOPE_RESULT")
@@ -590,6 +596,10 @@ def evaluate_action_gate(
         )
 
     if approval_receipt["single_use"]:
+        # Defense in depth for drift during receipt validation. The host's
+        # policy-lifecycle lock remains necessary through consumption/decision.
+        if _bound_verified_result(envelope_res, policy, store, now_epoch) is None:
+            return ActionGateResult(decision="BLOCKED", reason="UNVERIFIED_ENVELOPE_RESULT")
         consumed = store.try_consume_approval(
             receipt_id=receipt_id,
             consumed_at=now_epoch,
@@ -602,6 +612,8 @@ def evaluate_action_gate(
                 reason="CONSUMED_APPROVAL",
                 effect_executed=False,
             )
+    elif _bound_verified_result(envelope_res, policy, store, now_epoch) is None:
+        return ActionGateResult(decision="BLOCKED", reason="UNVERIFIED_ENVELOPE_RESULT")
 
     return ActionGateResult(
         decision="ALLOW_ACTION",

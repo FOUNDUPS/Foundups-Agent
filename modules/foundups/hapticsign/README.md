@@ -26,6 +26,11 @@ replay-store identity and integer evaluation time. Copied result data is not
 verification authority. Prefer `process_wire_message`; no Python in-process
 isolation, production executor or external-effect receipt is claimed. The legacy
 `effect_executed` field describes simulated authorization in these fixtures.
+The trusted host must serialize every policy update with the full
+verification/gate operation. The module supplies no policy-lifecycle lock;
+snapshot checks cannot establish atomic revocation against concurrent mutation.
+The new host-lock fixture demonstrates the required ordering, not actual
+production wiring. SQLite atomicity applies to nonce/approval single-use only.
 
 - No live domain deployment (`hapticsign.foundups.com` is a proposed target only, not live).
 - No live biometric/tactile hardware drivers, LLM latent-vector extraction, bookings, payments, token issuance, or pfMALL public catalog listing.

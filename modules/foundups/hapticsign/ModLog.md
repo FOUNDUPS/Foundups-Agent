@@ -3,8 +3,9 @@
 ## 2026-12-28 - Public scientific parity and offline action-gate binding
 
 - Correct the public paper's Lefevre/Sypherd/Briefer 2025 attribution, separate pooled accuracy/balanced accuracy from Briefer 2022 valence/context, and pin LatentMAS v4 headline measures. These are published source results, not reproduced HapticSign outcomes.
-- Bind action-gate inputs to exact process-local verified-result identity, unchanged result/policy snapshots, replay-store identity and explicit integer evaluation time. Evaluate detached verified action data; copied/manual results and changed policy/data block before receipt consumption. Reuse the existing admitted-view identity-seal pattern, without changing HMAC, replay persistence or approval rules.
+- Bind action-gate inputs to exact process-local verified-result identity, result/policy snapshots, replay-store identity and explicit integer evaluation time. Evaluate detached verified action data; copied/manual results and detected drift block before receipt consumption. The trusted host must serialize all policy updates with the entire verification/gate operation; snapshot rechecks alone do not provide atomic revocation. Reuse the existing admitted-view identity-seal pattern without changing HMAC, replay persistence or approval rules.
 - Retain the original 18-case baseline unchanged and add call-chain regressions. Clarify offline-only status, trusted-process limits and the legacy simulated-effect flag. Independent exact-candidate review/security and all runtime/publication gates remain separate.
+- Independent review held the first snapshot implementation on a deterministic concurrent-policy schedule. Add a receipt-validation drift regression and explicit host-lock/ordered-revocation fixture. This qualifies a bounded trusted-caller contract only; actual host policy serialization, live revocation and production execution remain unqualified.
 
 ## 2026-12-14 - Initial HapticSign codebase promotion and Papers PR 1 (`HAPTICSIGN-CODEBASE-PAPERS-20261214`)
 

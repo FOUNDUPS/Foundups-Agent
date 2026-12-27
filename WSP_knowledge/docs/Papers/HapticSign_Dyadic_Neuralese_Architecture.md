@@ -72,9 +72,13 @@ The original 18 HS-001/HS-002 synthetic cases remain the baseline. The bounded
 call-chain correction requires the exact process-local result issued by
 `verify_envelope`, unchanged verified result bytes, the same receiver policy and
 replay store, and the same explicit integer evaluation time. Copied or manually
-constructed result data carries no verification authority. Changed policy or
-nested action data fails closed before approval consumption; the gate evaluates
-a detached copy of the verified snapshot.
+constructed result data carries no verification authority. Snapshot drift detected at the gate blocks before approval consumption; the gate
+evaluates a detached copy of the verified snapshot. The trusted host must serialize
+all policy updates with the full verification/evaluation operation, holding one
+policy-lifecycle lock through consumption and decision. The module does not
+provide that host lock. Rechecking a snapshot does not eliminate concurrent
+revocation races. SQLite atomicity covers nonce/approval single-use only; the
+host-lock fixture is synthetic ordering evidence, not production host wiring.
 
 This is defensive API binding inside a trusted Python process, not isolation from
 arbitrary code execution in that process. Prefer `process_wire_message` for one

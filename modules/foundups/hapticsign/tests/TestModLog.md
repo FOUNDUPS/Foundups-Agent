@@ -2,6 +2,13 @@
 
 ## 2026-12-28 - Offline verification-result call-chain regressions
 
+- Successor qualification after independent HOLD: add a deterministic revocation
+  during receipt validation and a host-lock fixture spanning verification through
+  gate decision. Snapshot rechecks are defense in depth, not atomic policy
+  revocation. Trusted caller policy serialization remains an explicit prerequisite.
+  Full tenant suite: 40 passed / 3 subtests; combined content/tenant suite:
+  63 passed / 105 subtests. Optimized tenant: 40 passed / 3 subtests.
+
 - Retained all original 18 HS-001/HS-002 cases and existing manifest checks unchanged.
 - Added 11 verification-binding tests (including three explicit clock subcases).
   The original source reported 11 failed / 3 passed including subtest outcomes;
