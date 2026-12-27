@@ -625,8 +625,10 @@ def test_s20_local_comment_stage_timeouts_and_stuck_row_advance(monkeypatch, tmp
         async def process_nested_replies(self, **_k):
             return []
 
+    import modules.communication.livechat.src.automation_gates as gates_mod
     import modules.communication.video_comments.skillz.tars_like_heart_reply.comment_engagement_dae as dae_mod
 
+    monkeypatch.setattr(gates_mod, "comment_stop_result", lambda: None)
     monkeypatch.setattr(dae_mod, "FAM_DAEMON_AVAILABLE", False)
     monkeypatch.setattr(dae_mod, "TELEMETRY_DIR", tmp_path)
     dae.use_vision = False
@@ -638,4 +640,115 @@ def test_s20_local_comment_stage_timeouts_and_stuck_row_advance(monkeypatch, tmp
     monkeypatch.setenv("YT_COMMENT_MAX_ZERO_ACTION_STREAK", "3")
     asyncio.run(dae.engage_all_comments(max_comments=3, refresh_between=True))
     assert called_indices == [1, 1, 2]
+
+
+def test_s20b_multiline_quote_matching_single_word_abstention_and_cold_question_clarify():
+    import json as _json
+    import threading
+    from types import SimpleNamespace
+    from modules.communication.video_comments.src.reply_context import parse_comment_assessment
+
+    # 1) Multi-line smart-quote, repeated-punctuation, and ordered ellipsis evidence_quote matching
+    multiline_comment = (
+        "I watched your breakdown on moving to rural Japan.\n"
+        "“Housing vs transit” really stood out...!!\n"
+        "Did you start with a language school visa or business manager route?"
+    )
+    smart_quote_raw = _json.dumps({
+        "intent": "question",
+        "meaning": "Asks about visa route after watching housing vs transit breakdown",
+        "question": "Did you start with a language school visa or business manager route?",
+        "stance": "unclear",
+        "uncertainty": "",
+        "evidence_quote": '"Housing vs transit" really stood out.!',
+        "strategy": "answer",
+        "theme_relevant": False,
+    })
+    ellipsis_raw = _json.dumps({
+        "intent": "question",
+        "meaning": "Asks about visa route",
+        "question": "Did you start with a language school visa or business manager route?",
+        "stance": "unclear",
+        "uncertainty": "",
+        "evidence_quote": "moving to rural Japan ... business manager route?",
+        "strategy": "answer",
+        "theme_relevant": False,
+    })
+    fabricated_raw = _json.dumps({
+        "intent": "question",
+        "meaning": "Fabricated quote test",
+        "question": "What visa?",
+        "stance": "unclear",
+        "uncertainty": "",
+        "evidence_quote": "completely invented quote never written by viewer",
+        "strategy": "answer",
+        "theme_relevant": False,
+    })
+    assert parse_comment_assessment(smart_quote_raw, multiline_comment) is not None
+    assert parse_comment_assessment(ellipsis_raw, multiline_comment) is not None
+    assert parse_comment_assessment(fabricated_raw, multiline_comment) is None
+
+    # 2) Single-word <=6-char non-question reaction ("Cool") abstains cleanly, whereas "Why?" proceeds
+    gen = object.__new__(IntelligentReplyGenerator)
+    gen._generation_lock = threading.RLock()
+    gen._load_reply_theme_for_surface = lambda _s: None
+    gen._semantic_reply_history = lambda *_a: (True, set())
+    gen._load_personalization_context = lambda **_k: ""
+    gen._load_voice_memory_context = lambda *_a, **_k: ""
+    calls = []
+
+    def fake_model(system, prompt, stage, **_k):
+        calls.append((stage, system, prompt))
+        if stage == "assess":
+            return SimpleNamespace(
+                success=True,
+                response=_json.dumps({
+                    "intent": "question",
+                    "meaning": "Asks why",
+                    "question": "Why?",
+                    "stance": "unclear",
+                    "uncertainty": "No referent",
+                    "evidence_quote": "Why?",
+                    "strategy": "answer",
+                    "theme_relevant": False,
+                }),
+                provider="lm_studio_local",
+                model="qwen3.5-4b",
+                route_id="test",
+                reason=None,
+            )
+        return SimpleNamespace(
+            success=True,
+            response="Which part of the topic are you asking why about?",
+            provider="lm_studio_local",
+            model="qwen3.5-4b",
+            route_id="test",
+            reason=None,
+        )
+
+    gen._call_language_model = fake_model
+    cool_res = gen.generate_reply_with_source(
+        comment_text="Cool",
+        author_name="Viewer",
+        author_channel_id="UCv",
+        target_channel_id="UC-LSSlOZwpGIRIYihaz8zCw",
+        video_title="Some Video",
+        semantic_context={"text": "Cool", "author_name": "Viewer", "tier": 1},
+    )
+    assert cool_res.text == ""
+    assert calls == []
+
+    # 3) Cold-worker question ("Why?", voice == "") switches assessment strategy to 'clarify' and keeps 'never invent'
+    why_res = gen.generate_reply_with_source(
+        comment_text="Why?",
+        author_name="Viewer",
+        author_channel_id="UCv",
+        target_channel_id="UC-LSSlOZwpGIRIYihaz8zCw",
+        video_title="Some Video",
+        semantic_context={"text": "Why?", "author_name": "Viewer", "tier": 1},
+    )
+    assert [c[0] for c in calls] == ["assess", "write"]
+    assert "never invent" in calls[1][1].lower()
+    assert why_res.context["assessment"]["strategy"] == "clarify"
+
 

@@ -1,5 +1,9 @@
 # video_comments TestModLog
 
+## 2026-12-28 — Multi-line quote matching, single-word reaction abstention & cold-memory clarify grounding (`YT-DAE-S20b`)
+
+Extended `tests/test_s19_comment_engagement_and_memory.py` from 9 to 10 offline cases (`test_s20b_multiline_quote_matching_single_word_abstention_and_cold_question_clarify`) and isolated `comment_stop_result` in `test_s20_local_comment_stage_timeouts_and_stuck_row_advance`, verifying smart-quote/punctuation/ordered-ellipsis `parse_comment_assessment` matching + fabricated-quote rejection, single-word `<=6`-char non-question reaction abstention vs `"Why?"` progression, and cold-memory (`voice == ""`) `strategy='clarify'` alignment alongside all 696 sealed `youtube_repair_offline.py` controls. WSP 5, 15, 22, 97.
+
 ## 2026-12-28 — YouTube `<img class="emoji">` row extraction, bare-emoji quiet abstention, local comment stage/review budgets & persisted-row advance (`YT-DAE-S20`)
 
 Extended `tests/test_s19_comment_engagement_and_memory.py` from 6 to 9 offline cases covering Node VM qualification of `<img class="small-emoji emoji" alt="...">` extraction + `matchesCommentTarget` binding + Creator Heart eligibility, bare-emoji quiet abstention without LLM review-rejection halt, `YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC` / `YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC` request budgets, and `engage_all_comments` `active_comment_idx` advancement past persisted uncleared head rows. WSP 5, 15, 22, 97.

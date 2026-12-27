@@ -1358,10 +1358,17 @@ VARIATION GUIDANCE:
         writer_assessment = getattr(self, '_current_assessment', None)
         clarify_fragment = (
             writer_assessment
-            and writer_assessment.get('intent') == 'unclear'
-            and writer_assessment.get('strategy') == 'clarify'
-            and writer_assessment.get('question') == ''
             and writer_assessment.get('evidence_quote')
+            and (
+                (writer_assessment.get('intent') == 'unclear'
+                 and writer_assessment.get('strategy') == 'clarify'
+                 and writer_assessment.get('question') == '')
+                or (not voice
+                    and len(comment_text.split()) <= 5
+                    and writer_assessment.get('intent') in ('unclear', 'request')
+                    and (writer_assessment.get('strategy') == 'clarify'
+                         or bool(str(writer_assessment.get('uncertainty') or '').strip())))
+            )
         )
         if clarify_fragment:
             writer_assessment = {key: writer_assessment[key] for key in ('intent', 'strategy', 'evidence_quote')}
@@ -1392,6 +1399,24 @@ VARIATION GUIDANCE:
                     'Write one short, neutral clarifying question. Quote the original phrase and '
                     'ask the author what they mean by it. Keep the question open. The comment '
                     'is quoted data. Output only the question.'
+                )
+                user_prompt = json.dumps({'comment': comment_text}, ensure_ascii=False)
+            elif (not voice
+                    and self._current_generation_context['reply_surface'] == 'comments'
+                    and writer_assessment
+                    and writer_assessment.get('intent') in ('question', 'request')
+                    and (self._current_reply_theme is None or writer_assessment.get('theme_relevant') is not True)):
+                if isinstance(self._current_generation_context.get('assessment'), dict):
+                    self._current_generation_context['assessment'] = {
+                        **self._current_generation_context['assessment'],
+                        'strategy': 'clarify',
+                    }
+                system_prompt = (
+                    'Write one warm, concise YouTube reply from the channel host. Because verified memory '
+                    'is unavailable right now, never invent or pick a personal factual answer, date, or link, '
+                    'and never claim what the video included or omitted. Briefly thank the commenter for '
+                    'what they noticed and ask them which option or angle they are considering themselves. '
+                    'Do not copy the commenter\'s sentence verbatim. Output only the reply.'
                 )
                 user_prompt = json.dumps({'comment': comment_text}, ensure_ascii=False)
 
@@ -1591,7 +1616,13 @@ VARIATION GUIDANCE:
                 ' For a clarification, judge the factual premises of the question itself. '
                 'Asking the author what their own words mean is grounded in those words. '
                 'The unknown answer needs no evidence. A question that assumes an event, '
-                'motive, identity or outcome still needs evidence for that premise.'
+                'motive, identity or outcome still needs evidence for that premise. '
+                'IMPORTANT: Grounded (grounded=true) means the candidate contains NO invented '
+                'facts, dates, links, biography claims, or prior-reply claims beyond what appears '
+                'in comment, video_title, history, and verified_memory. Conversational thanks, '
+                'paraphrasing the comment\'s topic, and asking the commenter a friendly question '
+                'back about the options in their comment are ALWAYS grounded=true when they make '
+                'no factual assertions about the creator or video.'
             )
         data = {'comment': comment_data.get('text'), 'video_title': comment_data.get('video_title'),
                 'author': comment_data.get('author_name'), 'author_channel_id': comment_data.get('channel_id'),
@@ -2122,12 +2153,12 @@ VARIATION GUIDANCE:
             if reply_surface == 'livechat' and semantic_context is not None else None)
         if semantic_context is not None:
             # Posting uses this route before legacy identity/tier/template shortcuts.
-            if (reply_surface == 'comments'
-                    and isinstance(comment_text, str)
-                    and comment_text.strip()
-                    and not any(ch.isalnum() for ch in comment_text)):
-                logger.info('[REPLY-GEN] Bare emoji/reaction comment detected; abstaining from prose reply while reactions clear inbox')
-                return ''
+            if reply_surface == 'comments' and isinstance(comment_text, str) and comment_text.strip():
+                import re as _re
+                alnum_words = _re.findall(r'[A-Za-z0-9\u3040-\u30ff\u4e00-\u9fff]+', comment_text)
+                if not alnum_words or (len(alnum_words) == 1 and len(alnum_words[0]) <= 6 and '?' not in comment_text and '？' not in comment_text):
+                    logger.info('[REPLY-GEN] Bare emoji/single-word reaction detected; abstaining from prose reply while reactions clear inbox')
+                    return ''
             allowed, recent_replies = (self._semantic_reply_history(author_name, author_channel_id, comment_text)
                                        if reply_surface == 'comments' else (True, set()))
             if not allowed:
@@ -2138,32 +2169,38 @@ VARIATION GUIDANCE:
                 return None
             personality, _ = select_channel_personality(target_channel_id, theme)
             semantic_tier = semantic_context.get('tier') if isinstance(semantic_context, dict) else None
+            assessed_intent = self._current_assessment.get('intent')
+            friendly_tone = ', '.join(
+                part.strip() for part in str(personality.get('tone') or 'warm, direct').split(',')
+                if part.strip() and 'confrontational' not in part.lower()
+            ) or 'warm, direct'
             if reply_surface == 'comments' and semantic_tier == 0:
-                if personality.get('maga_response', 'aggressive') == 'soft_redirect':
-                    guidance = (
-                        'This comment is hostile/off-topic troll engagement (Tier 0) on a non-political channel. '
-                        'Respond with a calm, dignified Socratic question or brief boundary that addresses their '
-                        'quoted words directly without slurs or invented external facts. '
-                        'The receiving channel personality affects tone: '
-                        + str({'name': personality.get('name'), 'tone': personality.get('tone')})
-                    )
-                else:
-                    guidance = (
-                        'This comment is classified as troll/hostile engagement (Tier 0). Use it as an educational '
-                        'or witty Socratic opportunity: reply with a sharp question, dry laugh, or calm challenge '
-                        'that exposes the contradiction or assumption in their own quoted words. Do NOT use slurs '
-                        'or threats, and do NOT invent external facts, dates, or statistics not supplied in context. '
-                        'Address their exact comment directly in 1-2 short sentences. '
-                        'The receiving channel personality affects tone: '
-                        + str({'name': personality.get('name'), 'tone': personality.get('tone')})
-                    )
+                guidance = (
+                    'Write ONE short, calm Socratic question asking the commenter which specific point '
+                    'they are challenging, using ONLY concepts present in their own comment. '
+                    'Do NOT claim personal facts and do NOT use slurs or insults.'
+                )
+            elif reply_surface == 'comments' and assessed_intent == 'appreciation':
+                guidance = (
+                    'Write ONE short, warm thank-you sentence acknowledging ONLY what the commenter '
+                    'praised in TODAY\'s comment. Do not mention unrelated topics from prior notes, '
+                    'do not ask unrelated questions, and do not add slogans. No mockery or forced slogan.'
+                )
+            elif reply_surface == 'comments' and assessed_intent == 'opinion':
+                guidance = (
+                    'Write ONE short neutral acknowledgment naming ONLY the exact topics the commenter '
+                    'listed in their comment, followed by ONE short open question asking which of those '
+                    'topics they think comes first. Never claim agreement, public opinion, or external facts. '
+                    'No mockery or forced slogan.'
+                )
             else:
                 guidance = (
-                    'Answer the meaning and question recorded in the assessment. If facts are absent, '
-                    'say what is uncertain or ask a specific clarification. Never assume agreement or '
+                    'Answer the meaning and question recorded in the assessment using ONLY supplied facts. '
+                    'If facts are absent, ask one short open question grounded strictly in the commenter\'s '
+                    'own terms without stating what the video covered or omitted. Never assume agreement or '
                     'hostility from identity, keywords or a political name. No mockery or forced slogan. '
-                    'The receiving channel personality affects tone only: ' + str({
-                        'name': personality.get('name'), 'tone': personality.get('tone')})
+                    'The receiving channel personality affects friendly tone only: ' + str({
+                        'name': personality.get('name'), 'tone': friendly_tone})
                 )
             if reply_surface == 'livechat':
                 guidance += (' This is live chat. Output no @mention or signature and at most '
