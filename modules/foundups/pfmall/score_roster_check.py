@@ -6,6 +6,10 @@ defaults to HEAD. Repeat a run with --expect-snapshot to check every input byte,
 the revision, reference date, sheet and contract version. --details includes
 private worksheet identities and diagnostics. --view emits only one audience's
 qualified IDs. Keep all input receipts and operator output outside the repo.
+Version 1 intake receipts remain readable. Version 2 adds a project_intake
+list of registered IDs, ISO evidence dates and plain private reference keys.
+Only --details reveals these references and dispositions explaining the original
+findings. They do not supply a worksheet entry, score or audience decision.
 Summary exit codes: 0 consistent, 1 drift, 2 unreadable or changed binding.
 """
 from __future__ import annotations
@@ -30,7 +34,7 @@ from .score_overlay import (
 )
 
 
-VERSION = "1"
+VERSION = "2"
 INPUTS = {
     "registry": "modules/foundups/foundup_registry.json",
     "member": "public/member/mall-video-catalog.json",
@@ -151,7 +155,7 @@ def _fex_ids(receipt):
 def _reviewed_candidates(receipt, findings):
     if receipt is None:
         return {}
-    if (not isinstance(receipt, dict) or receipt.get("schema_version") != "1"
+    if (not isinstance(receipt, dict) or receipt.get("schema_version") not in ("1", "2")
             or not isinstance(receipt.get("source_revision"), str) or not receipt["source_revision"].strip()
             or not isinstance(receipt.get("rows"), list)):
         raise ValueError("Invalid reviewed candidate receipt")
@@ -165,9 +169,53 @@ def _reviewed_candidates(receipt, findings):
     return candidates
 
 
+def _project_intake(receipt, registry, as_of, findings):
+    """Dated operator references are separate from worksheet rows and candidate decisions."""
+    if receipt is None or receipt["schema_version"] != "2":
+        return {}
+    entries = receipt.get("project_intake")
+    if not isinstance(entries, list):
+        raise ValueError("Expected a project_intake list in the version 2 receipt")
+    evidence = {}
+    for key, row in _unique(entries, "id", "project_intake", findings).items():
+        recorded = row.get("evidence_date")
+        reference = row.get("reference")
+        try:
+            day = date.fromisoformat(recorded) if isinstance(recorded, str) else None
+        except ValueError:
+            day = None
+        if (set(row) != {"id", "evidence_date", "reference"} or key not in registry
+                or day is None or day.isoformat() != recorded or day > as_of
+                or not isinstance(reference, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}", reference)):
+            findings.append({"source": "project_intake", "reason": "invalid_project_intake", "id": key})
+            continue
+        evidence[key] = {"status": "documented", "evidence_date": recorded, "reference": reference}
+    return evidence
+
+
+def _disposition(reason, row, score_eligibility):
+    evidence = row["project_intake_evidence"]
+    if reason == "missing_intake":
+        kind = ("documented_intake_without_worksheet_row" if evidence["status"] == "documented"
+                else "worksheet_missing_intake_unconfirmed")
+    elif reason == "missing_score":
+        if row["worksheet_rows"]:
+            kind = "worksheet_without_catalog_score"
+        else:
+            kind = row["reviewed_intake"] + "_without_catalog_score"
+    else:
+        kind = "score_scope_needs_projection_review"
+    return {"id": row["id"], "reason": reason, "disposition": kind,
+            "worksheet_state": "present" if row["worksheet_rows"] else "absent",
+            "worksheet_mps": row["worksheet_mps"], "catalog_mps": row["score_mps"],
+            "score_status": row["score_status"], "score_eligibility": score_eligibility,
+            "candidate_decision": row["reviewed_intake"],
+            "project_intake": evidence}
+
+
 def reconcile_snapshot(menu, inputs, reference_date, fex_input=None, intake_input=None):
     """Private operator result. The FEX input intersection is diagnostic and grants no access."""
-    date.fromisoformat(reference_date)
+    as_of = date.fromisoformat(reference_date)
     findings = []
     candidates = _reviewed_candidates(intake_input, findings)
     score_input = inputs["scores"]
@@ -204,6 +252,7 @@ def reconcile_snapshot(menu, inputs, reference_date, fex_input=None, intake_inpu
                              "rows": [v[0] for v in group]})
 
     registry = _unique(inputs["registry"]["entities"], "foundup_id", "registry", findings)
+    project_intake = _project_intake(intake_input, registry, as_of, findings)
     legacy = _unique(inputs["legacy_member"], "foundup_id", "legacy_member", findings)
     presented = {key for key in legacy if is_legacy_mall_eligible(key, registry)}
     for key in sorted(legacy.keys() - presented):
@@ -278,6 +327,7 @@ def reconcile_snapshot(menu, inputs, reference_date, fex_input=None, intake_inpu
                 findings.append({"reason": "unqualified_export_parent", "source": "scores", "id": key})
         matrix.append({"id": key, "worksheet_rows": [{"row": n, "key": k, "mps": v} for n, k, v in group],
                        "worksheet_mps": observed, "reviewed_intake": candidates.get(key),
+                       "project_intake_evidence": project_intake.get(key, {"status": "unknown"}),
                        "score_mps": current, "score_status": rec.effective_status(reference_date) if rec else "unknown",
                        "parent_id": reconciled[key].parent_id if key in reconciled else (rec.parent_id if rec else None),
                        "in_registry": key in registry, "in_legacy_member": key in presented,
@@ -288,6 +338,13 @@ def reconcile_snapshot(menu, inputs, reference_date, fex_input=None, intake_inpu
     expected_export = catalog.export_public_safe_view(reference_date=catalog.as_of)
     if canonical_json(expected_export) != canonical_json(inputs["score_export"]):
         findings.append({"reason": "serialized_score_drift", "source": "score_export"})
+    by_id = {row["id"]: row for row in matrix}
+    dispositions = []
+    for finding in findings:
+        if finding["reason"] in ("missing_intake", "missing_score", "score_scope_without_projection"):
+            key = finding["id"]
+            record = catalog.get(key)
+            dispositions.append(_disposition(finding["reason"], by_id[key], record.eligibility if record else "unknown"))
     return {
         "counts": {"worksheet_rows": len(menu), "worksheet_identities": len(intake), "score_records": len(score_rows),
                    "reviewed_intake": len(candidates), "registry": len(registry),
@@ -299,7 +356,7 @@ def reconcile_snapshot(menu, inputs, reference_date, fex_input=None, intake_inpu
                    "score_export_expected": expected_export["record_count"],
                    "score_export_excluded": expected_export["excluded_non_public_count"]},
         "finding_counts": dict(sorted(Counter(f["reason"] for f in findings).items())),
-        "rows": matrix, "findings": findings,
+        "rows": matrix, "findings": findings, "dispositions": dispositions,
         "views": {"public": sorted(public_ids - held), "member": sorted((member | presented) - held),
                   "fex": None if fex is None else sorted(fex)},
     }
@@ -334,10 +391,12 @@ def main():
     parser.add_argument("--reference-date", required=True)
     parser.add_argument("--sheet", default="Menu")
     parser.add_argument("--fex-input", type=Path, help="Optional private, revision-tagged owner allowlist")
-    parser.add_argument("--intake-input", type=Path, help="Optional revision-tagged, operator-reviewed candidate list")
+    parser.add_argument("--intake-input", type=Path,
+                        help="Private reviewed candidates (v1) and optional dated project intake references (v2)")
     parser.add_argument("--expect-snapshot")
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--details", action="store_true", help="Include private row-level diagnostics on stdout")
+    modes.add_argument("--details", action="store_true",
+                       help="Include private row-level findings, dated intake references and their dispositions on stdout")
     modes.add_argument("--view", choices=("public", "member", "fex"), help="Return only this audience's qualified IDs")
     args = parser.parse_args()
     try:
@@ -352,7 +411,7 @@ def main():
         print(canonical_json({"audience": args.view, "state": "unprovided" if ids is None else "available", "ids": ids}))
         return 0
     if not args.details:
-        for key in ("rows", "findings", "binding", "views"):
+        for key in ("rows", "findings", "binding", "views", "dispositions"):
             del report[key]
     print(canonical_json(report))
     return int(bool(report["finding_counts"]))

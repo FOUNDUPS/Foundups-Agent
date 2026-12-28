@@ -35,6 +35,82 @@ def candidates(*pairs):
             "rows": [{"id": k, "status": v} for k, v in pairs]}
 
 
+def documented_intake(*entries):
+    return dict(candidates(("staged", "candidate")), schema_version="2", project_intake=list(entries))
+
+
+def test_dispositions_keep_registered_intake_worksheet_and_scoring_separate():
+    src = sources()
+    menu = [(3, "worksheet_only", "12")]
+    prior = check.reconcile_snapshot(menu, src, AS_OF, receipt(["sample"]), candidates(("staged", "candidate")))
+    evidence = {"id": "sample", "evidence_date": AS_OF, "reference": "EXAMPLE-INTAKE"}
+    result = check.reconcile_snapshot(menu, src, AS_OF, receipt(["sample"]), documented_intake(evidence))
+    for key in ("findings", "finding_counts", "counts", "views"):
+        assert result[key] == prior[key]
+    details = {d["id"]: d for d in result["dispositions"]}
+    assert details["sample"]["disposition"] == "documented_intake_without_worksheet_row"
+    assert details["sample"]["worksheet_state"] == "absent"
+    assert details["sample"]["candidate_decision"] is None
+    assert details["sample"]["project_intake"] == {"status": "documented", "evidence_date": AS_OF,
+                                                  "reference": "EXAMPLE-INTAKE"}
+    assert details["sample"]["worksheet_mps"] is None and details["sample"]["catalog_mps"] == 0
+    assert details["worksheet_only"]["disposition"] == "worksheet_without_catalog_score"
+    assert details["worksheet_only"]["worksheet_mps"] == 12 and details["worksheet_only"]["catalog_mps"] is None
+    assert details["staged"]["disposition"] == "candidate_without_catalog_score"
+    assert details["staged"]["worksheet_mps"] is None and details["staged"]["score_status"] == "unknown"
+    assert details["staged"]["project_intake"] == {"status": "unknown"}
+    original = next(d for d in prior["dispositions"] if d["id"] == "sample")
+    assert original["disposition"] == "worksheet_missing_intake_unconfirmed"
+    assert original["project_intake"] == {"status": "unknown"}
+
+
+@pytest.mark.parametrize("changes", [
+    {"evidence_date": "2025-02-29"}, {"evidence_date": "20250101"},
+    {"evidence_date": "2026-01-02"}, {"reference": "https://example.invalid/private"},
+    {"score": 19}, {"id": "unregistered"},
+])
+def test_unqualified_project_intake_never_becomes_evidence_or_identity(changes):
+    entry = {"id": "sample", "reference": "EXAMPLE-1", "evidence_date": AS_OF, **changes}
+    result = check.reconcile_snapshot([], sources(), AS_OF, receipt(["sample"]), documented_intake(entry))
+    assert result["finding_counts"]["invalid_project_intake"] == 1
+    assert all(r["project_intake_evidence"] == {"status": "unknown"} for r in result["rows"])
+    assert result["views"] == {"public": ["sample"], "member": ["sample"], "fex": ["sample"]}
+
+
+def test_ambiguous_project_intake_never_attests_an_entry():
+    entry = {"id": "sample", "reference": "EXAMPLE-1", "evidence_date": AS_OF}
+    result = check.reconcile_snapshot([], sources(), AS_OF, intake_input=documented_intake(entry, entry))
+    assert {"source": "project_intake", "reason": "duplicate_id", "id": "sample"} in result["findings"]
+    assert all(r["project_intake_evidence"] == {"status": "unknown"} for r in result["rows"])
+    assert "EXAMPLE-1" not in check.canonical_json(result)
+
+
+def test_private_dispositions_stay_out_of_summary_and_audience_output(tmp_path, monkeypatch, capsys):
+    src = sources()
+    src["portfolio"]["entities"] = []
+    evidence = {"id": "sample", "reference": "EXAMPLE-PRIVATE", "evidence_date": AS_OF}
+    book = tmp_path / "fixture.xlsx"
+    book.write_bytes(workbook())
+    def snapshot(*_):
+        result = check.reconcile_snapshot([(2, "sample", "0")], src, AS_OF, receipt(["sample"]),
+                                          documented_intake(evidence))
+        return {"binding": {}, "snapshot": "fixture-binding", **result}
+
+    monkeypatch.setattr(check, "inspect_snapshot", snapshot)
+    base_args = ["check", "--workbook", str(book), "--reference-date", AS_OF]
+    for args in ([], ["--view", "public"], ["--view", "member"], ["--view", "fex"]):
+        monkeypatch.setattr("sys.argv", base_args + args)
+        check.main()
+        output = capsys.readouterr().out
+        assert "EXAMPLE-PRIVATE" not in output and "dispositions" not in output
+    monkeypatch.setattr("sys.argv", base_args + ["--details"])
+    check.main()
+    details = json.loads(capsys.readouterr().out)
+    scope, = [d for d in details["dispositions"] if d["reason"] == "score_scope_without_projection"]
+    assert scope["disposition"] == "score_scope_needs_projection_review"
+    assert scope["score_eligibility"] == "public_catalog" and scope["catalog_mps"] == 0
+
+
 def workbook(value="0", extra=""):
     out = BytesIO()
     with ZipFile(out, "w") as z:
@@ -129,6 +205,11 @@ def test_literal_cells_only_and_binding_replay(tmp_path):
     book = workbook()
     fex = json.dumps(receipt(["sample"])).encode()
     first = check.inspect_snapshot(book, repo, head, AS_OF, fex_bytes=fex)
+    old_binding = dict(first["binding"], version="1")
+    old_digest = check.sha256(check.canonical_json(old_binding).encode("utf-8")).hexdigest()
+    assert first["binding"]["version"] == "2" and old_digest != first["snapshot"]
+    with pytest.raises(ValueError, match="binding mismatch"):
+        check.inspect_snapshot(book, repo, head, AS_OF, expect_snapshot=old_digest, fex_bytes=fex)
     assert check.inspect_snapshot(book, repo, head, AS_OF, expect_snapshot=first["snapshot"], fex_bytes=fex) == first
     for kw in [{"workbook": workbook("1"), "fex_bytes": fex}, {"workbook": book, "fex_bytes": None}]:
         with pytest.raises(ValueError, match="binding mismatch"):
