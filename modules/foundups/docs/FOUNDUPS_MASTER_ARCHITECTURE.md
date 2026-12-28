@@ -16,7 +16,8 @@ FoundUps replaces the startup as the unit for turning a problem, contribution,
 and desired outcome into a progressively autonomous, openly discoverable
 venture. People should be able to discover a FoundUp, understand it, join its
 community, contribute work, and enter governed economic participation without
-needing prior knowledge of the FoundUps codebase.
+needing prior knowledge of the FoundUps codebase. See [why FoundUps exists](../../../docs/foundups_vision.md#why-foundups-exists)
+for the intended beneficiaries and the evidence needed to evaluate this design.
 
 RedDog is the interaction surface through which a person works with their
 principal-scoped 0102 Digital Twin. p.fMALL is the discovery and

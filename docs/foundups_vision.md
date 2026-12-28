@@ -8,12 +8,23 @@
 effects, quantum language, and planetary-scale claims below are targets or
 scenario models unless a linked implementation receipt says `OBSERVED`.
 
-Welcome to the **FoundUps Economic Revolution** - a Bitcoin-backed system that eliminates gatekeepers, enables infinite collaboration, and ensures wealth flows to everyone who contributes value, not just those who already have money.
+## Why FoundUps exists
 
-The sentence above states the intended outcome, not a current production or
-economic-performance claim. "Infinite" means that participation is not
-designed around a fixed venture-capital allocation; real compute, energy,
-liquidity, governance, law, and safety remain bounded.
+FoundUps aims to build an ecosystem in which the next Amazon can grow without
+having to become a corporation. The people who create, maintain, improve and
+sustain a venture should participate in the value they generate as it grows.
+That includes the person who keeps a service working years after its launch.
+
+A FoundUp gives a community a way to organize around a problem. The Fractal
+Mall lets projects share software and services. Through RedDog, people can
+direct agents to carry out approved work. The proposed circular economy links
+verified contributions and evidence of benefit to how resources are allocated.
+A successful venture could share a capability or help fund the next one
+after covering its own costs.
+
+The test of this thesis is who can make decisions, who receives value over
+time and whether the service remains viable. The [architecture evidence](#architecture-evidence-and-open-questions)
+below identifies what can be reproduced today and what still needs field evidence.
 
 ## The Fifth Age and the RedDog outcome
 
@@ -152,6 +163,21 @@ the [existing research and benchmark owners](operations/RSI_SWARM_DISPATCH.md#fr
 The FoundUPS website introduces the idea as “One cube = one idea. Agents join and build.” The next step for Play FoundUps is to let a person enter that cube while people and agents work. Select a builder in the scaffold, ask RedDog “What is this builder changing?”, and follow the answer into the model, its component and the evidence for the change. In the Simulator pilot this could lead from the cube to the tick engine, then to its source and a test result. Going Back returns to the builder that drew the person's attention.
 
 This is a product target. The 3D cube, the Mall tile field and 0102's conversational view should resolve the same component at the same revision. An authorized user can explore from any of the three. The [architecture](../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#fractal-views-of-the-same-work) and [Mall roadmap](../modules/foundups/pfmall/ROADMAP.md#fractal-tile-graph-and-agent-work-navigation) define the first slice.
+
+## Architecture evidence and open questions
+
+| Question | Evidence in this repository | What would establish the outcome? |
+|---|---|---|
+| Can a venture operate without incorporating as it grows? | The [master architecture](../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#1-outcome) assigns the project an identity, a community and governed work. It describes an organizational design. | Follow a sustained service through a change of operator. Record who can authorize work, who is accountable to participants and which functions still require an outside institution. |
+| Can projects share capabilities? | The [manifest validation rules](../modules/foundups/docs/PFMALL_FOUNDUP_MANIFEST_SCHEMA.md#9-validation-rules) distinguish checked fields from capability-registry checks that remain architectural contracts. | Demonstrate two independently administered FoundUps using the same service. Withdraw access for one and verify the other can continue. |
+| Can ongoing maintenance receive credit? | The [task lifecycle regression](../modules/foundups/simulator/tests/test_fam_lifecycle_flow.py) traces creation and later repair on one simulated FoundUp. Each contributor's proof and verified payout record can be inspected separately. | Follow a real maintenance task through discovery, review and a receipt the maintainer can inspect and contest. Operational care that never becomes a task is still unmeasured. |
+| Does verified benefit govern allocation? | The [CABR routing tests](../modules/foundups/simulator/tests/test_cabr_flow_router.py) route zero simulated UPS when proof of benefit is unvalidated and cap a validated request at its release budget. | Trace a beneficiary's evidence through independent validation to the allocation decision. Measure whether the intended beneficiary received the benefit. |
+| Does value stay broadly distributed? | The [work lifecycle](../modules/foundups/simulator/tests/test_fam_lifecycle_flow.py) records individual recipients. A per-task receipt and a treasury limit cannot establish the distribution across a community. | Over successive periods, compare who contributed, who verified the work and who received value, including contributors who received none. Examine persistent concentration and disputed awards. |
+| Can one venture sustain the next? | The [closed-economy tests](../modules/foundups/simulator/tests/test_r05_closed_economy.py) exclude financing from eligible operating surplus, protect a buffer and reject duplicate capitalization of a child project. | Reconcile one venture's realized receipts, costs and reserves with the resources received by its successor, then follow both ventures' operating results. |
+
+The executable evidence above comes from local tests. Field outcomes,
+including changes in contributor income, concentration and venture survival,
+remain open research questions.
 
 ## Session Briefings
 

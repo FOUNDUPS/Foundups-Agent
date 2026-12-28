@@ -247,6 +247,7 @@ Every day you spend building within the extractive system is a day you're not bu
 ---
 
 ### [LINK] **Related Reading**
+- [FoundUps vision and architecture evidence](../../../docs/foundups_vision.md#why-foundups-exists)
 - [Economic Model](Economic-Model.md) - Bitcoin integration and token economics
 - [Regenerative Enterprise](Regenerative-Enterprise.md) - Business models beyond extraction
 - [Implementation Roadmap](Implementation-Roadmap.md) - Path to planetary scale
