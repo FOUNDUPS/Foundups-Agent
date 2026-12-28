@@ -158,6 +158,7 @@ def upload_video_via_studio_dom(
         command_queue = OperatorCommandQueue(None)
 
     lease: Optional[Dict[str, Any]] = None
+    acquired_own_lease = False
     has_handoff_api = hasattr(command_queue, "studio_handoff") and hasattr(command_queue, "pause_studio")
     if has_handoff_api:
         existing_lease = command_queue.studio_handoff(browser)
@@ -173,6 +174,7 @@ def upload_video_via_studio_dom(
             lease = command_queue.pause_studio(
                 browser, channel_id, lease_anchor_video_id, handle, reason="operator_edit"
             )
+            acquired_own_lease = lease is not None
 
     owns_driver = False
     if driver_factory is None:
@@ -195,21 +197,30 @@ def upload_video_via_studio_dom(
     try:
         if driver.current_window_handle != handle:
             driver.switch_to.window(handle)
+        if owns_driver:
+            from modules.communication.livechat.src.ooda_activity_signal import (
+                dismiss_passive_studio_promo_dialogs,
+            )
+
+            dismiss_passive_studio_promo_dialogs(driver)
 
         align_fn = confirm_channel_fn or getattr(channel_config, "confirm_index_catalog_channel", None)
         reasons: list[str] = []
+        aligned = False
         if callable(align_fn):
-            aligned = asyncio.run(
-                align_fn(
-                    driver,
-                    channel_id,
-                    "upload",
-                    handle,
-                    on_blocked=reasons.append,
-                    role="shorts",
+            aligned = bool(
+                asyncio.run(
+                    align_fn(
+                        driver,
+                        channel_id,
+                        "upload",
+                        handle,
+                        on_blocked=reasons.append,
+                        role="shorts",
+                    )
                 )
             )
-        else:
+        if not aligned and confirm_channel_fn is None and set(reasons) <= {"studio_source_unverified"}:
             aligned = align_brand_account_fallback(
                 driver, channel_id, str(req["config"].get("handle") or ""), "upload", sleep_fn
             )
@@ -262,7 +273,7 @@ def upload_video_via_studio_dom(
 
         if release_dae_lease and has_handoff_api and lease is not None:
             driver.get(f"https://studio.youtube.com/channel/{channel_id}/videos/short")
-            for _ in range(20):
+            for _ in range(30):
                 sleep_fn(0.5)
                 if _is_clean_shorts_catalog(driver, handle, channel_id):
                     lease_released = bool(
@@ -296,6 +307,17 @@ def upload_video_via_studio_dom(
             raise StudioUploadOutcomeUnknown(
                 f"upload_started_outcome_unknown:{observed_video_id or 'no_id'}:{exc}"
             ) from exc
+        if acquired_own_lease and has_handoff_api and lease is not None:
+            try:
+                active_cid = read_native_channel_id(driver) or channel_id
+                driver.get(f"https://studio.youtube.com/channel/{active_cid}/videos/short")
+                for _ in range(16):
+                    sleep_fn(0.5)
+                    if _is_clean_shorts_catalog(driver, handle, active_cid):
+                        command_queue.finish_studio_handoff(lease, catalog_verified=True)
+                        break
+            except Exception:
+                pass
         raise
     finally:
         if owns_driver and driver is not None:

@@ -161,6 +161,7 @@ def condense_multi_source_chronicle(
     job_id: str,
     target_channel_key: str,
     chronicle_title: str,
+    source_archive_label: Optional[str] = None,
     signal_keywords: Sequence[str] = DEFAULT_SIGNAL_KEYWORDS,
     divider_duration_sec: float = 2.6,
     max_spans_per_chunk: int = 12,
@@ -239,6 +240,7 @@ def condense_multi_source_chronicle(
             part_title = spec.part_title or f"Archive Recording {spec.video_id}"
             part_start = round(timeline_cursor, 3)
 
+            archive_badge = (source_archive_label or f"{target_channel_key.upper()} First-Party Live Archive").strip()
             div_mp4 = tmp / f"p{p_idx:02d}_divider.mp4"
             div_dur = _render_part_divider_mp4(
                 div_mp4,
@@ -247,7 +249,7 @@ def condense_multi_source_chronicle(
                 part_label=part_label,
                 part_title=part_title,
                 part_subtitle=spec.part_subtitle,
-                source_ref=f"UnDaoDu First-Party Archive  •  Video ID: {spec.video_id}",
+                source_ref=f"{archive_badge}  •  Video ID: {spec.video_id}",
                 duration_sec=divider_duration_sec,
             )
             chunk_mp4s.append(div_mp4)

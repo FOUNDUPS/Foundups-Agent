@@ -5,6 +5,7 @@ from threading import Lock
 import json
 import logging
 import math
+import os
 import re
 import time
 
@@ -400,7 +401,27 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
                 return {"rectified": False, "reason": "verification_gate_active"}
             pages = [p for p in _page_targets(port) if p.get("type") == "page"]
         except Exception:
-            return {"rectified": False, "reason": "cdp_targets_unavailable"}
+            auto_relaunch = os.getenv("YT_AUTO_RELAUNCH_STALLED_BROWSER", "true").strip().lower() in {
+                "1", "true", "yes", "on"
+            }
+            if not auto_relaunch or (callable(should_stop) and should_stop()):
+                return {"rectified": False, "reason": "cdp_targets_unavailable"}
+            try:
+                from modules.infrastructure.dependency_launcher.src.dae_dependencies import (
+                    launch_chrome,
+                    launch_edge,
+                )
+                ready, detail = (
+                    launch_edge() if browser == "edge" else launch_chrome(blank_window=True)
+                )
+                if not ready:
+                    return {"rectified": False, "reason": f"cdp_relaunch_failed:{detail}"}
+                time.sleep(2.0)
+                if VerificationGate(port)._path().exists():
+                    return {"rectified": False, "reason": "verification_gate_active"}
+                pages = [p for p in _page_targets(port) if p.get("type") == "page"]
+            except Exception:
+                return {"rectified": False, "reason": "cdp_targets_unavailable"}
         if any(_auth_page(str(p.get("url") or "")) for p in pages):
             return {"rectified": False, "reason": "auth_page_open"}
         non_glic_pages = [
@@ -486,8 +507,12 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
         edit_match = re.match(r"^https://studio\.youtube\.com/video/([\w-]{11})/edit", url)
         if edit_match:
             from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import DETAIL_SNAPSHOT_SCRIPT
-            from .ooda_activity_signal import try_discard_own_save_pending_draft
+            from .ooda_activity_signal import (
+                dismiss_passive_studio_promo_dialogs,
+                try_discard_own_save_pending_draft,
+            )
 
+            dismissed_promos = dismiss_passive_studio_promo_dialogs(driver)
             snap = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
             has_draft = driver.execute_script(
                 """
@@ -521,11 +546,14 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
             )
             driver.get(target_url)
             time.sleep(1.5)
-            return {
+            out = {
                 "rectified": True,
                 "action": "discarded_own_save_pending_draft" if discarded_own else "returned_from_clean_editor",
                 "url": str(getattr(driver, "current_url", target_url) or target_url),
             }
+            if dismissed_promos:
+                out["dismissed_promo_dialogs"] = dismissed_promos
+            return out
 
         # Case B: Studio 'Oops' Brand-Account URL/cookie mismatch page (zero user draft)
         from .ooda_activity_signal import is_studio_permission_oops_page
@@ -548,13 +576,16 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
         # Case C: Clean Studio channel catalog / dashboard / inbox (e.g. left on /videos/upload)
         chan_match = re.match(r"^https://studio\.youtube\.com/channel/(UC[\w-]{22})", url)
         if chan_match:
+            from .ooda_activity_signal import dismiss_passive_studio_promo_dialogs
+
+            dismissed_promos = dismiss_passive_studio_promo_dialogs(driver)
             busy_or_draft = False
             try:
                 busy_or_draft = bool(
                     driver.execute_script(
                         """
                         const modal = [...document.querySelectorAll('tp-yt-paper-dialog#dialog, dialog[open], [aria-modal="true"]')]
-                            .some(el => el.getClientRects?.().length && getComputedStyle(el).display !== 'none');
+                            .some(el => el.getClientRects?.().length && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden' && ((el.innerText || '').trim() !== ''));
                         const activeInput = document.activeElement?.matches?.('input,textarea,[contenteditable="true"]')
                             && ((document.activeElement.value || document.activeElement.textContent || '').trim() !== '');
                         return Boolean(modal || activeInput);
@@ -567,6 +598,8 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
                 return {"rectified": False, "reason": "catalog_dialog_or_input_active", "url": url}
 
             extra_meta = {}
+            if dismissed_promos:
+                extra_meta["dismissed_promo_dialogs"] = dismissed_promos
             if closed_aux_count:
                 extra_meta["closed_auxiliary_tabs"] = closed_aux_count
             if spawned_zero_page:
@@ -586,7 +619,36 @@ def rectify_safe_studio_stall(browser: str, *, should_stop=None, driver=None) ->
             action_name = "spawned_studio_tab_from_zero_page" if spawned_zero_page else "verified_clean_studio_surface"
             return {"rectified": True, "action": action_name, "url": url, **extra_meta}
 
-        return {"rectified": False, "reason": "unrecognized_studio_surface", "url": url}
+        # Case D: Idle non-channel Studio subpage (e.g. /post/<id>/comments/inbox or Studio root) with zero active draft/dialog
+        from .ooda_activity_signal import dismiss_passive_studio_promo_dialogs
+
+        dismissed_sub_promos = dismiss_passive_studio_promo_dialogs(driver)
+        sub_busy = False
+        try:
+            sub_busy = bool(
+                driver.execute_script(
+                    """
+                    const shown = el => el.getClientRects?.().length && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+                    const modal = [...document.querySelectorAll('tp-yt-paper-dialog#dialog, dialog[open], [aria-modal="true"]')]
+                        .some(el => shown(el) && ((el.innerText || '').trim() !== ''));
+                    const draft = [...document.querySelectorAll('ytcp-comment-creator textarea, ytcp-comment-creator [contenteditable="true"], textarea, [contenteditable="true"]')]
+                        .some(el => shown(el) && ((el.value || el.textContent || '').trim() !== ''));
+                    return Boolean(modal || draft);
+                    """
+                )
+            )
+        except Exception:
+            sub_busy = True
+        if sub_busy:
+            return {"rectified": False, "reason": "studio_subpage_dialog_or_draft_active", "url": url}
+
+        driver.get("https://studio.youtube.com/")
+        time.sleep(1.5)
+        cur_url = str(getattr(driver, "current_url", "https://studio.youtube.com/") or "https://studio.youtube.com/")
+        out_d = {"rectified": True, "action": "returned_from_idle_studio_subpage", "url": cur_url}
+        if dismissed_sub_promos:
+            out_d["dismissed_promo_dialogs"] = dismissed_sub_promos
+        return out_d
     except Exception as exc:
         return {"rectified": False, "reason": f"rectify_error:{type(exc).__name__}"}
     finally:

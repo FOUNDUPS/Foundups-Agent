@@ -105,6 +105,8 @@ def acquire_owned_livestream(
     ffmpeg_location: Optional[str] = None,
     ytdlp_path: Optional[str] = None,
     metadata_fetcher: Optional[Callable[[str], Mapping[str, Any]]] = None,
+    allow_studio_dom_export: bool = False,
+    should_stop: Optional[Callable[[], bool]] = None,
 ) -> dict[str, Any]:
     """Verify first-party ownership and cache <=max_dim H.264/AAC MP4 + JSON3 captions on PC."""
     vid = str(video_id or "").strip()
@@ -120,6 +122,10 @@ def acquire_owned_livestream(
     cache_root.mkdir(parents=True, exist_ok=True)
     mp4_path = cache_root / f"{vid}.mp4"
 
+    def _is_auth_gate_msg(msg: str) -> bool:
+        low = (msg or "").lower()
+        return "sign in to confirm" in low or "--cookies" in low
+
     exe: Optional[str] = None
     if metadata_fetcher is not None:
         info = dict(metadata_fetcher(vid))
@@ -131,7 +137,15 @@ def acquire_owned_livestream(
             timeout=60, creationflags=_SUBPROCESS_FLAGS,
         )
         if proc.returncode != 0:
-            raise RuntimeError(f"yt-dlp metadata preflight failed for {vid}: {(proc.stderr or '')[-400:]}")
+            err_tail = (proc.stderr or "")[-400:]
+            if allow_studio_dom_export and channel_key and _is_auth_gate_msg(err_tail):
+                from .live_stream_harvester import export_own_video_via_studio_dom
+
+                return export_own_video_via_studio_dom(
+                    vid, channel_key=channel_key, expected_channel_id=owner_channel_id,
+                    cache_dir=cache_root, should_stop=should_stop,
+                )
+            raise RuntimeError(f"yt-dlp metadata preflight failed for {vid}: {err_tail}")
         info = json.loads(proc.stdout)
 
     actual_ch = str(info.get("channel_id") or "").strip()
@@ -168,7 +182,17 @@ def acquire_owned_livestream(
         if ff_dir:
             cmd.extend(["--ffmpeg-location", ff_dir])
         cmd.append(f"https://www.youtube.com/watch?v={vid}")
-        run_media_cmd(cmd, timeout=900)
+        try:
+            run_media_cmd(cmd, timeout=900)
+        except Exception as dl_exc:
+            if allow_studio_dom_export and channel_key and _is_auth_gate_msg(str(dl_exc)):
+                from .live_stream_harvester import export_own_video_via_studio_dom
+
+                return export_own_video_via_studio_dom(
+                    vid, channel_key=channel_key, expected_channel_id=owner_channel_id,
+                    cache_dir=cache_root, should_stop=should_stop,
+                )
+            raise
 
     probe = probe_media_artifact(mp4_path)
     v_info = probe.get("video") or {}

@@ -503,6 +503,24 @@ class MultiChannelCoordinator:
                 return 0
 
             logger.info(f"[ROTATE] Connected to Edge on port {edge_port} (with retry)")
+            # Bind Edge to its active Studio tab without closing internal Edge NTP pre-render handles
+            # (closing the active handle on a VerificationGate-wrapped driver invalidates current_window_handle).
+            try:
+                from urllib.parse import urlsplit as _urlsplit
+                handles = list(edge_driver.window_handles or [])
+                if len(handles) > 1:
+                    studio_h = None
+                    for h in handles:
+                        edge_driver.switch_to.window(h)
+                        cur_u = str(edge_driver.current_url or "").strip()
+                        if _urlsplit(cur_u).hostname == "studio.youtube.com":
+                            studio_h = h
+                            break
+                    if studio_h is not None:
+                        edge_driver.switch_to.window(studio_h)
+                        logger.info("[ROTATE] [Edge] Focused active studio.youtube.com window handle")
+            except Exception as tab_err:
+                logger.debug(f"[ROTATE] [Edge] Tab focus pre-check skipped: {tab_err}")
             edge_swapper = TarsAccountSwapper(edge_driver)
 
         except Exception as e:

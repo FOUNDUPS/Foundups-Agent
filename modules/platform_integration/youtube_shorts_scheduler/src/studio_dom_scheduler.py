@@ -172,7 +172,24 @@ def _preapply_scheduled_filter_for_cycle(
         if (btn) (btn.querySelector('button') || btn).click();
         """
     )
-    sleep_fn(2.0)
+    for _ in range(12):
+        sleep_fn(0.5)
+        settled = driver.execute_script(
+            """
+            const loading = document.querySelector('tp-yt-paper-progress:not([hidden]), ytcp-animatable[loading]');
+            if (loading && loading.getClientRects && loading.getClientRects().length) return false;
+            const rows = [...document.querySelectorAll('ytcp-video-row')];
+            if (!rows.length) return !!document.querySelector('ytcp-video-section-content');
+            return rows.every(r => {
+                const cell = r.querySelector('div.tablecell-visibility');
+                const txt = ((cell && cell.innerText) || '').trim().toLowerCase();
+                return !txt || txt.includes('scheduled');
+            });
+            """
+        )
+        if not isinstance(settled, bool) or settled:
+            break
+    sleep_fn(1.0)
     return True
 
 
@@ -189,7 +206,7 @@ def _release_lease_to_shorts(
     if not (release_dae_lease and has_handoff_api and lease is not None):
         return not has_handoff_api
     driver.get(f"https://studio.youtube.com/channel/{channel_id}/videos/short")
-    for _ in range(20):
+    for _ in range(30):
         sleep_fn(0.5)
         if _is_clean_shorts_catalog(driver, handle, channel_id):
             return bool(command_queue.finish_studio_handoff(lease, catalog_verified=True))
@@ -256,6 +273,7 @@ def schedule_video_via_studio_dom(
         command_queue = OperatorCommandQueue(None)
 
     lease: Optional[Dict[str, Any]] = None
+    acquired_own_lease = False
     has_handoff_api = hasattr(command_queue, "studio_handoff") and hasattr(command_queue, "pause_studio")
     if has_handoff_api:
         existing_lease = command_queue.studio_handoff(browser)
@@ -271,6 +289,7 @@ def schedule_video_via_studio_dom(
             lease = command_queue.pause_studio(
                 browser, channel_id, clean_ids[0], handle, reason="operator_edit"
             )
+            acquired_own_lease = lease is not None
 
     owns_driver = False
     if driver_factory is None:
@@ -287,9 +306,16 @@ def schedule_video_via_studio_dom(
     if driver is None:
         raise StudioScheduleBlocked("browser_attach_failed")
 
+    entered_scheduler_cycle = False
     try:
         if driver.current_window_handle != handle:
             driver.switch_to.window(handle)
+        if owns_driver:
+            from modules.communication.livechat.src.ooda_activity_signal import (
+                dismiss_passive_studio_promo_dialogs,
+            )
+
+            dismiss_passive_studio_promo_dialogs(driver)
 
         if read_native_channel_id(driver) != channel_id:
             align_fn = confirm_channel_fn or getattr(channel_config, "confirm_index_catalog_channel", None)
@@ -344,6 +370,7 @@ def schedule_video_via_studio_dom(
         cycle_res: Optional[Dict[str, Any]] = None
         while True:
             try:
+                entered_scheduler_cycle = True
                 cycle_res = asyncio.run(
                     scheduler.run_scheduling_cycle(
                         max_videos=len(clean_ids),
@@ -353,6 +380,7 @@ def schedule_video_via_studio_dom(
                 )
                 break
             except TimeoutError as lock_exc:
+                entered_scheduler_cycle = False
                 msg = str(lock_exc)
                 if ("scheduling_channel_busy" in msg or "runtime_operation_lock_timeout" in msg) and time.monotonic() < deadline:
                     sleep_fn(0.75)
@@ -402,6 +430,16 @@ def schedule_video_via_studio_dom(
             scheduled=scheduled_rows,
             dae_lease_released=lease_released,
         )
+    except Exception:
+        if not entered_scheduler_cycle and (acquired_own_lease or release_dae_lease) and has_handoff_api and lease is not None:
+            try:
+                active_cid = read_native_channel_id(driver) or channel_id
+                _release_lease_to_shorts(
+                    driver, handle, active_cid, command_queue, lease, has_handoff_api, release_dae_lease, sleep_fn
+                )
+            except Exception:
+                pass
+        raise
     finally:
         if owns_driver and driver is not None:
             try:

@@ -346,3 +346,151 @@ def test_clear_cutaway_scheduling_hold_enqueues_clear_video_policy(tmp_path: Pat
     actions = {c["id"]: c for c in inbox["commands"]}
     assert actions[clear_id]["action"] == "clear_video_policy"
     assert actions[clear_id]["payload"] == {"policy_id": hold_id}
+
+
+def test_post_upload_schedule_error_persists_uploaded_unlisted_receipt_and_prevents_double_upload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import modules.platform_integration.youtube_shorts_scheduler.src.video_lab_daily_feeder as feeder
+
+    monkeypatch.setenv("YT_AUTOMATION_STOP_FILE", str(tmp_path / "ABSENT_STOP"))
+    ch_entry = {"key": "antifafm", "id": "UCVSmg5aOhP4tnQ9KFUg97qA", "timezone": "Asia/Tokyo"}
+    fake_cand = {
+        "strategy": "antifafm_song_catalog",
+        "content_type": "short",
+        "source_channel_key": "antifafm",
+        "source_id": "e048a97e-71af-4d81-b9c5-2669f7908a11",
+        "lineage_key": "song:e048a97e-71af-4d81-b9c5-2669f7908a11:lego_short",
+        "title_seed": "#FFCPLN love Song — UnDaoDu",
+        "source_title": "#FFCPLN love Song",
+        "topic_tags": ["antifaFM", "UnDaoDu"],
+        "pc_media_ready": True,
+    }
+    monkeypatch.setattr(feeder, "discover_channel_mint_candidate", lambda *_a, **_kw: dict(fake_cand))
+
+    def _fake_render(*, out_mp4: Path, **_kw: Any) -> Dict[str, Any]:
+        out_mp4.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"0102" * 64)
+        return {"output_video_sha256": "b1c55b6dcff02846beeaed0a75b4a50943c24313f688d167bc004766c4b48201", "youtube_chapters": ""}
+
+    monkeypatch.setattr(feeder, "render_mint_candidate_media", _fake_render)
+    uploads: List[Dict[str, Any]] = []
+
+    def _fake_up(**kw: Any) -> Any:
+        uploads.append(kw)
+        return SimpleNamespace(video_id="qIOO5ZgXK2Y")
+
+    def _fail_sched(**_kw: Any) -> Any:
+        raise StudioScheduleError("studio_schedule_unverified:calendar_inventory_or_legacy_claim_unresolved")
+
+    led = DailyFeederLedger(tmp_path / "feeder_ledger.json")
+    now = datetime(2026, 12, 27, 11, 43, tzinfo=timezone.utc)
+    res = execute_daily_channel_mint(
+        ch_entry,
+        staging_dir=tmp_path / "staged",
+        ledger=led,
+        scheduler_mem_dir=tmp_path / "sched",
+        upload_to_studio=True,
+        announce_on_social=False,
+        uploader_fn=_fake_up,
+        scheduler_fn=_fail_sched,
+        now_utc=now,
+    )
+    assert res["ok"] is True
+    assert res["status"] == "uploaded_unlisted"
+    assert res["youtube_video_id"] == "qIOO5ZgXK2Y"
+    assert res["scheduled_receipt"]["deferred_to_phase3"] is True
+    assert led.unscheduled_mint_count("antifafm") == 1
+    assert led.can_mint_today("antifafm", channel_tz="Asia/Tokyo", now_utc=now)[0] is False
+
+    retry = execute_daily_channel_mint(
+        ch_entry,
+        staging_dir=tmp_path / "staged",
+        ledger=led,
+        scheduler_mem_dir=tmp_path / "sched",
+        upload_to_studio=True,
+        announce_on_social=False,
+        uploader_fn=_fake_up,
+        scheduler_fn=_fail_sched,
+        now_utc=now,
+    )
+    assert retry["status"] == "daily_quota_reached"
+    assert len(uploads) == 1
+
+
+def test_phase25_timeout_and_cancel_settle_worker_under_browser_lock_and_forward_should_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    import threading
+    import time
+    from modules.communication.livechat.src.auto_moderator_dae import AutoModeratorDAE
+    import modules.platform_integration.youtube_shorts_scheduler.src.video_lab_daily_feeder as feeder
+
+    monkeypatch.setenv("YT_AUTOMATION_STOP_FILE", str(tmp_path / "ABSENT_STOP"))
+    monkeypatch.setenv("YT_VIDEO_LAB_DAILY_FEEDER_ENABLED", "auto")
+    monkeypatch.setenv("YT_VIDEO_LAB_PHASE_TIMEOUT", "1")
+
+    # 1. Timeout inside _execute_video_lab_daily_feeder_phase signals stop_event and holds browser_lock until worker settles
+    lock = asyncio.Lock()
+    worker_started = threading.Event()
+    settlement_log: List[bool] = []
+
+    def _slow_cycle(**kw: Any) -> Dict[str, Any]:
+        stop_cb = kw["should_stop"]
+        worker_started.set()
+        deadline = time.monotonic() + 3.0
+        while not stop_cb() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        time.sleep(0.05)  # simulate teardown/lease release after timeout fired
+        settlement_log.append(lock.locked())
+        return {"ok": True, "channels": {}}
+
+    orig_run_cycle = feeder.run_daily_feeder_cycle
+    monkeypatch.setattr(feeder, "run_daily_feeder_cycle", _slow_cycle)
+    dae = SimpleNamespace(_live_stream_pending=False, _live_chat_active=False, _get_confirmed_live_channel=lambda: None)
+    t_res = asyncio.run(AutoModeratorDAE._execute_video_lab_daily_feeder_phase(dae, browser_name="chrome", browser_lock=lock))
+    assert t_res["status"] == "timeout"
+    assert settlement_log == [True]
+    assert lock.locked() is False
+
+    # 2. P0 live-stream cancellation signals stop_event and settles worker before releasing browser_lock
+    settlement_log.clear()
+    worker_started.clear()
+    monkeypatch.setenv("YT_VIDEO_LAB_PHASE_TIMEOUT", "30")
+
+    async def _cancel_mid_flight() -> None:
+        task = asyncio.create_task(AutoModeratorDAE._execute_video_lab_daily_feeder_phase(dae, browser_name="edge", browser_lock=lock))
+        while not worker_started.is_set():
+            await asyncio.sleep(0.01)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert lock.locked() is False
+
+    asyncio.run(_cancel_mid_flight())
+    assert settlement_log == [True]
+
+    # 3. run_daily_feeder_cycle forwards should_stop into execute_daily_channel_mint and aborts before uploader_fn
+    monkeypatch.setattr(feeder, "run_daily_feeder_cycle", orig_run_cycle)
+    ch_entry = {"key": "antifafm", "id": "UCVSmg5aOhP4tnQ9KFUg97qA", "browser": {"comment_browser": "edge"}, "roles": ["shorts"]}
+    monkeypatch.setattr("modules.infrastructure.shared_utilities.youtube_channel_registry.get_channels_readonly", lambda role=None: [ch_entry])
+    monkeypatch.setattr(feeder, "evaluate_channel_wsp15_spool_with_daily_feeder", lambda *_a, **_kw: {"wsp15_queue": [{"stage": "video_lab_daily_mint"}]})
+    monkeypatch.setattr(
+        feeder, "discover_channel_mint_candidate",
+        lambda *_a, **_kw: {"strategy": "antifafm_song_catalog", "content_type": "short", "source_channel_key": "antifafm", "source_id": "s1", "lineage_key": "song:s1:lego_short", "pc_media_ready": True},
+    )
+    stop_flag = {"active": False}
+
+    def _render_then_trip(*, out_mp4: Path, **_kw: Any) -> Dict[str, Any]:
+        out_mp4.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"0102" * 16)
+        stop_flag["active"] = True
+        return {"output_video_sha256": "a" * 64, "youtube_chapters": ""}
+
+    monkeypatch.setattr(feeder, "render_mint_candidate_media", _render_then_trip)
+    up_called: List[Any] = []
+    cyc = feeder.run_daily_feeder_cycle(
+        browser="edge", upload_to_studio=True, ledger=DailyFeederLedger(tmp_path / "stop_led.json"),
+        should_stop=lambda: stop_flag["active"], uploader_fn=lambda **kw: up_called.append(kw),
+    )
+    assert cyc["channels"]["antifafm"]["status"] == "deferred_stop_or_live"
+    assert up_called == []

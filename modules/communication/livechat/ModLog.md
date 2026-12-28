@@ -1,3 +1,29 @@
+## 2026-12-28 — Non-Destructive Edge Studio Handle Focus Under `VerificationGate` (`YT-DAE-S21c`)
+
+- **`src/multi_channel_coordinator.py`**: Switched `_run_edge_engagement` to focus the active `studio.youtube.com` window handle without calling `.close()` on Edge 159's internal `type='other'` pre-render NTP handle (`VerificationGate.execute` probes `current_window_handle` before dispatching `SWITCH_TO_WINDOW`, so closing the active handle first caused `NoSuchWindowException` -> `verification_observation_unavailable`). WSP 15, 22, 91, 97.
+
+## 2026-12-28 — Edge Studio Tab Focus & Automatic MSN/NTP Tab Pruning (`YT-DAE-S21`)
+
+- **`src/multi_channel_coordinator.py`**: Added post-attach Studio window focus and automatic `ntp.msn.com` / `edge://newtab` / `about:blank` tab closure in `_run_edge_engagement` (using `urlsplit(...).hostname`) so Edge comment engagement never hits `VerificationHandoff("verification_observation_unavailable")` on an auxiliary Edge startup tab. WSP 15, 22, 91, 97.
+
+## 2026-12-28 — Canonical Unresponded Filter on Inbox Verification & Subprocess Local Comment Timeout Propagation (`YT-DAE-S20`)
+
+- **`src/auto_moderator_dae.py`, `src/engagement_runner.py`**: Updated `_verify_studio_inbox_clear` to navigate with `STUDIO_FILTER` (`SORT_BY_NEWEST` + `COMMENT_CATEGORY_NOT_ENGAGED`) when not already on the channel inbox, and propagated `YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC=25` / `YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC=20` defaults to `run_skill.py` comment engagement subprocesses. WSP 15, 22, 91, 97.
+
+## 2026-12-28 — Idle Studio Subpage Rectification, Closed-Browser CDP Auto-Relaunch & 15m Unlimited Comment Slice (`YT-DAE-S19`)
+
+- **`src/studio_stall.py`**: Extended `rectify_safe_studio_stall` to auto-relaunch Edge (`:9223`) or Chrome (`:9222`) once via `launch_edge` / `launch_chrome` when `cdp_targets_unavailable` (`YT_AUTO_RELAUNCH_STALLED_BROWSER=true`), and added Case D so clean non-channel Studio subpages (such as `/post/<id>/comments/inbox` left open with zero active dialog or reply draft) return cleanly to `https://studio.youtube.com/`.
+- **`src/engagement_runner.py`, `src/community_monitor.py`**: Lowered default `COMMUNITY_UNLIMITED_TIMEOUT` from `3600s` to `900s` (`15m`) so 24/7 channel rotation never stalls for an hour on a single channel pass. WSP 15, 22, 84, 91, 97.
+
+## 2026-12-27 — `stop_active("scheduling")` Scope Alignment & Owned Worker Settlement Under `browser_lock` (`YT-DAE-S17b`)
+
+- **`src/auto_moderator_dae.py`**: Aligned `_execute_video_lab_daily_feeder_phase` deferral check from `stop_active("youtube")` (not in `automation_gates.stop_active`'s allowed scope tuple, causing fail-closed `True`) to `stop_active("scheduling") or stop_active("global")`; passed canonical `browser_name` (`"chrome"` / `"edge"`) to `studio_handoff` (distinguishing internal `"operator_edit"` transfers from foreign `012` drafts inside the worker); and added an owned `threading.Event` `stop_event` + `asyncio.shield` worker settlement loop so `browser_lock` never releases while the `to_thread` worker is still unwinding after `TimeoutError` or P0 `CancelledError`. WSP 22, 91, 97.
+
+## 2026-12-27 — Autonomous Video Creation Lab `PHASE 2.5` Hook & Studio `"Welcome"` Promo Dialog Auto-Dismissal (`YT-DAE-S17`)
+
+- **Per-Browser Video Creation Lab Execution & DAE Auto-Governor (`src/auto_moderator_dae.py`, `main.py`)**: Added `AutoModeratorDAE._execute_video_lab_daily_feeder_phase` (`PHASE 2.5`) inside `_browser_engagement_loop`, invoking `run_daily_feeder_cycle(browser=browser_name, upload_to_studio=True, acquire_missing_pc_video=True)` under `browser_lock` without binding `_active_studio` so `studio_dom_uploader` / `studio_dom_scheduler` own their `OperatorCommandQueue` lease cleanly, deferring on `stop_active("youtube"|"global")`, active `OperatorCommandQueue.studio_handoff`, or P0 live chat, and defaulting `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED=auto` in `main.py:monitor_youtube` so the DAE dynamically turns Video Creation Lab ON/OFF per channel.
+- **Passive Studio Onboarding Promo Dismissal & Glic Target Filtering (`src/ooda_activity_signal.py`, `src/studio_stall.py`)**: Added `is_glic_or_internal_browser_url` and `dismiss_passive_studio_promo_dialogs` (strictly allowlisted for input-free Studio welcome promos such as `ytcp-dialog#welcome-dialog` -> `"Continue"`), integrating it into `rectify_safe_studio_stall` so onboarding modals on saved editors do not hold Edge (`:9223`) as `unsaved_editor_draft_or_dialog` while preserving all real `012` drafts and action modals fail-closed. WSP 10, 15, 22, 50, 62, 84, 91, 97.
+
 ## 2026-12-27 — Passive COPPA Help Tab Cleanup, 0-Page CDP Recovery & Non-Comment Sibling Channel Pivot (`YT-DAE-S15`)
 
 - **Passive Auxiliary Tab Cleanup (`src/ooda_activity_signal.py`, `src/studio_stall.py`)**: Added `is_passive_auxiliary_tab_url` and `close_passive_auxiliary_tabs` to auto-close Studio-spawned `https://support.google.com/youtube/*` COPPA `"made for kids"` help video tabs and browser NTP tabs (`ntp.msn.com`, `chrome://newtab`, `edge://newtab`) while failing closed on any editor, auth, or operator watch tab.

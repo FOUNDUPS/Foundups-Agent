@@ -1,5 +1,10 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-27 — Completed LIVE harvester, Studio own-video exporter & multi-channel chronicle integration (`YT-DAE-S18`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests modules/platform_integration/youtube_shorts_scheduler/tests/test_s18_multi_channel_live_mashups.py -o addopts=""`
+Scope: Verified official YouTube Data API v3 completed-LIVE filtering (`actualEndTime`, `>=600s`, declarative `CX4oJw_IL6A` exclusion), `acquire_owned_livestream` -> `export_own_video_via_studio_dom` lease-guarded fallback, dynamic `source_archive_label` Part divider cards across `FoundUps`/`Move2Japan`/`UnDaoDu`/`antifaFM`, and 2-LIVE `1280x720` FFmpeg chronicle mashup rendering.
+
 ## 2026-12-25 — AntifaFM 300-song catalog rotation & LEGO/clip music-video factory offline suite (`S09A`)
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests -o addopts=""`

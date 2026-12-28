@@ -47,8 +47,10 @@ function rowThumbnailId(image) {
     const raw = image.getAttribute('src');
     if (!raw || !raw.startsWith('https://')) return null;
     const url = trustedRowUrl(raw, ['i.ytimg.com']);
-    return url && !url.search && !url.hash &&
-        (url.pathname.match(/^\/vi\/([A-Za-z0-9_-]{11})\/default\.jpg$/) || [])[1] || null;
+    if (!url || url.search || url.hash) return null;
+    const match = url.pathname.match(/^\/vi\/([A-Za-z0-9_-]{11})\/default\.jpg$/) ||
+        url.pathname.match(/^\/vi_webp\/([A-Za-z0-9_-]{11})\/default\.webp$/);
+    return match && match[1] || null;
 }
 function rowVideoMetadata(row) {
     const original = rowOriginalComment(row), ids = new Set(), urls = new Map(), titles = new Set();
@@ -85,9 +87,12 @@ function rowVideoMetadata(row) {
 function rowVideoIdentity(row) { return rowVideoMetadata(row).video_id; }
 function rowAuthorIdentity(row) {
     const original = rowOriginalComment(row);
+    const authorSelector = '#author-text, yt-formatted-string.author-text, a#name, .author-name, ytcp-comment-author';
     let identity = null;
-    for (const author of original.querySelectorAll('#author-text, yt-formatted-string.author-text, a#name, .author-name, ytcp-comment-author')) {
+    for (const author of original.querySelectorAll(authorSelector)) {
         if (!rowOwnsNode(row, original, author)) continue;
+        const outerAuthor = author.parentElement && author.parentElement.closest(authorSelector);
+        if (outerAuthor && rowOwnsNode(row, original, outerAuthor)) continue;
         const handle = (author.textContent || '').trim().replace(/\s+/g, ' ');
         if (!handle) continue;
         const link = author.matches('a[href]') ? author : author.querySelector('a[href]');
@@ -112,6 +117,27 @@ function rowContentElement(row) {
         for (const node of original.querySelectorAll(selector))
             if (rowOwnsNode(row, original, node)) return node;
     return null;
+}
+function rowContentText(node) {
+    if (!node) return '';
+    if (node.tagName === 'IMG') {
+        return typeof node.getAttribute === 'function' ? (node.getAttribute('alt') || '') : '';
+    }
+    if (node.childNodes && typeof node.childNodes.length === 'number') {
+        let out = '';
+        for (const child of Array.from(node.childNodes)) {
+            if (!child) continue;
+            if (child.nodeType === 3) out += child.nodeValue || '';
+            else if (child.nodeType === 1) out += rowContentText(child);
+        }
+        return out;
+    }
+    if (Array.isArray(node.children) && node.children.length) {
+        let out = typeof node.ownText === 'string' ? node.ownText : '';
+        for (const child of node.children) out += rowContentText(child);
+        return out;
+    }
+    return node.textContent || '';
 }
 
 function normalizedHandle(value) {
@@ -165,7 +191,7 @@ function matchesCommentTarget(row, expected) {
     const norm = value => (value || '').replace(/\s+/g, ' ').trim();
     const exact = value => (value || '').replace(/\r\n/g, '\n').trim();
     const text = rowContentElement(row), author = rowAuthorIdentity(row);
-    if (!text || !author || exact(text.textContent) !== exact(expected.text) ||
+    if (!text || !author || exact(rowContentText(text)) !== exact(expected.text) ||
         norm(author.author_handle).replace(/^@/, '') !== norm(expected.author_handle || expected.author_name).replace(/^@/, '')) return false;
     if (!expected._target_channel_id || !location.pathname.startsWith('/channel/' + expected._target_channel_id + '/')) return false;
     if (expected.channel_id && author.channel_id !== expected.channel_id) return false;
@@ -203,7 +229,7 @@ COMMENT_ROW_SCRIPT = r"""
 
                 // Use the same owned original-comment identity at extraction and Submit.
                 const contentText = rowContentElement(thread);
-                const text = contentText ? contentText.textContent.trim() : '';
+                const text = contentText ? rowContentText(contentText).trim() : '';
                 const author = rowAuthorIdentity(thread);
                 const authorName = author ? author.author_name : 'Unknown';
                 const authorHandle = author ? author.author_handle : 'Unknown';
@@ -306,8 +332,9 @@ COMMENT_ROW_SCRIPT = r"""
 
 def _log_row_context(data):
     logger.info(
-        "[DAE] Extracted comment by %s (ID: %s, len=%s)",
+        "[DAE] Extracted comment by %s (comment_id=%s, channel_id=%s, len=%s)",
         data.get("author_name"),
+        data.get("comment_id"),
         data.get("channel_id", "N/A"),
         len(data.get("text", "") or ""),
     )

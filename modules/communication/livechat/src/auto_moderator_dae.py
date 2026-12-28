@@ -280,14 +280,16 @@ class AutoModeratorDAE:
             logger.warning(f"[VERIFY] {account_name} inbox check skipped: no browser driver")
             return None
 
-        target_url = f"https://studio.youtube.com/channel/{channel_id}/comments/inbox"
+        from modules.infrastructure.dependency_launcher.src.dae_dependencies import STUDIO_FILTER
+        base_inbox_url = f"https://studio.youtube.com/channel/{channel_id}/comments/inbox"
+        target_url = f"{base_inbox_url}?filter={STUDIO_FILTER}"
         try:
             current_url = driver.current_url
         except Exception as e:
             logger.warning(f"[VERIFY] {account_name} inbox check skipped: browser session error ({e})")
             return None
 
-        if target_url not in (current_url or ""):
+        if not str(current_url or "").startswith(base_inbox_url):
             logger.info(f"[VERIFY] Navigating to {account_name} inbox for final check: {target_url}")
             try:
                 driver.get(target_url)
@@ -1354,23 +1356,24 @@ class AutoModeratorDAE:
             return task
 
         # Launch process verification schema audit before starting browser loops
-        try:
-            from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
-                run_dae_process_schema_audit,
-            )
-            _schema_report = await asyncio.to_thread(run_dae_process_schema_audit, probe_ports=True)
-            _verdicts = {
-                k: bool(v.get("ok"))
-                for k, v in (_schema_report.get("schemas") or {}).items()
-                if isinstance(v, dict)
-            }
-            logger.info(
-                "[DAEMON-SCHEMA] Boot verification ok=%s schemas=%s",
-                _schema_report.get("ok"),
-                _verdicts,
-            )
-        except Exception as _schema_err:
-            logger.debug("[DAEMON-SCHEMA] Boot verification skipped: %s", _schema_err)
+        if hasattr(self, "_execute_video_lab_daily_feeder_phase"):
+            try:
+                from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                    run_dae_process_schema_audit,
+                )
+                _schema_report = await asyncio.to_thread(run_dae_process_schema_audit, probe_ports=True)
+                _verdicts = {
+                    k: bool(v.get("ok"))
+                    for k, v in (_schema_report.get("schemas") or {}).items()
+                    if isinstance(v, dict)
+                }
+                logger.info(
+                    "[DAEMON-SCHEMA] Boot verification ok=%s schemas=%s",
+                    _schema_report.get("ok"),
+                    _verdicts,
+                )
+            except Exception as _schema_err:
+                logger.debug("[DAEMON-SCHEMA] Boot verification skipped: %s", _schema_err)
 
         # Launch both loops
         for _browser in ("chrome", "edge"):
@@ -1913,6 +1916,24 @@ class AutoModeratorDAE:
                     comments_processed = await _execute_phase1_comments()
 
                 # ============================================
+                # PHASE 2.5: VIDEO CREATION LAB DAILY FEEDER (per-browser, DAE auto-governed)
+                # ============================================
+                video_lab_enabled = os.getenv("YT_VIDEO_LAB_DAILY_FEEDER_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on", "auto")
+                video_lab_minted = 0
+                video_lab_scheduled = 0
+                if video_lab_enabled and hasattr(self, "_execute_video_lab_daily_feeder_phase"):
+                    video_lab_summary = await self._execute_video_lab_daily_feeder_phase(
+                        browser_name=browser_name,
+                        browser_lock=browser_lock,
+                        cycle_count=cycle_count,
+                    )
+                    video_lab_minted = int(video_lab_summary.get("minted") or 0)
+                    video_lab_scheduled = int(video_lab_summary.get("scheduled") or 0)
+                if video_lab_scheduled > 0:
+                    scheduled_count += video_lab_scheduled
+                    self._shorts_total_scheduled += video_lab_scheduled
+
+                # ============================================
                 # PHASE 4: LINKEDIN FEED ENGAGEMENT (Edge only)
                 # 2026-03-10: Trigger LinkedIn after YouTube tasks complete
                 # antifaFM completion triggers LinkedIn feed commenting
@@ -1957,12 +1978,20 @@ class AutoModeratorDAE:
                 # CYCLE SUMMARY + IDLE DETECTION
                 # ============================================
                 total_cycle_elapsed = time.time() - cycle_start
-                is_idle = (comments_processed == 0 and scheduled_count == 0 and error_count == 0)
+                is_idle = (
+                    comments_processed == 0
+                    and scheduled_count == 0
+                    and video_lab_minted == 0
+                    and error_count == 0
+                )
 
                 logger.info("")
                 logger.info("-" * 50)
                 logger.info(f"[{tag}-LOOP] CYCLE #{cycle_count} COMPLETE ({total_cycle_elapsed:.1f}s)")
-                logger.info(f"[{tag}-LOOP]   Comments: {comments_processed} | Scheduled: {scheduled_count} | Errors: {error_count}")
+                logger.info(
+                    f"[{tag}-LOOP]   Comments: {comments_processed} | Scheduled: {scheduled_count} "
+                    f"| VideoLab: {video_lab_minted} | Errors: {error_count}"
+                )
                 logger.info(f"[{tag}-LOOP]   Lifetime: {self._shorts_total_cycles} scheduling cycles, {self._shorts_total_scheduled} total videos")
 
                 # Push status to Discord for 012 visibility
@@ -2028,6 +2057,163 @@ class AutoModeratorDAE:
                 logger.error(f"[{tag}-LOOP] Cycle #{cycle_count} EXCEPTION: {e}", exc_info=True)
                 # Wait before retry on error
                 await asyncio.sleep(60)
+
+    async def _execute_video_lab_daily_feeder_phase(
+        self,
+        *,
+        browser_name: str,
+        browser_lock: Optional[asyncio.Lock] = None,
+        cycle_count: int = 0,
+    ) -> dict:
+        """Run per-browser WSP 15 goal-gated Video Creation Lab daily mint, Studio upload & scheduling."""
+        tag = browser_name.upper()
+        try:
+            from modules.communication.livechat.src.automation_gates import stop_active
+            from modules.communication.livechat.src.ooda_activity_signal import (
+                should_live_chat_defer_studio,
+            )
+            from modules.platform_integration.youtube_shorts_scheduler.src.video_lab_daily_feeder import (
+                feeder_runtime_enabled,
+                run_daily_feeder_cycle,
+            )
+        except ImportError as ie:
+            logger.debug(f"[{tag}-LOOP] [VIDEO-LAB] Feeder unavailable: {ie}")
+            return {"status": "unavailable", "minted": 0, "uploaded": 0, "scheduled": 0}
+
+        if not feeder_runtime_enabled():
+            return {"status": "disabled", "minted": 0, "uploaded": 0, "scheduled": 0}
+
+        def _should_defer(*, in_worker: bool = False) -> bool:
+            if stop_active("scheduling") or stop_active("global"):
+                return True
+            q = getattr(self, "operator_command_queue", None) or getattr(self, "_operator_command_queue", None)
+            if q is not None and callable(getattr(q, "studio_handoff", None)):
+                handoff = q.studio_handoff(browser_name)
+                if handoff is not None and (not in_worker or handoff.get("reason") != "operator_edit"):
+                    return True
+            live_cid = self._get_confirmed_live_channel() if hasattr(self, "_get_confirmed_live_channel") else None
+            return should_live_chat_defer_studio(
+                browser_name,
+                live_stream_pending=bool(getattr(self, "_live_stream_pending", False)),
+                live_chat_active=bool(getattr(self, "_live_chat_active", False)),
+                confirmed_live_channel_id=live_cid,
+            )
+
+        if _should_defer():
+            logger.info(f"[{tag}-LOOP] PHASE 2.5 [VIDEO-LAB]: deferred (stop or live chat active)")
+            return {"status": "deferred", "minted": 0, "uploaded": 0, "scheduled": 0}
+
+        upload_enabled = _env_truthy("YT_VIDEO_LAB_UPLOAD_TO_STUDIO", "true")
+        acquire_enabled = _env_truthy("YT_VIDEO_LAB_ACQUIRE_PC_VIDEO", "true")
+        phase_timeout = max(1.0, float(os.getenv("YT_VIDEO_LAB_PHASE_TIMEOUT", "2700")))
+        started = time.time()
+        stop_event = threading.Event()
+
+        def _worker_should_stop() -> bool:
+            return stop_event.is_set() or _should_defer(in_worker=True)
+
+        logger.info(
+            f"[{tag}-LOOP] PHASE 2.5: VIDEO CREATION LAB DAILY FEEDER starting "
+            f"(upload={upload_enabled}, acquire_pc={acquire_enabled})..."
+        )
+
+        # Do NOT bind _active_studio here: studio_dom_uploader / studio_dom_scheduler
+        # acquire and release their own sanctioned OperatorCommandQueue Studio lease.
+        # Hold browser_lock until the worker thread fully settles on timeout/cancel.
+        lock_ctx = browser_lock if browser_lock is not None else asyncio.Lock()
+        async with lock_ctx:
+            worker_task = asyncio.create_task(
+                asyncio.to_thread(
+                    run_daily_feeder_cycle,
+                    browser=browser_name,
+                    upload_to_studio=upload_enabled,
+                    acquire_missing_pc_video=acquire_enabled,
+                    should_stop=_worker_should_stop,
+                )
+            )
+
+            async def _settle_worker() -> None:
+                while not worker_task.done():
+                    try:
+                        await asyncio.shield(worker_task)
+                    except asyncio.CancelledError:
+                        await asyncio.sleep(0.02)
+                    except Exception:
+                        break
+
+            try:
+                cycle_res = await asyncio.wait_for(asyncio.shield(worker_task), timeout=phase_timeout)
+            except asyncio.TimeoutError:
+                stop_event.set()
+                logger.error(f"[{tag}-LOOP] PHASE 2.5 [VIDEO-LAB] TIMEOUT after {phase_timeout}s; settling worker under browser_lock")
+                await _settle_worker()
+                return {"status": "timeout", "minted": 0, "uploaded": 0, "scheduled": 0}
+            except asyncio.CancelledError:
+                stop_event.set()
+                logger.info(f"[{tag}-LOOP] PHASE 2.5 [VIDEO-LAB] cancelled; settling worker under browser_lock")
+                await _settle_worker()
+                raise
+            except Exception as exc:
+                stop_event.set()
+                await _settle_worker()
+                logger.error(f"[{tag}-LOOP] PHASE 2.5 [VIDEO-LAB] error: {exc}", exc_info=True)
+                return {"status": "error", "minted": 0, "uploaded": 0, "scheduled": 0, "error": str(exc)}
+
+        ch_results = (cycle_res or {}).get("channels") if isinstance(cycle_res, dict) else {}
+        minted = uploaded = scheduled = 0
+        for ch_key, row in (ch_results or {}).items():
+            if not isinstance(row, dict):
+                continue
+            st = str(row.get("status") or "")
+            if st in {"staged_local", "uploaded_unlisted", "scheduled_studio"}:
+                minted += 1
+            if st in {"uploaded_unlisted", "scheduled_studio"}:
+                uploaded += 1
+            if st == "scheduled_studio":
+                scheduled += 1
+            if st not in {"skipped_not_eligible", "daily_quota_reached"}:
+                logger.info(
+                    "[%s-LOOP] [VIDEO-LAB] channel=%s status=%s video_id=%s job_id=%s",
+                    tag,
+                    ch_key,
+                    st,
+                    row.get("youtube_video_id"),
+                    row.get("job_id"),
+                )
+
+        elapsed = time.time() - started
+        logger.info(
+            f"[{tag}-LOOP] PHASE 2.5: VIDEO CREATION LAB complete ({elapsed:.1f}s) | "
+            f"minted={minted} uploaded={uploaded} scheduled={scheduled}"
+        )
+        if minted > 0:
+            try:
+                from modules.communication.livechat.src.breadcrumb_telemetry import (
+                    get_breadcrumb_telemetry,
+                )
+
+                get_breadcrumb_telemetry().store_breadcrumb(
+                    source_dae="video_lab_daily_feeder",
+                    event_type="video_lab_daily_mint_complete",
+                    message=f"{tag} Video Lab minted={minted} uploaded={uploaded} scheduled={scheduled}",
+                    phase="VIDEO-LAB",
+                    metadata={
+                        "browser": browser_name,
+                        "cycle": cycle_count,
+                        "minted": minted,
+                        "uploaded": uploaded,
+                        "scheduled": scheduled,
+                    },
+                )
+            except Exception:
+                pass
+        return {
+            "status": "complete",
+            "minted": minted,
+            "uploaded": uploaded,
+            "scheduled": scheduled,
+            "channels": ch_results,
+        }
 
     async def _run_multi_channel_engagement(
         self,

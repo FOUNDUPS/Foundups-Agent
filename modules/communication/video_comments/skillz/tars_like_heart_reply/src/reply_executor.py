@@ -372,7 +372,9 @@ class BrowserReplyExecutor:
                 const associated = rowOwnsNode(row, original, host) && toolbar && actions &&
                     toolbar.matches('div#toolbar.style-scope.ytcp-comment-action-buttons') &&
                     actions.matches('ytcp-comment-action-buttons#action-buttons') && rowOwnsNode(row, original, actions) &&
-                    button && button.parentElement.parentElement === host &&
+                    button && (button.parentElement.parentElement === host ||
+                        (button.parentElement.parentElement && button.parentElement.parentElement.tagName === 'DIV' &&
+                         button.parentElement.parentElement.parentElement === host)) &&
                     host.getAttribute('aria-expanded') !== 'false' && button.getAttribute('aria-expanded') !== 'false';
                 const existing = Array.from(row.querySelectorAll('ytcp-comment-replies, [class*="replies-renderer"]'))
                     .some(container => container.querySelector('[id="content-text"], ytcp-comment, ytcp-comment-view, ytcp-comment-view-model'));
@@ -414,7 +416,7 @@ class BrowserReplyExecutor:
                     (authorUrl.pathname.match(/^\/channel\/([^/]+)/) || [])[1];
                 const owner = reply.querySelector('[class*="creator-badge"], [aria-label*="owner"], [aria-label*="Owner"]');
                 if (((owner && channel === expected._target_channel_id) || (!link && modernCreator(reply, id))) &&
-                    exact(text.textContent) === exact(draft)) matching.push(id);
+                    exact(rowContentText(text)) === exact(draft)) matching.push(id);
             }
             return {complete: true, ids: ids, matching_ids: matching};
         ''', selector, expected, reply_text)

@@ -4,6 +4,11 @@
 **Domain**: `communication/`  
 **WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 84, WSP 91, WSP 97, WSP 99
 
+## 2026-12-27 — First-Party Completed LIVE Harvester, Studio Own-Video Exporter & Channel-Dynamic Chronicles (`YT-DAE-S18`)
+
+- Added `src/live_stream_harvester.py` (`349` lines, `<500` per WSP 62) with `discover_completed_channel_lives`, `load_or_refresh_live_streams_catalog` (3-quota-unit official YouTube Data API v3 discovery of completed `was_live` broadcasts `>= 600s` across `FoundUps`, `UnDaoDu`, `Move2Japan`, and `antifaFM` with declarative `excluded_source_ids` and 6h TTL cache), and `export_own_video_via_studio_dom` (first-party YouTube Studio `Options ⋮ -> Download` MP4 exporter under `OperatorCommandQueue` Studio lease + CDP `Browser.setDownloadBehavior`).
+- Updated `src/livestream_condenser.py` (`acquire_owned_livestream(..., allow_studio_dom_export=...)`) to delegate cleanly to `export_own_video_via_studio_dom` when `yt-dlp` requests interactive sign-in (never bypassing anti-bot gates); replaced hardcoded `"UnDaoDu First-Party Archive"` in `src/multi_source_chronicle.py` with dynamic `source_archive_label`; and changed the fallback act headline in `src/condensed_stage_renderer.py` from `"Live Session Highlights"` to `"Live Session Dialogue"`. WSP 22, 50, 62, 84, 91, 97.
+
 ## 2026-12-25 — AntifaFM 300-Song Catalog Rotation & LEGO / Clip Music-Video Factory (`S09A`)
 
 - Added `src/antifafm_song_catalog.py` (`318` lines, `<500` per WSP 62) joining local `suno_audio_cache/*.mp3` with `ffcpln_lyrics.db` and `lyrics_cache.db` millisecond Whisper-STT karaoke cues, plus `AntifaFMSongRotationLedger` for non-repeating per-format epoch rotation across the ~300-song `antifaFM.com` catalog.

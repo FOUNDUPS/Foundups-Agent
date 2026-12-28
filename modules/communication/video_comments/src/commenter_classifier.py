@@ -201,7 +201,13 @@ class CommenterClassifier:
         if self._livechat_memory is None:
             try:
                 from modules.communication.livechat.src.chat_memory_manager import ChatMemoryManager
-                memory_dir = Path(__file__).parent.parent.parent / "livechat" / "memory"
+                repo_memory_dir = Path(__file__).resolve().parents[4] / "memory"
+                module_memory_dir = Path(__file__).parent.parent.parent / "livechat" / "memory"
+                memory_dir = (
+                    repo_memory_dir
+                    if (repo_memory_dir / "chat_logs.db").exists()
+                    else module_memory_dir
+                )
                 if memory_dir.exists():
                     self._livechat_memory = ChatMemoryManager(str(memory_dir))
                     logger.info("[CLASSIFIER] Livechat memory bridge connected (Training Mode)")
@@ -383,7 +389,7 @@ class CommenterClassifier:
         moderator_db = self._get_moderator_db()
         if moderator_db:
             try:
-                is_mod, mod_name = moderator_db.is_moderator(user_id)
+                is_mod, mod_name = moderator_db.is_moderator(user_id, username=username)
                 if is_mod:
                     logger.info(f"[CLASSIFIER] @{mod_name or username} → 2🖐️ (Moderator - confidence: 1.0)")
 

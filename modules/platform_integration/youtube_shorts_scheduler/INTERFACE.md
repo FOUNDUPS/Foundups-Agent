@@ -1,5 +1,24 @@
 # YouTube Shorts Scheduler - Interface Documentation
 
+## Multi-Channel LIVE Mashups & Dynamic Dual-Pipe (`upload` <-> `short`) Pivot (`src.video_lab_live_mashup`, `src.video_lab_feeder_policy`, `src.dae_vitals`) — 2026-12-27
+
+- **`resolve_dynamic_content_type(profile, *, shorts_scheduled=None, uploads_scheduled=None, min_scheduled_per_pipe=20) -> str`**:
+  - Evaluates `profile["supported_content_types"]` (e.g. `["short", "upload"]` on `antifaFM`, `Move2Japan`, `FoundUps`, `UnDaoDu`; `["short"]` on `HornetHunter`; disabled on `us_story_time`) against observed per-pipe scheduled counts and pivots dynamically to whichever pipe has the larger deficit below `min_scheduled_per_pipe` (`20`).
+- **`resolve_or_acquire_candidate_media(candidate, *, video_cache_dir, acquire_missing=False, allow_studio_dom_export=True, max_duration_sec=28800, acquire_fn=None) -> tuple[bool, dict]`**:
+  - Resolves single-LIVE and multi-LIVE (`source_ids=[...]`, `2..3` distinct owned completed `was_live` broadcasts) cache paths in `memory/video_cache/<video_id>.mp4`, falling back from `yt-dlp` to first-party Creator YouTube Studio `Options (⋮) -> Download` (`export_own_video_via_studio_dom`) under an `OperatorCommandQueue` Studio lease without ever bypassing anti-bot challenges.
+- **`discover_channel_mint_candidate(..., live_catalog=None, target_content_type=None) -> Optional[dict]`**:
+  - Merges completed `was_live` broadcasts from `memory/video_lab/live_streams_catalog.json` (`live_stream_harvester.load_or_refresh_live_streams_catalog`) with `memory/video_index`, enforces declarative `excluded_source_ids` (e.g. `CX4oJw_IL6A`), `exclude_keywords` (e.g. `["hentai"]` on `FoundUps`), and topic routing (`hornet`/`suzumebachi` -> `HornetHunter`), and emits `multi_live_mashup=True` (`multi_live:<a>+<b>`) when `>= 2` distinct channel-appropriate LIVEs are eligible on `content_type="upload"`.
+- **`get_priority_historical_unindexed_video_ids(..., live_catalog_path=None) -> list[str]`**:
+  - Feeds unindexed completed `was_live` video IDs from `memory/video_lab/live_streams_catalog.json` across `FoundUps`, `UnDaoDu`, `Move2Japan`, and `antifaFM` into Phase 2 `StudioAskIndexer` (`upload` pass).
+
+## Browser-Scoped Daily Feeder & DAE Auto-Governor (`src.video_lab_daily_feeder`) — 2026-12-27
+
+- **`feeder_runtime_mode(override=None) -> str`** (`"off"` | `"auto"` | `"force"`):
+  - Default `"off"` when `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED` is unset (preserving offline unit tests & library imports); `main.py:monitor_youtube` defaults `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED="auto"` so the DAE dynamically turns Video Creation Lab ON when a channel's scheduled pipe (`< 20`) or unlisted reserve (`< min_unlisted_buffer`) needs replenishment and turns it OFF when the pipe & reserve are healthy, when `unlisted_backlog >= max_unlisted_backlog` (`12`), during `DailyFeederLedger` exponential failure backoff / daily failure cap (`3`), or when free disk drops below `min_free_disk_gb` (`8.0 GiB`).
+- **`run_daily_feeder_cycle(*, role="shorts", browser=None, upload_to_studio=False, acquire_missing_pc_video=None, schedule_on_studio=None, announce_on_social=None, policy=None, ledger=None, should_stop=None, uploader_fn=None, scheduler_fn=None, social_announcer_fn=None, now_utc=None) -> dict`**:
+  - Filters registered channels to `browser` (`"chrome"` or `"edge"`) when supplied so each `AutoModeratorDAE` browser loop mints, uploads, and schedules only its own channels under its own `browser_lock`.
+  - Defaults `acquire_missing_pc_video=True` when `upload_to_studio=True` (`YT_VIDEO_LAB_ACQUIRE_PC_VIDEO`), honors cooperative `should_stop`, and isolates per-channel failures as `status="mint_or_upload_failed"` while recording `DailyFeederLedger.record_failure` backoff.
+
 ## Direct Studio Video Upload Scheduler & `16:9` Mashup Renderer (`src.studio_dom_scheduler`, `src.video_lab_mint_renderer`) — 2026-12-26
 
 - **`schedule_video_via_studio_dom(*, channel_key, video_ids, content_type="upload", update_metadata=False, dry_run=False, tracker_storage_dir=None, release_dae_lease=True, lock_wait_sec=30.0, ...) -> StudioDomScheduleResult`**:

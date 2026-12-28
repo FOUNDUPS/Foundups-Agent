@@ -1208,7 +1208,11 @@ def evaluate_channel_wsp15_spool(
         "channel_id": channel_id,
         "channel_key": channel_key,
         "channel_name": channel_entry.get("name") or channel_key,
-        "browser": (channel_entry.get("browser") or {}).get("preferred_browser", "chrome"),
+        "browser": (
+            (channel_entry.get("browser") or {}).get("preferred_browser")
+            or (channel_entry.get("browser") or {}).get("comment_browser")
+            or ("edge" if (channel_entry.get("browser") or {}).get("preferred_port") == 9223 else "chrome")
+        ),
         "evaluated_at": datetime.now(timezone.utc).isoformat(),
         "evaluated_at_ts": now_val,
         "comments": {
@@ -1255,7 +1259,21 @@ def refresh_all_channels_memex(
         prev_row = prev_channels.get(key) if isinstance(prev_channels.get(key), dict) else {}
         prev_ct = (prev_row.get("completion_timeout") or {}) if isinstance(prev_row, dict) else {}
         prev_audits = prev_row.get("archived_audits") if isinstance(prev_row.get("archived_audits"), dict) else None
-        ev = evaluate_channel_wsp15_spool(ch, scheduler_mem_dir=scheduler_mem_dir, index_root=index_root, now_ts=now_val)
+        ev = None
+        try:
+            from .video_lab_daily_feeder import (
+                evaluate_channel_wsp15_spool_with_daily_feeder,
+                feeder_runtime_enabled,
+            )
+
+            if feeder_runtime_enabled():
+                ev = evaluate_channel_wsp15_spool_with_daily_feeder(
+                    ch, scheduler_mem_dir=scheduler_mem_dir, index_root=index_root, now_ts=now_val
+                )
+        except Exception:
+            ev = None
+        if ev is None:
+            ev = evaluate_channel_wsp15_spool(ch, scheduler_mem_dir=scheduler_mem_dir, index_root=index_root, now_ts=now_val)
         if prev_audits:
             ev["archived_audits"] = prev_audits
         if ev["all_goals_complete"]:
@@ -1343,37 +1361,63 @@ def get_priority_historical_unindexed_video_ids(
     *,
     index_root: Optional[Path] = None,
     targets_path: Optional[Path] = None,
+    live_catalog_path: Optional[Path] = None,
 ) -> List[str]:
-    """Return declarative unindexed public historical target video_ids for read-only Ask Studio indexing."""
-    p = Path(targets_path) if targets_path is not None else (REPO_ROOT / "memory" / "video_lab" / "historical_emergence_targets.json")
-    if not p.is_file():
-        return []
-    try:
-        manifest = json.loads(p.read_text(encoding="utf-8"))
-        if not isinstance(manifest, dict) or manifest.get("schema") != "historical_sequence.v1":
-            return []
-        if str(manifest.get("channel_key") or "").strip().lower() != str(channel_key or "").strip().lower():
-            return []
-        env_key = str(manifest.get("channel_id_env") or "").strip()
-        resolved_cid = (os.getenv(env_key, "").strip() if env_key else "") or str(manifest.get("channel_id") or "").strip()
-        if not resolved_cid:
-            from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
-            resolved_cid = str((get_channel_by_key(channel_key) or {}).get("id") or "").strip()
-        if channel_id and resolved_cid and resolved_cid != channel_id:
-            return []
-        recs = [
-            r for r in (manifest.get("recordings") or ())
-            if isinstance(r, dict)
-            and str(r.get("visibility") or "").strip().lower() == "public"
-            and re.fullmatch(r"[\w-]{11}", str(r.get("video_id") or ""), re.ASCII)
-            and r.get("index_only_preserve_public_copy", True)
-        ]
-        recs.sort(key=lambda r: (int(r.get("priority_rank", 999)), str(r.get("published_at") or ""), str(r.get("video_id"))))
-    except Exception:
-        return []
-
+    """Return declarative unindexed public historical & completed-LIVE target video_ids for Ask Studio indexing."""
+    norm_key = str(channel_key or "").strip().lower()
     idx_dir = Path(index_root) if index_root is not None else DEFAULT_INDEX_ROOT
-    ch_dir = idx_dir / str(channel_key).strip().lower()
+    p = Path(targets_path) if targets_path is not None else (
+        (idx_dir.parent / "video_lab" / "historical_emergence_targets.json")
+        if index_root is not None
+        else (REPO_ROOT / "memory" / "video_lab" / "historical_emergence_targets.json")
+    )
+    recs: List[Dict[str, Any]] = []
+    if p.is_file():
+        try:
+            manifest = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(manifest, dict) and manifest.get("schema") == "historical_sequence.v1":
+                if str(manifest.get("channel_key") or "").strip().lower() == norm_key:
+                    env_key = str(manifest.get("channel_id_env") or "").strip()
+                    resolved_cid = (os.getenv(env_key, "").strip() if env_key else "") or str(manifest.get("channel_id") or "").strip()
+                    if not resolved_cid:
+                        from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
+                        resolved_cid = str((get_channel_by_key(channel_key) or {}).get("id") or "").strip()
+                    if not (channel_id and resolved_cid and resolved_cid != channel_id):
+                        m_recs = [
+                            r for r in (manifest.get("recordings") or ())
+                            if isinstance(r, dict)
+                            and str(r.get("visibility") or "").strip().lower() == "public"
+                            and re.fullmatch(r"[\w-]{11}", str(r.get("video_id") or ""), re.ASCII)
+                            and r.get("index_only_preserve_public_copy", True)
+                        ]
+                        m_recs.sort(key=lambda r: (int(r.get("priority_rank", 999)), str(r.get("published_at") or ""), str(r.get("video_id"))))
+                        recs.extend(m_recs)
+        except Exception:
+            pass
+
+    live_p = Path(live_catalog_path) if live_catalog_path is not None else (
+        (idx_dir.parent / "video_lab" / "live_streams_catalog.json")
+        if index_root is not None
+        else (REPO_ROOT / "memory" / "video_lab" / "live_streams_catalog.json")
+    )
+    if live_p.is_file():
+        try:
+            lcat = json.loads(live_p.read_text(encoding="utf-8"))
+            ch_row = ((lcat.get("channels") or {}).get(norm_key)) if isinstance(lcat, dict) else None
+            if isinstance(ch_row, dict) and (not channel_id or not ch_row.get("channel_id") or ch_row.get("channel_id") == channel_id):
+                seen_r = {str(r["video_id"]) for r in recs}
+                for lr in (ch_row.get("lives") or ()):
+                    if isinstance(lr, dict) and re.fullmatch(r"[\w-]{11}", str(lr.get("video_id") or ""), re.ASCII):
+                        lvid = str(lr["video_id"])
+                        if lvid not in seen_r and str(lr.get("visibility") or "public").lower() == "public":
+                            recs.append({"video_id": lvid})
+                            seen_r.add(lvid)
+        except Exception:
+            pass
+
+    if not recs:
+        return []
+    ch_dir = idx_dir / norm_key
     out: List[str] = []
     for r in recs:
         vid = str(r["video_id"])
