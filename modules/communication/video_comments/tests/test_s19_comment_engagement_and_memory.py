@@ -860,13 +860,14 @@ def test_s21_show_replies_div_wrapper_snapshot_and_opinion_history_isolation():
         )
 
     gen._call_language_model = fake_model
+    # Tier-0 troll cold-memory opinion still receives Socratic open-question reply isolated from stale chat_logs history
     op_res = gen.generate_reply_with_source(
         comment_text="Call your congressman: Pressley for house speaker. Van Hollen for senate speaker.",
         author_name="JamesMod",
         author_channel_id=None,
         target_channel_id="UC-LSSlOZwpGIRIYihaz8zCw",
         video_title="Senate Discussion",
-        semantic_context={"text": "Call your congressman: Pressley for house speaker. Van Hollen for senate speaker.", "author_name": "JamesMod", "tier": 2},
+        semantic_context={"text": "Call your congressman: Pressley for house speaker. Van Hollen for senate speaker.", "author_name": "JamesMod", "tier": 0},
     )
     assert "Hakeem Jeffries" not in seen_write_prompts[0]
     assert op_res.context["history"] == ""
@@ -878,7 +879,7 @@ def test_s21b_first_person_opinion_question_and_studio_window_focus():
     import threading
     from types import SimpleNamespace
 
-    # 1) Verify cold-memory opinion writer forbids meta-words / pronoun-name swaps & reviewer clarifies commenter-claim attribution
+    # 1) Cold-memory non-troll opinion & emoji-slang unclear abstain quietly ("") while tier=0 opinion runs first-person writer + reviewer
     gen = object.__new__(IntelligentReplyGenerator)
     gen._generation_lock = threading.RLock()
     gen._load_reply_theme_for_surface = lambda _s: None
@@ -890,6 +891,24 @@ def test_s21b_first_person_opinion_question_and_studio_window_focus():
     def fake_model(system, prompt, stage, **_k):
         seen[stage] = (system, prompt)
         if stage == "assess":
+            if "Lol, Bro" in prompt:
+                return SimpleNamespace(
+                    success=True,
+                    response=_json.dumps({
+                        "intent": "unclear",
+                        "meaning": "Slang reaction",
+                        "question": "",
+                        "stance": "unclear",
+                        "uncertainty": "Ambiguous slang",
+                        "evidence_quote": "Lol, Bro, wtf😂",
+                        "strategy": "clarify",
+                        "theme_relevant": False,
+                    }),
+                    provider="lm_studio_local",
+                    model="qwen3.5-4b",
+                    route_id="test",
+                    reason=None,
+                )
             return SimpleNamespace(
                 success=True,
                 response=_json.dumps({
@@ -934,14 +953,30 @@ def test_s21b_first_person_opinion_question_and_studio_window_focus():
 
     gen._call_language_model = fake_model
     gen.reply_theme_is_current = lambda *_a, **_k: True
+
+    for quiet_ctext in (
+        "Trumpnoccio knew about it a year ago and made millions.",
+        "Lol, Bro, wtf😂",
+    ):
+        quiet_res = gen.generate_reply_with_source(
+            comment_text=quiet_ctext,
+            author_name="Viewer",
+            author_channel_id=None,
+            target_channel_id="UC-LSSlOZwpGIRIYihaz8zCw",
+            video_title="Nvidia Video",
+            semantic_context={"text": quiet_ctext, "author_name": "Viewer", "tier": 1},
+        )
+        assert quiet_res.text == ""
+    assert "write" not in seen
+
     ctext = "Trumpnoccio knew about it a year ago and made millions."
     res = gen.generate_reply_with_source(
         comment_text=ctext,
-        author_name="Viewer",
+        author_name="TrollViewer",
         author_channel_id=None,
         target_channel_id="UC-LSSlOZwpGIRIYihaz8zCw",
         video_title="Nvidia Video",
-        semantic_context={"text": ctext, "author_name": "Viewer", "tier": 1},
+        semantic_context={"text": ctext, "author_name": "TrollViewer", "tier": 0},
     )
     assert "never use meta-words" in seen["write"][0].lower()
     assert "do not use quotation marks" in seen["write"][0].lower()
@@ -961,7 +996,7 @@ def test_s21b_first_person_opinion_question_and_studio_window_focus():
     assert rev["approved"] is True
     assert "what detail led you to think" in seen["review"][0].lower()
 
-    # 2) Verify CommentEngagementDAE._focus_studio_window_if_needed closes ntp.msn.com and focuses studio.youtube.com
+    # 2) Verify CommentEngagementDAE._focus_studio_window_if_needed focuses studio.youtube.com without destroying active handle via .close()
     pages = {
         "h_ntp": "https://ntp.msn.com/edge/ntp?locale=ja",
         "h_studio": "https://studio.youtube.com/channel/UCVSmg5aOhP4tnQ9KFUg97qA/comments/inbox",
@@ -988,7 +1023,7 @@ def test_s21b_first_person_opinion_question_and_studio_window_focus():
     dae = object.__new__(CommentEngagementDAE)
     dae.driver = SimpleNamespace(_driver=FakeRawDriver())
     dae._focus_studio_window_if_needed()
-    assert closed == ["h_ntp"]
+    assert closed == []
     assert state["cur"] == "h_studio"
 
 

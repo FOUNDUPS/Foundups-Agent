@@ -787,7 +787,7 @@ class CommentEngagementDAE:
         return _probe_and_load()
 
     def _focus_studio_window_if_needed(self) -> None:
-        """Focus active studio.youtube.com window handle and prune auxiliary browser NTP tabs."""
+        """Focus active studio.youtube.com window handle without closing internal Edge pre-render handles."""
         drv = getattr(self, "driver", None)
         raw_drv = getattr(drv, "_driver", None) or drv
         if raw_drv is None:
@@ -798,24 +798,15 @@ class CommentEngagementDAE:
             if len(handles) <= 1:
                 return
             studio_h = None
-            ntp_handles = []
             for h in handles:
                 raw_drv.switch_to.window(h)
                 cur_u = str(getattr(raw_drv, "current_url", "") or "").strip()
-                parsed_h = _urlsplit(cur_u).hostname
-                if parsed_h == "studio.youtube.com" and studio_h is None:
+                if _urlsplit(cur_u).hostname == "studio.youtube.com":
                     studio_h = h
-                elif parsed_h == "ntp.msn.com" or cur_u in (
-                    "about:blank", "edge://newtab/", "edge://newtab", "chrome://newtab/", "chrome://newtab"
-                ):
-                    ntp_handles.append(h)
+                    break
             if studio_h is not None:
-                for nh in ntp_handles:
-                    if nh != studio_h:
-                        raw_drv.switch_to.window(nh)
-                        raw_drv.close()
                 raw_drv.switch_to.window(studio_h)
-                logger.info(f"[DAE-CONNECT] Focused Studio tab and closed {len(ntp_handles)} auxiliary blank/NTP tab(s)")
+                logger.info("[DAE-CONNECT] Focused active studio.youtube.com window handle")
         except Exception as exc:
             logger.debug(f"[DAE-CONNECT] Studio tab focus check skipped: {exc}")
     
