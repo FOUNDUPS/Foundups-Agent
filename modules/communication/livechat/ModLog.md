@@ -1,3 +1,7 @@
+## 2026-12-28 — `[DAEMON-RECTIFY]` 3-Strike Circuit Breaker, False-Live Suppression & Human Idle Backoff (`YT-DAE-S22`)
+
+- **`src/auto_moderator_dae.py`**: Added per-browser `_rectify_backoff_state` (`5m -> 15m -> 60m` 3-strike circuit breaker within `YT_RECTIFY_RELAPSE_WINDOW_SEC=900`, stopping the 55-restart `studio_source_unverified` storm that hit `UnDaoDu` 35x and `antifaFM` 22x); reset strike count on healthy cycle completion (`error_count == 0`); called `no_quota_checker.record_false_live_video(video_id, target_channel_id)` when authenticated resolution yields no `activeLiveChatId`; replaced inverted `idle_sleep = max(120, interval_seconds // 3)` with escalating `012` human idle backoff (`1.25x -> 1.75x -> 2.5x`, cap `YT_IDLE_MAX_SLEEP_SEC=2700`, ±20% jitter) plus ±20% jitter on normal cycle sleep. WSP 15, 22, 50, 77, 91, 97.
+
 ## 2026-12-28 — Non-Destructive Edge Studio Handle Focus Under `VerificationGate` (`YT-DAE-S21c`)
 
 - **`src/multi_channel_coordinator.py`**: Switched `_run_edge_engagement` to focus the active `studio.youtube.com` window handle without calling `.close()` on Edge 159's internal `type='other'` pre-render NTP handle (`VerificationGate.execute` probes `current_window_handle` before dispatching `SWITCH_TO_WINDOW`, so closing the active handle first caused `NoSuchWindowException` -> `verification_observation_unavailable`). WSP 15, 22, 91, 97.

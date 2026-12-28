@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-28 — Humanized Pre/Post-Click Delay Defaults (`YT-DAE-S22`)
+
+- **`src/dom_automation.py`**: Raised default `YT_SCHEDULER_PRE_CLICK_DELAY_SEC` and `YT_SCHEDULER_POST_CLICK_DELAY_SEC` from `0.25s` to `0.65s` to reduce robotic click cadence on YouTube Studio. WSP 15, 22, 50, 91, 97.
+
 ## 2026-12-27 — Multi-Channel Completed-LIVE Discovery, Dual-Pipe `upload`<->`short` Auto-Pivot & Channel-Appropriate Multi-LIVE Mashups (`YT-DAE-S18`)
 
 - **Multi-Channel LIVE Harvester & Phase 2 Ask Studio LIVE Queue (`src/video_lab_live_mashup.py`, `src/dae_vitals.py`, `src/video_lab_daily_feeder.py`)**: Integrated `load_or_refresh_live_streams_catalog` (`memory/video_lab/live_streams_catalog.json`) into `run_daily_feeder_cycle`, `discover_channel_mint_candidate`, and `get_priority_historical_unindexed_video_ids` so completed `was_live` broadcasts (`>= 600s`) across `FoundUps`, `UnDaoDu`, `Move2Japan`, and `antifaFM` are prioritized for Ask Studio indexing and Video Lab mashup production while declaratively excluding held Content-ID sources (`CX4oJw_IL6A`).
