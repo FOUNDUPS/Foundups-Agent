@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 2001,
+  "total_tests": 2002,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -17494,6 +17494,21 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Tests for FoundUp score overlay schema, reconciliation, fail-closed public export, and simulator/shell integration."
+    },
+    {
+      "id": "test::modules::foundups::pfmall::tests::test_score_roster_check",
+      "path": "modules/foundups/pfmall/tests/test_score_roster_check.py",
+      "owner": "modules/foundups/pfmall",
+      "suite_class": "unit",
+      "shard_id": "modules-foundups-pfmall-unit",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Synthetic operator inputs only; no live workbook values or receipts."
     },
     {
       "id": "test::modules::foundups::pfmall::tests::test_shell_core",
