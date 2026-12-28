@@ -311,11 +311,15 @@ def _visible_alias(entry: Dict[str, Any]) -> Optional[str]:
 
 def rule_alias_projection(projection: Dict[str, Any], registry: Dict[str, Any]) -> List[Violation]:
     """Validate global reservations and exact optional alias presence/value."""
+    _validate_projection_shape(projection)
+    reg = _index_registry(registry)
     _validate_alias_reservations(registry)
     out: List[Violation] = []
-    reg = _index_registry(registry)
     for entity in projection["entities"]:
-        expected = _visible_alias(reg.get(entity.get("foundup_id"), {}))
+        fid = entity.get("foundup_id")
+        if not isinstance(fid, str):
+            continue  # Rule B reports invalid identities before any lookup.
+        expected = _visible_alias(reg.get(fid, {}))
         present = "public_discovery_alias" in entity
         actual = entity.get("public_discovery_alias")
         if present != (expected is not None) or actual != expected:
@@ -364,6 +368,7 @@ def generate_projection(registry: Dict[str, Any]) -> Dict[str, Any]:
     and sorts by ``portfolio_priority`` (nulls last) then ``foundup_id`` for a
     deterministic, diff-stable artifact.
     """
+    _index_registry(registry)
     _validate_alias_reservations(registry)
     entries: List[Dict[str, Any]] = []
     for reg_entry in registry["entities"]:
@@ -393,7 +398,30 @@ def generate_projection(registry: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _index_registry(registry: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
-    return {e["foundup_id"]: e for e in registry["entities"] if "foundup_id" in e}
+    entities = registry.get("entities")
+    if not isinstance(entities, list):
+        raise SourceError("Registry 'entities' must be a JSON array")
+    indexed: Dict[str, Dict[str, Any]] = {}
+    for entry in entities:
+        if not isinstance(entry, dict):
+            raise SourceError("Registry entry must be a JSON object")
+        fid = entry.get("foundup_id")
+        if not isinstance(fid, str) or not fid:
+            raise SourceError("Registry entry missing canonical foundup_id")
+        if fid in indexed:
+            raise SourceError(f"Duplicate canonical foundup_id in registry: {fid}")
+        indexed[fid] = entry
+    return indexed
+
+
+def _validate_projection_shape(projection: Dict[str, Any]) -> None:
+    if not isinstance(projection, dict) or "entities" not in projection:
+        raise SourceError("Projection missing 'entities' array")
+    if not isinstance(projection["entities"], list):
+        raise SourceError("Projection 'entities' must be a JSON array")
+    for idx, entity in enumerate(projection["entities"]):
+        if not isinstance(entity, dict):
+            raise SourceError(f"Projection entity at index {idx} must be a JSON object")
 
 
 def _expected_projection_value(reg_entry: Dict[str, Any], key: str) -> Any:
@@ -417,6 +445,7 @@ def rule_A_allowlist_only(projection: Dict[str, Any]) -> List[Violation]:
     Any field not on the allowlist REJECTS the projection. A field that is also
     a known member-scoped key is reported with that explicit framing.
     """
+    _validate_projection_shape(projection)
     out: List[Violation] = []
     for entity in projection["entities"]:
         fid = entity.get("foundup_id", "<missing>")
@@ -450,13 +479,15 @@ def rule_B_derived_from_registry(
     """B: every projection entry MUST be derived from a registry entry.
 
     - No invented entries (every projection foundup_id exists in the registry).
-    - Values match the registry projection (drift check) for every field.
+    - Required projected fields are present (missing fields rejected).
+    - Values and optional presence match the registry projection (drift check).
     """
+    _validate_projection_shape(projection)
     out: List[Violation] = []
     reg = _index_registry(registry)
     for entity in projection["entities"]:
         fid = entity.get("foundup_id")
-        if fid is None or fid not in reg:
+        if not isinstance(fid, str) or fid not in reg:
             out.append(
                 Violation(
                     rule_id="B",
@@ -473,13 +504,48 @@ def rule_B_derived_from_registry(
             )
             continue
         reg_entry = reg[fid]
-        for key, actual in entity.items():
-            # Allowlist membership is rule A's job; here we only drift-check the
-            # allowlisted fields against their registry-derived expected value.
-            if key not in PUBLIC_ALLOWLIST_SET:
+        expected_entry = _project_entry(reg_entry)
+        for key, expected_val in expected_entry.items():
+            if key == "public_discovery_alias":
                 continue
-            expected = _expected_projection_value(reg_entry, key)
-            if actual != expected:
+            if key not in entity:
+                out.append(
+                    Violation(
+                        rule_id="B",
+                        severity="error",
+                        entity=fid,
+                        field=key,
+                        expected=expected_val,
+                        actual="<missing>",
+                        message=(
+                            f"Projection entry '{fid}' missing required "
+                            f"projected field '{key}'"
+                        ),
+                    )
+                )
+        for key, actual in entity.items():
+            # Allowlist membership is rule A's job; alias presence/value is
+            # checked by rule_alias_projection (B_alias).
+            if key not in PUBLIC_ALLOWLIST_SET or key == "public_discovery_alias":
+                continue
+            if key not in expected_entry:
+                out.append(
+                    Violation(
+                        rule_id="B",
+                        severity="error",
+                        entity=fid,
+                        field=key,
+                        expected="<omitted from projection>",
+                        actual=actual,
+                        message=(
+                            f"Field '{key}' should be omitted for '{fid}' "
+                            f"when absent/null in registry, found {actual!r}"
+                        ),
+                    )
+                )
+                continue
+            expected = expected_entry[key]
+            if type(actual) is not type(expected) or actual != expected:
                 out.append(
                     Violation(
                         rule_id="B",
@@ -500,15 +566,42 @@ def rule_B_derived_from_registry(
 def rule_B_filter_completeness(
     projection: Dict[str, Any], registry: Dict[str, Any]
 ) -> List[Violation]:
-    """B (filter): a not_portfolio registry entry MUST NOT appear in projection.
-
-    Reinforces the derived-from-registry contract from the filter side so a
-    leaked non-eligible entity is caught even if its fields happen to match.
+    """B (filter): projection membership MUST be an exact bijection with
+    portfolio-eligible registry entries (no leaks, omissions, duplicates, or
+    equal-count substitutions).
     """
+    _validate_projection_shape(projection)
     out: List[Violation] = []
     reg = _index_registry(registry)
-    proj_ids = {e.get("foundup_id") for e in projection["entities"]}
-    for fid, reg_entry in reg.items():
+
+    id_counts: Counter[str] = Counter()
+    for entity in projection["entities"]:
+        fid = entity.get("foundup_id")
+        if isinstance(fid, str) and fid:
+            id_counts[fid] += 1
+
+    # Duplicate check (catches raw duplicates and equal-count substitutions).
+    for fid in sorted(k for k, c in id_counts.items() if c > 1):
+        out.append(
+            Violation(
+                rule_id="B_duplicate",
+                severity="error",
+                entity=fid,
+                field="foundup_id",
+                expected=1,
+                actual=id_counts[fid],
+                message=(
+                    f"Duplicate projection entry '{fid}' appears "
+                    f"{id_counts[fid]} times (expected 1)"
+                ),
+            )
+        )
+
+    proj_ids = set(id_counts.keys())
+
+    # Exclusion check: non-eligible registry entities MUST NOT appear.
+    for fid in sorted(reg.keys()):
+        reg_entry = reg[fid]
         status = reg_entry.get("portfolio_status")
         if status not in PORTFOLIO_ELIGIBLE_STATUSES and fid in proj_ids:
             out.append(
@@ -526,6 +619,115 @@ def rule_B_filter_completeness(
                     ),
                 )
             )
+        elif status in PORTFOLIO_ELIGIBLE_STATUSES and fid not in proj_ids:
+            out.append(
+                Violation(
+                    rule_id="B_missing",
+                    severity="error",
+                    entity=fid,
+                    field="foundup_id",
+                    expected="<entity present: portfolio-eligible>",
+                    actual="missing from projection",
+                    message=(
+                        f"Registry marks '{fid}' portfolio_status="
+                        f"'{status}' (eligible) but it is missing from the "
+                        "public projection"
+                    ),
+                )
+            )
+    return out
+
+
+def rule_B_deterministic_equivalence(
+    projection: Dict[str, Any], registry: Dict[str, Any]
+) -> List[Violation]:
+    """B (deterministic): committed projection matches ``generate_projection``
+    in envelope metadata, ordering, entity fields, and top-level keys, ignoring
+    only serialization whitespace.
+    """
+    _validate_projection_shape(projection)
+    out: List[Violation] = []
+    expected = generate_projection(registry)
+
+    for meta_key in ("schema_version", "projection", "source", "note"):
+        if meta_key not in projection or projection.get(meta_key) != expected[meta_key]:
+            out.append(
+                Violation(
+                    rule_id="B_envelope",
+                    severity="error",
+                    entity="<projection>",
+                    field=meta_key,
+                    expected=expected[meta_key],
+                    actual=projection.get(meta_key, "<missing>"),
+                    message=(
+                        f"Top-level projection field '{meta_key}' drifts from "
+                        "deterministic generator output"
+                    ),
+                )
+            )
+
+    if projection.keys() == expected.keys() and list(projection) != list(expected):
+        out.append(Violation("B_order", "error", "<projection>", "fields",
+                             list(expected), list(projection),
+                             "Top-level field order differs from generator output"))
+
+    extra_top = sorted(set(projection.keys()) - set(expected.keys()))
+    for extra_key in extra_top:
+        out.append(
+            Violation(
+                rule_id="B_envelope",
+                severity="error",
+                entity="<projection>",
+                field=extra_key,
+                expected="<omitted>",
+                actual=projection.get(extra_key),
+                message=f"Unexpected top-level projection key '{extra_key}'",
+            )
+        )
+
+    expected_ids = [e["foundup_id"] for e in expected["entities"]]
+    actual_ids = [e.get("foundup_id") for e in projection["entities"]]
+    if (
+        len(actual_ids) == len(expected_ids)
+        and all(isinstance(fid, str) for fid in actual_ids)
+        and set(actual_ids) == set(expected_ids)
+        and len(set(actual_ids)) == len(actual_ids)
+        and actual_ids != expected_ids
+    ):
+        out.append(
+            Violation(
+                rule_id="B_order",
+                severity="error",
+                entity="<projection>",
+                field="entities",
+                expected=expected_ids,
+                actual=actual_ids,
+                message="Projection entity order drifts from deterministic generator sort",
+            )
+        )
+
+    # Field key order per entity when matching generated IDs.
+    if actual_ids == expected_ids:
+        for idx, (act_e, exp_e) in enumerate(
+            zip(projection["entities"], expected["entities"])
+        ):
+            if act_e.keys() == exp_e.keys() and list(act_e.keys()) != list(exp_e.keys()):
+                fid = exp_e["foundup_id"]
+                out.append(
+                    Violation(
+                        rule_id="B_order",
+                        severity="error",
+                        entity=fid,
+                        field="fields",
+                        expected=list(exp_e.keys()),
+                        actual=list(act_e.keys()),
+                        message=(
+                            f"Field order for '{fid}' (index {idx}) drifts from "
+                            "deterministic generator order"
+                        ),
+                    )
+                )
+
     return out
 
 
@@ -537,10 +739,7 @@ def validate_projection(
     Pure: never mutates either input, never writes. The projection is SAFE
     (``report.is_safe``) only when zero error violations are found.
     """
-    if not isinstance(projection, dict) or "entities" not in projection:
-        raise SourceError("Projection missing 'entities' array")
-    if not isinstance(projection["entities"], list):
-        raise SourceError("Projection 'entities' must be a JSON array")
+    _validate_projection_shape(projection)
 
     report = ValidationReport()
     for v in rule_alias_projection(projection, registry):
@@ -551,6 +750,21 @@ def validate_projection(
         report.add(v)
     for v in rule_B_filter_completeness(projection, registry):
         report.add(v)
+    for v in rule_B_deterministic_equivalence(projection, registry):
+        report.add(v)
+
+    if report.is_safe and projection != generate_projection(registry):
+        report.add(
+            Violation(
+                rule_id="B_drift",
+                severity="error",
+                entity="<projection>",
+                field="projection",
+                expected="<exact match to generate_projection(registry)>",
+                actual="<drifted>",
+                message="Projection differs from freshly generated catalog",
+            )
+        )
 
     eligible = sum(
         1

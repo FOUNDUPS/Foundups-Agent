@@ -1,3 +1,7 @@
+## 2026-12-17 — Roster review (WSP 50, 97, 109)
+
+The projection routing VM checks Exchange labels for ClassAction, housing and Shorts. The tile graph VM checks mixed title/name ordering in all three flat projections and reset.
+
 ## 2026-12-14 — Private member Mall creation & tenant isolation VM checks (`MALL-REDDOG-MEMBER-CREATE-20261208`)
 
 - Added `public/member/tests/mall_reddog_member_create_vm.mjs` (8 deterministic Node VM checks with synthetic identities `usr_syn_w4_alpha_001` & `usr_syn_w4_beta_002`): verifies fail-closed guest/spoofed-owner guards, first-view spoken request + explicit confirm with `hpc` civic parent preservation, cross-reload persistence via shared backing storage, repeat-request create-exactly-once idempotency, strict unrelated-member tenant isolation, zero-mutation cancellation, return-to-caller across Flat Mall & Fractal Mall callers, and unchanged `hpc` catalog/registry state.

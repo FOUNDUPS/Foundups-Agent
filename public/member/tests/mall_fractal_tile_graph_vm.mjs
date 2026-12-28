@@ -1987,6 +1987,23 @@ if (existsSync(livePublicJsonPath)) {
   console.log('INFO modules/foundups/pfmall/projections/fractal_tile_graph.public.json not yet present in worktree; fixture coverage passed.');
 }
 
+await check('Flat projections use visible titles for unnamed cards and preserve the original order', async () => {
+  const tf = createRuntime().sandbox.mallTileField;
+  const cards = [
+    { foundup_id: 'z', title: 'Zebra' },
+    { foundup_id: 'm', name: 'Middle', title: 'Zulu' },
+    { foundup_id: 'a', title: 'apple' }
+  ].map(item => ({ ...item, category: 'tools', launch_readiness: 'ready', videos: [] }));
+  tf.initialize(cards);
+  const ids = () => [...tf.getCatalog()].map(item => item.foundup_id);
+  for (const mode of ['alpha', 'readiness', 'category']) {
+    tf.setProjection(mode);
+    assert.deepEqual(ids(), ['a', 'm', 'z'], mode);
+  }
+  tf.setProjection('default');
+  assert.deepEqual(ids(), ['z', 'm', 'a']);
+});
+
 await check('20. Compatibility seams: setProjection resets scope, video player quiesced without clearing saved queue, block nav suppressed & updateCatalog exits cleanly', async () => {
   const savedQueueSeed = JSON.stringify({ move2japan_v1: { foundupId: 'move2japan', savedAt: '2026-11-20T00:00:00Z' } });
   const rt = createRuntime({ performance: null }); // Also exercises Date.now() fallback when performance is absent

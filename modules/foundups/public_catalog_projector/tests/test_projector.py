@@ -31,8 +31,10 @@ from modules.foundups.public_catalog_projector.src.projector import (
     load_registry,
     rule_A_allowlist_only,
     rule_B_derived_from_registry,
+    rule_B_deterministic_equivalence,
     rule_B_filter_completeness,
     validate_projection,
+    write_projection,
 )
 
 
@@ -511,3 +513,193 @@ def test_cli_exit_2_when_registry_missing(tmp_path: Path):
         text=True,
     )
     assert result.returncode == 2, result.stderr
+
+
+# --- Bidirectional completeness, uniqueness, and determinism guards ------
+
+
+def test_validator_rejects_omitted_eligible_entity():
+    registry = _registry()
+    projection = generate_projection(registry)
+    projection["entities"] = [
+        e for e in projection["entities"] if e["foundup_id"] != "holoindex_prod_01"
+    ]
+    report = validate_projection(projection, registry)
+    assert not report.is_safe
+    assert any(
+        v.rule_id == "B_missing" and v.entity == "holoindex_prod_01"
+        for v in report.violations
+    )
+
+
+def test_validator_rejects_duplicate_entity_and_equal_count_substitution():
+    registry = _registry()
+    base = generate_projection(registry)
+
+    # Raw duplicate (count 3 instead of 2)
+    with_dup = deepcopy(base)
+    with_dup["entities"].append(deepcopy(base["entities"][0]))
+    dup_report = validate_projection(with_dup, registry)
+    assert not dup_report.is_safe
+    assert any(
+        v.rule_id == "B_duplicate" and v.entity == "alpha" and v.actual == 2
+        for v in dup_report.violations
+    )
+
+    # Equal-count substitution (2 entities, alpha duplicated, holoindex_prod_01 dropped)
+    substituted = deepcopy(base)
+    substituted["entities"] = [deepcopy(base["entities"][0]), deepcopy(base["entities"][0])]
+    assert len(substituted["entities"]) == len(base["entities"]) == 2
+    sub_report = validate_projection(substituted, registry)
+    assert not sub_report.is_safe
+    assert any(v.rule_id == "B_duplicate" and v.entity == "alpha" for v in sub_report.violations)
+    assert any(v.rule_id == "B_missing" and v.entity == "holoindex_prod_01" for v in sub_report.violations)
+
+
+def test_validator_rejects_empty_catalog_when_eligible_exist_and_allows_zero_eligible():
+    registry = _registry()
+    empty_proj = generate_projection(registry)
+    empty_proj["entities"] = []
+    report = validate_projection(empty_proj, registry)
+    assert not report.is_safe
+    missing = {v.entity for v in report.violations if v.rule_id == "B_missing"}
+    assert missing == {"alpha", "holoindex_prod_01"}
+
+    # Empty projection is valid ONLY when registry has zero eligible entities.
+    zero_reg = {
+        "schema_version": "1.0.0",
+        "last_updated": "2026-06-13T00:00:00Z",
+        "entities": [deepcopy(registry["entities"][-1])],
+    }
+    zero_proj = generate_projection(zero_reg)
+    assert zero_proj["entities"] == []
+    assert validate_projection(zero_proj, zero_reg).is_safe
+
+
+def test_validator_rejects_missing_required_field_and_unexpected_null_field():
+    registry = _registry()
+    missing_field = generate_projection(registry)
+    del missing_field["entities"][0]["display_name"]
+    r_missing = validate_projection(missing_field, registry)
+    assert not r_missing.is_safe
+    assert any(
+        v.rule_id == "B" and v.field == "display_name" and v.actual == "<missing>"
+        for v in r_missing.violations
+    )
+
+    extra_null = generate_projection(registry)
+    # holoindex_prod_01 has token_symbol=None in registry -> generator omits it.
+    extra_null["entities"][1]["token_symbol"] = None
+    r_null = validate_projection(extra_null, registry)
+    assert not r_null.is_safe
+    assert any(
+        v.rule_id == "B" and v.entity == "holoindex_prod_01" and v.field == "token_symbol"
+        for v in r_null.violations
+    )
+
+
+def test_validator_rejects_out_of_order_entities_field_order_and_envelope_drift():
+    registry = _registry()
+    reordered = generate_projection(registry)
+    reordered["entities"].reverse()
+    r_order = validate_projection(reordered, registry)
+    assert not r_order.is_safe
+    assert any(v.rule_id == "B_order" and v.field == "entities" for v in r_order.violations)
+
+    field_reordered = generate_projection(registry)
+    first = field_reordered["entities"][0]
+    keys = list(first.keys())
+    field_reordered["entities"][0] = {k: first[k] for k in reversed(keys)}
+    r_field_order = rule_B_deterministic_equivalence(field_reordered, registry)
+    assert any(v.rule_id == "B_order" and v.field == "fields" for v in r_field_order)
+    assert not validate_projection(field_reordered, registry).is_safe
+
+    envelope_drift = generate_projection(registry)
+    envelope_drift["note"] = "hand-edited note"
+    envelope_drift["unexpected_meta"] = True
+    r_env = validate_projection(envelope_drift, registry)
+    assert not r_env.is_safe
+    assert {v.field for v in r_env.violations if v.rule_id == "B_envelope"} == {
+        "note",
+        "unexpected_meta",
+    }
+
+
+def test_registry_duplicate_foundup_id_raises_source_error():
+    registry = _registry()
+    registry["entities"].append(deepcopy(registry["entities"][0]))
+    with pytest.raises(SourceError, match="Duplicate canonical foundup_id"):
+        generate_projection(registry)
+
+
+def test_write_projection_twice_is_byte_deterministic(tmp_path: Path):
+    registry = _registry()
+    p1 = generate_projection(registry)
+    out1 = write_projection(p1, tmp_path)
+    bytes1 = out1.read_bytes()
+
+    p2 = generate_projection(registry)
+    out2 = write_projection(p2, tmp_path)
+    bytes2 = out2.read_bytes()
+    assert bytes1 == bytes2
+
+
+@pytest.mark.parametrize("mode", ["missing", "duplicate_substitution", "empty", "invalid_id", "invalid_entity"])
+def test_cli_validate_rejects_incomplete_or_malformed_artifact(tmp_path: Path, mode: str):
+    repo = tmp_path
+    (repo / "modules/foundups").mkdir(parents=True)
+    (repo / "WSP_framework").mkdir()
+    (repo / "public/f").mkdir(parents=True)
+    registry = _registry()
+    (repo / "modules/foundups/foundup_registry.json").write_text(
+        json.dumps(registry, indent=2), encoding="utf-8"
+    )
+    proj = generate_projection(registry)
+    if mode == "missing":
+        proj["entities"] = [proj["entities"][0]]
+    elif mode == "duplicate_substitution":
+        proj["entities"] = [deepcopy(proj["entities"][0]), deepcopy(proj["entities"][0])]
+    elif mode == "invalid_entity":
+        proj["entities"][0] = None
+    elif mode == "invalid_id":
+        proj["entities"][0]["foundup_id"] = []
+    elif mode == "empty":
+        proj["entities"] = []
+    (repo / "public/f/public_catalog.json").write_text(
+        json.dumps(proj, indent=2), encoding="utf-8"
+    )
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "modules.foundups.public_catalog_projector",
+            "--validate",
+            "--repo-root",
+            str(repo),
+        ],
+        cwd=str(find_repo_root()),
+        capture_output=True,
+        text=True,
+    )
+    assert "Traceback" not in result.stderr
+    if mode == "invalid_entity":
+        assert result.returncode == 2 and "JSON object" in result.stderr
+    else:
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert "foundup_id" in result.stdout
+
+
+@pytest.mark.parametrize("key,value", [("portfolio_ready", 0), ("portfolio_priority", True)])
+def test_validator_distinguishes_boolean_and_number(key, value):
+    registry = _registry()
+    projection = generate_projection(registry)
+    alpha = next(e for e in projection["entities"] if e["foundup_id"] == "alpha")
+    alpha[key] = value
+    assert not validate_projection(projection, registry).is_safe
+
+
+def test_validator_rejects_reordered_envelope():
+    registry = _registry()
+    projection = generate_projection(registry)
+    reordered = dict(reversed(list(projection.items())))
+    assert not validate_projection(reordered, registry).is_safe

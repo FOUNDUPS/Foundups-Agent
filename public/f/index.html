@@ -1294,6 +1294,7 @@
     }
 
     function shellDiscoveryLabel(entity) {
+      if (entity.foundup_id === 'classaction') return 'Read public documents';
       return entity.foundup_id === 'move2japan' ? 'Browse houses' : 'Browse Shorts';
     }
 

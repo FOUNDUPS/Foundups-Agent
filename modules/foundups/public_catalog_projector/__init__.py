@@ -25,6 +25,11 @@ from .src.projector import (
     find_repo_root,
     generate_projection,
     load_registry,
+    rule_A_allowlist_only,
+    rule_B_derived_from_registry,
+    rule_B_deterministic_equivalence,
+    rule_B_filter_completeness,
+    rule_alias_projection,
     validate_projection,
     write_projection,
 )
@@ -38,6 +43,11 @@ __all__ = [
     "find_repo_root",
     "generate_projection",
     "load_registry",
+    "rule_A_allowlist_only",
+    "rule_B_derived_from_registry",
+    "rule_B_deterministic_equivalence",
+    "rule_B_filter_completeness",
+    "rule_alias_projection",
     "validate_projection",
     "write_projection",
 ]

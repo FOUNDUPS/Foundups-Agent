@@ -25,12 +25,15 @@ raise `SourceError`. Emits the optional alias only when portfolio-eligible and
 explicitly discoverable/listed/promoted. No alias preserves prior output.
 
 ### `validate_projection(projection: dict, registry: dict) -> ValidationReport`
-Runs fail-closed safety rules (A allowlist-only, B derived-from-registry, B
-filter-completeness). Pure - never mutates inputs, never writes.
-`ValidationReport.is_safe` is `True` only when zero errors.
-Also checks exact alias presence/value (`B_alias` violations), including missing
-required aliases or injected null/hidden aliases. Invalid registry reservations
-raise `SourceError`, even when the colliding record would be filtered out.
+Runs fail-closed safety rules:
+- `rule_alias_projection(projection, registry)` (`B_alias`): exact visible alias presence/value; invalid registry reservations raise `SourceError`.
+- `rule_A_allowlist_only(projection)` (`A`): leak guard allowing only `PUBLIC_ALLOWLIST` fields.
+- `rule_B_derived_from_registry(projection, registry)` (`B`): rejects invented entries, missing required projected fields, unexpected omitted optional fields, and drifted values, including a change between JSON booleans and numbers.
+- `rule_B_filter_completeness(projection, registry)` (`B`, `B_missing`, `B_duplicate`): enforces exact bijection between projection IDs and portfolio-eligible registry entries (rejects omitted eligible entities including populated-to-empty catalogs, duplicate IDs including equal-count substitutions, and leaked ineligible entries; permits empty only when zero eligible entities exist).
+- `rule_B_deterministic_equivalence(projection, registry)` (`B_envelope`, `B_order`, `B_drift`): verifies top-level envelope metadata and key order, entity/field ordering, and parsed equality against `generate_projection(registry)` ignoring only serialization whitespace.
+
+Pure - never mutates inputs, never writes. `ValidationReport.is_safe` is `True` only when zero errors.
+`generate_projection`, `validate_projection`, and rule helpers also reject duplicate canonical `foundup_id` entries or non-object entities via `SourceError`.
 
 ### `write_projection(projection: dict, repo_root: Path, projection_path=None) -> Path`
 The ONLY side-effecting function. Writes the derived artifact as stable JSON.
