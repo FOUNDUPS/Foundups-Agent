@@ -1,3 +1,7 @@
+## 2026-12-28 — Non-Destructive Edge Studio Handle Focus Under `VerificationGate` (`YT-DAE-S21c`)
+
+- **`src/multi_channel_coordinator.py`**: Switched `_run_edge_engagement` to focus the active `studio.youtube.com` window handle without calling `.close()` on Edge 159's internal `type='other'` pre-render NTP handle (`VerificationGate.execute` probes `current_window_handle` before dispatching `SWITCH_TO_WINDOW`, so closing the active handle first caused `NoSuchWindowException` -> `verification_observation_unavailable`). WSP 15, 22, 91, 97.
+
 ## 2026-12-28 — Edge Studio Tab Focus & Automatic MSN/NTP Tab Pruning (`YT-DAE-S21`)
 
 - **`src/multi_channel_coordinator.py`**: Added post-attach Studio window focus and automatic `ntp.msn.com` / `edge://newtab` / `about:blank` tab closure in `_run_edge_engagement` (using `urlsplit(...).hostname`) so Edge comment engagement never hits `VerificationHandoff("verification_observation_unavailable")` on an auxiliary Edge startup tab. WSP 15, 22, 91, 97.

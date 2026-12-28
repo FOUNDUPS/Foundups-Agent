@@ -503,30 +503,22 @@ class MultiChannelCoordinator:
                 return 0
 
             logger.info(f"[ROTATE] Connected to Edge on port {edge_port} (with retry)")
-            # Bind Edge to its active Studio tab and close automatic Edge MSN/NTP tabs
+            # Bind Edge to its active Studio tab without closing internal Edge NTP pre-render handles
+            # (closing the active handle on a VerificationGate-wrapped driver invalidates current_window_handle).
             try:
                 from urllib.parse import urlsplit as _urlsplit
                 handles = list(edge_driver.window_handles or [])
                 if len(handles) > 1:
                     studio_h = None
-                    ntp_handles = []
                     for h in handles:
                         edge_driver.switch_to.window(h)
                         cur_u = str(edge_driver.current_url or "").strip()
-                        parsed_h = _urlsplit(cur_u).hostname
-                        if parsed_h == "studio.youtube.com" and studio_h is None:
+                        if _urlsplit(cur_u).hostname == "studio.youtube.com":
                             studio_h = h
-                        elif parsed_h == "ntp.msn.com" or cur_u in (
-                            "about:blank", "edge://newtab/", "edge://newtab", "chrome://newtab/", "chrome://newtab"
-                        ):
-                            ntp_handles.append(h)
+                            break
                     if studio_h is not None:
-                        for nh in ntp_handles:
-                            if nh != studio_h:
-                                edge_driver.switch_to.window(nh)
-                                edge_driver.close()
                         edge_driver.switch_to.window(studio_h)
-                        logger.info(f"[ROTATE] [Edge] Focused Studio tab and closed {len(ntp_handles)} blank/NTP tab(s)")
+                        logger.info("[ROTATE] [Edge] Focused active studio.youtube.com window handle")
             except Exception as tab_err:
                 logger.debug(f"[ROTATE] [Edge] Tab focus pre-check skipped: {tab_err}")
             edge_swapper = TarsAccountSwapper(edge_driver)

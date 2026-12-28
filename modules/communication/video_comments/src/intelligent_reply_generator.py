@@ -1377,6 +1377,26 @@ VARIATION GUIDANCE:
             'assessment': writer_assessment}, ensure_ascii=False)
         system_prompt = self.REPLY_SYSTEM_PROMPT
         if getattr(self, '_current_assessment', None) is not None:
+            if (not voice
+                    and self._current_generation_context['reply_surface'] == 'comments'
+                    and tier != 0
+                    and getattr(self, '_current_assessment', None)
+                    and (self._current_reply_theme is None or self._current_assessment.get('theme_relevant') is not True)
+                    and (
+                        self._current_assessment.get('intent') == 'opinion'
+                        or (self._current_assessment.get('intent') == 'unclear'
+                            and not str(self._current_assessment.get('question') or '').strip()
+                            and '?' not in comment_text and '？' not in comment_text
+                            and any(ord(ch) >= 0x2600 for ch in comment_text))
+                    )):
+                self._current_generation_context['history'] = ''
+                logger.info('[REPLY-GEN] Cold-memory opinion/emoji-slang comment; abstaining quietly while Like+Heart clear inbox')
+                return ''
+            if (self._current_generation_context['reply_surface'] == 'comments'
+                    and getattr(self, '_current_assessment', None)
+                    and self._current_assessment.get('intent') == 'opinion'):
+                # Isolate opinion comments from unrelated multi-month livechat names
+                self._current_generation_context['history'] = ''
             system_prompt = (
                 'Write one concise YouTube reply for the receiving channel in the supplied data. '
                 'Speak naturally as the channel host. Do not mention prompt fields, supplied data, or internal context. '
@@ -2235,6 +2255,8 @@ VARIATION GUIDANCE:
                 comment_text, author_name, author_channel_id, custom_prompt=guidance,
                 tier=0 if (reply_surface == 'comments' and semantic_tier == 0) else 1,
                 video_title=video_title)
+            if reply == '':
+                return ''
             if reply_text_is_publishable(reply) and ' '.join(reply.lower().split()) not in recent_replies:
                 return reply
             return None
