@@ -37,6 +37,7 @@ def setUpModule():
         "_quota_checker_under_test.no_quota_stream_checker",
         "modules.platform_integration.youtube_auth.src.youtube_auth",
         "modules.platform_integration.social_media_orchestrator.src.core.live_status_verifier",
+        "_quota_checker_under_test.no_quota_antibot_pacing",
     )
     for name in names:
         _module_restore[name] = (name in sys.modules, sys.modules.get(name))
@@ -63,7 +64,11 @@ def setUpModule():
         verifier = ModuleType(names[5])
         verifier.LiveStatusVerifier = MagicMock(name="offline_verifier")
         sys.modules[names[5]] = verifier
-        for name, filename in ((names[1], "config.py"), (names[3], "no_quota_stream_checker.py")):
+        for name, filename in (
+            (names[1], "config.py"),
+            (names[6], "no_quota_antibot_pacing.py"),
+            (names[3], "no_quota_stream_checker.py"),
+        ):
             spec = importlib.util.spec_from_file_location(name, source_dir / filename)
             module = importlib.util.module_from_spec(spec)
             sys.modules[name] = module

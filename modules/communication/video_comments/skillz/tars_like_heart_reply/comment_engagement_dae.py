@@ -331,8 +331,8 @@ class CommentEngagementDAE:
         Returns:
             True if should take break, False to continue
         """
-        # YT-DAE-S19: 24/7 continuous processing disables multi-hour "off day" sleeps by default.
-        if os.getenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        # YT-DAE-S22: Restore 012 human-like breaks by default (explicit "false" opts out).
+        if os.getenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", "true").strip().lower() not in {"1", "true", "yes", "on"}:
             return False
 
         # Force break after 6 sessions (safety valve - humans can't work forever)
@@ -340,8 +340,9 @@ class CommentEngagementDAE:
             logger.info(f"[ANTI-DETECTION] 🛑 Force break (6 sessions without long break)")
             return True
 
-        # Off day (5% chance) - humans take days off
-        if random.random() < 0.05:
+        # Off day (5% chance) - only when explicitly opted in via YT_COMMENT_ALLOW_OFF_DAY_BREAK
+        allow_off_day = os.getenv("YT_COMMENT_ALLOW_OFF_DAY_BREAK", "false").strip().lower() in {"1", "true", "yes", "on"}
+        if allow_off_day and random.random() < 0.05:
             logger.info(f"[ANTI-DETECTION] 🌙 Random off day triggered (5% probability)")
             return True
 
@@ -374,12 +375,13 @@ class CommentEngagementDAE:
             Tuple of (duration_seconds, reason_string)
         """
         roll = random.random()
+        allow_off_day = os.getenv("YT_COMMENT_ALLOW_OFF_DAY_BREAK", "false").strip().lower() in {"1", "true", "yes", "on"}
 
-        if roll < 0.05:  # 5% - Off day
+        if allow_off_day and roll < 0.05:  # 5% - Off day (opt-in only)
             duration = random.randint(18 * 3600, 30 * 3600)  # 18-30 hours
             reason = "off_day"
-        elif roll < 0.15:  # 10% - Very long break
-            duration = random.randint(4 * 3600, 8 * 3600)  # 4-8 hours
+        elif roll < 0.15:  # 10% - Evening rest / very long break (capped at 6h)
+            duration = random.randint(4 * 3600, 6 * 3600)  # 4-6 hours
             reason = "very_long"
         elif roll < 0.35:  # 20% - Long break
             duration = random.randint(2 * 3600, 4 * 3600)  # 2-4 hours
@@ -400,7 +402,7 @@ class CommentEngagementDAE:
         Returns:
             True if on break, False if ready to work
         """
-        if os.getenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        if os.getenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", "true").strip().lower() not in {"1", "true", "yes", "on"}:
             if self._on_break_until:
                 self._on_break_until = 0
             return False

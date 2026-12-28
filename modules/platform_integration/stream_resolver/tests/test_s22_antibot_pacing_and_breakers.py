@@ -1,0 +1,215 @@
+"""YT-DAE-S22 anti-bot pacing, CAPTCHA challenge detection, and rectify circuit-breaker tests."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from modules.communication.livechat.src.auto_moderator_dae import AutoModeratorDAE
+from modules.communication.video_comments.skillz.tars_like_heart_reply.comment_engagement_dae import (
+    CommentEngagementDAE,
+)
+from modules.platform_integration.stream_resolver.src.no_quota_stream_checker import (
+    NoQuotaStreamChecker,
+)
+
+
+def _bare_checker() -> NoQuotaStreamChecker:
+    checker = NoQuotaStreamChecker.__new__(NoQuotaStreamChecker)
+    checker.captcha_cooldown_until = None
+    checker.consecutive_captcha_count = 0
+    checker.max_videos_to_check = 3
+    checker.channel_cooldowns = {}
+    checker.last_rate_limit = None
+    checker.request_timeout_sec = 5.0
+    checker.qwen_intelligence = None
+    checker.session = MagicMock()
+    checker.USER_AGENTS = [
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
+    ]
+    return checker
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "https://www.google.com/sorry/index?continue=https://www.youtube.com/",
+        "https://consent.youtube.com/m?continue=https://www.youtube.com/",
+        "Sign in to confirm you're not a bot",
+        "Sign in to confirm you\u2019re not a bot",
+        "Our systems have detected unusual traffic from your computer network",
+        '<div class="g-recaptcha" data-sitekey="abc"></div>',
+    ],
+)
+def test_looks_like_captcha_detects_modern_google_challenges(sample: str):
+    assert NoQuotaStreamChecker._looks_like_captcha(sample) is True
+
+
+def test_captcha_cooldown_escalates_preserves_cookies_and_fails_closed(monkeypatch):
+    monkeypatch.setenv("YT_CAPTCHA_COOLDOWN_BASE_SEC", "900")
+    checker = _bare_checker()
+    c1 = checker._register_captcha_hit()
+    c2 = checker._register_captcha_hit()
+    assert 930.0 <= c1 <= 1080.0
+    assert 1830.0 <= c2 <= 1980.0
+    checker.session.cookies.clear.assert_not_called()
+
+    # Must return immediately during cooldown without sleeping or issuing HTTP requests.
+    with patch("time.sleep") as sleep_mock:
+        res = checker.check_channel_for_live("UC_TEST", "Test")
+    sleep_mock.assert_not_called()
+    checker.session.get.assert_not_called()
+    assert res["rate_limited"] is True
+    assert res["captcha"] is True
+
+
+def test_strict_live_indicators_scrape_floor_and_false_live_suppression(monkeypatch):
+    monkeypatch.setenv("YT_STREAM_API_VERIFY", "false")
+    monkeypatch.setenv("YOUTUBE_API_ENABLED", "false")
+    monkeypatch.setenv("YT_NO_QUOTA_MIN_CHANNEL_INTERVAL_SEC", "180")
+    monkeypatch.setenv("YT_FALSE_LIVE_COOLDOWN_SEC", "900")
+    checker = _bare_checker()
+    checker._anti_detection_delay = MagicMock()
+    checker._get_random_headers = MagicMock(return_value={})
+
+    resp = checker.session.get.return_value
+    resp.status_code = 200
+    resp.url = "https://www.youtube.com/channel/UC_OFFLINE/live"
+    resp.headers = {}
+    # Weak sidebar strings must NOT trigger false-positive live stream.
+    resp.text = '<span>LIVE</span> "text":"LIVE" 12 watching now "videoId":"fakeVid1234"'
+    assert checker.check_channel_for_live("UC_OFFLINE", "Offline") is None
+
+    # Immediate repeat scrape blocked by per-channel interval floor.
+    assert checker.session.get.call_count == 2  # /live + /streams once
+    assert checker.check_channel_for_live("UC_OFFLINE", "Offline") is None
+    assert checker.session.get.call_count == 2
+
+    # Strong indicator with suppressed false-live video ID must not fire.
+    checker.record_false_live_video("JB5VULMRP5I", "UC_CH2", cooldown_sec=900)
+    assert checker._is_false_live_suppressed("JB5VULMRP5I") is True
+
+
+def test_daemon_rectify_backoff_and_3_strike_circuit_breaker(monkeypatch):
+    monkeypatch.setenv("YT_RECTIFY_RELAPSE_WINDOW_SEC", "900")
+    monkeypatch.setenv("YT_RECTIFY_MAX_CONSECUTIVE", "3")
+    dae = object.__new__(AutoModeratorDAE)
+    dae._live_stream_pending = False
+    dae._live_chat_active = False
+
+    rect_mock = MagicMock(return_value={"rectified": True, "action": "verified_clean_studio_surface"})
+    with patch("modules.communication.livechat.src.studio_stall.rectify_safe_studio_stall", rect_mock):
+        # Strike 1 succeeds and sets ~5m cooldown.
+        assert asyncio.run(dae._try_rectify_stalled_browser("chrome")) is True
+        assert rect_mock.call_count == 1
+        # Immediate retry blocked by cooldown (no browser call).
+        assert asyncio.run(dae._try_rectify_stalled_browser("chrome")) is False
+        assert rect_mock.call_count == 1
+
+        # Simulate cooldown elapsed but still inside 15m relapse window -> Strike 2.
+        dae._rectify_backoff_state["chrome"]["cooldown_until"] = time.time() - 1
+        assert asyncio.run(dae._try_rectify_stalled_browser("chrome")) is True
+        assert rect_mock.call_count == 2
+
+        # Simulate cooldown elapsed again -> Strike 3 trips 60m circuit breaker & returns False.
+        dae._rectify_backoff_state["chrome"]["cooldown_until"] = time.time() - 1
+        assert asyncio.run(dae._try_rectify_stalled_browser("chrome")) is False
+        assert dae._rectify_backoff_state["chrome"]["consecutive"] == 3
+        assert dae._rectify_backoff_state["chrome"]["cooldown_until"] - time.time() > 2500.0
+
+
+def test_comment_breaks_default_on_bounded_and_opt_out(monkeypatch):
+    monkeypatch.delenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", raising=False)
+    monkeypatch.delenv("YT_COMMENT_ALLOW_OFF_DAY_BREAK", raising=False)
+    dae = object.__new__(CommentEngagementDAE)
+    dae._sessions_since_long_break = 6
+    dae._on_break_until = 0
+    dae._last_break_reason = None
+    assert dae._should_take_break(10) is True
+    for _ in range(30):
+        dur, reason = dae._calculate_break_duration()
+        assert reason != "off_day"
+        assert 15 * 60 <= dur <= 6 * 3600
+
+    monkeypatch.setenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", "false")
+    assert dae._should_take_break(10) is False
+
+
+def test_pure_evaluate_antibot_scrape_gate_priority_order():
+    from modules.platform_integration.stream_resolver.src.no_quota_antibot_pacing import (
+        SCRAPE_ALLOW,
+        SCRAPE_BLOCK_CAPTCHA,
+        SCRAPE_BLOCK_CHANNEL_FLOOR,
+        SCRAPE_BLOCK_FALSE_LIVE,
+        SCRAPE_BLOCK_HUMAN_BREAK,
+        SCRAPE_BLOCK_RATELIMIT,
+        evaluate_antibot_scrape_gate,
+    )
+
+    assert evaluate_antibot_scrape_gate(
+        in_012_human_break=True,
+        human_break_until_ms=500_000,
+        now_ms=100_000,
+        captcha_cooldown_until_ms=900_000,
+        channel_ratelimit_until_ms=0,
+        false_live_until_ms=0,
+        last_channel_scrape_ms=0,
+    ) == (SCRAPE_BLOCK_HUMAN_BREAK, 400_000)
+
+    assert evaluate_antibot_scrape_gate(
+        in_012_human_break=False,
+        human_break_until_ms=0,
+        now_ms=100_000,
+        captcha_cooldown_until_ms=250_000,
+        channel_ratelimit_until_ms=200_000,
+        false_live_until_ms=0,
+        last_channel_scrape_ms=0,
+    ) == (SCRAPE_BLOCK_CAPTCHA, 150_000)
+
+    assert evaluate_antibot_scrape_gate(
+        in_012_human_break=False,
+        human_break_until_ms=0,
+        now_ms=100_000,
+        captcha_cooldown_until_ms=0,
+        channel_ratelimit_until_ms=160_000,
+        false_live_until_ms=150_000,
+        last_channel_scrape_ms=0,
+    ) == (SCRAPE_BLOCK_RATELIMIT, 60_000)
+
+    assert evaluate_antibot_scrape_gate(
+        in_012_human_break=False,
+        human_break_until_ms=0,
+        now_ms=100_000,
+        captcha_cooldown_until_ms=0,
+        channel_ratelimit_until_ms=0,
+        false_live_until_ms=140_000,
+        last_channel_scrape_ms=0,
+    ) == (SCRAPE_BLOCK_FALSE_LIVE, 40_000)
+
+    assert evaluate_antibot_scrape_gate(
+        in_012_human_break=False,
+        human_break_until_ms=0,
+        now_ms=100_000,
+        captcha_cooldown_until_ms=0,
+        channel_ratelimit_until_ms=0,
+        false_live_until_ms=0,
+        last_channel_scrape_ms=10_000,
+        min_channel_interval_ms=180_000,
+        jitter_bp=10_000,
+    ) == (SCRAPE_BLOCK_CHANNEL_FLOOR, 90_000)
+
+    assert evaluate_antibot_scrape_gate(
+        in_012_human_break=False,
+        human_break_until_ms=0,
+        now_ms=300_000,
+        captcha_cooldown_until_ms=0,
+        channel_ratelimit_until_ms=0,
+        false_live_until_ms=0,
+        last_channel_scrape_ms=100_000,
+        min_channel_interval_ms=180_000,
+        jitter_bp=10_000,
+    ) == (SCRAPE_ALLOW, 0)
+
