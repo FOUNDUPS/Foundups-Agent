@@ -7363,3 +7363,23 @@ replacement. This is a scoped operating decision, not a global runtime routing
 change or a general judgment of the model. Continue deterministic validation;
 reserve paid review for concrete security/promotion decisions. Receipt:
 `outputs/rsi-permission-evidence-20261006/grant-digest-local-evaluation.json`.
+
+## Linux filesystem workspace registration - 2026-12-29
+
+The active Kitchen work order `PC-O-DRIVE-STORAGE-20261228` now carries a
+bounded WSL filesystem-performance scope. This is development-environment
+guidance, not application runtime behavior or a FoundUps roster entry.
+
+- **VERIFIED_SOURCE:** The Ubuntu-24.04 WSL2 checkout at
+  `/home/user/projects/Foundups-Agent` is clean on `main` at
+  `460e3514`; it is approximately 1.4G and its filesystem reports 1007G
+  total, 27G used and 930G available.
+- **VERIFIED_SOURCE:** The separate Windows checkout
+  `O:\\Foundups-Agent` remains dirty and behind `origin/main`; it was
+  inspected read-only and was not moved, cleaned, copied or overwritten.
+- **PROPOSED:** Use the Linux checkout for Git/I/O-heavy development work.
+  Keep runtime, deployment, DNS and public-roster decisions on their existing
+  owner-bound paths.
+- **UNKNOWN:** This observation does not qualify WSL runtime/provider behavior
+  or deployment performance. WSL access required an elevated read-only
+  invocation in the recording session.
