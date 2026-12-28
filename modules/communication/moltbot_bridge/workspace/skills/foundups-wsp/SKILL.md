@@ -154,8 +154,21 @@ Return receipts in the authorized written conversation without unsolicited
 spoken interruption; result closure does not override silent listening.
 Apply this operating contract across AI interfaces only within their actual
 verified capabilities. Record unsupported listening, handoff or ledger access
-as a limitation, not a simulated success. Google Wave is a future collaboration
-concept here, not a current named feature or available integration.
+as a limitation, not a simulated success. Treat the current canonical Kitchen
+ticket and latest source/owner evidence as the authority for status. Active
+development with hosted acceptance pending is active, acceptance unverified;
+it is not future work and it is not evidence that implementation is absent.
+Classify material claims as OBSERVED, PRINCIPAL-REPORTED, PLANNED or UNKNOWN.
+If the ticket, source, owner or acceptance receipt cannot be read, keep voice
+quiet while on hold or state UNKNOWN with the concrete missing evidence.
+Never convert a missing hosted receipt into a claim that work has not started.
+
+Regression examples:
+- FME-BUILD current plus FME-WAVE-HOSTED-PILOT pending -> OBSERVED active
+  development; PLANNED/UNKNOWN hosted acceptance pending.
+- Historical mention without current ticket/source -> UNKNOWN current status.
+- Principal completion report without owner/hosted receipt ->
+  PRINCIPAL-REPORTED and UNVERIFIED completion.
 
 1. Resolve the requested lane by existing title, purpose, current owner and
    stable provider thread ID. Reuse the verified thread for YouTube Work,
