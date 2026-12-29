@@ -109,6 +109,10 @@ cannot stand in for a native bootstrap or an execution receipt.
 
 ## FoundUp Drive organization
 
+For work spanning the public and Personal Malls, use the
+[FMA-01 definitions](../../../../../foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#public-foundups-mall-and-personal-mall)
+to identify the Mall, principal, source audience and existing Kitchen order.
+
 When a FoundUp intake or launch includes Drive setup, use the existing
 [Organize FoundUps Drive selector](../organize-foundups-drive/SKILL.md) and its
 shared topology reference. Resolve the current FoundUp, owner and private
