@@ -1,0 +1,262 @@
+/// Formal `pkg/verify` finite-state proof + mutation gate + COPPA/Highlight policy tests
+/// for Pilot #3 (`slot_policy.blood`).
+namespace yt_dae_kernel
+
+// 8 fixed candidate slots across 2 days (Day 1 and Day 2):
+//   Slot 0: Day 1 @ 08:00 (480m)   Slot 1: Day 1 @ 10:00 (600m)  <- only 120m apart! (< 180m min_spacing)
+//   Slot 2: Day 1 @ 14:00 (840m)   Slot 3: Day 1 @ 18:00 (1080m)
+//   Slot 4: Day 2 @ 08:00 (480m)   Slot 5: Day 2 @ 10:00 (600m)  <- only 120m apart! (< 180m min_spacing)
+//   Slot 6: Day 2 @ 14:00 (840m)   Slot 7: Day 2 @ 18:00 (1080m)
+// Plus 1 off-grid trap candidate (Day 1 @ 12:07 = 727m, not :15-aligned) to prove off-grid never books!
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub struct CalendarState {
+    pub booked_mask: u16
+    pub now_step: u8
+    pub offgrid_booked: bool
+    pub past_booked: bool
+}
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub enum CalendarAct {
+    BookPickLow,
+    BookPickMid,
+    BookPickHigh,
+    AdvanceClock,
+}
+
+pub fn cal_act_name(a: CalendarAct) -> str {
+    match (a) {
+        .BookPickLow => "book_pick_low",
+        .BookPickMid => "book_pick_mid",
+        .BookPickHigh => "book_pick_high",
+        .AdvanceClock => "advance_clock",
+    }
+}
+
+@derive(Copy)
+pub struct CalendarModel {
+    pub enforce_spacing: bool
+}
+
+impl verify.Named<CalendarAct> for CalendarModel {
+    fn action_name(_m: Self, a: CalendarAct) -> str { cal_act_name(a) }
+}
+
+pub fn slot_day(slot_id: u32) -> u32 {
+    if slot_id < 4 {
+        1
+    } else if slot_id < 8 {
+        2
+    } else {
+        1
+    }
+}
+
+pub fn slot_min(slot_id: u32) -> u32 {
+    if slot_id == 0 || slot_id == 4 {
+        480
+    } else if slot_id == 1 || slot_id == 5 {
+        600
+    } else if slot_id == 2 || slot_id == 6 {
+        840
+    } else if slot_id == 3 || slot_id == 7 {
+        1080
+    } else {
+        727
+    }
+}
+
+pub fn push_slot_le(mut buf: Vec<u8>, day: u32, min_of_day: u32) {
+    buf.push((day & 0xff).to_u8())
+    buf.push(((day >> 8) & 0xff).to_u8())
+    buf.push((min_of_day & 0xff).to_u8())
+    buf.push(((min_of_day >> 8) & 0xff).to_u8())
+}
+
+pub fn now_for_step(step: u8) -> u32 {
+    if step == 0 {
+        1440 + 300
+    } else if step == 1 {
+        1440 + 700
+    } else {
+        2880 + 700
+    }
+}
+
+pub fn apply_booking(s: CalendarState, pick_bp: u32, enforce_spacing: bool) -> CalendarState {
+    let occ: Vec<u8> = []
+    let i: u32 = 0
+    while i < 9 {
+        if ((s.booked_mask.to_u32() >> i) & 1) != 0 {
+            push_slot_le(mut occ, slot_day(i), slot_min(i))
+        }
+        i += 1
+    }
+
+    let cands: Vec<u8> = []
+    let c: u32 = 0
+    while c < 9 {
+        push_slot_le(mut cands, slot_day(c), slot_min(c))
+        c += 1
+    }
+
+    let now_abs: u32 = now_for_step(s.now_step)
+    let spacing: u32 = if enforce_spacing { 180 } else { 0 }
+    let packed: u64 = solve_calendar_slot(
+        occ.view_of(),
+        cands.view_of(),
+        now_abs,
+        2,
+        spacing,
+        5,
+        pick_bp,
+    )
+    if (packed >> 63) == 0 {
+        return s
+    }
+    let chosen_idx: u32 = ((packed >> 32) & 0x7fff_ffff).to_u32()
+    let chosen_day: u32 = ((packed >> 16) & 0xffff).to_u32()
+    let chosen_min: u32 = (packed & 0xffff).to_u32()
+    let chosen_abs: u32 = chosen_day * 1440 + chosen_min
+
+    let next_mask: u16 = s.booked_mask | (1u32 << chosen_idx).to_u16()
+    let offgrid: bool = s.offgrid_booked || ((chosen_min % 15) != 0)
+    let past: bool = s.past_booked || (chosen_abs <= now_abs)
+    CalendarState {
+        booked_mask: next_mask,
+        now_step: s.now_step,
+        offgrid_booked: offgrid,
+        past_booked: past,
+    }
+}
+
+impl verify.Model<CalendarState, CalendarAct> for CalendarModel {
+    fn init(_m: Self, mut out: Vec<CalendarState>) {
+        out.push(CalendarState {
+            booked_mask: 0,
+            now_step: 0,
+            offgrid_booked: false,
+            past_booked: false,
+        })
+    }
+
+    fn actions(_m: Self, s: CalendarState, mut out: Vec<CalendarAct>) {
+        out.push(.BookPickLow)
+        out.push(.BookPickMid)
+        out.push(.BookPickHigh)
+        if s.now_step < 2 {
+            out.push(.AdvanceClock)
+        }
+    }
+
+    fn step(m: Self, s: CalendarState, a: CalendarAct) -> Option<CalendarState> {
+        match (a) {
+            .BookPickLow => .Some(apply_booking(s, 500, m.enforce_spacing)),
+            .BookPickMid => .Some(apply_booking(s, 5000, m.enforce_spacing)),
+            .BookPickHigh => .Some(apply_booking(s, 9500, m.enforce_spacing)),
+            .AdvanceClock => {
+                if s.now_step >= 2 {
+                    .None
+                } else {
+                    .Some(CalendarState {
+                        booked_mask: s.booked_mask,
+                        now_step: s.now_step + 1,
+                        offgrid_booked: s.offgrid_booked,
+                        past_booked: s.past_booked,
+                    })
+                }
+            }
+        }
+    }
+
+    fn check(_m: Self, s: CalendarState, mut broken: Vec<verify.FailureId>) {
+        if s.offgrid_booked {
+            broken.push(verify.FailureId.invariant(
+                "calendar_grid",
+                verify.FailureKind.Custom("non_15m_grid_slot_booked"),
+            ))
+        }
+        if s.past_booked {
+            broken.push(verify.FailureId.invariant(
+                "calendar_clock",
+                verify.FailureKind.Custom("past_slot_booked"),
+            ))
+        }
+
+        let day1_cnt: u32 = 0
+        let day2_cnt: u32 = 0
+        let a: u32 = 0
+        while a < 8 {
+            if ((s.booked_mask.to_u32() >> a) & 1) != 0 {
+                if slot_day(a) == 1 { day1_cnt += 1 } else { day2_cnt += 1 }
+                let abs_a: u32 = slot_day(a) * 1440 + slot_min(a)
+                let b: u32 = a + 1
+                while b < 8 {
+                    if ((s.booked_mask.to_u32() >> b) & 1) != 0 {
+                        let abs_b: u32 = slot_day(b) * 1440 + slot_min(b)
+                        if abs_diff_u32(abs_a, abs_b) < 180 {
+                            broken.push(verify.FailureId.invariant(
+                                "calendar_spacing",
+                                verify.FailureKind.Custom("adjacent_slots_violated_180m_spacing"),
+                            ))
+                        }
+                    }
+                    b += 1
+                }
+            }
+            a += 1
+        }
+        if day1_cnt > 2 || day2_cnt > 2 {
+            broken.push(verify.FailureId.invariant(
+                "calendar_cap",
+                verify.FailureKind.Custom("daily_cap_2_exceeded"),
+            ))
+        }
+    }
+}
+
+test "exhaustive_calendar_model_proves_cap_spacing_15m_grid_and_future_invariants" {
+    let sp = verify.spec<CalendarModel, CalendarState, CalendarAct>(
+        CalendarModel { enforce_spacing: true }
+    )
+    let explored = sp.try_explore(.{ name: "yt_dae_calendar_slot_solver", deadlock: true })
+    explored.verdict.assert_proved()
+    assert explored.space.states_len() >= 15
+}
+
+test "calendar_mutation_gate_catches_120m_clustering_without_spacing_guard" {
+    let mutant_proof = verify.spec<CalendarModel, CalendarState, CalendarAct>(
+        CalendarModel { enforce_spacing: false }
+    ).try_explore(.{ name: "yt_dae_calendar_no_spacing_mutant", deadlock: true }).verdict
+
+    verify.assert_all_break([
+        verify.breaks(
+            "adjacent_120m_clustering_bug",
+            mutant_proof,
+            .{
+                op: .Some("calendar_spacing"),
+                kind: .Some(.Custom("adjacent_slots_violated_180m_spacing")),
+            },
+        ),
+    ])
+}
+
+test "presave_policy_gate_enforces_coppa_storytime_and_highlight_metadata_holds" {
+    // Valid Us_Story_Time COPPA kids scheduled post (stop=0, auto=1, earn=0, cfg=1, target_mfk=1, ready=1, dom_mfk=1, sess_mfk=1, sched=1)
+    let kids_ok_flags: u32 = 2 | 8 | 16 | 32 | 64 | 128 | 256
+    assert evaluate_presave_policy_gate(kids_ok_flags, 0, 3000, 2000) == POLICY_PASS
+
+    // COPPA mismatch: Us_Story_Time target_mfk=1 but DOM radio button set to Not Made For Kids (64 missing) -> MUST BLOCK!
+    let kids_mismatch_flags: u32 = 2 | 8 | 16 | 32 | 128 | 256
+    assert evaluate_presave_policy_gate(kids_mismatch_flags, 0, 3000, 2000) == POLICY_COPPA_AUDIENCE_MISMATCH
+
+    // Unconfigured audience channel -> never defaults to No; fails closed with POLICY_AUDIENCE_UNCONFIGURED
+    assert evaluate_presave_policy_gate(2 | 32 | 256, 0, 3000, 2000) == POLICY_AUDIENCE_UNCONFIGURED
+
+    // Unresolved Studio "Highlight" placeholder bit in metadata_issues_mask -> POLICY_METADATA_INCOMPLETE
+    assert evaluate_presave_policy_gate(kids_ok_flags, 1, 3000, 2000) == POLICY_METADATA_INCOMPLETE
+
+    // No-ad earnings notice present -> POLICY_EARNINGS_NOTICE_BLOCKED (triggers appeal workflow first)
+    assert evaluate_presave_policy_gate(kids_ok_flags | 4, 0, 3000, 2000) == POLICY_EARNINGS_NOTICE_BLOCKED
+}

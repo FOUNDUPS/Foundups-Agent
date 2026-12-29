@@ -1,0 +1,239 @@
+/// Pilot #3 (`YT-BLOOD-S02`): Calendar Slot Constraint Solver & Pre-Save COPPA/Metadata Gate.
+///
+/// Mirrors `ScheduleTracker.allocate_randomized_slot` / `reserve_slot` (`schedule_tracker.py`)
+/// and `audit_schedule` / `audience_target` / `require_public_gate` (`video_policy.py`)
+/// in zero-capability (`caps: []`), zero-`unsafe` Blood.
+namespace yt_dae_kernel
+
+pub const POLICY_PASS: u32 = 0
+pub const POLICY_PUBLIC_GATE_CLOSED: u32 = 1
+pub const POLICY_EARNINGS_NOTICE_BLOCKED: u32 = 2
+pub const POLICY_METADATA_INCOMPLETE: u32 = 3
+pub const POLICY_AUDIENCE_UNCONFIGURED: u32 = 4
+pub const POLICY_COPPA_AUDIENCE_MISMATCH: u32 = 5
+pub const POLICY_SCHEDULE_INVALID_OR_PAST: u32 = 6
+
+pub const SLOT_NONE_PACKED: u64 = 0
+
+priv fn decode_u16_le(buf: [u8], byte_offset: u64) -> u32 {
+    let lo: u32 = buf[byte_offset].to_u32()
+    let hi: u32 = buf[byte_offset + 1].to_u32()
+    lo | (hi << 8)
+}
+
+pub fn abs_diff_u32(a: u32, b: u32) -> u32 {
+    if a >= b { a - b } else { b - a }
+}
+
+/// Checks whether `(cand_day, cand_min)` is a legal future `:15`-grid slot that respects
+/// `eff_cap` per day and `min_spacing_min` against every 4-byte `(day: u16, min: u16)` entry
+/// in `occupied_le`. Returns `0` when rejected, or `weight = max(1, eff_cap - day_occ_count)` (>0).
+pub fn candidate_slot_weight(
+    occupied_le: [u8],
+    cand_day: u32,
+    cand_min: u32,
+    now_abs_min: u32,
+    eff_cap: u32,
+    min_spacing_min: u32,
+) -> u32 {
+    if cand_min >= 1440 || (cand_min % 15) != 0 {
+        return 0
+    }
+    let cand_abs: u32 = cand_day * 1440 + cand_min
+    if cand_abs <= now_abs_min {
+        return 0
+    }
+
+    let occ_count: u64 = occupied_le.len() / 4
+    let day_occ: u32 = 0
+    let idx: u64 = 0
+    while idx < occ_count {
+        let base: u64 = idx * 4
+        let occ_day: u32 = decode_u16_le(occupied_le, base)
+        let occ_min: u32 = decode_u16_le(occupied_le, base + 2)
+        if occ_min < 1440 {
+            if occ_day == cand_day {
+                day_occ += 1
+                if day_occ >= eff_cap {
+                    return 0
+                }
+            }
+            let occ_abs: u32 = occ_day * 1440 + occ_min
+            if occ_abs == cand_abs {
+                return 0
+            }
+            if min_spacing_min > 0 && abs_diff_u32(cand_abs, occ_abs) < min_spacing_min {
+                return 0
+            }
+        }
+        idx += 1
+    }
+
+    let rem: u32 = eff_cap - day_occ
+    if rem < 1 { 1 } else { rem }
+}
+
+/// Deterministic multi-day weighted anti-clustering slot solver (`allocate_randomized_slot`).
+///
+/// `occupied_le` and `candidates_le` pack `(day_idx: u16, minute_of_day: u16)` in 4-byte LE rows.
+/// Collects valid candidates across up to `clamp(spread_days, 2, 14)` distinct open days, weights
+/// less-populated days by `eff_cap - day_occ`, and selects deterministically via `pick_bp` (`0..10000`).
+///
+/// Returns `0` (`SLOT_NONE_PACKED`) if no valid slot exists, otherwise:
+/// `(1u64 << 63) | (selected_idx << 32) | (chosen_day << 16) | chosen_min`.
+pub fn solve_calendar_slot(
+    occupied_le: [u8],
+    candidates_le: [u8],
+    now_abs_min: u32,
+    daily_cap: u32,
+    min_spacing_min: u32,
+    spread_days: u32,
+    pick_bp: u32,
+) -> u64 {
+    let cand_count: u64 = candidates_le.len() / 4
+    if cand_count == 0 {
+        return SLOT_NONE_PACKED
+    }
+    let eff_cap: u32 = clamp_u32(daily_cap, 1, 8)
+    let eff_spread: u64 = clamp_u32(spread_days, 2, 14).to_u64()
+    let safe_bp: u64 = clamp_u32(pick_bp, 0, 10000).to_u64()
+
+    let pool_indices: Vec<u32> = []
+    let pool_days: Vec<u32> = []
+    let pool_mins: Vec<u32> = []
+    let pool_weights: Vec<u32> = []
+    let open_days: Vec<u32> = []
+    let total_weight: u64 = 0
+
+    let k: u64 = 0
+    while k < cand_count {
+        let base: u64 = k * 4
+        let c_day: u32 = decode_u16_le(candidates_le, base)
+        let c_min: u32 = decode_u16_le(candidates_le, base + 2)
+
+        let day_already_open: bool = open_days.contains(c_day)
+        if day_already_open || open_days.len() < eff_spread {
+            let w: u32 = candidate_slot_weight(
+                occupied_le,
+                c_day,
+                c_min,
+                now_abs_min,
+                eff_cap,
+                min_spacing_min,
+            )
+            if w > 0 {
+                if !day_already_open {
+                    open_days.push(c_day)
+                }
+                pool_indices.push(k.to_u32())
+                pool_days.push(c_day)
+                pool_mins.push(c_min)
+                pool_weights.push(w)
+                total_weight += w.to_u64()
+            }
+        }
+        k += 1
+    }
+
+    if pool_indices.is_empty() || total_weight == 0 {
+        return SLOT_NONE_PACKED
+    }
+
+    let target_scaled: u64 = total_weight * safe_bp
+    let acc_scaled: u64 = 0
+    let chosen_pos: u64 = pool_indices.len() - 1
+    let p: u64 = 0
+    while p < pool_indices.len() {
+        acc_scaled += pool_weights[p].to_u64() * 10000
+        if target_scaled <= acc_scaled {
+            chosen_pos = p
+            break
+        }
+        p += 1
+    }
+
+    let sel_idx: u64 = pool_indices[chosen_pos].to_u64()
+    let sel_day: u64 = pool_days[chosen_pos].to_u64()
+    let sel_min: u64 = pool_mins[chosen_pos].to_u64()
+    (1u64 << 63)
+        | ((sel_idx & 0x7fff_ffff) << 32)
+        | ((sel_day & 0xffff) << 16)
+        | (sel_min & 0xffff)
+}
+
+/// Pre-Save Studio Policy & COPPA Audience Gate (`video_policy.py` `audit_schedule`).
+///
+/// `gate_flags` bits:
+///   1   = stop_active
+///   2   = yt_automation_enabled
+///   4   = earnings_notice_present
+///   8   = audience_configured (false -> refuses unknown/kids channels instead of defaulting No)
+///   16  = target_made_for_kids (COPPA target: true for Us_Story_Time, false for adult/general)
+///   32  = dom_audience_ready
+///   64  = dom_made_for_kids
+///   128 = session_made_for_kids
+///   256 = visibility_is_scheduled
+pub fn evaluate_presave_policy_gate(
+    gate_flags: u32,
+    metadata_issues_mask: u32,
+    slot_abs_min: u32,
+    now_abs_min: u32,
+) -> u32 {
+    let stop_active: bool = (gate_flags & 1) != 0
+    let yt_auto_on: bool = (gate_flags & 2) != 0
+    if stop_active || (!yt_auto_on) {
+        return POLICY_PUBLIC_GATE_CLOSED
+    }
+    if (gate_flags & 4) != 0 {
+        return POLICY_EARNINGS_NOTICE_BLOCKED
+    }
+    if metadata_issues_mask != 0 {
+        return POLICY_METADATA_INCOMPLETE
+    }
+    if (gate_flags & 8) == 0 {
+        return POLICY_AUDIENCE_UNCONFIGURED
+    }
+    let target_mfk: bool = (gate_flags & 16) != 0
+    let dom_ready: bool = (gate_flags & 32) != 0
+    let dom_mfk: bool = (gate_flags & 64) != 0
+    let sess_mfk: bool = (gate_flags & 128) != 0
+    if (!dom_ready) || (dom_mfk != target_mfk) || (sess_mfk != target_mfk) {
+        return POLICY_COPPA_AUDIENCE_MISMATCH
+    }
+    let vis_sched: bool = (gate_flags & 256) != 0
+    if (!vis_sched) || (slot_abs_min <= now_abs_min) || ((slot_abs_min % 15) != 0) {
+        return POLICY_SCHEDULE_INVALID_OR_PAST
+    }
+    POLICY_PASS
+}
+
+@export("yt_dae_slot_solver")
+pub fn yt_dae_slot_solver(
+    occupied_le: [u8],
+    candidates_le: [u8],
+    now_abs_min: u32,
+    daily_cap: u32,
+    min_spacing_min: u32,
+    spread_days: u32,
+    pick_bp: u32,
+) -> u64 {
+    solve_calendar_slot(
+        occupied_le,
+        candidates_le,
+        now_abs_min,
+        daily_cap,
+        min_spacing_min,
+        spread_days,
+        pick_bp,
+    )
+}
+
+@export("yt_dae_presave_policy_gate")
+pub fn yt_dae_presave_policy_gate(
+    gate_flags: u32,
+    metadata_issues_mask: u32,
+    slot_abs_min: u32,
+    now_abs_min: u32,
+) -> u32 {
+    evaluate_presave_policy_gate(gate_flags, metadata_issues_mask, slot_abs_min, now_abs_min)
+}

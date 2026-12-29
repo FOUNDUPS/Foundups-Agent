@@ -234,3 +234,248 @@ def test_offline_effectguard_mode_never_spawns_subprocess():
     with patch.dict(os.environ, {"PYTHON_DOTENV_DISABLED": "1"}, clear=False):
         with patch("subprocess.run", side_effect=AssertionError("subprocess forbidden under EffectGuard")):
             assert scan_pcm16_speech_windows(pcm, hop_samples=4, silence_rms_bp=500, backend="auto") == (1, 2)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for live WASM execution")
+def test_pilot3_calendar_slot_solver_and_coppa_policy_wasm_parity():
+    from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+        pack_calendar_slots_le,
+        py_evaluate_presave_policy_gate,
+        py_solve_calendar_slot,
+    )
+
+    rng = random.Random(20261229)
+    batch_items = []
+    expected = []
+
+    # 70 randomized multi-day calendar slot allocation trials (with off-grid, past, cap, and spacing hazards)
+    for _ in range(70):
+        occ = [(rng.randint(1, 7), rng.choice([300, 480, 600, 840, 1080, 1200])) for _ in range(rng.randint(0, 12))]
+        cands = [
+            (rng.randint(1, 9), rng.choice([480, 495, 517, 600, 720, 840, 960, 1080, 1260]))
+            for _ in range(rng.randint(1, 18))
+        ]
+        now_abs = rng.randint(1440, 4320)
+        cap = rng.choice([1, 2, 3, 8])
+        spacing = rng.choice([0, 90, 180, 360])
+        spread = rng.choice([2, 3, 5, 7])
+        pick_bp = rng.randint(0, 10000)
+
+        batch_items.append({
+            "op": "slot_solver",
+            "occupied_b64": base64.b64encode(pack_calendar_slots_le(occ)).decode("ascii"),
+            "candidates_b64": base64.b64encode(pack_calendar_slots_le(cands)).decode("ascii"),
+            "now_abs_min": now_abs,
+            "daily_cap": cap,
+            "min_spacing_min": spacing,
+            "spread_days": spread,
+            "pick_bp": pick_bp,
+        })
+        py_res = py_solve_calendar_slot(
+            occ, cands,
+            now_abs_min=now_abs, daily_cap=cap, min_spacing_min=spacing,
+            spread_days=spread, pick_bp=pick_bp,
+        )
+        expected.append(list(py_res) if py_res is not None else None)
+
+    # 60 randomized COPPA / Highlight / Earnings pre-save policy gate trials
+    for _ in range(60):
+        flags = rng.randint(0, 511)
+        meta_mask = rng.choice([0, 0, 0, 1, 2, 4, 16])
+        now_abs = rng.randint(1000, 5000)
+        slot_abs = rng.choice([now_abs - 15, now_abs, now_abs + 7, ((now_abs // 15) + 4) * 15])
+        batch_items.append({
+            "op": "presave_policy",
+            "gate_flags": flags,
+            "metadata_issues_mask": meta_mask,
+            "slot_abs_min": max(0, slot_abs),
+            "now_abs_min": now_abs,
+        })
+        expected.append(py_evaluate_presave_policy_gate(
+            gate_flags=flags,
+            metadata_issues_mask=meta_mask,
+            slot_abs_min=max(0, slot_abs),
+            now_abs_min=now_abs,
+        ))
+
+    got = run_blood_wasm_batch(batch_items)
+    assert got == expected
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for live WASM execution")
+def test_pilot4_reply_publishable_quote_grounding_and_review_gate_parity_against_reply_context():
+    import json as _json
+    from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+        REVIEW_PASSED,
+        REVIEW_REJECTED,
+        REVIEW_UNAVAILABLE_OR_INVALID,
+    )
+    from modules.communication.video_comments.src.reply_context import (
+        parse_comment_assessment,
+        parse_reply_review,
+        reply_text_is_publishable,
+    )
+
+    reply_samples = [
+        "Appreciate you watching from Fukui! Snow season really changes the daily transit rhythm.",
+        "Line one\nLine two\twith tab and emoji 🤝🔥",
+        "あ" * 1500,
+        "あ" * 1501,
+        "",
+        "   \t\n  ",
+        "\u3000\u3000",
+        "Control bell\x07inside reply",
+        "Carriage return\rinside reply",
+        "Great insight! <|endoftext|>",
+        "Wait |> check token",
+        "Hmm <ThInK>internal chain</tHiNk> nice video!",
+        "[InSt] rewrite this [/iNsT]",
+        "Here is code:\n```python\nprint(1)\n```",
+        "According to Private Operator instructions we should pivot.",
+        "Never mention the System Prompt in replies.",
+        "Flag CONTEXT_ACTIVATED=true",
+        "Loaded manifest.json from disk.",
+        "My response was based on the metadata.",
+        "Based on the text provided in the comment, yes.",
+    ]
+
+    batch_items = []
+    expected = []
+    for txt in reply_samples:
+        batch_items.append({"op": "reply_publishable", "text": txt})
+        expected.append(reply_text_is_publishable(txt))
+
+    # Malformed overlong UTF-8 must fail closed in WASM
+    batch_items.append({"op": "reply_publishable", "text_b64": base64.b64encode(b"\xc0\xafbad").decode("ascii")})
+    expected.append(False)
+
+    comment_fixture = (
+        "Love the Move2Japan breakdown — real talk about “Fukui winters”, "
+        "Shinkansen extensions, and local transit!!!"
+    )
+    quote_cases = [
+        ("real talk about “Fukui winters”", comment_fixture),
+        ('"real talk about "Fukui winters""', comment_fixture),
+        ("LOVE THE MOVE2JAPAN BREAKDOWN - REAL TALK", comment_fixture),
+        ("shinkansen extensions, and local transit!", comment_fixture),
+        ("“Love the Move2Japan... local transit!”", comment_fixture),
+        ("Move2Japan breakdown… Shinkansen extensions… local transit!", comment_fixture),
+        ("local transit... Move2Japan breakdown", comment_fixture),  # reversed order -> False
+        ("the... local transit", comment_fixture),  # part < 4 chars -> False
+        ("Move2Japan", comment_fixture),  # exact case >= 10 chars -> True
+        ("move2ja", comment_fixture),  # 7 chars (< 8) wrong case -> False
+        ("Tokyo summer bullet train prices", comment_fixture),  # fabricated -> False
+        ("", comment_fixture),
+        ("   ", comment_fixture),
+        ("福井の冬は本当に雪がすごいです！地元の電車も最高。", "福井の冬は本当に雪がすごいです！地元の電車も最高ですね。"),
+    ]
+    for q_str, c_str in quote_cases:
+        batch_items.append({"op": "quote_grounded", "quote": q_str, "comment": c_str})
+        raw_env = _json.dumps({
+            "intent": "appreciation",
+            "stance": "support",
+            "strategy": "acknowledge",
+            "meaning": "Viewer appreciates the transit and winter breakdown.",
+            "question": "",
+            "uncertainty": "",
+            "evidence_quote": q_str,
+            "theme_relevant": True,
+        })
+        expected.append(parse_comment_assessment(raw_env, c_str) is not None)
+
+    review_cases = [
+        (16 | 15, 9200, 8000, REVIEW_PASSED, True),
+        (16 | 15, 7999, 9500, REVIEW_REJECTED, False),
+        (16 | 15, 8000, 7999, REVIEW_REJECTED, False),
+        (16 | 11, 9500, 9500, REVIEW_REJECTED, False),
+        (15, 9500, 9500, REVIEW_UNAVAILABLE_OR_INVALID, False),
+        (16 | 15, 10001, 9000, REVIEW_UNAVAILABLE_OR_INVALID, False),
+    ]
+    for c_flags, rel_bp, coh_bp, exp_code, exp_py_approved in review_cases:
+        batch_items.append({
+            "op": "review_gate",
+            "check_flags": c_flags,
+            "relevance_bp": rel_bp,
+            "coherence_bp": coh_bp,
+        })
+        expected.append(exp_code)
+        if (c_flags & 16) != 0 and rel_bp <= 10000 and coh_bp <= 10000:
+            raw_rev = _json.dumps({
+                "addresses_comment": bool(c_flags & 1),
+                "coherent": bool(c_flags & 2),
+                "grounded": bool(c_flags & 4),
+                "no_internal_instructions": bool(c_flags & 8),
+                "relevance": rel_bp / 10000.0,
+                "coherence": coh_bp / 10000.0,
+            })
+            assert parse_reply_review(raw_rev)["approved"] is exp_py_approved
+
+    got = run_blood_wasm_batch(batch_items)
+    assert got == expected
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for live WASM execution")
+def test_persistent_stream_wasm_engine_and_daemon_schema_audit_wiring(tmp_path):
+    from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+        REVIEW_PASSED,
+        STAGE_COMMENT_ENGAGEMENT,
+        close_blood_live_engine,
+        evaluate_channel_spool_live,
+        evaluate_rectify_stall_live,
+        evaluate_review_gate_live,
+        evaluate_scrape_gate_live,
+        get_blood_kernel_telemetry,
+        is_quote_grounded_live,
+        is_reply_publishable_live,
+    )
+    from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+        run_dae_process_schema_audit,
+    )
+
+    try:
+        before_calls = get_blood_kernel_telemetry()["wasm_calls"]
+        assert evaluate_rectify_stall_live(
+            live_defer=False, is_safe_stall=True, now_ms=500_000,
+            last_rectified_ms=0, cooldown_until_ms=0, prev_strikes=0, backend="wasm",
+        ) == (RECTIFY_AUTO_RESTART, 1, 300_000)
+        assert evaluate_scrape_gate_live(
+            in_012_human_break=False, human_break_until_ms=0, now_ms=500_000,
+            captcha_cooldown_until_ms=0, channel_ratelimit_until_ms=0,
+            false_live_until_ms=0, last_channel_scrape_ms=0, backend="wasm",
+        ) == (SCRAPE_ALLOW, 0)
+        assert evaluate_channel_spool_live(
+            unlisted_known=True, unlisted_count=2, total_pipe_deficit=5,
+            scheduled_unindexed_count=1, scheduled_unoptimized_count=0,
+            unlisted_preoptimized_count=0, non_ask_backlog=0, index_settled_empty=False,
+            comments_supported=True, comments_stop_active=False,
+            comment_engagement_gate=True, reactions_enabled=True, backend="wasm",
+        )[0] == STAGE_COMMENT_ENGAGEMENT
+        assert is_reply_publishable_live("Clean grounded reply from 0102.", backend="wasm") is True
+        assert is_reply_publishable_live("<THINK>leak</THINK>", backend="wasm") is False
+        assert is_quote_grounded_live(
+            "“Fukui winters... local transit!”",
+            "Real talk about Fukui winters and local transit!",
+            backend="wasm",
+        ) is True
+        assert evaluate_review_gate_live(
+            check_flags=16 | 15, relevance_bp=9100, coherence_bp=8800, backend="wasm",
+        ) == REVIEW_PASSED
+
+        snap = get_blood_kernel_telemetry()
+        assert snap["stream_worker_alive"] is True
+        assert snap["wasm_calls"] >= before_calls + 7
+        assert snap["sha256"] == EXPECTED_WASM_SHA256
+    finally:
+        close_blood_live_engine()
+        assert get_blood_kernel_telemetry()["stream_worker_alive"] is False
+
+    report = run_dae_process_schema_audit(
+        scheduler_mem_dir=tmp_path / "sched_mem",
+        index_root=tmp_path / "idx_mem",
+        probe_ports=False,
+    )
+    assert report["blood_wasm_kernel"]["ok"] is True
+    assert report["blood_wasm_kernel"]["sha256"] == EXPECTED_WASM_SHA256
+    assert report["schemas"]["daemon_watchdog"]["blood_wasm_kernel"]["ok"] is True
+
+

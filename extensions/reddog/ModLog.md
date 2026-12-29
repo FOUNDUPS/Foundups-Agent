@@ -1,3 +1,7 @@
+## 2026-12-29 — Blood v0.0.26 Pilots #3 & #4 + `dae_wsp15_spool.py` WSP 62 split runtime digest sync (`YT-BLOOD-S02`)
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`476400207f5920abb158c2ac148148182b5914145272fed680cc6f59b8ed11d6`) and `MAX_RUNTIME_FILES` (`1564 -> 1565`) in `backend_compatibility_constants.js` after extracting `dae_wsp15_spool.py` (`dae_vitals.py` `1,651 -> 928` LOC) and wiring live `Blood v0.0.26` WASM kernels across `headless_video_orchestrator`, `stream_resolver`, `livechat`, `video_comments`, and `youtube_shorts_scheduler`. WSP 11, 22, 50, 62, 71, 97.
+
 ## 2026-12-28 — `012` digital-twin anti-bot pacing & rectify circuit breaker runtime digest sync (`YT-DAE-S22`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`4cc8f96fee705041efdc25d2299c973aefacd34794a50591f7eeac85f534cc87`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `no_quota_stream_checker.py`, `auto_moderator_dae.py`, `comment_engagement_dae.py`, and `dom_automation.py`. WSP 11, 22, 50, 71, 97.

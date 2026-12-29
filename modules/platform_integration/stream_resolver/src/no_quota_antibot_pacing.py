@@ -66,6 +66,24 @@ def evaluate_antibot_scrape_gate(
     jitter_bp: int = 10_000,
 ) -> Tuple[int, int]:
     """Pure deterministic anti-bot scrape gate (100% parity with `yt_dae_scrape_gate_packed` in Blood)."""
+    if os.getenv("PYTHON_DOTENV_DISABLED") != "1" and "PYTEST_CURRENT_TEST" not in os.environ:
+        try:
+            from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+                evaluate_scrape_gate_live,
+            )
+            return evaluate_scrape_gate_live(
+                in_012_human_break=in_012_human_break,
+                human_break_until_ms=human_break_until_ms,
+                now_ms=now_ms,
+                captcha_cooldown_until_ms=captcha_cooldown_until_ms,
+                channel_ratelimit_until_ms=channel_ratelimit_until_ms,
+                false_live_until_ms=false_live_until_ms,
+                last_channel_scrape_ms=last_channel_scrape_ms,
+                min_channel_interval_ms=min_channel_interval_ms,
+                jitter_bp=jitter_bp,
+            )
+        except Exception:
+            pass
     if in_012_human_break:
         return (SCRAPE_BLOCK_HUMAN_BREAK, max(0, human_break_until_ms - now_ms))
     if captcha_cooldown_until_ms > now_ms:
@@ -171,10 +189,22 @@ class NoQuotaAntiBotPacerMixin:
         last_ts = store.get(channel_id)
         if last_ts is None:
             return False, 0.0
-        elapsed = time.time() - last_ts
-        effective_floor = floor * random.uniform(0.8, 1.2)
-        if elapsed < effective_floor:
-            return True, max(0.0, effective_floor - elapsed)
+        now_ms = int(time.time() * 1000)
+        last_ms = int(float(last_ts) * 1000)
+        jitter_bp = random.randint(8000, 12000)
+        dec, wait_ms = evaluate_antibot_scrape_gate(
+            in_012_human_break=False,
+            human_break_until_ms=0,
+            now_ms=now_ms,
+            captcha_cooldown_until_ms=0,
+            channel_ratelimit_until_ms=0,
+            false_live_until_ms=0,
+            last_channel_scrape_ms=last_ms,
+            min_channel_interval_ms=int(floor * 1000),
+            jitter_bp=jitter_bp,
+        )
+        if dec == SCRAPE_BLOCK_CHANNEL_FLOOR:
+            return True, wait_ms / 1000.0
         return False, 0.0
 
     def _mark_channel_scraped(self, channel_id: str) -> None:
