@@ -13,6 +13,7 @@ Proves the load-bearing safety properties:
 from __future__ import annotations
 
 import json
+from itertools import product
 import subprocess
 import sys
 from copy import deepcopy
@@ -48,6 +49,9 @@ def _registry() -> dict:
             {
                 "foundup_id": "alpha",
                 "display_name": "Alpha",
+                "stage": "incubating",
+                "public_surface_status": "discoverable",
+                "mall_entry_status": "discoverable_only",
                 "entity_type": "foundup",
                 "module_path": "modules/foundups/alpha",
                 "implementation_status": "IMPLEMENTED",
@@ -68,6 +72,9 @@ def _registry() -> dict:
             {
                 "foundup_id": "holoindex_prod_01",
                 "display_name": "HoloIndex",
+                "stage": "proto",
+                "public_surface_status": "listed",
+                "mall_entry_status": "listed",
                 "entity_type": "infra_service",
                 "module_path": "modules/foundups/holoindex_prod_01",
                 "implementation_status": "IMPLEMENTED",
@@ -88,6 +95,9 @@ def _registry() -> dict:
             {
                 "foundup_id": "hidden",
                 "display_name": "Hidden",
+                "stage": "incubating",
+                "public_surface_status": "hidden",
+                "mall_entry_status": "not_listed",
                 "entity_type": "foundup",
                 "module_path": "modules/foundups/hidden",
                 "implementation_status": "IMPLEMENTED",
@@ -386,12 +396,88 @@ def test_explicit_visible_alias_round_trip(alias, visibility):
 
 
 @pytest.mark.parametrize("visibility", [None, "hidden", "unrecognized"])
-def test_alias_visibility_does_not_change_legacy_canonical_projection(visibility):
+def test_concealed_canonical_and_alias_rejected_independently(visibility):
     registry = _registry()
-    before = generate_projection(registry)
-    registry["entities"][0].update(public_discovery_alias="amibot", public_surface_status=visibility)
-    assert generate_projection(registry) == before
-    assert validate_projection(before, registry).is_safe
+    entry = registry["entities"][0]
+    entry["public_discovery_alias"] = "amibot"
+    stale = generate_projection(registry)
+    entry["public_surface_status"] = visibility
+    fresh = generate_projection(registry)
+    assert [item["foundup_id"] for item in fresh["entities"]] == ["holoindex_prod_01"]
+    report = validate_projection(fresh, registry)
+    assert report.is_safe and report.stats["registry_portfolio_eligible"] == 1
+    assert not validate_projection(stale, registry).is_safe
+    del stale["entities"][0]["public_discovery_alias"]
+    assert not validate_projection(stale, registry).is_safe
+
+
+def test_visibility_matrix_matches_registry_schema_and_preserves_member_independence():
+    from modules.foundups.pfmall.member_catalog_export import is_legacy_mall_eligible
+
+    schema = json.loads((find_repo_root() / "modules/foundups/foundup_registry.schema.json")
+                        .read_text(encoding="utf-8"))
+    defs = schema["$defs"]
+    registry = _registry()
+    entry = registry["entities"][0]
+    registry["entities"] = [entry]
+    entry["public_discovery_alias"] = "amibot"
+    for stage, surface, listing, portfolio in product(
+        defs["LifecycleStage"]["enum"], defs["PublicSurfaceStatus"]["enum"],
+        defs["RegistryEntry"]["properties"]["mall_entry_status"]["enum"], defs["PortfolioStatus"]["enum"],
+    ):
+        entry.update(stage=stage, public_surface_status=surface, mall_entry_status=listing,
+                     portfolio_status=portfolio)
+        projection = generate_projection(registry)
+        report = validate_projection(projection, registry)
+        public = surface != "hidden" and portfolio != "not_portfolio"
+        member = surface != "hidden" and listing in {"listed", "discoverable_only"}
+        assert report.is_safe and report.stats["registry_portfolio_eligible"] == int(public)
+        assert [(row["foundup_id"], row["public_discovery_alias"]) for row in projection["entities"]] == (
+            [("alpha", "amibot")] if public else []
+        )
+        assert is_legacy_mall_eligible("alpha", {"alpha": entry}) is member
+
+
+@pytest.mark.parametrize("key", ["stage", "public_surface_status", "mall_entry_status", "portfolio_status"])
+@pytest.mark.parametrize("value", [None, False, 1, [], {}, "", "unknown", "listed ", "MISSING"])
+def test_invalid_decision_fails_closed_for_both_catalogs(key, value):
+    from modules.foundups.pfmall.member_catalog_export import is_legacy_mall_eligible
+
+    registry = _registry()
+    entry = registry["entities"][0]
+    entry["public_discovery_alias"] = "amibot"
+    stale = generate_projection(registry)
+    if value == "MISSING":
+        del entry[key]
+    else:
+        entry[key] = value
+    assert not is_legacy_mall_eligible("alpha", {"alpha": entry})
+    assert [e["foundup_id"] for e in generate_projection(registry)["entities"]] == ["holoindex_prod_01"]
+    assert not validate_projection(stale, registry).is_safe
+    del stale["entities"][0]["public_discovery_alias"]
+    assert not validate_projection(stale, registry).is_safe
+
+
+@pytest.mark.parametrize("damage", ["duplicate", "missing", "extra", "typed", "id", "malformed", "envelope"])
+def test_reject_forged_payload(damage):
+    registry = _registry()
+    projection = generate_projection(registry)
+    rows = projection["entities"]
+    if damage == "duplicate":
+        rows.append(deepcopy(rows[0]))
+    elif damage == "missing":
+        del rows[0]["display_name"]
+    elif damage == "extra":
+        rows[0]["mission"] = None
+    elif damage == "typed":
+        rows[0]["portfolio_ready"] = 0
+    elif damage == "id":
+        rows[0]["foundup_id"] = []
+    elif damage == "malformed":
+        rows[0] = None
+    else:
+        projection["videos"] = ["private"]
+    assert not validate_projection(projection, registry).is_safe
 
 
 @pytest.mark.parametrize("alias", [None, "", 1, True, [], {}, "Upper", "two words", "a-b",
@@ -468,6 +554,30 @@ def test_registry_alias_schema_enforces_exact_slug(alias, valid):
     schema = json.loads((find_repo_root() / "modules/foundups/foundup_registry.schema.json").read_text(encoding="utf-8"))
     validator = Draft202012Validator(schema["$defs"]["RegistryEntry"]["properties"]["public_discovery_alias"])
     assert validator.is_valid(alias) is valid
+
+
+def test_cli_rejects_stale_withdrawn_project_without_touching_artifact(tmp_path):
+    registry = _registry()
+    entry = registry["entities"][0]
+    entry["public_discovery_alias"] = "amibot"
+    stale = generate_projection(registry)
+    entry["public_surface_status"] = "hidden"
+    entry["mall_entry_status"] = "not_listed"
+    source = tmp_path / "modules/foundups/foundup_registry.json"
+    source.parent.mkdir(parents=True)
+    source.write_text(json.dumps(registry), encoding="utf-8")
+    artifact = tmp_path / DEFAULT_PROJECTION_PATH
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text(json.dumps(stale), encoding="utf-8")
+    before = artifact.read_bytes()
+    result = subprocess.run(
+        [sys.executable, "-m", "modules.foundups.public_catalog_projector",
+         "--validate", "--repo-root", str(tmp_path), "--json"],
+        cwd=find_repo_root(), capture_output=True, text=True,
+    )
+    assert result.returncode == 1, result.stderr
+    assert {v["rule_id"] for v in json.loads(result.stdout)["violations"]} == {"B", "B_alias"}
+    assert artifact.read_bytes() == before
 
 
 def test_cli_check_exit_0_against_real_repo():

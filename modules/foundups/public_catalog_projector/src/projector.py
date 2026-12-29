@@ -44,7 +44,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 # --- Constants -------------------------------------------------------------
 
@@ -132,11 +132,35 @@ PASSTHROUGH_OPTIONAL_FIELDS: Tuple[str, ...] = (
     "lightpaper_url",
 )
 
-# Filter: only registry entries with one of these portfolio_status values are
-# included in the public projection (mirrors the portfolio projection filter).
+# Portfolio selection alone does not authorize public discovery.
 PORTFOLIO_ELIGIBLE_STATUSES = frozenset(
     {"portfolio_candidate", "portfolio_ready", "portfolio_featured"}
 )
+
+# Match foundup_registry.schema.json even for in-memory callers that skip schema validation.
+# Lifecycle is not a release tier. A null stage on a non-FoundUp is not a listing.
+_LIFECYCLE_STAGES = ("incubating", "proto", "externalized", "federated")
+_VISIBLE_SURFACES = ("discoverable", "listed", "promoted")
+MEMBER_LISTINGS = ("listed", "discoverable_only")
+_MALL_STATES = MEMBER_LISTINGS + ("not_listed", "not_applicable")
+
+
+def has_public_visibility(entry: Mapping[str, Any]) -> bool:
+    """Require explicit visibility and valid decision inputs for either catalog."""
+    portfolio = entry.get("portfolio_status")
+    return (
+        entry.get("stage") in _LIFECYCLE_STAGES
+        and entry.get("public_surface_status") in _VISIBLE_SURFACES
+        and entry.get("mall_entry_status") in _MALL_STATES
+        and isinstance(portfolio, str)
+        and (portfolio == "not_portfolio" or portfolio in PORTFOLIO_ELIGIBLE_STATUSES)
+    )
+
+
+def is_public_catalog_eligible(entry: Mapping[str, Any]) -> bool:
+    """Select public portfolio rows independently of member listing."""
+    return has_public_visibility(entry) and entry["portfolio_status"] in PORTFOLIO_ELIGIBLE_STATUSES
+
 
 # Known member-scoped / runtime keys observed in the member runtime catalog
 # (public/member/mall-video-catalog.json). Enumerated at Phase-0 inspection
@@ -282,29 +306,31 @@ def load_registry(repo_root: Path, registry_path: Optional[Path] = None) -> Dict
 
 def _validate_alias_reservations(registry: Dict[str, Any]) -> None:
     """Reserve aliases before filtering, including hidden and ineligible IDs."""
+    if not isinstance(registry, dict) or not isinstance(registry.get("entities"), list):
+        raise SourceError("Registry requires an entities array")
     entries = registry["entities"]
-    identities = Counter(e.get("foundup_id") for e in entries)
-    reserved = set(identities)
+    reserved = set()
+    for entry in entries:
+        fid = entry.get("foundup_id") if isinstance(entry, dict) else None
+        if not isinstance(fid, str) or not re.fullmatch(r"[a-z0-9_]+", fid):
+            raise SourceError("Invalid canonical ID")
+        if fid in reserved:
+            raise SourceError("Duplicate canonical ID")
+        reserved.add(fid)
     for entry in entries:
         if "public_discovery_alias" not in entry:
             continue
         alias = entry["public_discovery_alias"]
-        fid = entry.get("foundup_id")
         if not isinstance(alias, str) or re.fullmatch(r"[a-z0-9_]+", alias) is None:
             raise SourceError("Invalid public_discovery_alias")
-        if not isinstance(fid, str) or re.fullmatch(r"[a-z0-9_]+", fid) is None:
-            raise SourceError("Alias requires a canonical slug")
         if alias in reserved:
             raise SourceError("public_discovery_alias collides with a reserved slug")
-        if identities[fid] != 1:
-            raise SourceError("Alias requires a unique canonical ID")
         reserved.add(alias)
 
 
 def _visible_alias(entry: Dict[str, Any]) -> Optional[str]:
-    """Alias visibility is stricter than legacy canonical projection eligibility."""
-    if (entry.get("portfolio_status") in PORTFOLIO_ELIGIBLE_STATUSES
-            and entry.get("public_surface_status") in {"discoverable", "listed", "promoted"}):
+    """An alias must never expose an excluded canonical entry."""
+    if is_public_catalog_eligible(entry):
         return entry.get("public_discovery_alias")
     return None
 
@@ -360,14 +386,14 @@ def _project_entry(registry_entry: Dict[str, Any]) -> Dict[str, Any]:
 def generate_projection(registry: Dict[str, Any]) -> Dict[str, Any]:
     """Derive the scope-free public catalog projection from the registry.
 
-    Filters to portfolio-eligible entries, projects ONLY allowlisted fields,
+    Filters to visible portfolio-eligible entries, projects ONLY allowlisted fields,
     and sorts by ``portfolio_priority`` (nulls last) then ``foundup_id`` for a
     deterministic, diff-stable artifact.
     """
     _validate_alias_reservations(registry)
     entries: List[Dict[str, Any]] = []
     for reg_entry in registry["entities"]:
-        if reg_entry.get("portfolio_status") in PORTFOLIO_ELIGIBLE_STATUSES:
+        if is_public_catalog_eligible(reg_entry):
             entries.append(_project_entry(reg_entry))
 
     def _sort_key(e: Dict[str, Any]) -> Tuple[Any, Any]:
@@ -376,6 +402,11 @@ def generate_projection(registry: Dict[str, Any]) -> Dict[str, Any]:
         return (prio_key, e.get("foundup_id") or "")
 
     entries.sort(key=_sort_key)
+    return {**_catalog_metadata(), "entities": entries}
+
+
+def _catalog_metadata() -> Dict[str, str]:
+    """Only these fixed, public values may accompany the projected rows."""
     return {
         "schema_version": "1.0.0",
         "projection": "public_catalog",
@@ -385,7 +416,6 @@ def generate_projection(registry: Dict[str, Any]) -> Dict[str, Any]:
             "registry; contains ONLY public-allowlisted fields. Never "
             "hand-authored. Does NOT read public/member/mall-video-catalog.json."
         ),
-        "entities": entries,
     }
 
 
@@ -394,21 +424,6 @@ def generate_projection(registry: Dict[str, Any]) -> Dict[str, Any]:
 
 def _index_registry(registry: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return {e["foundup_id"]: e for e in registry["entities"] if "foundup_id" in e}
-
-
-def _expected_projection_value(reg_entry: Dict[str, Any], key: str) -> Any:
-    """The value the projection SHOULD carry for ``key`` given the registry."""
-    if key == "public_discovery_alias":
-        return _visible_alias(reg_entry)
-    if key in REGISTRY_PROJECTED_FIELDS:
-        if key == "foundup_id":
-            return reg_entry.get("foundup_id")
-        return reg_entry.get(key, None)
-    if key in PASSTHROUGH_OPTIONAL_FIELDS:
-        return reg_entry.get(key, None)
-    if key == "is_dual_identity":
-        return True if reg_entry.get("foundup_id") == "holoindex_prod_01" else None
-    return None
 
 
 def rule_A_allowlist_only(projection: Dict[str, Any]) -> List[Violation]:
@@ -473,13 +488,21 @@ def rule_B_derived_from_registry(
             )
             continue
         reg_entry = reg[fid]
+        if not is_public_catalog_eligible(reg_entry):
+            # The filter rule reports this ID. Never echo excluded source values.
+            continue
+        expected_row = _project_entry(reg_entry)
+        expected_keys = set(expected_row)
+        if set(entity) != expected_keys:
+            out.append(Violation("B", "error", fid, "fields", sorted(expected_keys),
+                                 sorted(entity), "Incomplete or unexpected projection fields"))
         for key, actual in entity.items():
             # Allowlist membership is rule A's job; here we only drift-check the
             # allowlisted fields against their registry-derived expected value.
             if key not in PUBLIC_ALLOWLIST_SET:
                 continue
-            expected = _expected_projection_value(reg_entry, key)
-            if actual != expected:
+            expected = expected_row.get(key)
+            if type(actual) is not type(expected) or actual != expected:
                 out.append(
                     Violation(
                         rule_id="B",
@@ -500,32 +523,15 @@ def rule_B_derived_from_registry(
 def rule_B_filter_completeness(
     projection: Dict[str, Any], registry: Dict[str, Any]
 ) -> List[Violation]:
-    """B (filter): a not_portfolio registry entry MUST NOT appear in projection.
-
-    Reinforces the derived-from-registry contract from the filter side so a
-    leaked non-eligible entity is caught even if its fields happen to match.
-    """
+    """Safety checks the published subset. Full artifact parity is checked separately."""
+    eligible = {e["foundup_id"] for e in registry["entities"] if is_public_catalog_eligible(e)}
+    counts = Counter(e.get("foundup_id") for e in projection["entities"])
     out: List[Violation] = []
-    reg = _index_registry(registry)
-    proj_ids = {e.get("foundup_id") for e in projection["entities"]}
-    for fid, reg_entry in reg.items():
-        status = reg_entry.get("portfolio_status")
-        if status not in PORTFOLIO_ELIGIBLE_STATUSES and fid in proj_ids:
-            out.append(
-                Violation(
-                    rule_id="B",
-                    severity="error",
-                    entity=fid,
-                    field="portfolio_status",
-                    expected="<entity excluded: not portfolio-eligible>",
-                    actual="present in projection",
-                    message=(
-                        f"Registry marks '{fid}' portfolio_status="
-                        f"'{status}' (not eligible) but it appears in the "
-                        "public projection"
-                    ),
-                )
-            )
+    for fid, count in counts.items():
+        if fid not in eligible or count != 1:
+            out.append(Violation("B", "error", fid or "<missing>", "foundup_id",
+                                 "one eligible public ID", count,
+                                 "Excluded or duplicate public catalog entry"))
     return out
 
 
@@ -543,6 +549,15 @@ def validate_projection(
         raise SourceError("Projection 'entities' must be a JSON array")
 
     report = ValidationReport()
+    metadata = {key: value for key, value in projection.items() if key != "entities"}
+    if metadata != _catalog_metadata():
+        report.add(Violation("A", "error", "<catalog>", "metadata", "canonical metadata", None,
+                             "Unexpected or missing public catalog metadata"))
+    for entity in projection["entities"]:
+        if not isinstance(entity, dict) or not isinstance(entity.get("foundup_id"), str):
+            report.add(Violation("B", "error", "<invalid>", "foundup_id", "string", None,
+                                 "Malformed public catalog entry"))
+            return report
     for v in rule_alias_projection(projection, registry):
         report.add(v)
     for v in rule_A_allowlist_only(projection):
@@ -555,7 +570,7 @@ def validate_projection(
     eligible = sum(
         1
         for e in registry["entities"]
-        if e.get("portfolio_status") in PORTFOLIO_ELIGIBLE_STATUSES
+        if is_public_catalog_eligible(e)
     )
     report.stats.update(
         {
