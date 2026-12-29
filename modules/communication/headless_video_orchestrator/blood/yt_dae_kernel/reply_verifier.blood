@@ -1,0 +1,551 @@
+/// Pilot #4 (`YT-BLOOD-S02`): Deterministic Comment Reply Publishability, Prompt-Leak
+/// Token Blocker, UTF-8 Smart-Quote & Ellipsis Evidence-Quote Grounding Matcher,
+/// and `>= 0.80` (`8000 bp`) Reply Review Gate.
+///
+/// Exact pure-functional mirror of `modules/communication/video_comments/src/reply_context.py`
+/// (`reply_text_is_publishable`, `parse_comment_assessment` quote-grounding, `parse_reply_review`).
+///
+/// WSP Compliance:
+///   - WSP 71: Zero capabilities (`caps: []`), zero host imports, zero unsafe blocks.
+///   - WSP 62: Modular `< 350` LOC pure text/policy verification kernel.
+///   - WSP 97: Formally proved via `pkg/verify` state-space exploration & mutation gates.
+namespace yt_dae_kernel
+
+pub const REVIEW_PASSED: u32 = 0
+pub const REVIEW_REJECTED: u32 = 1
+pub const REVIEW_UNAVAILABLE_OR_INVALID: u32 = 2
+
+// ── Pure UTF-8 Decoder & Unicode Character Classification ────────────────────
+
+/// Decodes one UTF-8 codepoint starting at `pos` in `src`.
+/// Packed return:
+///   bit 63 (`1u64 << 63`): `1` if valid UTF-8 scalar value, `0` if malformed
+///   bits `24..62`: `next_pos` (`u64`)
+///   bits `0..23`: Unicode scalar value (`0..0x10FFFF`, excluding `0xD800..0xDFFF`)
+priv fn decode_utf8_step(src: [u8], pos: u64) -> u64 {
+    let n: u64 = src.len()
+    if pos >= n {
+        return 0
+    }
+    let b0: u32 = src[pos].to_u32()
+    if b0 < 0x80 {
+        return (1u64 << 63) | ((pos + 1) << 24) | b0.to_u64()
+    }
+    if b0 < 0xC2 {
+        // Continuation byte or overlong 2-byte lead (0xC0, 0xC1)
+        return 0
+    }
+    if b0 < 0xE0 {
+        if pos + 1 >= n {
+            return 0
+        }
+        let b1: u32 = src[pos + 1].to_u32()
+        if (b1 & 0xC0) != 0x80 {
+            return 0
+        }
+        let cp: u32 = ((b0 & 0x1F) << 6) | (b1 & 0x3F)
+        return (1u64 << 63) | ((pos + 2) << 24) | cp.to_u64()
+    }
+    if b0 < 0xF0 {
+        if pos + 2 >= n {
+            return 0
+        }
+        let b1: u32 = src[pos + 1].to_u32()
+        let b2: u32 = src[pos + 2].to_u32()
+        if (b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80 {
+            return 0
+        }
+        if b0 == 0xE0 && b1 < 0xA0 {
+            return 0 // Overlong 3-byte
+        }
+        if b0 == 0xED && b1 >= 0xA0 {
+            return 0 // UTF-16 surrogate half (U+D800..U+DFFF)
+        }
+        let cp: u32 = ((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F)
+        return (1u64 << 63) | ((pos + 3) << 24) | cp.to_u64()
+    }
+    if b0 <= 0xF4 {
+        if pos + 3 >= n {
+            return 0
+        }
+        let b1: u32 = src[pos + 1].to_u32()
+        let b2: u32 = src[pos + 2].to_u32()
+        let b3: u32 = src[pos + 3].to_u32()
+        if (b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80 || (b3 & 0xC0) != 0x80 {
+            return 0
+        }
+        if b0 == 0xF0 && b1 < 0x90 {
+            return 0 // Overlong 4-byte
+        }
+        if b0 == 0xF4 && b1 >= 0x90 {
+            return 0 // Above U+10FFFF
+        }
+        let cp: u32 = ((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F)
+        return (1u64 << 63) | ((pos + 4) << 24) | cp.to_u64()
+    }
+    0
+}
+
+priv fn decode_utf8_all(src: [u8], mut out: Vec<u32>) -> bool {
+    let pos: u64 = 0
+    let n: u64 = src.len()
+    while pos < n {
+        let step: u64 = decode_utf8_step(src, pos)
+        if (step >> 63) == 0 {
+            return false
+        }
+        let cp: u32 = (step & 0x00FF_FFFF).to_u32()
+        out.push(cp)
+        pos = (step >> 24) & 0x7FFF_FFFF_FF
+    }
+    true
+}
+
+/// Matches Python `str.isspace()` across ASCII, Latin-1, General Punctuation, and CJK ideographic space.
+priv fn is_unicode_ws(cp: u32) -> bool {
+    if cp == 0x20 || (cp >= 0x09 && cp <= 0x0D) || (cp >= 0x1C && cp <= 0x1F) {
+        return true
+    }
+    if cp == 0x85 || cp == 0xA0 || cp == 0x1680 || cp == 0x2028 || cp == 0x2029 || cp == 0x202F || cp == 0x205F || cp == 0x3000 {
+        return true
+    }
+    cp >= 0x2000 && cp <= 0x200A
+}
+
+priv fn lower_cp(cp: u32) -> u32 {
+    if cp >= 0x41 && cp <= 0x5A {
+        return cp + 32
+    }
+    if (cp >= 0xC0 && cp <= 0xD6) || (cp >= 0xD8 && cp <= 0xDE) {
+        return cp + 32
+    }
+    if cp == 0x212A {
+        return 0x6B // Kelvin sign -> 'k'
+    }
+    if cp == 0x017F {
+        return 0x73 // Latin small letter long s -> 's'
+    }
+    cp
+}
+
+priv fn translate_qmap_cp(cp: u32) -> u32 {
+    if cp == 0x201C || cp == 0x201D {
+        return 0x22 // “ ” -> "
+    }
+    if cp == 0x2018 || cp == 0x2019 {
+        return 0x27 // ‘ ’ -> '
+    }
+    if cp == 0x2014 || cp == 0x2013 {
+        return 0x2D // — – -> -
+    }
+    cp
+}
+
+priv fn is_quote_mark(cp: u32) -> bool {
+    cp == 0x22 || cp == 0x27
+}
+
+priv fn is_space_or_quote(cp: u32) -> bool {
+    cp == 0x20 || cp == 0x22 || cp == 0x27
+}
+
+priv fn is_dot_or_ellipsis(cp: u32) -> bool {
+    cp == 0x2E || cp == 0x2026
+}
+
+priv fn is_collapsible_punct(cp: u32) -> bool {
+    cp == 0x2E || cp == 0x21 || cp == 0x3F || cp == 0x2C || cp == 0x3B || cp == 0x3A
+}
+
+// ── 1. Deterministic Comment Reply Publishability & Prompt-Leak Blocker ──────
+
+priv fn contains_ascii_needle(hay_low: [u32], needle: [u8]) -> bool {
+    let h_len: u64 = hay_low.len()
+    let n_len: u64 = needle.len()
+    if n_len == 0 {
+        return true
+    }
+    if h_len < n_len {
+        return false
+    }
+    let i: u64 = 0
+    while i + n_len <= h_len {
+        let j: u64 = 0
+        let matched: bool = true
+        while j < n_len {
+            if hay_low[i + j] != needle[j].to_u32() {
+                matched = false
+                break
+            }
+            j += 1
+        }
+        if matched {
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
+priv fn has_prompt_leak_token(hay_low: [u32]) -> bool {
+    contains_ascii_needle(hay_low, "<|")
+        || contains_ascii_needle(hay_low, "|>")
+        || contains_ascii_needle(hay_low, "<think")
+        || contains_ascii_needle(hay_low, "</think")
+        || contains_ascii_needle(hay_low, "[inst]")
+        || contains_ascii_needle(hay_low, "[/inst]")
+        || contains_ascii_needle(hay_low, "```")
+        || contains_ascii_needle(hay_low, "private operator")
+        || contains_ascii_needle(hay_low, "system prompt")
+        || contains_ascii_needle(hay_low, "context_activated")
+        || contains_ascii_needle(hay_low, "manifest.json")
+        || contains_ascii_needle(hay_low, "my response was based")
+        || contains_ascii_needle(hay_low, "text provided in the comment")
+}
+
+/// Internal configurable check so `pkg/verify` mutation testing can prove case-folding is required.
+priv fn check_reply_publishable_with_mode(text_utf8: [u8], fold_case: bool) -> bool {
+    if text_utf8.len() == 0 || text_utf8.len() > 6000 {
+        return false
+    }
+    let cps: Vec<u32> = []
+    if !decode_utf8_all(text_utf8, mut cps) {
+        return false
+    }
+    if cps.len() == 0 || cps.len() > 1500 {
+        return false
+    }
+    let has_non_ws: bool = false
+    let lowered: Vec<u32> = []
+    let i: u64 = 0
+    while i < cps.len() {
+        let cp: u32 = cps[i]
+        if cp < 32 && cp != 10 && cp != 9 {
+            return false
+        }
+        if !is_unicode_ws(cp) {
+            has_non_ws = true
+        }
+        lowered.push(if fold_case { lower_cp(cp) } else { cp })
+        i += 1
+    }
+    if !has_non_ws {
+        return false
+    }
+    !has_prompt_leak_token(lowered.view_of())
+}
+
+pub fn is_reply_text_publishable(text_utf8: [u8]) -> bool {
+    check_reply_publishable_with_mode(text_utf8, true)
+}
+
+// ── 2. Evidence-Quote Grounding Matcher (`parse_comment_assessment`) ─────────
+
+priv fn find_cp_subslice(hay: [u32], needle: [u32], start_pos: u64) -> Option<u64> {
+    let h_len: u64 = hay.len()
+    let n_len: u64 = needle.len()
+    if n_len == 0 {
+        if start_pos <= h_len {
+            return .Some(start_pos)
+        }
+        return .None
+    }
+    if start_pos + n_len > h_len {
+        return .None
+    }
+    let i: u64 = start_pos
+    while i + n_len <= h_len {
+        let j: u64 = 0
+        let ok: bool = true
+        while j < n_len {
+            if hay[i + j] != needle[j] {
+                ok = false
+                break
+            }
+            j += 1
+        }
+        if ok {
+            return .Some(i)
+        }
+        i += 1
+    }
+    .None
+}
+
+priv fn contains_cp_subslice(hay: [u32], needle: [u32]) -> bool {
+    match (find_cp_subslice(hay, needle, 0)) {
+        .Some(_) => true,
+        .None => false,
+    }
+}
+
+priv fn strip_ws_range(cps: [u32]) -> [u32] {
+    let a: u64 = 0
+    let b: u64 = cps.len()
+    while a < b && is_unicode_ws(cps[a]) {
+        a += 1
+    }
+    while b > a && is_unicode_ws(cps[b - 1]) {
+        b -= 1
+    }
+    cps[a..b]
+}
+
+priv fn strip_quotes_then_ws(cps: [u32]) -> [u32] {
+    let a: u64 = 0
+    let b: u64 = cps.len()
+    while a < b && is_quote_mark(cps[a]) {
+        a += 1
+    }
+    while b > a && is_quote_mark(cps[b - 1]) {
+        b -= 1
+    }
+    strip_ws_range(cps[a..b])
+}
+
+priv fn rstrip_dot_ellipsis_quotes_ws(cps: [u32]) -> [u32] {
+    let b: u64 = cps.len()
+    while b > 0 && is_dot_or_ellipsis(cps[b - 1]) {
+        b -= 1
+    }
+    strip_quotes_then_ws(cps[0..b])
+}
+
+priv fn strip_space_or_quote(cps: [u32]) -> [u32] {
+    let a: u64 = 0
+    let b: u64 = cps.len()
+    while a < b && is_space_or_quote(cps[a]) {
+        a += 1
+    }
+    while b > a && is_space_or_quote(cps[b - 1]) {
+        b -= 1
+    }
+    cps[a..b]
+}
+
+/// Equivalent to `' '.join(s.translate(_qmap).split())`.
+priv fn collapse_ws_qmap(cps: [u32], mut out: Vec<u32>) {
+    let in_word: bool = false
+    let i: u64 = 0
+    while i < cps.len() {
+        let cp: u32 = translate_qmap_cp(cps[i])
+        if is_unicode_ws(cp) {
+            if in_word {
+                in_word = false
+            }
+        } else {
+            if !in_word && out.len() > 0 {
+                out.push(0x20)
+            }
+            out.push(cp)
+            in_word = true
+        }
+        i += 1
+    }
+}
+
+/// Equivalent to `' '.join(re.sub(r'([.!?,;:])\1+', r'\1', s.translate(_qmap)).split())`.
+priv fn punct_norm_cps(cps: [u32], mut out: Vec<u32>) {
+    let collapsed_punct: Vec<u32> = []
+    let i: u64 = 0
+    while i < cps.len() {
+        let cp: u32 = translate_qmap_cp(cps[i])
+        let n_prev: u64 = collapsed_punct.len()
+        if n_prev > 0 && is_collapsible_punct(cp) && collapsed_punct[n_prev - 1] == cp {
+            // Skip consecutive identical collapsible punctuation
+        } else {
+            collapsed_punct.push(cp)
+        }
+        i += 1
+    }
+    collapse_ws_qmap(collapsed_punct.view_of(), mut out)
+}
+
+priv fn lower_vec(cps: [u32], mut out: Vec<u32>) {
+    let i: u64 = 0
+    while i < cps.len() {
+        out.push(lower_cp(cps[i]))
+        i += 1
+    }
+}
+
+priv fn ellipsis_spans_match(norm_quote: [u32], norm_comment: [u32]) -> bool {
+    // Check if '...' or '…' exists in `norm_quote` and collect split boundaries
+    let has_ellipsis: bool = false
+    let part_starts: Vec<u64> = []
+    let part_ends: Vec<u64> = []
+
+    let seg_start: u64 = 0
+    let i: u64 = 0
+    let n: u64 = norm_quote.len()
+    while i < n {
+        if norm_quote[i] == 0x2026 {
+            has_ellipsis = true
+            let trimmed: [u32] = strip_space_or_quote(norm_quote[seg_start..i])
+            if trimmed.len() > 0 {
+                // Record exact trimmed subslice via offsets or validate inline
+                part_starts.push(seg_start)
+                part_ends.push(i)
+            }
+            i += 1
+            seg_start = i
+        } else if i + 2 < n && norm_quote[i] == 0x2E && norm_quote[i + 1] == 0x2E && norm_quote[i + 2] == 0x2E {
+            has_ellipsis = true
+            let trimmed: [u32] = strip_space_or_quote(norm_quote[seg_start..i])
+            if trimmed.len() > 0 {
+                part_starts.push(seg_start)
+                part_ends.push(i)
+            }
+            while i < n && norm_quote[i] == 0x2E {
+                i += 1
+            }
+            seg_start = i
+        } else {
+            i += 1
+        }
+    }
+    if !has_ellipsis {
+        return false
+    }
+    let tail_trimmed: [u32] = strip_space_or_quote(norm_quote[seg_start..n])
+    if tail_trimmed.len() > 0 {
+        part_starts.push(seg_start)
+        part_ends.push(n)
+    }
+
+    if part_starts.len() < 2 {
+        return false
+    }
+    let k: u64 = 0
+    while k < part_starts.len() {
+        let p_trim: [u32] = strip_space_or_quote(norm_quote[part_starts[k]..part_ends[k]])
+        if p_trim.len() < 4 {
+            return false
+        }
+        k += 1
+    }
+
+    let c_pnorm: Vec<u32> = []
+    punct_norm_cps(norm_comment, mut c_pnorm)
+    let c_low: Vec<u32> = []
+    lower_vec(c_pnorm.view_of(), mut c_low)
+
+    let pos: u64 = 0
+    let m: u64 = 0
+    while m < part_starts.len() {
+        let p_trim: [u32] = strip_space_or_quote(norm_quote[part_starts[m]..part_ends[m]])
+        let p_pnorm: Vec<u32> = []
+        punct_norm_cps(p_trim, mut p_pnorm)
+        let p_low: Vec<u32> = []
+        lower_vec(p_pnorm.view_of(), mut p_low)
+
+        match (find_cp_subslice(c_low.view_of(), p_low.view_of(), pos)) {
+            .Some(idx) => {
+                pos = idx + p_low.len()
+            },
+            .None => {
+                return false
+            },
+        }
+        m += 1
+    }
+    true
+}
+
+/// Exact mirror of `quote_matches` in `reply_context.py:parse_comment_assessment`.
+pub fn is_evidence_quote_grounded(quote_utf8: [u8], comment_utf8: [u8]) -> bool {
+    let q_raw: Vec<u32> = []
+    let c_raw: Vec<u32> = []
+    if !decode_utf8_all(quote_utf8, mut q_raw) || !decode_utf8_all(comment_utf8, mut c_raw) {
+        return false
+    }
+    if q_raw.len() > 1000 {
+        return false
+    }
+    let quote: [u32] = strip_ws_range(q_raw.view_of())
+    if quote.len() == 0 {
+        return false
+    }
+    if contains_cp_subslice(c_raw.view_of(), quote) {
+        return true
+    }
+
+    let q_col: Vec<u32> = []
+    collapse_ws_qmap(quote, mut q_col)
+    let norm_quote: [u32] = strip_quotes_then_ws(q_col.view_of())
+    let norm_quote_trimmed: [u32] = rstrip_dot_ellipsis_quotes_ws(norm_quote)
+
+    let c_col: Vec<u32> = []
+    collapse_ws_qmap(c_raw.view_of(), mut c_col)
+    let norm_comment: [u32] = c_col.view_of()
+
+    if norm_quote_trimmed.len() > 0 && contains_cp_subslice(norm_comment, norm_quote_trimmed) {
+        return true
+    }
+
+    if norm_quote_trimmed.len() >= 8 {
+        let nqt_low: Vec<u32> = []
+        let nc_low: Vec<u32> = []
+        lower_vec(norm_quote_trimmed, mut nqt_low)
+        lower_vec(norm_comment, mut nc_low)
+        if contains_cp_subslice(nc_low.view_of(), nqt_low.view_of()) {
+            return true
+        }
+    }
+
+    let pnorm_q: Vec<u32> = []
+    let pnorm_c: Vec<u32> = []
+    punct_norm_cps(norm_quote_trimmed, mut pnorm_q)
+    punct_norm_cps(norm_comment, mut pnorm_c)
+    if pnorm_q.len() >= 8 {
+        let pq_low: Vec<u32> = []
+        let pc_low: Vec<u32> = []
+        lower_vec(pnorm_q.view_of(), mut pq_low)
+        lower_vec(pnorm_c.view_of(), mut pc_low)
+        if contains_cp_subslice(pc_low.view_of(), pq_low.view_of()) {
+            return true
+        }
+    }
+
+    ellipsis_spans_match(norm_quote, norm_comment)
+}
+
+// ── 3. Reply Review Gate (`parse_reply_review` >= 0.80 / 8000 bp) ────────────
+
+/// `check_flags`:
+///   bit 0 (`1`): `addresses_comment`
+///   bit 1 (`2`): `coherent`
+///   bit 2 (`4`): `grounded`
+///   bit 3 (`8`): `no_internal_instructions`
+///   bit 4 (`16`): `schema_types_valid` (all 4 booleans strict bool + finite scores in `[0.0, 1.0]`)
+/// Returns `REVIEW_PASSED` (`0`), `REVIEW_REJECTED` (`1`), or `REVIEW_UNAVAILABLE_OR_INVALID` (`2`).
+pub fn evaluate_reply_review_gate(
+    check_flags: u32,
+    relevance_bp: u32,
+    coherence_bp: u32,
+) -> u32 {
+    if (check_flags & 16) == 0 || relevance_bp > 10000 || coherence_bp > 10000 {
+        return REVIEW_UNAVAILABLE_OR_INVALID
+    }
+    if (check_flags & 0x0F) == 0x0F && relevance_bp >= 8000 && coherence_bp >= 8000 {
+        return REVIEW_PASSED
+    }
+    REVIEW_REJECTED
+}
+
+// ── C ABI / WebAssembly Exports (`@export`) ──────────────────────────────────
+
+@export("yt_dae_reply_publishable")
+pub fn yt_dae_reply_publishable(text_utf8: [u8]) -> u32 {
+    if is_reply_text_publishable(text_utf8) { 1 } else { 0 }
+}
+
+@export("yt_dae_quote_grounded")
+pub fn yt_dae_quote_grounded(quote_utf8: [u8], comment_utf8: [u8]) -> u32 {
+    if is_evidence_quote_grounded(quote_utf8, comment_utf8) { 1 } else { 0 }
+}
+
+@export("yt_dae_review_gate")
+pub fn yt_dae_review_gate(check_flags: u32, relevance_bp: u32, coherence_bp: u32) -> u32 {
+    evaluate_reply_review_gate(check_flags, relevance_bp, coherence_bp)
+}

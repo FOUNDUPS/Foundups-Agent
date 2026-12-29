@@ -2,7 +2,28 @@
 
 **Module**: `headless_video_orchestrator`  
 **Domain**: `communication/`  
-**WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 84, WSP 91, WSP 97, WSP 99
+**WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 71, WSP 84, WSP 91, WSP 97, WSP 99
+
+## 2026-12-29 - Blood S02 selector reconciliation with S03
+
+Honor explicit Python and live vetoes, bound worker shutdown and cancellation, verify readiness and validate typed results before success. Preserve Pilot 5 cohort and RSI exports and their result semantics. Direct PCM defaults to hop 1, wrapper to 1600. Offline qualification only.
+
+## 2026-12-29 — `Blood v0.0.26` Pilot #5 (Channel-Relative View-Sweet-Spot RSI Cohort & 24h/7d Lift Kernel — `YT-BLOOD-S03`)
+
+- Added **Pilot #5** (`blood/yt_dae_kernel/view_cohort.blood` + `view_cohort_tests.blood`): `yt_dae_view_cohort` (in-place `u32` Shell sort + exact integer-rational channel-relative lower/upper cohort cutoff solver with `pkg/verify` `ViewCohortModel` `Verdict.Proved` and `hardcoded_100_lockin` mutation gate proving `1,000`-floor vs `100,000`-top channels never freeze low-cohort rotation) and `yt_dae_rsi_lift_window` (`>= 24h` / `>= 7d` RSI view-velocity maturity & positive delta gate), passing `14/14` `blood test --engine vm` proofs/suites (`0` lint findings) and compiling `--release --opt z` to `wasm/yt_dae_kernel.wasm` (`21,485` bytes, SHA-256 `e415dd7abd811a85b8a9bb4e942b778a85fd72fd4ebe267741f985ad28959dc4`, `0` host imports).
+- Exposed `compute_view_cohort_bounds_live` and `evaluate_rsi_lift_window_live` in `src/blood_wasm_kernel.py` + `src/blood_wasm_runner.mjs` (`--stream` JSONL worker), wired directly into `youtube_shorts_scheduler/src/low_view_recovery.py`. WSP 15, 22, 48, 62, 71, 84, 91, 97.
+
+## 2026-12-29 — `Blood v0.0.26` Pilots #3 & #4 (Calendar/COPPA Solver + Reply Grounding Gate) & Live DAEmon Runtime Wiring (`YT-BLOOD-S02`)
+
+- Added **Pilot #3** (`blood/yt_dae_kernel/slot_policy.blood` + `slot_policy_tests.blood`): `yt_dae_slot_solver` (`:15`-minute Studio grid, strictly future slots, `daily_cap`, `min_spacing_min`, `spread_days` anti-clumping proved via `pkg/verify` `CalendarModel` `Verdict.Proved` + 120m clustering mutation gate) and `yt_dae_presave_policy_gate` (fail-closed COPPA `Us_Story_Time` `made_for_kids` match, Studio `"Highlight"` placeholder hold, and `no_ad` earnings hold).
+- Added **Pilot #4** (`blood/yt_dae_kernel/reply_verifier.blood` + `reply_verifier_tests.blood`): `yt_dae_reply_publishable` (strict UTF-8 scalar decoder `1..1500` codepoints + case-insensitive 13-marker prompt-leak blocker), `yt_dae_quote_grounded` (UTF-8 smart-quote/dash normalizer, repeated-punctuation folder, and ordered multi-span `...`/`…` ellipsis evidence-quote grounding matcher), and `yt_dae_review_gate` (`>= 8000 bp` / `0.80` review gate), passing `11/11` `blood test --engine vm` formal proofs & property suites (`0` lint findings) and compiling to `wasm/yt_dae_kernel.wasm` (`24,265` bytes, SHA-256 `9804dbca71331daae23e60691d450e352a11facdbd33ac5a32b87fc43a259845`, `0` host imports).
+- Added EOF-bound persistent `--stream` JSONL worker mode in `src/blood_wasm_runner.mjs` and `_BloodWasmLiveStreamEngine` (`get_blood_kernel_telemetry`, `*_live` entrypoints) in `src/blood_wasm_kernel.py`, wiring the verified `.wasm` kernel directly into `media_signal_audit.py`, `no_quota_antibot_pacing.py`, `auto_moderator_dae.py`, `youtube_dae_heartbeat.py`, `reply_context.py`, and the `WSP_62`-extracted `dae_wsp15_spool.py`.
+
+## 2026-12-29 — Verified `Blood v0.0.26` Freestanding WebAssembly Policy & 16kHz PCM16 DSP Kernel (`YT-BLOOD-S01`)
+
+- Added reproducible zero-capability (`caps: []`, `test_caps: []`) `Blood v0.0.26` (`5e39bf1df33b`) kernel sources under `blood/yt_dae_kernel/` (`package.blood`, `kernel.blood`, `kernel_tests.blood` with `pkg/verify` exhaustive state-space `Verdict.Proved` + fail-first Dec 28 55-restart mutation gate, `yt_dae_kernel.h`, and `README.md`) plus the compiled freestanding `wasm/yt_dae_kernel.wasm` (`5,702` bytes, SHA-256 `4fb01f325d59a28de892db9b14e9322b35ca20b5009e74dcadb84fef2952c008`, `0` host imports).
+- Added `src/blood_wasm_kernel.py` (`<340` lines per WSP 62) and `src/blood_wasm_runner.mjs` enforcing fail-closed SHA-256 and zero-import WASM binary verification (`WSP_71`) before `new WebAssembly.Instance(mod, {})`, accelerating 16kHz PCM speech-window & clipping scans (`68.7x` WASM / `88.4x` `ctypes` over Python) and exposing `pkg/verify`-proved 3-strike `[DAEMON-RECTIFY]` circuit-breaker, anti-bot scrape gate, and `WSP_15` channel spool evaluation with automatic bit-identical pure-Python fallback under `PYTHON_DOTENV_DISABLED=1` (`EffectGuard`).
+- Added `tests/test_blood_wasm_kernel.py` verifying SHA-256 tamper rejection, zero WASM host imports, 181-item cross-language differential parity (`0` divergences), Dec 28 `task-12762` bot-storm replay, and zero-subprocess `EffectGuard` safety.
 
 ## 2026-12-27 — First-Party Completed LIVE Harvester, Studio Own-Video Exporter & Channel-Dynamic Chronicles (`YT-DAE-S18`)
 

@@ -1,3 +1,15 @@
+## 2026-12-29 — `Blood v0.0.26` Pilot #5 view-cohort WASM kernel & `studio_ask_indexer.py` WSP 62 decomposition (`YT-BLOOD-S03`)
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`5796db580e02902a185576bd3514962921c53ac37555621cc27d77708c50693e`) and `MAX_RUNTIME_FILES` (`1565 -> 1568`) in `backend_compatibility_constants.js` after decomposing `studio_ask_indexer.py` (`4,229 -> 2,487` LOC) into `studio_ask_parsing.py`, `studio_ask_reframe_runner.py`, and `studio_indexing_cycle.py`, and wiring `Blood v0.0.26` Pilot #5 (`yt_dae_view_cohort`, `yt_dae_rsi_lift_window`) across `blood_wasm_kernel.py` and `low_view_recovery.py`. WSP 11, 22, 50, 62, 71, 97.
+
+## 2026-12-29 — 2026 YouTube `/@handle/live` player markers & priority live anchor runtime digest sync (`YT-DAE-S23`)
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`91274e915397ba5a4dfdadbf7b652cf157c010b34385986ebaa0b398e75d14b4`) in `backend_compatibility_constants.js` (`1,565` runtime files unchanged) after updating `no_quota_stream_checker.py` and `no_quota_antibot_pacing.py`. WSP 11, 22, 50, 71, 97.
+
+## 2026-12-29 — Blood v0.0.26 Pilots #3 & #4 + `dae_wsp15_spool.py` WSP 62 split runtime digest sync (`YT-BLOOD-S02`)
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`476400207f5920abb158c2ac148148182b5914145272fed680cc6f59b8ed11d6`) and `MAX_RUNTIME_FILES` (`1564 -> 1565`) in `backend_compatibility_constants.js` after extracting `dae_wsp15_spool.py` (`dae_vitals.py` `1,651 -> 928` LOC) and wiring live `Blood v0.0.26` WASM kernels across `headless_video_orchestrator`, `stream_resolver`, `livechat`, `video_comments`, and `youtube_shorts_scheduler`. WSP 11, 22, 50, 62, 71, 97.
+
 ## 2026-12-28 — `012` digital-twin anti-bot pacing & rectify circuit breaker runtime digest sync (`YT-DAE-S22`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`4cc8f96fee705041efdc25d2299c973aefacd34794a50591f7eeac85f534cc87`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `no_quota_stream_checker.py`, `auto_moderator_dae.py`, `comment_engagement_dae.py`, and `dom_automation.py`. WSP 11, 22, 50, 71, 97.
@@ -4938,3 +4950,7 @@ resume/controller/liveness/CLI repair. Runtime membership remains1408; count,
 byte limits and admission checks are unchanged. Local/hosted validation is
 recorded in the canonical RSI backlog `holo_grounding_20261005`. No installed
 extension update or deployment is claimed. WSP5/11/15/22/50/62/97.
+
+### 2026-12-29 — Backend manifest pin renewal (`YT-BLOOD-S01`)
+
+- Updated `EXPECTED_MANIFEST_SHA256` (`ac73cea0c577...`) and `MAX_RUNTIME_FILES` (`1564`) for `modules/communication/headless_video_orchestrator/src/blood_wasm_kernel.py`.

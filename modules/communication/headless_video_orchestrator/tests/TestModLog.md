@@ -1,5 +1,24 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-29 - Blood S02 selector reconciliation with S03
+
+Offline test_blood_wasm_kernel.py: 53 passed including Pilot 5 parity, nullable cohort cutoffs, RSI flags and deltas, raw/base64 PCM, timeout and cancellation. No resident or provider activation.
+
+## 2026-12-29 — `Blood v0.0.26` Pilot #5 channel-relative view cohort & 24h/7d RSI lift WASM parity suite (`YT-BLOOD-S03`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py -o addopts=""`
+Scope: Extended `test_blood_wasm_kernel.py` (`8/8` suites) with `test_pilot5_relative_view_cohort_and_rsi_lift_window_wasm_parity` verifying 96 view-distribution trials (including `[]`, `[0,0,0]`, `[0,0,450]`, `[500,500,500]`, `[1000,1200,5000,100000]` proving `cutoff > 1000`, and 90 randomized scales up to `1,500,000` views) + 60 randomized `24h`/`7d` RSI lift maturity trials across `wasm/yt_dae_kernel.wasm` (`21,485` bytes, SHA-256 `e415dd7abd...`), persistent `--stream` worker, and `low_view_recovery.compute_relative_view_cohort` / `evaluate_rsi_lift`.
+
+## 2026-12-29 — `Blood v0.0.26` Pilots #3 & #4 differential parity, persistent `--stream` WASM worker, and DAEmon schema audit suite (`YT-BLOOD-S02`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py -o addopts=""`
+Scope: Extended `test_blood_wasm_kernel.py` (`7/7` suites) with 130 randomized calendar slot solver + COPPA/Highlight pre-save policy trials (`Pilot #3`), direct cross-language parity against `video_comments/src/reply_context.py` across all 13 mixed-case prompt-leak tokens, CJK `1500`/`1501` codepoint boundaries, overlong UTF-8 rejection, curly-quote/dash/ellipsis evidence-quote grounding, and `>= 0.80` review gates (`Pilot #4`), plus persistent `--stream` `BloodWasmLiveStreamEngine` execution + clean worker teardown and `run_dae_process_schema_audit` `"blood_wasm_kernel"` verification.
+
+## 2026-12-29 — Verified `Blood v0.0.26` freestanding WebAssembly policy & 16kHz PCM16 DSP kernel suite (`YT-BLOOD-S01`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py -o addopts=""`
+Scope: Added `test_blood_wasm_kernel.py` verifying fail-closed `wasm/yt_dae_kernel.wasm` SHA-256 integrity (`4fb01f32...`, `5,702` bytes) and tamper rejection, pure-Python & V8 zero-host-import enforcement (`host_imports_count == 0` under `WSP_71`), 181-case randomized differential parity across `yt_dae_rectify_packed`, `yt_dae_scrape_gate_packed`, `yt_dae_spool_packed`, and `yt_dae_pcm16_scan` (`0` divergences), Dec 28 `task-12762` 35-stall + 69-false-live incident replay, and zero-subprocess pure-Python fallback under `PYTHON_DOTENV_DISABLED=1` (`EffectGuard`).
+
 ## 2026-12-27 — Completed LIVE harvester, Studio own-video exporter & multi-channel chronicle integration (`YT-DAE-S18`)
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests modules/platform_integration/youtube_shorts_scheduler/tests/test_s18_multi_channel_live_mashups.py -o addopts=""`

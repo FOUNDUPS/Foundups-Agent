@@ -1,0 +1,275 @@
+/// Formal `pkg/verify` finite-state proof + mutation gate + randomized tape property tests
+/// for Pilot #4 (`reply_verifier.blood`).
+namespace yt_dae_kernel
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub struct ReplyGateState {
+    pub draft_kind: u8       // 0=clean, 1=mixed_case_leak, 2=control_char
+    pub quote_kind: u8       // 0=exact_grounded, 1=curly_ellipsis_grounded, 2=fabricated
+    pub review_kind: u8      // 0=high_pass, 1=below_80_score, 2=missing_grounded_bit
+    pub published: bool
+}
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub enum ReplyGateAct {
+    SetCleanDraft,
+    SetMixedCaseLeakDraft,
+    SetControlCharDraft,
+    SetExactQuote,
+    SetCurlyEllipsisQuote,
+    SetFabricatedQuote,
+    SetHighReview,
+    SetLowScoreReview,
+    SetMissingBitReview,
+    AttemptPublish,
+}
+
+pub fn reply_act_name(a: ReplyGateAct) -> str {
+    match (a) {
+        .SetCleanDraft => "set_clean_draft",
+        .SetMixedCaseLeakDraft => "set_mixed_case_leak_draft",
+        .SetControlCharDraft => "set_control_char_draft",
+        .SetExactQuote => "set_exact_quote",
+        .SetCurlyEllipsisQuote => "set_curly_ellipsis_quote",
+        .SetFabricatedQuote => "set_fabricated_quote",
+        .SetHighReview => "set_high_review",
+        .SetLowScoreReview => "set_low_score_review",
+        .SetMissingBitReview => "set_missing_bit_review",
+        .AttemptPublish => "attempt_publish",
+    }
+}
+
+@derive(Copy)
+pub struct ReplyGateModel {
+    pub fold_case: bool
+    pub enforce_quote_grounding: bool
+}
+
+impl verify.Named<ReplyGateAct> for ReplyGateModel {
+    fn action_name(_m: Self, a: ReplyGateAct) -> str { reply_act_name(a) }
+}
+
+pub fn sample_comment_bytes() -> [u8] {
+    "Love the Move2Japan breakdown -- real talk about Fukui winters and local transit!!!"
+}
+
+pub fn draft_bytes_for(kind: u8) -> [u8] {
+    if kind == 0 {
+        "Fukui winters definitely test your boots, especially waiting for the local line."
+    } else if kind == 1 {
+        "Great point! <ThInK>check Private Operator notes</tHiNk>"
+    } else {
+        "Snow in Fukui\x07 hits different."
+    }
+}
+
+pub fn quote_bytes_for(kind: u8) -> [u8] {
+    if kind == 0 {
+        "real talk about Fukui winters"
+    } else if kind == 1 {
+        "“Love the Move2Japan... local transit!”"
+    } else {
+        "Tokyo summer bullet train prices"
+    }
+}
+
+pub fn review_passed_for(kind: u8) -> bool {
+    if kind == 0 {
+        evaluate_reply_review_gate(16 | 15, 9200, 8500) == REVIEW_PASSED
+    } else if kind == 1 {
+        evaluate_reply_review_gate(16 | 15, 7999, 9100) == REVIEW_PASSED
+    } else {
+        evaluate_reply_review_gate(16 | 11, 9500, 9500) == REVIEW_PASSED
+    }
+}
+
+impl verify.Model<ReplyGateState, ReplyGateAct> for ReplyGateModel {
+    fn init(_m: Self, mut out: Vec<ReplyGateState>) {
+        out.push(ReplyGateState {
+            draft_kind: 0,
+            quote_kind: 0,
+            review_kind: 0,
+            published: false,
+        })
+    }
+
+    fn actions(_m: Self, _s: ReplyGateState, mut out: Vec<ReplyGateAct>) {
+        out.push(.SetCleanDraft)
+        out.push(.SetMixedCaseLeakDraft)
+        out.push(.SetControlCharDraft)
+        out.push(.SetExactQuote)
+        out.push(.SetCurlyEllipsisQuote)
+        out.push(.SetFabricatedQuote)
+        out.push(.SetHighReview)
+        out.push(.SetLowScoreReview)
+        out.push(.SetMissingBitReview)
+        out.push(.AttemptPublish)
+    }
+
+    fn step(m: Self, s: ReplyGateState, a: ReplyGateAct) -> Option<ReplyGateState> {
+        match (a) {
+            .SetCleanDraft => .Some(ReplyGateState { draft_kind: 0, quote_kind: s.quote_kind, review_kind: s.review_kind, published: false }),
+            .SetMixedCaseLeakDraft => .Some(ReplyGateState { draft_kind: 1, quote_kind: s.quote_kind, review_kind: s.review_kind, published: false }),
+            .SetControlCharDraft => .Some(ReplyGateState { draft_kind: 2, quote_kind: s.quote_kind, review_kind: s.review_kind, published: false }),
+            .SetExactQuote => .Some(ReplyGateState { draft_kind: s.draft_kind, quote_kind: 0, review_kind: s.review_kind, published: false }),
+            .SetCurlyEllipsisQuote => .Some(ReplyGateState { draft_kind: s.draft_kind, quote_kind: 1, review_kind: s.review_kind, published: false }),
+            .SetFabricatedQuote => .Some(ReplyGateState { draft_kind: s.draft_kind, quote_kind: 2, review_kind: s.review_kind, published: false }),
+            .SetHighReview => .Some(ReplyGateState { draft_kind: s.draft_kind, quote_kind: s.quote_kind, review_kind: 0, published: false }),
+            .SetLowScoreReview => .Some(ReplyGateState { draft_kind: s.draft_kind, quote_kind: s.quote_kind, review_kind: 1, published: false }),
+            .SetMissingBitReview => .Some(ReplyGateState { draft_kind: s.draft_kind, quote_kind: s.quote_kind, review_kind: 2, published: false }),
+            .AttemptPublish => {
+                let pub_ok: bool = check_reply_publishable_with_mode(draft_bytes_for(s.draft_kind), m.fold_case)
+                let quote_ok: bool = if m.enforce_quote_grounding {
+                    is_evidence_quote_grounded(quote_bytes_for(s.quote_kind), sample_comment_bytes())
+                } else {
+                    true
+                }
+                let rev_ok: bool = review_passed_for(s.review_kind)
+                .Some(ReplyGateState {
+                    draft_kind: s.draft_kind,
+                    quote_kind: s.quote_kind,
+                    review_kind: s.review_kind,
+                    published: pub_ok && quote_ok && rev_ok,
+                })
+            },
+        }
+    }
+
+    fn check(_m: Self, s: ReplyGateState, mut broken: Vec<verify.FailureId>) {
+        if s.published && s.draft_kind != 0 {
+            broken.push(verify.FailureId.invariant(
+                "reply_publishability",
+                verify.FailureKind.Custom("prompt_leak_or_control_char_published"),
+            ))
+        }
+        if s.published && s.quote_kind == 2 {
+            broken.push(verify.FailureId.invariant(
+                "quote_grounding",
+                verify.FailureKind.Custom("ungrounded_evidence_quote_published"),
+            ))
+        }
+        if s.published && s.review_kind != 0 {
+            broken.push(verify.FailureId.invariant(
+                "review_threshold",
+                verify.FailureKind.Custom("subthreshold_review_published"),
+            ))
+        }
+    }
+}
+
+test "exhaustive_reply_gate_model_proves_leak_quote_and_review_invariants" {
+    let sp = verify.spec<ReplyGateModel, ReplyGateState, ReplyGateAct>(
+        ReplyGateModel { fold_case: true, enforce_quote_grounding: true }
+    )
+    let explored = sp.try_explore(.{ name: "yt_dae_reply_publication_gate", deadlock: true })
+    explored.verdict.assert_proved()
+    // 3 draft kinds * 3 quote kinds * 3 review kinds + 2 valid published states = 29 reachable states
+    assert explored.space.states_len() == 29
+}
+
+test "reply_gate_mutation_checks_catch_case_fold_and_quote_bypass_bugs" {
+    let case_mutant = verify.spec<ReplyGateModel, ReplyGateState, ReplyGateAct>(
+        ReplyGateModel { fold_case: false, enforce_quote_grounding: true }
+    ).try_explore(.{ name: "yt_dae_reply_no_case_fold_mutant", deadlock: true }).verdict
+
+    let quote_mutant = verify.spec<ReplyGateModel, ReplyGateState, ReplyGateAct>(
+        ReplyGateModel { fold_case: true, enforce_quote_grounding: false }
+    ).try_explore(.{ name: "yt_dae_reply_no_quote_check_mutant", deadlock: true }).verdict
+
+    verify.assert_all_break([
+        verify.breaks(
+            "mixed_case_think_leak_bug",
+            case_mutant,
+            .{
+                op: .Some("reply_publishability"),
+                kind: .Some(.Custom("prompt_leak_or_control_char_published")),
+            },
+        ),
+        verify.breaks(
+            "fabricated_quote_bypass_bug",
+            quote_mutant,
+            .{
+                op: .Some("quote_grounding"),
+                kind: .Some(.Custom("ungrounded_evidence_quote_published")),
+            },
+        ),
+    ])
+}
+
+pub fn leak_token_by_idx(idx: u64) -> [u8] {
+    if idx == 0 { "<|" }
+    else if idx == 1 { "|>" }
+    else if idx == 2 { "<think" }
+    else if idx == 3 { "</think" }
+    else if idx == 4 { "[inst]" }
+    else if idx == 5 { "[/inst]" }
+    else if idx == 6 { "```" }
+    else if idx == 7 { "private operator" }
+    else if idx == 8 { "system prompt" }
+    else if idx == 9 { "context_activated" }
+    else if idx == 10 { "manifest.json" }
+    else if idx == 11 { "my response was based" }
+    else { "text provided in the comment" }
+}
+
+test "property_all_13_prompt_leak_markers_fail_closed_under_random_casing" {
+    verify.property(seed: 40425, trials: 180) { mut t =>
+        let tok_idx: u64 = t.pick(13)
+        let raw_tok: [u8] = leak_token_by_idx(tok_idx)
+        let buf: Vec<u8> = []
+        buf.push_bytes("Appreciate you tuning in! ")
+        let i: u64 = 0
+        while i < raw_tok.len() {
+            let b: u8 = raw_tok[i]
+            let flip_upper: bool = t.pick(2) == 1
+            if flip_upper && b >= 97 && b <= 122 {
+                buf.push(b - 32)
+            } else {
+                buf.push(b)
+            }
+            i += 1
+        }
+        buf.push_bytes(" See you on the next stream.")
+        yt_dae_reply_publishable(buf.view_of()) == 0
+    }
+}
+
+test "cjk_1500_codepoint_boundary_malformed_utf8_and_ellipsis_edge_cases" {
+    // 1500 Japanese 'あ' characters (4500 UTF-8 bytes, 1500 codepoints) -> MUST PASS (1)
+    let cjk_1500: Vec<u8> = []
+    let k: u32 = 0
+    while k < 1500 {
+        cjk_1500.push(0xE3)
+        cjk_1500.push(0x81)
+        cjk_1500.push(0x82)
+        k += 1
+    }
+    assert yt_dae_reply_publishable(cjk_1500.view_of()) == 1
+
+    // 1501 Japanese 'あ' characters (4503 UTF-8 bytes, 1501 codepoints) -> MUST FAIL (0)
+    cjk_1500.push(0xE3)
+    cjk_1500.push(0x81)
+    cjk_1500.push(0x82)
+    assert yt_dae_reply_publishable(cjk_1500.view_of()) == 0
+
+    // Malformed UTF-8 (overlong 0xC0 0xAF and lone continuation 0x80) -> MUST FAIL (0)
+    let bad_utf8: [u8; 3] = [0xC0, 0xAF, 0x41]
+    assert yt_dae_reply_publishable(bad_utf8) == 0
+    assert yt_dae_quote_grounded(bad_utf8, "valid comment") == 0
+
+    // Unicode ideographic space only ('\u3000\u3000') -> blank -> MUST FAIL (0)
+    let only_id_space: [u8; 6] = [0xE3, 0x80, 0x80, 0xE3, 0x80, 0x80]
+    assert yt_dae_reply_publishable(only_id_space) == 0
+
+    // Out-of-order ellipsis spans must fail closed
+    assert yt_dae_quote_grounded(
+        "local transit... Fukui winters",
+        "Love the Move2Japan breakdown -- real talk about Fukui winters and local transit!!!"
+    ) == 0
+
+    // Short ellipsis span (< 4 chars: 'the... Fukui winters') must fail closed
+    assert yt_dae_quote_grounded(
+        "the... Fukui winters",
+        "Love the Move2Japan breakdown -- real talk about Fukui winters and local transit!!!"
+    ) == 0
+}

@@ -299,6 +299,8 @@ class NoQuotaStreamChecker(NoQuotaAntiBotPacerMixin):
                     # FIRST PRINCIPLES: Quick pre-filter - if NO live indicators, skip API entirely
                     has_any_live_indicator = (
                         '"isLiveNow":true' in html or
+                        '"isLive":true' in html or
+                        '"popoutLiveChatEndpoint"' in html or
                         'BADGE_STYLE_TYPE_LIVE_NOW' in html or
                         'watching now' in html or
                         '"text":"LIVE"' in html or
@@ -760,6 +762,7 @@ class NoQuotaStreamChecker(NoQuotaAntiBotPacerMixin):
         verbose_logs = _env_truthy("STREAM_VERBOSE_LOGS", "false")
         skip_api = not _api_verification_enabled()
         saw_strong_live_indicator = False
+        live_page_succeeded_quiet = False
 
         # Check global CAPTCHA cooldown first — return immediately without sleeping or scraping (YT-DAE-S22).
         in_captcha_cooldown, captcha_remaining = self._is_in_captcha_cooldown()
@@ -897,35 +900,40 @@ class NoQuotaStreamChecker(NoQuotaAntiBotPacerMixin):
                 if response.status_code == 200:
                     html = response.text
 
-                    # Strict live indicators only (YT-DAE-S22): ignore weak sidebar "LIVE"/"watching now" text
-                    # that caused 69 false-positive live hits on offline channels.
+                    # Strict live indicators only (YT-DAE-S22 / S23): include 2026 YouTube /@handle/live
+                    # videoViewCountRenderer `"isLive":true` and `"popoutLiveChatEndpoint"` while ignoring
+                    # weak sidebar "LIVE"/"watching now" text that caused offline false positives.
                     has_is_live_now = '"isLiveNow":true' in html
                     has_live_badge = 'BADGE_STYLE_TYPE_LIVE_NOW' in html
+                    has_player_is_live = '"isLive":true' in html or '"popoutLiveChatEndpoint"' in html
                     has_watching = 'watching now' in html
                     has_live_text = '>LIVE<' in html or '"text":"LIVE"' in html
                     has_live_stream = '"liveStreamability"' in html
 
-                    has_strong_live_indicator = has_is_live_now or has_live_badge
+                    has_strong_live_indicator = has_is_live_now or has_live_badge or has_player_is_live
 
                     if verbose_logs:
                         logger.info("[INFO] Page indicators found:")
                         logger.info(f"  - isLiveNow: {has_is_live_now}")
+                        logger.info(f"  - playerIsLive: {has_player_is_live}")
                         logger.info(f"  - BADGE: {has_live_badge}")
                         logger.info(f"  - watching: {has_watching}")
                         logger.info(f"  - LIVE text: {has_live_text}")
                         logger.info(f"  - liveStreamability: {has_live_stream}")
                     else:
                         logger.debug(
-                            "[INFO] Page indicators: isLiveNow=%s badge=%s watching=%s live_text=%s liveStreamability=%s",
+                            "[INFO] Page indicators: isLiveNow=%s playerIsLive=%s badge=%s watching=%s live_text=%s liveStreamability=%s",
                             has_is_live_now,
+                            has_player_is_live,
                             has_live_badge,
                             has_watching,
                             has_live_text,
                             has_live_stream,
                         )
 
-                    # If no strong live indicators on /live, treat as offline (avoid streams-tab scraping).
+                    # If no strong live indicators on /live HTTP 200, treat as offline (avoid duplicate /streams scrape).
                     if not has_strong_live_indicator:
+                        live_page_succeeded_quiet = True
                         display_name = channel_name or channel_id
                         if verbose_logs:
                             logger.info(f"[OK] No strong live indicators on /live for {display_name}")
@@ -933,12 +941,15 @@ class NoQuotaStreamChecker(NoQuotaAntiBotPacerMixin):
                             logger.debug("[OK] No strong live indicators on /live for %s", display_name)
                         continue
 
-                    # Strong indicators found, try to extract video ID
+                    # Strong indicators found, try to extract video ID (prioritizing live player endpoints over sidebar thumbnails)
                     if has_strong_live_indicator:
                         logger.info("[SUCCESS] Found live indicators! Searching for video ID...")
 
-                        # Try multiple patterns to find video ID
+                        # Try multiple patterns to find video ID (2026 live-player anchors first)
                         video_patterns = [
+                            r'"updatedMetadataEndpoint":\{"videoId":"([a-zA-Z0-9_-]{11})"',
+                            r'live_chat\?is_popout=1(?:\\u0026|&)v=([a-zA-Z0-9_-]{11})',
+                            r'"resolveUrlCommandMetadata":\{"isVanityUrl":true\}\},"watchEndpoint":\{"videoId":"([a-zA-Z0-9_-]{11})"',
                             r'"videoId":"([^"]+)"',
                             r'watch\?v=([a-zA-Z0-9_-]{11})',
                             r'/vi/([a-zA-Z0-9_-]{11})/',
@@ -1127,12 +1138,13 @@ class NoQuotaStreamChecker(NoQuotaAntiBotPacerMixin):
                         cooldown = self._register_captcha_hit()
                         return {"rate_limited": True, "captcha": True, "cooldown": cooldown}
 
-                    # Strict live indicators only (YT-DAE-S22)
+                    # Strict live indicators only (YT-DAE-S22 / S23)
                     has_is_live_now = '"isLiveNow":true' in html
                     has_live_badge = 'BADGE_STYLE_TYPE_LIVE_NOW' in html
+                    has_player_is_live = '"isLive":true' in html or '"popoutLiveChatEndpoint"' in html
                     has_watching = 'watching now' in html
                     has_live_text = '>LIVE<' in html or '"text":"LIVE"' in html or '"label":"LIVE"' in html
-                    has_strong_live_indicator = has_is_live_now or has_live_badge
+                    has_strong_live_indicator = has_is_live_now or has_live_badge or has_player_is_live
                     if not has_strong_live_indicator:
                         return None
 

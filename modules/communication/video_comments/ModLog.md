@@ -1,3 +1,7 @@
+## 2026-12-29 — Live `Blood v0.0.26` WASM Reply Publishability, Evidence-Quote & Review Gate Wiring (`YT-BLOOD-S02`)
+
+- **`src/reply_context.py`**: Wired `reply_text_is_publishable`, `parse_comment_assessment` evidence-quote grounding, and `parse_reply_review` `>= 0.80` (`8000 bp`) approval gating to `is_reply_publishable_live`, `is_quote_grounded_live`, and `evaluate_review_gate_live` (`reply_verifier.blood` compiled into zero-import `wasm/yt_dae_kernel.wasm`), preserving 100% parity fallback in offline unit suites. WSP 22, 62, 71, 97.
+
 ## 2026-12-28 — Restore Bounded `012` Human Breaks by Default (`YT-DAE-S22`)
 
 - **`skillz/tars_like_heart_reply/comment_engagement_dae.py`**: Changed `YT_COMMENT_RANDOM_BREAKS_ENABLED` default from `"false"` to `"true"` to restore natural `012` breaks, gated the 18–30h `"off_day"` roll behind `YT_COMMENT_ALLOW_OFF_DAY_BREAK` (default `"false"`), and capped default evening rest breaks at `4–6h`. Updated `tests/test_s19_comment_engagement_and_memory.py` to verify both default bounded breaks and explicit `false` opt-out. WSP 15, 22, 50, 91, 97.

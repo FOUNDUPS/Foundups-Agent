@@ -1077,11 +1077,17 @@ class AutoModeratorDAE:
                     return
 
                 if not channel_id:
+                    if not getattr(self, "studio_runner", None):
+                        logger.warning("[LOCK] Comment engagement runner unavailable; proceeding to live chat")
+                        return
                     # If we have required Edge channels, wait until we have at least one status update
                     # for each (attempted), or until timeout.
                     if required_edge_channels:
                         missing = [c for c in required_edge_channels if c not in self._comment_engagement_status]
                         if missing:
+                            if timeout_seconds and (time.time() - start_time) > timeout_seconds:
+                                logger.warning("[LOCK] Inbox-clear wait timed out; proceeding to live chat")
+                                return
                             logger.info(
                                 "[LOCK] No active channel yet; waiting for Edge comment attempt(s) before live chat. missing=%s",
                                 missing,
@@ -1519,22 +1525,51 @@ class AutoModeratorDAE:
             logger.info(f"[DAEMON-RECTIFY] {tag} hold retained ({reason})")
             return False
         last_rect = float(entry.get("last_rectified_at", 0.0))
-        if last_rect > 0 and (now_ts - last_rect) <= relapse_window:
-            entry["consecutive"] = int(entry.get("consecutive", 0)) + 1
-        else:
-            entry["consecutive"] = 1
-        entry["last_rectified_at"] = now_ts
-        strikes = entry["consecutive"]
-        if strikes >= max_strikes:
-            cooldown = 3600.0 * random.uniform(0.85, 1.15)
-            entry["cooldown_until"] = now_ts + cooldown
-            logger.warning(
-                f"[DAEMON-RECTIFY] {tag} circuit breaker TRIPPED after {strikes} consecutive stalls "
-                f"— holding {cooldown/60:.0f}m (no browser retries)"
+        jitter_bp = random.randint(8500, 11500)
+        rect_action = None
+        try:
+            from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+                RECTIFY_CIRCUIT_TRIPPED,
+                evaluate_rectify_stall_live,
             )
-            return False
-        base_cd = 300.0 if strikes == 1 else 900.0
-        entry["cooldown_until"] = now_ts + base_cd * random.uniform(0.8, 1.2)
+            rect_action, strikes, cd_delta_ms = evaluate_rectify_stall_live(
+                live_defer=False,
+                is_safe_stall=True,
+                now_ms=int(now_ts * 1000),
+                last_rectified_ms=int(last_rect * 1000) if last_rect > 0 else 0,
+                cooldown_until_ms=0,
+                prev_strikes=int(entry.get("consecutive", 0)),
+                relapse_window_ms=int(relapse_window * 1000),
+                max_strikes=max_strikes,
+                jitter_bp=jitter_bp,
+            )
+            entry["consecutive"] = strikes
+            entry["last_rectified_at"] = now_ts
+            cooldown = cd_delta_ms / 1000.0
+            entry["cooldown_until"] = now_ts + cooldown
+            if rect_action == RECTIFY_CIRCUIT_TRIPPED:
+                logger.warning(
+                    f"[DAEMON-RECTIFY] {tag} circuit breaker TRIPPED after {strikes} consecutive stalls "
+                    f"— holding {cooldown/60:.0f}m (no browser retries)"
+                )
+                return False
+        except Exception:
+            if last_rect > 0 and (now_ts - last_rect) <= relapse_window:
+                entry["consecutive"] = int(entry.get("consecutive", 0)) + 1
+            else:
+                entry["consecutive"] = 1
+            entry["last_rectified_at"] = now_ts
+            strikes = entry["consecutive"]
+            if strikes >= max_strikes:
+                cooldown = 3600.0 * (jitter_bp / 10000.0)
+                entry["cooldown_until"] = now_ts + cooldown
+                logger.warning(
+                    f"[DAEMON-RECTIFY] {tag} circuit breaker TRIPPED after {strikes} consecutive stalls "
+                    f"— holding {cooldown/60:.0f}m (no browser retries)"
+                )
+                return False
+            base_cd = 300.0 if strikes == 1 else 900.0
+            entry["cooldown_until"] = now_ts + base_cd * (jitter_bp / 10000.0)
         holds = getattr(self, "_index_editor_holds", None)
         if isinstance(holds, dict):
             holds.pop(browser_name, None)

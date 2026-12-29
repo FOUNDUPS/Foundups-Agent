@@ -88,20 +88,26 @@ def compute_relative_view_cohort(rows: Optional[Iterable[Dict[str, Any]]]) -> Di
     min_v, max_v = vals[0], vals[-1]
     mean_v = total / n
     med_v = float(median(vals))
-    p75_v = float(vals[min(n - 1, int(round(0.75 * (n - 1))))])
 
-    if total == 0:
-        cutoff: Optional[int] = 1
-        top_cutoff: Optional[int] = None
-    elif max_v == min_v:
-        cutoff = min_v
-        top_cutoff = max_v
-    elif med_v > 0:
-        cutoff = max(min_v + 1, int(min(mean_v, (mean_v + med_v) / 2.0)))
-        top_cutoff = max(cutoff, int(max(mean_v, p75_v)))
-    else:
-        cutoff = max(1, int(mean_v))
-        top_cutoff = max(cutoff, int(max(mean_v, p75_v)))
+    try:
+        from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+            compute_view_cohort_bounds_live,
+        )
+        cutoff, top_cutoff = compute_view_cohort_bounds_live(vals)
+    except Exception:
+        p75_v = float(vals[min(n - 1, int(round(0.75 * (n - 1))))])
+        if total == 0:
+            cutoff = 1
+            top_cutoff = None
+        elif max_v == min_v:
+            cutoff = min_v
+            top_cutoff = max_v
+        elif med_v > 0:
+            cutoff = max(min_v + 1, int(min(mean_v, (mean_v + med_v) / 2.0)))
+            top_cutoff = max(cutoff, int(max(mean_v, p75_v)))
+        else:
+            cutoff = max(1, int(mean_v))
+            top_cutoff = max(cutoff, int(max(mean_v, p75_v)))
 
     top_rows = sorted(
         (item for item in scored if top_cutoff is not None and item[1] >= top_cutoff and item[1] > 0),
@@ -290,13 +296,32 @@ def evaluate_rsi_lift(
             continue
         if rec_dt.tzinfo is None:
             rec_dt = rec_dt.replace(tzinfo=timezone.utc)
-        elapsed_hours = (current_time - rec_dt).total_seconds() / 3600.0
-        if elapsed_hours < 24.0:
-            continue
-        eval_24h += 1
-        if elapsed_hours >= 24.0 * 7:
-            eval_7d += 1
-        delta = views_by_id[vid] - base_v
+        elapsed_sec = int(max(0.0, (current_time - rec_dt).total_seconds()))
+        try:
+            from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+                RSI_POSITIVE_LIFT,
+                RSI_WINDOW_24H,
+                RSI_WINDOW_7D,
+                evaluate_rsi_lift_window_live,
+            )
+            win_flags, pos_delta = evaluate_rsi_lift_window_live(
+                elapsed_seconds=elapsed_sec,
+                baseline_views=base_v,
+                current_views=views_by_id[vid],
+            )
+            if (win_flags & RSI_WINDOW_24H) == 0:
+                continue
+            eval_24h += 1
+            if (win_flags & RSI_WINDOW_7D) != 0:
+                eval_7d += 1
+            delta = pos_delta if (win_flags & RSI_POSITIVE_LIFT) != 0 else 0
+        except Exception:
+            if elapsed_sec < 86400:
+                continue
+            eval_24h += 1
+            if elapsed_sec >= 86400 * 7:
+                eval_7d += 1
+            delta = max(0, views_by_id[vid] - base_v)
         if delta > 0:
             pos_count += 1
             for tag in exp.get("hashtags") or ():

@@ -1,3 +1,11 @@
+## 2026-12-29 — Unblock Live-Chat Handoff in `_wait_for_inbox_clear` on Missing Edge Attempt Timeout (`YT-DAE-S23`)
+
+- **`src/auto_moderator_dae.py`**: Fixed an infinite `while True: continue` deadlock in `_wait_for_inbox_clear` where missing Edge comment attempts (`missing=['UCSNTUXjAgpd4sgWYP0xoJgw', 'UCVSmg5aOhP4tnQ9KFUg97qA']`) bypassed the `timeout_seconds` guard (`line 1112`) and starved live-chat entry when a broadcast was already live at startup or `studio_runner` was inactive. Checked `studio_runner` availability upfront and enforced `timeout_seconds` before `continue`. WSP 15, 22, 50, 91, 97.
+
+## 2026-12-29 — Live `Blood v0.0.26` WASM Circuit-Breaker & Heartbeat Telemetry Wiring (`YT-BLOOD-S02`)
+
+- **`src/auto_moderator_dae.py` & `src/youtube_dae_heartbeat.py`**: Wired `_try_rectify_stalled_browser` strike and cooldown transitions to `evaluate_rectify_stall_live` (`yt_dae_rectify_packed` in zero-import `wasm/yt_dae_kernel.wasm`) and added `"blood_wasm_kernel"` live execution telemetry (`sha256`, `wasm_bytes`, `stream_worker_alive`, `wasm_calls`, `ops`) to `logs/youtube_dae_heartbeat.jsonl`. WSP 22, 71, 91, 97.
+
 ## 2026-12-28 — `[DAEMON-RECTIFY]` 3-Strike Circuit Breaker, False-Live Suppression & Human Idle Backoff (`YT-DAE-S22`)
 
 - **`src/auto_moderator_dae.py`**: Added per-browser `_rectify_backoff_state` (`5m -> 15m -> 60m` 3-strike circuit breaker within `YT_RECTIFY_RELAPSE_WINDOW_SEC=900`, stopping the 55-restart `studio_source_unverified` storm that hit `UnDaoDu` 35x and `antifaFM` 22x); reset strike count on healthy cycle completion (`error_count == 0`); called `no_quota_checker.record_false_live_video(video_id, target_channel_id)` when authenticated resolution yields no `activeLiveChatId`; replaced inverted `idle_sleep = max(120, interval_seconds // 3)` with escalating `012` human idle backoff (`1.25x -> 1.75x -> 2.5x`, cap `YT_IDLE_MAX_SLEEP_SEC=2700`, ±20% jitter) plus ±20% jitter on normal cycle sleep. WSP 15, 22, 50, 77, 91, 97.
