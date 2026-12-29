@@ -1,3 +1,7 @@
+## 2026-12-29 — Unblock Live-Chat Handoff in `_wait_for_inbox_clear` on Missing Edge Attempt Timeout (`YT-DAE-S23`)
+
+- **`src/auto_moderator_dae.py`**: Fixed an infinite `while True: continue` deadlock in `_wait_for_inbox_clear` where missing Edge comment attempts (`missing=['UCSNTUXjAgpd4sgWYP0xoJgw', 'UCVSmg5aOhP4tnQ9KFUg97qA']`) bypassed the `timeout_seconds` guard (`line 1112`) and starved live-chat entry when a broadcast was already live at startup or `studio_runner` was inactive. Checked `studio_runner` availability upfront and enforced `timeout_seconds` before `continue`. WSP 15, 22, 50, 91, 97.
+
 ## 2026-12-29 — Live `Blood v0.0.26` WASM Circuit-Breaker & Heartbeat Telemetry Wiring (`YT-BLOOD-S02`)
 
 - **`src/auto_moderator_dae.py` & `src/youtube_dae_heartbeat.py`**: Wired `_try_rectify_stalled_browser` strike and cooldown transitions to `evaluate_rectify_stall_live` (`yt_dae_rectify_packed` in zero-import `wasm/yt_dae_kernel.wasm`) and added `"blood_wasm_kernel"` live execution telemetry (`sha256`, `wasm_bytes`, `stream_worker_alive`, `wasm_calls`, `ops`) to `logs/youtube_dae_heartbeat.jsonl`. WSP 22, 71, 91, 97.

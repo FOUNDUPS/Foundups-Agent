@@ -1077,11 +1077,17 @@ class AutoModeratorDAE:
                     return
 
                 if not channel_id:
+                    if not getattr(self, "studio_runner", None):
+                        logger.warning("[LOCK] Comment engagement runner unavailable; proceeding to live chat")
+                        return
                     # If we have required Edge channels, wait until we have at least one status update
                     # for each (attempted), or until timeout.
                     if required_edge_channels:
                         missing = [c for c in required_edge_channels if c not in self._comment_engagement_status]
                         if missing:
+                            if timeout_seconds and (time.time() - start_time) > timeout_seconds:
+                                logger.warning("[LOCK] Inbox-clear wait timed out; proceeding to live chat")
+                                return
                             logger.info(
                                 "[LOCK] No active channel yet; waiting for Edge comment attempt(s) before live chat. missing=%s",
                                 missing,
