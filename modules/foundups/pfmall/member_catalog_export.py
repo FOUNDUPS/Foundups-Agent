@@ -33,6 +33,10 @@ from modules.foundups.pfmall.fractal_tile_graph import (
     validate_tile_graph,
 )
 from modules.foundups.pfmall.member_presentation import get_presentation
+from modules.foundups.public_catalog_projector.src.projector import (
+    MEMBER_LISTINGS,
+    has_public_visibility,
+)
 
 logger = logging.getLogger("pfmall_export")
 
@@ -43,7 +47,6 @@ DEFAULT_REGISTRY_PATH = _REPO_ROOT / "modules" / "foundups" / "foundup_registry.
 DEFAULT_FRACTAL_GRAPH_OUTPUT_PATH = _MODULE_PROJECTIONS_DIR / "fractal_tile_graph.public.json"
 DEFAULT_FRACTAL_SOURCE_FILES_OUTPUT_PATH = _MODULE_PROJECTIONS_DIR / "fractal_source_files.public.json"
 SOURCE_FILE_INDEX_SCHEMA_VERSION = "fractal_source_file_index.v1"
-_INELIGIBLE_MALL_ENTRY_STATUSES = frozenset({"not_listed", "not_applicable"})
 
 
 def _assert_outside_public_root(
@@ -91,12 +94,13 @@ def _load_registry_by_id(
 ) -> Dict[str, Dict[str, Any]]:
     """Load canonical FoundUp registry entities keyed by ``foundup_id``."""
     data = json.loads(Path(registry_path).read_text(encoding="utf-8"))
-    entities = data.get("entities", [])
-    return {
-        str(entity["foundup_id"]): entity
-        for entity in entities
-        if isinstance(entity, Mapping) and entity.get("foundup_id")
-    }
+    by_id = {}
+    for entity in data.get("entities", []):
+        fid = entity.get("foundup_id") if isinstance(entity, Mapping) else None
+        if not isinstance(fid, str) or not re.fullmatch(r"[a-z0-9_]+", fid) or fid in by_id:
+            raise ValueError("Invalid or duplicate canonical member catalog ID")
+        by_id[fid] = entity
+    return by_id
 
 
 def is_legacy_mall_eligible(
@@ -105,14 +109,12 @@ def is_legacy_mall_eligible(
 ) -> bool:
     """Return True iff *foundup_id* is registered and eligible for legacy mall-catalog.json."""
     entry = registry_by_id.get(foundup_id)
-    if not entry:
-        return False
-    mall_entry_status = entry.get("mall_entry_status")
-    if not mall_entry_status or mall_entry_status in _INELIGIBLE_MALL_ENTRY_STATUSES:
-        return False
-    if entry.get("public_surface_status") == "hidden":
-        return False
-    return True
+    return (
+        isinstance(entry, Mapping)
+        and entry.get("foundup_id") == foundup_id
+        and has_public_visibility(entry)
+        and entry["mall_entry_status"] in MEMBER_LISTINGS
+    )
 
 
 def build_mall_catalog(
@@ -123,7 +125,7 @@ def build_mall_catalog(
 
     Preserves internal manifest discovery via ``list_foundups(shell=shell)`` while
     filtering ``public/member/mall-catalog.json`` to registered entities whose
-    ``mall_entry_status`` is eligible and ``public_surface_status`` is not hidden.
+    decision fields are valid and explicitly allow both discovery and member listing.
     """
     registry_by_id = _load_registry_by_id(registry_path or DEFAULT_REGISTRY_PATH)
     tiles = list_foundups(shell=shell)

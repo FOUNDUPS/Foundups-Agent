@@ -16,7 +16,8 @@ AS_OF = "2026-01-01"
 
 def sources():
     registry = {"entities": [{
-        "foundup_id": "sample", "display_name": "Sample", "portfolio_status": "portfolio_candidate",
+        "foundup_id": "sample", "display_name": "Sample", "stage": "incubating",
+        "portfolio_status": "portfolio_candidate",
         "mall_entry_status": "listed", "public_surface_status": "discoverable", "portfolio_ready": True,
     }]}
     scores = {"as_of": AS_OF, "records": [{"foundup_id": "sample", "eligibility": "public_catalog",

@@ -331,11 +331,16 @@ class TestLegacyMallEligibilityBoundary:
                 {
                     "schema_version": "1.0.0",
                     "entities": [
-                        {"foundup_id": "antifafm_001", "mall_entry_status": "discoverable_only", "public_surface_status": "discoverable"},
-                        {"foundup_id": "gotjunk_001", "mall_entry_status": "listed", "public_surface_status": "listed"},
-                        {"foundup_id": "magadoom_001", "mall_entry_status": "not_listed", "public_surface_status": "discoverable"},
-                        {"foundup_id": "trade", "mall_entry_status": "discoverable_only", "public_surface_status": "hidden"},
-                        {"foundup_id": "kosei", "mall_entry_status": "not_applicable", "public_surface_status": "listed"},
+                        {"stage": "incubating", "portfolio_status": "not_portfolio",
+                         "foundup_id": "antifafm_001", "mall_entry_status": "discoverable_only", "public_surface_status": "discoverable"},
+                        {"stage": "incubating", "portfolio_status": "not_portfolio",
+                         "foundup_id": "gotjunk_001", "mall_entry_status": "listed", "public_surface_status": "listed"},
+                        {"stage": "incubating", "portfolio_status": "not_portfolio",
+                         "foundup_id": "magadoom_001", "mall_entry_status": "not_listed", "public_surface_status": "discoverable"},
+                        {"stage": "incubating", "portfolio_status": "not_portfolio",
+                         "foundup_id": "trade", "mall_entry_status": "discoverable_only", "public_surface_status": "hidden"},
+                        {"stage": "incubating", "portfolio_status": "not_portfolio",
+                         "foundup_id": "kosei", "mall_entry_status": "not_applicable", "public_surface_status": "listed"},
                     ],
                 }
             ),
@@ -345,3 +350,17 @@ class TestLegacyMallEligibilityBoundary:
         assert [e["foundup_id"] for e in filtered] == ["gotjunk_001", "antifafm_001"]
         assert is_legacy_mall_eligible("missing_id", {}) is False
         assert is_legacy_mall_eligible("trade", {"trade": {"public_surface_status": "discoverable"}}) is False
+
+
+@pytest.mark.parametrize("hidden_first", [False, True])
+def test_duplicate_identity_cannot_override_hidden_decision(tmp_path, hidden_first):
+    visible = dict(foundup_id="sample", stage="proto", public_surface_status="listed",
+                   mall_entry_status="listed", portfolio_status="not_portfolio")
+    assert not is_legacy_mall_eligible("other", {"other": visible})
+    entries = [visible, dict(visible, public_surface_status="hidden")]
+    if hidden_first:
+        entries.reverse()
+    path = tmp_path / "registry.json"
+    path.write_text(json.dumps({"entities": entries}), encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate canonical"):
+        build_mall_catalog(registry_path=path)
