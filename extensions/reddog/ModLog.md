@@ -4938,3 +4938,7 @@ resume/controller/liveness/CLI repair. Runtime membership remains1408; count,
 byte limits and admission checks are unchanged. Local/hosted validation is
 recorded in the canonical RSI backlog `holo_grounding_20261005`. No installed
 extension update or deployment is claimed. WSP5/11/15/22/50/62/97.
+
+### 2026-12-29 — Backend manifest pin renewal (`YT-BLOOD-S01`)
+
+- Updated `EXPECTED_MANIFEST_SHA256` (`ac73cea0c577...`) and `MAX_RUNTIME_FILES` (`1564`) for `modules/communication/headless_video_orchestrator/src/blood_wasm_kernel.py`.
