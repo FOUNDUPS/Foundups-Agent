@@ -184,13 +184,9 @@ class NoQuotaAntiBotPacerMixin:
         if floor <= 0:
             return False, 0.0
         store = getattr(self, "_channel_last_scrape", None)
-        if not isinstance(store, dict):
-            return False, 0.0
-        last_ts = store.get(channel_id)
-        if last_ts is None:
-            return False, 0.0
+        last_ts = store.get(channel_id) if isinstance(store, dict) else None
         now_ms = int(time.time() * 1000)
-        last_ms = int(float(last_ts) * 1000)
+        last_ms = int(float(last_ts) * 1000) if last_ts is not None else 0
         jitter_bp = random.randint(8000, 12000)
         dec, wait_ms = evaluate_antibot_scrape_gate(
             in_012_human_break=False,

@@ -605,6 +605,46 @@ class TestApiVerificationQuotaGate(unittest.TestCase):
     def test_channel_entrypoint_enforces_quota_gate(self):
         self._assert_entrypoint_api_boundary("channel")
 
+    def test_2026_handle_live_player_markers_prioritize_active_stream_and_skip_duplicate_streams_scrape(self):
+        with patch.dict(os.environ, {"YOUTUBE_API_ENABLED": "true", "YT_STREAM_SCRAPING_ENABLED": "true"}):
+            checker = NoQuotaStreamChecker.__new__(NoQuotaStreamChecker)
+            checker._is_in_captcha_cooldown = MagicMock(return_value=(False, 0))
+            checker._is_channel_rate_limited = MagicMock(return_value=(False, 0))
+            checker._anti_detection_delay = MagicMock()
+            checker._get_random_headers = MagicMock(return_value={})
+            checker.request_timeout_sec = 5
+            checker.max_videos_to_check = 1
+            checker.qwen_intelligence = None
+            checker.session = MagicMock()
+
+            # Simulate 2026 YouTube /@MOVE2JAPAN/live payload: sidebar thumbnail appears BEFORE active live player
+            live_resp = MagicMock()
+            live_resp.status_code = 200
+            live_resp.url = "https://www.youtube.com/@MOVE2JAPAN/live"
+            live_resp.headers = {}
+            live_resp.text = (
+                '{"thumbnail":{"videoId":"pjeONedwlQE"}} '
+                '{"videoViewCountRenderer":{"isLive":true}} '
+                '{"updatedMetadataEndpoint":{"videoId":"oM7RYwN8HS0"}} '
+                '{"popoutLiveChatEndpoint":{"url":"https://www.youtube.com/live_chat?is_popout=1\\u0026v=oM7RYwN8HS0"}}'
+            )
+            checker.session.get.return_value = live_resp
+
+            service = MagicMock()
+            service.videos.return_value.list.return_value.execute.return_value = {
+                "items": [{
+                    "snippet": {"liveBroadcastContent": "live", "channelId": "UC-LSSlOZwpGIRIYihaz8zCw", "title": "Billionaires want Cuba back"},
+                    "liveStreamingDetails": {"activeLiveChatId": "chat123"},
+                }]
+            }
+            checker._get_authenticated_youtube_service = MagicMock(return_value=service)
+
+            res = checker.check_channel_for_live("UC-LSSlOZwpGIRIYihaz8zCw", "Move2Japan")
+            self.assertIsNotNone(res)
+            self.assertTrue(res["live"])
+            self.assertEqual(res["video_id"], "oM7RYwN8HS0")
+            checker.session.get.assert_called_once()
+
 
 if __name__ == '__main__':
     unittest.main()
