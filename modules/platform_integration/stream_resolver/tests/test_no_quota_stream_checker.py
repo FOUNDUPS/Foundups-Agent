@@ -647,8 +647,12 @@ class TestApiVerificationQuotaGate(unittest.TestCase):
 
     def test_clear_live_signal_preserves_active_sibling_channel_broadcast(self):
         import tempfile
-        from pathlib import Path
-        from modules.platform_integration.stream_resolver.src import live_stream_signal as sig
+        spec = importlib.util.spec_from_file_location(
+            "_live_stream_signal_under_test",
+            Path(__file__).resolve().parents[1] / "src" / "live_stream_signal.py",
+        )
+        sig = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sig)
 
         with tempfile.TemporaryDirectory() as td:
             sig_file = Path(td) / "live_stream_signal.json"
