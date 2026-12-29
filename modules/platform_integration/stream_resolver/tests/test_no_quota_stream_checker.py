@@ -645,6 +645,39 @@ class TestApiVerificationQuotaGate(unittest.TestCase):
             self.assertEqual(res["video_id"], "oM7RYwN8HS0")
             checker.session.get.assert_called_once()
 
+    def test_clear_live_signal_preserves_active_sibling_channel_broadcast(self):
+        import tempfile
+        spec = importlib.util.spec_from_file_location(
+            "_live_stream_signal_under_test",
+            Path(__file__).resolve().parents[1] / "src" / "live_stream_signal.py",
+        )
+        sig = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sig)
+
+        with tempfile.TemporaryDirectory() as td:
+            sig_file = Path(td) / "live_stream_signal.json"
+            with patch.object(sig, "_get_signal_path", return_value=sig_file):
+                self.assertTrue(
+                    sig.write_live_signal(
+                        channel_id="UC-LSSlOZwpGIRIYihaz8zCw",
+                        channel_name="Move2Japan",
+                        video_id="oM7RYwN8HS0",
+                        source="stream_resolver",
+                    )
+                )
+                # Offline sibling scan (UnDaoDu) MUST NOT erase Move2Japan's active broadcast signal
+                self.assertFalse(sig.clear_live_signal(channel_id="UCfHM9Fw9HD-NwiS0seD_oIA"))
+                self.assertTrue(sig.is_channel_live("UC-LSSlOZwpGIRIYihaz8zCw"))
+                self.assertEqual(sig.read_live_signal()["video_id"], "oM7RYwN8HS0")
+
+                # When Move2Japan itself goes offline (or full unscoped sweep finds 0 streams), it clears cleanly
+                self.assertTrue(sig.clear_live_signal(channel_id="UC-LSSlOZwpGIRIYihaz8zCw"))
+                self.assertFalse(sig.is_channel_live("UC-LSSlOZwpGIRIYihaz8zCw"))
+                # Second offline poll is idempotent without rewriting
+                mtime_before = sig_file.stat().st_mtime_ns
+                self.assertTrue(sig.clear_live_signal(channel_id="UCfHM9Fw9HD-NwiS0seD_oIA"))
+                self.assertEqual(sig_file.stat().st_mtime_ns, mtime_before)
+
 
 if __name__ == '__main__':
     unittest.main()

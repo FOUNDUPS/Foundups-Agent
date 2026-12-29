@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-29 — Live `Blood v0.0.26` WASM Channel-Relative View Cohort & 24h/7d RSI Lift Wiring (`YT-BLOOD-S03`)
+
+- **`src/low_view_recovery.py`**: Wired `compute_relative_view_cohort` and `evaluate_rsi_lift` directly to `compute_view_cohort_bounds_live` (`yt_dae_view_cohort`) and `evaluate_rsi_lift_window_live` (`yt_dae_rsi_lift_window`) in `wasm/yt_dae_kernel.wasm` (`21,485` bytes, `pkg/verify`-proved zero hardcoded `< 100` lock-in) with automatic zero-subprocess pure-Python parity fallback under `PYTEST_CURRENT_TEST` / `EffectGuard`. WSP 15, 22, 48, 62, 71, 84, 91, 97.
+
 ## 2026-12-29 — `WSP_62` Modular Extraction of `dae_wsp15_spool.py` & Live `Blood v0.0.26` WASM Spooler Wiring (`YT-BLOOD-S02`)
 
 - **`src/dae_vitals.py` & `src/dae_wsp15_spool.py`**: Extracted the cohesive `WSP_15` channel spooling, complete-channel timeout (`6h..12h`), Memex evaluation, and DAE process verification schema out of `dae_vitals.py` into `src/dae_wsp15_spool.py` (`811` LOC), reducing `dae_vitals.py` from `1,651` lines down to `928` lines (eliminating a `>= 1,500`-line `WSP_62` hard-limit violation while preserving 100% re-export backward compatibility). Wired `evaluate_channel_wsp15_spool` to `evaluate_channel_spool_live` (`yt_dae_spool_packed` in `wasm/yt_dae_kernel.wasm`) and added `"blood_wasm_kernel"` SHA-256 + zero-import verification to `run_dae_process_schema_audit`. WSP 15, 22, 62, 71, 91, 97.

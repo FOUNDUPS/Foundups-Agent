@@ -1,0 +1,190 @@
+/// Formal `pkg/verify` finite-state proof + mutation gate + unit suite
+/// for Pilot #5 (`view_cohort.blood` — channel-relative view-sweet-spot RSI cohort).
+namespace yt_dae_kernel
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub struct CohortState {
+    pub tier: u8
+    pub min_v: u32
+    pub max_v: u32
+    pub cutoff: u32
+    pub top_cutoff: u32
+}
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub enum CohortAct {
+    SeedZeroCatalog,
+    GrowEarlyCatalog,
+    ScaleTo1kVs100k,
+    ConvergeUniformPlateau,
+    SparseZeroMajorityTail,
+}
+
+pub fn cohort_act_name(a: CohortAct) -> str {
+    match (a) {
+        .SeedZeroCatalog => "seed_zero_catalog",
+        .GrowEarlyCatalog => "grow_early_catalog",
+        .ScaleTo1kVs100k => "scale_to_1k_vs_100k",
+        .ConvergeUniformPlateau => "converge_uniform_plateau",
+        .SparseZeroMajorityTail => "sparse_zero_majority_tail",
+    }
+}
+
+@derive(Copy)
+pub struct ViewCohortModel {
+    pub lock_hardcoded_100: bool
+}
+
+impl verify.Named<CohortAct> for ViewCohortModel {
+    fn action_name(_m: Self, a: CohortAct) -> str { cohort_act_name(a) }
+}
+
+pub fn push_u32_le(mut buf: Vec<u8>, v: u32) {
+    buf.push((v & 0xff).to_u8())
+    buf.push(((v >> 8) & 0xff).to_u8())
+    buf.push(((v >> 16) & 0xff).to_u8())
+    buf.push(((v >> 24) & 0xff).to_u8())
+}
+
+pub fn eval_catalog_tier(tier: u8, lock_hardcoded_100: bool) -> CohortState {
+    let raw: Vec<u8> = []
+    let min_v: u32 = 0
+    let max_v: u32 = 0
+    if tier == 0 {
+        push_u32_le(mut raw, 0)
+        push_u32_le(mut raw, 0)
+        push_u32_le(mut raw, 0)
+        min_v = 0
+        max_v = 0
+    } else if tier == 1 {
+        push_u32_le(mut raw, 900)
+        push_u32_le(mut raw, 12)
+        push_u32_le(mut raw, 180)
+        push_u32_le(mut raw, 45)
+        min_v = 12
+        max_v = 900
+    } else if tier == 2 {
+        // 012's exact high-floor scenario: low=1,000, top=100,000 (must NEVER lock out 1,000!)
+        push_u32_le(mut raw, 100000)
+        push_u32_le(mut raw, 1000)
+        push_u32_le(mut raw, 5000)
+        push_u32_le(mut raw, 1200)
+        min_v = 1000
+        max_v = 100000
+    } else if tier == 3 {
+        push_u32_le(mut raw, 2500)
+        push_u32_le(mut raw, 2500)
+        push_u32_le(mut raw, 2500)
+        min_v = 2500
+        max_v = 2500
+    } else {
+        push_u32_le(mut raw, 0)
+        push_u32_le(mut raw, 0)
+        push_u32_le(mut raw, 400)
+        min_v = 0
+        max_v = 400
+    }
+
+    let packed: u64 = compute_view_cohort_packed(raw.view_of(), lock_hardcoded_100)
+    let cutoff: u32 = ((packed >> 32) & 0xffff_ffff).to_u32()
+    let top_cutoff: u32 = (packed & 0xffff_ffff).to_u32()
+    CohortState {
+        tier: tier,
+        min_v: min_v,
+        max_v: max_v,
+        cutoff: cutoff,
+        top_cutoff: top_cutoff,
+    }
+}
+
+impl verify.Model<CohortState, CohortAct> for ViewCohortModel {
+    fn init(m: Self, mut out: Vec<CohortState>) {
+        out.push(eval_catalog_tier(0, m.lock_hardcoded_100))
+    }
+
+    fn actions(_m: Self, _s: CohortState, mut out: Vec<CohortAct>) {
+        out.push(.SeedZeroCatalog)
+        out.push(.GrowEarlyCatalog)
+        out.push(.ScaleTo1kVs100k)
+        out.push(.ConvergeUniformPlateau)
+        out.push(.SparseZeroMajorityTail)
+    }
+
+    fn step(m: Self, _s: CohortState, a: CohortAct) -> Option<CohortState> {
+        let next_tier: u8 = match (a) {
+            .SeedZeroCatalog => 0,
+            .GrowEarlyCatalog => 1,
+            .ScaleTo1kVs100k => 2,
+            .ConvergeUniformPlateau => 3,
+            .SparseZeroMajorityTail => 4,
+        }
+        .Some(eval_catalog_tier(next_tier, m.lock_hardcoded_100))
+    }
+
+    fn check(_m: Self, s: CohortState, mut broken: Vec<verify.FailureId>) {
+        if s.max_v == 0 {
+            if s.cutoff < 1 || s.top_cutoff != COHORT_NONE_U32 {
+                broken.push(verify.FailureId.invariant(
+                    "zero_catalog_bounds",
+                    verify.FailureKind.Custom("zero_catalog_must_set_cutoff_1_and_none_top"),
+                ))
+            }
+            return
+        }
+
+        if s.max_v > s.min_v && s.cutoff <= s.min_v {
+            broken.push(verify.FailureId.invariant(
+                "bottom_rotation_eligibility",
+                verify.FailureKind.Custom("hardcoded_ceiling_locked_out_lowest_video"),
+            ))
+        }
+
+        if s.cutoff > s.top_cutoff || s.top_cutoff > s.max_v {
+            broken.push(verify.FailureId.invariant(
+                "cohort_monotone_order",
+                verify.FailureKind.Custom("cohort_cutoffs_violated_monotone_order"),
+            ))
+        }
+    }
+}
+
+test "exhaustive_view_cohort_model_proves_relative_rotation_and_no_100_lockin" {
+    let sp = verify.spec<ViewCohortModel, CohortState, CohortAct>(
+        ViewCohortModel { lock_hardcoded_100: false }
+    )
+    let explored = sp.try_explore(.{ name: "yt_dae_relative_view_cohort", deadlock: true })
+    explored.verdict.assert_proved()
+    assert explored.space.states_len() == 5
+}
+
+test "view_cohort_mutation_gate_catches_hardcoded_100_ceiling_on_1k_vs_100k_channel" {
+    let mutant_verdict = verify.spec<ViewCohortModel, CohortState, CohortAct>(
+        ViewCohortModel { lock_hardcoded_100: true }
+    ).try_explore(.{ name: "yt_dae_hardcoded_100_mutant", deadlock: true }).verdict
+
+    verify.assert_all_break([
+        verify.breaks(
+            "hardcoded_100_lockin",
+            mutant_verdict,
+            .{
+                op: .Some("bottom_rotation_eligibility"),
+                kind: .Some(.Custom("hardcoded_ceiling_locked_out_lowest_video")),
+            },
+        ),
+    ])
+}
+
+test "rsi_lift_window_enforces_24h_7d_maturity_and_positive_delta" {
+    // < 24h (3600s) -> immature (0), never promotes unseasoned click noise
+    assert evaluate_rsi_lift_window(3600, 100, 500) == 0
+
+    // 36h (>= 24h, < 7d) with positive lift +350 -> flags=1|4=5, delta=350
+    let p24: u64 = evaluate_rsi_lift_window(36 * 3600, 150, 500)
+    assert ((p24 >> 32) & 0xffff_ffff).to_u32() == (RSI_WINDOW_24H | RSI_POSITIVE_LIFT)
+    assert (p24 & 0xffff_ffff).to_u32() == 350
+
+    // 8d (>= 7d) with zero/negative lift -> flags=1|2=3, delta=0
+    let p7d_flat: u64 = evaluate_rsi_lift_window(8 * 86400, 500, 480)
+    assert ((p7d_flat >> 32) & 0xffff_ffff).to_u32() == (RSI_WINDOW_24H | RSI_WINDOW_7D)
+    assert (p7d_flat & 0xffff_ffff).to_u32() == 0
+}

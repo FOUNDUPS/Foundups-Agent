@@ -12,6 +12,10 @@ This log tracks changes specific to the **stream_resolver** module in the **plat
 
 ## MODLOG ENTRIES
 
+### 2026-12-29 — Scoped Multi-Channel `clear_live_signal(channel_id=...)` Preservation (`YT-BLOOD-S03`)
+
+- **`src/stream_resolver.py` & `src/live_stream_signal.py`**: Fixed a multi-channel discovery overwrite observed during `012`'s live `Move2Japan` broadcast (`oM7RYwN8HS0`), where polling offline sibling channels (`UnDaoDu`, `FoundUps`, `antifaFM`) invoked `clear_live_signal()` without `channel_id` and erased `Move2Japan`'s active `live_stream_signal.json`. Passed `channel_id=channel_id` in `StreamResolver.resolve_stream` and made `clear_live_signal` idempotent when `live is False`. WSP 15, 22, 50, 91, 97.
+
 ### 2026-12-29 — 2026 YouTube `/@handle/live` Player Markers & Priority Live Broadcast Video Anchor (`YT-DAE-S23`)
 
 - **`src/no_quota_stream_checker.py` & `src/no_quota_antibot_pacing.py`**: Live runtime verification against `012`'s active `Move2Japan` broadcast (`oM7RYwN8HS0` — *"Billionaires want Cuba back"*) revealed that YouTube's 2026 `/@handle/live` payload emits `"isLive":true` (`videoViewCountRenderer`) and `"popoutLiveChatEndpoint"` / `"updatedMetadataEndpoint"` (`count=1` on active stream, `count=0` across all offline channels) without legacy `"isLiveNow":true` or `BADGE_STYLE_TYPE_LIVE_NOW`, and places sidebar recommendation thumbnails earlier in HTML than the live player. Added `"isLive":true` and `"popoutLiveChatEndpoint"` to strong live indicators, prioritized `updatedMetadataEndpoint`, `live_chat?is_popout=1`, and `resolveUrlCommandMetadata` ahead of generic `"videoId"` patterns, routed cold-boot channel floor checks through `evaluate_antibot_scrape_gate` (`yt_dae_scrape_gate_packed` WASM kernel), and added `test_2026_handle_live_player_markers_prioritize_active_stream_and_skip_duplicate_streams_scrape` (`32/32` tests pass). WSP 15, 22, 50, 62, 71, 91, 97.

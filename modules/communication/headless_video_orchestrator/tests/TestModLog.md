@@ -1,5 +1,10 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-29 — `Blood v0.0.26` Pilot #5 channel-relative view cohort & 24h/7d RSI lift WASM parity suite (`YT-BLOOD-S03`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py -o addopts=""`
+Scope: Extended `test_blood_wasm_kernel.py` (`8/8` suites) with `test_pilot5_relative_view_cohort_and_rsi_lift_window_wasm_parity` verifying 96 view-distribution trials (including `[]`, `[0,0,0]`, `[0,0,450]`, `[500,500,500]`, `[1000,1200,5000,100000]` proving `cutoff > 1000`, and 90 randomized scales up to `1,500,000` views) + 60 randomized `24h`/`7d` RSI lift maturity trials across `wasm/yt_dae_kernel.wasm` (`21,485` bytes, SHA-256 `e415dd7abd...`), persistent `--stream` worker, and `low_view_recovery.compute_relative_view_cohort` / `evaluate_rsi_lift`.
+
 ## 2026-12-29 — `Blood v0.0.26` Pilots #3 & #4 differential parity, persistent `--stream` WASM worker, and DAEmon schema audit suite (`YT-BLOOD-S02`)
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py -o addopts=""`

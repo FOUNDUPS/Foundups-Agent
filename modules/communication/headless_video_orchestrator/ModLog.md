@@ -4,6 +4,11 @@
 **Domain**: `communication/`  
 **WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 71, WSP 84, WSP 91, WSP 97, WSP 99
 
+## 2026-12-29 — `Blood v0.0.26` Pilot #5 (Channel-Relative View-Sweet-Spot RSI Cohort & 24h/7d Lift Kernel — `YT-BLOOD-S03`)
+
+- Added **Pilot #5** (`blood/yt_dae_kernel/view_cohort.blood` + `view_cohort_tests.blood`): `yt_dae_view_cohort` (in-place `u32` Shell sort + exact integer-rational channel-relative lower/upper cohort cutoff solver with `pkg/verify` `ViewCohortModel` `Verdict.Proved` and `hardcoded_100_lockin` mutation gate proving `1,000`-floor vs `100,000`-top channels never freeze low-cohort rotation) and `yt_dae_rsi_lift_window` (`>= 24h` / `>= 7d` RSI view-velocity maturity & positive delta gate), passing `14/14` `blood test --engine vm` proofs/suites (`0` lint findings) and compiling `--release --opt z` to `wasm/yt_dae_kernel.wasm` (`21,485` bytes, SHA-256 `e415dd7abd811a85b8a9bb4e942b778a85fd72fd4ebe267741f985ad28959dc4`, `0` host imports).
+- Exposed `compute_view_cohort_bounds_live` and `evaluate_rsi_lift_window_live` in `src/blood_wasm_kernel.py` + `src/blood_wasm_runner.mjs` (`--stream` JSONL worker), wired directly into `youtube_shorts_scheduler/src/low_view_recovery.py`. WSP 15, 22, 48, 62, 71, 84, 91, 97.
+
 ## 2026-12-29 — `Blood v0.0.26` Pilots #3 & #4 (Calendar/COPPA Solver + Reply Grounding Gate) & Live DAEmon Runtime Wiring (`YT-BLOOD-S02`)
 
 - Added **Pilot #3** (`blood/yt_dae_kernel/slot_policy.blood` + `slot_policy_tests.blood`): `yt_dae_slot_solver` (`:15`-minute Studio grid, strictly future slots, `daily_cap`, `min_spacing_min`, `spread_days` anti-clumping proved via `pkg/verify` `CalendarModel` `Verdict.Proved` + 120m clustering mutation gate) and `yt_dae_presave_policy_gate` (fail-closed COPPA `Us_Story_Time` `made_for_kids` match, Studio `"Highlight"` placeholder hold, and `no_ad` earnings hold).
