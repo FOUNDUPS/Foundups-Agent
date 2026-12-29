@@ -1,5 +1,10 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-29 — `Blood v0.0.26` Pilots #3 & #4 differential parity, persistent `--stream` WASM worker, and DAEmon schema audit suite (`YT-BLOOD-S02`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py -o addopts=""`
+Scope: Extended `test_blood_wasm_kernel.py` (`7/7` suites) with 130 randomized calendar slot solver + COPPA/Highlight pre-save policy trials (`Pilot #3`), direct cross-language parity against `video_comments/src/reply_context.py` across all 13 mixed-case prompt-leak tokens, CJK `1500`/`1501` codepoint boundaries, overlong UTF-8 rejection, curly-quote/dash/ellipsis evidence-quote grounding, and `>= 0.80` review gates (`Pilot #4`), plus persistent `--stream` `BloodWasmLiveStreamEngine` execution + clean worker teardown and `run_dae_process_schema_audit` `"blood_wasm_kernel"` verification.
+
 ## 2026-12-29 — Verified `Blood v0.0.26` freestanding WebAssembly policy & 16kHz PCM16 DSP kernel suite (`YT-BLOOD-S01`)
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py -o addopts=""`

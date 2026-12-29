@@ -12,6 +12,10 @@ This log tracks changes specific to the **stream_resolver** module in the **plat
 
 ## MODLOG ENTRIES
 
+### 2026-12-29 — Live `Blood v0.0.26` WASM Scrape-Gate Wiring (`YT-BLOOD-S02`)
+
+- **`src/no_quota_antibot_pacing.py`**: Wired `evaluate_antibot_scrape_gate` and `_check_channel_scrape_floor` to execute via `evaluate_scrape_gate_live` (`yt_dae_scrape_gate_packed` inside zero-import `wasm/yt_dae_kernel.wasm`) in live `DAEmon` runtime while preserving zero-subprocess pure-Python parity inside offline `PYTEST_CURRENT_TEST` / `EffectGuard` unit suites. WSP 22, 62, 71, 91, 97.
+
 ### 2026-12-28 — `012` Digital-Twin Anti-Bot Pacing, Challenge Detection & False-Live Suppression (`YT-DAE-S22`)
 
 - **`src/no_quota_antibot_pacing.py` & `src/no_quota_stream_checker.py`**: Forensic audit of the 2.5h `task-12762.log` run (`09:36–12:09 JST`) found `271` unauthenticated HTTP scrapes (`170` `/@.../live` + `101` `/streams`), `69` false-positive live hits (`JB5VULMRP5I` 18x, `JCmr0Zp_J-U` 11x), and `67` `No activeLiveChatId` spin-loops from obsolete 2024 cross-OS User-Agents. Extracted `NoQuotaAntiBotPacerMixin` + pure deterministic `evaluate_antibot_scrape_gate` into `no_quota_antibot_pacing.py` (reducing `no_quota_stream_checker.py` from `1,422 -> ~1,322` LOC to stay strictly under the WSP 62 1,500-line hard limit). Modernized `USER_AGENTS` to consistent Windows Chrome/Edge strings (`134–138`); expanded `_looks_like_captcha` across URL + `response.text[:65536]` for `"Sign in to confirm you're not a bot"`, curly-quote variant, `"unusual traffic"`, `consent.youtube.com`, `google.com/sorry`, and `g-recaptcha`; raised `_register_captcha_hit` escalating cooldown (`15m -> 30m -> 60m` + jitter) while preserving session cookies and returning immediately during cooldown without sleeping/scraping; tightened `/live` & `/streams` live detection to `"isLiveNow":true` or `BADGE_STYLE_TYPE_LIVE_NOW`; and added `__new__`-safe per-channel scrape floor (`YT_NO_QUOTA_MIN_CHANNEL_INTERVAL_SEC=180`) + `record_false_live_video` (`YT_FALSE_LIVE_COOLDOWN_SEC=900`). WSP 15, 22, 50, 62, 77, 91, 97.

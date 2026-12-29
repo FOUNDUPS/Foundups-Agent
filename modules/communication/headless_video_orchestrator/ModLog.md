@@ -4,6 +4,12 @@
 **Domain**: `communication/`  
 **WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 71, WSP 84, WSP 91, WSP 97, WSP 99
 
+## 2026-12-29 — `Blood v0.0.26` Pilots #3 & #4 (Calendar/COPPA Solver + Reply Grounding Gate) & Live DAEmon Runtime Wiring (`YT-BLOOD-S02`)
+
+- Added **Pilot #3** (`blood/yt_dae_kernel/slot_policy.blood` + `slot_policy_tests.blood`): `yt_dae_slot_solver` (`:15`-minute Studio grid, strictly future slots, `daily_cap`, `min_spacing_min`, `spread_days` anti-clumping proved via `pkg/verify` `CalendarModel` `Verdict.Proved` + 120m clustering mutation gate) and `yt_dae_presave_policy_gate` (fail-closed COPPA `Us_Story_Time` `made_for_kids` match, Studio `"Highlight"` placeholder hold, and `no_ad` earnings hold).
+- Added **Pilot #4** (`blood/yt_dae_kernel/reply_verifier.blood` + `reply_verifier_tests.blood`): `yt_dae_reply_publishable` (strict UTF-8 scalar decoder `1..1500` codepoints + case-insensitive 13-marker prompt-leak blocker), `yt_dae_quote_grounded` (UTF-8 smart-quote/dash normalizer, repeated-punctuation folder, and ordered multi-span `...`/`…` ellipsis evidence-quote grounding matcher), and `yt_dae_review_gate` (`>= 8000 bp` / `0.80` review gate), passing `11/11` `blood test --engine vm` formal proofs & property suites (`0` lint findings) and compiling to `wasm/yt_dae_kernel.wasm` (`24,265` bytes, SHA-256 `9804dbca71331daae23e60691d450e352a11facdbd33ac5a32b87fc43a259845`, `0` host imports).
+- Added EOF-bound persistent `--stream` JSONL worker mode in `src/blood_wasm_runner.mjs` and `_BloodWasmLiveStreamEngine` (`get_blood_kernel_telemetry`, `*_live` entrypoints) in `src/blood_wasm_kernel.py`, wiring the verified `.wasm` kernel directly into `media_signal_audit.py`, `no_quota_antibot_pacing.py`, `auto_moderator_dae.py`, `youtube_dae_heartbeat.py`, `reply_context.py`, and the `WSP_62`-extracted `dae_wsp15_spool.py`.
+
 ## 2026-12-29 — Verified `Blood v0.0.26` Freestanding WebAssembly Policy & 16kHz PCM16 DSP Kernel (`YT-BLOOD-S01`)
 
 - Added reproducible zero-capability (`caps: []`, `test_caps: []`) `Blood v0.0.26` (`5e39bf1df33b`) kernel sources under `blood/yt_dae_kernel/` (`package.blood`, `kernel.blood`, `kernel_tests.blood` with `pkg/verify` exhaustive state-space `Verdict.Proved` + fail-first Dec 28 55-restart mutation gate, `yt_dae_kernel.h`, and `README.md`) plus the compiled freestanding `wasm/yt_dae_kernel.wasm` (`5,702` bytes, SHA-256 `4fb01f325d59a28de892db9b14e9322b35ca20b5009e74dcadb84fef2952c008`, `0` host imports).

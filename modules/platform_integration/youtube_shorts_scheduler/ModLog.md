@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-29 — `WSP_62` Modular Extraction of `dae_wsp15_spool.py` & Live `Blood v0.0.26` WASM Spooler Wiring (`YT-BLOOD-S02`)
+
+- **`src/dae_vitals.py` & `src/dae_wsp15_spool.py`**: Extracted the cohesive `WSP_15` channel spooling, complete-channel timeout (`6h..12h`), Memex evaluation, and DAE process verification schema out of `dae_vitals.py` into `src/dae_wsp15_spool.py` (`811` LOC), reducing `dae_vitals.py` from `1,651` lines down to `928` lines (eliminating a `>= 1,500`-line `WSP_62` hard-limit violation while preserving 100% re-export backward compatibility). Wired `evaluate_channel_wsp15_spool` to `evaluate_channel_spool_live` (`yt_dae_spool_packed` in `wasm/yt_dae_kernel.wasm`) and added `"blood_wasm_kernel"` SHA-256 + zero-import verification to `run_dae_process_schema_audit`. WSP 15, 22, 62, 71, 91, 97.
+
 ## 2026-12-28 — Humanized Pre/Post-Click Delay Defaults (`YT-DAE-S22`)
 
 - **`src/dom_automation.py`**: Raised default `YT_SCHEDULER_PRE_CLICK_DELAY_SEC` and `YT_SCHEDULER_POST_CLICK_DELAY_SEC` from `0.25s` to `0.65s` to reduce robotic click cadence on YouTube Studio. WSP 15, 22, 50, 91, 97.

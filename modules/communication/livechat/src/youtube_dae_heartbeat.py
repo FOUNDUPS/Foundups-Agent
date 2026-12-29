@@ -434,6 +434,13 @@ class YouTubeDAEHeartbeat:
                 payload["spool_memex"] = get_compact_memex_telemetry()
             except Exception:
                 pass
+            try:
+                from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+                    get_blood_kernel_telemetry,
+                )
+                payload["blood_wasm_kernel"] = get_blood_kernel_telemetry()
+            except Exception:
+                pass
             run_id = os.getenv("YT_AUTOMATION_RUN_ID", "").strip()
             payload["run_id"] = run_id or None
             payload["automation_gates"] = gate_snapshot()
