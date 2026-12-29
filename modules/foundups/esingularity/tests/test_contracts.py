@@ -95,15 +95,23 @@ def test_yumori_moshpit_skill_is_wre_registered_and_projected() -> None:
     assert "name: yumori_moshpit" in skill
     assert "promotion_state: prototype" in skill
     assert "YUMORI.me Moshpit" in skill
-    assert "0102 Moshpit" in skill
+    assert "**Private 03** = operational learning" in skill
+    assert "Write to **private 03 operations log**" in skill
+    assert "Record principal decisions once in 01" in skill
+    assert "Keep 00 for active work pointers" in skill
+    assert "0102 Moshpit" not in skill
+    assert "Write to **00" not in skill
     assert "reverse chronological within each day" in skill
     assert "https://docs.google.com/document/d/1Le5foHxTHWa8QMAfqTJ0PZFUULw3oNgJTgghlXaHEYM/edit" in skill
     assert "is the canonical YUMORI campaign ledger" in skill
     assert "Do not create or maintain a parallel Markdown, DOCX, Library, or repository campaign ledger." in skill
     # Both canonical Docs must use native content mutation; private-log failures stay observable.
-    assert "## Private 0102 Moshpit native write parity" in skill
-    assert "applies **equally to both**" in skill
-    assert "0102 Moshpit — Agent Learning & Action Log" in skill
+    parity = skill.split("## Private operations evidence and ownership", 1)[1].split("\n## ", 1)[0]
+    assert "Apply the native Docs guard above to both campaign and private operations evidence." in parity
+    assert "operational learning in private 03" in parity
+    assert "requiredRevisionId and a fresh read on conflict" in parity
+    assert "Read back the exact entry, target document/tab and advanced revision" in parity
+    assert "Verify the entry appears once" in parity
     assert "documents.batchUpdate" in skill
     assert "exact returned connector error code/message" in skill
     assert "one pending learning-log delta" in skill
