@@ -356,8 +356,8 @@ class YouTubeStudioDOM:
         self.selectors = DOMSelectors()
         # 012 digital twin (Occam): slow + deterministic + stable.
         # No Bezier cursor paths, no jitter offsets, no mouse jumping.
-        self._pre_click_delay = float(os.getenv("YT_SCHEDULER_PRE_CLICK_DELAY_SEC", "0.25"))
-        self._post_click_delay = float(os.getenv("YT_SCHEDULER_POST_CLICK_DELAY_SEC", "0.25"))
+        self._pre_click_delay = float(os.getenv("YT_SCHEDULER_PRE_CLICK_DELAY_SEC", "0.65"))
+        self._post_click_delay = float(os.getenv("YT_SCHEDULER_POST_CLICK_DELAY_SEC", "0.65"))
         self._last_shorts_channel_id: Optional[str] = None
 
     # =========================================

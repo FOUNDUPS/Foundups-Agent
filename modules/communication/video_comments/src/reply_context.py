@@ -27,7 +27,16 @@ def is_general_reply_model(model_id):
 
 def reply_text_is_publishable(text):
     """Deterministic format gate; meaning still requires language review."""
-    if not isinstance(text, str) or not text.strip() or len(text) > 1500:
+    if not isinstance(text, str):
+        return False
+    try:
+        from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+            is_reply_publishable_live,
+        )
+        return is_reply_publishable_live(text)
+    except Exception:
+        pass
+    if not text.strip() or len(text) > 1500:
         return False
     if any(ord(c) < 32 and c not in '\n\t' for c in text):
         return False
@@ -65,37 +74,46 @@ def parse_comment_assessment(raw, comment):
             if not isinstance(value.get(key), str) or len(value[key]) > 1000:
                 return None
         quote = value['evidence_quote'].strip()
-        import re as _re
-        _qmap = str.maketrans({'“': '"', '”': '"', '‘': "'", '’': "'", '—': '-', '–': '-'})
-        def _punct_norm(s):
-            return ' '.join(_re.sub(r'([.!?,;:])\1+', r'\1', s.translate(_qmap)).split())
-        norm_quote = ' '.join(quote.translate(_qmap).split()).strip('"\'').strip()
-        norm_quote_trimmed = norm_quote.rstrip('.…').strip('"\'').strip()
-        norm_comment = ' '.join(comment.translate(_qmap).split())
-        pnorm_quote = _punct_norm(norm_quote_trimmed)
-        pnorm_comment = _punct_norm(norm_comment)
-        def _ellipsis_spans_match(q_str, c_str):
-            if '...' not in q_str and '…' not in q_str:
-                return False
-            parts = [p.strip(' "\'') for p in _re.split(r'\.{3,}|…', q_str) if p.strip(' "\'')]
-            if len(parts) < 2 or any(len(p) < 4 for p in parts):
-                return False
-            pos = 0
-            c_low = _punct_norm(c_str).lower()
-            for part in parts:
-                p_low = _punct_norm(part).lower()
-                idx = c_low.find(p_low, pos)
-                if idx < 0:
+        quote_matches = None
+        try:
+            from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+                is_quote_grounded_live,
+            )
+            quote_matches = is_quote_grounded_live(value['evidence_quote'], comment)
+        except Exception:
+            quote_matches = None
+        if quote_matches is None:
+            import re as _re
+            _qmap = str.maketrans({'“': '"', '”': '"', '‘': "'", '’': "'", '—': '-', '–': '-'})
+            def _punct_norm(s):
+                return ' '.join(_re.sub(r'([.!?,;:])\1+', r'\1', s.translate(_qmap)).split())
+            norm_quote = ' '.join(quote.translate(_qmap).split()).strip('"\'').strip()
+            norm_quote_trimmed = norm_quote.rstrip('.…').strip('"\'').strip()
+            norm_comment = ' '.join(comment.translate(_qmap).split())
+            pnorm_quote = _punct_norm(norm_quote_trimmed)
+            pnorm_comment = _punct_norm(norm_comment)
+            def _ellipsis_spans_match(q_str, c_str):
+                if '...' not in q_str and '…' not in q_str:
                     return False
-                pos = idx + len(p_low)
-            return True
-        quote_matches = bool(quote) and (
-            quote in comment
-            or (bool(norm_quote_trimmed) and norm_quote_trimmed in norm_comment)
-            or (len(norm_quote_trimmed) >= 8 and norm_quote_trimmed.lower() in norm_comment.lower())
-            or (len(pnorm_quote) >= 8 and pnorm_quote.lower() in pnorm_comment.lower())
-            or _ellipsis_spans_match(norm_quote, norm_comment)
-        )
+                parts = [p.strip(' "\'') for p in _re.split(r'\.{3,}|…', q_str) if p.strip(' "\'')]
+                if len(parts) < 2 or any(len(p) < 4 for p in parts):
+                    return False
+                pos = 0
+                c_low = _punct_norm(c_str).lower()
+                for part in parts:
+                    p_low = _punct_norm(part).lower()
+                    idx = c_low.find(p_low, pos)
+                    if idx < 0:
+                        return False
+                    pos = idx + len(p_low)
+                return True
+            quote_matches = bool(quote) and (
+                quote in comment
+                or (bool(norm_quote_trimmed) and norm_quote_trimmed in norm_comment)
+                or (len(norm_quote_trimmed) >= 8 and norm_quote_trimmed.lower() in norm_comment.lower())
+                or (len(pnorm_quote) >= 8 and pnorm_quote.lower() in pnorm_comment.lower())
+                or _ellipsis_spans_match(norm_quote, norm_comment)
+            )
         if not value['meaning'].strip() or not quote_matches:
             return None
         if type(value.get('theme_relevant', False)) is not bool:
@@ -124,7 +142,24 @@ def parse_reply_review(raw):
         if any(type(score) not in (int, float) or not math.isfinite(score)
                or not 0 <= score <= 1 for score in scores.values()):
             return rejected
-        approved = all(value[key] for key in checks) and min(scores.values()) >= 0.8
+        approved = None
+        try:
+            from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+                REVIEW_PASSED,
+                evaluate_review_gate_live,
+            )
+            chk_flags = 16 | sum((1 << idx) for idx, k in enumerate(checks) if value[k] is True)
+            rel_bp = int(math.floor(float(scores['relevance']) * 10000.0 + 1e-9))
+            coh_bp = int(math.floor(float(scores['coherence']) * 10000.0 + 1e-9))
+            approved = evaluate_review_gate_live(
+                check_flags=chk_flags,
+                relevance_bp=rel_bp,
+                coherence_bp=coh_bp,
+            ) == REVIEW_PASSED
+        except Exception:
+            approved = None
+        if approved is None:
+            approved = all(value[key] for key in checks) and min(scores.values()) >= 0.8
         return {'approved': approved, **scores,
                 'reason': 'review_passed' if approved else 'review_rejected',
                 'checks': {key: value[key] for key in checks}}

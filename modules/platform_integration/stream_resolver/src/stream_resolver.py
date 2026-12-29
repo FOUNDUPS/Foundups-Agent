@@ -787,11 +787,11 @@ class StreamResolver:
             else:
                 logger.info(f"[OFFLINE] No live streams found on any of the {total_channels} channels")
 
-            # HEARTBEAT SIGNAL: Clear live stream signal (no active stream)
-            # This allows comment rotation to resume
+            # HEARTBEAT SIGNAL: Clear live stream signal (only for this channel when scoped,
+            # so polling an offline sibling never erases another channel's active broadcast signal)
             try:
                 from .live_stream_signal import clear_live_signal
-                clear_live_signal()
+                clear_live_signal(channel_id=channel_id)
             except Exception as sig_err:
                 logger.debug(f"[SIGNAL] Failed to clear signal: {sig_err}")
 

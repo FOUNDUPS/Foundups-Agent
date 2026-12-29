@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-29 — `studio_ask_indexer.py` Tier-5 Mega-Monolith `WSP_62` decomposition parity verification (`YT-BLOOD-S03`)
+
+- Verified `test_action_surface.py`, `test_audio_label_observe.py`, `test_clean_editor_and_upload_ask_layer8.py`, `test_s14_no_ad_reframe_and_appeal.py`, `test_s16_highlight_ask_seo.py`, `test_studio_ask_seo_skill.py`, and `youtube_shorts_scheduler/tests/test_workload_priority_layer7.py` pass unchanged against `StudioAskParsingMixin`, `studio_ask_reframe_runner.py`, and `studio_indexing_cycle.py`. WSP 5, 22, 62, 97.
+
 ## 2026-12-27 — Ask Studio `"Highlight"` Title, Description, Chapter & Hashtag Audit/Repair (`YT-DAE-S16`)
 
 - Added `test_s16_highlight_ask_seo.py` (10 offline cases): `is_highlight_title` & `metadata_audit_issues` flagging all Studio `"Highlight"` placeholder variants; `clean_suggested_title` & `usable_creation_fields` wrapper stripping vs empty-stub rejection; Ask Studio prompt de-priming & explicit `"Highlight"` prohibition; `build_index_metadata_context` automatic `gihRD6PvINI` `"Highlight"` title, inherited-stream description, `0:00` `Chapters:`, and topic + `#AntifaFMcom` hashtag upgrade (filtering `#antifaFMlivehighlight` and `#Shorts` on `upload`); `execute_highlight_metadata_repair` legacy re-ask, `save_verified_metadata` readback, and idempotency; and COPPA `made_for_kids` URL/CTA sanitization on `"Live highlight"` clips. WSP 5, 22, 84, 97.

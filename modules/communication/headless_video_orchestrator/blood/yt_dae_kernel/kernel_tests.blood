@@ -1,0 +1,409 @@
+/// Formal finite-state verification (`pkg/verify`) + fail-first mutation gate +
+/// randomized property tests for the YouTube DAE Blood kernel (`yt_dae_kernel`).
+namespace yt_dae_kernel
+
+// Browser phase:
+//   0 = Running
+//   1 = StalledSafe (machine Oops / clean catalog)
+//   2 = Stalled012Draft (012 has unsaved Studio editor / handoff)
+//   3 = Cooldown (waiting after strike 1 or 2)
+//   4 = CircuitTripped (1-hour lock after strike 3)
+@derive(Eq, Ord, Hash, Show, Copy)
+pub struct SupervisorState {
+    pub phase: u8
+    pub strikes: u8
+    pub restarts_in_window: u8
+    pub draft_clobbered: bool
+    pub captcha_active: bool
+    pub human_break_012: bool
+    pub scrape_leaked: bool
+}
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub enum SupervisorAct {
+    MachineStall,
+    Operator012Draft,
+    Operator012Resume,
+    TryRectify,
+    ExpireShortCooldown,
+    ExpireRelapseWindow,
+    TriggerCaptcha,
+    ClearCaptcha,
+    Enter012Break,
+    Exit012Break,
+    AttemptScrape,
+}
+
+pub fn act_label(a: SupervisorAct) -> str {
+    match (a) {
+        .MachineStall => "machine_stall",
+        .Operator012Draft => "operator_012_draft",
+        .Operator012Resume => "operator_012_resume",
+        .TryRectify => "try_rectify",
+        .ExpireShortCooldown => "expire_short_cooldown",
+        .ExpireRelapseWindow => "expire_relapse_window",
+        .TriggerCaptcha => "trigger_captcha",
+        .ClearCaptcha => "clear_captcha",
+        .Enter012Break => "enter_012_break",
+        .Exit012Break => "exit_012_break",
+        .AttemptScrape => "attempt_scrape",
+    }
+}
+
+/// Hardened YT-DAE-S22 model (`enable_circuit_breaker: true`) vs pre-S22 mutant (`false`).
+@derive(Copy)
+pub struct SupervisorModel {
+    pub enable_circuit_breaker: bool
+}
+
+impl verify.Named<SupervisorAct> for SupervisorModel {
+    fn action_name(_m: Self, a: SupervisorAct) -> str { act_label(a) }
+}
+
+impl verify.Model<SupervisorState, SupervisorAct> for SupervisorModel {
+    fn init(_m: Self, mut out: Vec<SupervisorState>) {
+        out.push(SupervisorState {
+            phase: 0,
+            strikes: 0,
+            restarts_in_window: 0,
+            draft_clobbered: false,
+            captcha_active: false,
+            human_break_012: false,
+            scrape_leaked: false,
+        })
+    }
+
+    fn actions(_m: Self, s: SupervisorState, mut out: Vec<SupervisorAct>) {
+        if s.phase == 0 {
+            out.push(.MachineStall)
+            out.push(.Operator012Draft)
+        }
+        if s.phase == 1 || s.phase == 2 || s.phase == 3 || s.phase == 4 {
+            out.push(.TryRectify)
+        }
+        if s.phase == 2 {
+            out.push(.Operator012Resume)
+        }
+        if s.phase == 3 {
+            out.push(.ExpireShortCooldown)
+        }
+        if s.strikes > 0 || s.phase == 4 || s.phase == 3 {
+            out.push(.ExpireRelapseWindow)
+        }
+        if !s.captcha_active {
+            out.push(.TriggerCaptcha)
+        } else {
+            out.push(.ClearCaptcha)
+        }
+        if !s.human_break_012 {
+            out.push(.Enter012Break)
+        } else {
+            out.push(.Exit012Break)
+        }
+        out.push(.AttemptScrape)
+    }
+
+    fn step(m: Self, s: SupervisorState, a: SupervisorAct) -> Option<SupervisorState> {
+        match (a) {
+            .MachineStall => {
+                if s.phase != 0 {
+                    return .None
+                }
+                .Some(SupervisorState {
+                    phase: 1,
+                    strikes: s.strikes,
+                    restarts_in_window: s.restarts_in_window,
+                    draft_clobbered: s.draft_clobbered,
+                    captcha_active: s.captcha_active,
+                    human_break_012: s.human_break_012,
+                    scrape_leaked: s.scrape_leaked,
+                })
+            }
+            .Operator012Draft => {
+                if s.phase != 0 {
+                    return .None
+                }
+                .Some(SupervisorState {
+                    phase: 2,
+                    strikes: s.strikes,
+                    restarts_in_window: s.restarts_in_window,
+                    draft_clobbered: s.draft_clobbered,
+                    captcha_active: s.captcha_active,
+                    human_break_012: s.human_break_012,
+                    scrape_leaked: s.scrape_leaked,
+                })
+            }
+            .Operator012Resume => {
+                if s.phase != 2 {
+                    return .None
+                }
+                .Some(SupervisorState {
+                    phase: 0,
+                    strikes: s.strikes,
+                    restarts_in_window: s.restarts_in_window,
+                    draft_clobbered: s.draft_clobbered,
+                    captcha_active: s.captcha_active,
+                    human_break_012: s.human_break_012,
+                    scrape_leaked: s.scrape_leaked,
+                })
+            }
+            .TryRectify => {
+                if s.phase == 0 {
+                    return .None
+                }
+                let is_safe: bool = s.phase == 1
+                let now_ms: u64 = 100000
+                let last_ms: u64 = if s.strikes > 0 { 50000 } else { 0 }
+                let cd_ms: u64 = if s.phase == 3 || s.phase == 4 { 200000 } else { 0 }
+                let max_s: u32 = if m.enable_circuit_breaker { 3 } else { 99 }
+
+                let dec: RectifyOutcome = evaluate_rectify_stall(
+                    false,
+                    is_safe,
+                    now_ms,
+                    last_ms,
+                    cd_ms,
+                    s.strikes.to_u32(),
+                    900000,
+                    max_s,
+                    10000,
+                )
+
+                if dec.action == RECTIFY_AUTO_RESTART {
+                    let clobber: bool = s.draft_clobbered || (s.phase == 2)
+                    let next_restarts: u8 = if s.restarts_in_window < 10 {
+                        s.restarts_in_window + 1
+                    } else {
+                        10
+                    }
+                    // Browser restarts into Cooldown-guarded Running; if it immediately re-stalls
+                    // inside the relapse window, strikes accumulate until strike 3 trips CircuitTripped.
+                    .Some(SupervisorState {
+                        phase: 0,
+                        strikes: dec.strikes.to_u8(),
+                        restarts_in_window: next_restarts,
+                        draft_clobbered: clobber,
+                        captcha_active: s.captcha_active,
+                        human_break_012: s.human_break_012,
+                        scrape_leaked: s.scrape_leaked,
+                    })
+                } else if dec.action == RECTIFY_CIRCUIT_TRIPPED {
+                    .Some(SupervisorState {
+                        phase: 4,
+                        strikes: dec.strikes.to_u8(),
+                        restarts_in_window: s.restarts_in_window,
+                        draft_clobbered: s.draft_clobbered,
+                        captcha_active: s.captcha_active,
+                        human_break_012: s.human_break_012,
+                        scrape_leaked: s.scrape_leaked,
+                    })
+                } else {
+                    // Hold retained (012 draft, cooldown active, or circuit tripped)
+                    .Some(s)
+                }
+            }
+            .ExpireShortCooldown => {
+                if s.phase != 3 {
+                    return .None
+                }
+                .Some(SupervisorState {
+                    phase: 1,
+                    strikes: s.strikes,
+                    restarts_in_window: s.restarts_in_window,
+                    draft_clobbered: s.draft_clobbered,
+                    captcha_active: s.captcha_active,
+                    human_break_012: s.human_break_012,
+                    scrape_leaked: s.scrape_leaked,
+                })
+            }
+            .ExpireRelapseWindow => {
+                if s.strikes == 0 && s.phase != 4 && s.phase != 3 {
+                    return .None
+                }
+                let next_phase: u8 = if s.phase == 4 || s.phase == 3 { 0 } else { s.phase }
+                .Some(SupervisorState {
+                    phase: next_phase,
+                    strikes: 0,
+                    restarts_in_window: 0,
+                    draft_clobbered: s.draft_clobbered,
+                    captcha_active: s.captcha_active,
+                    human_break_012: s.human_break_012,
+                    scrape_leaked: s.scrape_leaked,
+                })
+            }
+            .TriggerCaptcha => {
+                if s.captcha_active {
+                    return .None
+                }
+                .Some(SupervisorState {
+                    phase: s.phase,
+                    strikes: s.strikes,
+                    restarts_in_window: s.restarts_in_window,
+                    draft_clobbered: s.draft_clobbered,
+                    captcha_active: true,
+                    human_break_012: s.human_break_012,
+                    scrape_leaked: s.scrape_leaked,
+                })
+            }
+            .ClearCaptcha => {
+                if !s.captcha_active {
+                    return .None
+                }
+                .Some(SupervisorState {
+                    phase: s.phase,
+                    strikes: s.strikes,
+                    restarts_in_window: s.restarts_in_window,
+                    draft_clobbered: s.draft_clobbered,
+                    captcha_active: false,
+                    human_break_012: s.human_break_012,
+                    scrape_leaked: s.scrape_leaked,
+                })
+            }
+            .Enter012Break => {
+                if s.human_break_012 {
+                    return .None
+                }
+                .Some(SupervisorState {
+                    phase: s.phase,
+                    strikes: s.strikes,
+                    restarts_in_window: s.restarts_in_window,
+                    draft_clobbered: s.draft_clobbered,
+                    captcha_active: s.captcha_active,
+                    human_break_012: true,
+                    scrape_leaked: s.scrape_leaked,
+                })
+            }
+            .Exit012Break => {
+                if !s.human_break_012 {
+                    return .None
+                }
+                .Some(SupervisorState {
+                    phase: s.phase,
+                    strikes: s.strikes,
+                    restarts_in_window: s.restarts_in_window,
+                    draft_clobbered: s.draft_clobbered,
+                    captcha_active: s.captcha_active,
+                    human_break_012: false,
+                    scrape_leaked: s.scrape_leaked,
+                })
+            }
+            .AttemptScrape => {
+                let now_ms: u64 = 100000
+                let cap_until: u64 = if s.captcha_active { 500000 } else { 0 }
+                let brk_until: u64 = if s.human_break_012 { 500000 } else { 0 }
+                let gate: ScrapeGateOutcome = evaluate_scrape_gate(
+                    s.human_break_012,
+                    brk_until,
+                    now_ms,
+                    cap_until,
+                    0,
+                    0,
+                    0,
+                    180000,
+                    10000,
+                )
+                let leaked: bool = s.scrape_leaked
+                    || ((s.captcha_active || s.human_break_012) && gate.decision == SCRAPE_ALLOW)
+                .Some(SupervisorState {
+                    phase: s.phase,
+                    strikes: s.strikes,
+                    restarts_in_window: s.restarts_in_window,
+                    draft_clobbered: s.draft_clobbered,
+                    captcha_active: s.captcha_active,
+                    human_break_012: s.human_break_012,
+                    scrape_leaked: leaked,
+                })
+            }
+        }
+    }
+
+    fn check(_m: Self, s: SupervisorState, mut broken: Vec<verify.FailureId>) {
+        if s.restarts_in_window >= 3 {
+            broken.push(verify.FailureId.invariant(
+                "daemon_rectify",
+                verify.FailureKind.Custom("restart_storm_exceeded_2_in_window"),
+            ))
+        }
+        if s.draft_clobbered {
+            broken.push(verify.FailureId.invariant(
+                "studio_handoff",
+                verify.FailureKind.Custom("012_editor_draft_clobbered"),
+            ))
+        }
+        if s.scrape_leaked {
+            broken.push(verify.FailureId.invariant(
+                "antibot_gate",
+                verify.FailureKind.Custom("scrape_allowed_during_captcha_or_012_break"),
+            ))
+        }
+    }
+}
+
+test "exhaustive_state_space_proves_s22_circuit_breaker_and_012_safety" {
+    let sp = verify.spec<SupervisorModel, SupervisorState, SupervisorAct>(
+        SupervisorModel { enable_circuit_breaker: true }
+    )
+    let explored = sp.try_explore(.{ name: "yt_dae_s22_supervisor", deadlock: true })
+    explored.verdict.assert_proved()
+    assert explored.space.states_len() > 20
+}
+
+test "mutation_gate_catches_dec28_55_restart_storm_without_circuit_breaker" {
+    let mutant_proof = verify.spec<SupervisorModel, SupervisorState, SupervisorAct>(
+        SupervisorModel { enable_circuit_breaker: false }
+    ).try_explore(.{ name: "yt_dae_dec28_legacy_mutant", deadlock: true }).verdict
+
+    verify.assert_all_break([
+        verify.breaks(
+            "dec28_55_restart_storm",
+            mutant_proof,
+            .{
+                op: .Some("daemon_rectify"),
+                kind: .Some(.Custom("restart_storm_exceeded_2_in_window")),
+            },
+        ),
+    ])
+}
+
+test "wsp15_spool_and_complete_timeout_properties" {
+    verify.property(seed: 102, trials: 300) { mut t =>
+        let streak1: u32 = t.uint_span(1, 10).to_u32()
+        let streak2: u32 = streak1 + 1
+        let t1: u64 = complete_channel_timeout_sec(streak1, 21600, 43200)
+        let t2: u64 = complete_channel_timeout_sec(streak2, 21600, 43200)
+
+        // Completed channel like us_story_time enters >=6h..<=12h monotonic timeout
+        let done: SpoolDecision = evaluate_channel_spool(
+            true, 0, 0, 0, 0, 0, 0, true, false, false, false, false, streak1
+        )
+        // Channel with comments open + deficit picks comment_engagement (MPS 18) over schedule_refill (MPS 17)
+        let busy: SpoolDecision = evaluate_channel_spool(
+            true, 5, 10, 2, 1, 0, 3, false, true, false, true, true, 0
+        )
+
+        t1 >= 21600
+            && t2 >= t1
+            && t2 <= 43200
+            && done.next_stage == STAGE_COMPLETE_TIMEOUT
+            && done.all_goals_complete == 1
+            && done.timeout_sec == t1
+            && busy.next_stage == STAGE_COMMENT_ENGAGEMENT
+            && busy.mps_score == 18
+            && busy.priority_tier == 0
+    }
+}
+
+test "video_lab_pcm16_dsp_detects_speech_vs_dead_space_and_clipping" {
+    // 4 samples (2 windows of hop=2): window 0 = dead silence (0, 0), window 1 = clipped peak (32767, -32768)
+    let pcm: [u8; 8] = [
+        0, 0,
+        0, 0,
+        0xff, 0x7f,
+        0x00, 0x80,
+    ]
+    let packed: u64 = scan_pcm16_speech_windows(pcm, 2, 1000)
+    let active_wins: u64 = packed >> 32
+    let clipped_cnt: u64 = packed & 0xffff_ffff
+    assert active_wins == 1
+    assert clipped_cnt == 2
+}

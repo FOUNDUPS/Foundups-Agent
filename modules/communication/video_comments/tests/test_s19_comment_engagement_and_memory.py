@@ -372,9 +372,21 @@ def test_moderator_and_livechat_session_memory_personalization(tmp_path, monkeyp
 
 
 def test_24_7_continuous_breaks_disabled_and_idle_subpage_rectified(monkeypatch):
+    # YT-DAE-S22: default-enabled bounded 012 human breaks (no 18-30h off_day unless opted in)
     monkeypatch.delenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", raising=False)
+    monkeypatch.delenv("YT_COMMENT_ALLOW_OFF_DAY_BREAK", raising=False)
     dae = object.__new__(CommentEngagementDAE)
     dae._sessions_since_long_break = 99
+    dae._on_break_until = 0
+    dae._last_break_reason = None
+    assert dae._should_take_break(25) is True
+    for _ in range(40):
+        dur, reason = dae._calculate_break_duration()
+        assert reason != "off_day"
+        assert 15 * 60 <= dur <= 6 * 3600
+
+    # Explicit opt-out disables breaks cleanly
+    monkeypatch.setenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", "false")
     dae._on_break_until = 9999999999.0
     dae._last_break_reason = "off_day"
     assert dae._should_take_break(25) is False

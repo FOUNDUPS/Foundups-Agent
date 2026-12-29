@@ -273,9 +273,13 @@ def analyze_audio_16k_mono(
 
     duration_sec = len(samples) / float(sr)
     peak_abs = max(abs(x) for x in samples)
-    clipped_samples = sum(1 for x in samples if abs(x) >= 32767)
-
     hop = max(1, int(sr * window_ms / 1000))
+    pcm_raw = struct.pack(f"<{len(samples)}h", *samples)
+    from .blood_wasm_kernel import scan_pcm16_speech_windows
+    active_speech_windows, head_clipped = scan_pcm16_speech_windows(pcm_raw, hop_samples=hop, silence_rms_bp=500)
+    tail_rem = len(samples) % hop
+    tail_clipped = sum(1 for x in samples[len(samples) - tail_rem :] if abs(x) >= 32767) if tail_rem else 0
+    clipped_samples = head_clipped + tail_clipped
     rms_series = [
         math.sqrt(sum((s / 32768.0) ** 2 for s in samples[idx : idx + hop]) / hop)
         for idx in range(0, len(samples) - hop + 1, hop)

@@ -37,6 +37,7 @@ def setUpModule():
         "_quota_checker_under_test.no_quota_stream_checker",
         "modules.platform_integration.youtube_auth.src.youtube_auth",
         "modules.platform_integration.social_media_orchestrator.src.core.live_status_verifier",
+        "_quota_checker_under_test.no_quota_antibot_pacing",
     )
     for name in names:
         _module_restore[name] = (name in sys.modules, sys.modules.get(name))
@@ -63,7 +64,11 @@ def setUpModule():
         verifier = ModuleType(names[5])
         verifier.LiveStatusVerifier = MagicMock(name="offline_verifier")
         sys.modules[names[5]] = verifier
-        for name, filename in ((names[1], "config.py"), (names[3], "no_quota_stream_checker.py")):
+        for name, filename in (
+            (names[1], "config.py"),
+            (names[6], "no_quota_antibot_pacing.py"),
+            (names[3], "no_quota_stream_checker.py"),
+        ):
             spec = importlib.util.spec_from_file_location(name, source_dir / filename)
             module = importlib.util.module_from_spec(spec)
             sys.modules[name] = module
@@ -599,6 +604,79 @@ class TestApiVerificationQuotaGate(unittest.TestCase):
 
     def test_channel_entrypoint_enforces_quota_gate(self):
         self._assert_entrypoint_api_boundary("channel")
+
+    def test_2026_handle_live_player_markers_prioritize_active_stream_and_skip_duplicate_streams_scrape(self):
+        with patch.dict(os.environ, {"YOUTUBE_API_ENABLED": "true", "YT_STREAM_SCRAPING_ENABLED": "true"}):
+            checker = NoQuotaStreamChecker.__new__(NoQuotaStreamChecker)
+            checker._is_in_captcha_cooldown = MagicMock(return_value=(False, 0))
+            checker._is_channel_rate_limited = MagicMock(return_value=(False, 0))
+            checker._anti_detection_delay = MagicMock()
+            checker._get_random_headers = MagicMock(return_value={})
+            checker.request_timeout_sec = 5
+            checker.max_videos_to_check = 1
+            checker.qwen_intelligence = None
+            checker.session = MagicMock()
+
+            # Simulate 2026 YouTube /@MOVE2JAPAN/live payload: sidebar thumbnail appears BEFORE active live player
+            live_resp = MagicMock()
+            live_resp.status_code = 200
+            live_resp.url = "https://www.youtube.com/@MOVE2JAPAN/live"
+            live_resp.headers = {}
+            live_resp.text = (
+                '{"thumbnail":{"videoId":"pjeONedwlQE"}} '
+                '{"videoViewCountRenderer":{"isLive":true}} '
+                '{"updatedMetadataEndpoint":{"videoId":"oM7RYwN8HS0"}} '
+                '{"popoutLiveChatEndpoint":{"url":"https://www.youtube.com/live_chat?is_popout=1\\u0026v=oM7RYwN8HS0"}}'
+            )
+            checker.session.get.return_value = live_resp
+
+            service = MagicMock()
+            service.videos.return_value.list.return_value.execute.return_value = {
+                "items": [{
+                    "snippet": {"liveBroadcastContent": "live", "channelId": "UC-LSSlOZwpGIRIYihaz8zCw", "title": "Billionaires want Cuba back"},
+                    "liveStreamingDetails": {"activeLiveChatId": "chat123"},
+                }]
+            }
+            checker._get_authenticated_youtube_service = MagicMock(return_value=service)
+
+            res = checker.check_channel_for_live("UC-LSSlOZwpGIRIYihaz8zCw", "Move2Japan")
+            self.assertIsNotNone(res)
+            self.assertTrue(res["live"])
+            self.assertEqual(res["video_id"], "oM7RYwN8HS0")
+            checker.session.get.assert_called_once()
+
+    def test_clear_live_signal_preserves_active_sibling_channel_broadcast(self):
+        import tempfile
+        spec = importlib.util.spec_from_file_location(
+            "_live_stream_signal_under_test",
+            Path(__file__).resolve().parents[1] / "src" / "live_stream_signal.py",
+        )
+        sig = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sig)
+
+        with tempfile.TemporaryDirectory() as td:
+            sig_file = Path(td) / "live_stream_signal.json"
+            with patch.object(sig, "_get_signal_path", return_value=sig_file):
+                self.assertTrue(
+                    sig.write_live_signal(
+                        channel_id="UC-LSSlOZwpGIRIYihaz8zCw",
+                        channel_name="Move2Japan",
+                        video_id="oM7RYwN8HS0",
+                        source="stream_resolver",
+                    )
+                )
+                # Offline sibling scan (UnDaoDu) MUST NOT erase Move2Japan's active broadcast signal
+                self.assertFalse(sig.clear_live_signal(channel_id="UCfHM9Fw9HD-NwiS0seD_oIA"))
+                self.assertTrue(sig.is_channel_live("UC-LSSlOZwpGIRIYihaz8zCw"))
+                self.assertEqual(sig.read_live_signal()["video_id"], "oM7RYwN8HS0")
+
+                # When Move2Japan itself goes offline (or full unscoped sweep finds 0 streams), it clears cleanly
+                self.assertTrue(sig.clear_live_signal(channel_id="UC-LSSlOZwpGIRIYihaz8zCw"))
+                self.assertFalse(sig.is_channel_live("UC-LSSlOZwpGIRIYihaz8zCw"))
+                # Second offline poll is idempotent without rewriting
+                mtime_before = sig_file.stat().st_mtime_ns
+                self.assertTrue(sig.clear_live_signal(channel_id="UCfHM9Fw9HD-NwiS0seD_oIA"))
+                self.assertEqual(sig_file.stat().st_mtime_ns, mtime_before)
 
 
 if __name__ == '__main__':

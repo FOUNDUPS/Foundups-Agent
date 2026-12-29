@@ -29,8 +29,10 @@
 - `yt_scheduler_controls_menu() -> None`
 - `yt_controls_menu() -> None`
 
-### youtube_menu.py
-- `handle_youtube_menu(args, should_skip, pm) -> None`
+### youtube_menu.py & youtube_submenus.py
+- `handle_youtube_menu(args, should_skip, pm, monitor_youtube, enable_key_hygiene) -> bool`
+- `_handle_video_lab_menu() -> None` (`youtube_submenus.py`, re-exported by `youtube_menu.py`)
+- `_handle_antifafm_broadcaster_menu() -> None` (`youtube_submenus.py`, re-exported by `youtube_menu.py`)
 
 ### indexing_menu.py
 - `handle_indexing_menu() -> None`

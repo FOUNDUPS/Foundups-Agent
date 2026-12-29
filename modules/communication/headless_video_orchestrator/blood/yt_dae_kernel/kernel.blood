@@ -1,0 +1,534 @@
+/// Zero-capability (`caps: []`) YouTube DAE policy, anti-bot circuit-breaker,
+/// WSP 15 channel spooler, and Video Creation Lab 16kHz PCM DSP kernel.
+///
+/// WSP Compliance:
+///   - WSP 71: Zero secrets, zero network/TLS, zero filesystem/env effects (`caps: []`).
+///   - WSP 62: Extracts pure state-machine & DSP logic from oversized Python monoliths
+///             (`no_quota_stream_checker.py` 1,537L & `dae_vitals.py` 1,651L).
+///   - WSP 97: Formally verified via `pkg/verify` exhaustive state-space exploration.
+namespace yt_dae_kernel
+
+// ── Action & Stage Constants (shared across Blood, WASM, C ABI, and Python) ──
+
+pub const RECTIFY_DEFER_LIVE: u32 = 0
+pub const RECTIFY_COOLDOWN_ACTIVE: u32 = 1
+pub const RECTIFY_HOLD_012_OR_UNVERIFIED: u32 = 2
+pub const RECTIFY_CIRCUIT_TRIPPED: u32 = 3
+pub const RECTIFY_AUTO_RESTART: u32 = 4
+
+pub const SCRAPE_ALLOW: u32 = 0
+pub const SCRAPE_BLOCK_HUMAN_BREAK: u32 = 1
+pub const SCRAPE_BLOCK_CAPTCHA: u32 = 2
+pub const SCRAPE_BLOCK_RATELIMIT: u32 = 3
+pub const SCRAPE_BLOCK_FALSE_LIVE: u32 = 4
+pub const SCRAPE_BLOCK_CHANNEL_FLOOR: u32 = 5
+
+pub const STAGE_COMPLETE_TIMEOUT: u32 = 0
+pub const STAGE_CATALOG_ARCHIVE_INDEX: u32 = 1
+pub const STAGE_UNLISTED_PRE_OPTIMIZE: u32 = 2
+pub const STAGE_ASK_STUDIO_SEO: u32 = 3
+pub const STAGE_COMMENT_REACTIONS_ONLY: u32 = 4
+pub const STAGE_SCHEDULED_INDEX_AUDIT: u32 = 5
+pub const STAGE_SCHEDULE_REFILL: u32 = 6
+pub const STAGE_COMMENT_ENGAGEMENT: u32 = 7
+
+// ── 1. YT-DAE-S22 Supervisor 3-Strike `[DAEMON-RECTIFY]` Circuit Breaker ─────
+
+@repr(C) @derive(abi.C, Eq, Show, Copy)
+pub struct RectifyOutcome {
+    pub action: u32
+    pub strikes: u32
+    pub cooldown_until_ms: u64
+    pub last_rectified_ms: u64
+}
+
+pub fn clamp_u32(val: u32, lo: u32, hi: u32) -> u32 {
+    if val < lo {
+        lo
+    } else if val > hi {
+        hi
+    } else {
+        val
+    }
+}
+
+/// Pure deterministic evaluation of `_try_rectify_stalled_browser` (YT-DAE-S22).
+/// `jitter_bp` is basis points (`10000` = `1.00x`, `8500..11500` = `0.85x..1.15x`).
+priv fn evaluate_rectify_stall(
+    live_defer: bool,
+    is_safe_machine_stall: bool,
+    now_ms: u64,
+    last_rectified_ms: u64,
+    cooldown_until_ms: u64,
+    prev_strikes: u32,
+    relapse_window_ms: u64,
+    max_strikes: u32,
+    jitter_bp: u32,
+) -> RectifyOutcome {
+    if live_defer {
+        return RectifyOutcome {
+            action: RECTIFY_DEFER_LIVE,
+            strikes: prev_strikes,
+            cooldown_until_ms: cooldown_until_ms,
+            last_rectified_ms: last_rectified_ms,
+        }
+    }
+    if cooldown_until_ms > now_ms {
+        return RectifyOutcome {
+            action: RECTIFY_COOLDOWN_ACTIVE,
+            strikes: prev_strikes,
+            cooldown_until_ms: cooldown_until_ms,
+            last_rectified_ms: last_rectified_ms,
+        }
+    }
+    if !is_safe_machine_stall {
+        return RectifyOutcome {
+            action: RECTIFY_HOLD_012_OR_UNVERIFIED,
+            strikes: prev_strikes,
+            cooldown_until_ms: cooldown_until_ms,
+            last_rectified_ms: last_rectified_ms,
+        }
+    }
+
+    let eff_relapse: u64 = if relapse_window_ms < 60000 { 60000 } else { relapse_window_ms }
+    let eff_max: u32 = if max_strikes < 1 { 1 } else { max_strikes }
+    let safe_bp: u64 = clamp_u32(jitter_bp, 5000, 15000).to_u64()
+
+    let next_strikes: u32 = if last_rectified_ms > 0 && now_ms >= last_rectified_ms && (now_ms - last_rectified_ms) <= eff_relapse {
+        prev_strikes + 1
+    } else {
+        1
+    }
+
+    if next_strikes >= eff_max {
+        let lock_ms: u64 = (3600000 * safe_bp) / 10000
+        return RectifyOutcome {
+            action: RECTIFY_CIRCUIT_TRIPPED,
+            strikes: next_strikes,
+            cooldown_until_ms: now_ms + lock_ms,
+            last_rectified_ms: now_ms,
+        }
+    }
+
+    let base_cd_ms: u64 = if next_strikes == 1 { 300000 } else { 900000 }
+    let cd_ms: u64 = (base_cd_ms * safe_bp) / 10000
+    RectifyOutcome {
+        action: RECTIFY_AUTO_RESTART,
+        strikes: next_strikes,
+        cooldown_until_ms: now_ms + cd_ms,
+        last_rectified_ms: now_ms,
+    }
+}
+
+// ── 2. YT-DAE-S22 Anti-Bot No-Quota Stream Scrape Gate ───────────────────────
+
+@repr(C) @derive(abi.C, Eq, Show, Copy)
+pub struct ScrapeGateOutcome {
+    pub decision: u32
+    pub wait_ms: u64
+}
+
+priv fn evaluate_scrape_gate(
+    in_012_human_break: bool,
+    human_break_until_ms: u64,
+    now_ms: u64,
+    captcha_cooldown_until_ms: u64,
+    channel_ratelimit_until_ms: u64,
+    false_live_until_ms: u64,
+    last_channel_scrape_ms: u64,
+    min_channel_interval_ms: u64,
+    jitter_bp: u32,
+) -> ScrapeGateOutcome {
+    if in_012_human_break {
+        let rem: u64 = if human_break_until_ms > now_ms { human_break_until_ms - now_ms } else { 0 }
+        return ScrapeGateOutcome { decision: SCRAPE_BLOCK_HUMAN_BREAK, wait_ms: rem }
+    }
+    if captcha_cooldown_until_ms > now_ms {
+        return ScrapeGateOutcome {
+            decision: SCRAPE_BLOCK_CAPTCHA,
+            wait_ms: captcha_cooldown_until_ms - now_ms,
+        }
+    }
+    if channel_ratelimit_until_ms > now_ms {
+        return ScrapeGateOutcome {
+            decision: SCRAPE_BLOCK_RATELIMIT,
+            wait_ms: channel_ratelimit_until_ms - now_ms,
+        }
+    }
+    if false_live_until_ms > now_ms {
+        return ScrapeGateOutcome {
+            decision: SCRAPE_BLOCK_FALSE_LIVE,
+            wait_ms: false_live_until_ms - now_ms,
+        }
+    }
+    if min_channel_interval_ms > 0 && last_channel_scrape_ms > 0 && now_ms >= last_channel_scrape_ms {
+        let safe_bp: u64 = clamp_u32(jitter_bp, 8000, 12000).to_u64()
+        let eff_floor_ms: u64 = (min_channel_interval_ms * safe_bp) / 10000
+        let elapsed_ms: u64 = now_ms - last_channel_scrape_ms
+        if elapsed_ms < eff_floor_ms {
+            return ScrapeGateOutcome {
+                decision: SCRAPE_BLOCK_CHANNEL_FLOOR,
+                wait_ms: eff_floor_ms - elapsed_ms,
+            }
+        }
+    }
+    ScrapeGateOutcome { decision: SCRAPE_ALLOW, wait_ms: 0 }
+}
+
+// ── 3. WSP 15 MPS Scorer & Channel Spool / Complete-Timeout Kernel ───────────
+
+pub fn score_wsp15_mps(complexity: u32, importance: u32, deferability: u32, impact: u32) -> u32 {
+    clamp_u32(complexity, 1, 5)
+        + clamp_u32(importance, 1, 5)
+        + clamp_u32(deferability, 1, 5)
+        + clamp_u32(impact, 1, 5)
+}
+
+/// Priority tier: 0 = P0 (16..20), 1 = P1 (13..15), 2 = P2 (10..12), 3 = P3 (7..9), 4 = P4 (4..6).
+pub fn classify_wsp15_tier(mps: u32) -> u32 {
+    if mps >= 16 {
+        0
+    } else if mps >= 13 {
+        1
+    } else if mps >= 10 {
+        2
+    } else if mps >= 7 {
+        3
+    } else {
+        4
+    }
+}
+
+/// Matches `complete_channel_timeout_seconds(consecutive_complete)` in `dae_vitals.py`:
+/// `min(cap, base * 2^min(max(1, streak) - 1, 3))` with `base >= 1800s`, `cap >= base`.
+pub fn complete_channel_timeout_sec(consecutive_complete: u32, base_sec: u64, cap_sec: u64) -> u64 {
+    let eff_base: u64 = if base_sec < 1800 { 1800 } else { base_sec }
+    let eff_cap: u64 = if cap_sec < eff_base { eff_base } else { cap_sec }
+    let streak: u32 = if consecutive_complete < 1 { 1 } else { consecutive_complete }
+    let exp: u32 = if streak - 1 > 3 { 3 } else { streak - 1 }
+    let mult: u64 = 1u64 << exp.to_u64()
+    let raw: u64 = eff_base * mult
+    if raw > eff_cap { eff_cap } else { raw }
+}
+
+@repr(C) @derive(abi.C, Eq, Show, Copy)
+pub struct SpoolDecision {
+    pub next_stage: u32
+    pub mps_score: u32
+    pub priority_tier: u32
+    pub all_goals_complete: u32
+    pub timeout_sec: u64
+}
+
+/// Exact deterministic mirror of `evaluate_channel_wsp15_spool` task selection in `dae_vitals.py`.
+/// Sort key in Python: `(-mps_score, -importance, -deferability)` preserving insertion tie-break order.
+priv fn evaluate_channel_spool(
+    unlisted_known: bool,
+    unlisted_count: u32,
+    total_pipe_deficit: u32,
+    scheduled_unindexed_count: u32,
+    scheduled_unoptimized_count: u32,
+    unlisted_preoptimized_count: u32,
+    non_ask_backlog: u32,
+    index_settled_empty: bool,
+    comments_supported: bool,
+    comments_stop_active: bool,
+    comment_engagement_gate: bool,
+    reactions_enabled: bool,
+    consecutive_complete: u32,
+) -> SpoolDecision {
+    let best_stage: u32 = STAGE_COMPLETE_TIMEOUT
+    let best_mps: u32 = 0
+    let best_imp: u32 = 0
+    let best_def: u32 = 0
+    let task_count: u32 = 0
+
+    // Candidate 1: schedule_refill -> score_wsp15(2, 5, 5, 5) = 17, imp=5, def=5
+    let has_unlisted_supply: bool = (!unlisted_known) || (unlisted_count > 0)
+    if has_unlisted_supply && total_pipe_deficit > 0 {
+        task_count += 1
+        let mps: u32 = score_wsp15_mps(2, 5, 5, 5)
+        if mps > best_mps || (mps == best_mps && (5 > best_imp || (5 == best_imp && 5 > best_def))) {
+            best_stage = STAGE_SCHEDULE_REFILL
+            best_mps = mps
+            best_imp = 5
+            best_def = 5
+        }
+    }
+
+    // Candidate 2: scheduled_index_audit -> score_wsp15(2, 5, 4, 4) = 15, imp=5, def=4
+    if scheduled_unindexed_count > 0 {
+        task_count += 1
+        let mps: u32 = score_wsp15_mps(2, 5, 4, 4)
+        if mps > best_mps || (mps == best_mps && (5 > best_imp || (5 == best_imp && 4 > best_def))) {
+            best_stage = STAGE_SCHEDULED_INDEX_AUDIT
+            best_mps = mps
+            best_imp = 5
+            best_def = 4
+        }
+    }
+
+    // Candidate 3a/3b: comment_engagement (3,5,5,5)=18 or comment_reactions_only (2,4,4,4)=14
+    let comment_reply_open: bool = comments_supported && (!comments_stop_active) && comment_engagement_gate
+    if comment_reply_open {
+        task_count += 1
+        let mps: u32 = score_wsp15_mps(3, 5, 5, 5)
+        if mps > best_mps || (mps == best_mps && (5 > best_imp || (5 == best_imp && 5 > best_def))) {
+            best_stage = STAGE_COMMENT_ENGAGEMENT
+            best_mps = mps
+            best_imp = 5
+            best_def = 5
+        }
+    } else if comments_supported && comments_stop_active && reactions_enabled {
+        task_count += 1
+        let mps: u32 = score_wsp15_mps(2, 4, 4, 4)
+        if mps > best_mps || (mps == best_mps && (4 > best_imp || (4 == best_imp && 4 > best_def))) {
+            best_stage = STAGE_COMMENT_REACTIONS_ONLY
+            best_mps = mps
+            best_imp = 4
+            best_def = 4
+        }
+    }
+
+    // Candidate 4: ask_studio_title_desc_optimize -> score_wsp15(2, 4, 4, 4) = 14, imp=4, def=4
+    if scheduled_unoptimized_count > 0 {
+        task_count += 1
+        let mps: u32 = score_wsp15_mps(2, 4, 4, 4)
+        if mps > best_mps || (mps == best_mps && (4 > best_imp || (4 == best_imp && 4 > best_def))) {
+            best_stage = STAGE_ASK_STUDIO_SEO
+            best_mps = mps
+            best_imp = 4
+            best_def = 4
+        }
+    }
+
+    // Candidate 5: unlisted_pre_optimize -> score_wsp15(2, 4, 3, 4) = 13, imp=4, def=3
+    let rem_preopt: u32 = if unlisted_count > unlisted_preoptimized_count {
+        unlisted_count - unlisted_preoptimized_count
+    } else {
+        0
+    }
+    if rem_preopt > 0 {
+        task_count += 1
+        let mps: u32 = score_wsp15_mps(2, 4, 3, 4)
+        if mps > best_mps || (mps == best_mps && (4 > best_imp || (4 == best_imp && 3 > best_def))) {
+            best_stage = STAGE_UNLISTED_PRE_OPTIMIZE
+            best_mps = mps
+            best_imp = 4
+            best_def = 3
+        }
+    }
+
+    // Candidate 6: catalog_archive_index -> score_wsp15(2, 3, 2, 3) = 10, imp=3, def=2
+    if non_ask_backlog > 0 || ((!index_settled_empty) && (!unlisted_known)) {
+        task_count += 1
+        let mps: u32 = score_wsp15_mps(2, 3, 2, 3)
+        if mps > best_mps || (mps == best_mps && (3 > best_imp || (3 == best_imp && 2 > best_def))) {
+            best_stage = STAGE_CATALOG_ARCHIVE_INDEX
+            best_mps = mps
+            best_imp = 3
+            best_def = 2
+        }
+    }
+
+    let complete: bool = task_count == 0
+        && unlisted_known
+        && unlisted_count == 0
+        && scheduled_unindexed_count == 0
+        && scheduled_unoptimized_count == 0
+        && non_ask_backlog == 0
+
+    if task_count == 0 {
+        let mps: u32 = score_wsp15_mps(1, 1, 1, 1)
+        let t_sec: u64 = if complete {
+            complete_channel_timeout_sec(consecutive_complete, 21600, 43200)
+        } else {
+            0
+        }
+        return SpoolDecision {
+            next_stage: STAGE_COMPLETE_TIMEOUT,
+            mps_score: mps,
+            priority_tier: classify_wsp15_tier(mps),
+            all_goals_complete: if complete { 1 } else { 0 },
+            timeout_sec: t_sec,
+        }
+    }
+
+    SpoolDecision {
+        next_stage: best_stage,
+        mps_score: best_mps,
+        priority_tier: classify_wsp15_tier(best_mps),
+        all_goals_complete: 0,
+        timeout_sec: 0,
+    }
+}
+
+// ── 4. Video Creation Lab 16kHz PCM Dead-Space & Peak-Energy DSP Kernel ──────
+
+/// Scans 16-bit signed little-endian PCM bytes (`pcm_le`) in `hop_samples` windows.
+/// Computes `(active_speech_windows << 32) | clipped_samples`, using integer mean-square
+/// threshold (`silence_rms_bp` in `0..10000` of full-scale `32768`) with 0 unsafe pointers.
+pub fn scan_pcm16_speech_windows(
+    pcm_le: [u8],
+    hop_samples: u32,
+    silence_rms_bp: u32,
+) -> u64 {
+    let total_samples: u64 = pcm_le.len() / 2
+    let hop: u64 = if hop_samples < 1 { 1 } else { hop_samples.to_u64() }
+    if total_samples < hop {
+        return 0
+    }
+    // Threshold in raw sample^2 units: (silence_rms_bp * 32768 / 10000)^2
+    let amp_thresh: u64 = (silence_rms_bp.to_u64() * 32768) / 10000
+    let sq_thresh: u64 = amp_thresh * amp_thresh
+
+    let clipped: u64 = 0
+    let active_windows: u64 = 0
+    let win_start: u64 = 0
+    while win_start + hop <= total_samples {
+        let sum_sq: u64 = 0
+        let j: u64 = 0
+        while j < hop {
+            let byte_idx: u64 = (win_start + j) * 2
+            let lo: u32 = pcm_le[byte_idx].to_u32()
+            let hi: u32 = pcm_le[byte_idx + 1].to_u32()
+            let raw_u16: u32 = lo | (hi << 8)
+            let signed_val: i64 = if raw_u16 >= 32768 {
+                raw_u16.to_i64() - 65536
+            } else {
+                raw_u16.to_i64()
+            }
+            let abs_val: u64 = if signed_val < 0 { (-signed_val).to_u64() } else { signed_val.to_u64() }
+            if abs_val >= 32767 {
+                clipped += 1
+            }
+            sum_sq += abs_val * abs_val
+            j += 1
+        }
+        let mean_sq: u64 = sum_sq / hop
+        if mean_sq >= sq_thresh {
+            active_windows += 1
+        }
+        win_start += hop
+    }
+    (active_windows << 32) | (clipped & 0xffff_ffff)
+}
+
+// ── C ABI / WebAssembly Exports (`@export`) ──────────────────────────────────
+
+/// Packed u64 return: `(action << 56) | (strikes << 48) | (cooldown_delta_ms & 0xffff_ffff_ffff)`
+@export("yt_dae_rectify_packed")
+pub fn yt_dae_rectify_packed(
+    flags: u32,
+    now_ms: u64,
+    last_rectified_ms: u64,
+    cooldown_until_ms: u64,
+    prev_strikes: u32,
+    relapse_window_ms: u64,
+    max_strikes: u32,
+    jitter_bp: u32,
+) -> u64 {
+    let live_defer: bool = (flags & 1) != 0
+    let is_safe_stall: bool = (flags & 2) != 0
+    let out: RectifyOutcome = evaluate_rectify_stall(
+        live_defer,
+        is_safe_stall,
+        now_ms,
+        last_rectified_ms,
+        cooldown_until_ms,
+        prev_strikes,
+        relapse_window_ms,
+        max_strikes,
+        jitter_bp,
+    )
+    let cd_delta: u64 = if out.cooldown_until_ms > now_ms { out.cooldown_until_ms - now_ms } else { 0 }
+    ((out.action.to_u64() & 0xff) << 56)
+        | ((out.strikes.to_u64() & 0xff) << 48)
+        | (cd_delta & 0xffff_ffff_ffff)
+}
+
+/// Packed u64 return: `(decision << 48) | (wait_ms & 0xffff_ffff_ffff)`
+@export("yt_dae_scrape_gate_packed")
+pub fn yt_dae_scrape_gate_packed(
+    in_break_u32: u32,
+    human_break_until_ms: u64,
+    now_ms: u64,
+    captcha_cooldown_until_ms: u64,
+    channel_ratelimit_until_ms: u64,
+    false_live_until_ms: u64,
+    last_channel_scrape_ms: u64,
+    min_channel_interval_ms: u64,
+    jitter_bp: u32,
+) -> u64 {
+    let out: ScrapeGateOutcome = evaluate_scrape_gate(
+        in_break_u32 != 0,
+        human_break_until_ms,
+        now_ms,
+        captcha_cooldown_until_ms,
+        channel_ratelimit_until_ms,
+        false_live_until_ms,
+        last_channel_scrape_ms,
+        min_channel_interval_ms,
+        jitter_bp,
+    )
+    ((out.decision.to_u64() & 0xffff) << 48) | (out.wait_ms & 0xffff_ffff_ffff)
+}
+
+/// Packed u64 return:
+/// `(next_stage << 56) | (mps_score << 48) | (priority_tier << 40) | (all_goals_complete << 32) | (timeout_sec & 0xffff_ffff)`
+@export("yt_dae_spool_packed")
+pub fn yt_dae_spool_packed(
+    bool_flags: u32,
+    unlisted_count: u32,
+    total_pipe_deficit: u32,
+    scheduled_unindexed_count: u32,
+    scheduled_unoptimized_count: u32,
+    unlisted_preoptimized_count: u32,
+    non_ask_backlog: u32,
+    consecutive_complete: u32,
+) -> u64 {
+    let out: SpoolDecision = evaluate_channel_spool(
+        (bool_flags & 1) != 0,
+        unlisted_count,
+        total_pipe_deficit,
+        scheduled_unindexed_count,
+        scheduled_unoptimized_count,
+        unlisted_preoptimized_count,
+        non_ask_backlog,
+        (bool_flags & 2) != 0,
+        (bool_flags & 4) != 0,
+        (bool_flags & 8) != 0,
+        (bool_flags & 16) != 0,
+        (bool_flags & 32) != 0,
+        consecutive_complete,
+    )
+    ((out.next_stage.to_u64() & 0xff) << 56)
+        | ((out.mps_score.to_u64() & 0xff) << 48)
+        | ((out.priority_tier.to_u64() & 0xff) << 40)
+        | ((out.all_goals_complete.to_u64() & 0xff) << 32)
+        | (out.timeout_sec & 0xffff_ffff)
+}
+
+/// `[u8]` crosses WASM / C ABI as `(ptr, len)`.
+@export("yt_dae_pcm16_scan")
+pub fn yt_dae_pcm16_scan(pcm_le: [u8], hop_samples: u32, silence_rms_bp: u32) -> u64 {
+    scan_pcm16_speech_windows(pcm_le, hop_samples, silence_rms_bp)
+}
+
+/// Keep-alive anchor for cdylib/wasm builds so tree-shaking retains all exported kernels.
+@export("yt_dae_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x3031_3032 {
+        let sample: [u8; 4] = [1, 0, 224, 1]
+        let _ = yt_dae_rectify_packed(2, 1000, 0, 0, 0, 900000, 3, 10000)
+        let _ = yt_dae_scrape_gate_packed(0, 0, 1000, 0, 0, 0, 0, 180000, 10000)
+        let _ = yt_dae_spool_packed(1, 0, 0, 0, 0, 0, 0, 1)
+        let _ = yt_dae_pcm16_scan(sample, 1, 500)
+        let _ = yt_dae_slot_solver(sample, sample, 100, 3, 180, 5, 5000)
+        let _ = yt_dae_presave_policy_gate(2 | 8 | 32 | 256, 0, 3000, 2000)
+        let _ = yt_dae_reply_publishable("0102")
+        let _ = yt_dae_quote_grounded("0102", "0102 entangled")
+        let _ = yt_dae_review_gate(16 | 15, 9000, 9000)
+    }
+    0x3031_3032
+}

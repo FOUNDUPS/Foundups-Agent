@@ -15,6 +15,7 @@ NAVIGATION: YouTube DAE lifecycle orchestrator.
 import asyncio
 import logging
 import os
+import random
 import re
 import threading
 import time
@@ -911,6 +912,12 @@ class AutoModeratorDAE:
                             logger.info(f"[OK] Got chat ID with API: {live_chat_id[:20]}...")
                         else:
                             logger.warning("[WARN] Could not get chat ID even with API")
+                            _nq = getattr(self.stream_resolver, "no_quota_checker", None)
+                            if _nq is not None and hasattr(_nq, "record_false_live_video") and video_id:
+                                try:
+                                    _nq.record_false_live_video(video_id, target_channel_id)
+                                except Exception:
+                                    pass
             except OAuthReauthRequiredError as reauth_err:
                 # Pinned credential set is dead (invalid_grant). Do NOT silently
                 # authenticate via another account/set and do NOT log
@@ -1070,11 +1077,17 @@ class AutoModeratorDAE:
                     return
 
                 if not channel_id:
+                    if not getattr(self, "studio_runner", None):
+                        logger.warning("[LOCK] Comment engagement runner unavailable; proceeding to live chat")
+                        return
                     # If we have required Edge channels, wait until we have at least one status update
                     # for each (attempted), or until timeout.
                     if required_edge_channels:
                         missing = [c for c in required_edge_channels if c not in self._comment_engagement_status]
                         if missing:
+                            if timeout_seconds and (time.time() - start_time) > timeout_seconds:
+                                logger.warning("[LOCK] Inbox-clear wait timed out; proceeding to live chat")
+                                return
                             logger.info(
                                 "[LOCK] No active channel yet; waiting for Edge comment attempt(s) before live chat. missing=%s",
                                 missing,
@@ -1446,7 +1459,7 @@ class AutoModeratorDAE:
                 await asyncio.sleep(10)
 
     async def _try_rectify_stalled_browser(self, browser_name: str) -> bool:
-        """Auto-rectify safe machine Studio stalls while preserving real 012 drafts fail-closed."""
+        """Auto-rectify safe machine Studio stalls with escalating backoff and 3-strike circuit breaker (YT-DAE-S22)."""
         from modules.communication.livechat.src.ooda_activity_signal import (
             should_live_chat_defer_studio,
         )
@@ -1459,6 +1472,30 @@ class AutoModeratorDAE:
         if stop_fn():
             return False
         tag = browser_name.upper()
+        now_ts = time.time()
+        backoff_map = getattr(self, "_rectify_backoff_state", None)
+        if not isinstance(backoff_map, dict):
+            backoff_map = {}
+            self._rectify_backoff_state = backoff_map
+        entry = backoff_map.get(browser_name)
+        if not isinstance(entry, dict):
+            entry = {"consecutive": 0, "cooldown_until": 0.0, "last_rectified_at": 0.0}
+            backoff_map[browser_name] = entry
+        cooldown_remaining = float(entry.get("cooldown_until", 0.0)) - now_ts
+        if cooldown_remaining > 0:
+            logger.info(
+                f"[DAEMON-RECTIFY] {tag} cooling down ({cooldown_remaining:.0f}s remaining, "
+                f"strikes={entry.get('consecutive', 0)}) — skipping browser retry"
+            )
+            return False
+        try:
+            relapse_window = max(60.0, float(os.getenv("YT_RECTIFY_RELAPSE_WINDOW_SEC", "900")))
+        except ValueError:
+            relapse_window = 900.0
+        try:
+            max_strikes = max(1, int(os.getenv("YT_RECTIFY_MAX_CONSECUTIVE", "3")))
+        except ValueError:
+            max_strikes = 3
         locks = getattr(self, "_browser_locks", None)
         lock = locks.get(browser_name) if isinstance(locks, dict) else None
         try:
@@ -1487,6 +1524,52 @@ class AutoModeratorDAE:
                 }
             logger.info(f"[DAEMON-RECTIFY] {tag} hold retained ({reason})")
             return False
+        last_rect = float(entry.get("last_rectified_at", 0.0))
+        jitter_bp = random.randint(8500, 11500)
+        rect_action = None
+        try:
+            from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+                RECTIFY_CIRCUIT_TRIPPED,
+                evaluate_rectify_stall_live,
+            )
+            rect_action, strikes, cd_delta_ms = evaluate_rectify_stall_live(
+                live_defer=False,
+                is_safe_stall=True,
+                now_ms=int(now_ts * 1000),
+                last_rectified_ms=int(last_rect * 1000) if last_rect > 0 else 0,
+                cooldown_until_ms=0,
+                prev_strikes=int(entry.get("consecutive", 0)),
+                relapse_window_ms=int(relapse_window * 1000),
+                max_strikes=max_strikes,
+                jitter_bp=jitter_bp,
+            )
+            entry["consecutive"] = strikes
+            entry["last_rectified_at"] = now_ts
+            cooldown = cd_delta_ms / 1000.0
+            entry["cooldown_until"] = now_ts + cooldown
+            if rect_action == RECTIFY_CIRCUIT_TRIPPED:
+                logger.warning(
+                    f"[DAEMON-RECTIFY] {tag} circuit breaker TRIPPED after {strikes} consecutive stalls "
+                    f"— holding {cooldown/60:.0f}m (no browser retries)"
+                )
+                return False
+        except Exception:
+            if last_rect > 0 and (now_ts - last_rect) <= relapse_window:
+                entry["consecutive"] = int(entry.get("consecutive", 0)) + 1
+            else:
+                entry["consecutive"] = 1
+            entry["last_rectified_at"] = now_ts
+            strikes = entry["consecutive"]
+            if strikes >= max_strikes:
+                cooldown = 3600.0 * (jitter_bp / 10000.0)
+                entry["cooldown_until"] = now_ts + cooldown
+                logger.warning(
+                    f"[DAEMON-RECTIFY] {tag} circuit breaker TRIPPED after {strikes} consecutive stalls "
+                    f"— holding {cooldown/60:.0f}m (no browser retries)"
+                )
+                return False
+            base_cd = 300.0 if strikes == 1 else 900.0
+            entry["cooldown_until"] = now_ts + base_cd * (jitter_bp / 10000.0)
         holds = getattr(self, "_index_editor_holds", None)
         if isinstance(holds, dict):
             holds.pop(browser_name, None)
@@ -1494,7 +1577,8 @@ class AutoModeratorDAE:
         if hb is not None and hasattr(hb, "record_fix_applied"):
             hb.record_fix_applied(browser_name, str(rect.get("action") or "rectified"))
         logger.warning(
-            f"[DAEMON-RECTIFY] {tag} stall auto-rectified ({rect.get('action')}) -> restarting browser spool"
+            f"[DAEMON-RECTIFY] {tag} stall auto-rectified ({rect.get('action')}, strike={strikes}/{max_strikes}) "
+            f"-> restarting browser spool"
         )
         return True
 
@@ -2027,12 +2111,30 @@ class AutoModeratorDAE:
                     except ImportError:
                         pass
 
-                    # Shorten sleep when idle — check again sooner
-                    idle_sleep = max(120, interval_seconds // 3)  # At least 2 min, at most 1/3 of normal
-                    logger.info(f"[{tag}-LOOP] [IDLE-DETECT] Shortened sleep: {idle_sleep}s (instead of {interval_seconds}s)")
+                    # YT-DAE-S22: Lengthen idle backoff with human jitter instead of spinning faster when idle.
+                    _idle_map = getattr(self, "_browser_idle_streaks", None)
+                    if not isinstance(_idle_map, dict):
+                        _idle_map = {}
+                        self._browser_idle_streaks = _idle_map
+                    _idle_streak = int(_idle_map.get(browser_name, 0)) + 1
+                    _idle_map[browser_name] = _idle_streak
+                    _idle_mult = 1.25 if _idle_streak == 1 else (1.75 if _idle_streak == 2 else 2.5)
+                    try:
+                        _idle_max = max(float(interval_seconds), float(os.getenv("YT_IDLE_MAX_SLEEP_SEC", "2700")))
+                    except ValueError:
+                        _idle_max = max(float(interval_seconds), 2700.0)
+                    idle_sleep = min(float(interval_seconds) * _idle_mult, _idle_max) * random.uniform(0.8, 1.2)
+                    logger.info(f"[{tag}-LOOP] [IDLE-DETECT] Escalating human sleep: {idle_sleep:.0f}s (streak={_idle_streak})")
                     logger.info("-" * 50)
                     await asyncio.sleep(idle_sleep)
                 else:
+                    _idle_map = getattr(self, "_browser_idle_streaks", None)
+                    if isinstance(_idle_map, dict):
+                        _idle_map[browser_name] = 0
+                    if error_count == 0:
+                        _bk_map = getattr(self, "_rectify_backoff_state", None)
+                        if isinstance(_bk_map, dict) and browser_name in _bk_map:
+                            _bk_map[browser_name]["consecutive"] = 0
                     # Fire WRE youtube skill triggers before sleeping
                     if self._skill_trigger:
                         try:
@@ -2045,10 +2147,11 @@ class AutoModeratorDAE:
                         except Exception as skill_exc:
                             logger.debug(f"[{tag}-LOOP] [WRE-TRIGGER] Skill fire error: {skill_exc}")
 
-                    logger.info(f"[{tag}-LOOP] Sleeping {interval_minutes} minutes before next cycle...")
+                    _active_sleep = float(interval_seconds) * random.uniform(0.85, 1.25)
+                    logger.info(f"[{tag}-LOOP] Sleeping {_active_sleep/60:.1f} minutes (jittered) before next cycle...")
                     logger.info("-" * 50)
                     # Wait before next cycle
-                    await asyncio.sleep(interval_seconds)
+                    await asyncio.sleep(_active_sleep)
 
             except asyncio.CancelledError:
                 logger.info(f"[{tag}-LOOP] Loop CANCELLED after {cycle_count} cycles")

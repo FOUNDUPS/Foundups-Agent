@@ -1,5 +1,9 @@
 # Video Indexer Interface
 
+## `StudioAskIndexer` Modular Decomposition (`src/studio_ask_parsing.py`, `src/studio_ask_reframe_runner.py`, `src/studio_indexing_cycle.py`) — 2026-12-29
+
+- `studio_ask_indexer.py` (`2,487` LOC) re-exports `AskResult`, `StudioAskParsingMixin`, `execute_highlight_metadata_repair`, `execute_no_ad_reframe_and_appeal`, `run_video_indexing_cycle`, and `run_indexing_daemon` across `studio_ask_parsing.py` (`695` LOC), `studio_ask_reframe_runner.py` (`449` LOC), and `studio_indexing_cycle.py` (`586` LOC) with zero breaking changes to callers or `studio_ask_indexer` monkeypatch targets.
+
 ## `studio_ask_seo` Skill & SEO Copy Helpers — 2026-12-24
 
 `modules.ai_intelligence.video_indexer.skillz.studio_ask_seo.seo_engine` (re-exporting canonical pure helpers from `src.copy_review`):
