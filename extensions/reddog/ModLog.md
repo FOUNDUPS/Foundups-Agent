@@ -1,3 +1,7 @@
+## 2026-12-29 — 2026 YouTube `/@handle/live` player markers & priority live anchor runtime digest sync (`YT-DAE-S23`)
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`91274e915397ba5a4dfdadbf7b652cf157c010b34385986ebaa0b398e75d14b4`) in `backend_compatibility_constants.js` (`1,565` runtime files unchanged) after updating `no_quota_stream_checker.py` and `no_quota_antibot_pacing.py`. WSP 11, 22, 50, 71, 97.
+
 ## 2026-12-29 — Blood v0.0.26 Pilots #3 & #4 + `dae_wsp15_spool.py` WSP 62 split runtime digest sync (`YT-BLOOD-S02`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`476400207f5920abb158c2ac148148182b5914145272fed680cc6f59b8ed11d6`) and `MAX_RUNTIME_FILES` (`1564 -> 1565`) in `backend_compatibility_constants.js` after extracting `dae_wsp15_spool.py` (`dae_vitals.py` `1,651 -> 928` LOC) and wiring live `Blood v0.0.26` WASM kernels across `headless_video_orchestrator`, `stream_resolver`, `livechat`, `video_comments`, and `youtube_shorts_scheduler`. WSP 11, 22, 50, 62, 71, 97.
