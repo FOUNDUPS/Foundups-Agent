@@ -10,6 +10,7 @@ import re
 import sys
 from typing import Any, Mapping, Sequence
 
+from .actionable_audit_handoff import audit_actionable_audits, verify_actionable_audit_handoff
 from .core import ErrorPattern, Improvement, PatternType
 
 
@@ -283,6 +284,8 @@ def audit(snapshot: dict) -> list[ErrorPattern]:
 
     _audit_work_orders(snapshot, work, counts)
     reconcile_merged_pr_vs_kitchen_tickets(work, prs, counts=counts)
+    if "actionable_audits" in snapshot:
+        audit_actionable_audits(snapshot, work, counts)
 
     for rows in menu.values():
         if len(rows) != 1:

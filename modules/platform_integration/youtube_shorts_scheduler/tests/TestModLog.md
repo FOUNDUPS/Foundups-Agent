@@ -1,3 +1,7 @@
+## 2026-12-29 — `YouTubeStudioDOM` `StudioEarningsAppealMixin` characterization parity (`YT-DAE-MODULARITY-20261228` S01)
+
+- Added `test_dom_earnings_appeal_characterization.py` (4 cases) verifying all 91 `YouTubeStudioDOM` methods, exact signatures for the 4 extracted appeal/metadata methods, `inspect_earnings_notice_state` schema, `submit_no_ad_earnings_appeal` guards & happy path, and `save_verified_metadata` / `save_reframed_metadata_and_appeal` short-circuit & chain contracts pre- and post-extraction. WSP 5, 22, 62, 97.
+
 ## 2026-12-29 — Live `Blood v0.0.26` WASM relative view-cohort & 24h/7d RSI lift parity (`YT-BLOOD-S03`)
 
 - Verified `test_relative_view_rsi_layer4.py`, `test_workload_priority_layer7.py`, and `test_layer11_daemon_memex_wsp15_spool.py` pass alongside `headless_video_orchestrator/tests/test_blood_wasm_kernel.py::test_pilot5_relative_view_cohort_and_rsi_lift_window_wasm_parity` (`156` differential parity trials across `wasm/yt_dae_kernel.wasm` and `low_view_recovery.py`). WSP 5, 15, 22, 48, 71, 97.

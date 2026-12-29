@@ -1,3 +1,7 @@
+## 2026-12-29 — `StudioEarningsAppealMixin` (`dom_earnings_appeal.py`) WSP 62 extraction (`YT-DAE-MODULARITY-20261228` S01)
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`75953565d3c84e863e39867e9f02bce79e28e0b5800c4f7c124cadced6c988ee`) and `MAX_RUNTIME_FILES` (`1568 -> 1569`) in `backend_compatibility_constants.js` after extracting `dom_earnings_appeal.py` (`350` LOC) from `dom_automation.py` (`4,761 -> 4,428` LOC). WSP 11, 22, 50, 62, 71, 97.
+
 ## 2026-12-29 — `Blood v0.0.26` Pilot #5 view-cohort WASM kernel & `studio_ask_indexer.py` WSP 62 decomposition (`YT-BLOOD-S03`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`5796db580e02902a185576bd3514962921c53ac37555621cc27d77708c50693e`) and `MAX_RUNTIME_FILES` (`1565 -> 1568`) in `backend_compatibility_constants.js` after decomposing `studio_ask_indexer.py` (`4,229 -> 2,487` LOC) into `studio_ask_parsing.py`, `studio_ask_reframe_runner.py`, and `studio_indexing_cycle.py`, and wiring `Blood v0.0.26` Pilot #5 (`yt_dae_view_cohort`, `yt_dae_rsi_lift_window`) across `blood_wasm_kernel.py` and `low_view_recovery.py`. WSP 11, 22, 50, 62, 71, 97.

@@ -60,6 +60,23 @@ The audit does not connect to providers or infer approval from account access.
 * `verify_claim_mirror_recovery(...)`: enforces simultaneous new-claim single-winner
   CAS, single legacy mirror recovery with `required_revision` + readback, ambiguous
   claim refusal, and forged/stale release rejection.
+* `actionable_audits` / `verify_actionable_audit_handoff(...)` (`src/actionable_audit_handoff.py`,
+  `PHASE_6_RSI_CORRECTION`): strictly read-only detector (`work_authority=False`,
+  zero raw ID leakage) catching `actionable_audit_without_executable_handoff`
+  (`CAN-YT-MODULARITY-DEBT-20261227`), deduplicating only canonically equivalent
+  repeated receipts while failing closed in both arrival orders on conflicting
+  duplicate receipts sharing an ID, returning `UNKNOWN`
+  (`actionable_audit_authority_unknown`) when work authority is unavailable,
+  protecting existing `CLAIMED` rows, blocking self-certified receipts
+  (`actionable_audit_self_certified`), and requiring unique consistent non-author
+  reviewer identity across all top-level and nested (`independent_review`/`review`)
+  row and receipt aliases, explicit exact `reviewed_ticket == ticket_id` matching
+  the work index and row, and consistent qualified immutable 40-char lowercase hex
+  Git SHAs across `candidate_sha`/`head_sha`/`reviewed_sha` (and `source_sha` when
+  present) for `DONE` rows (`actionable_audit_independent_acceptance_missing`;
+  bare boolean `independent_acceptance=True`, `"unassigned"`/placeholder reviewers,
+  conflicting or unsupported nested structures, and arbitrary non-SHA revisions are
+  rejected).
 
 Exit 0 means no exceptions were detected in the supplied snapshot. Exit 1
 returns aggregate WRE ErrorPattern records. Exit 2 rejects malformed input.

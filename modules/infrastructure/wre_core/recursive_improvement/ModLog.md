@@ -10,6 +10,29 @@ Track development progress and changes for the WSP 48 Recursive Self-Improvement
 
 ## Change Log
 
+### 2026-12-29 - Tighten `actionable_audit_handoff.py` duplicate-conflict order invariance & nested receipt review rejection (`YT-DAE-MODULARITY-20261228` S01 review remediation)
+
+- Hardened `audit_actionable_audits`, `_extract_nested_review_maps`, `_row_has_independent_acceptance`, and `_build_verified_work_index` in `src/actionable_audit_handoff.py` per `0102-CODEX-PC` independent reviews (`60d875e81a` & `14929c20dc` rechecks) so:
+  - Receipt deduplication checks canonical equivalence across all receipts sharing a dedupe ID (`audit_id`/`receipt_id`/`id`) **before** collapsing, keeping equivalent `[R, R]` idempotent while failing closed order-invariantly on `[R, C]` and `[C, R]` conflicting duplicates.
+  - Nested review structures (`independent_review`/`review`) on both `receipt` and `row` are validated identically against all author/reviewer, verdict, ticket, and SHA-40 invariants (rejecting nested self-review, nested `FAIL`, and unsupported keys/containers).
+  - `DONE` acceptance requires explicit `reviewed_ticket == ticket_id` matching the work index and row, non-placeholder reviewer distinct from all owner/author/claimant aliases, and lowercase 40-hex Git SHAs (`^[0-9a-f]{40}$`) consistent across all target/reviewed and `source_sha` fields.
+- Added 5 `kitchen_audit.audit` cases, the 16-case adversarial matrix, and order-invariant conflicting-duplicate + nested-receipt-review regressions (`36` tests total in `tests/test_kitchen_audit.py`). WSP 22, 48, 50, 97.
+
+### 2026-12-28 - YT-DAE-MODULARITY-20261228 PHASE_6_RSI_CORRECTION (`CAN-YT-MODULARITY-DEBT-20261227`)
+
+- Added read-only sibling module `src/actionable_audit_handoff.py` (178 lines,
+  `work_authority=False`, zero raw ID leakage) and wired optional
+  `snapshot["actionable_audits"]` handling into `src/kitchen_audit.py` (999 lines,
+  remaining `< 1000`).
+- Detects `actionable_audit_without_executable_handoff`, deduplicates repeated
+  receipts, fails closed to `UNKNOWN` on unavailable work authority, preserves
+  existing `CLAIMED` rows, blocks self-certified completion receipts, and requires
+  independent acceptance before closing linked `DONE` tickets.
+- Added `test_actionable_audit_without_executable_handoff_rsi_regression` in
+  `tests/test_kitchen_audit.py` (33 cases passing) feeding Trash Can RSI learning
+  records (`learning_only=True`, `dispatch_authority=False`, `deletion_action=False`).
+- Reconciled `INTERFACE.md`, `ModLog.md`, and `tests/README.md`. (WSP 22/48/50/62/97)
+
 ### 2026-12-13 - RD-WORKORDER-INTEGRITY-20261213 + KITCHEN-SCHEMA-RSI-20261212 (Phase 2)
 
 - Added `reconcile_merged_pr_vs_kitchen_tickets()` in `src/kitchen_audit.py` and

@@ -495,3 +495,13 @@ skips it with `cadence_live_unqualified` until independent timezone and occupied
 receipts exist. Allocation/planning rejects unknown Studio timezone or any slot
 whose local date differs from its ET date (including Asia/Tokyo). This prevents
 clock-only conversion from silently publishing on the wrong calendar date.
+
+## Earnings-Appeal Mixin Boundary (`YT-DAE-MODULARITY-20261228` S01)
+
+`src/dom_earnings_appeal.py::StudioEarningsAppealMixin` owns the four YouTube Studio
+"No ad earnings" and verified-metadata methods inherited by `YouTubeStudioDOM`
+(`src/dom_automation.py`): `inspect_earnings_notice_state`,
+`submit_no_ad_earnings_appeal`, `save_verified_metadata`, and
+`save_reframed_metadata_and_appeal`. All public import paths, method names,
+signatures, lazy `.video_policy` guards, and return schemas remain unchanged on
+`YouTubeStudioDOM`.

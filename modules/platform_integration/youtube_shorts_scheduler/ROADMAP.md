@@ -262,6 +262,20 @@ The date/time fields are not always aria-labeled inputs until clicked. Current s
 
 ---
 
+## `YT-DAE-MODULARITY-20261228` — Reconciled Inventory & WSP 15 Decomposition Sequence
+
+Baseline `d358eaa03` -> `origin/main` `3aec49c83436315f4b9561ebeea0c83bb344cbe7` (post-`YT-DAE-S21c`, PR #2636).
+Reconciled across all 13 YouTube DAE modules (698 tracked `.py`, 322 non-test prod `.py`): **11** prod files `>= 1500` LOC (7 top-level core candidates + 3 omitted `d358` files + `comment_engagement_dae.py` newly crossed in S19–S21b). **0** `wsp_62_exemptions.yaml` files exist across those modules (no manufactured exemptions).
+
+| Slice | Target | LOC (`3aec49c834`) | WSP 15 / Status |
+|---|---|---:|---|
+| **S01** | `dom_automation.py` -> `dom_earnings_appeal.py` (`StudioEarningsAppealMixin`) + `PHASE_6_RSI_CORRECTION` (`actionable_audit_handoff.py`) | 4,761 -> 4,428 (-333) | **P1 / IN REVIEW** (rebased onto `f133e1dd78`; distinct-reviewer & revision gate hardened) |
+| S02 | `dom_automation.py` schedule picker / cycle break (`reschedule_open_set_save -> content_page_scheduler`) | 4,428 | Queued (breaks 3 lazy cycles) |
+| **S03** | `studio_ask_indexer.py` -> `studio_ask_parsing.py` (`695`L) + `studio_ask_reframe_runner.py` (`449`L) + `studio_indexing_cycle.py` (`586`L) (`YT-BLOOD-S03` `#2648`) | 4,229 -> 2,487 (-1,742) | **`MERGED_VERIFIED_MAIN` (`97b5937080`)** |
+| S04 | `scheduler.py` public `VideoIndexerService` contract (remove 5 private `StudioAskIndexer` reach-ins) | 2,090 | Queued (breaks 5 lazy cycles) |
+| S05 | Post-S21c `video_comments` (`intelligent_reply_generator.py` 2,974, `comment_processor.py` 1,920, `comment_engagement_dae.py` 1,635) & `livechat` (`multi_channel_coordinator.py` 1,708, `message_processor.py` 1,527) | — | Queued (`dae_vitals.py` 1,651->928 `#2646`, `no_quota_stream_checker.py` 1,537->1,338 `#2640`, `youtube_menu.py` 1,515->963 `#2648` already `MERGED_VERIFIED_MAIN`; `Blood v0.0.26` Pilots #1–#5 live) |
+| S06 | `auto_moderator_dae.py` (3,122 -> `studio_browser_helpers.py` / `video_lab_phase_runner.py` / `youtube_dae_heartbeat.py`) & `scripts/launch.py` (2,112) | 3,122 / 2,112 | Queued (requires AST-harness coordination) |
+
 ## Last Updated
 
-**V0.8.9** (2026-01-18): Full cake validated; scheduler control plane added; launcher tab focus hardened
+**V0.8.10** (2026-12-28): `YT-DAE-MODULARITY-20261228` S01 extracted `StudioEarningsAppealMixin` (`dom_earnings_appeal.py`) from `dom_automation.py` (4,761 -> 4,428 LOC) with full signature and behavior parity.
