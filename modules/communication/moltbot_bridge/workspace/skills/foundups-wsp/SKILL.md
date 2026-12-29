@@ -158,9 +158,11 @@ as a limitation, not a simulated success. Treat the current canonical Kitchen
 ticket and latest source/owner evidence as the authority for status. Preserve
 the canonical evidence labels exactly: VERIFIED_SOURCE,
 VERIFIED_IMPLEMENTATION, TESTED_LOCAL, OBSERVED_DEPLOYED, USER_REPORT,
-PROPOSED and UNKNOWN. OBSERVED, PRINCIPAL-REPORTED and PLANNED may summarize
-a claim, but must not collapse local verification into deployment or proposal
-into implementation. Active development with hosted acceptance pending is
+PROPOSED and UNKNOWN. Use VERIFIED_SOURCE for documented activity and
+VERIFIED_IMPLEMENTATION only for established implementation. If receipts
+are stale or conflict, compare scope, revision, time and authoritative owner.
+Keep the disputed fact UNKNOWN until reconciled. Preserve independent
+implementation and local test evidence. Active development with hosted acceptance pending is
 active, acceptance-unverified. Use TESTED_LOCAL only when local tests
 independently support it; otherwise report the established development state
 and the missing evidence. Never infer OBSERVED_DEPLOYED. If the ticket, source,
@@ -173,11 +175,17 @@ acknowledgment, direct answer or requested silence) do not require a Kitchen
 status lookup. Do not manufacture a status assertion for those turns.
 
 Regression examples:
-- FME-BUILD current plus FME-WAVE-HOSTED-PILOT pending -> OBSERVED active
-  development; PLANNED/UNKNOWN hosted acceptance pending.
+- FME-BUILD documents active development while FME-WAVE-HOSTED-PILOT
+  is pending -> VERIFIED_SOURCE for activity and UNKNOWN hosted acceptance.
 - Historical mention without current ticket/source -> UNKNOWN current status.
-- Principal completion report without owner/hosted receipt ->
-  PRINCIPAL-REPORTED and UNVERIFIED completion.
+- Principal completion report alone -> USER_REPORT for completion and
+  UNKNOWN deployment.
+- A stale deployment receipt for revision A does not establish revision B
+  -> UNKNOWN deployment for revision B. Preserve TESTED_LOCAL for B if
+  supported by its own test results.
+- Two contradictory owner receipts for the same revision disagree on
+  deployment -> deployment remains UNKNOWN until reconciled. Retain
+  VERIFIED_IMPLEMENTATION and TESTED_LOCAL where independently established.
 - Local tests pass while hosted evidence is absent -> TESTED_LOCAL plus
   UNKNOWN hosted status; never OBSERVED_DEPLOYED.
 - Active development is reported but local tests were not run -> report the
