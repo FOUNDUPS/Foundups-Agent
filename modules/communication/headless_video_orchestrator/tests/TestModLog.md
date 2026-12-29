@@ -1,5 +1,9 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-29 - Blood S02 selector reconciliation with S03
+
+Offline test_blood_wasm_kernel.py: 53 passed including Pilot 5 parity, nullable cohort cutoffs, RSI flags and deltas, raw/base64 PCM, timeout and cancellation. No resident or provider activation.
+
 ## 2026-12-29 — `Blood v0.0.26` Pilot #5 channel-relative view cohort & 24h/7d RSI lift WASM parity suite (`YT-BLOOD-S03`)
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py -o addopts=""`
