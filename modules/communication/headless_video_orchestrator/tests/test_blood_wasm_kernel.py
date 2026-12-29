@@ -164,6 +164,32 @@ def test_blood_wasm_differential_parity_across_all_four_kernels():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for live WASM execution")
+def test_pcm_batch_omitted_hop_uses_runner_default_for_raw_and_base64_payloads():
+    # The direct runner's omitted/zero hop is one sample.  A clipped 480-sample
+    # frame therefore returns one result per sample; validation must not apply
+    # the high-level scan wrapper's 1600-sample default to these batch items.
+    pcm = struct.pack("<480h", *([32767, -32768] * 240))
+
+    raw = run_blood_wasm_batch(
+        [{"op": "pcm16_scan", "silence_rms_bp": 500}], pcm_payload=pcm
+    )
+    encoded = run_blood_wasm_batch([{
+        "op": "pcm16_scan",
+        "pcm_b64": base64.b64encode(pcm).decode("ascii"),
+        "silence_rms_bp": 500,
+    }])
+    explicit_wrapper_hop = run_blood_wasm_batch([{
+        "op": "pcm16_scan",
+        "hop_samples": 1600,
+        "silence_rms_bp": 500,
+    }], pcm_payload=pcm)
+
+    assert raw == [[480, 480]]
+    assert encoded == [[480, 480]]
+    assert explicit_wrapper_hop == [[0, 0]]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for live WASM execution")
 def test_dec28_task12762_bot_storm_replay_via_blood_wasm():
     # Replay 35 consecutive 60s Chrome (UnDaoDu) machine stalls through verified WASM kernel
     now_ms = 1_000_000
@@ -583,3 +609,323 @@ def test_pilot5_relative_view_cohort_and_rsi_lift_window_wasm_parity(tmp_path):
 
 
 
+
+
+@pytest.mark.parametrize("requested,configured,live,expected", [
+    ("auto", "python", "1", False),
+    ("wasm", "python", "1", False),
+    ("python", "wasm", "1", False),
+    ("auto", "auto", "1", True),
+    ("auto", "wasm", "1", True),
+    ("auto", "auto", "0", False),
+    ("wasm", "auto", "1", True),
+    *(("wasm", "wasm", off, False) for off in ("0", "False", " NO ", "off")),
+])
+def test_selector_precedence(monkeypatch, requested, configured, live, expected):
+    from modules.communication.headless_video_orchestrator.src import blood_wasm_kernel as kernel
+
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED", raising=False)
+    monkeypatch.setenv("YT_BLOOD_KERNEL_BACKEND", configured)
+    monkeypatch.setenv("YT_BLOOD_WASM_LIVE", live)
+    monkeypatch.setattr(shutil, "which", lambda _: "synthetic-node")
+    engine = kernel._BloodWasmLiveStreamEngine()
+    assert engine._should_use_wasm(requested) is expected
+    if expected:
+        return
+    monkeypatch.setattr(kernel, "_LIVE_ENGINE", engine)
+    monkeypatch.setattr(engine, "_ensure_worker_locked", lambda: pytest.fail("worker started"))
+    monkeypatch.setattr(kernel, "run_blood_wasm_batch", lambda *a, **kw: pytest.fail("batch started"))
+    monkeypatch.delenv("YT_BLOOD_KERNEL_CDYLIB", raising=False)
+    assert kernel.is_reply_publishable_live("Thanks!", backend=requested) == kernel.py_is_reply_publishable("Thanks!")
+    assert kernel.scan_pcm16_speech_windows(bytes(65536), backend=requested, wasm_path="unused") == (0, 0)
+
+
+@pytest.mark.parametrize("requested", ["wasm", "auto"])
+def test_selector_worker_failure(monkeypatch, requested):
+    from modules.communication.headless_video_orchestrator.src import blood_wasm_kernel as kernel
+
+    monkeypatch.setenv("YT_BLOOD_KERNEL_BACKEND", "auto")
+    monkeypatch.setenv("YT_BLOOD_WASM_LIVE", "1")
+    engine = kernel._BloodWasmLiveStreamEngine()
+    monkeypatch.setattr(engine, "_should_use_wasm", lambda _: True)
+    monkeypatch.setattr(engine, "_ensure_worker_locked", lambda: None)
+    if requested == "wasm":
+        with pytest.raises(RuntimeError):
+            engine.call_op({}, backend=requested)
+    else:
+        assert engine.call_op({}, backend=requested) == (False, None)
+
+
+def test_selector_env_wasm_respects_effect_guard(monkeypatch):
+    from modules.communication.headless_video_orchestrator.src import blood_wasm_kernel as kernel
+
+    monkeypatch.setenv("YT_BLOOD_KERNEL_BACKEND", "wasm")
+    monkeypatch.setenv("YT_BLOOD_WASM_LIVE", "1")
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setattr(kernel, "run_blood_wasm_batch", lambda *a, **kw: pytest.fail("batch started"))
+    assert not kernel._LIVE_ENGINE._should_use_wasm("auto")
+    assert kernel.scan_pcm16_speech_windows(bytes(65536), wasm_path="unused") == (0, 0)
+
+@pytest.mark.parametrize("response", [
+    b'{"ok":true}\n', b'{"ok":true,"result":[]}\n',
+    b'{"ok":true,"result":[false,0]}\n', b'{"ok":true,"result":[-1,0]}\n',
+    b'{"ok":true,"result":["0",0]}\n', b'not-json\n', b"",
+])
+@pytest.mark.parametrize("backend", ["wasm", "auto"])
+def test_stream_invalid_pcm_result_is_not_wasm_success(monkeypatch, response, backend):
+    import io
+    from types import SimpleNamespace
+    from modules.communication.headless_video_orchestrator.src import blood_wasm_kernel as kernel
+
+    monkeypatch.setenv("YT_BLOOD_KERNEL_BACKEND", "auto")
+    monkeypatch.setenv("YT_BLOOD_WASM_LIVE", "1")
+    engine = kernel._BloodWasmLiveStreamEngine()
+    proc = SimpleNamespace(stdin=io.BytesIO(), stdout=io.BytesIO(response),
+                           poll=lambda: None, kill=lambda: None, wait=lambda timeout: 0)
+    monkeypatch.setattr(engine, "_should_use_wasm", lambda _: True)
+    monkeypatch.setattr(engine, "_ensure_worker_locked", lambda: proc)
+    if backend == "wasm":
+        with pytest.raises((RuntimeError, ValueError)):
+            engine.call_op({"op": "pcm16_scan"}, backend=backend)
+        assert engine.snapshot()["python_fallback_calls"] == 0
+    else:
+        assert engine.call_op({"op": "pcm16_scan"}, backend=backend) == (False, None)
+        assert engine.snapshot()["python_fallback_calls"] == 1
+    assert engine.snapshot()["wasm_calls"] == 0
+
+
+def test_stream_valid_pcm_result_counts_wasm_only(monkeypatch):
+    import io
+    from types import SimpleNamespace
+    from modules.communication.headless_video_orchestrator.src import blood_wasm_kernel as kernel
+
+    engine = kernel._BloodWasmLiveStreamEngine()
+    proc = SimpleNamespace(stdin=io.BytesIO(), stdout=io.BytesIO(b'{"ok":true,"result":[0,0]}\n'),
+                           poll=lambda: None, kill=lambda: None, wait=lambda timeout: 0)
+    monkeypatch.setattr(engine, "_should_use_wasm", lambda _: True)
+    monkeypatch.setattr(engine, "_ensure_worker_locked", lambda: proc)
+    assert engine.call_op({"op": "pcm16_scan"}, backend="wasm") == (True, [0, 0])
+    assert engine.snapshot()["wasm_calls"] == 1
+    assert engine.snapshot()["python_fallback_calls"] == 0
+
+
+def test_stream_hung_reply_has_bounded_timeout_and_close(monkeypatch):
+    import io
+    import threading
+    import time
+    from types import SimpleNamespace
+    from modules.communication.headless_video_orchestrator.src import blood_wasm_kernel as kernel
+
+    release = threading.Event()
+    started = threading.Event()
+    killed = threading.Event()
+    class HungOutput:
+        def readline(self, *args):
+            started.set()
+            release.wait(2.0)
+            return b'{"ok":true,"result":[0,0]}\n'
+        def close(self):
+            release.set()
+    proc = SimpleNamespace(stdin=io.BytesIO(), stdout=HungOutput(),
+                           poll=lambda: 0 if killed.is_set() else None,
+                           kill=lambda: (killed.set(), release.set()),
+                           wait=lambda timeout: 0)
+    engine = kernel._BloodWasmLiveStreamEngine()
+    monkeypatch.setattr(engine, "_should_use_wasm", lambda _: True)
+    monkeypatch.setattr(engine, "_ensure_worker_locked", lambda: proc)
+    engine._proc = proc
+    monkeypatch.setattr(kernel, "_STREAM_TIMEOUT_SEC", 0.1, raising=False)
+    begin = time.monotonic()
+    try:
+        with pytest.raises((RuntimeError, TimeoutError)):
+            engine.call_op({"op": "pcm16_scan"}, backend="wasm")
+        assert time.monotonic() - begin < 0.8
+        assert started.is_set() and killed.is_set()
+        assert engine.snapshot()["wasm_calls"] == 0
+        assert engine.snapshot()["stream_worker_alive"] is False
+    finally:
+        release.set()
+        engine.close()
+
+def test_stream_close_cancels_inflight_worker(monkeypatch):
+    import io
+    import threading
+    import time
+    from types import SimpleNamespace
+    from modules.communication.headless_video_orchestrator.src import blood_wasm_kernel as kernel
+
+    started = threading.Event()
+    killed = threading.Event()
+    errors = []
+    class HungOutput:
+        def readline(self, *args):
+            started.set()
+            killed.wait(3.0)
+            return b""
+        def close(self):
+            killed.set()
+    proc = SimpleNamespace(stdin=io.BytesIO(), stdout=HungOutput(),
+                           poll=lambda: 0 if killed.is_set() else None,
+                           kill=killed.set, wait=lambda timeout: 0)
+    engine = kernel._BloodWasmLiveStreamEngine()
+    engine._proc = proc
+    monkeypatch.setattr(engine, "_should_use_wasm", lambda _: True)
+    monkeypatch.setenv("YT_BLOOD_KERNEL_BACKEND", "auto")
+    monkeypatch.setenv("YT_BLOOD_WASM_LIVE", "1")
+    def invoke():
+        try:
+            engine.call_op({"op": "pcm16_scan"}, backend="wasm")
+        except Exception as exc:
+            errors.append(exc)
+    caller = threading.Thread(target=invoke, daemon=True)
+    caller.start()
+    assert started.wait(1)
+    begin = time.monotonic()
+    try:
+        engine.close()
+        caller.join(0.5)
+        assert time.monotonic() - begin < 1.0
+        assert not caller.is_alive() and killed.is_set()
+        assert len(errors) == 1 and "cancel" in str(errors[0]).lower()
+        assert engine.snapshot()["wasm_calls"] == 0
+        assert not engine.snapshot()["stream_worker_alive"]
+    finally:
+        killed.set()
+        caller.join(1)
+
+
+@pytest.mark.parametrize("response,op,valid", [
+    (b'{"ok":true,"results":[[0,0]]}', "pcm16_scan", True),
+    (b'{"ok":true,"results":[null]}', "slot_solver", True),
+    (b'{"ok":true,"results":[[]]}', "pcm16_scan", False),
+    (b'{"ok":true,"results":[]}', "pcm16_scan", False),
+    (b'{"ok":true,"results":[[0,0],[0,0]]}', "pcm16_scan", False),
+    (b'{"ok":true}', "pcm16_scan", False),
+])
+def test_batch_result_count_and_shape_fail_closed(monkeypatch, response, op, valid):
+    import json
+    from types import SimpleNamespace
+    from modules.communication.headless_video_orchestrator.src import blood_wasm_kernel as kernel
+
+    monkeypatch.setattr(kernel, "verify_blood_wasm_artifact",
+                        lambda _: {"wasm_path": "synthetic", "sha256": "synthetic", "wasm_bytes": 42})
+    monkeypatch.setattr(shutil, "which", lambda _: "synthetic-node")
+    response = json.dumps({**json.loads(response), "sha256": "synthetic", "wasm_bytes": 42}).encode()
+    monkeypatch.setattr(kernel.subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=response))
+    if valid:
+        assert len(kernel.run_blood_wasm_batch([{"op": op}])) == 1
+    else:
+        with pytest.raises(RuntimeError):
+            kernel.run_blood_wasm_batch([{"op": op}])
+
+@pytest.mark.parametrize("result", [[4, 481], [0, 2**32], [2**32, 0]])
+def test_pcm_counts_are_bounded_by_payload_in_stream_and_batch(monkeypatch, result):
+    import io
+    import json
+    from types import SimpleNamespace
+    from modules.communication.headless_video_orchestrator.src import blood_wasm_kernel as kernel
+
+    engine = kernel._BloodWasmLiveStreamEngine()
+    pcm = bytes(960)
+    item = {"op": "pcm16_scan", "pcm_b64": base64.b64encode(pcm).decode(), "hop_samples": 160}
+    proc = SimpleNamespace(stdin=io.BytesIO(), stdout=io.BytesIO(json.dumps({"ok": True, "result": result}).encode() + b"\n"),
+                           poll=lambda: 0, kill=lambda: None, wait=lambda timeout: 0)
+    engine._proc = proc
+    monkeypatch.setattr(engine, "_should_use_wasm", lambda _: True)
+    monkeypatch.setattr(engine, "_ensure_worker_locked", lambda: proc)
+    with pytest.raises(RuntimeError):
+        engine.call_op(item, backend="wasm")
+    assert engine.snapshot()["wasm_calls"] == 0
+    monkeypatch.setattr(kernel, "verify_blood_wasm_artifact",
+                        lambda _: {"wasm_path": "synthetic", "sha256": "synthetic", "wasm_bytes": 42})
+    monkeypatch.setattr(shutil, "which", lambda _: "synthetic-node")
+    monkeypatch.setattr(kernel.subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=json.dumps({"ok": True, "results": [result], "sha256": "synthetic", "wasm_bytes": 42}).encode()))
+    with pytest.raises(RuntimeError):
+        kernel.run_blood_wasm_batch([{"op":"pcm16_scan","hop_samples":160}], pcm_payload=pcm)
+
+
+def test_stream_readiness_requires_exact_artifact_identity(monkeypatch):
+    import io
+    import json
+    import threading
+    from types import SimpleNamespace
+    from modules.communication.headless_video_orchestrator.src import blood_wasm_kernel as kernel
+
+    engine = kernel._BloodWasmLiveStreamEngine()
+    killed = threading.Event()
+    response = {"ok": True, "event": "ready", "sha256": "other", "wasm_bytes": 1}
+    output = io.BytesIO(json.dumps(response).encode() + b"\n" + b'{"ok":true,"result":[0,0]}\n')
+    proc = SimpleNamespace(stdin=io.BytesIO(), stdout=output, poll=lambda: 0 if killed.is_set() else None,
+                           kill=killed.set, wait=lambda timeout: 0)
+    monkeypatch.setattr(shutil, "which", lambda _: "synthetic-node")
+    monkeypatch.setattr(kernel, "verify_blood_wasm_artifact",
+                        lambda: {"wasm_path":"synthetic", "sha256":"expected", "wasm_bytes":42})
+    monkeypatch.setattr(kernel.subprocess, "Popen", lambda *a, **kw: proc)
+    with pytest.raises(RuntimeError):
+        engine.call_op({"op":"pcm16_scan"}, backend="wasm")
+    assert killed.is_set()
+    assert engine.snapshot()["wasm_calls"] == 0
+
+
+def test_forced_stream_cancel_does_not_reclassify_after_live_flag_change(monkeypatch):
+    import io
+    import threading
+    from types import SimpleNamespace
+    from modules.communication.headless_video_orchestrator.src import blood_wasm_kernel as kernel
+
+    engine = kernel._BloodWasmLiveStreamEngine()
+    started = threading.Event()
+    killed = threading.Event()
+    errors, results = [], []
+    class HungOutput:
+        def readline(self, *args):
+            started.set()
+            killed.wait(3)
+            return b""
+        def close(self):
+            killed.set()
+    proc = SimpleNamespace(stdin=io.BytesIO(), stdout=HungOutput(),
+                           poll=lambda: 0 if killed.is_set() else None,
+                           kill=killed.set, wait=lambda timeout: 0)
+    engine._proc = proc
+    monkeypatch.setattr(engine, "_ensure_worker_locked", lambda: proc)
+    monkeypatch.setenv("YT_BLOOD_KERNEL_BACKEND", "auto")
+    monkeypatch.setenv("YT_BLOOD_WASM_LIVE", "1")
+    def invoke():
+        try:
+            results.append(engine.call_op({"op":"pcm16_scan"}, backend="wasm"))
+        except Exception as exc:
+            errors.append(exc)
+    caller = threading.Thread(target=invoke, daemon=True)
+    caller.start()
+    assert started.wait(1)
+    try:
+        monkeypatch.setenv("YT_BLOOD_WASM_LIVE", "0")
+        engine.close()
+        caller.join(1)
+        assert not caller.is_alive()
+        assert len(errors) == 1 and not results
+        assert engine.snapshot()["python_fallback_calls"] == 0
+    finally:
+        killed.set()
+        caller.join(1)
+
+
+@pytest.mark.parametrize("op,good,bad", [
+    ("view_cohort", [[None, None], [1, None], [2, 3]],
+     [None, [None, 1], [True, 1], [3, 2], [2, None], [1, 0xFFFFFFFF]]),
+    ("rsi_lift_window", [[0, 0], [3, 0], [5, 2], [7, 1]],
+     [None, [1], [True, 0], [2, 0], [1, 1], [5, 0], [7, -1], [7, 1 << 32]]),
+])
+def test_pilot5_result_contract(op, good, bad):
+    from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+        _validated_kernel_result,
+    )
+
+    for value in good:
+        assert _validated_kernel_result({"op": op}, value) == value
+    for value in bad:
+        with pytest.raises(RuntimeError, match=op):
+            _validated_kernel_result({"op": op}, value)

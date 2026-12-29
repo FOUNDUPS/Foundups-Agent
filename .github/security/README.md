@@ -1,3 +1,7 @@
+## 2026-12-29 - Blood S02 selector on Pilot 5
+
+Only the kernel digest changed in scripts/reddog_backend_manifest.json relative to 97b5937080. LF SHA-256 1f63ce6e6d64fcf88417cac3b54a08e67d255253246fa04ba1d72c60bd3b5ff0 to 4d5b091c44a38e16382a7567016f26f71660e11e92298c46fad7ff438da775dc. Renewed 39 existing reviewed manifest checksum bindings with identical path, rule, line number and line bytes. Independent review required. No policy changes.
+
 ## 2026-12-29 — RedDog backend manifest digest renewal (`YT-BLOOD-S03` Blood Pilot #5 & `studio_ask_indexer.py` WSP 62 split)
 
 Extracts `studio_ask_parsing.py`, `studio_ask_reframe_runner.py`, and `studio_indexing_cycle.py` from `studio_ask_indexer.py` (`4,229 -> 2,487` LOC; `1,565 -> 1568` runtime files) and wires `Blood v0.0.26` Pilot #5 (`yt_dae_view_cohort`, `yt_dae_rsi_lift_window`), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `9fabf5641d4f776d9788897ed8ea024270acf070a571767e7979201667f79afb` (`origin/main` `826f83d6f8`) to `1f63ce6e6d64fcf88417cac3b54a08e67d255253246fa04ba1d72c60bd3b5ff0` (canonical digest `5796db580e02902a185576bd3514962921c53ac37555621cc27d77708c50693e`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical in content to `origin/main` at their deterministic shifted line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6917` -> `6956` total). No scanner rules, exclusions, or workflow gates changed.
