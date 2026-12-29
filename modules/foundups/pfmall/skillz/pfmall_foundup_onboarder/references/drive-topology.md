@@ -18,6 +18,11 @@ not parents of the FoundUp. Link to a shared canonical source instead of
 duplicating it. Keep historical archives under their existing owner unless the
 task specifically authorizes a move.
 
+The [FMA-01 definitions](../../../../docs/FOUNDUPS_MASTER_ARCHITECTURE.md#public-foundups-mall-and-personal-mall)
+identify which Mall a working record serves. A folder role describes its
+purpose. Source permissions govern access to its contents, and the release
+owner approves each public projection.
+
 ## Logical roles and provider folders
 
 Resolve an existing account, Drive, root and CURRENT folder by stable ID,
