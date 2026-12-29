@@ -300,7 +300,7 @@ def _assert_manifest_digest_pin(generated: dict[str, object]) -> None:
         'modules/infrastructure/idle_automation/src/resident_reconcile_schedule_adapter.py',
     ):
         assert resident_member in generated['required_runtime_files']
-    assert digest == "5796db580e02902a185576bd3514962921c53ac37555621cc27d77708c50693e"
+    assert digest == "bd06b33767973cb58373509ce10e49b8bdee2083451e8e3e461d03598636b6c4"
     constants = (
         REPO_ROOT / "extensions/reddog/backend_compatibility_constants.js"
     ).read_text(encoding="utf-8")

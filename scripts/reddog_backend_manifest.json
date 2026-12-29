@@ -1943,7 +1943,7 @@
     "modules/communication/headless_video_orchestrator/src/__init__.py": "dd4de2454e82d70e9f45172f89ba8a6395f5fc5355b528957a73c24ebb643f11",
     "modules/communication/headless_video_orchestrator/src/antifafm_song_catalog.py": "93932e40295a697c32daea4c1e9a70b0e34ac258b040767c0824bdb7824139b6",
     "modules/communication/headless_video_orchestrator/src/antifafm_staging.py": "26b51e226c8ba7e81466481c29dfb7094b32644c2ab7ae985962e1c11692d25a",
-    "modules/communication/headless_video_orchestrator/src/blood_wasm_kernel.py": "3f6bb6b43020fb3efd806eb24ac4efe7efa93056a99bc5587e08ded1bab80dcb",
+    "modules/communication/headless_video_orchestrator/src/blood_wasm_kernel.py": "002f6499fd8fea6ac2b4111b67ab6efcf11a2b99fe3c4e5f3ebc92048c087bf6",
     "modules/communication/headless_video_orchestrator/src/condensed_stage_renderer.py": "9891b5eddc9fe4440ea33127dc6469c33c2e1ba9bcf041d3db6ace86cb408d99",
     "modules/communication/headless_video_orchestrator/src/historical_emergence.py": "de0e05025b0185c15b85a213ba624c2051d61b91244c82564e87465d9f4c789d",
     "modules/communication/headless_video_orchestrator/src/lego_music_video_factory.py": "4ac9a48ad77129d2c658cc852bbba1e3c45bab0f0a1dd465aa08037cce3146ce",

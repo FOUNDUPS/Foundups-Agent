@@ -6,7 +6,7 @@ Enforces WSP 71 supply-chain and capability boundaries and WSP 91 §3.0 lifecycl
      (`0` host imports — Section ID 2 absent) before executing `wasm/yt_dae_kernel.wasm`.
   2. Executes YouTube DAE policy state machines (Pilots #1, #3, #4) and 16kHz PCM16 DSP scans
      (Pilot #2) inside a hermetically empty `WebAssembly.Instance(mod, {})` sandbox via an
-     EOF-bound persistent JSONL worker (`< 0.2ms` per call in live DAEmon runtime; `0` orphan risk).
+     persistent JSONL worker with bounded pipe I/O and process shutdown.
   3. Automatically uses 100% bit-identical pure-Python parity oracles inside offline unit suites
      (`PYTEST_CURRENT_TEST`) and `EffectGuard` (`PYTHON_DOTENV_DISABLED=1`) unless `backend="wasm"`.
 """
@@ -20,14 +20,107 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import queue
 import re
 import shutil
 import struct
 import subprocess
 import threading
+import time
 from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
 _SUBPROCESS_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_STREAM_TIMEOUT_SEC = 5.0
+_STREAM_CLOSE_TIMEOUT_SEC = 1.0
+_STREAM_MAX_REPLY_BYTES = 65536
+
+
+def _bounded_stream_io(action, *, timeout: float, cancel: Optional[threading.Event] = None):
+    """Bound blocking pipe operations on Windows and POSIX; caller kills the child on failure."""
+    outcome = queue.Queue(maxsize=1)
+
+    def run():
+        try:
+            outcome.put_nowait((True, action()))
+        except Exception as exc:
+            outcome.put_nowait((False, exc))
+
+    if cancel is not None and cancel.is_set():
+        raise RuntimeError("Blood WASM stream cancelled")
+    threading.Thread(target=run, name="blood-wasm-pipe", daemon=True).start()
+    deadline = time.monotonic() + timeout
+    while True:
+        if cancel is not None and cancel.is_set():
+            raise RuntimeError("Blood WASM stream cancelled")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Blood WASM stream I/O timed out")
+        try:
+            ok, result = outcome.get(timeout=min(remaining, 0.05))
+        except queue.Empty:
+            continue
+        if cancel is not None and cancel.is_set():
+            raise RuntimeError("Blood WASM stream cancelled")
+        if not ok:
+            raise result
+        return result
+
+
+def _validated_kernel_result(item: Mapping[str, Any], result: Any, pcm_payload: bytes = b"") -> Any:
+    """Validate JSON representation and input-dependent PCM counts before recording success."""
+    op = str(item.get("op") or "unknown")
+    bit_widths = {
+        "rectify": (8, 8, 48), "scrape_gate": (16, 48),
+        "spool": (8, 8, 8, 8, 32), "pcm16_scan": (32, 32),
+        "slot_solver": (31, 16, 16),
+    }
+    if op == "slot_solver" and result is None:
+        return result  # Explicit null is the kernel's no-slot verdict.
+    if op == "view_cohort":
+        valid = isinstance(result, list) and len(result) == 2 and all(
+            v is None or (type(v) is int and 0 < v < 0xFFFFFFFF) for v in result
+        )
+        if valid:
+            low, high = result
+            valid = (low in (None, 1) if high is None else low is not None and low <= high)
+    elif op == "rsi_lift_window":
+        valid = isinstance(result, list) and len(result) == 2 and all(
+            type(v) is int and 0 <= v < (1 << 32) for v in result
+        )
+        if valid:
+            flags, delta = result
+            valid = flags in (0, 1, 3, 5, 7) and bool(flags & RSI_POSITIVE_LIFT) == (delta > 0)
+    elif op in bit_widths:
+        widths = bit_widths[op]
+        valid = (
+            isinstance(result, list) and len(result) == len(widths)
+            and all(type(value) is int and 0 <= value < (1 << bits)
+                    for value, bits in zip(result, widths))
+        )
+        if valid and op == "pcm16_scan":
+            encoded = item.get("pcm_b64")
+            frame = base64.b64decode(encoded, validate=True) if encoded else pcm_payload
+            # The zero-import batch runner coerces an omitted `hop_samples` to
+            # WASM u32 zero, and the kernel treats that value as its direct
+            # batch default of one sample.  High-level scan wrappers pass their
+            # own explicit hop (1600 by default), so do not borrow that wrapper
+            # default when validating a raw/base64 batch item.
+            hop_raw = item.get("hop_samples")
+            hop = max(1, int(hop_raw)) if hop_raw is not None else 1
+            windows = (len(frame) // 2) // hop
+            valid = result[0] <= windows and result[1] <= windows * hop
+    elif op in {"reply_publishable", "quote_grounded"}:
+        valid = type(result) is bool
+    elif op == "presave_policy":
+        valid = type(result) is int and 0 <= result <= POLICY_SCHEDULE_INVALID_OR_PAST
+    elif op == "review_gate":
+        valid = type(result) is int and 0 <= result <= REVIEW_UNAVAILABLE_OR_INVALID
+    else:
+        valid = False
+    if not valid:
+        raise RuntimeError("Blood WASM returned invalid result for " + op)
+    return result
+
 
 EXPECTED_WASM_SHA256 = "e415dd7abd811a85b8a9bb4e942b778a85fd72fd4ebe267741f985ad28959dc4"
 EXPECTED_WASM_BYTES = 21485
@@ -536,36 +629,58 @@ def run_blood_wasm_batch(
         creationflags=_SUBPROCESS_FLAGS,
     )
     resp = json.loads(proc.stdout.decode("utf-8"))
-    if not isinstance(resp, dict) or resp.get("ok") is not True:
-        raise RuntimeError("Blood WASM runner returned invalid payload")
-    return list(resp["results"])
+    if (not isinstance(resp, dict) or resp.get("ok") is not True
+            or resp.get("sha256") != verified["sha256"]
+            or type(resp.get("wasm_bytes")) is not int
+            or resp["wasm_bytes"] != verified["wasm_bytes"]):
+        raise RuntimeError("Blood WASM runner returned invalid artifact identity or payload")
+    results = resp.get("results")
+    if not isinstance(results, list) or len(results) != len(items):
+        raise RuntimeError("Blood WASM runner returned invalid batch result count")
+    return [_validated_kernel_result(item, result, pcm_payload)
+            for item, result in zip(items, results)]
+
+
+def _resolve_backend(backend: str) -> str:
+    """Python vetoes WASM in either selector. Live-off also covers direct PCM batches."""
+    requested = (backend or "auto").strip().lower() or "auto"
+    configured = os.getenv("YT_BLOOD_KERNEL_BACKEND", "auto").strip().lower() or "auto"
+    if "python" in (requested, configured):
+        return "python"
+    mode = configured if requested == "auto" else requested
+    if mode != "ctypes" and os.getenv("YT_BLOOD_WASM_LIVE", "1").strip().lower() in {"0", "false", "no", "off"}:
+        return "python"
+    return mode
 
 
 class _BloodWasmLiveStreamEngine:
-    """EOF-bound persistent stdio JSONL WASM worker (`< 0.2ms` per call; 0 orphan risk on parent exit)."""
+    """Persistent stdio JSONL WASM worker with bounded pipe exchange and cleanup."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
+        self._closing = threading.Event()
         self._proc: Optional[subprocess.Popen[bytes]] = None
         self._wasm_calls = 0
         self._python_fallback_calls = 0
         self._ops: Dict[str, int] = {}
 
     def _should_use_wasm(self, backend: str) -> bool:
-        mode = (backend or os.getenv("YT_BLOOD_KERNEL_BACKEND", "auto")).strip().lower()
-        if mode == "python":
+        mode = _resolve_backend(backend)
+        if mode not in {"auto", "wasm"}:
             return False
-        if mode == "wasm":
+        if (backend or "").strip().lower() == "wasm":
             return True
         if os.getenv("PYTHON_DOTENV_DISABLED") == "1" or "PYTEST_CURRENT_TEST" in os.environ:
             return False
-        if os.getenv("YT_BLOOD_WASM_LIVE", "1").strip().lower() in {"0", "false", "no", "off"}:
-            return False
+        if mode == "wasm":
+            return True
         return shutil.which("node") is not None
 
     def _ensure_worker_locked(self) -> Optional[subprocess.Popen[bytes]]:
-        if self._proc is not None and self._proc.poll() is None:
-            return self._proc
+        if self._proc is not None:
+            if self._proc.poll() is None:
+                return self._proc
+            self._close_locked(force=True)
         node_exe = shutil.which("node")
         if not node_exe:
             return None
@@ -577,18 +692,25 @@ class _BloodWasmLiveStreamEngine:
             stderr=subprocess.DEVNULL,
             creationflags=_SUBPROCESS_FLAGS,
         )
+        self._proc = proc  # Failed readiness must also be cleaned up.
         assert proc.stdout is not None
-        ready_line = proc.stdout.readline()
-        ready = json.loads(ready_line.decode("utf-8")) if ready_line else {}
-        if not isinstance(ready, dict) or ready.get("ok") is not True or ready.get("event") != "ready":
-            proc.kill()
-            proc.wait(timeout=2)
-            raise RuntimeError("Blood WASM stream worker failed readiness handshake")
-        self._proc = proc
+        ready_line = _bounded_stream_io(
+            lambda: proc.stdout.readline(_STREAM_MAX_REPLY_BYTES),
+            timeout=_STREAM_TIMEOUT_SEC, cancel=self._closing,
+        )
+        ready = json.loads(ready_line.decode("utf-8")) if ready_line and ready_line.endswith(b"\n") else {}
+        if (not isinstance(ready, dict) or ready.get("ok") is not True or ready.get("event") != "ready"
+                or ready.get("sha256") != verified["sha256"]
+                or type(ready.get("wasm_bytes")) is not int
+                or ready["wasm_bytes"] != verified["wasm_bytes"]):
+            raise RuntimeError("Blood WASM stream worker failed artifact readiness handshake")
         return proc
 
     def call_op(self, item: Mapping[str, Any], *, backend: str = "auto") -> Tuple[bool, Any]:
         op_name = str(item.get("op") or "unknown")
+        # Capture the failure contract before dispatch; later config changes cannot turn a
+        # failed mandatory in-flight WASM operation into Python fallback.
+        required_wasm = _resolve_backend(backend) == "wasm"
         if not self._should_use_wasm(backend):
             with self._lock:
                 self._python_fallback_calls += 1
@@ -596,48 +718,73 @@ class _BloodWasmLiveStreamEngine:
             return (False, None)
         with self._lock:
             try:
+                if self._closing.is_set():
+                    raise RuntimeError("Blood WASM stream cancelled")
                 proc = self._ensure_worker_locked()
                 if proc is None or proc.stdin is None or proc.stdout is None:
-                    self._python_fallback_calls += 1
-                    return (False, None)
+                    raise RuntimeError("Blood WASM worker unavailable")
                 payload = json.dumps(dict(item), separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
-                proc.stdin.write(payload)
-                proc.stdin.flush()
-                line = proc.stdout.readline()
+                def exchange():
+                    proc.stdin.write(payload)
+                    proc.stdin.flush()
+                    return proc.stdout.readline(_STREAM_MAX_REPLY_BYTES)
+                line = _bounded_stream_io(exchange, timeout=_STREAM_TIMEOUT_SEC, cancel=self._closing)
                 if not line:
                     raise RuntimeError("EOF from Blood WASM stream worker")
+                if not line.endswith(b"\n"):
+                    raise RuntimeError("Incomplete or oversized Blood WASM reply")
                 resp = json.loads(line.decode("utf-8"))
-                if not isinstance(resp, dict) or resp.get("ok") is not True:
-                    raise RuntimeError(str(resp.get("error") or "wasm_op_failed"))
+                if not isinstance(resp, dict) or resp.get("ok") is not True or "result" not in resp:
+                    raise RuntimeError("Blood WASM stream worker returned invalid payload")
+                result = _validated_kernel_result(item, resp["result"])
                 self._wasm_calls += 1
                 self._ops[op_name] = self._ops.get(op_name, 0) + 1
-                return (True, resp.get("result"))
+                return (True, result)
             except Exception:
-                self._close_locked()
-                if (backend or "").strip().lower() == "wasm":
+                self._close_locked(force=True)
+                if required_wasm:
                     raise
                 self._python_fallback_calls += 1
+                self._ops[op_name] = self._ops.get(op_name, 0) + 1
                 return (False, None)
 
-    def _close_locked(self) -> None:
+    def _close_locked(self, *, force: bool = False) -> None:
         proc = self._proc
-        self._proc = None
         if proc is None:
             return
         try:
-            if proc.stdin is not None:
-                proc.stdin.close()
-            proc.wait(timeout=2)
+            if proc.poll() is None:
+                if force:
+                    proc.kill()
+                elif proc.stdin is not None:
+                    _bounded_stream_io(proc.stdin.close, timeout=_STREAM_CLOSE_TIMEOUT_SEC)
+            proc.wait(timeout=_STREAM_CLOSE_TIMEOUT_SEC)
         except Exception:
             try:
-                proc.kill()
-                proc.wait(timeout=1)
+                if proc.poll() is None:
+                    proc.kill()
+                proc.wait(timeout=_STREAM_CLOSE_TIMEOUT_SEC)
             except Exception:
-                pass
+                # Never start another worker while termination of this one is unverified.
+                self._closing.set()
+                raise RuntimeError("Blood WASM worker termination unverified")
+        self._proc = None
+        for pipe in (proc.stdin, proc.stdout):
+            if pipe is not None:
+                try:
+                    _bounded_stream_io(pipe.close, timeout=_STREAM_CLOSE_TIMEOUT_SEC)
+                except Exception:
+                    pass  # Child exit confirmed; never wait indefinitely on pipe cleanup.
 
     def close(self) -> None:
-        with self._lock:
+        self._closing.set()  # Wake in-flight bounded pipe I/O before taking the lock.
+        if not self._lock.acquire(timeout=_STREAM_TIMEOUT_SEC + 4 * _STREAM_CLOSE_TIMEOUT_SEC):
+            raise TimeoutError("Blood WASM stream close timed out; admission remains blocked")
+        try:
             self._close_locked()
+            self._closing.clear()
+        finally:
+            self._lock.release()
 
     def snapshot(self) -> Dict[str, Any]:
         with self._lock:
@@ -895,7 +1042,7 @@ def scan_pcm16_speech_windows(
     wasm_path: Optional[str | Path] = None,
 ) -> Tuple[int, int]:
     """Scan 16kHz PCM16 audio for speech windows and clipping via Blood (`wasm`/`ctypes`) or Python fallback."""
-    mode = (backend or os.getenv("YT_BLOOD_KERNEL_BACKEND", "auto")).strip().lower()
+    mode = _resolve_backend(backend)
     cdylib_path = os.getenv("YT_BLOOD_KERNEL_CDYLIB", "").strip()
 
     if mode == "ctypes" or (mode == "auto" and cdylib_path and Path(cdylib_path).is_file()):
@@ -905,12 +1052,8 @@ def scan_pcm16_speech_windows(
         packed = int(lib.yt_dae_pcm16_scan(ctypes.c_char_p(pcm_le), len(pcm_le), int(hop_samples), int(silence_rms_bp)))
         return (packed >> 32, packed & 0xFFFF_FFFF)
 
-    if mode == "wasm" or (
-        mode == "auto"
-        and os.getenv("PYTHON_DOTENV_DISABLED") != "1"
-        and len(pcm_le) >= 65536
-        and shutil.which("node") is not None
-    ):
+    eligible = mode == "wasm" or (mode == "auto" and len(pcm_le) >= 65536)
+    if eligible and _LIVE_ENGINE._should_use_wasm(backend):
         if wasm_path is not None:
             res = run_blood_wasm_batch(
                 [{"op": "pcm16_scan", "hop_samples": int(hop_samples), "silence_rms_bp": int(silence_rms_bp)}],
@@ -925,7 +1068,7 @@ def scan_pcm16_speech_windows(
                 "hop_samples": int(hop_samples),
                 "silence_rms_bp": int(silence_rms_bp),
             },
-            backend="wasm",
+            backend=backend,
         )
         if used_wasm and isinstance(res, list) and len(res) == 2:
             return (int(res[0]), int(res[1]))

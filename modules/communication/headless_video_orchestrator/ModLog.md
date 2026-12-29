@@ -4,6 +4,10 @@
 **Domain**: `communication/`  
 **WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 71, WSP 84, WSP 91, WSP 97, WSP 99
 
+## 2026-12-29 - Blood S02 selector reconciliation with S03
+
+Honor explicit Python and live vetoes, bound worker shutdown and cancellation, verify readiness and validate typed results before success. Preserve Pilot 5 cohort and RSI exports and their result semantics. Direct PCM defaults to hop 1, wrapper to 1600. Offline qualification only.
+
 ## 2026-12-29 — `Blood v0.0.26` Pilot #5 (Channel-Relative View-Sweet-Spot RSI Cohort & 24h/7d Lift Kernel — `YT-BLOOD-S03`)
 
 - Added **Pilot #5** (`blood/yt_dae_kernel/view_cohort.blood` + `view_cohort_tests.blood`): `yt_dae_view_cohort` (in-place `u32` Shell sort + exact integer-rational channel-relative lower/upper cohort cutoff solver with `pkg/verify` `ViewCohortModel` `Verdict.Proved` and `hardcoded_100_lockin` mutation gate proving `1,000`-floor vs `100,000`-top channels never freeze low-cohort rotation) and `yt_dae_rsi_lift_window` (`>= 24h` / `>= 7d` RSI view-velocity maturity & positive delta gate), passing `14/14` `blood test --engine vm` proofs/suites (`0` lint findings) and compiling `--release --opt z` to `wasm/yt_dae_kernel.wasm` (`21,485` bytes, SHA-256 `e415dd7abd811a85b8a9bb4e942b778a85fd72fd4ebe267741f985ad28959dc4`, `0` host imports).
