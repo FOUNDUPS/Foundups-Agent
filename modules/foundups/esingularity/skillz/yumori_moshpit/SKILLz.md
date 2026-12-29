@@ -36,7 +36,7 @@ execution, token, routing, financial, credential, or governance authority.
 Maintain two distinct logs without relying on chat memory:
 
 - **YUMORI.me Moshpit** = campaign history and monk activity.
-- **0102 Moshpit** = agent operations, errors, repairs, confidence failures, reusable rules, and RED DOG CANDIDATE lessons.
+- **Private 03** = operational learning, repairs, confidence failures, reusable rules and RED DOG CANDIDATE lessons.
 
 Do not duplicate an event into both logs unless the same campaign event also produced a meaningful agent-learning incident.
 
@@ -61,12 +61,18 @@ The canonical Moshpit is a native Google Doc. Content mutations must use the nat
 - If the bounded native Docs write also fails or the target/revision cannot be proven, keep exactly one pending projection delta for the next authorized run. Do not create a parallel ledger and do not replay provider-side campaign actions merely to repair the log.
 - After every successful mutation, immediately read back the canonical Doc and verify target identity, revision advance, exact event presence, duplicate absence, date-anchor integrity, same-day reverse chronology, and the next day boundary.
 
-## Private 0102 Moshpit native write parity
+## Private operations evidence and ownership
 
-The native Google Docs write-path guard above applies **equally to both** the canonical YUMORI campaign Moshpit and the private `0102 Moshpit — Agent Learning & Action Log`. The private learning log is an existing native Google Doc, not a generic Drive file or a second repository ledger.
+Keep project evidence in its existing Moshpit and operational learning in private 03. Record principal decisions once in 01. Keep 00 for active work pointers.
+
+Only the exact Drive 00 ACTIVE row controls ownership under live 00B. Reread it, then use requiredRevisionId to record CLAIMED, claimant, task, JST time and required capability in one edit. Preserve parent status and other claims. Read back the exact owner and scope before work. On conflict or uncertain outcome, stop and reread. Never seize a live claim. Reassignment requires verified release, independently authorized transfer or qualified recovery with history preserved. Keep one recipient-free unsent Gmail recipe per order. Preserve direct and legacy receipts without creating a worker Gmail claim.
+
+Keep historical 00A immutable. Hold archival until the installed writer and operator qualify and cutover is explicitly approved. Only for verified full completion, write the verbatim original ACTIVE row and full receipt once to the authorized owner-only sequential volume. Read back exact bytes and SHA-256, then verify the matching index entry by order, record location and digest. On uncertain acknowledgement reconcile both before retry, reuse matching records and hold conflicts. Only after both readbacks may the authorized owner remove that exact unchanged row under requiredRevisionId and verify removal. Keep partial orders active with owner and next action.
+
+Apply the native Docs guard above to both campaign and private operations evidence.
 
 - Resolve the exact private Doc ID, active tab, current revision and insertion point from live provider readback. Confirm editor access but do not infer a permanent lock or content-policy prohibition from a rejected generic Drive/file mutation.
-- Deduplicate the proposed learning entry against the current document before writing. Insert one bounded entry using native Google Docs `documents.batchUpdate` (or an equivalent native Docs content-edit operation), with revision control when available.
+- Deduplicate the proposed learning entry against the current document before writing. Insert one bounded entry using native Google Docs `documents.batchUpdate` (or an equivalent native Docs content-edit operation), with requiredRevisionId and a fresh read on conflict.
 - Read back the exact entry, target document/tab and advanced revision. Verify the entry appears once and preserves neighboring content and the private log's newest-first structure.
 - If the write fails, retain the **exact returned connector error code/message**, operation class, target surface and whether mutation was confirmed absent. Do not invent an explanation or retry through a generic Drive/file/library mutation.
 - After one bounded native Docs failure, leave one pending learning-log delta; do not create a parallel log or replay the underlying Gmail/CRM transaction. Reconcile the pending delta against the live private Doc before a later authorized retry.
@@ -81,7 +87,7 @@ owners; link rather than duplicating them into the activity stream. Check the
 actual destination audience before including a link or identifier. A private
 source does not become shareable merely because its existence is logged.
 
-The newest-first rule applies to project/case activity and the private 0102
+The newest-first rule applies to project/case activity and the private 03
 learning log. It does not reverse generic Red Dog conversation history; that
 surface retains its own conversation-order contract. This Skillz is an operator
 contract, not evidence of a running Docs writer or authorized runtime source.
@@ -97,7 +103,7 @@ Write to **YUMORI.me Moshpit** when the event materially answers “what happene
 - submission, appointment, deadline, routing outcome, legal consultation, media activity;
 - material document/publication milestone that changes campaign state.
 
-Write to **0102 Moshpit** when the event primarily answers “what did 0102 learn or repair?” Examples:
+Write to **private 03 operations log** when the event primarily answers “what did 0102 learn or repair?” Examples:
 
 - routing/data-integrity failure;
 - incorrect assumption or stale state;
@@ -107,7 +113,7 @@ Write to **0102 Moshpit** when the event primarily answers “what did 0102 lear
 - workflow change or new generalized operating rule;
 - RED DOG CANDIDATE extraction.
 
-Routine successful checks and ordinary bookkeeping do not belong in 0102 Moshpit.
+Routine successful checks and ordinary bookkeeping do not belong in private 03 operations log.
 
 ## Universal Moshpit projection contract (2026-11-11)
 
@@ -142,7 +148,7 @@ YUMORI.me Moshpit is grouped by Asia/Tokyo calendar date and is **reverse chrono
 
 A verified outbound email can belong in YUMORI.me Moshpit when it materially advances the campaign, even though the transaction also lives in Email Log.
 
-Pure no-send escalation, queue reconciliation, formula repair, integrity checks, or operator telemetry belong in 0102 Moshpit, not the campaign timeline, unless 012 explicitly asks to promote the event into campaign history.
+Pure no-send escalation, queue reconciliation, formula repair, integrity checks, or operator telemetry belong in private 03 operations log, not the campaign timeline, unless 012 explicitly asks to promote the event into campaign history.
 
 When 012 explicitly requests actionable project intake, retain its compact
 factual intake/status receipt in that project's existing Moshpit, including
@@ -257,7 +263,7 @@ For a current-day write, verify the whole current-day block after mutation, not 
 
 ## 0102 learning promotion
 
-If the write reveals a structural weakness, insert one concise entry at its evidence-based newest-first position in the private `0102 Moshpit — Agent Learning & Action Log` with root cause, generalized rule, concrete prompt/skill/code change, next test, and RED DOG CANDIDATE when repeated or structural.
+If the write reveals a structural weakness, insert one concise entry at its evidence-based newest-first position in the private 03 operations log with root cause, generalized rule, concrete prompt/skill/code change, next test, and RED DOG CANDIDATE when repeated or structural.
 
 ## Scheduled correspondence integration
 

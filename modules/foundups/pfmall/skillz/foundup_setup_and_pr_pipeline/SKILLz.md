@@ -65,7 +65,7 @@ Read live 00B, the Fractal Mall Guide and `moshpit-recursive-wave` first.
 Use the [onboarder](../pfmall_foundup_onboarder/SKILLz.md) to resolve
 identity and [topology](../pfmall_foundup_onboarder/references/drive-topology.md)
 to check parents and permissions. Check the existing root queue, project
-record, unsent claim register and repository before creating anything.
+record and repository before creating anything. Preserve unresolved legacy holds.
 
 `ACTIVE 0102 TICKET QUEUE` sits at the top of `00 — 0102 Moshpit` (active-only,
 inside the 256 KB read window). Treat a stale or truncated snapshot as
@@ -75,14 +75,9 @@ rather than duplicating; require an owner, verifiable deliverable and next
 action, and keep one edit-in-place recipient-free Prometheus recipe keyed by
 stable `draft_id` across rotating `message_id` values.
 
-Scan the delimited active queue bottom up. Select the oldest eligible `OPEN`
-row. Break ties by WSP 15 priority then higher score. Respect holds, existing
-claims and review-only roles. Follow live 00B: check the single unsent
-`0102 Ticket` Gmail draft (claim-only; never send), prepend and verify your
-claim line (`<TICKET_ID> | <AGENT> | <TIMESTAMP_JST> | <TASK>`) and verify
-readback, then record `CLAIMED`, claimant and claim time on the exact `ACTIVE`
-row in `00 — 0102 Moshpit` with revision control. **Do not strike the row on
-claim.** Preserve all other claims and verify readback.
+Select eligible work under live 00B §3a by capability, priority and actual access. Include unclaimed or released OPEN/READY work and actionable unclaimed or released BLOCKED/VERIFY slices only within their next action and gate. Preserve independent review and security responsibilities.
+
+Only the exact Drive 00 ACTIVE row controls ownership under live 00B. Reread it, then use requiredRevisionId to record CLAIMED, claimant, task, JST time and required capability in one edit. Preserve parent status and other claims. Read back the exact owner and scope before work. On conflict or uncertain outcome, stop and reread. Never seize a live claim. Reassignment requires verified release, independently authorized transfer or qualified recovery with history preserved. Keep one recipient-free unsent Gmail recipe per order. Preserve direct and legacy receipts without creating a worker Gmail claim. Do not strike the row on claim.
 
 Written status is authoritative (`OPEN`/`READY` blue, `CLAIMED` yellow,
 `VERIFY` purple for explicit `review_state=PENDING` keeping stored lifecycle
@@ -122,9 +117,8 @@ verify playback before marking narration done.
 
 1. Record intent once in the 012 Mosh Pit and use one work order in `00 — 0102 Moshpit`.
    For a new dish, link one recipient-free Gmail Prometheus draft as the recipe;
-   the existing `0102 Ticket` draft is the claim register, not a delivery
-   receipt. Never send either draft as part of claiming. Keep sensitive source
-   evidence and private links in Drive.
+   use `0102 Ticket` only for eligible direct Little Dog or legacy receipts.
+   Never send workflow drafts. Keep sensitive evidence and links in Drive.
 2. Under [WSP_10 §9A](../../../../../WSP_framework/src/WSP_10_State_Save_Protocol.md),
    an authorized Work/cloud worker can push a scoped public-safe branch and
    open its draft PR directly. It is a proposal for Codex to taste, not a second
@@ -172,7 +166,7 @@ Only the authorized reviewer can merge. Daily GitHub audits are read-only.
 | Decision, failing check or owner conflict | Update the same item with the blocker and next action. |
 | Closed without merge | Check for a replacement. Do not mark delivered. |
 | Squash or merge | Verify the PR merge SHA on the target branch and check the resulting build. The old head need not be an ancestor after a squash. |
-| Delivery verified (Receipt-Bound 00A Closeout) | A Gmail strike or `[RELEASED]` mark is a closeout candidate, never proof by itself. Separate implementation, acceptance and release holds (`auto_close_allowed=False` while held scopes remain; never delete records to lower counts). After verifying the deliverable and project Moshpit receipt, prepend the closeout receipt (verbatim original claim line and original `ACTIVE` row) to the private recipient-free `00A — 0102 Kitchen Closeout Archive` draft (never send) and verify readback first. Only then remove your own verified released claim line from `0102 Ticket` (keeping it claim-only and leaving other agents' live claims untouched) and read back. When the root ticket's full scope is complete, remove only the finished row from `ACTIVE 0102 TICKET QUEUE` in `00 — 0102 Moshpit` and record historical rollups in `00A — Kitchen History Archive`. For multi-slice, blocked, or delegated work, clear only the finished slice's released claim to `00A` while retaining the root `OPEN` or `BLOCKED` row in `00` with owner and next action. No separate routine completion post. |
+| Delivery verified (Receipt-Bound 00A Closeout) | Keep project evidence in its existing Moshpit and operational learning in private 03. Record principal decisions once in 01. Keep 00 for active work pointers. Keep historical 00A immutable. Hold archival until the installed writer and operator qualify and cutover is explicitly approved. Only for verified full completion, write the verbatim original ACTIVE row and full receipt once to the authorized owner-only sequential volume. Read back exact bytes and SHA-256, then verify the matching index entry by order, record location and digest. On uncertain acknowledgement reconcile both before retry, reuse matching records and hold conflicts. Only after both readbacks may the authorized owner remove that exact unchanged row under requiredRevisionId and verify removal. Keep partial orders active with owner and next action. A merge or Gmail strike alone proves no completion. Keep `auto_close_allowed=False` during holds. Follow 00B step 6 separately for owner-only direct or legacy Gmail cleanup, verifying the unsent archive before removing the exact released mirror and reading back. |
 
 For example, a merged slide-deck PR does not finish a new game or ordering
 prototype that uses its artwork. Keep that implementation ticket open.
@@ -205,5 +199,5 @@ they do not grant write/claim authority or replace Drive/Gmail authorization):
   [kitchen_wave_adapter.py](../../../../communication/moltbot_bridge/src/kitchen_wave_adapter.py),
   [kitchen_wave_dual_run.py](../../../../communication/moltbot_bridge/src/kitchen_wave_dual_run.py),
   and [wave_host_kitchen.py](../../wave_host_kitchen.py) (`HELD_EXTERNAL_GATES`;
-  Drive and Gmail remain authoritative until independently accepted migration
+  Drive ACTIVE alone controls claims. Existing adapters remain held until independent review
   and explicit cutover approval).
