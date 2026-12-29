@@ -59,6 +59,17 @@ from .antifafm_song_catalog import (
     discover_antifafm_songs,
 )
 from .lego_music_video_factory import render_antifafm_music_video
+from .blood_wasm_kernel import (
+    EXPECTED_WASM_BYTES,
+    EXPECTED_WASM_SHA256,
+    py_evaluate_channel_spool,
+    py_evaluate_rectify_stall,
+    py_evaluate_scrape_gate,
+    py_scan_pcm16_speech_windows,
+    run_blood_wasm_batch,
+    scan_pcm16_speech_windows,
+    verify_blood_wasm_artifact,
+)
 from .video_lab_bridge import (
     EditorialSegmentSpec,
     EndCardSpec,
@@ -132,4 +143,13 @@ __all__ = [
     "AntifaFMSongRotationLedger",
     "discover_antifafm_songs",
     "render_antifafm_music_video",
+    "EXPECTED_WASM_BYTES",
+    "EXPECTED_WASM_SHA256",
+    "py_evaluate_channel_spool",
+    "py_evaluate_rectify_stall",
+    "py_evaluate_scrape_gate",
+    "py_scan_pcm16_speech_windows",
+    "run_blood_wasm_batch",
+    "scan_pcm16_speech_windows",
+    "verify_blood_wasm_artifact",
 ]

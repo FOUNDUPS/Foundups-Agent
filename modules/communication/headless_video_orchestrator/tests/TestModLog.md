@@ -1,5 +1,10 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-29 — Verified `Blood v0.0.26` freestanding WebAssembly policy & 16kHz PCM16 DSP kernel suite (`YT-BLOOD-S01`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py -o addopts=""`
+Scope: Added `test_blood_wasm_kernel.py` verifying fail-closed `wasm/yt_dae_kernel.wasm` SHA-256 integrity (`4fb01f32...`, `5,702` bytes) and tamper rejection, pure-Python & V8 zero-host-import enforcement (`host_imports_count == 0` under `WSP_71`), 181-case randomized differential parity across `yt_dae_rectify_packed`, `yt_dae_scrape_gate_packed`, `yt_dae_spool_packed`, and `yt_dae_pcm16_scan` (`0` divergences), Dec 28 `task-12762` 35-stall + 69-false-live incident replay, and zero-subprocess pure-Python fallback under `PYTHON_DOTENV_DISABLED=1` (`EffectGuard`).
+
 ## 2026-12-27 — Completed LIVE harvester, Studio own-video exporter & multi-channel chronicle integration (`YT-DAE-S18`)
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests modules/platform_integration/youtube_shorts_scheduler/tests/test_s18_multi_channel_live_mashups.py -o addopts=""`

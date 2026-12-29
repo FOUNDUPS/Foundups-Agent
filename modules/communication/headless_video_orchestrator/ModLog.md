@@ -2,7 +2,13 @@
 
 **Module**: `headless_video_orchestrator`  
 **Domain**: `communication/`  
-**WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 84, WSP 91, WSP 97, WSP 99
+**WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 71, WSP 84, WSP 91, WSP 97, WSP 99
+
+## 2026-12-29 — Verified `Blood v0.0.26` Freestanding WebAssembly Policy & 16kHz PCM16 DSP Kernel (`YT-BLOOD-S01`)
+
+- Added reproducible zero-capability (`caps: []`, `test_caps: []`) `Blood v0.0.26` (`5e39bf1df33b`) kernel sources under `blood/yt_dae_kernel/` (`package.blood`, `kernel.blood`, `kernel_tests.blood` with `pkg/verify` exhaustive state-space `Verdict.Proved` + fail-first Dec 28 55-restart mutation gate, `yt_dae_kernel.h`, and `README.md`) plus the compiled freestanding `wasm/yt_dae_kernel.wasm` (`5,702` bytes, SHA-256 `4fb01f325d59a28de892db9b14e9322b35ca20b5009e74dcadb84fef2952c008`, `0` host imports).
+- Added `src/blood_wasm_kernel.py` (`<340` lines per WSP 62) and `src/blood_wasm_runner.mjs` enforcing fail-closed SHA-256 and zero-import WASM binary verification (`WSP_71`) before `new WebAssembly.Instance(mod, {})`, accelerating 16kHz PCM speech-window & clipping scans (`68.7x` WASM / `88.4x` `ctypes` over Python) and exposing `pkg/verify`-proved 3-strike `[DAEMON-RECTIFY]` circuit-breaker, anti-bot scrape gate, and `WSP_15` channel spool evaluation with automatic bit-identical pure-Python fallback under `PYTHON_DOTENV_DISABLED=1` (`EffectGuard`).
+- Added `tests/test_blood_wasm_kernel.py` verifying SHA-256 tamper rejection, zero WASM host imports, 181-item cross-language differential parity (`0` divergences), Dec 28 `task-12762` bot-storm replay, and zero-subprocess `EffectGuard` safety.
 
 ## 2026-12-27 — First-Party Completed LIVE Harvester, Studio Own-Video Exporter & Channel-Dynamic Chronicles (`YT-DAE-S18`)
 
