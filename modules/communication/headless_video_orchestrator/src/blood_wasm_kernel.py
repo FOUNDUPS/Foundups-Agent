@@ -29,8 +29,8 @@ from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
 _SUBPROCESS_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
-EXPECTED_WASM_SHA256 = "9804dbca71331daae23e60691d450e352a11facdbd33ac5a32b87fc43a259845"
-EXPECTED_WASM_BYTES = 24265
+EXPECTED_WASM_SHA256 = "e415dd7abd811a85b8a9bb4e942b778a85fd72fd4ebe267741f985ad28959dc4"
+EXPECTED_WASM_BYTES = 21485
 REQUIRED_WASM_EXPORTS = frozenset({
     "memory",
     "blood_alloc",
@@ -45,6 +45,8 @@ REQUIRED_WASM_EXPORTS = frozenset({
     "yt_dae_reply_publishable",
     "yt_dae_quote_grounded",
     "yt_dae_review_gate",
+    "yt_dae_view_cohort",
+    "yt_dae_rsi_lift_window",
 })
 
 MODULE_ROOT = Path(__file__).resolve().parents[1]
@@ -84,6 +86,11 @@ POLICY_SCHEDULE_INVALID_OR_PAST = 6
 REVIEW_PASSED = 0
 REVIEW_REJECTED = 1
 REVIEW_UNAVAILABLE_OR_INVALID = 2
+
+RSI_WINDOW_IMMATURE = 0
+RSI_WINDOW_24H = 1
+RSI_WINDOW_7D = 2
+RSI_POSITIVE_LIFT = 4
 
 _PROMPT_LEAK_TOKENS = (
     "<|", "|>", "<think", "</think", "[inst]", "[/inst]", "```",
@@ -444,6 +451,57 @@ def py_evaluate_review_gate(*, check_flags: int, relevance_bp: int, coherence_bp
     return REVIEW_REJECTED
 
 
+def pack_views_u32_le(views: Sequence[int]) -> bytes:
+    return b"".join(struct.pack("<I", max(0, min(0xFFFF_FFFE, int(v)))) for v in views)
+
+
+def py_compute_view_cohort_bounds(views: Sequence[int]) -> Tuple[Optional[int], Optional[int]]:
+    if not views:
+        return (None, None)
+    vals = sorted(max(0, min(0xFFFF_FFFE, int(v))) for v in views)
+    n = len(vals)
+    total = sum(vals)
+    min_v, max_v = vals[0], vals[-1]
+    if total == 0:
+        return (1, None)
+    if max_v == min_v:
+        return (min_v, max_v)
+
+    med_x2 = 2 * vals[n // 2] if (n & 1) == 1 else (vals[n // 2 - 1] + vals[n // 2])
+    mean_floor = total // n
+    p75_idx = min(n - 1, int(round(0.75 * (n - 1))))
+    p75_v = vals[p75_idx]
+    upper_cand = max(mean_floor, p75_v)
+
+    if med_x2 > 0:
+        blend_floor = (2 * total + n * med_x2) // (4 * n)
+        cutoff = max(min_v + 1, min(mean_floor, blend_floor))
+    else:
+        cutoff = max(1, mean_floor)
+
+    top_cutoff = max(cutoff, upper_cand)
+    return (int(cutoff), int(top_cutoff))
+
+
+def py_evaluate_rsi_lift_window(
+    *,
+    elapsed_seconds: int,
+    baseline_views: int,
+    current_views: int,
+) -> Tuple[int, int]:
+    if int(elapsed_seconds) < 86400:
+        return (RSI_WINDOW_IMMATURE, 0)
+    flags = RSI_WINDOW_24H
+    if int(elapsed_seconds) >= 604800:
+        flags |= RSI_WINDOW_7D
+    base_v = max(0, int(baseline_views))
+    curr_v = max(0, int(current_views))
+    if curr_v > base_v:
+        flags |= RSI_POSITIVE_LIFT
+        return (flags, curr_v - base_v)
+    return (flags, 0)
+
+
 # ── Batch & Persistent `--stream` Live DAEmon WASM Execution Engine ───────────
 
 
@@ -778,6 +836,53 @@ def evaluate_review_gate_live(
         return res
     return py_evaluate_review_gate(
         check_flags=check_flags, relevance_bp=relevance_bp, coherence_bp=coherence_bp
+    )
+
+
+def compute_view_cohort_bounds_live(
+    views: Sequence[int],
+    *,
+    backend: str = "auto",
+) -> Tuple[Optional[int], Optional[int]]:
+    clean = [max(0, min(0xFFFF_FFFE, int(v))) for v in views]
+    if not clean:
+        return (None, None)
+    used_wasm, res = _LIVE_ENGINE.call_op(
+        {
+            "op": "view_cohort",
+            "views_b64": base64.b64encode(pack_views_u32_le(clean)).decode("ascii"),
+        },
+        backend=backend,
+    )
+    if used_wasm and isinstance(res, list) and len(res) == 2:
+        c0 = None if res[0] is None else int(res[0])
+        c1 = None if res[1] is None else int(res[1])
+        return (c0, c1)
+    return py_compute_view_cohort_bounds(clean)
+
+
+def evaluate_rsi_lift_window_live(
+    *,
+    elapsed_seconds: int,
+    baseline_views: int,
+    current_views: int,
+    backend: str = "auto",
+) -> Tuple[int, int]:
+    used_wasm, res = _LIVE_ENGINE.call_op(
+        {
+            "op": "rsi_lift_window",
+            "elapsed_seconds": max(0, int(elapsed_seconds)),
+            "baseline_views": max(0, min(0xFFFF_FFFE, int(baseline_views))),
+            "current_views": max(0, min(0xFFFF_FFFE, int(current_views))),
+        },
+        backend=backend,
+    )
+    if used_wasm and isinstance(res, list) and len(res) == 2:
+        return (int(res[0]), int(res[1]))
+    return py_evaluate_rsi_lift_window(
+        elapsed_seconds=elapsed_seconds,
+        baseline_views=baseline_views,
+        current_views=current_views,
     )
 
 

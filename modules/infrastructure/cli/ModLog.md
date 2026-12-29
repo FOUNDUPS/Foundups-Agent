@@ -2,6 +2,10 @@
 
 **WSP Compliance**: WSP 22 (ModLog Updates)
 
+## 2026-12-29 — `WSP_62` & `WSP_3` Submenu Extraction from `youtube_menu.py` (`1,515 -> 963` LOC — `YT-BLOOD-S03`)
+
+- Extracted `_handle_video_lab_menu`, `_handle_antifafm_broadcaster_menu`, `_test_all_schemas`, `_test_karaoke_lookup`, `_show_lyrics_cache_stats`, and `_set_schema_signal` into `src/youtube_submenus.py` (`591` LOC, strictly under the `600` LOC `infrastructure` `WSP_62` domain limit), reducing `src/youtube_menu.py` from `1,515` LOC down to `963` LOC (eliminating its `>= 1,500` LOC `WSP_62` hard-limit breach while preserving re-exports). WSP 3, 11, 22, 50, 62, 97.
+
 ## 2026-12-14 — Startup preflight extraction from main.py (WSP 62)
 
 - Extracted `search_with_holoindex`, `run_openclaw_security_preflight`, `run_ironclaw_runtime_preflight`, `run_dependency_security_preflight`, `run_env_hygiene_preflight`, and `run_brain_artifact_preflight` into `src/startup_preflights.py` (383 lines) and `run_connect_wre`, `evaluate_wre_dashboard_health`, and `run_wsp_framework_preflight` into `src/startup_wre_preflights.py` (282 lines), all functions <= 50 lines.

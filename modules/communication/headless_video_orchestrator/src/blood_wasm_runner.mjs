@@ -206,6 +206,41 @@ function evalOp(exp, item, pcmPayload) {
       ) >>> 0
     );
   }
+  if (op === "view_cohort") {
+    const viewsBuf = Buffer.from(item.views_b64 || "", "base64");
+    const ptr = viewsBuf.length > 0 ? exp.blood_alloc(viewsBuf.length, 4) >>> 0 : 0;
+    if (viewsBuf.length > 0 && ptr === 0) {
+      throw new Error("blood_alloc failed for view_cohort");
+    }
+    try {
+      if (viewsBuf.length > 0) {
+        new Uint8Array(exp.memory.buffer, ptr, viewsBuf.length).set(viewsBuf);
+      }
+      const packed = BigInt.asUintN(64, exp.yt_dae_view_cohort(ptr, viewsBuf.length));
+      const cutoff = Number((packed >> 32n) & 0xffffffffn) >>> 0;
+      const topCutoff = Number(packed & 0xffffffffn) >>> 0;
+      return [
+        cutoff === 0xffffffff ? null : cutoff,
+        topCutoff === 0xffffffff ? null : topCutoff,
+      ];
+    } finally {
+      if (ptr) exp.blood_free(ptr, viewsBuf.length);
+    }
+  }
+  if (op === "rsi_lift_window") {
+    const packed = BigInt.asUintN(
+      64,
+      exp.yt_dae_rsi_lift_window(
+        BigInt(item.elapsed_seconds),
+        item.baseline_views >>> 0,
+        item.current_views >>> 0
+      )
+    );
+    return [
+      Number((packed >> 32n) & 0xffffffffn) >>> 0,
+      Number(packed & 0xffffffffn) >>> 0,
+    ];
+  }
   throw new Error(`Unsupported op: ${op}`);
 }
 

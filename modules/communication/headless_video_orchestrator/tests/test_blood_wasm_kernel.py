@@ -479,3 +479,107 @@ def test_persistent_stream_wasm_engine_and_daemon_schema_audit_wiring(tmp_path):
     assert report["schemas"]["daemon_watchdog"]["blood_wasm_kernel"]["ok"] is True
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for live WASM execution")
+def test_pilot5_relative_view_cohort_and_rsi_lift_window_wasm_parity(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+        RSI_POSITIVE_LIFT,
+        RSI_WINDOW_24H,
+        RSI_WINDOW_7D,
+        close_blood_live_engine,
+        compute_view_cohort_bounds_live,
+        evaluate_rsi_lift_window_live,
+        pack_views_u32_le,
+        py_compute_view_cohort_bounds,
+        py_evaluate_rsi_lift_window,
+    )
+    from modules.platform_integration.youtube_shorts_scheduler.src.low_view_recovery import (
+        compute_relative_view_cohort,
+        evaluate_rsi_lift,
+        record_rsi_experiment,
+    )
+
+    rng = random.Random(2026122903)
+    batch_items = []
+    expected = []
+
+    fixed_distributions = [
+        [],
+        [0, 0, 0],
+        [0, 0, 450],
+        [500, 500, 500],
+        [1000, 1200, 5000, 100000],  # 012's exact high-floor case: never lock to <100!
+        [12, 35, 90, 240, 1800, 25000],
+    ]
+    all_dists = list(fixed_distributions)
+    for _ in range(90):
+        length = rng.randint(1, 25)
+        scale = rng.choice([0, 20, 500, 50_000, 1_500_000])
+        dist = [rng.randint(0, scale) for _ in range(length)]
+        all_dists.append(dist)
+
+    for dist in all_dists:
+        batch_items.append({
+            "op": "view_cohort",
+            "views_b64": base64.b64encode(pack_views_u32_le(dist)).decode("ascii"),
+        })
+        c_low, c_high = py_compute_view_cohort_bounds(dist)
+        expected.append([c_low, c_high])
+        rows = [{"video_id": f"vid_{idx:03d}", "views": val} for idx, val in enumerate(dist)]
+        cohort = compute_relative_view_cohort(rows)
+        assert (cohort["cutoff_views"], cohort["top_cutoff_views"]) == (c_low, c_high)
+
+    # Verify 012's high-floor invariant directly through live persistent WASM stream
+    try:
+        hi_cut, hi_top = compute_view_cohort_bounds_live([100000, 1000, 5000, 1200], backend="wasm")
+        assert hi_cut is not None and hi_cut > 1000
+        assert hi_top == 26800  # max(mean=26800, p75=5000) <= 100000
+        w_flags, w_delta = evaluate_rsi_lift_window_live(
+            elapsed_seconds=8 * 86400, baseline_views=1000, current_views=2650, backend="wasm",
+        )
+        assert w_flags == (RSI_WINDOW_24H | RSI_WINDOW_7D | RSI_POSITIVE_LIFT)
+        assert w_delta == 1650
+    finally:
+        close_blood_live_engine()
+
+    for _ in range(60):
+        elapsed = rng.choice([0, 3600, 86399, 86400, 172800, 604799, 604800, 900000])
+        base_v = rng.randint(0, 50000)
+        curr_v = rng.choice([0, base_v, max(0, base_v - 200), base_v + rng.randint(1, 20000)])
+        batch_items.append({
+            "op": "rsi_lift_window",
+            "elapsed_seconds": elapsed,
+            "baseline_views": base_v,
+            "current_views": curr_v,
+        })
+        expected.append(list(py_evaluate_rsi_lift_window(
+            elapsed_seconds=elapsed, baseline_views=base_v, current_views=curr_v,
+        )))
+
+    assert run_blood_wasm_batch(batch_items) == expected
+
+    # End-to-end closed-loop RSI lift evaluation parity
+    t0 = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    record_rsi_experiment(
+        "move2japan", video_id="vid_immature", action="seo", baseline_views=1000,
+        hashtags=("#Move2Japan",), base_dir=tmp_path, now=t0 + timedelta(days=7, hours=12),
+    )
+    record_rsi_experiment(
+        "move2japan", video_id="vid_7d_win", action="seo", baseline_views=1000,
+        hashtags=("#FukuiLife",), base_dir=tmp_path, now=t0,
+    )
+    lift = evaluate_rsi_lift(
+        "move2japan",
+        [{"video_id": "vid_immature", "views": 5000}, {"video_id": "vid_7d_win", "views": 2400}],
+        base_dir=tmp_path,
+        now=t0 + timedelta(days=8),
+    )
+    assert lift == {
+        "evaluated_24h": 1,
+        "evaluated_7d": 1,
+        "positive_lift_count": 1,
+        "positive_hashtag_lift": {"#FukuiLife": 1400},
+    }
+
+
+

@@ -1,5 +1,9 @@
 # cli TestModLog
 
+## 2026-12-29 — `youtube_menu.py` / `youtube_submenus.py` `WSP_62` extraction verification (`YT-BLOOD-S03`)
+
+Verified `test_connect_wre_menu.py`, `test_console_prompt.py`, and `test_follow_wsp_menu.py` pass unchanged following the extraction of `src/youtube_submenus.py` (`591` LOC) from `src/youtube_menu.py` (`1,515 -> 963` LOC). WSP 5, 22, 62, 97.
+
 ## 2026-11-06 — Connect WRE evidence states
 
 Replace the legacy truthy-insufficient-data assertion with actual function-body

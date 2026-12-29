@@ -1,5 +1,13 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-29 — `WSP_62` Tier-5 Mega-Monolith Decomposition of `studio_ask_indexer.py` (`4,229 -> 2,487` LOC — `YT-BLOOD-S03`)
+
+- **`src/studio_ask_indexer.py`, `src/studio_ask_parsing.py`, `src/studio_ask_reframe_runner.py`, `src/studio_indexing_cycle.py`**: Decomposed the `4,229`-line Tier-5 Mega-Monolith `studio_ask_indexer.py` down to `2,487` LOC (`-1,742` lines, eliminating it from the `>= 3,000` LOC Mega-Monolith tier) into three domain-compliant submodules strictly under the `900`-line `ai_intelligence` `WSP_62` limit:
+  - `src/studio_ask_parsing.py` (`695` LOC): `AskResult` and `StudioAskParsingMixin` (selectors, markers, prompt builders, JSON/prose index parsing, category normalization).
+  - `src/studio_ask_reframe_runner.py` (`449` LOC): `_extract_verified_reframe_payload`, `execute_highlight_metadata_repair`, and `execute_no_ad_reframe_and_appeal`.
+  - `src/studio_indexing_cycle.py` (`586` LOC): `_resolve_index_passes`, `_merge_pass_results`, empty-catalog cooldown/scoring, `run_video_indexing_cycle`, and `run_indexing_daemon`.
+- Preserved 100% of public/private `studio_ask_indexer` re-exports and dynamic `_sai` namespace lookup so existing callers and test monkeypatches remain unchanged. WSP 3, 11, 22, 50, 62, 84, 97.
+
 ## 2026-12-27 — Ask Studio `"Highlight"` Title, Description, Chapter & Hashtag Audit/Repair (`YT-DAE-S16`)
 
 - **`"Highlight"` Sanitization, Prompt De-Priming & SEO Copy Upgrade (`src/ask_answer.py`, `src/copy_review.py`, `skillz/studio_ask_seo/seo_engine.py`)**: Added `clean_suggested_title` and `clean_viewer_description_highlights` (stripping Studio UI chrome, `"Highlight <ts> - <ts> from "`, `"<Channel> Live Highlight:"`, `"Highlight from <Channel>"`, and `"is live!"` wrappers while failing closed on empty stubs in `usable_creation_fields`); updated `_build_video_prompt`, `_build_gentle_video_prompt`, `build_seo_ask_prompt`, `build_no_ad_reframe_ask_prompt`, and `format_rough_transcript_followup` so Ask Studio is never primed with `"Highlight"` and explicitly forbids `"Highlight"` / `"Highlights"` in `suggested_title`; added `seo_highlight_description_inherited` and `seo_hashtags_missing` to `audit_video_seo` and upgraded `compose_seo_copy` to replace inherited parent-livestream dump copy with clip-specific `viewer_description`, `0:00` `Chapters:` (`upload`), and preserved links.

@@ -29,9 +29,11 @@ extern uint64_t yt_dae_rectify_packed(uint32_t flags, uint64_t now_ms, uint64_t 
 extern uint32_t yt_dae_reply_publishable(const uint8_t *text_utf8_ptr, size_t text_utf8_len);
 extern uint32_t yt_dae_review_gate(uint32_t check_flags, uint32_t relevance_bp, uint32_t coherence_bp);
 extern uint32_t yt_dae_root(uint32_t flag);
+extern uint64_t yt_dae_rsi_lift_window(uint64_t elapsed_seconds, uint32_t baseline_views, uint32_t current_views);
 extern uint64_t yt_dae_scrape_gate_packed(uint32_t in_break_u32, uint64_t human_break_until_ms, uint64_t now_ms, uint64_t captcha_cooldown_until_ms, uint64_t channel_ratelimit_until_ms, uint64_t false_live_until_ms, uint64_t last_channel_scrape_ms, uint64_t min_channel_interval_ms, uint32_t jitter_bp);
 extern uint64_t yt_dae_slot_solver(const uint8_t *occupied_le_ptr, size_t occupied_le_len, const uint8_t *candidates_le_ptr, size_t candidates_le_len, uint32_t now_abs_min, uint32_t daily_cap, uint32_t min_spacing_min, uint32_t spread_days, uint32_t pick_bp);
 extern uint64_t yt_dae_spool_packed(uint32_t bool_flags, uint32_t unlisted_count, uint32_t total_pipe_deficit, uint32_t scheduled_unindexed_count, uint32_t scheduled_unoptimized_count, uint32_t unlisted_preoptimized_count, uint32_t non_ask_backlog, uint32_t consecutive_complete);
+extern uint64_t yt_dae_view_cohort(const uint8_t *views_le_ptr, size_t views_le_len);
 
 /* Embedding runtime: a foreign thread registers its exit hook (its arena is adopted
    by its first allocation), and every refused call leaves a zero sentinel plus this

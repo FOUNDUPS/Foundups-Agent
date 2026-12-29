@@ -1,3 +1,7 @@
+## 2026-12-29 — Live `Blood v0.0.26` WASM relative view-cohort & 24h/7d RSI lift parity (`YT-BLOOD-S03`)
+
+- Verified `test_relative_view_rsi_layer4.py`, `test_workload_priority_layer7.py`, and `test_layer11_daemon_memex_wsp15_spool.py` pass alongside `headless_video_orchestrator/tests/test_blood_wasm_kernel.py::test_pilot5_relative_view_cohort_and_rsi_lift_window_wasm_parity` (`156` differential parity trials across `wasm/yt_dae_kernel.wasm` and `low_view_recovery.py`). WSP 5, 15, 22, 48, 71, 97.
+
 ## 2026-12-27 — Multi-channel completed-LIVE discovery, dual-pipe auto-pivot & 2-LIVE chronicle mashup regressions (`YT-DAE-S18`)
 
 - Added `test_s18_multi_channel_live_mashups.py` (4 offline API/Studio-lease/FFmpeg cases): YouTube Data API v3 `discover_completed_channel_lives` + `get_priority_historical_unindexed_video_ids` LIVE indexing feed & `CX4oJw_IL6A` Content-ID exclusion; `acquire_owned_livestream` -> `export_own_video_via_studio_dom` Studio-lease own-video download fallback; `resolve_dynamic_content_type` dual-pipe `short`<->`upload` auto-pivot (`antifaFM` `1280x720` `16:9` MV when Shorts full, `Move2Japan` `short->upload`, `HornetHunter` `short`-only); and `FoundUps` 2-LIVE (`zp1d6FkJA9g` + `c6pgHrAhHYQ`) `1280x720` `condense_multi_source_chronicle` mashup with `PART 1`/`PART 2` `0:00` chapters, multi-source attribution, and `exclude_keywords` (`drZPTffGAqY`) filtering. WSP 5, 15, 22, 62, 91, 97.
