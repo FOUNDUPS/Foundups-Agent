@@ -27,6 +27,10 @@ player contract](WSP_102_FoundUps_Web_Design_Protocol.md#8a-mall--foundup-runtim
 and the [master architecture](../../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#one-fractal-mall-player).
 Verify which entry routes actually reach the shared stage on the selected build.
 
+For Mall or Kitchen work, identify the audience and work owner using the
+[public and Personal Mall definitions](../../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#public-foundups-mall-and-personal-mall).
+Read the current order and source permissions before retrieving project context.
+
 ## System roadmap navigation
 
 After bootstrap, read [the root system roadmap](../../ROADMAP.md#authority-and-fast-start) for completion gates, current planning priorities and the selected work packet. Follow its module and evidence links on demand. The roadmap owns cross-system sequencing; it does not redefine this protocol, certify completion, grant authority or replace a current signed work order. Historical plans are listed in the roadmap archive register.
