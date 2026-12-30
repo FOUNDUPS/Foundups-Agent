@@ -270,12 +270,14 @@ def test_verify_work_order_admission_reciprocal_duplicate_and_replay_guards():
 
 
 def test_enforce_claim_integrity_preserves_existing_claims_and_rejects_forged_releases():
+    row = {"ticket_id": "T", "status": "OPEN", "revision": "before"}
+    active = claim_row("worker-a", "op1", "before", "rev-1")
     claimed = enforce_claim_integrity(
-        None, actor="worker-a", action="claim", claim_revision="rev-1", expected_revision="rev-1",
+        row, actor="worker-a", action="claim", claim_revision="before", expected_revision="before",
+        operation_id="op1", readback_row=active, written_revision="rev-1",
     )
-    assert claimed["accepted"] is True
-    active = claimed["resulting_claim"]
-    assert active["owner"] == "worker-a"
+    assert claimed["accepted"] and claimed["resulting_claim"] == active
+    assert not claimed["work_authority"]
 
     # Competing claim preserves existing claim intact.
     competing = enforce_claim_integrity(
@@ -304,6 +306,8 @@ def test_enforce_claim_integrity_preserves_existing_claims_and_rejects_forged_re
     # Matching owner + revision release succeeds.
     released = enforce_claim_integrity(
         active, actor="worker-a", action="release", claim_revision="rev-1", expected_revision="rev-1",
+        operation_id="op1", receipt_id="proof", written_revision="rev-2",
+        readback_row=release_row(active),
     )
     assert released["accepted"] is True
     assert released["resulting_claim"]["status"] == "RELEASED"
@@ -475,35 +479,102 @@ def test_verify_recipe_draft_binding_and_claim_mirror_recovery():
     assert multi_rcpt["valid"] is False
     assert "multi_recipient_or_external_draft" in multi_rcpt["reasons"]
 
-    # Simultaneous new claim attempts: strictly single winner.
-    cas = verify_claim_mirror_recovery(
-        [
-            {"actor": "worker-1", "claim_revision": "rev-10"},
-            {"actor": "worker-2", "claim_revision": "rev-10"},
-        ],
-        root_drive_row={"ticket_id": "K-1", "status": "OPEN", "revision": "rev-10"},
-        required_revision="rev-10",
-    )
-    assert cas["accepted"] is True
-    assert cas["winners"] == ("worker-1",)
-    assert cas["rejected"] == ({"actor": "worker-2", "reason": "claim_already_active"},)
+    # An attempt alone cannot elect a winner.
+    attempts = [dict(actor=a, claim_revision="before", operation_id=op)
+                for a, op in (("worker-a", "op1"), ("worker-b", "op2"))]
+    row = {"ticket_id": "T", "status": "OPEN", "revision": "before"}
+    args = dict(root_drive_row=row, required_revision="before")
+    assert not verify_claim_mirror_recovery(attempts, **args)["accepted"]
+    observed = claim_row("worker-b", "op2")
+    for order in (attempts, attempts[::-1]):
+        result = verify_claim_mirror_recovery(order, **args, written_revision="after",
+                                              readback_row=observed)
+        assert result["winners"] == ("worker-b",)
+        assert len(result["rejected"]) == 1
+        assert result["work_authority"] is False
+    legacy = dict(ticket_id="T", owner="worker-b", released=False, unique=True)
+    kwargs = dict(**args, action="mirror", legacy_gmail_claim=legacy, operation_id="op2",
+                  written_revision="after", readback_row=observed)
+    assert verify_claim_mirror_recovery(**kwargs)["mirror_count"] == 1
+    for change in (dict(unique=False), dict(ticket_id="X"), dict(released=True)):
+        assert not verify_claim_mirror_recovery(**dict(kwargs, legacy_gmail_claim=legacy | change))["accepted"]
 
-    # Legacy mirror recovery requires unique unreleased Gmail claim + required_revision + readback.
-    mirror_ok = verify_claim_mirror_recovery(
-        root_drive_row={"ticket_id": "HS-1", "status": "OPEN", "assigned_owner": "0102-TERTIA", "revision": "rev-5"},
-        required_revision="rev-5",
-        legacy_gmail_claim={"ticket_id": "HS-1", "owner": "0102-TERTIA", "released": False, "unique": True},
-        readback_row={"ticket_id": "HS-1", "owner": "0102-TERTIA", "status": "CLAIMED", "revision": "rev-6"},
-        action="mirror",
-    )
-    assert mirror_ok["accepted"] is True
-    assert mirror_ok["mirror_count"] == 1
 
-    mirror_forged_rel = verify_claim_mirror_recovery(
-        root_drive_row={"ticket_id": "HS-1", "status": "CLAIMED", "owner": "0102-TERTIA", "revision": "rev-6"},
-        required_revision="rev-6",
-        action="release",
-        actor="impostor",
+def claim_row(actor="A", op="op", before="before", after="after"):
+    return dict(ticket_id="T", status="CLAIMED", owner=actor, claimant=actor, active=True,
+                claim_state="ACTIVE", claim_op_id=op, claim_revision=before, revision=after)
+
+
+def release_row(active):
+    return dict(active, status="RELEASED", active=False, claim_state="RELEASED",
+                revision="rev-2", receipt_id="proof")
+
+
+@pytest.mark.parametrize("change", [
+    {"claim_state": "ACTIVE", "claimant": "A", "owner": "parent"},
+    {"scope": {"state": "CLAIMED", "claimant": "A"}},
+    {"history": [{"claim": {"active": True}}]},
+    {"claim_state": "RELEASED", "claimant": "A"},
+    {"active": True, "expiry": "2000-01-01"}, {"active": 0},
+    {"status": "BLOCKED"}, {"status": "VERIFY"}, {"status": "CLAIMED:worker"},
+    {"status": "DONE"}, {"status": ""}, {"revision": "other"}, {"owner": "B"},
+    {"assigned_owner": "B"}, {"ticket_id": ""}, {"id": "different"}, {"hold": True},
+])
+def test_raw_or_ineligible_claim_never_wins(change):
+    row = dict(ticket_id="T", status="OPEN", revision="before") | change
+    frozen = json.loads(json.dumps(row))
+    result = enforce_claim_integrity(row, actor="A", action="claim", claim_revision="before",
+                                     expected_revision="before", operation_id="op",
+                                     readback_row=claim_row(), written_revision="after")
+    assert not result["accepted"] and not result["work_authority"]
+    assert row == result["resulting_claim"] == frozen
+
+
+@pytest.mark.parametrize("change", [
+    {"claim_op_id": "retry"}, {"owner": "B"}, {"claimant": "B"}, {"ticket_id": "X"},
+    {"revision": "before"}, {"revision": "newer"}, {"claim_revision": "older"},
+    {"claim_state": "RELEASED"}, {"active": 1}, {"scope": {"state": "ACTIVE"}},
+])
+def test_wrong_readback_cannot_win(change):
+    row = dict(ticket_id="T", status="OPEN", revision="before")
+    result = verify_claim_mirror_recovery(
+        [dict(actor="A", claim_revision="before", operation_id="op")],
+        root_drive_row=row, required_revision="before", readback_row=claim_row() | change,
+        written_revision="after",
     )
-    assert mirror_forged_rel["accepted"] is False
-    assert mirror_forged_rel["reasons"] == ("forged_owner_release",)
+    assert not result["accepted"] and not result["winners"]
+
+
+def test_release_bound_to_owner_operation_receipt_and_fresh_readback():
+    row = claim_row()
+    args = dict(root_drive_row=row, required_revision="after", action="release", actor="A",
+                operation_id="op", receipt_id="proof", written_revision="rev-2",
+                readback_row=release_row(row))
+    assert verify_claim_mirror_recovery(**args)["accepted"]
+    for change in (dict(actor="B"), dict(operation_id="old"), dict(receipt_id=None),
+                   dict(receipt_id="other"), dict(readback_row=None), dict(required_revision="stale"),
+                   dict(action="unknown"), dict(root_drive_row=row | {"claimant": "B"})):
+        assert not verify_claim_mirror_recovery(**(args | change))["accepted"]
+
+
+def test_attempt_scope_replay_and_missing_record():
+    attempt = dict(actor="A", claim_revision="before", operation_id="op")
+    args = dict(root_drive_row=dict(ticket_id="T", status="OPEN", revision="before"),
+                required_revision="before", written_revision="after", readback_row=claim_row())
+    for attempts in ([attempt, attempt], [attempt | {"ticket_id": "X"}],
+                     [attempt | {"observed_revision": "stale"}], [attempt | {"assigned_owner": "B"}]):
+        assert not verify_claim_mirror_recovery(attempts, **args)["accepted"]
+    for change in (dict(operation_id="other"), dict(actor="B"), dict(written_revision=None),
+                   dict(root_drive_row=None), dict(root_drive_row=args["root_drive_row"] | {"scope": {}})):
+        assert not verify_claim_mirror_recovery([attempt], **(args | change))["accepted"]
+
+
+def test_assigned_actor_must_retain_assignment_and_prove_write():
+    before = dict(ticket_id="T", status="OPEN", assigned_owner="A", revision="before")
+    args = dict(actor="A", action="claim", operation_id="op", claim_revision="before",
+                expected_revision="before", written_revision="after")
+    assert not enforce_claim_integrity(before, **args)["accepted"]
+    assert not enforce_claim_integrity(before, readback_row=claim_row(), **args)["accepted"]
+    observed = claim_row() | {"assigned_owner": "A"}
+    assert enforce_claim_integrity(before, readback_row=observed, **args)["accepted"]
+    assert not enforce_claim_integrity(observed, readback_row=observed, **args)["accepted"]

@@ -40,8 +40,9 @@ The audit does not connect to providers or infer approval from account access.
 * `verify_work_order_admission(...)`: deterministic fail-closed admission guard
   requiring reciprocal draft readback, duplicate-key/revision prevention, and
   stale/replayed receipt rejection (`work_authority=False`).
-* `enforce_claim_integrity(...)`: preserves active claims against competing
-  claims and rejects forged or stale owner releases.
+* `enforce_claim_integrity(...)` verifies an exclusive claim transition after
+  provider compare-and-set. A missing input or readback fails closed. See the
+  restricted claim record below.
 * `build_trash_can_learning_records(...)` / `emit_trash_can_learning_to_engine(...)`:
   structured Trash Can (`CAN-20261213-001`) failure-to-regression learning
   records (`dispatch_authority=False`, `deletion_action=False`, `learning_only=True`)
@@ -57,9 +58,35 @@ The audit does not connect to providers or infer approval from account access.
   resolving by stable `draft_id` across rotating `message_id`s, issuing
   `HOLD_FOR_CORRECTION` on predecessor-only/owner/order mismatch, keeping edit-in-place
   single-recipe (`duplicate_dispatches=0`), and rejecting multi-recipient drafts.
-* `verify_claim_mirror_recovery(...)`: enforces simultaneous new-claim single-winner
-  CAS, single legacy mirror recovery with `required_revision` + readback, ambiguous
-  claim refusal, and forged/stale release rejection.
+* `verify_claim_mirror_recovery(...)` checks multiple attempts against the
+  single observed operation, or verifies a legacy mirror or owner release.
+
+### Exclusive claim record
+
+This intentionally tightens both helper contracts. Use only a complete,
+exclusive claim record with an authoritative provider revision. Do not strip
+fields from live tickets to fit the record. Raw rows with nested state, unknown
+fields, expired claims, blocked status or unresolved scope require owner review.
+
+1. The trusted host authenticates the worker, enforces assignment and validates
+   scope, holds and all nested leases before attempting a conditional write.
+   A new record must have ticket_id, OPEN status and revision. Optional
+   assigned_owner and owner must not conflict. An explicit active flag must
+   be false and claim_state must be UNCLAIMED or RELEASED when present.
+2. Bind each authorized attempt to its own operation_id and claim_revision.
+   Only the successful writer may supply written_revision from its provider
+   response. A fresh read must match this new revision and the entire expected
+   record, including claimant, owner, claim_op_id, claim_revision, status
+   CLAIMED, claim_state ACTIVE and active true. Never borrow another writer's
+   response, reuse an operation or treat a failed read as write success.
+3. For release, validate the actual receipt externally and bind its ID to the
+   claimed ticket, owner and operation. Require that same operation_id,
+   a fresh required_revision and readback with receipt_id, status and
+   claim_state RELEASED and active false. Keep terminal history.
+4. These are offline evidence checks. They cannot authenticate a session,
+   issue credentials, arbitrate concurrent writes or dispatch work. Even
+   accepted results carry work_authority false. Live use requires the existing
+   owner and independent review gates.
 
 Exit 0 means no exceptions were detected in the supplied snapshot. Exit 1
 returns aggregate WRE ErrorPattern records. Exit 2 rejects malformed input.

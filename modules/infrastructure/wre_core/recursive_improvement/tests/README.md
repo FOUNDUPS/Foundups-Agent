@@ -24,3 +24,10 @@
 - Cross-module: Tests integration with infrastructure agents.
 
 **WSP Note**: This is bounded contract evidence, not deterministic quantum progression or effect proof.
+
+## Kitchen claim integrity · 2026-12-30
+
+Run `python -m pytest -q modules/infrastructure/wre_core/recursive_improvement/tests/test_kitchen_audit.py`.
+Synthetic checks cover nested holds, conflicting owners, attempt permutations,
+missing and stale readbacks, mirror ambiguity, replay and receipt-bound release.
+They confer no production authority. Live authentication is a separate host gate.
