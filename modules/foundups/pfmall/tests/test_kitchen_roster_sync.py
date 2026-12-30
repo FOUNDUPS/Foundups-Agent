@@ -191,7 +191,7 @@ def test_pinned_replay_and_serialized_fixture(monkeypatch):
             if self.outcome == "crash":
                 raise TimeoutError
             if self.outcome == "race":
-                self.state = (doc, "r2", gen, ("other", "v1", "other"))
+                self.state = (doc, "r2", gen, ("other", "v1", "b" * 64))
                 raise TimeoutError
             self.state = (doc, "r2", gen, new_pointer)
             self.writes += 1
@@ -201,6 +201,16 @@ def test_pinned_replay_and_serialized_fixture(monkeypatch):
     assert json.loads(body)["views"]["Text orders"] == target["Text orders"]
     marker = '"roster_publication":{"generation":"gen1","snapshot":null}'
     winner = (*staged, sha256(body).hexdigest())
+    for bad in (["a", "v", "a"*64], ("a",), ("pointer", "v", "a"*64),
+                (" a", "v", "a"*64), ("a", "v ", "a"*64),
+                *(("a", "v", d) for d in ("Z"*64, "A"*64, "0"*63, "a"*64+"\n", None))):
+        with pytest.raises(ValueError):
+            sync.pointer_request(lease, bad, "tab", 1, marker)
+        with pytest.raises(ValueError):
+            sync.pointer_request((*lease[:3], bad), winner, "tab", 1, marker)
+    for bad in (list(lease), lease[:3], ("pointer", "r1", "gen1 ", None)):
+        with pytest.raises(ValueError):
+            sync.pointer_request(bad, winner, "tab", 1, marker)
     request = sync.pointer_request(lease, winner, "tab", 1, "\U0001f600" + marker)
     assert request["write_control"] == {"requiredRevisionId": "r1"}
     assert request["requests"][1]["insertText"]["location"]["index"] == 3

@@ -334,17 +334,41 @@ def roster_version(expected, observed, current, files):
                       sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
 
 
+def _binding(value):
+    if type(value) is not str or not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.:-]*", value):
+        raise ValueError("Invalid identifier")
+
+
+def _edition(doc, value):
+    if type(value) is not tuple or len(value) != 3:
+        raise ValueError("Invalid edition")
+    artifact, revision, digest = value
+    _binding(artifact)
+    _binding(revision)
+    if artifact == doc or type(digest) is not str or not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError("Invalid edition digest or identity")
+
+
+def _reservation(value):
+    if type(value) is not tuple or len(value) != 4:
+        raise ValueError("Invalid reservation")
+    for field in value[:3]:
+        _binding(field)
+    if value[3] is not None:
+        _edition(value[0], value[3])
+
+
 @_checked
 def pointer_request(reservation, winner, tab, start, paragraph):
     """Build a native Docs CAS for the unique compact pointer in the trusted order."""
+    _reservation(reservation)
     doc, revision, generation, previous = reservation
     if type(start) is not int or start < 1:
         raise ValueError("Invalid paragraph offset")
-    for field in (doc, revision, generation, tab, *winner):
-        if not isinstance(field, str) or not field.strip():
-            raise ValueError("Missing pointer binding")
-    if len(winner) != 3 or len(winner[2]) != 64 or winner[0] == doc:
-        raise ValueError("Invalid pointer")
+    _binding(tab)
+    _edition(doc, winner)
+    if previous and (previous[0] == winner[0] or previous[2] == winner[2]):
+        raise ValueError("Reuse the existing immutable edition")
 
     def marker(value):
         return '"roster_publication":' + json.dumps(
@@ -370,11 +394,13 @@ def publish_version(store, reservation, expected, staged):
     document. Retirement replaces that generation under CAS. An uncertain
     response never triggers a second submission inside this operation.
     """
+    _reservation(reservation)
     doc, revision, generation, previous = reservation
+    if type(staged) is not tuple or len(staged) != 2:
+        raise ValueError("Invalid staged reference")
     artifact, edition = staged
-    for field in (doc, revision, generation, artifact, edition):
-        if not isinstance(field, str) or not field.strip():
-            raise ValueError("Missing binding")
+    _binding(artifact)
+    _binding(edition)
     if artifact == doc or artifact in {pin["id"] for pin in expected.values()}:
         raise ValueError("Snapshot must be separate")
     body = roster_version(expected, *store.capture())
@@ -387,17 +413,19 @@ def publish_version(store, reservation, expected, staged):
 
     verify()
     state = store.private_pointer(doc)
+    _reservation(state)
     if state[0] == doc and state[1] and state[2:] == (generation, winner):
         return "unchanged"
     if state != reservation:
         raise ValueError("Stale reservation")
-    if previous and previous[2] == winner[2]:
+    if previous and (previous[0] == artifact or previous[2] == winner[2]):
         raise ValueError("Reconcile existing version before staging a duplicate")
     try:
         store.replace_pointer(doc, revision, generation, previous, winner)
     except TimeoutError:
         pass
     actual = store.private_pointer(doc)
+    _reservation(actual)
     if (actual[0] != doc or not actual[1] or actual[1] == revision
             or actual[2:] != (generation, winner)):
         raise ValueError("Publication uncertain or superseded")
