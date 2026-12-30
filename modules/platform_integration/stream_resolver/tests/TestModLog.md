@@ -1,5 +1,9 @@
 # Testing Evolution Log - Stream Resolver
 
+## 2026-12-31 — Shared `012` Digital Twin cooldown gating, `/streams` `302 sorry` CAPTCHA defense & single-pass empty-cache discovery (`YT-BLOOD-S04`)
+
+Extended `test_s22_antibot_pacing_and_breakers.py` (`16/16` passed) + `test_no_quota_stream_checker.py` (`44/44` passed) + `test_stream_resolver.py` (`33/33` passed) verifying shared `O12DigitalTwinPacer` (`delay_utils.py` + `yt_dae_012_cooldown_packed`) blocking No-Quota scraping during `012` human breaks while waking on `live_override=True`, `/streams` `302 google.com/sorry` challenge handling, single-pass 4-channel discovery when `session_cache` is empty, and right-skewed non-metronome `012` poll/reaction jitter. WSP 5, 22, 62, 71, 91, 97.
+
 ## 2026-12-29 — Scoped multi-channel `clear_live_signal` sibling broadcast preservation (`YT-BLOOD-S03`)
 
 Extended `test_no_quota_stream_checker.py` (`33/33` passed) with `test_clear_live_signal_preserves_active_sibling_channel_broadcast` proving offline sibling channel checks (`UnDaoDu`) never clear an active `Move2Japan` (`oM7RYwN8HS0`) `live_stream_signal.json` and subsequent offline polls remain idempotent. WSP 5, 22, 91, 97.

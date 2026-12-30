@@ -129,29 +129,38 @@ def create_intelligent_delay(
     if has_trigger:
         # With trigger available, can use longer delays
         if consecutive_failures == 0:
-            return min_delay
+            base = min_delay
         elif consecutive_failures <= 3:
             # Quick ramp: 5s -> 30s -> 60s -> 120s
-            return min(min_delay * (2 ** consecutive_failures), 120)
+            base = min(min_delay * (2 ** consecutive_failures), 120)
         elif consecutive_failures <= 6:
             # Medium ramp: 3min -> 5min -> 10min
-            return min(180 * (consecutive_failures - 2), 600)
+            base = min(180 * (consecutive_failures - 2), 600)
         else:
             # Max out at 30 minutes since we have trigger
-            return max_delay
+            base = max_delay
     else:
         # Without trigger, use more aggressive checking
         if consecutive_failures == 0:
-            return min_delay
+            base = min_delay
         elif consecutive_failures <= 5:
             # Moderate ramp: 5s -> 10s -> 20s -> 40s -> 80s -> 160s
-            return min(min_delay * (2 ** (consecutive_failures * 0.7)), 160)
+            base = min(min_delay * (2 ** (consecutive_failures * 0.7)), 160)
         elif consecutive_failures <= 10:
             # Slower ramp: up to 5 minutes
-            return min(160 + (30 * (consecutive_failures - 5)), 300)
+            base = min(160 + (30 * (consecutive_failures - 5)), 300)
         else:
             # Max at 10 minutes without trigger
-            return min(300 + (60 * (consecutive_failures - 10)), 600)
+            base = min(300 + (60 * (consecutive_failures - 10)), 600)
+
+    try:
+        from modules.infrastructure.shared_utilities.delay_utils import (
+            sample_012_bounded_delay,
+        )
+        jitter = sample_012_bounded_delay(0.86, 1.24, skew_alpha=2.2, skew_beta=2.8)
+    except Exception:
+        jitter = 1.0
+    return float(base) * jitter
 
 
 # Example usage

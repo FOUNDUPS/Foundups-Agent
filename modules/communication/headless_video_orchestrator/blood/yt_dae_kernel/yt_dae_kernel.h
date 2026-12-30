@@ -22,6 +22,7 @@
 extern "C" {
 #endif
 
+extern uint64_t yt_dae_012_cooldown_packed(uint32_t flags, uint64_t now_sec, uint64_t break_until_sec, uint32_t sessions_since_long_break, uint32_t units_in_session, uint32_t tokyo_hour, uint32_t trigger_roll_bp, uint32_t tier_roll_bp, uint32_t dur_roll_bp);
 extern uint64_t yt_dae_pcm16_scan(const uint8_t *pcm_le_ptr, size_t pcm_le_len, uint32_t hop_samples, uint32_t silence_rms_bp);
 extern uint32_t yt_dae_presave_policy_gate(uint32_t gate_flags, uint32_t metadata_issues_mask, uint32_t slot_abs_min, uint32_t now_abs_min);
 extern uint32_t yt_dae_quote_grounded(const uint8_t *quote_utf8_ptr, size_t quote_utf8_len, const uint8_t *comment_utf8_ptr, size_t comment_utf8_len);

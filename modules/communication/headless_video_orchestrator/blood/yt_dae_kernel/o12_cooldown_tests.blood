@@ -1,0 +1,238 @@
+/// Formal `pkg/verify` finite-state proof + mutation gate + unit suite
+/// for Pilot #6 (`o12_cooldown.blood` — `012` Digital Twin random cooldown & circadian rhythm).
+namespace yt_dae_kernel
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub struct O12SimState {
+    pub streak: u8
+    pub on_break: bool
+    pub live_override: bool
+    pub last_action: u8
+    pub last_wait_sec: u32
+}
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub enum O12SimAct {
+    DayBurstContinueHighRoll,
+    DayBurstShortBreakRoll,
+    NightOwlBurstRoll,
+    AdvancePastBreak,
+    LiveBroadcastOverride,
+}
+
+pub fn o12_sim_act_name(a: O12SimAct) -> str {
+    match (a) {
+        .DayBurstContinueHighRoll => "day_burst_continue_high_roll",
+        .DayBurstShortBreakRoll => "day_burst_short_break_roll",
+        .NightOwlBurstRoll => "night_owl_burst_roll",
+        .AdvancePastBreak => "advance_past_break",
+        .LiveBroadcastOverride => "live_broadcast_override",
+    }
+}
+
+@derive(Copy)
+pub struct O12CooldownModel {
+    pub disable_forced_break_mutant: bool
+}
+
+impl verify.Named<O12SimAct> for O12CooldownModel {
+    fn action_name(_m: Self, a: O12SimAct) -> str { o12_sim_act_name(a) }
+}
+
+impl verify.Model<O12SimState, O12SimAct> for O12CooldownModel {
+    fn init(_m: Self, mut out: Vec<O12SimState>) {
+        out.push(O12SimState {
+            streak: 0,
+            on_break: false,
+            live_override: false,
+            last_action: O12_CD_WORK.to_u8(),
+            last_wait_sec: 0,
+        })
+    }
+
+    fn actions(_m: Self, _s: O12SimState, mut out: Vec<O12SimAct>) {
+        out.push(.DayBurstContinueHighRoll)
+        out.push(.DayBurstShortBreakRoll)
+        out.push(.NightOwlBurstRoll)
+        out.push(.AdvancePastBreak)
+        out.push(.LiveBroadcastOverride)
+    }
+
+    fn step(m: Self, s: O12SimState, a: O12SimAct) -> Option<O12SimState> {
+        let now_s: u64 = 100000
+        let brk_until: u64 = if s.on_break { 101800 } else { 0 }
+        let capped_streak: u32 = if s.streak.to_u32() > 8 { 8 } else { s.streak.to_u32() }
+
+        match (a) {
+            .AdvancePastBreak => {
+                return .Some(O12SimState {
+                    streak: s.streak,
+                    on_break: false,
+                    live_override: false,
+                    last_action: O12_CD_WORK.to_u8(),
+                    last_wait_sec: 0,
+                })
+            }
+            .LiveBroadcastOverride => {
+                let out: O12CooldownOutcome = evaluate_012_cooldown_core(
+                    1 | 2 | 4,
+                    now_s,
+                    brk_until,
+                    capped_streak,
+                    3,
+                    3,
+                    100,
+                    100,
+                    5000,
+                    m.disable_forced_break_mutant,
+                )
+                return .Some(O12SimState {
+                    streak: out.next_sessions_since_long_break.to_u8(),
+                    on_break: out.wait_sec > 0,
+                    live_override: true,
+                    last_action: out.action.to_u8(),
+                    last_wait_sec: out.wait_sec.to_u32(),
+                })
+            }
+            .DayBurstContinueHighRoll => {
+                let out: O12CooldownOutcome = evaluate_012_cooldown_core(
+                    1 | 4 | 16,
+                    now_s,
+                    brk_until,
+                    capped_streak,
+                    1,
+                    14,
+                    9500,
+                    5000,
+                    5000,
+                    m.disable_forced_break_mutant,
+                )
+                return .Some(O12SimState {
+                    streak: out.next_sessions_since_long_break.to_u8(),
+                    on_break: out.wait_sec > 0,
+                    live_override: false,
+                    last_action: out.action.to_u8(),
+                    last_wait_sec: out.wait_sec.to_u32(),
+                })
+            }
+            .DayBurstShortBreakRoll => {
+                let out: O12CooldownOutcome = evaluate_012_cooldown_core(
+                    1 | 4,
+                    now_s,
+                    brk_until,
+                    capped_streak,
+                    2,
+                    15,
+                    1500,
+                    8000,
+                    5000,
+                    m.disable_forced_break_mutant,
+                )
+                return .Some(O12SimState {
+                    streak: out.next_sessions_since_long_break.to_u8(),
+                    on_break: out.wait_sec > 0,
+                    live_override: false,
+                    last_action: out.action.to_u8(),
+                    last_wait_sec: out.wait_sec.to_u32(),
+                })
+            }
+            .NightOwlBurstRoll => {
+                let out: O12CooldownOutcome = evaluate_012_cooldown_core(
+                    1 | 4,
+                    now_s,
+                    brk_until,
+                    capped_streak,
+                    2,
+                    2,
+                    2500,
+                    2000,
+                    5000,
+                    m.disable_forced_break_mutant,
+                )
+                return .Some(O12SimState {
+                    streak: out.next_sessions_since_long_break.to_u8(),
+                    on_break: out.wait_sec > 0,
+                    live_override: false,
+                    last_action: out.action.to_u8(),
+                    last_wait_sec: out.wait_sec.to_u32(),
+                })
+            }
+        }
+    }
+
+    fn check(_m: Self, s: O12SimState, mut broken: Vec<verify.FailureId>) {
+        if s.live_override && (s.last_action.to_u32() != O12_CD_WORK || s.last_wait_sec != 0) {
+            broken.push(verify.FailureId.invariant(
+                "live_override_wakes_immediately",
+                verify.FailureKind.Custom("live_stream_blocked_by_background_break"),
+            ))
+        }
+
+        if s.streak > 6 {
+            broken.push(verify.FailureId.invariant(
+                "no_infinite_unbroken_grind",
+                verify.FailureKind.Custom("exceeded_6_unbroken_sessions_without_long_cooldown"),
+            ))
+        }
+
+        let act: u32 = s.last_action.to_u32()
+        let w: u32 = s.last_wait_sec
+        let bad_bounds: bool = (act == O12_CD_WORK && w != 0)
+            || (act == O12_CD_MICRO_PAUSE && (w < 25 || w > 95))
+            || (act == O12_CD_SHORT_TEA && (w < 900 || w > 2700))
+            || (act == O12_CD_MEDIUM_ERRAND && (w < 2100 || w > 5400))
+            || (act == O12_CD_LONG_AWAY && (w < 7200 || w > 14400))
+            || (act == O12_CD_CIRCADIAN_REST && (w < 14400 || w > 21600))
+        if bad_bounds {
+            broken.push(verify.FailureId.invariant(
+                "bounded_human_cooldown_durations",
+                verify.FailureKind.Custom("cooldown_duration_outside_012_human_envelope"),
+            ))
+        }
+    }
+}
+
+test "exhaustive_012_cooldown_model_proves_bounded_streaks_and_instant_live_wake" {
+    let sp = verify.spec<O12CooldownModel, O12SimState, O12SimAct>(
+        O12CooldownModel { disable_forced_break_mutant: false }
+    )
+    let explored = sp.try_explore(.{ name: "yt_dae_012_cooldown_model", deadlock: true })
+    explored.verdict.assert_proved()
+    assert explored.space.states_len() >= 15
+}
+
+test "o12_cooldown_mutation_gate_catches_24x7_unbroken_grind_without_safety_valve" {
+    let mutant_verdict = verify.spec<O12CooldownModel, O12SimState, O12SimAct>(
+        O12CooldownModel { disable_forced_break_mutant: true }
+    ).try_explore(.{ name: "yt_dae_012_unbounded_grind_mutant", deadlock: true }).verdict
+
+    verify.assert_all_break([
+        verify.breaks(
+            "unbounded_24x7_bot_grind",
+            mutant_verdict,
+            .{
+                op: .Some("no_infinite_unbroken_grind"),
+                kind: .Some(.Custom("exceeded_6_unbroken_sessions_without_long_cooldown")),
+            },
+        ),
+    ])
+}
+
+test "o12_cooldown_packed_export_covers_micro_pause_circadian_and_off_day" {
+    // Micro pause on high trigger roll (9200) + low tier roll (1000) when flag 16 is enabled
+    let p_micro: u64 = yt_dae_012_cooldown_packed(1 | 4 | 16, 5000, 0, 2, 1, 14, 9200, 1000, 5000)
+    assert ((p_micro >> 56) & 0xff).to_u32() == O12_CD_MICRO_PAUSE
+    assert ((p_micro >> 48) & 0xff).to_u32() == 3
+    assert (p_micro & 0xffff_ffff_ffff) == 60
+
+    // Opt-in off-day when flag 8 is enabled and trigger roll < 500
+    let p_off: u64 = yt_dae_012_cooldown_packed(1 | 4 | 8, 5000, 0, 4, 2, 11, 200, 5000, 0)
+    assert ((p_off >> 56) & 0xff).to_u32() == O12_CD_OFF_DAY
+    assert ((p_off >> 48) & 0xff).to_u32() == 0
+    assert (p_off & 0xffff_ffff_ffff) == 64800
+
+    // u48 wait_sec saturation when break_until_sec - now_sec exceeds 2^48 - 1
+    let p_sat: u64 = yt_dae_012_cooldown_packed(1, 0, (1u64 << 49) + 77, 2, 0, 12, 0, 0, 0)
+    assert ((p_sat >> 56) & 0xff).to_u32() == O12_CD_HOLD_EXISTING
+    assert (p_sat & 0xffff_ffff_ffff) == 0xffff_ffff_ffff
+}

@@ -1,3 +1,7 @@
+## 2026-12-31 — `Blood v0.0.26` `yt_dae_012_cooldown_packed` Comment Break Scheduling (`YT-BLOOD-S04`)
+
+- **`skillz/tars_like_heart_reply/comment_engagement_dae.py`**: Routed `_should_take_break` and `_calculate_break_duration` through `delay_utils.evaluate_012_cooldown_decision` (`Blood v0.0.26` `yt_dae_012_cooldown_packed`), enforcing `>= 2h` long/circadian rest breaks whenever `_sessions_since_long_break >= 6` (fixing the `65%` short/medium streak-leak bug) and unifying `.break_state.json` with Studio browser and No-Quota scraping loops. WSP 15, 22, 50, 71, 77, 91, 97.
+
 ## 2026-12-29 — Live `Blood v0.0.26` WASM Reply Publishability, Evidence-Quote & Review Gate Wiring (`YT-BLOOD-S02`)
 
 - **`src/reply_context.py`**: Wired `reply_text_is_publishable`, `parse_comment_assessment` evidence-quote grounding, and `parse_reply_review` `>= 0.80` (`8000 bp`) approval gating to `is_reply_publishable_live`, `is_quote_grounded_live`, and `evaluate_review_gate_live` (`reply_verifier.blood` compiled into zero-import `wasm/yt_dae_kernel.wasm`), preserving 100% parity fallback in offline unit suites. WSP 22, 62, 71, 97.

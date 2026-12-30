@@ -154,6 +154,11 @@ class NoQuotaAntiBotPacerMixin:
                 ch_scrapes = {}
                 self._channel_last_scrape = ch_scrapes
             ch_scrapes[channel_id] = time.time()
+            ch_fl = getattr(self, "_channel_false_live_until", None)
+            if not isinstance(ch_fl, dict):
+                ch_fl = {}
+                self._channel_false_live_until = ch_fl
+            ch_fl[channel_id] = time.time() + min(ttl, 300.0)
         self._pacer_log().info(
             "[NO-QUOTA] Suppressing false-live video %s for %.0fs (no activeLiveChatId)",
             video_id,
@@ -175,32 +180,66 @@ class NoQuotaAntiBotPacerMixin:
         store.pop(video_id, None)
         return False
 
-    def _check_channel_scrape_floor(self, channel_id: str) -> tuple[bool, float]:
-        """Enforce per-channel minimum interval between unauthenticated scrapes (YT-DAE-S22)."""
+    def _evaluate_channel_scrape_gate(self, channel_id: str) -> tuple[int, float, Optional[str]]:
+        """Evaluate full 5-way Blood WASM anti-bot scrape gate with real 012 cooldown & breaker state."""
+        now_ts = time.time()
+        now_ms = int(now_ts * 1000)
+
+        in_012_break = False
+        break_until_ms = 0
+        break_reason: Optional[str] = None
+        try:
+            from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
+            active_brk, rem_brk, brk_reason = get_012_pacer().get_active_cooldown(
+                now_ts=now_ts, surface="discovery"
+            )
+            if active_brk and rem_brk > 0:
+                in_012_break = True
+                break_until_ms = int((now_ts + rem_brk) * 1000)
+                break_reason = brk_reason
+        except Exception:
+            pass
+
+        in_cap, cap_rem = self._is_in_captcha_cooldown()
+        cap_until_ms = int((now_ts + cap_rem) * 1000) if in_cap and cap_rem > 0 else 0
+
+        in_rl, rl_rem = self._is_channel_rate_limited(channel_id)
+        rl_until_ms = int((now_ts + rl_rem) * 1000) if in_rl and rl_rem > 0 else 0
+
+        ch_fl = getattr(self, "_channel_false_live_until", None)
+        fl_exp = float(ch_fl.get(channel_id) or 0.0) if isinstance(ch_fl, dict) else 0.0
+        if fl_exp > 0 and fl_exp <= now_ts and isinstance(ch_fl, dict):
+            ch_fl.pop(channel_id, None)
+            fl_exp = 0.0
+        fl_until_ms = int(fl_exp * 1000) if fl_exp > now_ts else 0
+
         try:
             floor = float(os.getenv("YT_NO_QUOTA_MIN_CHANNEL_INTERVAL_SEC", "180"))
         except ValueError:
             floor = 180.0
-        if floor <= 0:
-            return False, 0.0
         store = getattr(self, "_channel_last_scrape", None)
         last_ts = store.get(channel_id) if isinstance(store, dict) else None
-        now_ms = int(time.time() * 1000)
         last_ms = int(float(last_ts) * 1000) if last_ts is not None else 0
-        jitter_bp = random.randint(8000, 12000)
+        jitter_bp = random.SystemRandom().randint(8000, 12000)
+
         dec, wait_ms = evaluate_antibot_scrape_gate(
-            in_012_human_break=False,
-            human_break_until_ms=0,
+            in_012_human_break=in_012_break,
+            human_break_until_ms=break_until_ms,
             now_ms=now_ms,
-            captcha_cooldown_until_ms=0,
-            channel_ratelimit_until_ms=0,
-            false_live_until_ms=0,
+            captcha_cooldown_until_ms=cap_until_ms,
+            channel_ratelimit_until_ms=rl_until_ms,
+            false_live_until_ms=fl_until_ms,
             last_channel_scrape_ms=last_ms,
-            min_channel_interval_ms=int(floor * 1000),
+            min_channel_interval_ms=max(0, int(floor * 1000)),
             jitter_bp=jitter_bp,
         )
+        return dec, wait_ms / 1000.0, break_reason
+
+    def _check_channel_scrape_floor(self, channel_id: str) -> tuple[bool, float]:
+        """Enforce per-channel minimum interval between unauthenticated scrapes (YT-DAE-S22)."""
+        dec, wait_sec, _ = self._evaluate_channel_scrape_gate(channel_id)
         if dec == SCRAPE_BLOCK_CHANNEL_FLOOR:
-            return True, wait_ms / 1000.0
+            return True, wait_sec
         return False, 0.0
 
     def _mark_channel_scraped(self, channel_id: str) -> None:
@@ -230,9 +269,17 @@ class NoQuotaAntiBotPacerMixin:
     def _anti_detection_delay(
         self, multiplier: float = 1.0, min_delay: float = 10.0, max_delay: float = 18.0
     ) -> None:
-        """Add randomized backoff to reduce rate limiting."""
-        base_delay = random.uniform(min_delay, max_delay)
-        delay = min(base_delay * max(multiplier, 1.0), 60.0)
+        """Add right-skewed 012 Digital Twin backoff with occasional heavy-tail pauses."""
+        try:
+            from modules.infrastructure.shared_utilities.delay_utils import (
+                sample_012_scrape_backoff,
+            )
+            delay = sample_012_scrape_backoff(
+                min_delay=min_delay, max_delay=max_delay, multiplier=multiplier
+            )
+        except Exception:
+            base_delay = random.uniform(min_delay, max_delay)
+            delay = min(base_delay * max(multiplier, 1.0), 60.0)
         log = self._pacer_log()
         if _pacer_env_truthy("STREAM_VERBOSE_LOGS", "false") or delay >= 8.0:
             log.info(f"[NO-QUOTA] Scrape backoff delay: {delay:.1f}s")

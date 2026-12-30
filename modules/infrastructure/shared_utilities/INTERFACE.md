@@ -1,5 +1,10 @@
 # shared_utilities Interface Specification
 
+## Unified `012` Digital Twin Random Cooldown & Cadence Engine (`delay_utils.py` — 2026-12-31)
+
+- `sample_012_bounded_delay(min_sec, max_sec, *, skew_alpha=2.2, skew_beta=3.4) -> float`, `sample_012_reaction_delay(base, variance=0.5) -> float`, `sample_012_inter_channel_delay(min_sec=2.0, max_sec=7.5) -> float`, `sample_012_scrape_backoff(min_delay=10.0, max_delay=18.0, multiplier=1.0) -> float`: OS-entropy (`SystemRandom`) right-skewed Beta human timing helpers strictly bounded within caller ranges during unit tests and supplying heavy-tail `012` distraction/reading pauses in live runtime.
+- `O12DigitalTwinPacer(state_path=None)` & `get_012_pacer() -> O12DigitalTwinPacer`: Thread-safe persistent break coordinator sharing `.break_state.json` (or `YT_012_BREAK_STATE_FILE`) across No-Quota stream scraping, Chrome/Edge Studio browser loops, and comment engagement, dispatching state transitions through `evaluate_012_cooldown_decision` (`Blood v0.0.26` `yt_dae_012_cooldown_packed` in live runs; bit-identical `py_evaluate_012_cooldown` under `PYTEST_CURRENT_TEST` / `EffectGuard`). Isolates memory state when `YT_012_BREAK_STATE_FILE` is unset under `PYTEST_CURRENT_TEST`.
+
 ## Registry cadence fields — 2026-12-24
 
 Channel normalization preserves the optional shorts.interval_hours and shorts.start_window settings for scheduler validation. These fields do not enable a role, grant publishing rights or establish an audience setting.
