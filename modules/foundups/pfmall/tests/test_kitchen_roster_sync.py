@@ -123,6 +123,49 @@ def test_pinned_replay_and_serialized_fixture(monkeypatch):
             "sha256": sha256(json.dumps(current, sort_keys=True).encode()).hexdigest()}
         return pins
 
+    original = deepcopy(current)
+    # A shorter identity roster is never implicit approval to delete people.
+    long = deepcopy(current)
+    for n in range(40):
+        row = deepcopy(long["Roster"]["values"][1])
+        row[1] = f"removed-{n}"
+        long["Roster"]["values"].append(row)
+    long["Read me"]["values"][1][1] = sync.projection_digest(
+        {k: long[k]["values"] for k in sync.TABLES})
+    with pytest.raises(ValueError, match="Identity removal"):
+        sync._batch(target, long)
+
+    # A digest-bound derived queue can shrink without removing identities.
+    for name in ("Priorities", "Text orders"):
+        table = current[name]["values"]
+        table.extend([[f"stale-{n}"] for n in range(40)])
+    current["Read me"]["values"][1][1] = sync.projection_digest(
+        {k: current[k]["values"] for k in sync.TABLES})
+    replay = deepcopy(current)
+    for op in sync._batch(target, current):
+        if "updateCells" not in op:
+            continue
+        update = op["updateCells"]
+        area = update["range"]
+        name = next(k for k in current if current[k]["id"] == area["sheetId"])
+        values = replay[name]["values"]
+        assert update["fields"] == "userEnteredValue"
+        assert area["endRowIndex"] == len(update["rows"])
+        assert area["endColumnIndex"] == len(values[0])
+        if name == "Read me":
+            assert area["endRowIndex"] == 12
+        else:
+            assert area["endRowIndex"] == len(values)
+        for pos, entry in enumerate(update["rows"]):
+            assert len(entry["values"]) == area["endColumnIndex"]
+            values[pos] = [next(iter(cell["userEnteredValue"].values()))
+                           if cell else "" for cell in entry["values"]]
+        while values and not any(values[-1]):
+            values.pop()
+    assert replay["Read me"]["values"][12:] == links
+    assert sync.plan(target, replay) == []
+    assert sync._batch(target, replay) == []
+
     pins = capture("1")
     body = sync.roster_version(pins, capture("1"), current, files)
     assert json.loads(body)["views"]["Read me"][12:] == links
@@ -154,6 +197,8 @@ def test_pinned_replay_and_serialized_fixture(monkeypatch):
             self.writes += 1
             raise TimeoutError
 
+    assert json.loads(body)["views"]["Priorities"] == target["Priorities"]
+    assert json.loads(body)["views"]["Text orders"] == target["Text orders"]
     marker = '"roster_publication":{"generation":"gen1","snapshot":null}'
     winner = (*staged, sha256(body).hexdigest())
     request = sync.pointer_request(lease, winner, "tab", 1, "\U0001f600" + marker)
@@ -177,6 +222,7 @@ def test_pinned_replay_and_serialized_fixture(monkeypatch):
     assert sync.publish_version(host, lease, pins, staged) == "unchanged"
     assert host.writes == 1
 
+    current = original
     before = capture("1")
     assert sync.guarded_replay(before, capture("1"), current, files) > 0
     for name in before:

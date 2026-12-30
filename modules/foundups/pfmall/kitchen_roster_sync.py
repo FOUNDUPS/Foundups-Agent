@@ -272,12 +272,15 @@ def _batch(result, current):
             continue
         area = {"sheetId": sheet["id"], "startRowIndex": 0, "startColumnIndex": 0,
                 "endColumnIndex": width, "endRowIndex": max(len(rows), len(old))}
-        # A bounded update clears stale trailing entries but preserves formatting.
+        # Sheets clears uncovered cells in a range. Represent each masked
+        # value explicitly too, so offline replay has identical semantics.
+        tail = [{"values": [{} for _ in range(width)]}
+                for _ in range(len(rows), len(old))]
         requests.append({"updateCells": {
             "range": area, "fields": "userEnteredValue",
             "rows": [{"values": [{"userEnteredValue": {
                 "numberValue" if type(v) is int else "stringValue": v
-            }} for v in row]} for row in rows],
+            }} for v in row]} for row in rows] + tail,
         }})
         if name != "Read me":
             requests.append({"setBasicFilter": {"filter": {
