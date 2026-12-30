@@ -272,12 +272,15 @@ def _batch(result, current):
             continue
         area = {"sheetId": sheet["id"], "startRowIndex": 0, "startColumnIndex": 0,
                 "endColumnIndex": width, "endRowIndex": max(len(rows), len(old))}
-        # A bounded update clears stale trailing entries but preserves formatting.
+        # Sheets clears uncovered cells in a range. Represent each masked
+        # value explicitly too, so offline replay has identical semantics.
+        tail = [{"values": [{} for _ in range(width)]}
+                for _ in range(len(rows), len(old))]
         requests.append({"updateCells": {
             "range": area, "fields": "userEnteredValue",
             "rows": [{"values": [{"userEnteredValue": {
                 "numberValue" if type(v) is int else "stringValue": v
-            }} for v in row]} for row in rows],
+            }} for v in row]} for row in rows] + tail,
         }})
         if name != "Read me":
             requests.append({"setBasicFilter": {"filter": {
@@ -319,6 +322,115 @@ def guarded_replay(expected, observed, current, files):
             name: current[name]["id"] for name in (*TABLES, "Read me")}):
         raise ValueError("Wrong destination")
     return len(_batch(_project_files(files), current))
+
+
+@_checked
+def roster_version(expected, observed, current, files):
+    """Canonical private as-of export. Never rewrite the source Sheet."""
+    guarded_replay(expected, observed, current, files)
+    views = managed_views(_project_files(files))
+    views["Read me"].extend(current["Read me"]["values"][12:])
+    return json.dumps({"version": 1, "pins": observed, "views": views},
+                      sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+def _binding(value):
+    if type(value) is not str or not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.:-]*", value):
+        raise ValueError("Invalid identifier")
+
+
+def _edition(doc, value):
+    if type(value) is not tuple or len(value) != 3:
+        raise ValueError("Invalid edition")
+    artifact, revision, digest = value
+    _binding(artifact)
+    _binding(revision)
+    if artifact == doc or type(digest) is not str or not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError("Invalid edition digest or identity")
+
+
+def _reservation(value):
+    if type(value) is not tuple or len(value) != 4:
+        raise ValueError("Invalid reservation")
+    for field in value[:3]:
+        _binding(field)
+    if value[3] is not None:
+        _edition(value[0], value[3])
+
+
+@_checked
+def pointer_request(reservation, winner, tab, start, paragraph):
+    """Build a native Docs CAS for the unique compact pointer in the trusted order."""
+    _reservation(reservation)
+    doc, revision, generation, previous = reservation
+    if type(start) is not int or start < 1:
+        raise ValueError("Invalid paragraph offset")
+    _binding(tab)
+    _edition(doc, winner)
+    if previous and (previous[0] == winner[0] or previous[2] == winner[2]):
+        raise ValueError("Reuse the existing immutable edition")
+
+    def marker(value):
+        return '"roster_publication":' + json.dumps(
+            {"generation": generation, "snapshot": value}, separators=(",", ":"))
+
+    old = marker(previous)
+    if paragraph.count('"roster_publication":') != 1 or paragraph.count(old) != 1:
+        raise ValueError("Missing or ambiguous pointer")
+    offset = start + len(paragraph.split(old)[0].encode("utf-16-le")) // 2
+    return {"document_id": doc, "write_control": {"requiredRevisionId": revision},
+            "requests": [
+                {"deleteContentRange": {"range": {
+                    "tabId": tab, "startIndex": offset, "endIndex": offset + len(old)}}},
+                {"insertText": {"location": {"tabId": tab, "index": offset},
+                                "text": marker(winner)}}]}
+
+
+@_checked
+def publish_version(store, reservation, expected, staged):
+    """Host reads trusted metadata. replace_pointer must enforce Docs requiredRevisionId.
+
+    A reservation is a unique, never-reused claim generation in the pointer
+    document. Retirement replaces that generation under CAS. An uncertain
+    response never triggers a second submission inside this operation.
+    """
+    _reservation(reservation)
+    doc, revision, generation, previous = reservation
+    if type(staged) is not tuple or len(staged) != 2:
+        raise ValueError("Invalid staged reference")
+    artifact, edition = staged
+    _binding(artifact)
+    _binding(edition)
+    if artifact == doc or artifact in {pin["id"] for pin in expected.values()}:
+        raise ValueError("Snapshot must be separate")
+    body = roster_version(expected, *store.capture())
+    winner = (artifact, edition, sha256(body).hexdigest())
+
+    def verify():
+        owner, actual_revision, data = store.private_snapshot(artifact)
+        if owner is not True or actual_revision != edition or data != body:
+            raise ValueError("Snapshot drift")
+
+    verify()
+    state = store.private_pointer(doc)
+    _reservation(state)
+    if state[0] == doc and state[1] and state[2:] == (generation, winner):
+        return "unchanged"
+    if state != reservation:
+        raise ValueError("Stale reservation")
+    if previous and (previous[0] == artifact or previous[2] == winner[2]):
+        raise ValueError("Reconcile existing version before staging a duplicate")
+    try:
+        store.replace_pointer(doc, revision, generation, previous, winner)
+    except TimeoutError:
+        pass
+    actual = store.private_pointer(doc)
+    _reservation(actual)
+    if (actual[0] != doc or not actual[1] or actual[1] == revision
+            or actual[2:] != (generation, winner)):
+        raise ValueError("Publication uncertain or superseded")
+    verify()
+    return "verified"
 
 
 if __name__ == "__main__":

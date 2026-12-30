@@ -123,6 +123,116 @@ def test_pinned_replay_and_serialized_fixture(monkeypatch):
             "sha256": sha256(json.dumps(current, sort_keys=True).encode()).hexdigest()}
         return pins
 
+    original = deepcopy(current)
+    # A shorter identity roster is never implicit approval to delete people.
+    long = deepcopy(current)
+    for n in range(40):
+        row = deepcopy(long["Roster"]["values"][1])
+        row[1] = f"removed-{n}"
+        long["Roster"]["values"].append(row)
+    long["Read me"]["values"][1][1] = sync.projection_digest(
+        {k: long[k]["values"] for k in sync.TABLES})
+    with pytest.raises(ValueError, match="Identity removal"):
+        sync._batch(target, long)
+
+    # A digest-bound derived queue can shrink without removing identities.
+    for name in ("Priorities", "Text orders"):
+        table = current[name]["values"]
+        table.extend([[f"stale-{n}"] for n in range(40)])
+    current["Read me"]["values"][1][1] = sync.projection_digest(
+        {k: current[k]["values"] for k in sync.TABLES})
+    replay = deepcopy(current)
+    for op in sync._batch(target, current):
+        if "updateCells" not in op:
+            continue
+        update = op["updateCells"]
+        area = update["range"]
+        name = next(k for k in current if current[k]["id"] == area["sheetId"])
+        values = replay[name]["values"]
+        assert update["fields"] == "userEnteredValue"
+        assert area["endRowIndex"] == len(update["rows"])
+        assert area["endColumnIndex"] == len(values[0])
+        if name == "Read me":
+            assert area["endRowIndex"] == 12
+        else:
+            assert area["endRowIndex"] == len(values)
+        for pos, entry in enumerate(update["rows"]):
+            assert len(entry["values"]) == area["endColumnIndex"]
+            values[pos] = [next(iter(cell["userEnteredValue"].values()))
+                           if cell else "" for cell in entry["values"]]
+        while values and not any(values[-1]):
+            values.pop()
+    assert replay["Read me"]["values"][12:] == links
+    assert sync.plan(target, replay) == []
+    assert sync._batch(target, replay) == []
+
+    pins = capture("1")
+    body = sync.roster_version(pins, capture("1"), current, files)
+    assert json.loads(body)["views"]["Read me"][12:] == links
+    lease = ("pointer", "r1", "gen1", None)
+    staged = ("snapshot", "v1")
+
+    class Store:
+        state = lease
+        outcome = "lost"
+        writes = 0
+
+        def capture(self):
+            return capture("1"), current, files
+
+        def private_snapshot(self, artifact):
+            return True, "v1", body
+
+        def private_pointer(self, doc):
+            return self.state
+
+        def replace_pointer(self, doc, rev, gen, old_pointer, new_pointer):
+            assert (doc, rev, gen, old_pointer) == self.state
+            if self.outcome == "crash":
+                raise TimeoutError
+            if self.outcome == "race":
+                self.state = (doc, "r2", gen, ("other", "v1", "b" * 64))
+                raise TimeoutError
+            self.state = (doc, "r2", gen, new_pointer)
+            self.writes += 1
+            raise TimeoutError
+
+    assert json.loads(body)["views"]["Priorities"] == target["Priorities"]
+    assert json.loads(body)["views"]["Text orders"] == target["Text orders"]
+    marker = '"roster_publication":{"generation":"gen1","snapshot":null}'
+    winner = (*staged, sha256(body).hexdigest())
+    for bad in (["a", "v", "a"*64], ("a",), ("pointer", "v", "a"*64),
+                (" a", "v", "a"*64), ("a", "v ", "a"*64),
+                *(("a", "v", d) for d in ("Z"*64, "A"*64, "0"*63, "a"*64+"\n", None))):
+        with pytest.raises(ValueError):
+            sync.pointer_request(lease, bad, "tab", 1, marker)
+        with pytest.raises(ValueError):
+            sync.pointer_request((*lease[:3], bad), winner, "tab", 1, marker)
+    for bad in (list(lease), lease[:3], ("pointer", "r1", "gen1 ", None)):
+        with pytest.raises(ValueError):
+            sync.pointer_request(bad, winner, "tab", 1, marker)
+    request = sync.pointer_request(lease, winner, "tab", 1, "\U0001f600" + marker)
+    assert request["write_control"] == {"requiredRevisionId": "r1"}
+    assert request["requests"][1]["insertText"]["location"]["index"] == 3
+    with pytest.raises(ValueError):
+        sync.pointer_request(lease, winner, "tab", 1, marker + marker)
+
+    host = Store()
+    for outcome in ("crash", "race"):
+        host.outcome = outcome
+        with pytest.raises(ValueError, match="uncertain"):
+            sync.publish_version(host, lease, pins, staged)
+    host.state = ("pointer", "r3", "retired", None)
+    with pytest.raises(ValueError, match="Stale"):
+        sync.publish_version(host, lease, pins, staged)
+    host = Store()
+    with pytest.raises(ValueError, match="Snapshot"):
+        sync.publish_version(host, lease, pins, ("snapshot", "v2"))
+    assert sync.publish_version(host, lease, pins, staged) == "verified"
+    assert sync.publish_version(host, lease, pins, staged) == "unchanged"
+    assert host.writes == 1
+
+    current = original
     before = capture("1")
     assert sync.guarded_replay(before, capture("1"), current, files) > 0
     for name in before:

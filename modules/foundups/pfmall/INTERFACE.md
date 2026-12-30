@@ -611,3 +611,31 @@ Neither mode authorizes a write. The internal batch builder is for offline tests
 - Only explicit aliases merge. Review and Menu orders remain visible on conflict.
   A calculated WSP 15 band never changes a ticket, claim, score or release gate.
   The existing score_roster_check remains the authority for score diagnostics.
+
+### Private roster publication candidate (offline, disabled)
+
+The source workbooks remain authoritative. The existing Sheet is read-only.
+One owner-private Kitchen order can select a derived as-of edition using a
+single compact roster_publication field. The operator reserves a unique
+generation by guarded claim. Retirement changes that generation under the
+same document CAS. There is no client-clock lease expiry.
+
+1. Capture all six approved input versions and destination state. Use
+   roster_version for canonical ASCII JSON including the lower link rows.
+   Compare the current verified edition before staging. Reuse an identical
+   edition. If creation is uncertain, reconcile by digest before retry.
+2. Stage once privately. Read the exact body excluding only the native
+   terminal paragraph delimiter. Preserve all previous editions. A snapshot
+   is content-addressed, not provider-enforced write-once storage.
+3. publish_version requires trusted capture(), private_snapshot(id) returning
+   (owner_verified, revision, bytes), and private_pointer(id) returning
+   (document, revision, generation, prior_snapshot). The host must check the
+   same exclusive owner, exact order identity and active writer on each read.
+   Reject ambiguous fields or foreign artifacts. replace_pointer must use
+   pointer_request on that exact paragraph with requiredRevisionId.
+4. After uncertainty read back before any new reservation. Never silently
+   rebase a conflict. Readers recheck ACL, ID, revision and digest and reject
+   drift. A new source capture needs separate approval. Pointer CAS cannot
+   guarantee cross-file atomicity or permanent validity of Docs revisions.
+   Keep scheduler writes disabled until the native adapter and reader pass
+   independent review. Never put snapshot values or file IDs in Git.
