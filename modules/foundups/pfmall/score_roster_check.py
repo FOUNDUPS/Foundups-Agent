@@ -62,6 +62,11 @@ def _xml(archive, name):
 
 def read_menu(data, sheet_name="Menu"):
     """Read literal Key and MPS cells. Formula, boolean and error cells are never evaluated."""
+    return read_columns(data, sheet_name, ("Key", "MPS"))
+
+
+def read_columns(data, sheet_name, fields):
+    """Read named literal columns in order, preserving original worksheet row numbers."""
     with ZipFile(BytesIO(data)) as archive:
         if len(archive.namelist()) != len(set(archive.namelist())):
             raise ValueError("Duplicate workbook parts")
@@ -108,20 +113,19 @@ def read_menu(data, sheet_name="Menu"):
             cells[loc[1]] = cell
         if columns is None:
             labels = [(col, literal(cell)) for col, cell in cells.items()]
-            if not {"Key", "MPS"}.issubset(label for _, label in labels):
+            if not set(fields).issubset(label for _, label in labels):
                 continue
-            key_cols = [col for col, label in labels if label == "Key"]
-            mps_cols = [col for col, label in labels if label == "MPS"]
-            if len(key_cols) != 1 or len(mps_cols) != 1:
+            matches = [[col for col, label in labels if label == name] for name in fields]
+            if any(len(cols) != 1 for cols in matches):
                 raise ValueError("Ambiguous worksheet headers")
-            columns = key_cols[0], mps_cols[0]
+            columns = [cols[0] for cols in matches]
         else:
             values = [literal(cells[col]) if col in cells else "" for col in columns]
             if cells and any(cell.find("s:v", SHEET_NS) is not None or cell.find("s:is", SHEET_NS) is not None
                              or cell.find("s:f", SHEET_NS) is not None for cell in cells.values()):
                 entries.append((number, *values))
     if columns is None:
-        raise ValueError("Missing Key and MPS headers")
+        raise ValueError("Missing " + " and ".join(fields) + " headers")
     return entries
 
 

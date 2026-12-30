@@ -579,3 +579,29 @@ publisher, or deploy. A trusted server bootstrap with explicit matching
 project and IAM must inject the client and activate the provider after
 security and deployment gates; otherwise HTTP search remains 503. Firebase
 Admin client libraries and deployment configuration remain external.
+
+## Private Kitchen roster refresh
+
+Use `python -m modules.foundups.pfmall.kitchen_roster_sync INPUT_DIR [current.json]`
+from an approved checkout. Keep all inputs and stdout outside version control.
+With no second argument this produces a private projection. With current.json it
+returns an array of Google Sheets batchUpdate requests. An empty array means
+no change. The module has no credentials, remote calls or publication authority.
+
+- Copy the original Menu and reviewed workbook into a private temporary directory
+  as menu.xlsx and review.xlsx. Read the complete active queue into orders.txt.
+- At one main commit, copy modules/foundups/foundup_registry.json to registry.json,
+  public/member/mall-catalog.json to member.json and public/f/public_catalog.json
+  to public.json. Record that commit in the run receipt.
+- Read plain unformatted values from Roster A:U, Priorities A:F, Text orders A:D
+  and Read me A1:C12. Key current.json by those exact tab names. Each value has
+  integer id (sheetId) and values (row arrays). Use an existing initialized
+  owner-only projection. The summary stores the digest of its three tables.
+- Verify file identity, private access, target tab IDs and current source versions
+  before applying one batch. Serialize writers. The Sheets API offers no revision
+  guard here. Stop on concurrent edits, unexpected filters, missing inputs or
+  planner errors. Read back and replan for zero requests. A changed digest or
+  identity removal requires review. Keep source links below row 12 intact.
+- Only explicit aliases merge. Review and Menu orders remain visible on conflict.
+  A calculated WSP 15 band never changes a ticket, claim, score or release gate.
+  The existing score_roster_check remains the authority for score diagnostics.
