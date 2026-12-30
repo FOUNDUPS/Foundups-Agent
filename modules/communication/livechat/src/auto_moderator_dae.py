@@ -581,6 +581,11 @@ class AutoModeratorDAE:
             # Check for manual trigger
             if trigger.check_trigger():
                 logger.info("[ALERT] Manual trigger detected! Checking for stream immediately...")
+                try:
+                    from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
+                    get_012_pacer().clear_active_cooldown(reason="stream_trigger", surface="all")
+                except Exception:
+                    pass
                 consecutive_failures = 0  # Reset failures on manual trigger
                 previous_delay = None
                 trigger.reset()
@@ -690,6 +695,11 @@ class AutoModeratorDAE:
                 # Check for trigger during wait
                 if trigger.check_trigger():
                     logger.info("[ALERT] Trigger activated! Checking for stream now...")
+                    try:
+                        from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
+                        get_012_pacer().clear_active_cooldown(reason="stream_trigger", surface="all")
+                    except Exception:
+                        pass
                     consecutive_failures = 0  # Reset on trigger
                     previous_delay = None
                     trigger.reset()
@@ -1673,31 +1683,6 @@ class AutoModeratorDAE:
 
         while True:
             try:
-                try:
-                    from modules.infrastructure.shared_utilities.delay_utils import (
-                        get_012_pacer,
-                    )
-                    _live_override = bool(
-                        getattr(self, "_live_stream_pending", False)
-                        or getattr(self, "_live_chat_active", False)
-                    )
-                    _on_012_brk, _brk_rem, _brk_reason = get_012_pacer().get_active_cooldown(
-                        live_override=_live_override
-                    )
-                    if _on_012_brk and _brk_rem > 0:
-                        self._record_browser_loop_state(
-                            browser_name, "o12_cooldown", reason=str(_brk_reason or "short")
-                        )
-                        _chunk = min(_brk_rem, 120.0)
-                        logger.info(
-                            f"[{tag}-LOOP] [012-COOLDOWN] 012 Digital Twin on {_brk_reason} break "
-                            f"({_brk_rem/60:.1f}m remaining) — resting {tag} Studio browser ({_chunk:.0f}s slice)"
-                        )
-                        await asyncio.sleep(_chunk)
-                        continue
-                except Exception as _cd_err:
-                    logger.debug(f"[{tag}-LOOP] [012-COOLDOWN] Check fallback: {_cd_err}")
-
                 cycle_count += 1
                 cycle_start = time.time()
                 logger.info("")
@@ -1731,10 +1716,29 @@ class AutoModeratorDAE:
 
                     use_rot_sup = _env_truthy("YT_USE_ROTATION_SUPERVISOR", "false")
                     rot_result = None
+                    _on_comment_brk = False
+                    _comment_brk_rem = 0.0
+                    _comment_brk_reason = None
+                    try:
+                        from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
+                        _live_ov = bool(
+                            getattr(self, "_live_stream_pending", False)
+                            or getattr(self, "_live_chat_active", False)
+                        )
+                        _on_comment_brk, _comment_brk_rem, _comment_brk_reason = (
+                            get_012_pacer().get_active_cooldown(live_override=_live_ov, surface="comments")
+                        )
+                    except Exception:
+                        pass
                     if self._comments_halted():
                         logger.warning(f"[{tag}-LOOP] {p1_hdr} HALTED: comments require explicit recovery")
                     elif not c_enabled:
                         logger.info(f"[{tag}-LOOP] {p1_hdr} SKIPPED: comments disabled via YT_COMMENTS_ENABLED=false")
+                    elif _on_comment_brk and _comment_brk_rem > 0:
+                        logger.info(
+                            f"[{tag}-LOOP] {p1_hdr} SKIPPED: 012 Digital Twin on {_comment_brk_reason} comment cooldown "
+                            f"({_comment_brk_rem/60:.1f}m remaining; Scheduling/Indexing/Video Lab remain open)"
+                        )
                     elif use_rot_sup:
                         logger.info(f"[{tag}-LOOP] {p1_hdr}: Using RotationSupervisor (stall detection ENABLED)")
                         try:
@@ -2208,35 +2212,26 @@ class AutoModeratorDAE:
 
                     try:
                         from modules.infrastructure.shared_utilities.delay_utils import (
-                            get_012_pacer,
+                            evaluate_012_cooldown_decision,
+                            current_tokyo_hour,
                             sample_012_bounded_delay,
                         )
                         _active_jitter = sample_012_bounded_delay(0.85, 1.35, skew_alpha=2.2, skew_beta=3.1)
                         _active_sleep = float(interval_seconds) * _active_jitter
-                        _pacer = get_012_pacer()
-                        _on_brk, _rem_brk, _rsn = _pacer.get_active_cooldown(
-                            live_override=bool(
-                                getattr(self, "_live_stream_pending", False)
-                                or getattr(self, "_live_chat_active", False)
-                            )
+                        _m_rng = random.SystemRandom()
+                        _m_act, _, _m_wait = evaluate_012_cooldown_decision(
+                            flags=1 | 4 | 16,
+                            now_sec=int(time.time()),
+                            break_until_sec=0,
+                            sessions_since_long_break=0,
+                            units_in_session=0,
+                            tokyo_hour=current_tokyo_hour(),
+                            trigger_roll_bp=9500,
+                            tier_roll_bp=_m_rng.randint(0, 9999),
+                            dur_roll_bp=int(round(_m_rng.betavariate(2.0, 2.6) * 10000)),
                         )
-                        if (not _on_brk) and int(comments_processed or 0) == 0:
-                            _roll = _pacer.roll_session_cooldown(
-                                units_in_session=1,
-                                live_override=bool(
-                                    getattr(self, "_live_stream_pending", False)
-                                    or getattr(self, "_live_chat_active", False)
-                                ),
-                                allow_micro_pause=True,
-                            )
-                            if _roll.get("on_break") and float(_roll.get("wait_sec") or 0.0) > 0:
-                                _active_sleep = max(_active_sleep, min(float(_roll["wait_sec"]), 120.0))
-                                logger.info(
-                                    f"[{tag}-LOOP] [012-COOLDOWN] Triggered {_roll.get('reason')} break "
-                                    f"({float(_roll['wait_sec'])/60:.1f}m total)"
-                                )
-                            elif float(_roll.get("wait_sec") or 0.0) > 0:
-                                _active_sleep += float(_roll["wait_sec"])
+                        if _m_act == 2 and _m_wait > 0:
+                            _active_sleep += float(_m_wait)
                     except Exception:
                         _active_sleep = float(interval_seconds) * random.uniform(0.85, 1.25)
                     logger.info(f"[{tag}-LOOP] Sleeping {_active_sleep/60:.1f} minutes (012 jittered) before next cycle...")

@@ -230,4 +230,9 @@ test "o12_cooldown_packed_export_covers_micro_pause_circadian_and_off_day" {
     assert ((p_off >> 56) & 0xff).to_u32() == O12_CD_OFF_DAY
     assert ((p_off >> 48) & 0xff).to_u32() == 0
     assert (p_off & 0xffff_ffff_ffff) == 64800
+
+    // u48 wait_sec saturation when break_until_sec - now_sec exceeds 2^48 - 1
+    let p_sat: u64 = yt_dae_012_cooldown_packed(1, 0, (1u64 << 49) + 77, 2, 0, 12, 0, 0, 0)
+    assert ((p_sat >> 56) & 0xff).to_u32() == O12_CD_HOLD_EXISTING
+    assert (p_sat & 0xffff_ffff_ffff) == 0xffff_ffff_ffff
 }

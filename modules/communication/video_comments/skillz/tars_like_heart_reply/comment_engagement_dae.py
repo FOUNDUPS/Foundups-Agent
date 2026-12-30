@@ -397,11 +397,12 @@ class CommentEngagementDAE:
             "1", "true", "yes", "on"
         }
         streak = int(getattr(self, "_sessions_since_long_break", 0) or 0)
-        trig_bp = rng.randint(0, 999) if allow_off_day else 0
+        use_off_day = bool(allow_off_day and rng.randint(0, 9999) < 500)
+        trig_bp = 200 if use_off_day else 0
         tier_bp = rng.randint(0, 9999)
         dur_bp = int(round(rng.betavariate(2.0, 2.6) * 10000))
         act, _, wait_sec = evaluate_012_cooldown_decision(
-            flags=1 | 4 | (8 if allow_off_day else 0),
+            flags=1 | 4 | (8 if use_off_day else 0),
             now_sec=int(time.time()),
             break_until_sec=0,
             sessions_since_long_break=streak,
@@ -420,11 +421,13 @@ class CommentEngagementDAE:
         Returns:
             True if on break, False if ready to work
         """
-        if os.getenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", "true").strip().lower() not in {"1", "true", "yes", "on"}:
-            if self._on_break_until:
+        from modules.infrastructure.shared_utilities.delay_utils import O12DigitalTwinPacer
+
+        if not O12DigitalTwinPacer.cooldowns_enabled():
+            if getattr(self, "_on_break_until", 0):
                 self._on_break_until = 0
             return False
-        if time.time() < self._on_break_until:
+        if time.time() < getattr(self, "_on_break_until", 0):
             remaining = self._on_break_until - time.time()
             logger.debug(f"[ANTI-DETECTION] On {self._last_break_reason} break (remaining: {remaining/60:.0f} min)")
             return True
@@ -432,33 +435,23 @@ class CommentEngagementDAE:
 
     def _load_break_state(self) -> None:
         """
-        Load break state from persistent file (survives subprocess restarts).
-
-        Pattern: File-based state persistence (learned from telemetry storage)
+        Load break state via shared `O12DigitalTwinPacer` (isolated in offline unit suites).
         """
         try:
-            if BREAK_STATE_FILE.exists():
-                with open(BREAK_STATE_FILE, 'r') as f:
-                    state = json.load(f)
-                    self._on_break_until = state.get('on_break_until', 0)
-                    self._sessions_since_long_break = state.get('sessions_since_long_break', 0)
-                    self._last_break_reason = state.get('last_break_reason', None)
-                    self._total_breaks_taken = state.get('total_breaks_taken', 0)
+            from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
 
-                    # Log if currently on break
-                    if time.time() < self._on_break_until:
-                        remaining = self._on_break_until - time.time()
-                        logger.info(f"[ANTI-DETECTION] 🔄 Resuming {self._last_break_reason} break ({remaining/60:.0f} min remaining)")
-            else:
-                # Initialize fresh state
-                self._on_break_until = 0
-                self._sessions_since_long_break = 0
-                self._last_break_reason = None
-                self._total_breaks_taken = 0
-                logger.debug(f"[ANTI-DETECTION] No existing break state - starting fresh")
+            state = get_012_pacer().load_comment_break_fields()
+            self._on_break_until = float(state.get("on_break_until") or 0.0)
+            self._sessions_since_long_break = int(state.get("sessions_since_long_break") or 0)
+            self._last_break_reason = state.get("last_break_reason")
+            self._total_breaks_taken = int(state.get("total_breaks_taken") or 0)
+            if time.time() < self._on_break_until:
+                remaining = self._on_break_until - time.time()
+                logger.info(
+                    f"[ANTI-DETECTION] 🔄 Resuming {self._last_break_reason} break ({remaining/60:.0f} min remaining)"
+                )
         except Exception as e:
             logger.warning(f"[ANTI-DETECTION] Failed to load break state: {e}")
-            # Initialize defaults on error
             self._on_break_until = 0
             self._sessions_since_long_break = 0
             self._last_break_reason = None
@@ -466,20 +459,17 @@ class CommentEngagementDAE:
 
     def _save_break_state(self) -> None:
         """
-        Save break state to persistent file (survives subprocess restarts).
-
-        Pattern: Atomic file write (learned from telemetry storage)
+        Save break state atomically via shared `O12DigitalTwinPacer` without clobbering discovery fields.
         """
         try:
-            state = {
-                'on_break_until': self._on_break_until,
-                'sessions_since_long_break': self._sessions_since_long_break,
-                'last_break_reason': self._last_break_reason,
-                'total_breaks_taken': self._total_breaks_taken,
-                'last_updated': time.time(),
-            }
-            with open(BREAK_STATE_FILE, 'w') as f:
-                json.dump(state, f, indent=2)
+            from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
+
+            get_012_pacer().save_comment_break_fields(
+                on_break_until=float(getattr(self, "_on_break_until", 0.0) or 0.0),
+                sessions_since_long_break=int(getattr(self, "_sessions_since_long_break", 0) or 0),
+                last_break_reason=getattr(self, "_last_break_reason", None),
+                total_breaks_taken=int(getattr(self, "_total_breaks_taken", 0) or 0),
+            )
             logger.debug(f"[ANTI-DETECTION] Break state saved (break_until={self._on_break_until})")
         except Exception as e:
             logger.warning(f"[ANTI-DETECTION] Failed to save break state: {e}")

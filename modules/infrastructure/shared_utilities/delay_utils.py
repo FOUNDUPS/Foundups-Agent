@@ -235,13 +235,14 @@ def _py_fallback_012_cooldown(
     tier_roll_bp: int,
     dur_roll_bp: int,
 ) -> Tuple[int, int, int]:
+    f = max(0, int(flags)) & 0xFFFF_FFFF
     clamped = max(0, min(250, int(sessions_since_long_break)))
-    if (int(flags) & 1) == 0 or (int(flags) & 2) != 0:
+    if (f & 1) == 0 or (f & 2) != 0:
         return (O12_CD_WORK, clamped, 0)
     now_s, brk_s = max(0, int(now_sec)), max(0, int(break_until_sec))
     if brk_s > now_s:
-        return (O12_CD_HOLD_EXISTING, clamped, brk_s - now_s)
-    if (int(flags) & 4) == 0:
+        return (O12_CD_HOLD_EXISTING, clamped, min(0xFFFF_FFFF_FFFF, brk_s - now_s))
+    if (f & 4) == 0:
         return (O12_CD_WORK, clamped, 0)
     trig_bp = max(0, min(9999, int(trigger_roll_bp)))
     tier_bp = max(0, min(9999, int(tier_roll_bp)))
@@ -251,7 +252,7 @@ def _py_fallback_012_cooldown(
         if night or tier_bp < 3500:
             return (O12_CD_CIRCADIAN_REST, 0, 14400 + (7200 * dur_bp) // 10000)
         return (O12_CD_LONG_AWAY, 0, 7200 + (7200 * dur_bp) // 10000)
-    if (int(flags) & 8) != 0 and trig_bp < 500:
+    if (f & 8) != 0 and trig_bp < 500:
         return (O12_CD_OFF_DAY, 0, 64800 + (43200 * dur_bp) // 10000)
     chance = min(8800, 3000 + min(max(0, int(units_in_session)), 4) * 500 + min(clamped, 5) * 300 + (2200 if night else 0))
     nxt = min(250, clamped + 1)
@@ -263,7 +264,7 @@ def _py_fallback_012_cooldown(
         if tier_bp < (8800 if night else 6500):
             return (O12_CD_MEDIUM_ERRAND, nxt, 2100 + (3300 * dur_bp) // 10000)
         return (O12_CD_SHORT_TEA, nxt, 900 + (1800 * dur_bp) // 10000)
-    if (int(flags) & 16) != 0 and tier_bp < 2200:
+    if (f & 16) != 0 and tier_bp < 2200:
         return (O12_CD_MICRO_PAUSE, nxt, 25 + (70 * dur_bp) // 10000)
     return (O12_CD_WORK, nxt, 0)
 
@@ -328,6 +329,8 @@ class O12DigitalTwinPacer:
             "sessions_since_long_break": 0,
             "last_break_reason": None,
             "total_breaks_taken": 0,
+            "discovery_break_until": 0.0,
+            "discovery_break_reason": None,
             "discovery_sweeps_since_roll": 0,
             "last_action_code": O12_CD_WORK,
             "last_updated": 0.0,
@@ -370,6 +373,8 @@ class O12DigitalTwinPacer:
                 merged["sessions_since_long_break"] = int(data.get("sessions_since_long_break") or 0)
                 merged["last_break_reason"] = data.get("last_break_reason")
                 merged["total_breaks_taken"] = int(data.get("total_breaks_taken") or 0)
+                merged["discovery_break_until"] = float(data.get("discovery_break_until") or 0.0)
+                merged["discovery_break_reason"] = data.get("discovery_break_reason")
                 merged["discovery_sweeps_since_roll"] = int(data.get("discovery_sweeps_since_roll") or 0)
                 merged["last_action_code"] = int(data.get("last_action_code") or O12_CD_WORK)
                 merged["last_updated"] = float(data.get("last_updated") or 0.0)
@@ -392,14 +397,73 @@ class O12DigitalTwinPacer:
         except Exception as exc:
             logger.debug("[012-COOLDOWN] State save fallback: %s", exc)
 
+    def load_comment_break_fields(self) -> Dict[str, Any]:
+        with self._lock:
+            st = self._load_locked()
+        return {
+            "on_break_until": float(st.get("on_break_until") or 0.0),
+            "sessions_since_long_break": int(st.get("sessions_since_long_break") or 0),
+            "last_break_reason": st.get("last_break_reason"),
+            "total_breaks_taken": int(st.get("total_breaks_taken") or 0),
+        }
+
+    def save_comment_break_fields(
+        self,
+        *,
+        on_break_until: float,
+        sessions_since_long_break: int,
+        last_break_reason: Optional[str],
+        total_breaks_taken: int,
+    ) -> None:
+        with self._lock:
+            st = self._load_locked()
+            st["on_break_until"] = float(on_break_until or 0.0)
+            st["sessions_since_long_break"] = max(0, int(sessions_since_long_break or 0))
+            st["last_break_reason"] = last_break_reason
+            st["total_breaks_taken"] = max(0, int(total_breaks_taken or 0))
+            self._save_locked(st)
+
+    def clear_active_cooldown(self, *, reason: str = "stream_trigger", surface: str = "all") -> None:
+        """Clear active break deadlines immediately (e.g. on manual StreamTrigger or live broadcast)."""
+        with self._lock:
+            st = self._load_locked()
+            changed = False
+            if surface in ("all", "discovery") and float(st.get("discovery_break_until") or 0.0) > 0.0:
+                st["discovery_break_until"] = 0.0
+                st["discovery_break_reason"] = None
+                st["discovery_sweeps_since_roll"] = 0
+                changed = True
+            if surface in ("all", "comments") and float(st.get("on_break_until") or 0.0) > 0.0:
+                st["on_break_until"] = 0.0
+                changed = True
+            if changed:
+                st["last_action_code"] = O12_CD_WORK
+                self._save_locked(st)
+                logger.info("[012-COOLDOWN] Cleared active %s cooldown (%s)", surface, reason)
+
     def get_active_cooldown(
-        self, *, now_ts: Optional[float] = None, live_override: bool = False
+        self,
+        *,
+        now_ts: Optional[float] = None,
+        live_override: bool = False,
+        surface: str = "comments",
     ) -> Tuple[bool, float, Optional[str]]:
         now_val = float(now_ts if now_ts is not None else time.time())
         enabled = self.cooldowns_enabled()
         with self._lock:
             st = self._load_locked()
-        brk_until = float(st.get("on_break_until") or 0.0)
+        c_until = float(st.get("on_break_until") or 0.0)
+        d_until = float(st.get("discovery_break_until") or 0.0)
+        if surface == "discovery":
+            if d_until >= c_until and d_until > 0:
+                brk_until = d_until
+                brk_reason = st.get("discovery_break_reason") or st.get("last_break_reason") or "short"
+            else:
+                brk_until = c_until
+                brk_reason = st.get("last_break_reason") or "short"
+        else:
+            brk_until = c_until
+            brk_reason = st.get("last_break_reason") or "short"
         act, _, wait_sec = evaluate_012_cooldown_decision(
             flags=(1 if enabled else 0) | (2 if live_override else 0),
             now_sec=int(now_val),
@@ -413,7 +477,7 @@ class O12DigitalTwinPacer:
         )
         if act == O12_CD_HOLD_EXISTING and wait_sec > 0:
             rem = max(0.0, brk_until - now_val) or float(wait_sec)
-            return (True, rem, str(st.get("last_break_reason") or "short"))
+            return (True, rem, str(brk_reason))
         return (False, 0.0, None)
 
     def roll_session_cooldown(
@@ -478,38 +542,74 @@ class O12DigitalTwinPacer:
         self, *, found_live: bool = False, live_override: bool = False, now_ts: Optional[float] = None
     ) -> Dict[str, Any]:
         now_val = float(now_ts if now_ts is not None else time.time())
+        jst_hr = current_tokyo_hour(now_val)
         if found_live or live_override or not self.cooldowns_enabled():
-            return {"action": O12_CD_WORK, "reason": "active", "on_break": False, "wait_sec": 0.0, "tokyo_hour": current_tokyo_hour(now_val)}
-        active, rem, reason = self.get_active_cooldown(now_ts=now_val, live_override=False)
+            return {"action": O12_CD_WORK, "reason": "active", "on_break": False, "wait_sec": 0.0, "tokyo_hour": jst_hr}
+        active, rem, reason = self.get_active_cooldown(now_ts=now_val, live_override=False, surface="discovery")
         if active:
-            return {"action": O12_CD_HOLD_EXISTING, "reason": reason or "short", "on_break": True, "wait_sec": rem, "tokyo_hour": current_tokyo_hour(now_val)}
+            return {"action": O12_CD_HOLD_EXISTING, "reason": reason or "short", "on_break": True, "wait_sec": rem, "tokyo_hour": jst_hr}
         try:
-            sweeps_target = max(1, int(os.getenv("YT_012_SWEEPS_PER_SESSION", "3")))
+            sweeps_target = max(1, int(os.getenv("YT_012_SWEEPS_PER_SESSION", "12")))
         except ValueError:
-            sweeps_target = 3
+            sweeps_target = 12
+        try:
+            disc_cap_sec = max(300.0, float(os.getenv("YT_012_DISCOVERY_MAX_BREAK_SEC", "3600" if (1 <= jst_hr <= 5) else "1800")))
+        except ValueError:
+            disc_cap_sec = 1800.0
         with self._lock:
             st = self._load_locked()
             sweeps = int(st.get("discovery_sweeps_since_roll") or 0) + 1
-            st["discovery_sweeps_since_roll"] = sweeps
+            if sweeps < sweeps_target:
+                st["discovery_sweeps_since_roll"] = sweeps
+                self._save_locked(st)
+                if not _is_isolated_unit_suite() and _SYS_RNG.random() < 0.22:
+                    micro = sample_012_bounded_delay(25.0, 85.0, skew_alpha=2.0, skew_beta=3.0)
+                    return {"action": O12_CD_MICRO_PAUSE, "reason": "micro_pause", "on_break": False, "wait_sec": micro, "tokyo_hour": jst_hr}
+                return {"action": O12_CD_WORK, "reason": "active", "on_break": False, "wait_sec": 0.0, "tokyo_hour": jst_hr}
+
+            # Roll discovery-scoped cooldown via Blood WASM without mutating Studio/Comment `on_break_until`
+            act, _, wait_sec = evaluate_012_cooldown_decision(
+                flags=1 | 4 | 16,
+                now_sec=int(now_val),
+                break_until_sec=0,
+                sessions_since_long_break=min(5, int(st.get("sessions_since_long_break") or 0)),
+                units_in_session=1,
+                tokyo_hour=jst_hr,
+                trigger_roll_bp=_SYS_RNG.randint(0, 9999),
+                tier_roll_bp=_SYS_RNG.randint(0, 9999),
+                dur_roll_bp=int(round(_SYS_RNG.betavariate(2.0, 2.6) * 10000)),
+            )
+            st["discovery_sweeps_since_roll"] = 0
+            st["last_action_code"] = int(act)
+            reason = ACTION_TO_REASON.get(act, "short")
+            eff_wait = min(float(wait_sec), disc_cap_sec) if act >= O12_CD_SHORT_TEA else float(wait_sec)
+            if act >= O12_CD_SHORT_TEA and eff_wait > 0:
+                st["discovery_break_until"] = now_val + eff_wait
+                st["discovery_break_reason"] = reason
             self._save_locked(st)
-        if sweeps >= sweeps_target:
-            return self.roll_session_cooldown(units_in_session=1, live_override=False, allow_micro_pause=True, now_ts=now_val)
-        if not _is_isolated_unit_suite() and _SYS_RNG.random() < 0.22:
-            micro = sample_012_bounded_delay(25.0, 85.0, skew_alpha=2.0, skew_beta=3.0)
-            return {"action": O12_CD_MICRO_PAUSE, "reason": "micro_pause", "on_break": False, "wait_sec": micro, "tokyo_hour": current_tokyo_hour(now_val)}
-        return {"action": O12_CD_WORK, "reason": "active", "on_break": False, "wait_sec": 0.0, "tokyo_hour": current_tokyo_hour(now_val)}
+        return {
+            "action": act,
+            "reason": reason,
+            "on_break": act >= O12_CD_SHORT_TEA and eff_wait > 0,
+            "wait_sec": eff_wait,
+            "tokyo_hour": jst_hr,
+        }
 
     def snapshot(self, *, now_ts: Optional[float] = None) -> Dict[str, Any]:
         now_val = float(now_ts if now_ts is not None else time.time())
         with self._lock:
             st = self._load_locked()
-        brk_until = float(st.get("on_break_until") or 0.0)
-        rem = max(0.0, brk_until - now_val) if self.cooldowns_enabled() else 0.0
+        enabled = self.cooldowns_enabled()
+        c_rem = max(0.0, float(st.get("on_break_until") or 0.0) - now_val) if enabled else 0.0
+        d_rem = max(0.0, float(st.get("discovery_break_until") or 0.0) - now_val) if enabled else 0.0
         return {
-            "enabled": self.cooldowns_enabled(),
-            "on_break": rem > 0.0,
-            "remaining_sec": round(rem, 1),
-            "reason": st.get("last_break_reason") if rem > 0.0 else None,
+            "enabled": enabled,
+            "on_break": c_rem > 0.0,
+            "remaining_sec": round(c_rem, 1),
+            "reason": st.get("last_break_reason") if c_rem > 0.0 else None,
+            "discovery_on_break": d_rem > 0.0,
+            "discovery_remaining_sec": round(d_rem, 1),
+            "discovery_reason": st.get("discovery_break_reason") if d_rem > 0.0 else None,
             "sessions_since_long_break": int(st.get("sessions_since_long_break") or 0),
             "total_breaks_taken": int(st.get("total_breaks_taken") or 0),
             "discovery_sweeps_since_roll": int(st.get("discovery_sweeps_since_roll") or 0),

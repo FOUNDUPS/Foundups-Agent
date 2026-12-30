@@ -252,6 +252,76 @@ def test_shared_012_digital_twin_cooldown_blocks_no_quota_scraping_and_wakes_on_
     assert res["reason"] == "012_human_break"
     assert res["cooldown"] > 0
 
+    # Manual StreamTrigger clear_active_cooldown wakes NoQuotaStreamChecker immediately
+    get_012_pacer().clear_active_cooldown(reason="stream_trigger", surface="all")
+    assert get_012_pacer().get_active_cooldown(surface="discovery") == (False, 0.0, None)
+    live_resp = MagicMock()
+    live_resp.status_code = 200
+    live_resp.url = "https://www.youtube.com/@FoundUps/live"
+    live_resp.headers = {}
+    live_resp.text = "<html>offline</html>"
+    checker.session.get.return_value = live_resp
+    checker._anti_detection_delay = MagicMock()
+    assert checker.check_channel_for_live("UCSNTUXjAgpd4sgWYP0xoJgw", "FoundUps") is None
+    assert checker.session.get.call_count >= 1
+
+
+def test_comment_cooldown_skips_phase1_comments_without_starving_phase2_indexing_and_isolates_break_file(
+    monkeypatch, tmp_path
+):
+    from unittest.mock import AsyncMock
+    from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
+
+    state_file = tmp_path / "comment_break.json"
+    monkeypatch.setenv("YT_012_BREAK_STATE_FILE", str(state_file))
+    monkeypatch.setenv("YT_012_COOLDOWNS_ENABLED", "true")
+    monkeypatch.setenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", "true")
+
+    # CommentEngagementDAE load/save routes through YT_012_BREAK_STATE_FILE (never hardcoded repo .break_state.json)
+    c_dae = object.__new__(CommentEngagementDAE)
+    c_dae._on_break_until = time.time() + 1800.0
+    c_dae._sessions_since_long_break = 2
+    c_dae._last_break_reason = "short"
+    c_dae._total_breaks_taken = 1
+    c_dae._save_break_state()
+    assert state_file.is_file()
+
+    # Opt-in off_day probability in standalone _calculate_break_duration stays ~5% (never 50%)
+    monkeypatch.setenv("YT_COMMENT_ALLOW_OFF_DAY_BREAK", "true")
+    c_dae._sessions_since_long_break = 1
+    off_days = sum(1 for _ in range(200) if c_dae._calculate_break_duration()[1] == "off_day")
+    assert off_days < 35
+
+    # Active comment break skips PHASE 1 comments while PHASE 2 Ask Studio Indexing still runs!
+    dae = object.__new__(AutoModeratorDAE)
+    dae.multi_channel_coordinator = MagicMock()
+    dae.multi_channel_coordinator.run_browser_engagement = AsyncMock(return_value=0)
+    dae._shorts_scheduler_available = False
+    dae._skill_trigger = None
+    dae._shorts_total_cycles = 0
+    dae._shorts_total_scheduled = 0
+    dae._shorts_last_cycle_result = None
+
+    idx_mock = AsyncMock(return_value={"indexed": 1})
+
+    async def _stop_sleep(*_a, **_kw):
+        raise asyncio.CancelledError()
+
+    monkeypatch.setenv("YT_COMMENTS_ENABLED", "true")
+    monkeypatch.setenv("YT_VIDEO_INDEXING_ENABLED", "true")
+    monkeypatch.setenv("YT_SHORTS_SCHEDULING_ENABLED", "false")
+    monkeypatch.setenv("YT_VIDEO_LAB_DAILY_FEEDER_ENABLED", "false")
+    monkeypatch.setenv("LN_FEED_ENGAGEMENT_ENABLED", "false")
+
+    with patch("modules.ai_intelligence.video_indexer.src.studio_ask_indexer.run_video_indexing_cycle", idx_mock), \
+         patch("modules.communication.livechat.src.auto_moderator_dae.asyncio.sleep", side_effect=_stop_sleep):
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(dae._browser_engagement_loop("edge", MagicMock(), 5, "subprocess", 10))
+
+    dae.multi_channel_coordinator.run_browser_engagement.assert_not_called()
+    idx_mock.assert_called_once()
+    get_012_pacer().clear_active_cooldown(reason="cleanup", surface="all")
+
 
 def test_streams_tab_302_sorry_redirect_triggers_captcha_cooldown(monkeypatch):
     monkeypatch.setenv("YT_STREAM_API_VERIFY", "false")

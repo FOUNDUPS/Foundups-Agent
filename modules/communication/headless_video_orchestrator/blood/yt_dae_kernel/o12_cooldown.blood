@@ -64,10 +64,16 @@ pub fn evaluate_012_cooldown_core(
     }
 
     if break_until_sec > now_sec {
+        let raw_wait: u64 = break_until_sec - now_sec
+        let sat_wait: u64 = if raw_wait > 0xffff_ffff_ffff {
+            0xffff_ffff_ffff
+        } else {
+            raw_wait
+        }
         return O12CooldownOutcome {
             action: O12_CD_HOLD_EXISTING,
             next_sessions_since_long_break: clamped_sessions,
-            wait_sec: break_until_sec - now_sec,
+            wait_sec: sat_wait,
         }
     }
 

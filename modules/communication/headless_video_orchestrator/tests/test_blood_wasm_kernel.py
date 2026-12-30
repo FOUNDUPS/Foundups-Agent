@@ -43,6 +43,8 @@ def test_blood_wasm_artifact_sha256_and_wsp71_zero_imports(tmp_path):
     tampered.write_bytes(bytes(raw))
     with pytest.raises(ValueError, match="SHA-256 mismatch"):
         verify_blood_wasm_artifact(tampered)
+    with pytest.raises(ValueError, match="64-char lowercase hex SHA-256"):
+        verify_blood_wasm_artifact(expected_sha256="")
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for live WASM execution")
@@ -1011,3 +1013,24 @@ def test_pilot6_012_cooldown_and_u32_max_rsi_wasm_differential_parity():
         backend="wasm",
     )
     assert live_sample == (6, 0, 18000)
+
+    # Boundary parity: negative flags clamp to 0 and wait_sec saturates to u48::MAX (0xFFFF_FFFF_FFFF)
+    from modules.infrastructure.shared_utilities.delay_utils import _py_fallback_012_cooldown
+
+    for neg_flags, now_s, brk_s in [(-3, 100, 0), (1, 0, (1 << 49) + 77)]:
+        kw = dict(
+            flags=neg_flags,
+            now_sec=now_s,
+            break_until_sec=brk_s,
+            sessions_since_long_break=2,
+            units_in_session=1,
+            tokyo_hour=12,
+            trigger_roll_bp=100,
+            tier_roll_bp=100,
+            dur_roll_bp=5000,
+        )
+        w_live = evaluate_012_cooldown_live(**kw, backend="wasm")
+        w_batch = tuple(run_blood_wasm_batch([{"op": "o12_cooldown", **kw}])[0])
+        py_ref = py_evaluate_012_cooldown(**kw)
+        py_fb = _py_fallback_012_cooldown(**kw)
+        assert w_live == w_batch == py_ref == py_fb

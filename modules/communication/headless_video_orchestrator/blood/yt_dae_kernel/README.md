@@ -1,13 +1,13 @@
 # YouTube DAE `Blood` Kernel (`yt_dae_kernel`, `v0.0.26`)
 
-Zero-capability (`caps: []`, `test_caps: []`) `Blood` systems-language package compiling to the freestanding `wasm32-unknown-unknown` artifact [`../../wasm/yt_dae_kernel.wasm`](../../wasm/yt_dae_kernel.wasm) (`22,373` bytes, `0` host imports).
+Zero-capability (`caps: []`, `test_caps: []`) `Blood` systems-language package compiling to the freestanding `wasm32-unknown-unknown` artifact [`../../wasm/yt_dae_kernel.wasm`](../../wasm/yt_dae_kernel.wasm) (`22,386` bytes, `0` host imports).
 
 ## Pinned Provenance (`WSP_71` §5.6)
 
 - **Upstream Language / License**: `anomalyco/blood` (**MIT License**)
 - **Pinned Compiler Release**: `v0.0.26` @ commit `5e39bf1df33b6f948a10ad29dc8060682bf0233d`
 - **Linux x86_64 Toolchain Archive SHA-256**: `48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6`
-- **Compiled `.wasm` SHA-256**: `549a9a6df488e3c9a683a6b7054617cf25abc3ebb39f850cfe1f1352e6954deb` (`22,373` bytes, `--release --opt z`)
+- **Compiled `.wasm` SHA-256**: `fbd3f1a722d24b9a6200646f7f2e29b18ae283cff9b64fc593ddfd9533bab3bc` (`22,386` bytes, `--release --opt z`)
 - **Capability Isolation**: `caps: []` in `package.blood` and `WebAssembly.Module.imports(mod).length === 0` enforced fail-closed at load time in both `src/blood_wasm_kernel.py` and `src/blood_wasm_runner.mjs`. This kernel never accesses `.env`, OAuth credentials, filesystem, clocks, processes, or TLS/network sockets.
 
 ## Exported Kernels (`Pilots #1–#6`)

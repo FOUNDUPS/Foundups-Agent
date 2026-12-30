@@ -190,7 +190,9 @@ class NoQuotaAntiBotPacerMixin:
         break_reason: Optional[str] = None
         try:
             from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
-            active_brk, rem_brk, brk_reason = get_012_pacer().get_active_cooldown(now_ts=now_ts)
+            active_brk, rem_brk, brk_reason = get_012_pacer().get_active_cooldown(
+                now_ts=now_ts, surface="discovery"
+            )
             if active_brk and rem_brk > 0:
                 in_012_break = True
                 break_until_ms = int((now_ts + rem_brk) * 1000)

@@ -64,8 +64,8 @@ def _bounded_stream_io(action, *, timeout: float, cancel: Optional[threading.Eve
         return result
 
 
-EXPECTED_WASM_SHA256 = "549a9a6df488e3c9a683a6b7054617cf25abc3ebb39f850cfe1f1352e6954deb"
-EXPECTED_WASM_BYTES = 22373
+EXPECTED_WASM_SHA256 = "fbd3f1a722d24b9a6200646f7f2e29b18ae283cff9b64fc593ddfd9533bab3bc"
+EXPECTED_WASM_BYTES = 22386
 REQUIRED_WASM_EXPORTS = frozenset({
     "memory", "blood_alloc", "blood_free", "yt_dae_root",
     "yt_dae_rectify_packed", "yt_dae_scrape_gate_packed", "yt_dae_spool_packed",
@@ -204,12 +204,14 @@ def verify_blood_wasm_artifact(
     wasm_path: Optional[str | Path] = None, *, expected_sha256: str = EXPECTED_WASM_SHA256
 ) -> dict[str, Any]:
     """Fail-closed pure-Python verification of `.wasm` SHA-256, zero host imports, and exports."""
+    if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+        raise ValueError("WSP 71 violation: expected_sha256 must be a 64-char lowercase hex SHA-256 digest")
     target = Path(wasm_path) if wasm_path is not None else DEFAULT_WASM_PATH
     if target.is_symlink() or not target.is_file():
         raise ValueError(f"Expected regular WASM file: {target}")
     raw = target.read_bytes()
     actual_sha = hashlib.sha256(raw).hexdigest()
-    if expected_sha256 and actual_sha != expected_sha256:
+    if actual_sha != expected_sha256:
         raise ValueError(f"Blood WASM SHA-256 mismatch: expected {expected_sha256}, got {actual_sha}")
     if len(raw) < 8 or raw[:8] != b"\x00asm\x01\x00\x00\x00":
         raise ValueError("Invalid WebAssembly v1 binary header")
@@ -496,19 +498,20 @@ def py_evaluate_012_cooldown(
     *, flags: int, now_sec: int, break_until_sec: int, sessions_since_long_break: int,
     units_in_session: int, tokyo_hour: int, trigger_roll_bp: int, tier_roll_bp: int, dur_roll_bp: int,
 ) -> Tuple[int, int, int]:
+    f = max(0, int(flags)) & 0xFFFF_FFFF
     clamped = max(0, min(250, int(sessions_since_long_break)))
-    if (int(flags) & 1) == 0 or (int(flags) & 2) != 0:
+    if (f & 1) == 0 or (f & 2) != 0:
         return (O12_CD_WORK, clamped, 0)
     now_s, brk_s = max(0, int(now_sec)), max(0, int(break_until_sec))
     if brk_s > now_s:
-        return (O12_CD_HOLD_EXISTING, clamped, brk_s - now_s)
-    if (int(flags) & 4) == 0:
+        return (O12_CD_HOLD_EXISTING, clamped, min(0xFFFF_FFFF_FFFF, brk_s - now_s))
+    if (f & 4) == 0:
         return (O12_CD_WORK, clamped, 0)
     trig_bp, tier_bp, dur_bp = max(0, min(9999, int(trigger_roll_bp))), max(0, min(9999, int(tier_roll_bp))), max(0, min(10000, int(dur_roll_bp)))
     is_night = 1 <= (max(0, int(tokyo_hour)) % 24) <= 5
     if clamped >= 6:
         return (O12_CD_CIRCADIAN_REST, 0, 14400 + (7200 * dur_bp) // 10000) if (is_night or tier_bp < 3500) else (O12_CD_LONG_AWAY, 0, 7200 + (7200 * dur_bp) // 10000)
-    if (int(flags) & 8) != 0 and trig_bp < 500:
+    if (f & 8) != 0 and trig_bp < 500:
         return (O12_CD_OFF_DAY, 0, 64800 + (43200 * dur_bp) // 10000)
     chance_bp = min(8800, 3000 + min(max(0, int(units_in_session)), 4) * 500 + min(clamped, 5) * 300 + (2200 if is_night else 0))
     nxt = min(250, clamped + 1)
@@ -520,7 +523,7 @@ def py_evaluate_012_cooldown(
         if tier_bp < (8800 if is_night else 6500):
             return (O12_CD_MEDIUM_ERRAND, nxt, 2100 + (3300 * dur_bp) // 10000)
         return (O12_CD_SHORT_TEA, nxt, 900 + (1800 * dur_bp) // 10000)
-    if (int(flags) & 16) != 0 and tier_bp < 2200:
+    if (f & 16) != 0 and tier_bp < 2200:
         return (O12_CD_MICRO_PAUSE, nxt, 25 + (70 * dur_bp) // 10000)
     return (O12_CD_WORK, nxt, 0)
 
@@ -864,7 +867,7 @@ def evaluate_012_cooldown_live(
 ) -> Tuple[int, int, int]:
     used_wasm, res = _LIVE_ENGINE.call_op(
         {
-            "op": "o12_cooldown", "flags": max(0, int(flags)), "now_sec": max(0, int(now_sec)),
+            "op": "o12_cooldown", "flags": max(0, int(flags)) & 0xFFFF_FFFF, "now_sec": max(0, int(now_sec)),
             "break_until_sec": max(0, int(break_until_sec)),
             "sessions_since_long_break": max(0, min(250, int(sessions_since_long_break))),
             "units_in_session": max(0, int(units_in_session)), "tokyo_hour": max(0, int(tokyo_hour)) % 24,

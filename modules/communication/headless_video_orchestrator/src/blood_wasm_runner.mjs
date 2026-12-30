@@ -8,9 +8,12 @@ import fs from "node:fs";
 import readline from "node:readline";
 
 function loadVerifiedInstance(wasmPath, expectedSha256) {
+  if (typeof expectedSha256 !== "string" || !/^[0-9a-f]{64}$/.test(expectedSha256)) {
+    throw new Error("WSP 71 violation: expectedSha256 must be a 64-char lowercase hex SHA-256 digest");
+  }
   const wasmBytes = fs.readFileSync(wasmPath);
   const actualSha = crypto.createHash("sha256").update(wasmBytes).digest("hex");
-  if (expectedSha256 && actualSha !== expectedSha256) {
+  if (actualSha !== expectedSha256) {
     throw new Error(`WASM SHA-256 mismatch: expected ${expectedSha256}, got ${actualSha}`);
   }
   const mod = new WebAssembly.Module(wasmBytes);
@@ -242,18 +245,21 @@ function evalOp(exp, item, pcmPayload) {
     ];
   }
   if (op === "o12_cooldown") {
+    const safeFlags = Math.max(0, Math.trunc(Number(item.flags ?? 0))) >>> 0;
+    const safeNow = BigInt(Math.max(0, Math.trunc(Number(item.now_sec ?? 0))));
+    const safeBrk = BigInt(Math.max(0, Math.trunc(Number(item.break_until_sec ?? 0))));
     const packed = BigInt.asUintN(
       64,
       exp.yt_dae_012_cooldown_packed(
-        item.flags >>> 0,
-        BigInt(item.now_sec),
-        BigInt(item.break_until_sec),
-        item.sessions_since_long_break >>> 0,
-        item.units_in_session >>> 0,
-        item.tokyo_hour >>> 0,
-        item.trigger_roll_bp >>> 0,
-        item.tier_roll_bp >>> 0,
-        item.dur_roll_bp >>> 0
+        safeFlags,
+        safeNow,
+        safeBrk,
+        Math.max(0, Math.min(250, Math.trunc(Number(item.sessions_since_long_break ?? 0)))) >>> 0,
+        Math.max(0, Math.trunc(Number(item.units_in_session ?? 0))) >>> 0,
+        (Math.max(0, Math.trunc(Number(item.tokyo_hour ?? 0))) % 24) >>> 0,
+        Math.max(0, Math.min(9999, Math.trunc(Number(item.trigger_roll_bp ?? 0)))) >>> 0,
+        Math.max(0, Math.min(9999, Math.trunc(Number(item.tier_roll_bp ?? 0)))) >>> 0,
+        Math.max(0, Math.min(10000, Math.trunc(Number(item.dur_roll_bp ?? 0)))) >>> 0
       )
     );
     return [
