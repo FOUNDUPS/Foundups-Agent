@@ -1,0 +1,76 @@
+{
+  "manifest_version": "1.0",
+  "kind": "fractal_mall",
+  "platform_id": "pfmall",
+  "path_base": "repository_root",
+  "registry": {
+    "path": "modules/foundups/foundup_registry.json",
+    "schema_path": "modules/foundups/foundup_registry.schema.json",
+    "collection": "entities",
+    "id_field": "foundup_id",
+    "type_field": "entity_type",
+    "manifest_field": "manifest_path",
+    "project_ticker_field": "project_ticker",
+    "token_symbol_field": "token_symbol",
+    "token_status_field": "token_status"
+  },
+  "architecture": "modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md",
+  "drive_topology": "modules/foundups/pfmall/skillz/pfmall_foundup_onboarder/references/drive-topology.md",
+  "kitchen_projection": {
+    "version": 1,
+    "status": "documentation_contract",
+    "source_pointer_filename": "foundup-source.json",
+    "physical_parent_limit": 1,
+    "canvas_source": "Documents in the selected node's canonical home",
+    "private_node_fields": {
+      "identity": [
+        "foundup_id",
+        "display_name",
+        "entity_type",
+        "parent_foundup_id"
+      ],
+      "token": [
+        "working_symbol",
+        "symbol_status",
+        "issuance_status"
+      ],
+      "design": [
+        "design_doc",
+        "functional_modules",
+        "pain",
+        "solution",
+        "intended_outcome"
+      ],
+      "source": [
+        "registry",
+        "source_commit",
+        "module",
+        "manifest",
+        "core_files"
+      ],
+      "core_files": [
+        "README.md",
+        "INTERFACE.md",
+        "ROADMAP.md"
+      ],
+      "work": [
+        "parent_ticket_id",
+        "order_book",
+        "ticket_locator",
+        "related_ticket_ids"
+      ],
+      "verification": [
+        "checked_at",
+        "check_state",
+        "evidence"
+      ]
+    },
+    "check_states": [
+      "verified",
+      "missing",
+      "unknown",
+      "not_applicable"
+    ],
+    "scope": "Private values and work orders are resolved in the Kitchen. The GitHub registry supplies registered entities; the Kitchen may also track unregistered candidates and child modules."
+  }
+}
