@@ -1,60 +1,60 @@
-## 2026-12-31 窶・`Blood v0.0.26` Pilot #6 `012` Digital Twin random-cooldown runtime digest sync (`YT-BLOOD-S04`)
+## 2026-12-31 — `Blood v0.0.26` Pilot #6 `012` Digital Twin random-cooldown runtime digest sync (`YT-BLOOD-S04`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`40e275ce86c92afea348d486a0e3ccbe57d1fee41bf3d60c0e10df99c1f5ac8b`) in `backend_compatibility_constants.js` (`1,568` runtime files unchanged) after extending `delay_utils.py`, `blood_wasm_kernel.py`, `no_quota_antibot_pacing.py`, `no_quota_stream_checker.py`, `stream_resolver.py`, `stream_discovery_service.py`, `stream_trigger.py`, `auto_moderator_dae.py`, `youtube_dae_heartbeat.py`, `comment_engagement_dae.py`, and `human_behavior.py`. WSP 11, 22, 50, 62, 71, 84, 97.
 
-## 2026-12-29 窶・`Blood v0.0.26` Pilot #5 view-cohort WASM kernel & `studio_ask_indexer.py` WSP 62 decomposition (`YT-BLOOD-S03`)
+## 2026-12-29 — `Blood v0.0.26` Pilot #5 view-cohort WASM kernel & `studio_ask_indexer.py` WSP 62 decomposition (`YT-BLOOD-S03`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`5796db580e02902a185576bd3514962921c53ac37555621cc27d77708c50693e`) and `MAX_RUNTIME_FILES` (`1565 -> 1568`) in `backend_compatibility_constants.js` after decomposing `studio_ask_indexer.py` (`4,229 -> 2,487` LOC) into `studio_ask_parsing.py`, `studio_ask_reframe_runner.py`, and `studio_indexing_cycle.py`, and wiring `Blood v0.0.26` Pilot #5 (`yt_dae_view_cohort`, `yt_dae_rsi_lift_window`) across `blood_wasm_kernel.py` and `low_view_recovery.py`. WSP 11, 22, 50, 62, 71, 97.
 
-## 2026-12-29 窶・2026 YouTube `/@handle/live` player markers & priority live anchor runtime digest sync (`YT-DAE-S23`)
+## 2026-12-29 — 2026 YouTube `/@handle/live` player markers & priority live anchor runtime digest sync (`YT-DAE-S23`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`91274e915397ba5a4dfdadbf7b652cf157c010b34385986ebaa0b398e75d14b4`) in `backend_compatibility_constants.js` (`1,565` runtime files unchanged) after updating `no_quota_stream_checker.py` and `no_quota_antibot_pacing.py`. WSP 11, 22, 50, 71, 97.
 
-## 2026-12-29 窶・Blood v0.0.26 Pilots #3 & #4 + `dae_wsp15_spool.py` WSP 62 split runtime digest sync (`YT-BLOOD-S02`)
+## 2026-12-29 — Blood v0.0.26 Pilots #3 & #4 + `dae_wsp15_spool.py` WSP 62 split runtime digest sync (`YT-BLOOD-S02`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`476400207f5920abb158c2ac148148182b5914145272fed680cc6f59b8ed11d6`) and `MAX_RUNTIME_FILES` (`1564 -> 1565`) in `backend_compatibility_constants.js` after extracting `dae_wsp15_spool.py` (`dae_vitals.py` `1,651 -> 928` LOC) and wiring live `Blood v0.0.26` WASM kernels across `headless_video_orchestrator`, `stream_resolver`, `livechat`, `video_comments`, and `youtube_shorts_scheduler`. WSP 11, 22, 50, 62, 71, 97.
 
-## 2026-12-28 窶・`012` digital-twin anti-bot pacing & rectify circuit breaker runtime digest sync (`YT-DAE-S22`)
+## 2026-12-28 — `012` digital-twin anti-bot pacing & rectify circuit breaker runtime digest sync (`YT-DAE-S22`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`4cc8f96fee705041efdc25d2299c973aefacd34794a50591f7eeac85f534cc87`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `no_quota_stream_checker.py`, `auto_moderator_dae.py`, `comment_engagement_dae.py`, and `dom_automation.py`. WSP 11, 22, 50, 71, 97.
 
-## 2026-12-28 窶・Quiet cold-memory opinion stewardship & non-destructive Edge focus runtime digest sync (`YT-DAE-S21c`)
+## 2026-12-28 — Quiet cold-memory opinion stewardship & non-destructive Edge focus runtime digest sync (`YT-DAE-S21c`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`8c28517b3c4f529370b07d7cb2c50a3f082461ef087c22ce473585679ece6b7c`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `intelligent_reply_generator.py`, `comment_engagement_dae.py`, and `multi_channel_coordinator.py`. WSP 11, 22, 50, 71, 97.
 
-## 2026-12-28 窶・First-person opinion open-question & subprocess Studio focus runtime digest sync (`YT-DAE-S21b`)
+## 2026-12-28 — First-person opinion open-question & subprocess Studio focus runtime digest sync (`YT-DAE-S21b`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`9ac5f3ab3731df857194b89176cfa4de1998077cbf8238e3c9dd145384c5f6af`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `intelligent_reply_generator.py`, `comment_engagement_dae.py`, and `run_skill.py`. WSP 11, 22, 50, 71, 97.
 
-## 2026-12-28 窶・Chrome 159 `show-replies-button` `DIV` wrapper & opinion history isolation runtime digest sync (`YT-DAE-S21`)
+## 2026-12-28 — Chrome 159 `show-replies-button` `DIV` wrapper & opinion history isolation runtime digest sync (`YT-DAE-S21`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`5d592b9c2588eb02ed7e2cb135ef0c482dce6a550eb3b5db6956d75d4d6d610f`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `reply_executor.py`, `intelligent_reply_generator.py`, and `multi_channel_coordinator.py`. WSP 11, 22, 50, 71, 97.
 
-## 2026-12-28 窶・Multi-line comment quote matching & cold-memory grounding runtime digest sync (`YT-DAE-S20b`)
+## 2026-12-28 — Multi-line comment quote matching & cold-memory grounding runtime digest sync (`YT-DAE-S20b`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`0ee50e7261bdb594b53ffdc7389b2dfe10a2025dd2b065f303d6f989f4ebb7ae`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `reply_context.py` and `intelligent_reply_generator.py`. WSP 11, 22, 50, 71, 97.
 
-## 2026-12-28 窶・YouTube `<img class="emoji">` extraction & local comment stage/review budget runtime digest sync (`YT-DAE-S20`)
+## 2026-12-28 — YouTube `<img class="emoji">` extraction & local comment stage/review budget runtime digest sync (`YT-DAE-S20`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`109a6f21009b9de3300c8a76d1395898fe1ef89ae9f92478398c49073e96052a`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `ai_gateway`, `video_comments`, and `livechat` comment engagement owners. WSP 11, 22, 50, 71, 97.
 
-## 2026-12-28 窶・YouTube comment engagement & moderator/chat memory runtime digest sync (`YT-DAE-S19`)
+## 2026-12-28 — YouTube comment engagement & moderator/chat memory runtime digest sync (`YT-DAE-S19`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`ab5852417f1f4a7be38909e652c16fb3d0cf9190f6ea9d868c20ec33c2b2263c`) in `backend_compatibility_constants.js` (`1,562` runtime files unchanged) after updating `dae_dependencies`, `video_comments`, and `livechat` comment/stall owners. WSP 11, 22, 50, 71, 97.
 
-## 2026-12-27 窶・Multi-channel LIVE mashup runtime closure sync (`YT-DAE-S18`)
+## 2026-12-27 — Multi-channel LIVE mashup runtime closure sync (`YT-DAE-S18`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`c34b4a92b2dd411a504e4501cc44e07cf59a1d186e2f99866a7c82b6d5019451`) and `MAX_RUNTIME_FILES` (`1560 -> 1562`) in `backend_compatibility_constants.js` after adding `live_stream_harvester.py` and `video_lab_live_mashup.py` (WSP 62 decomposition) to the Video Creation Lab import closure. WSP 11, 22, 50, 62, 71, 97.
 
-## 2026-12-27 窶・Video Creation Lab DAEmon runtime closure sync (`YT-DAE-S17`)
+## 2026-12-27 — Video Creation Lab DAEmon runtime closure sync (`YT-DAE-S17`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`a355a1e2926813afb3ea82b383c9ae87cc684778c4eab0bc54629541349643e5`), `MAX_RUNTIME_FILES` (`1528 -> 1560`), and `MAX_MANIFEST_BYTES` (`340 KiB -> 360 KiB`) in `backend_compatibility_constants.js` after wiring `video_lab_daily_feeder`, `headless_video_orchestrator`, `studio_dom_uploader`, `studio_dom_scheduler`, `pfmall_discovery`, and `video_social_announcer` into `AutoModeratorDAE` (`PHASE 2.5`) and `dae_vitals`. WSP 11, 22, 50, 71, 97.
 
-## 2026-12-15 窶・FoundUps work skill discovery, Kitchen rules concatenation & conversation-plane parity
+## 2026-12-15 — FoundUps work skill discovery, Kitchen rules concatenation & conversation-plane parity
 
 Added advisory routes for Kitchen orders, rules/closeout/00A archive requests, repository work, pitches and contact lookup. Aligned `.claude/skills/foundups-kitchen/SKILL.md` (projected to `.agents/skills/foundups-kitchen/SKILL.md`) and `.claude/skills/contact_memory/SKILL.md` with live `00B` communication/handoff rules, active-only `00`, non-strike claims, receipt-bound `00A` closeout, and merged WRE/Memex/WAVE repository owners (`work_authority=False`). Extended the fast skill-discovery suite and shared JS/Python conversation-plane vectors for Kitchen checks and claim/close intents.
 
-## 2026-12-09 窶・Specify and test quiet voice-turn admission
+## 2026-12-09 — Specify and test quiet voice-turn admission
 
 - Added a pure, mirrored JS/Python admission contract for a future owned voice
   adapter: silence on partial speech, hold, stale/duplicate epochs or invalid
@@ -67,18 +67,18 @@ Added advisory routes for Kitchen orders, rules/closeout/00A archive requests, r
   semantic triplets. Independent PR review and real-device qualification are
   separate from these tests (WSP_22, WSP_62, WSP_73, WSP_97).
 
-## 2026-11-30 窶・Handle partial Markdown manifest drafts explicitly in grounding
+## 2026-11-30 — Handle partial Markdown manifest drafts explicitly in grounding
 
 - Updated `manifestState()` in `foundup_work_grounding.js` so entities with non-`exists` `manifest_status` (such as `the_affair` with `manifest_status: "partial"` and `FOUNDUP_MANIFEST_DRAFT.md`) keep hashing the declared Markdown draft into `evidence_targets` / `evidence_digests` and keep fail-closed dirty checks (`foundup_manifest_evidence_dirty`), while returning `manifest_path: null` and `safe_mutation_surfaces: []` instead of calling `JSON.parse()` on Markdown.
 - Preserved fail-closed JSON validation when `manifest_status === "exists"`. No registry or Python verifier changes required.
 
-## 2026-11-30 窶・Complete-target RedDog FoundUp resolver repair
+## 2026-11-30 — Complete-target RedDog FoundUp resolver repair
 
 - Replaced substring/suffix fallback in `foundup_target_phrase.js` with exact punctuation-preserving tokenization (`exactKey`), normalized spacing (`normalizedReference`), clause-scoped explicit target extraction (`extractTargetPhrases`), and complete-target comparison.
 - Added Tier 1 (`exact_id`) precedence over Tier 2 (`declared_alias`, including `public_discovery_alias`), determiner-stripped fallback after unstripped matching (`The Huang Affair` vs. `the Shield`), and fail-closed ambiguity rejection in `foundup_brand_context.js`.
 - Recorded `matched_target_phrase` alongside `matched_reference` on `registered_foundup_target_receipt.v1` and updated `verifyFoundupWorkGroundingReceipt()` in `foundup_work_grounding.js` to verify against explicit `taskText` / `options.task_text` or `matched_target_phrase`.
 
-## 2026-11-20 窶・Reuse the extension front in the Mall
+## 2026-11-20 — Reuse the extension front in the Mall
 
 One extension-owned focus component now serves the panel and the public Mall
 guest adapter. Each host owns its local selection and composer. The component
@@ -100,11 +100,11 @@ Refreshed the existing backend compatibility digest for the canonical
 all other source digests are preserved. This binds local source instructions;
 it does not establish installed-runtime admission, dispatch or deployment.
 
-## 2026-11-18 窶・Reconcile PR #1792 FoundUp brand context integration and manifest refresh
+## 2026-11-18 — Reconcile PR #1792 FoundUp brand context integration and manifest refresh
 
 - Integrated `PR #1792` onto current `main` (`#2189` core + `#2178` closure): bound `esingularity_001.brand_context_path`, updated eSingularity/YUMORI Skillz + WRE `skills_registry_v2.json` descriptions (preserving all `39` registered entries), and refreshed the `1,494`-member RedDog backend manifest (`cb7f5970b56ed261b92e4df2775ab30961da80187b351833f356f5ad7bb55aa4`) plus digest/security pins.
 
-## 2026-11-18 窶・Reconcile PR #2178 scheduled resident reconciliation backend closure
+## 2026-11-18 — Reconcile PR #2178 scheduled resident reconciliation backend closure
 
 - Composed PR #2178 (`f1fb9763b`, default-off `AUTO_REDDOG_RESIDENT_RECONCILE=false`)
   onto `main` (`20a7044c0`) and regenerated the deterministic RedDog backend
@@ -122,13 +122,13 @@ it does not establish installed-runtime admission, dispatch or deployment.
 
 WSP references: WSP_00, WSP_11, WSP_22, WSP_50, WSP_62, WSP_84, WSP_97.
 
-## 2026-11-17 窶・Reconcile PR #1689 continuous Lick audit and AutoPost lens continuation
+## 2026-11-17 — Reconcile PR #1689 continuous Lick audit and AutoPost lens continuation
 
 - Integrated the PR #1689 continuous/mutual Lick evaluation audit, updated
   `REDDOG_LICK_CONNECTION_HANDSHAKE.md`, `ROADMAP.md`, `ARCHITECTURE.md`,
   `HOLOINDEX.md`, and `docs/REDDOG_DOCUMENTATION_MAP.md` onto current `main`
   while preserving all Moshpit (#2419/#1642), PIN/ordering, Muzzle, AutoPost,
-  DAEmon, and `Current PAL reconciliation 窶・PR1638` contracts.
+  DAEmon, and `Current PAL reconciliation — PR1638` contracts.
 - Reconciled dated 2026-09-13 external references against current verified repo
   state: `FOUNDUPS/autopost#12` merged on 2026-10-18 (`3c0fc19d40e225ed7f826541a33c38293f9fe664`,
   preserving that repository merge is not production deployment or physical-phone
@@ -158,7 +158,7 @@ WSP references: WSP_00, WSP_22, WSP_44, WSP_50, WSP_73, WSP_87, WSP_97.
   examples to `*.proposed` so they do not collide with live `*.v1` contracts,
   and kept affect cues / semantic states advisory and non-authoritative.
 
-## 2026-11-17 窶・Reconcile PR #1642 Moshpit principal-significance gate and 0102-delegated attribution
+## 2026-11-17 — Reconcile PR #1642 Moshpit principal-significance gate and 0102-delegated attribution
 
 - Reconciled PR #1642 unique Moshpit specification deltas into the canonical
   `docs/MOSHPIT_ACTIVITY_MEMORY_ARCHITECTURE.md`, `ROADMAP.md`, and `HOLOINDEX.md`
@@ -192,7 +192,7 @@ WSP references: WSP_00, WSP_15, WSP_22, WSP_50, WSP_97.
 
 WSP references: WSP_00, WSP_15, WSP_22, WSP_50, WSP_97.
 
-## 2026-11-16 窶・Publication reconciliation dependency binding repair
+## 2026-11-16 — Publication reconciliation dependency binding repair
 
 The first PR2414 hosted Python job correctly rejected a stale generated backend
 manifest and staged-index checksum after the new content helper/import. Refresh
@@ -215,7 +215,7 @@ changed membership and found no blocker. Hosted checks must qualify the new head
 the original failed run is retained, with no unchanged rerun or check bypass.
 WSP11/22/50/84/97; no generator/validator algorithm or publication code changed.
 
-## 2026-11-16 窶・Reconcile Storytime and UI-TARS runtime checksums onto Wave 4 main
+## 2026-11-16 — Reconcile Storytime and UI-TARS runtime checksums onto Wave 4 main
 
 Regenerate the 1,487-member backend manifest on top of `247e12ce6e` for the
 reconciled `foundups_vision/src/ui_tars_bridge.py` coordinate-profile leaf and
@@ -223,7 +223,7 @@ refresh both canonical digest pins (`1465fd02b74ed36b45895de1a90e7a62b20b25730ca
 Runtime membership remains 1,487 and all existing manifest, member, and
 aggregate byte caps stay unchanged. WSP 11, 22, and 97.
 
-## 2026-11-16 窶・Bind Wave 4 WRE/RSI and pfMALL runtime checksums
+## 2026-11-16 — Bind Wave 4 WRE/RSI and pfMALL runtime checksums
 
 Regenerate the backend manifest for the updated `pfmall/shell_core.py` and WRE
 recursive improvement (`core.py`, `learning.py`) source checksums and refresh
@@ -232,14 +232,14 @@ Runtime membership remains 1,487 and the contract still rejects 1,488; both
 line-ending variants fit the existing 332 KiB manifest cap and the 2 MiB
 per-source / 32 MiB aggregate limits stay unchanged. WSP 11, 22, and 97.
 
-## 2026-11-10 窶・Bind the stream Shorts scheduling owner
+## 2026-11-10 — Bind the stream Shorts scheduling owner
 
 Regenerate the backend manifest with the stream schedule queue owner and refresh
 both digest pins. The runtime closure has 1,487 members and the contract rejects
 1,488. Both line-ending variants fit the existing 332 KiB manifest limit. The
 2 MiB member and 32 MiB aggregate limits stay the same. WSP 11, 22, and 97.
 
-## 2026-11-10 窶・Bind the human verification gate
+## 2026-11-10 — Bind the human verification gate
 
 Bind both digest pins to the regenerated backend manifest. Runtime membership
 increases from1485 to1486 for the single YouTube verification gate; retain the
@@ -247,7 +247,7 @@ existing332KiB manifest,2MiB member and32MiB aggregate caps. The contract accept
 the exact1486-member closure and rejects1487. This is source packaging, not
 extension installation, WRE invocation or live browser qualification. WSP11/22/97.
 
-## 2026-11-06 窶・Bind WRE readiness source changes
+## 2026-11-06 — Bind WRE readiness source changes
 
 Regenerate the existing backend manifest after the readiness and training-menu
 repair. Refresh both digest pins together; runtime membership remains 1485 and
@@ -255,7 +255,7 @@ resource limits are unchanged. The first hosted run correctly rejected stale
 hashes. This update binds source packaging, not native worker admission or live
 training. WSP 5/11/22/50/97.
 
-## 2026-11-01 窶・Bind reviewed UI-TARS runtime bytes
+## 2026-11-01 — Bind reviewed UI-TARS runtime bytes
 
 Regenerate the existing1481-member backend manifest after the UI-TARS leaf repair
 and refresh its existing compatibility/test digest pins. Canonical b18b3987...
@@ -264,7 +264,7 @@ API/schema, limits, bridge hashes and semantic assertions remain unchanged.
 This is repository binding maintenance, not an installed extension/backend update.
 All8 generator/index cases and3 existing Node compatibility/preflight/recovery owners pass.
 
-## 2026-11-01 窶・Bind private YouTube operator directives
+## 2026-11-01 — Bind private YouTube operator directives
 
 Regenerate the existing backend closure and both digest pins for the queue's
 private policy owner/validator and scheduler policy helper. Exact runtime
@@ -315,7 +315,7 @@ WSP 22/50/71/97. Current contract execution is recorded after validation.
 
 ## 2026-10-27: Source-backed editorial package runtime closure
 
-Two content-owned leaves add exactly2 runtime members:1472竊・474. Bind regenerated manifest/digest pins; exact1474 boundary accepts and1475 refuses. Preserve byte/file/bundle limits and source hash verification. Independent Python manifest8 and Node contracts qualify packaging only, not installed activation. Initial Node count oracle rejected the real1474 closure; update narrow member bound and refusal oracle together. Content behavior/test receipts remain in social_media_orchestrator.
+Two content-owned leaves add exactly2 runtime members:1472→1474. Bind regenerated manifest/digest pins; exact1474 boundary accepts and1475 refuses. Preserve byte/file/bundle limits and source hash verification. Independent Python manifest8 and Node contracts qualify packaging only, not installed activation. Initial Node count oracle rejected the real1474 closure; update narrow member bound and refusal oracle together. Content behavior/test receipts remain in social_media_orchestrator.
 
 ## Combined startup, inventory and WSP-domain closure - 2026-10-29
 
@@ -339,7 +339,7 @@ the expected controlled refusal. Keep the 329 KiB manifest, 2 MiB/file and
 package-manifest Node owners pass. No installed-runtime or public-effect
 authority follows from this source/package binding.
 
-## Shared WSP domain policy source binding 窶・2026-10-29
+## Shared WSP domain policy source binding — 2026-10-29
 
 WSP 3/5/6/22/50/84/97. The backend closure adds only
 `modules/infrastructure/wsp_core/src/wsp_domain_policy.py` and changes the
@@ -350,7 +350,7 @@ The 24-test generator/idle-consumer selection and all three Node compatibility
 suites pass. No extension installation, runtime deployment or provider authority
 is claimed. Exact source-hash security metadata is reviewed separately from rules.
 
-## GitHub file-reader source binding 窶・2026-10-26
+## GitHub file-reader source binding — 2026-10-26
 
 WSP6/15/22/50/97; metadata amendment13/P1 in the FoundUps delivery plan.
 Existing1471-member closure changes only the GitHub client's normalized source
@@ -359,7 +359,7 @@ and328KiB/2MiB/32MiB caps remain unchanged. Eight generator cases and three Node
 compatibility/preflight/blocked-recovery owners pass. Source compatibility only;
 no extension installation, repository claim or issuer/provider authority follows.
 
-## Numeric/current-main combined closure 窶・2026-10-25
+## Numeric/current-main combined closure — 2026-10-25
 
 WSP6/15/22/50/97. Existing canonical generation combines mainc7f0d939's bootstrap
 source hash with numericc9bee55e's tested token source/private member. Only the
@@ -370,7 +370,7 @@ installed authority change. Fresh write/check,8 generator cases and3 Node owners
 pass;1614 evidence snapshots remain stable, zero instrumented attempts. The2103
 existing security entries remain a union; new38 exact proposals are unapproved.
 
-## FoundUps selected numeric source closure 窶・2026-10-25
+## FoundUps selected numeric source closure — 2026-10-25
 
 Pre-edit WSP15 allocation16/P0 in the numeric plan permits exactly one required
 private arithmetic member. Runtime1470->1471; the existing explicit Node boundary
@@ -395,7 +395,7 @@ contexts unchanged and1 known arithmetic-source SHA256 value changed. No blanket
 rule/path exemption, unknown finding approval, OS isolation, installed-runtime
 promotion, real chain effect or additional economic coverage follows.
 
-## FoundUps BTC/Mesa derived source binding 窶・2026-10-25
+## FoundUps BTC/Mesa derived source binding — 2026-10-25
 
 WSP00/15/22/50/97; pre-authoring16/P0 in the BTC integrity plan. Regenerate
 the existing AST manifest and advance only its JS/Python digest pins after
@@ -411,7 +411,7 @@ portable receipt.38 known metadata bindings have an external proposal only;
 reviewed-findings.json is untouched and independent approval/fresh hosted scan
 remain required. No unknown finding or scanner rule/scope exemption is approved.
 
-## FoundUps epoch evidence source closure 窶・2026-10-25
+## FoundUps epoch evidence source closure — 2026-10-25
 
 WSP00/6/15/22/50/97. Rebind only the existing epoch_ledger.py source hash after
 its process-local evidence repair. Runtime membership remains1470; no generator,
@@ -421,18 +421,18 @@ recovery3 entrypoints pass; independent review verifies all indexed source blobs
 Known38 unchanged metadata contexts receive exact new bindings after parent and
 independent review. Fresh full hosted tree/history scans remain required.
 
-## FoundUps authorization source-closure dependency 窶・2026-10-25
+## FoundUps authorization source-closure dependency — 2026-10-25
 
 PR2188 hosted CI exposed stale generated FAM source bindings. Use the existing
 AST generator and two digest pins; add only the newly imported authorization
-owner and rehash four changed existing members. Closure 1,469竊・,470; retain the
+owner and rehash four changed existing members. Closure 1,469→1,470; retain the
 existing exact member/+1 rejection and all byte limits. No installed descriptor,
 runtime promotion, generator algorithm or authority is changed. Pre-repair
 WSP15 allocation 16/P0 is in the FoundUps FX delivery plan. WSP00/6/15/22/50/97.
 Fresh generator, Python, Node, independent and hosted results belong in the
 test log; earlier PR2188 CI success does not qualify this repaired head.
 
-## PR1792 reusable brand core 窶・2026-10-25
+## PR1792 reusable brand core — 2026-10-25
 
 WSP00/15/22/50/62/71/97. Reconcile the original brand helper and schema with
 current grounding and packaging owners; preserve public discovery aliases.
@@ -454,7 +454,7 @@ owners repair them. Independent repaired-core review accepts 36 Python and
 Final CI/package/generated and hosted gates remain pending. Original PR1792
 remains open for protected activation/content work.
 
-## PR1645 Moshpit runtime-closure binding 窶・2026-10-23
+## PR1645 Moshpit runtime-closure binding — 2026-10-23
 
 WSP00/6/10/22/50/62/97. The existing query seam imports the new unmounted
 projector, so regenerate the existing backend manifest and its digest pins.
@@ -464,7 +464,7 @@ this is not a WSP62 exemption. Preserve the 328 KiB manifest, 2 MiB member and
 32 MiB aggregate limits. Generated CRLF size is 335,285 bytes (587-byte margin).
 This source/package update grants no host, skill, worker or provider authority.
 
-## PR1663 contact communication policy reconciliation 窶・2026-10-23
+## PR1663 contact communication policy reconciliation — 2026-10-23
 
 WSP00/15/22/50/62/97. Reconcile the existing protocol and HoloIndex recall entry
 with current Contacts, native Docs and Python V3 correspondence owners. Preserve
@@ -486,11 +486,11 @@ or generated binding changes. Clause/link/source checks and exact receipts are
 retained in the PR reconciliation evidence; independent review and fresh hosted
 publication gates remain required. Existing historical entries below are intact.
 
-## 2026-10-23 窶・Kids story route dependency closure
+## 2026-10-23 — Kids story route dependency closure
 
 Regenerated the backend manifest for the admitted kids story dispatch adapter and changed route/skill registry digests. Runtime file bound is now exactly 1,468; byte bounds remain unchanged. Pin `0bd8eb97c46f9f35072685d3a543c46433b7e24b76ea5038a65c1cb24d59a507`. Production admission and provider execution remain unactivated.
 
-## PR2181 private lease extraction bindings 窶・2026-10-23
+## PR2181 private lease extraction bindings — 2026-10-23
 
 WSP6/11/22/62/97. Regenerate the existing manifest after the private scope
 extraction: 1,467 members, no removals; canonical digest
@@ -502,7 +502,7 @@ misses CRLF by 29 bytes. Set only the measured whole-KiB ceiling to 328 KiB
 Node contract/preflight/async commands pass. Independent staged-source/hash and
 reachability review plus its Node contract rerun pass. Fresh hosted gates remain.
 
-## Installed HIGH source integration 窶・2026-10-23
+## Installed HIGH source integration — 2026-10-23
 
 Reconcile preserved `0088b9a3` with main `99dc200869d49ab911134a11768c0d9a05472cb2`.
 Combined local qualification passed 400 cases with six platform skips; eight
@@ -532,16 +532,16 @@ The following entries preserve historical source, tests and publication states.
 Their then-current counts, pending gates and connectivity observations are dated
 evidence, not the status of the 2026-10-23 integration.
 
-## PR841 explicit one-member backend closure 窶・2026-10-23
+## PR841 explicit one-member backend closure — 2026-10-23
 
 WSP 11/22/50/62/97. The cohesive livechat lifecycle extraction adds one actual
-import-closure member. Increase only MAX_RUNTIME_FILES 1450竊・451 and require
+import-closure member. Increase only MAX_RUNTIME_FILES 1450→1451 and require
 existing contract coverage accepting1451/rejecting1452. Preserve byte ceilings,
 digest enforcement and admission/identity boundaries. Generated set-difference
 and validation evidence belongs to refresh/841-qualification; no installed or
 native runtime claim.
 
-## PR1638 current-main integration 窶・2026-10-23
+## PR1638 current-main integration — 2026-10-23
 
 Integrate main4169b051, preserving PR1759's CI job, trust bootstrap, generated
 1,450-member closure/pins and all received owner work. Resolve three independent
@@ -554,7 +554,7 @@ documented URL-only rewrite. Existing integration receipt owns exact results,
 the retained plain-clone topology failure and historical Node24.11.1 evidence.
 No installed-host, native RSI, hosted-CI or publication claim. WSP00/15/22/50/97.
 
-## PR1638 local activity-ledger reconciliation 窶・2026-10-22
+## PR1638 local activity-ledger reconciliation — 2026-10-22
 
 Preserve original PR head `688eb097` on last verified main `02d1c7c` in an
 isolated lane. Repair reproduced key/I/O/context failures in existing PAL owners:
@@ -578,7 +578,7 @@ base after actual archive inspection exposed wrong generated links. Receipts
 distinguish byte-identical runtime from README-only URL rewriting. No install.
 WSP00/5/6/10/11/15/22/50/77/84/97. Blockchain/PF Mall work remains separate.
 
-## PR1759 operator-command runtime member 窶・2026-10-22
+## PR1759 operator-command runtime member — 2026-10-22
 
 The generated runtime closure adds exactly the existing PR's
 `modules/communication/livechat/src/operator_command_queue.py`; no member is
@@ -588,7 +588,7 @@ unchanged. The existing boundary test requires the queue member, accepts 1,450
 and rejects 1,451. This does not grant worker or posting authority.
 WSP 6/11/22/50/62/97; exact frozen validation belongs to PR1759.
 
-## Operations policy manifest binding 窶・2026-10-21
+## Operations policy manifest binding — 2026-10-21
 
 PR2150 preserves policy1.1.1 while synchronizing its existing registry/runtime
 versions and generated manifests. Backend membership remains1,449; exactly the
@@ -598,12 +598,12 @@ No cap/API/authority changes. Three existing Node compatibility/recovery command
 exit0; bridge TestModLog records generator and skill evidence. No installation.
 WSP22/50/71/95/97.
 
-## Installed HIGH service manifest contract 窶・2026-10-22
+## Installed HIGH service manifest contract — 2026-10-22
 
 Existing service-entrypoint imports require 1,462 runtime members (11 additions).
 Canonical digest becomes `759ee0caf65899b1baddc4329b085246e2fe4fcad53c2d273a29f257eaf833bb`.
 Pretty JSON remains LF 330,756 / CRLF 333,753 bytes. The explicit serialized
-limit changes 324竊・26 KiB (+2,048 bytes, about 0.62%), leaving 71 bytes above
+limit changes 324→326 KiB (+2,048 bytes, about 0.62%), leaving 71 bytes above
 CRLF. This is the smallest whole-KiB contract covering the measured artifact.
 The consumer still checks exact digest and membership; 1,462/1,463 and exact
 byte-limit/+1 tests remain mandatory. Per-file 2 MiB and total 32 MiB bounds,
@@ -613,7 +613,7 @@ suite passes8 (including staged-index equality); JS contract/preflight/async all
 exit0 with LF/CRLF, exact-byte/+1 and member1462/1463 acceptance/rejection.
 Review and hashes: external `pr-reconciliation-20261021/refresh/rsi-installed-high-final-independent-review-20261022.json`. Hosted/current-main evidence is pending.
 
-## Live generation scope backend byte contract 窶・2026-10-20
+## Live generation scope backend byte contract — 2026-10-20
 
 The required 1,451-member closure adds nonce authority/current-owner imports.
 Two-space JSON remains 327,910 bytes with LF and 330,885 with CRLF; the former
@@ -630,7 +630,7 @@ Both generator checks pass; 36 binding tests pass without skips and all three
 Node checks exit 0. Original 35-pass/1-failure evidence is retained.
 WSP00/5/6/11/22/50/62/97; no installed HIGH or native author claim.
 
-## Windows manifest byte compatibility 窶・2026-10-20
+## Windows manifest byte compatibility — 2026-10-20
 
 Current 1,449-member manifest LF327430/CRLF330401 exposed a real Windows
 reader rejection at 320 KiB. Paired Node/Python accepted-input bound is
@@ -643,24 +643,24 @@ exit0 including actual LF/CRLF/exact-max/max+1 controls. Original failures
 and exact evidence remain in RSI dispatch. No native execution claim.
 WSP00/5/6/10/11/22/50/62/97.
 
-## Installed issuer contract closure 窶・2026-10-16
+## Installed issuer contract closure — 2026-10-16
 
 The existing generated closure adds one installed-source descriptor contract:
 1,430 files. Both digest pins match; finite file-count acceptance/rejection
 moves to1,430/1,431. Per-file/total bytes, paths and hashes remain enforced.
 This is backend source compatibility, not installed worker admission.
 
-## Protected custody metadata backend closure 窶・2026-10-16
+## Protected custody metadata backend closure — 2026-10-16
 
-Generated membership1428竊・429 adds only `reddog_grant_authority_startup_custody.py`
+Generated membership1428→1429 adds only `reddog_grant_authority_startup_custody.py`
 for explicit owner-v9 validation. Both digest pins and finite count boundary are
 synchronized;1430 rejects and all byte/path/hash checks remain. The callable
 dependency loader is not automatically launched by this extension update. No
 installed extension/runtime or native authority is asserted. WSP6/10/22/97.
 
-## Issuer composition backend closure 窶・2026-10-16
+## Issuer composition backend closure — 2026-10-16
 
-The source manifest grows1426竊・428 for exactly `foundup_verified_outcome_root_revocation_request_role.py`
+The source manifest grows1426→1428 for exactly `foundup_verified_outcome_root_revocation_request_role.py`
 and `reddog_signer_system_service_runtime_dependencies.py`; no prior member is
 removed. The extension's stale1426-file cap rejected the generated manifest in
 the actual Node consumer. Synchronize the finite cap to1428 and retain explicit
@@ -668,7 +668,7 @@ the actual Node consumer. Synchronize the finite cap to1428 and retain explicit
 runs this consumer contract alongside its existing preflight. WSP00/6/10/22/97.
 No extension installation or worker admission is claimed.
 
-## Initial enrollment backend binding 窶・2026-10-15
+## Initial enrollment backend binding — 2026-10-15
 
 Regenerated the existing1426-member backend manifest after initial-manifest,
 generation-reader and owner-layout changes; membership and caps are unchanged.
@@ -676,9 +676,9 @@ Both existing digest pins now bind `4fc7653444c12854401a4f5aad6167e2a853c081e51f
 Fast tier15members passed. This is repository compatibility binding, not a VSIX
 release, installed-extension update or native worker admission. WSP10/22/97.
 
-## Effect approval closure count 窶・PR2090, 2026-10-07
+## Effect approval closure count — PR2090, 2026-10-07
 
-Backend runtime closure1419竊・421 adds exactly `reddog_effect_consensus_proof.py`
+Backend runtime closure1419→1421 adds exactly `reddog_effect_consensus_proof.py`
 and `reddog_current_effect_signing_authority.py`, removes none. The existing
 compatibility cap and boundary regression now accept1421/reject1422, and require
 both named additions. Digest remainsbc84374ad861c79d9b51c79964722916a7f6b0e336a2356909fe486923e0259d;
@@ -691,29 +691,29 @@ receipt `effect-signing-extension-count-review.json`, SHA256
 `d09b48a349f4016dd964ab0bae45440661c4e86dc2f4a0e9c74e3e60846b6bb4`.
 WSP00/6/15/22/50/84/97. New-head hosted checks pending; no native RSI claim.
 
-## Protected-use control-proof source binding 窶・2026-10-05
+## Protected-use control-proof source binding — 2026-10-05
 
 Regenerate the existing backend manifest after two-owner descriptor/control-proof changes. Closure remains1,417 files; digest `70ae71c8d9973c071b4403f2e19e3d95fb541b452161031975d47105e3065d99` is pinned in existing JavaScript/Python consumers. Count limits and default startup are unchanged. See bridge module ModLog; no deployment or native RSI activation.
 
-## Owner-bound lazy signer composition 窶・2026-10-05
+## Owner-bound lazy signer composition — 2026-10-05
 
 The existing backend import closure now reaches nine previously standalone signer
-leaves:1408竊・417 files. Regenerate the manifest, refresh both digest pins and
+leaves:1408→1417 files. Regenerate the manifest, refresh both digest pins and
 require exactly1417/reject1418 in the existing compatibility boundary. Byte caps,
 allowlists and authority checks remain. No installed extension or service changed.
 See RSI backlog `signer_lazy_owner_composition_20261005` for verification/publication.
 
-## 2026-10-05 窶・Named WRE telemetry source closure
+## 2026-10-05 — Named WRE telemetry source closure
 
 The existing backend manifest now binds the registry-audit executor and its
 adjacent Skillz manifest explicitly, including the executor's imported source.
-Runtime members increase1406竊・408. Refresh both digest pins and admit exactly1408,
+Runtime members increase1406→1408. Refresh both digest pins and admit exactly1408,
 reject1409; byte caps and other compatibility rules remain. No installed
 extension, authority deployment or autonomous execution is claimed.
 Consumer validation and publication evidence belong to the existing P14 RSI
 checkpoint. WSP5/15/22/50/84/95/97.
 
-## 2026-10-04 窶・Authenticated consent closure count repair
+## 2026-10-04 — Authenticated consent closure count repair
 
 PR2060 CI37209280885 reproduced an overlooked compatibility boundary: the
 regenerated manifest contains1406 runtime members but the production ceiling
@@ -730,28 +730,28 @@ Future closure refreshes must run the existing consumer fast tier as well as
 generator hash checks. Evidence: `outputs/rsi-authenticated-effect-consent-20261004`.
 WSP15/22/50/84/97.
 
-## 2026-10-02 窶・Scoped reviewer authority dependency closure
+## 2026-10-02 — Scoped reviewer authority dependency closure
 
 Regenerated the existing backend manifest for two bounded reviewer-designation
-and current-verification leaves (1402 竊・1404), updating exactly the eight
+and current-verification leaves (1402 → 1404), updating exactly the eight
 changed source owners reachable from existing backend entrypoints. Three changed
 supply/readiness/service-binding owners remain outside this backend closure,
 as before; their tests bind them separately. Digest: `77d191b6bc8cd3fd8b056833d4c210d177d0a950f103a0210a0d614914a9422c`. Existing JS/runtime count
 and generator-test digest pins retain strict boundaries (1404 allowed,1405
 rejected). No production configuration or service is activated. WSP22/50/84/97.
 
-## 2026-10-01 窶・Effect-review dependency closure and compatibility pins
+## 2026-10-01 — Effect-review dependency closure and compatibility pins
 
 The existing consensus verification owner now imports the already merged pure
 effect context. Regenerated backend closure adds exactly that one existing leaf
-(1401 竊・1402) and updates the four modified consensus source hashes. Canonical
+(1401 → 1402) and updates the four modified consensus source hashes. Canonical
 manifest digest: `a88fc6eabcfdac210757ea916fa0ebe96744e8dafdaee6be6ef0a9a982208310`. Updated existing JavaScript and generator-test digest
 pins and exact Node count boundary (1402 allowed, 1403 rejected). Other limits,
 schema/API and checks remain unchanged; no new executable entry or activation.
 Generator write/check passed; exact test/publication evidence is recorded in
 `O:/Foundups-Agent-audits/20261001-rsi-effect-reviewer/`. WSP 22/50/84/97.
 
-## 2026-10-01 窶・Pure binding publication integrity repair
+## 2026-10-01 — Pure binding publication integrity repair
 
 PR#2003 initial head `edb62321` passed43 exact effect-domain/binding cases, but
 CI36814825254 failed the existing backend compatibility check: the two changed
@@ -948,7 +948,7 @@ Evidence: `O:/Foundups-Agent-audits/20261001-rsi-effect-binding/`.
   a WSP and not a feasibility-only document.
 - Added provisional encounter profiles, explicit identity claims, device-first
   step-up, modality conflict/expiry, guest fallback, and no-authority receipts.
-- Traced the anti-deepfake lineage to rESP patent claims 26 and 29窶・1 and
+- Traced the anti-deepfake lineage to rESP patent claims 26 and 29–31 and
   figures 17/19 while retaining biometric, CMST, 7.05 Hz, and filing-status
   assertions as unverified research/legal claims.
 - Documentation only; no collection, matching, identity, wallet, work, or
@@ -1250,7 +1250,7 @@ Evidence: `O:/Foundups-Agent-audits/20261001-rsi-effect-binding/`.
   `BEGIN IMMEDIATE` before reading the claim clock; PostgreSQL appends `FOR
   UPDATE`. Three real writer-contention regressions prove issuance starts after
   the wait and start/completion reject when the wait crosses expiry.
-- Reworded the packaged contract from ambiguous backend 窶彗uthentication窶・to
+- Reworded the packaged contract from ambiguous backend “authentication” to
   integrity binding and reconciled base-bound maintenance/freshness evidence
   with exact-current-main, exact-runtime, A-grade, and retrieval-RSI blockers.
 - Rebound the 1,363-file backend closure at
@@ -2329,7 +2329,7 @@ Evidence: `O:/Foundups-Agent-audits/20261001-rsi-effect-binding/`.
 ## 2026-08-18 - R9 ref/object-format and WSP_62 containment (0.4.101)
 
 - Public pre-fix differential RED proved Git accepted and resolved both
-  `refs/heads/feature+r9` and `refs/heads/迚ｹ諤ｧ-r9`, while RedDog rejected each.
+  `refs/heads/feature+r9` and `refs/heads/特性-r9`, while RedDog rejected each.
   The local Git also initialized SHA-256 repositories with 64-character
   semantic HEAD OIDs while the receipt's fixed 40-character grammar rejected
   them. These were implementation defects, not permission to call Git from the
@@ -4947,7 +4947,7 @@ WSP: WSP_00, WSP_15, WSP_22, WSP_87, WSP_97, WSP_109.
 - Regenerated the backend compatibility manifest for the bounded LOW-tier
   independent signer grant-provider modules. No client execution authority was
   added; elevated issuance remains blocked on verified consensus.
-## 2026-10-05 窶・Admitted HoloIndex recovery binding
+## 2026-10-05 — Admitted HoloIndex recovery binding
 
 Regenerated the existing backend manifest and both digest pins for the incident
 resume/controller/liveness/CLI repair. Runtime membership remains1408; count,
@@ -4955,6 +4955,6 @@ byte limits and admission checks are unchanged. Local/hosted validation is
 recorded in the canonical RSI backlog `holo_grounding_20261005`. No installed
 extension update or deployment is claimed. WSP5/11/15/22/50/62/97.
 
-### 2026-12-29 窶・Backend manifest pin renewal (`YT-BLOOD-S01`)
+### 2026-12-29 — Backend manifest pin renewal (`YT-BLOOD-S01`)
 
 - Updated `EXPECTED_MANIFEST_SHA256` (`ac73cea0c577...`) and `MAX_RUNTIME_FILES` (`1564`) for `modules/communication/headless_video_orchestrator/src/blood_wasm_kernel.py`.
