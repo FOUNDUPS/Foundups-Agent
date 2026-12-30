@@ -1,5 +1,9 @@
 # p.fMALL Test ModLog
 
+## 2026-12-30 - Read-only roster guard
+
+Test malformed fields, identity and revision drift, competing fixture writers, lower links and zero-change replay.
+
 ## 2026-12-30 — Kitchen projection
 
 - test_kitchen_roster_sync.py covers mixed orders, incomplete queues, explicit aliases,

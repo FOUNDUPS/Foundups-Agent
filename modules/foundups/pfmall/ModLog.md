@@ -1,3 +1,7 @@
+## 2026-12-30 - Read-only roster guard
+
+Reject malformed fields and stale pins. Disable executable CLI batches.
+
 ## 2026-12-30 — Private Kitchen roster refresh
 
 - Reuse the literal worksheet reader, explicit score aliases, WSP 15 bands and
