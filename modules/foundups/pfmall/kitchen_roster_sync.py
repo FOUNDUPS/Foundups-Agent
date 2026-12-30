@@ -321,6 +321,87 @@ def guarded_replay(expected, observed, current, files):
     return len(_batch(_project_files(files), current))
 
 
+@_checked
+def roster_version(expected, observed, current, files):
+    """Canonical private as-of export. Never rewrite the source Sheet."""
+    guarded_replay(expected, observed, current, files)
+    views = managed_views(_project_files(files))
+    views["Read me"].extend(current["Read me"]["values"][12:])
+    return json.dumps({"version": 1, "pins": observed, "views": views},
+                      sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+@_checked
+def pointer_request(reservation, winner, tab, start, paragraph):
+    """Build a native Docs CAS for the unique compact pointer in the trusted order."""
+    doc, revision, generation, previous = reservation
+    if type(start) is not int or start < 1:
+        raise ValueError("Invalid paragraph offset")
+    for field in (doc, revision, generation, tab, *winner):
+        if not isinstance(field, str) or not field.strip():
+            raise ValueError("Missing pointer binding")
+    if len(winner) != 3 or len(winner[2]) != 64 or winner[0] == doc:
+        raise ValueError("Invalid pointer")
+
+    def marker(value):
+        return '"roster_publication":' + json.dumps(
+            {"generation": generation, "snapshot": value}, separators=(",", ":"))
+
+    old = marker(previous)
+    if paragraph.count('"roster_publication":') != 1 or paragraph.count(old) != 1:
+        raise ValueError("Missing or ambiguous pointer")
+    offset = start + len(paragraph.split(old)[0].encode("utf-16-le")) // 2
+    return {"document_id": doc, "write_control": {"requiredRevisionId": revision},
+            "requests": [
+                {"deleteContentRange": {"range": {
+                    "tabId": tab, "startIndex": offset, "endIndex": offset + len(old)}}},
+                {"insertText": {"location": {"tabId": tab, "index": offset},
+                                "text": marker(winner)}}]}
+
+
+@_checked
+def publish_version(store, reservation, expected, staged):
+    """Host reads trusted metadata. replace_pointer must enforce Docs requiredRevisionId.
+
+    A reservation is a unique, never-reused claim generation in the pointer
+    document. Retirement replaces that generation under CAS. An uncertain
+    response never triggers a second submission inside this operation.
+    """
+    doc, revision, generation, previous = reservation
+    artifact, edition = staged
+    for field in (doc, revision, generation, artifact, edition):
+        if not isinstance(field, str) or not field.strip():
+            raise ValueError("Missing binding")
+    if artifact == doc or artifact in {pin["id"] for pin in expected.values()}:
+        raise ValueError("Snapshot must be separate")
+    body = roster_version(expected, *store.capture())
+    winner = (artifact, edition, sha256(body).hexdigest())
+
+    def verify():
+        owner, actual_revision, data = store.private_snapshot(artifact)
+        if owner is not True or actual_revision != edition or data != body:
+            raise ValueError("Snapshot drift")
+
+    verify()
+    state = store.private_pointer(doc)
+    if state[0] == doc and state[1] and state[2:] == (generation, winner):
+        return "unchanged"
+    if state != reservation:
+        raise ValueError("Stale reservation")
+    if previous and previous[2] == winner[2]:
+        raise ValueError("Reconcile existing version before staging a duplicate")
+    try:
+        store.replace_pointer(doc, revision, generation, previous, winner)
+    except TimeoutError:
+        pass
+    actual = store.private_pointer(doc)
+    if (actual[0] != doc or not actual[1] or actual[1] == revision
+            or actual[2:] != (generation, winner)):
+        raise ValueError("Publication uncertain or superseded")
+    verify()
+    return "verified"
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1])
     result = snapshot(root)

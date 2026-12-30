@@ -123,6 +123,60 @@ def test_pinned_replay_and_serialized_fixture(monkeypatch):
             "sha256": sha256(json.dumps(current, sort_keys=True).encode()).hexdigest()}
         return pins
 
+    pins = capture("1")
+    body = sync.roster_version(pins, capture("1"), current, files)
+    assert json.loads(body)["views"]["Read me"][12:] == links
+    lease = ("pointer", "r1", "gen1", None)
+    staged = ("snapshot", "v1")
+
+    class Store:
+        state = lease
+        outcome = "lost"
+        writes = 0
+
+        def capture(self):
+            return capture("1"), current, files
+
+        def private_snapshot(self, artifact):
+            return True, "v1", body
+
+        def private_pointer(self, doc):
+            return self.state
+
+        def replace_pointer(self, doc, rev, gen, old_pointer, new_pointer):
+            assert (doc, rev, gen, old_pointer) == self.state
+            if self.outcome == "crash":
+                raise TimeoutError
+            if self.outcome == "race":
+                self.state = (doc, "r2", gen, ("other", "v1", "other"))
+                raise TimeoutError
+            self.state = (doc, "r2", gen, new_pointer)
+            self.writes += 1
+            raise TimeoutError
+
+    marker = '"roster_publication":{"generation":"gen1","snapshot":null}'
+    winner = (*staged, sha256(body).hexdigest())
+    request = sync.pointer_request(lease, winner, "tab", 1, "\U0001f600" + marker)
+    assert request["write_control"] == {"requiredRevisionId": "r1"}
+    assert request["requests"][1]["insertText"]["location"]["index"] == 3
+    with pytest.raises(ValueError):
+        sync.pointer_request(lease, winner, "tab", 1, marker + marker)
+
+    host = Store()
+    for outcome in ("crash", "race"):
+        host.outcome = outcome
+        with pytest.raises(ValueError, match="uncertain"):
+            sync.publish_version(host, lease, pins, staged)
+    host.state = ("pointer", "r3", "retired", None)
+    with pytest.raises(ValueError, match="Stale"):
+        sync.publish_version(host, lease, pins, staged)
+    host = Store()
+    with pytest.raises(ValueError, match="Snapshot"):
+        sync.publish_version(host, lease, pins, ("snapshot", "v2"))
+    assert sync.publish_version(host, lease, pins, staged) == "verified"
+    assert sync.publish_version(host, lease, pins, staged) == "unchanged"
+    assert host.writes == 1
+
     before = capture("1")
     assert sync.guarded_replay(before, capture("1"), current, files) > 0
     for name in before:
