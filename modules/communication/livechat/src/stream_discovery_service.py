@@ -126,17 +126,33 @@ class StreamDiscoveryService:
 
     def _check_cached_stream(self) -> Optional[Dict[str, Optional[str]]]:
         """
-        Check if last known stream is still live (Priority 0).
-        Returns stream dict if found, None otherwise.
+        Check if last known stream is still live (Priority 0) without triggering a duplicate
+        full-channel HTTP scrape rotation when session cache is empty.
         """
         if not self.stream_resolver:
             return None
 
         logger.info("[QWEN-FIRST-PRINCIPLES] Is the last video still live?")
         try:
-            pre_check_result = self.stream_resolver.resolve_stream(channel_id=None)
+            cache = SessionUtils.load_cache()
+            if not cache or not isinstance(cache, dict):
+                logger.info("[QWEN-INFO] No cached stream in session cache - proceeding directly to QWEN channel scan")
+                return None
+
+            try_cached = getattr(self.stream_resolver, "_try_cached_stream", None)
+            get_allowed = getattr(self.stream_resolver, "_get_allowed_channel_ids", None)
+            if callable(try_cached):
+                allowed_ids = get_allowed() if callable(get_allowed) else None
+                pre_check_result = try_cached(
+                    cache,
+                    allowed_channel_ids=allowed_ids,
+                    require_channel_id=True,
+                )
+            else:
+                pre_check_result = self.stream_resolver.resolve_stream(channel_id=None)
+
             if pre_check_result and pre_check_result[0]:
-                logger.info(f"[QWEN-SUCCESS] Last known stream still live! Instant reconnection.")
+                logger.info("[QWEN-SUCCESS] Last known stream still live! Instant reconnection.")
                 video_id = pre_check_result[0]
                 live_chat_id = pre_check_result[1] if len(pre_check_result) > 1 else None
 
@@ -144,8 +160,7 @@ class StreamDiscoveryService:
                 channel_id = None
                 channel_name = 'Cached Stream'
                 try:
-                    cache = SessionUtils.load_cache()
-                    if cache and video_id in cache:
+                    if video_id in cache:
                         cache_entry = cache[video_id]
                         if isinstance(cache_entry, dict):
                             channel_id = cache_entry.get('channel_id')
@@ -161,8 +176,7 @@ class StreamDiscoveryService:
                     'channel_id': channel_id,
                     'channel_name': channel_name
                 }
-            else:
-                logger.info("[QWEN-INFO] No cached stream or last stream ended - need full channel scan")
+            logger.info("[QWEN-INFO] Cached stream ended - proceeding to QWEN channel scan")
         except Exception as e:
             logger.warning(f"[QWEN-ERROR] First principles check failed: {e}")
 

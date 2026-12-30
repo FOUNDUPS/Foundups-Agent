@@ -1,5 +1,10 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-31 — `Blood v0.0.26` Pilot #6 (`012` Digital Twin random cooldown & circadian kernel) + `u32::MAX` RSI parity suite (`YT-BLOOD-S04`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py -v` + WSL2 `blood test --engine vm`
+Scope: `17/17` `blood test --engine vm` proofs/suites (`O12CooldownModel` `Verdict.Proved` + `unbounded_24x7_bot_grind` mutation break gate) and `test_pilot6_012_cooldown_and_u32_max_rsi_wasm_differential_parity` (80 randomized `yt_dae_012_cooldown_packed` trials + `u32::MAX` `0xFFFF_FFFF` `yt_dae_rsi_lift_window` parity + typed result validation across `wasm/yt_dae_kernel.wasm` `22,373` bytes, SHA-256 `549a9a6df488...`) plus bounded `175s` live `main.py` probe (`10` live WASM calls: `o12_cooldown=6`, `scrape_gate=4`, `0` fallbacks, `0` orphan processes).
+
 ## 2026-12-29 - Blood S02 selector reconciliation with S03
 
 Offline test_blood_wasm_kernel.py: 53 passed including Pilot 5 parity, nullable cohort cutoffs, RSI flags and deltas, raw/base64 PCM, timeout and cancellation. No resident or provider activation.

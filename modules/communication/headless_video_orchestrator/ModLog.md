@@ -4,6 +4,11 @@
 **Domain**: `communication/`  
 **WSP Compliance**: WSP 3, WSP 11, WSP 22, WSP 49, WSP 62, WSP 71, WSP 84, WSP 91, WSP 97, WSP 99
 
+## 2026-12-31 — `Blood v0.0.26` Pilot #6 (`012` Digital Twin Random Cooldown & Circadian Kernel), `WSP_62` Split & `u32::MAX` RSI Parity (`YT-BLOOD-S04`)
+
+- Added **Pilot #6** (`blood/yt_dae_kernel/o12_cooldown.blood` + `o12_cooldown_tests.blood`): `yt_dae_012_cooldown_packed` (`O12_CD_WORK..O12_CD_OFF_DAY`, `pkg/verify` `O12CooldownModel` `Verdict.Proved` + `unbounded_24x7_bot_grind` mutation gate proving `<= 6` consecutive unbroken sessions, Tokyo circadian night weighting `01:00..05:59` JST, and instant live-broadcast / manual-trigger wake overrides), passing `17/17` `blood test --engine vm` proofs/suites (`0` lint findings) and compiling `--release --opt z` to `wasm/yt_dae_kernel.wasm` (`22,373` bytes, SHA-256 `549a9a6df488e3c9a683a6b7054617cf25abc3ebb39f850cfe1f1352e6954deb`, `0` host imports).
+- Exposed `evaluate_012_cooldown_live` and `py_evaluate_012_cooldown` in `src/blood_wasm_kernel.py` (`<730` LOC, down from `1,076` LOC per WSP 62) + `src/blood_wasm_runner.mjs` (`--stream` JSONL worker), and aligned `evaluate_rsi_lift_window_live` + `py_evaluate_rsi_lift_window` to full `0..0xFFFF_FFFF` (`u32::MAX`) parity. WSP 15, 22, 50, 62, 71, 84, 91, 97.
+
 ## 2026-12-29 - Blood S02 selector reconciliation with S03
 
 Honor explicit Python and live vetoes, bound worker shutdown and cancellation, verify readiness and validate typed results before success. Preserve Pilot 5 cohort and RSI exports and their result semantics. Direct PCM defaults to hop 1, wrapper to 1600. Offline qualification only.

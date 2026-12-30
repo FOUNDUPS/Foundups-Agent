@@ -363,7 +363,17 @@ async def monitor_youtube(disable_lock: bool = False, enable_ai_monitoring: bool
                 print("  1. Re-authenticate now (will open browser)")
                 print("  2. Continue in read-only mode (no chat messages)")
                 print("  3. Exit")
-                choice = input("\\nSelect option (1-3): ").strip()
+                non_interactive_ro = os.getenv("YT_OAUTH_NONINTERACTIVE_READONLY", "true").strip().lower() in (
+                    "1", "true", "yes", "on"
+                )
+                if non_interactive_ro and (not sys.stdin or not sys.stdin.isatty()):
+                    choice = "2"
+                    print("[INFO] Non-interactive session detected -> auto-selecting option 2 (read-only mode)")
+                else:
+                    try:
+                        choice = input("\\nSelect option (1-3): ").strip()
+                    except EOFError:
+                        choice = "2"
 
                 if choice == "1":
                     # Re-run with auto_reauth=True

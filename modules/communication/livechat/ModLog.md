@@ -1,3 +1,8 @@
+## 2026-12-31 — Unified `012` Digital Twin Random Cooldowns, Single-Pass Empty-Cache Discovery & Non-Metronome Poll Jitter (`YT-BLOOD-S04`)
+
+- **`src/stream_discovery_service.py` & `src/stream_trigger.py`**: Fixed `_check_cached_stream` so an empty `SessionUtils.load_cache()` proceeds directly to the QWEN channel scan instead of invoking `resolve_stream(channel_id=None)` (cutting offline 4-channel No-Quota HTTP scrapes and WASM gate calls per sweep in half from `8 -> 4` channels / `16 -> 8` endpoints), and added OS-entropy right-skewed `0.86x..1.24x` `012` jitter to `create_intelligent_delay`.
+- **`src/auto_moderator_dae.py`, `src/youtube_dae_heartbeat.py` & `main.py`**: Wired `monitor_chat` and `_browser_engagement_loop` (Chrome `:9222` & Edge `:9223`) to respect and advance shared `O12DigitalTwinPacer` breaks (`Blood v0.0.26` `yt_dae_012_cooldown_packed`) while waking within `5s` on `StreamTrigger` or active live broadcast; added `"o12_digital_twin_cooldown"` telemetry to `logs/youtube_dae_heartbeat.jsonl`; and added non-interactive OAuth preflight fallback (`option 2` read-only) in `main.py`. WSP 15, 22, 50, 71, 77, 91, 97.
+
 ## 2026-12-29 — Unblock Live-Chat Handoff in `_wait_for_inbox_clear` on Missing Edge Attempt Timeout (`YT-DAE-S23`)
 
 - **`src/auto_moderator_dae.py`**: Fixed an infinite `while True: continue` deadlock in `_wait_for_inbox_clear` where missing Edge comment attempts (`missing=['UCSNTUXjAgpd4sgWYP0xoJgw', 'UCVSmg5aOhP4tnQ9KFUg97qA']`) bypassed the `timeout_seconds` guard (`line 1112`) and starved live-chat entry when a broadcast was already live at startup or `studio_runner` was inactive. Checked `studio_runner` availability upfront and enforced `timeout_seconds` before `continue`. WSP 15, 22, 50, 91, 97.

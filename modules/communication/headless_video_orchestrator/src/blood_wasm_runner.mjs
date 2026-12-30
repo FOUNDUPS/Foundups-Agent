@@ -241,6 +241,27 @@ function evalOp(exp, item, pcmPayload) {
       Number(packed & 0xffffffffn) >>> 0,
     ];
   }
+  if (op === "o12_cooldown") {
+    const packed = BigInt.asUintN(
+      64,
+      exp.yt_dae_012_cooldown_packed(
+        item.flags >>> 0,
+        BigInt(item.now_sec),
+        BigInt(item.break_until_sec),
+        item.sessions_since_long_break >>> 0,
+        item.units_in_session >>> 0,
+        item.tokyo_hour >>> 0,
+        item.trigger_roll_bp >>> 0,
+        item.tier_roll_bp >>> 0,
+        item.dur_roll_bp >>> 0
+      )
+    );
+    return [
+      Number((packed >> 56n) & 0xffn),
+      Number((packed >> 48n) & 0xffn),
+      Number(packed & 0xffffffffffffn),
+    ];
+  }
   throw new Error(`Unsupported op: ${op}`);
 }
 

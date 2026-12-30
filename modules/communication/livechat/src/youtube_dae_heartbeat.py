@@ -441,6 +441,13 @@ class YouTubeDAEHeartbeat:
                 payload["blood_wasm_kernel"] = get_blood_kernel_telemetry()
             except Exception:
                 pass
+            try:
+                from modules.infrastructure.shared_utilities.delay_utils import (
+                    get_012_pacer,
+                )
+                payload["o12_digital_twin_cooldown"] = get_012_pacer().snapshot()
+            except Exception:
+                pass
             run_id = os.getenv("YT_AUTOMATION_RUN_ID", "").strip()
             payload["run_id"] = run_id or None
             payload["automation_gates"] = gate_snapshot()

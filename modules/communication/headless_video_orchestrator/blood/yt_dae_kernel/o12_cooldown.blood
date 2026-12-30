@@ -1,0 +1,200 @@
+/// Pilot #6 (`YT-BLOOD-S04`): Unified `012` Digital Twin Random Cooldown & Circadian State Machine.
+///
+/// Zero-capability (`caps: []`), zero-`unsafe` deterministic transition kernel governing
+/// multi-scale `012` human cooldowns across No-Quota stream scraping, Chrome/Edge Studio
+/// engagement loops, and comment sessions while preserving instant live-stream wake overrides.
+namespace yt_dae_kernel
+
+pub const O12_CD_WORK: u32 = 0
+pub const O12_CD_HOLD_EXISTING: u32 = 1
+pub const O12_CD_MICRO_PAUSE: u32 = 2
+pub const O12_CD_SHORT_TEA: u32 = 3
+pub const O12_CD_MEDIUM_ERRAND: u32 = 4
+pub const O12_CD_LONG_AWAY: u32 = 5
+pub const O12_CD_CIRCADIAN_REST: u32 = 6
+pub const O12_CD_OFF_DAY: u32 = 7
+
+@repr(C) @derive(abi.C, Eq, Show, Copy)
+pub struct O12CooldownOutcome {
+    pub action: u32
+    pub next_sessions_since_long_break: u32
+    pub wait_sec: u64
+}
+
+/// Pure deterministic evaluation of `012` Digital Twin cooldown transitions.
+///
+/// `flags` bitmask:
+///   - `1`: `enabled`
+///   - `2`: `live_or_trigger_override` (live broadcast active or manual stream trigger)
+///   - `4`: `end_of_session_roll` (roll for break after completing a session/sweep burst)
+///   - `8`: `allow_off_day` (permit rare 18-30h off-day cooldown)
+///   - `16`: `allow_micro_pause` (permit 25-95s distraction pause on non-break continuation)
+///
+/// `disable_forced_break_mutant` is `false` in production; exposed to `pkg/verify` mutation tests
+/// to prove that removing the 6-session safety valve permits unbounded 24/7 bot-like grinding.
+pub fn evaluate_012_cooldown_core(
+    flags: u32,
+    now_sec: u64,
+    break_until_sec: u64,
+    sessions_since_long_break: u32,
+    units_in_session: u32,
+    tokyo_hour: u32,
+    trigger_roll_bp: u32,
+    tier_roll_bp: u32,
+    dur_roll_bp: u32,
+    disable_forced_break_mutant: bool,
+) -> O12CooldownOutcome {
+    let clamped_sessions: u32 = if sessions_since_long_break > 250 {
+        250
+    } else {
+        sessions_since_long_break
+    }
+    let enabled: bool = (flags & 1) != 0
+    let live_override: bool = (flags & 2) != 0
+    let end_roll: bool = (flags & 4) != 0
+    let allow_off_day: bool = (flags & 8) != 0
+    let allow_micro: bool = (flags & 16) != 0
+
+    if (!enabled) || live_override {
+        return O12CooldownOutcome {
+            action: O12_CD_WORK,
+            next_sessions_since_long_break: clamped_sessions,
+            wait_sec: 0,
+        }
+    }
+
+    if break_until_sec > now_sec {
+        return O12CooldownOutcome {
+            action: O12_CD_HOLD_EXISTING,
+            next_sessions_since_long_break: clamped_sessions,
+            wait_sec: break_until_sec - now_sec,
+        }
+    }
+
+    if !end_roll {
+        return O12CooldownOutcome {
+            action: O12_CD_WORK,
+            next_sessions_since_long_break: clamped_sessions,
+            wait_sec: 0,
+        }
+    }
+
+    let trig_bp: u32 = clamp_u32(trigger_roll_bp, 0, 9999)
+    let tier_bp: u32 = clamp_u32(tier_roll_bp, 0, 9999)
+    let dur_bp: u64 = clamp_u32(dur_roll_bp, 0, 10000).to_u64()
+    let hr: u32 = tokyo_hour % 24
+    let is_night_jst: bool = hr >= 1 && hr <= 5
+
+    // Safety valve: after 6 sessions without a >= 2h long break, force a long or circadian rest break.
+    if (!disable_forced_break_mutant) && clamped_sessions >= 6 {
+        if is_night_jst || tier_bp < 3500 {
+            let rest_sec: u64 = 14400 + (7200 * dur_bp) / 10000
+            return O12CooldownOutcome {
+                action: O12_CD_CIRCADIAN_REST,
+                next_sessions_since_long_break: 0,
+                wait_sec: rest_sec,
+            }
+        }
+        let long_sec: u64 = 7200 + (7200 * dur_bp) / 10000
+        return O12CooldownOutcome {
+            action: O12_CD_LONG_AWAY,
+            next_sessions_since_long_break: 0,
+            wait_sec: long_sec,
+        }
+    }
+
+    // Opt-in 5% off-day break (18h..30h)
+    if allow_off_day && trig_bp < 500 {
+        let off_sec: u64 = 64800 + (43200 * dur_bp) / 10000
+        return O12CooldownOutcome {
+            action: O12_CD_OFF_DAY,
+            next_sessions_since_long_break: 0,
+            wait_sec: off_sec,
+        }
+    }
+
+    let unit_cap: u32 = if units_in_session > 4 { 4 } else { units_in_session }
+    let streak_cap: u32 = if clamped_sessions > 5 { 5 } else { clamped_sessions }
+    let night_bonus: u32 = if is_night_jst { 2200 } else { 0 }
+    let raw_chance: u32 = 3000 + (unit_cap * 500) + (streak_cap * 300) + night_bonus
+    let chance_bp: u32 = if raw_chance > 8800 { 8800 } else { raw_chance }
+
+    let next_streak: u32 = if clamped_sessions < 250 { clamped_sessions + 1 } else { 250 }
+
+    if trig_bp < chance_bp {
+        let rest_cutoff: u32 = if is_night_jst { 4000 } else { 1200 }
+        let long_cutoff: u32 = if is_night_jst { 7000 } else { 3500 }
+        let med_cutoff: u32 = if is_night_jst { 8800 } else { 6500 }
+
+        if tier_bp < rest_cutoff {
+            return O12CooldownOutcome {
+                action: O12_CD_CIRCADIAN_REST,
+                next_sessions_since_long_break: 0,
+                wait_sec: 14400 + (7200 * dur_bp) / 10000,
+            }
+        }
+        if tier_bp < long_cutoff {
+            return O12CooldownOutcome {
+                action: O12_CD_LONG_AWAY,
+                next_sessions_since_long_break: 0,
+                wait_sec: 7200 + (7200 * dur_bp) / 10000,
+            }
+        }
+        if tier_bp < med_cutoff {
+            return O12CooldownOutcome {
+                action: O12_CD_MEDIUM_ERRAND,
+                next_sessions_since_long_break: next_streak,
+                wait_sec: 2100 + (3300 * dur_bp) / 10000,
+            }
+        }
+        return O12CooldownOutcome {
+            action: O12_CD_SHORT_TEA,
+            next_sessions_since_long_break: next_streak,
+            wait_sec: 900 + (1800 * dur_bp) / 10000,
+        }
+    }
+
+    if allow_micro && tier_bp < 2200 {
+        return O12CooldownOutcome {
+            action: O12_CD_MICRO_PAUSE,
+            next_sessions_since_long_break: next_streak,
+            wait_sec: 25 + (70 * dur_bp) / 10000,
+        }
+    }
+
+    O12CooldownOutcome {
+        action: O12_CD_WORK,
+        next_sessions_since_long_break: next_streak,
+        wait_sec: 0,
+    }
+}
+
+/// Packed u64 return: `(action << 56) | (next_sessions << 48) | (wait_sec & 0xffff_ffff_ffff)`
+@export("yt_dae_012_cooldown_packed")
+pub fn yt_dae_012_cooldown_packed(
+    flags: u32,
+    now_sec: u64,
+    break_until_sec: u64,
+    sessions_since_long_break: u32,
+    units_in_session: u32,
+    tokyo_hour: u32,
+    trigger_roll_bp: u32,
+    tier_roll_bp: u32,
+    dur_roll_bp: u32,
+) -> u64 {
+    let out: O12CooldownOutcome = evaluate_012_cooldown_core(
+        flags,
+        now_sec,
+        break_until_sec,
+        sessions_since_long_break,
+        units_in_session,
+        tokyo_hour,
+        trigger_roll_bp,
+        tier_roll_bp,
+        dur_roll_bp,
+        false,
+    )
+    ((out.action.to_u64() & 0xff) << 56)
+        | ((out.next_sessions_since_long_break.to_u64() & 0xff) << 48)
+        | (out.wait_sec & 0xffff_ffff_ffff)
+}

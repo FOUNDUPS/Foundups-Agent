@@ -74,6 +74,8 @@ def __init__(
 **Human-Like Interaction**:
 - `human_type(element, text, min_delay=0.03, max_delay=0.08) -> None` - Type with delays
 - `random_delay(min_sec=1.0, max_sec=3.0) -> None` - Random pause
+- `HumanBehavior.human_delay(base, variance=0.5) -> float` - OS-entropy right-skewed Beta reaction delay within `[max(0, base*(1-variance)), base*(1+variance)]`
+- `HumanBehavior.human_cooldown_delay(min_sec=12.0, max_sec=65.0) -> float` - Right-skewed `012` micro-cooldown pause for reading / tab-switch cadence
 
 **Smart Element Finding**:
 - `smart_find_element(selectors, description="", timeout=10, use_vision=False) -> WebElement` - Find with fallbacks
