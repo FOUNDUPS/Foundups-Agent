@@ -2,7 +2,7 @@
 import json
 from hashlib import sha256
 
-from .kitchen_roster_sync import (_binding, _edition, _reservation, pointer_request,
+from .kitchen_roster_sync import (END, START, _binding, _edition, _reservation, pointer_request,
                                   publish_version, roster_version)
 
 
@@ -16,11 +16,13 @@ def _unique(pairs):
 class DocsRosterHost:
     """Bound by a trusted host to one owner, order, writer and finite artifact set."""
 
-    def __init__(self, connector, capture, owner, root, order, writer, artifacts, pins):
+    def __init__(self, connector, capture, owner, root, order, writer, artifacts, pins, *, canonical_tab):
         for token in (root, order, writer, *artifacts):
             _binding(token)
         if not owner or root in artifacts:
             raise ValueError("Invalid owner or artifact scope")
+        _binding(canonical_tab)
+        self.canonical_tab = canonical_tab
         self.api, self.capture, self.owner = connector, capture, owner
         self.root, self.order, self.writer = root, order, writer
         self.pins = json.loads(json.dumps(pins))
@@ -64,25 +66,40 @@ class DocsRosterHost:
             raise ValueError("Wrong root")
         doc = self._read(key)
         matches = []
+        boundaries = []
+        if sum(t["tabId"] == self.canonical_tab for t in doc["tabs"]) != 1:
+            raise ValueError("Missing or ambiguous canonical tab")
         for tab in doc["tabs"]:
             if tab.get("childTabs"):
                 raise ValueError("Unsupported nested order scope")
             for c in tab["body"]["content"]:
                 line = "".join(e.get("textRun", {}).get("content", "")
                                for e in c.get("paragraph", {}).get("elements", []))
-                if not line.startswith("- {") or self.order not in line:
+                line = line.removesuffix("\n")
+                if line.strip().startswith("=== ACTIVE 0102 TICKET QUEUE"):
+                    if tab["tabId"] != self.canonical_tab or line not in (START, END):
+                        raise ValueError("Invalid queue boundary")
+                    boundaries.append(line)
                     continue
-                row = json.loads(line[2:], object_pairs_hook=_unique)
-                if row.get("id") == self.order:
-                    matches.append((tab["tabId"], c["startIndex"], line, row))
-        if len(matches) != 1:
-            raise ValueError("Missing or ambiguous order")
+                if not line.strip().startswith("- {"):
+                    continue
+                row = json.loads(line.strip()[2:], object_pairs_hook=_unique)
+                if row.get("id") != self.order:
+                    continue
+                if (tab["tabId"] != self.canonical_tab or boundaries != [START]
+                        or not line.startswith("- {") or "\n" in line):
+                    raise ValueError("Order outside active queue")
+                matches.append((tab["tabId"], c["startIndex"], line, row))
+        if boundaries != [START, END] or len(matches) != 1:
+            raise ValueError("Missing or ambiguous active order")
         tab, start, line, row = matches[0]
-        claim = row["sync_versions_1230"]
+        claim = row.get("sync_versions_1230")
+        if not isinstance(claim, dict) or row.get("status") not in ("OPEN", "CLAIMED"):
+            raise ValueError("Inactive order")
         marker = row.get("roster_publication")
-        if not marker:
+        if not isinstance(marker, dict) or set(marker) != {"generation", "snapshot"}:
             raise ValueError("No reserved publication marker")
-        if (claim["state"] != "CLAIMED" or claim["claimant"] != self.writer
+        if (claim.get("state") != "CLAIMED" or claim.get("claimant") != self.writer
                 or claim.get("generation") != marker["generation"]):
             raise ValueError("Inactive writer")
         old = marker["snapshot"]
@@ -98,6 +115,8 @@ class DocsRosterHost:
 
     def verify(self, edition):
         _edition(self.root, edition)
+        if edition[0] in {pin["id"] for pin in self.pins.values()}:
+            raise ValueError("Snapshot must be separate")
         _, revision, body = self.private_snapshot(edition[0])
         if revision != edition[1] or sha256(body).hexdigest() != edition[2]:
             raise ValueError("Edition changed")
@@ -121,13 +140,17 @@ class DocsRosterHost:
             raise ValueError("Unapproved capture")
         if self.private_pointer(self.root) != lease:
             raise ValueError("Reservation changed")
-        body = roster_version(pins, *self.capture())
-        if lease[3] and self.verify(lease[3]) == body:
-            return "unchanged"
         if type(staged) is not tuple or len(staged) != 2:
             raise ValueError("Unbound edition")
+        _binding(staged[0])
+        _binding(staged[1])
+        if staged[0] in {pin["id"] for pin in self.pins.values()}:
+            raise ValueError("Snapshot must be separate")
+        body = roster_version(pins, *self.capture())
         winner = (*staged, sha256(body).hexdigest())
         self.verify(winner)
+        if lease[3] == winner:
+            return "unchanged"
         if dry_run is not False:
             state, tab, start, line = self._order(self.root)
             if state != lease:

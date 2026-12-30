@@ -239,7 +239,7 @@ def test_pinned_replay_and_serialized_fixture(monkeypatch):
         revision = "r1"
         shared = False
         content = body
-        line = '- {"id":"order","sync_versions_1230":{"state":"CLAIMED",' + (
+        line = '- {"id":"order","status":"OPEN","sync_versions_1230":{"state":"CLAIMED",' + (
             '"claimant":"worker","generation":"gen1"},' + marker + '}')
 
         def get_file_metadata(self, fileId, fields):
@@ -250,24 +250,63 @@ def test_pinned_replay_and_serialized_fixture(monkeypatch):
         def get_document(self, document_id):
             root = document_id == "pointer"
             text = self.line if root else self.content.decode()
-            item = {"startIndex": 1, "paragraph": {"elements": [
-                {"textRun": {"content": text + "\n"}}]}}
+            tabs = self.layout if root else {"t.0": [text]}
+            result = []
+            for tab_id, lines in tabs.items():
+                elements = []
+                pos = 1
+                for value in lines:
+                    paragraph = (text if value is None else value) + "\n"
+                    elements.append({"startIndex": pos, "paragraph": {"elements": [
+                        {"textRun": {"content": paragraph}}]}})
+                    pos += len(paragraph.encode("utf-16-le")) // 2
+                result.append({"tabId": tab_id, "body": {"content": elements}})
             return {"documentId": document_id, "revisionId": self.revision if root else "v1",
-                    "tabs": [{"tabId": "t.0", "body": {"content": [item]}}]}
+                    "tabs": result}
+
+        layout = {"t.0": [sync.START, None, sync.END]}
 
         def batch_update_document(self, document_id, write_control, requests):
             assert document_id == "pointer"
             assert write_control["requiredRevisionId"] == self.revision
             area = requests[0]["deleteContentRange"]["range"]
-            self.line = (self.line[:area["startIndex"]-1] + requests[1]["insertText"]["text"]
-                         + self.line[area["endIndex"]-1:])
+            assert area["tabId"] == "t.0"
+            offset = len(sync.START) + 2
+            self.line = (self.line[:area["startIndex"]-offset] + requests[1]["insertText"]["text"]
+                         + self.line[area["endIndex"]-offset:])
             self.writes += 1
             self.revision = "r2"
             raise TimeoutError
 
     api = Connector()
     native = DocsRosterHost(api, host.capture, "owner", "pointer", "order", "worker",
-                            ("snapshot",), pins)
+                            ("snapshot", "menu.xlsx", "derived"), pins, canonical_tab="t.0")
+    start, end = sync.START, sync.END
+    for layout in (
+        {"t.0": [None]}, {"t.0": [start, None]}, {"t.0": [None, end]},
+        {"t.0": [end, None, start]}, {"t.0": [start, end, None]},
+        {"t.0": [None, start, end]}, {"t.0": [start, None, end, None]},
+        {"t.0": [start, None, None, end]}, {"t.0": [start, start, None, end]},
+        {"t.0": [start, None, end, end]}, {"t.0": [start, None, end, start, end]},
+        {"t.0": [start + "!", None, end]}, {"t.0": [start, None, " " + end]},
+        {"other": [start, None, end]}, {"t.0": [start, end], "other": [None]},
+        {"t.0": [start, None, end], "other": [None]},
+    ):
+        api.layout = layout
+        with pytest.raises(ValueError):
+            native.private_pointer("pointer")
+    api.layout = Connector.layout
+    for old_value, replacement in (("CLAIMED", "RELEASED"), ("worker", "other"),
+                                   ("gen1", "gen2"), ("OPEN", "ARCHIVED"), ("OPEN", "DONE")):
+        api.line = Connector.line.replace(old_value, replacement, 1)
+        with pytest.raises(ValueError):
+            native.private_pointer("pointer")
+    api.line = Connector.line
+    for mode in (True, False):
+        for alias in ("menu.xlsx", "derived"):
+            with pytest.raises(ValueError, match="separate"):
+                native.refresh(lease, pins, (alias, "v1"), dry_run=mode)
+    assert api.writes == 0
     assert native.refresh(lease, pins, staged) == "dry-run"
     api.shared = True
     with pytest.raises(ValueError):
@@ -283,6 +322,9 @@ def test_pinned_replay_and_serialized_fixture(monkeypatch):
     assert native.refresh(lease, pins, staged, dry_run=False) == "verified"
     latest = native.private_pointer("pointer")
     assert native.refresh(latest, pins, staged, dry_run=False) == "unchanged"
+    for mode in (True, False):
+        with pytest.raises(ValueError, match="separate"):
+            native.refresh(latest, pins, ("menu.xlsx", "v1"), dry_run=mode)
     api.content = b"changed"
     with pytest.raises(ValueError):
         native.private_pointer("pointer")
