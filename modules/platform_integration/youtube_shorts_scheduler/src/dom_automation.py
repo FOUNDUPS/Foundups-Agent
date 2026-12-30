@@ -356,8 +356,8 @@ class YouTubeStudioDOM:
         self.selectors = DOMSelectors()
         # 012 digital twin (Occam): slow + deterministic + stable.
         # No Bezier cursor paths, no jitter offsets, no mouse jumping.
-        self._pre_click_delay = float(os.getenv("YT_SCHEDULER_PRE_CLICK_DELAY_SEC", "0.25"))
-        self._post_click_delay = float(os.getenv("YT_SCHEDULER_POST_CLICK_DELAY_SEC", "0.25"))
+        self._pre_click_delay = float(os.getenv("YT_SCHEDULER_PRE_CLICK_DELAY_SEC", "0.65"))
+        self._post_click_delay = float(os.getenv("YT_SCHEDULER_POST_CLICK_DELAY_SEC", "0.65"))
         self._last_shorts_channel_id: Optional[str] = None
 
     # =========================================
@@ -964,6 +964,13 @@ class YouTubeStudioDOM:
         Returns:
             Account name string or None if not mapped
         """
+        try:
+            from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_id
+            ch = get_channel_by_id(channel_id)
+            if ch:
+                return ch.get("studio_label") or ch.get("name")
+        except Exception:
+            pass
         return self.CHANNEL_ACCOUNT_MAP.get(channel_id)
 
     def handle_oops_page(self, target_channel_id: str, max_retries: int = 2) -> bool:
@@ -1371,13 +1378,15 @@ class YouTubeStudioDOM:
         logger.error(f"[DOM] Cannot enforce {target} filter — channel_id unknown")
         return False
 
-    def _navigate_shorts_with_url_filter(self, channel_id: str, visibility: str) -> bool:
+    def _navigate_shorts_with_url_filter(
+        self, channel_id: str, visibility: str, content_type: str = "short"
+    ) -> bool:
         """Navigate using encoded Studio URL filter (reliable reset from wrong filter state)."""
         import time
         from .channel_config import build_studio_url
 
         target = (visibility or "UNLISTED").upper()
-        url = build_studio_url(channel_id, "short", target)
+        url = build_studio_url(channel_id, content_type, target)
         logger.info(f"[DOM] URL filter navigation → {target}: {url[:90]}...")
         self.driver.get(url)
 
@@ -1408,16 +1417,19 @@ class YouTubeStudioDOM:
         )
         return False
 
-    def navigate_to_shorts(self, channel_id: str, visibility: Optional[str] = None):
+    def navigate_to_shorts(
+        self, channel_id: str, visibility: Optional[str] = None, content_type: str = "short"
+    ):
         """
-        Navigate to Shorts list with optional visibility filter.
+        Navigate to Shorts/Videos list with optional visibility filter.
 
         Args:
             channel_id: YouTube channel ID
             visibility: "UNLISTED", "SCHEDULED", "PUBLIC", or None
+            content_type: "short" or "upload"
         """
         from .channel_config import build_studio_url
-        url = build_studio_url(channel_id, "short", visibility)
+        url = build_studio_url(channel_id, content_type, visibility)
         logger.info(f"[DOM] Navigating to: {url[:80]}...")
         self.driver.get(url)
         self.wait_for_element(self.selectors.VIDEO_TABLE)
@@ -1426,7 +1438,8 @@ class YouTubeStudioDOM:
         self,
         channel_id: str,
         visibility: str = "UNLISTED",
-        use_ui_tars: bool = True
+        use_ui_tars: bool = True,
+        content_type: str = "short",
     ) -> bool:
         """
         Navigate to Shorts with visibility filter using UI-TARS verification.
@@ -1456,13 +1469,13 @@ class YouTubeStudioDOM:
         # Refresh (F5) on Scheduled does NOT expose unlisted rows; URL reset is required.
         url_first = os.getenv("YT_SCHEDULER_URL_FILTER_FIRST", "true").lower() in ("1", "true", "yes")
         if target == "UNLISTED" and url_first:
-            if self._navigate_shorts_with_url_filter(channel_id, target):
+            if self._navigate_shorts_with_url_filter(channel_id, target, content_type=content_type):
                 self.sort_by_date_oldest()
                 return True
             logger.warning("[DOM] URL-first UNLISTED failed — falling back to base page + DOM clicks")
 
-        # Step 2: Navigate to base shorts page (DOM fallback)
-        base_url = f"https://studio.youtube.com/channel/{channel_id}/videos/short"
+        # Step 2: Navigate to base shorts/videos page (DOM fallback)
+        base_url = f"https://studio.youtube.com/channel/{channel_id}/videos/{content_type}"
         logger.info(f"[DOM] Step 1: Navigating to shorts page: {base_url[:60]}...")
         self.driver.get(base_url)
 
@@ -2526,10 +2539,14 @@ class YouTubeStudioDOM:
 
         return videos
 
-    def read_scheduled_inventory(self, channel_id: str, *, max_pages: int = 100) -> Dict[str, Any]:
+    def read_scheduled_inventory(
+        self, channel_id: str, *, max_pages: int = 100, content_type: Optional[str] = None
+    ) -> Dict[str, Any]:
         """Read qualified scheduled slots; legacy list methods are not completeness proof."""
         from .schedule_inventory import collect_scheduled_inventory
 
+        if content_type is not None:
+            return collect_scheduled_inventory(self, channel_id, max_pages=max_pages, content_type=content_type)
         return collect_scheduled_inventory(self, channel_id, max_pages=max_pages)
 
     def get_unlisted_videos(self) -> List[Dict[str, str]]:
@@ -2625,12 +2642,35 @@ class YouTubeStudioDOM:
                     for key in ('channel_id', 'url', 'chip_texts', 'search_text', 'rows'))):
             raise RuntimeError('pagination_scope_changed')
 
+        def _is_aborted_upload_draft_row(row):
+            return (
+                isinstance(row, dict)
+                and row.get('video_id') == ''
+                and not str(row.get('schedule_text') or '').strip()
+                and not str(row.get('date_text') or '').strip()
+                and row.get('publish_seconds') is None
+                and isinstance(row.get('title'), str)
+                and bool(row.get('title').strip())
+            )
+
         def row_ids(snapshot):
             rows = snapshot.get('rows') if isinstance(snapshot, dict) else None
             if not isinstance(rows, list) or not rows or len(rows) > 1000:
                 return None
-            ids = [row.get('video_id') if isinstance(row, dict) else None for row in rows]
-            return tuple(ids) if all(isinstance(vid, str) and vid for vid in ids) else None
+            tokens = []
+            has_real_id = False
+            for row in rows:
+                if not isinstance(row, dict):
+                    return None
+                vid = row.get('video_id')
+                if isinstance(vid, str) and vid:
+                    tokens.append(vid)
+                    has_real_id = True
+                elif _is_aborted_upload_draft_row(row):
+                    tokens.append(f"draft:{row['title'].strip()}")
+                else:
+                    return None
+            return tuple(tokens) if has_real_id else None
 
         original = row_ids(before)
         if (original is None or before.get('loading') is not False
@@ -2696,6 +2736,9 @@ class YouTubeStudioDOM:
             el.focus();
             el.textContent = text;
             el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+            el.blur();
             """,
             element,
             text,
@@ -2753,7 +2796,7 @@ class YouTubeStudioDOM:
     def prepare_schedule_audit(self):
         """Repair incomplete metadata from existing evidence, then set the bound audience."""
         from .video_policy import (DETAIL_SNAPSHOT_SCRIPT, PreSaveAuditBlocked,
-                                   metadata_audit_issues, audience_target, require_public_gate)
+                                   metadata_audit_issues, audience_target)
         from .channel_config import CHANNELS
         from .index_weave import build_index_metadata_context
         session = self._policy_edit()
@@ -2781,12 +2824,18 @@ class YouTubeStudioDOM:
             # The existing indexer owns Ask/Gemini. Do not start a competing
             # analysis/browser session or invent a title from length/channel.
             raise PreSaveAuditBlocked("presave_audit:" + ",".join(issues))
-        target = audience_target(session.channel_id)
+        self._apply_bound_audience(session, snapshot, audience_target(session.channel_id))
+
+    def _apply_bound_audience(self, session, snapshot, target, *, recovery_check=None):
+        from .video_policy import (DETAIL_SNAPSHOT_SCRIPT, PreSaveAuditBlocked,
+                                   audience_target, require_public_gate)
         if snapshot.get("audience_ready") is not True:
             raise PreSaveAuditBlocked("presave_audit:audience_controls_unreadable")
         if snapshot.get("made_for_kids") is not session.audience:
             raise PreSaveAuditBlocked("presave_audit:audience_changed_by_other_owner")
-        if session.audience is not target:
+        if session.audience is not None and session.audience is not target:
+            raise PreSaveAuditBlocked("presave_audit:audience_policy_conflict")
+        if session.audience is None:
             name = "VIDEO_MADE_FOR_KIDS_MFK" if target else "VIDEO_MADE_FOR_KIDS_NOT_MFK"
             choices = self.driver.find_elements(By.CSS_SELECTOR, f'tp-yt-paper-radio-button[name="{name}"]')
             if len(choices) != 1 or not choices[0].is_displayed() or not choices[0].is_enabled():
@@ -2796,7 +2845,14 @@ class YouTubeStudioDOM:
             session.check(current)
             if current.get("made_for_kids") is not session.audience or current.get("audience_ready") is not True:
                 raise PreSaveAuditBlocked("presave_audit:audience_changed_before_selection")
-            self.safe_click(choices[0])
+            if audience_target(session.channel_id) is not target:
+                raise PreSaveAuditBlocked("presave_audit:audience_policy_changed")
+            if recovery_check is not None:
+                recovery_check()
+                # One native click. A delayed fallback could mutate a different draft.
+                choices[0].click()
+            else:
+                self.safe_click(choices[0])
             current = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
             session.check(current)
             if current.get("made_for_kids") is not target or current.get("audience_ready") is not True:
@@ -2804,20 +2860,42 @@ class YouTubeStudioDOM:
             session.audience = target
 
     def _guard_policy_save(self):
-        from .video_policy import DETAIL_SNAPSHOT_SCRIPT, scheduling_policy, VideoPolicyBlocked, audit_schedule
+        from .video_policy import DETAIL_SNAPSHOT_SCRIPT, SCHEDULE_SNAPSHOT_SCRIPT, scheduling_policy, VideoPolicyBlocked, audit_schedule
         session = self._policy_edit()
         desired = session.desired(self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT))
-        self._write_policy_fields(desired)
-        snapshot = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        if session.required_audience is None:
+            self._write_policy_fields(desired)
+        elif desired != session.staged:
+            raise VideoPolicyBlocked("metadata_changed_during_recovery")
+        scheduling = getattr(self, "_policy_scheduling", False)
+        snapshot = self.driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT if scheduling else DETAIL_SNAPSHOT_SCRIPT)
+        if session.required_audience is not None:
+            from .video_policy import audience_target
+            if (snapshot.get("audience_ready") is not True or snapshot.get("made_for_kids") is not session.required_audience
+                    or audience_target(session.channel_id) is not session.required_audience):
+                raise VideoPolicyBlocked("metadata_audience_changed")
         if session.desired(snapshot) != desired:
             raise VideoPolicyBlocked("policy_changed_during_restore")
-        if getattr(self, "_policy_scheduling", False):
+        if scheduling:
             session.policies["scheduling"] = scheduling_policy(
                 session.channel_id, session.video_id, getattr(self, "_policy_cycle_attempts", 0))
             audit_schedule(session, snapshot)
         return session
 
-    def _submit_policy_save(self, callback):
+    def _native_header_save(self):
+        from .video_policy import DETAIL_ACTION_SCRIPT
+        return self.driver.execute_script(DETAIL_ACTION_SCRIPT + """
+            const action = studioDetailAction('Save');
+            if (action === undefined) return null;
+            const buttons = action && [...action.querySelectorAll('button')]
+                .filter(n => n.getClientRects().length && n.getBoundingClientRect().height > 0);
+            const others = [...document.querySelectorAll('ytcp-button#save-button, button#save-button')]
+                .filter(n => n.getClientRects().length && n !== action && !action?.contains(n));
+            return {header_save: action && !others.length && !studioDetailDisabled(action) && buttons.length <= 1
+                ? (buttons[0] || action) : null};
+        """)
+
+    def _submit_policy_save(self, callback, *, header_control=None):
         from .video_policy import VideoPolicyBlocked, PreSaveAuditBlocked, require_public_gate, claim_save
         session = self._guard_policy_save()
         if (getattr(self, '_policy_scheduling', False) and getattr(self, '_policy_calendar_required', False)
@@ -2827,6 +2905,22 @@ class YouTubeStudioDOM:
                 and getattr(self, '_schedule_picker_verified', None) != session.requested_schedule):
             raise PreSaveAuditBlocked('presave_audit:studio_schedule_unverified')
         require_public_gate()
+        if header_control is not None:
+            from .video_policy import DETAIL_SNAPSHOT_SCRIPT
+            snapshot = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+            session.check(snapshot)
+            native = self._native_header_save()
+            if (not session.window_handle or self.driver.current_window_handle != session.window_handle
+                    or snapshot.get("prompt_open") is not False or snapshot.get("save_disabled") is not False
+                    or not isinstance(native, dict) or native.get("header_save") != header_control
+                    or not header_control.is_displayed() or not header_control.is_enabled()):
+                raise VideoPolicyBlocked("header_save_unverified")
+            if session.required_audience is not None:
+                from .video_policy import audience_target
+                if (self._policy_edit() is not session or audience_target(session.channel_id) is not session.required_audience
+                        or self.driver.current_window_handle != session.window_handle
+                        or self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT) != snapshot):
+                    raise VideoPolicyBlocked("header_save_unverified:editor_changed")
         if getattr(self, '_policy_scheduling', False) and getattr(self, '_policy_calendar_required', False):
             reserve = getattr(self, '_policy_before_schedule_submit', None)
             if not callable(reserve):
@@ -2867,13 +2961,37 @@ class YouTubeStudioDOM:
         """Conditional same-tab clean reload; never discard a foreign draft/prompt."""
         from .video_policy import DETAIL_SNAPSHOT_SCRIPT, detail_identity, verify_metadata_save
         session = self._policy_edit()
+        self._schedule_readback_hold = None
         try:
-            before = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
-            detail_identity(before, session.channel_id, session.video_id)
-            if (not session.window_handle or self.driver.current_window_handle != session.window_handle
-                    or before.get("save_disabled") is not True or before.get("prompt_open") is not False
-                    or any(before.get(key) != value for key, value in session.staged.items())):
+            def clean_save(driver):
+                before = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+                detail_identity(before, session.channel_id, session.video_id)
+                if (session.requested_schedule and session.window_handle
+                        and driver.current_window_handle == session.window_handle
+                        and before.get("prompt_open") is True
+                        and all(before.get(k) == v for k, v in session.staged.items())
+                        and driver.execute_script("""
+                            const ds=[...document.querySelectorAll('tp-yt-paper-dialog,[role=alertdialog]')]
+                              .filter(n=>n.getClientRects().length);
+                            return ds.length===1 && ds[0].matches('ytcp-prechecks-warning-dialog tp-yt-paper-dialog')
+                              && /visibility and monetization may be restricted/i.test(ds[0].innerText);
+                        """) is True):
+                    self._schedule_readback_hold = "visibility_monetization_warning"
+                    logger.warning("[DOM] Studio precheck warning retained without publication confirmation")
+                    raise ValueError("visibility_monetization_warning")
+                if (not session.window_handle or driver.current_window_handle != session.window_handle
+                        or before.get("prompt_open") is not False
+                        or any(before.get(key) != value for key, value in session.staged.items())):
+                    raise ValueError("Save owner or staged fields changed")
+                if before.get("save_disabled") is True:
+                    return True
+                if before.get("save_present") is not True or before.get("save_disabled") is not False:
+                    raise ValueError("Save action unverified")
                 return False
+
+            # Studio can keep Save enabled while the accepted change settles.
+            # Poll only the known clean target. Never click a second time.
+            WebDriverWait(self.driver, 8).until(clean_save)
             old_document = self.driver.find_element(By.TAG_NAME, "html")
             self.driver.refresh()
             WebDriverWait(self.driver, 8).until(EC.staleness_of(old_document))
@@ -2882,6 +3000,13 @@ class YouTubeStudioDOM:
             if (self.driver.current_window_handle != session.window_handle
                     or after.get("save_disabled") is not True or after.get("prompt_open") is not False):
                 return False
+            if (session.submitting and session.requested_schedule and
+                    getattr(self, '_policy_confirm_schedule', False) is True and
+                    getattr(self, '_policy_calendar_required', False) is True):
+                from .schedule_readback import confirm_reopened_schedule
+                session.verified_schedule = confirm_reopened_schedule(self, session)
+                if session.verified_schedule:
+                    return True
             return verify_metadata_save(session, after)
         except VerificationHandoff:
             raise
@@ -2893,10 +3018,17 @@ class YouTubeStudioDOM:
         from .video_policy import DETAIL_SNAPSHOT_SCRIPT
         snapshot = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
         if (not isinstance(snapshot, dict) or snapshot.get("channel_id") != session.channel_id
+                or (session.required_audience is not None and (
+                    snapshot.get("audience_ready") is not True or snapshot.get("made_for_kids") is not session.required_audience))
                 or any(snapshot.get(key) != value for key, value in session.staged.items())
                 or snapshot.get("save_disabled") is not True or snapshot.get("prompt_open") is not False):
             return False
         return snapshot
+
+    def read_clean_schedule(self, session, expected):
+        """Inspect the saved visibility picker on this exact clean details editor."""
+        from .schedule_readback import read_clean_schedule
+        return read_clean_schedule(self, session, expected)
 
     def _edit_title_unchecked(self, new_title: str):
         """Edit video title."""
@@ -2934,11 +3066,9 @@ class YouTubeStudioDOM:
         )
         self.safe_click(desc_input)
 
-        # Skip send_keys if non-BMP chars (emojis) - go straight to JS
-        if self._has_non_bmp_chars(new_description):
-            logger.debug(f"[DOM] Description has emojis - using JS method")
-            ActionChains(self.driver).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).perform()
-            time.sleep(self.human_delay(0.25, 0.15))
+        # WebDriver types each newline as Enter in Studio's contenteditable,
+        # which can append a blank line. Keep exact draft verification below.
+        if "\n" in new_description or self._has_non_bmp_chars(new_description):
             self._set_text_via_js(desc_input, new_description, "Description")
             return
 
@@ -2946,12 +3076,93 @@ class YouTubeStudioDOM:
             ActionChains(self.driver).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).perform()
             time.sleep(self.human_delay(0.25, 0.15))
             desc_input.send_keys(new_description)
+            try:
+                self.driver.execute_script(
+                    "const el=arguments[0]; if(el){el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true})); el.blur();}",
+                    desc_input,
+                )
+            except Exception:
+                pass
         except VerificationHandoff:
             raise
         except Exception as e:
             # ChromeDriver may fail on non-BMP characters (emoji). Fallback to JS assignment.
             logger.debug(f"[DOM] Description send_keys failed ({type(e).__name__}), using JS fallback")
             self._set_text_via_js(desc_input, new_description, "Description")
+
+    def _check_blocked_save_audience(self):
+        """Diagnose an unavailable header before any Save attempt. One blank selection at most."""
+        from .video_policy import (SCHEDULE_SNAPSHOT_SCRIPT, PreSaveAuditBlocked, audience_target,
+                                   observe_stalled_editor, require_public_gate)
+        session = self._policy_edit()
+        handle = session.window_handle
+
+        def read():
+            snap = self.driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT)
+            session.check(snap)
+            if snap.get("earnings_notice"):
+                raise PreSaveAuditBlocked("header_save_unverified:earnings_notice")
+            if (not handle or self.driver.current_window_handle != handle or snap.get("prompt_open") is not False):
+                raise PreSaveAuditBlocked("header_save_unverified:editor_changed")
+            return snap
+
+        before = read()
+        if before.get("save_disabled") is not True and before.get("save_present") is not False:
+            raise PreSaveAuditBlocked("header_save_unverified")
+        if before.get("audience_ready") is not True:
+            raise PreSaveAuditBlocked("header_save_unverified:audience_unreadable")
+        # Reveal only the controls in the worker's original editor. No refresh or tab change.
+        self.driver.execute_script("""
+            const groups = [...document.querySelectorAll('ytkc-made-for-kids-select tp-yt-paper-radio-group')]
+                .filter(el => el.isConnected && el.getClientRects().length);
+            if (groups.length === 1 && document.visibilityState === 'visible') {
+                groups[0].scrollIntoView({block:'center',behavior:'instant'});
+            }
+        """)
+        visual = observe_stalled_editor(self.driver, session.channel_id, session.video_id, handle, audience=True)
+        current = read()
+        logger.info("[PRESAVE-AUDIT] Save unavailable. UI-TARS audience=%s", visual)
+        if (current != before or current.get("made_for_kids") is not None or session.audience is not None
+                or visual != "blank"):
+            raise PreSaveAuditBlocked("header_save_unverified:audience_not_confirmed_blank")
+        from .video_policy import metadata_audit_issues
+        if metadata_audit_issues(current.get("title"), current.get("description")):
+            raise PreSaveAuditBlocked("header_save_unverified:metadata_incomplete")
+        target = audience_target(session.channel_id)
+        if session.required_audience is not None and session.required_audience is not target:
+            raise PreSaveAuditBlocked("header_save_unverified:audience_policy_changed")
+
+        def confirm_blank():
+            from .video_policy import audience_target
+            if not session.requested_schedule and (session.staged == session.original or
+                                                   self.read_edit_page_visibility() != "unlisted"):
+                raise PreSaveAuditBlocked("header_save_unverified:unowned_or_unchanged")
+            if (self._policy_edit() is not session or session.window_handle != handle
+                    or session.desired(current) != session.staged or audience_target(session.channel_id) is not target
+                    or read() != before):
+                raise PreSaveAuditBlocked("header_save_unverified:editor_changed")
+
+        confirm_blank()
+        session.required_audience = target
+        self._apply_bound_audience(session, current, target, recovery_check=confirm_blank)
+        after = read()
+        if after.get("made_for_kids") is not session.required_audience or not after.get("audience_ready"):
+            raise PreSaveAuditBlocked("header_save_unverified:audience_selection_unverified")
+
+        def enabled(_):
+            snapshot = read()
+            if snapshot.get("made_for_kids") is not session.required_audience or not snapshot.get("audience_ready"):
+                raise PreSaveAuditBlocked("header_save_unverified:audience_changed")
+            action = self._native_header_save()
+            button = action.get("header_save") if isinstance(action, dict) else None
+            if (snapshot.get("save_disabled") is False and button is not None
+                    and button.is_displayed() and button.is_enabled()):
+                return button
+            return False
+        try:
+            return WebDriverWait(self.driver, 3).until(enabled)
+        except TimeoutException:
+            raise PreSaveAuditBlocked("header_save_unverified:still_disabled") from None
 
     def click_save(self):
         """Click page-level Save button (not dialog Done/Save)."""
@@ -2961,20 +3172,59 @@ class YouTubeStudioDOM:
         pre_save_delay = float(os.getenv("YT_SCHEDULER_PRE_SAVE_DELAY_SEC", "1.0"))
         time.sleep(pre_save_delay)
 
-        # Best-effort: wait for the visibility dialog to disappear so it doesn't intercept clicks.
+        # Dismiss any lingering hashtag/mention suggestion dropdown before checking prompt_open.
         try:
-            WebDriverWait(self.driver, 6).until(
-                lambda d: not d.find_elements(By.CSS_SELECTOR, "tp-yt-paper-dialog#dialog")
+            self.driver.execute_script(
+                """
+                const a = document.activeElement;
+                if (a && a.closest && a.closest('#title-textarea, #description-textarea')) {
+                    a.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+                    a.blur();
+                }
+                """
             )
         except VerificationHandoff:
             raise
         except Exception:
             pass
 
+        # Best-effort: wait for any visible visibility/suggestion dialog to disappear so it doesn't block prompt_open.
+        try:
+            WebDriverWait(self.driver, 6).until(
+                lambda d: not [
+                    el for el in d.find_elements(By.CSS_SELECTOR, "tp-yt-paper-dialog#dialog, ytcp-social-suggestions-textbox [role='dialog']")
+                    if el.is_displayed()
+                ]
+            )
+        except VerificationHandoff:
+            raise
+        except Exception:
+            pass
+
+        # Use the same single header action as the saved-state observer. Only
+        # older surfaces without this action should need legacy selectors.
+        from .video_policy import VideoPolicyBlocked
+        native = self._native_header_save()
+        missing = native is None
+        if missing:
+            from .video_policy import DETAIL_SNAPSHOT_SCRIPT
+            state = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+            missing = isinstance(state, dict) and (state.get("save_present") is False or state.get("save_disabled") is True)
+        if missing or (isinstance(native, dict) and "header_save" in native):
+            control = None if missing else native["header_save"]
+            if control is None or not control.is_displayed() or not control.is_enabled():
+                control = self._check_blocked_save_audience()
+            self._submit_policy_save(control.click, header_control=control)
+            time.sleep(2.0)
+            return self._readback_policy_save()
+
         candidates = [
+            (By.CSS_SELECTOR, "ytcp-button#save button"),
+            (By.CSS_SELECTOR, "ytcp-button#save"),
             (By.CSS_SELECTOR, "ytcp-button#save-button button"),
             (By.CSS_SELECTOR, "ytcp-button#save-button"),
             (By.CSS_SELECTOR, "button#save-button"),
+            (By.XPATH, "//ytcp-button[@id='save']//button"),
             (By.XPATH, "//ytcp-button[@id='save-button']//button"),
             (By.XPATH, "//button[@id='save-button']"),
             (By.XPATH, "//button[.//span[normalize-space(text())='Save']]"),
@@ -2992,8 +3242,7 @@ class YouTubeStudioDOM:
                     pass
                 self._submit_policy_save(el.click)
                 time.sleep(2.0)
-                self._readback_policy_save()
-                return
+                return self._readback_policy_save()
             except VerificationHandoff:
                 raise
             except Exception as exc:
@@ -3041,8 +3290,7 @@ class YouTubeStudioDOM:
             ))
             if isinstance(clicked, dict) and clicked.get("clicked"):
                 time.sleep(2.0)
-                self._readback_policy_save()
-                return
+                return self._readback_policy_save()
         except VerificationHandoff:
             raise
         except Exception as exc:
@@ -3677,15 +3925,22 @@ class YouTubeStudioDOM:
             self._guard_policy_save()
             self.verify_schedule_timezone()
             self.verify_schedule_picker()
-            done = self.driver.execute_script("""
+            from .video_policy import DETAIL_ACTION_SCRIPT
+            done = self.driver.execute_script(DETAIL_ACTION_SCRIPT + """
                 const visible = e => !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length));
                 const pickers = Array.from(document.querySelectorAll('ytcp-visibility-scheduler')).filter(visible);
                 if (pickers.length !== 1) return null;
                 const scope = pickers[0].closest('tp-yt-paper-dialog');
                 if (!scope) return null;
-                const buttons = Array.from(scope.querySelectorAll('ytcp-button#done-button button, button#done-button'))
-                    .filter(e => visible(e) && !e.disabled && (e.innerText || e.textContent || '').trim() === 'Done');
-                return buttons.length === 1 ? buttons[0] : null;
+                const buttons = Array.from(scope.querySelectorAll(
+                    'ytcp-button#done-button button, button#done-button, ytcp-button#save-button button, button#save-button'
+                )).filter(visible);
+                if (buttons.length !== 1) return null;
+                const button = buttons[0];
+                if (button.disabled || button.getAttribute('aria-disabled') === 'true' ||
+                    button.innerText.trim() !== 'Done') return null;
+                const legacy = button.closest('#save-button');
+                return !legacy || studioVisibilityDone(legacy) ? button : null;
             """)
             if done is None:
                 raise PreSaveAuditBlocked('presave_audit:explicit_done_control_required')
@@ -3810,16 +4065,16 @@ class YouTubeStudioDOM:
         finally:
             self._policy_scheduling = False
 
-    def verify_schedule_timezone(self):
+    def verify_schedule_timezone(self, expected=None):
         """Observe the existing timezone control; never change it to match config.
 
-        Only explicit IANA identity or these unambiguous Studio labels qualify.
-        Offset-only/localized/absent controls remain unknown, requiring owner review.
+        A local default needs Studio's own tooltip, the browser's IANA zone,
+        and agreeing current offsets. An offset by itself never qualifies.
         """
-        if not getattr(self, '_policy_calendar_required', False):
+        if expected is None and not getattr(self, '_policy_calendar_required', False):
             return
         from .video_policy import PreSaveAuditBlocked
-        expected = getattr(self, '_policy_timezone', None)
+        expected = expected or getattr(self, '_policy_timezone', None)
         aliases = {'Asia/Tokyo': {'Tokyo', 'Japan Standard Time'},
                    'America/New_York': {'New York', 'Eastern Time (US & Canada)'}}
         try:
@@ -3829,8 +4084,32 @@ class YouTubeStudioDOM:
                 if (pickers.length !== 1) return [];
                 const controls = Array.from(pickers[0].querySelectorAll('#timezone-select-button'))
                     .filter(e => e.offsetWidth || e.offsetHeight || e.getClientRects().length);
-                return controls.map(e => (e.innerText || e.textContent || '').trim());
+                return controls.map(e => {
+                    const label = (e.innerText || e.textContent || '').trim();
+                    if (label !== 'Time zone') return label;
+                    const date = e.closest('ytcp-datetime-picker');
+                    if (!date || !pickers[0].contains(date)) return null;
+                    const hints = [...date.querySelectorAll('ytcp-icon-tooltip yt-icon[aria-label]')]
+                        .filter(n => n.getClientRects().length && /time zone/i.test(n.getAttribute('aria-label')));
+                    if (hints.length !== 1) return null;
+                    return {local: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                            offset: -new Date().getTimezoneOffset(), hint: hints[0].getAttribute('aria-label').trim()};
+                });
             """)
+            if isinstance(values, list) and len(values) == 1 and isinstance(values[0], dict):
+                from datetime import datetime
+                import pytz
+                info = values[0]
+                hint = re.fullmatch(r'Default set to local time zone \(GMT([+-])(\d{2}):?(\d{2})\)',
+                                    info.get('hint', ''))
+                if (not hint or not expected or info.get('local') != expected or int(hint[3]) >= 60
+                        or type(info.get('offset')) is not int):
+                    raise ValueError('local_timezone_unverified')
+                minutes = (int(hint[2]) * 60 + int(hint[3])) * (1 if hint[1] == '+' else -1)
+                actual = datetime.now(pytz.timezone(expected)).utcoffset().total_seconds() / 60
+                if minutes != info['offset'] or minutes != actual:
+                    raise ValueError('timezone_offset_contradiction')
+                values = [expected]
             if not isinstance(values, list) or len(values) != 1 or not isinstance(values[0], str):
                 raise ValueError('timezone_control_unverified')
             label = values[0].strip()
@@ -3845,19 +4124,20 @@ class YouTubeStudioDOM:
             if not expected or label not in {expected, *aliases.get(expected, set())}:
                 raise ValueError('timezone_identity_mismatch')
             self._schedule_timezone_verified = True
+            return expected
         except VerificationHandoff:
             raise
         except Exception as exc:
             self._schedule_timezone_verified = False
             raise PreSaveAuditBlocked('presave_audit:studio_timezone_unverified') from exc
 
-    def verify_schedule_picker(self):
+    def verify_schedule_picker(self, expected=None):
         """Observe committed picker values after typing, before any Done/Save."""
-        if not getattr(self, '_policy_calendar_required', False):
+        if expected is None and not getattr(self, '_policy_calendar_required', False):
             return
         from .video_policy import PreSaveAuditBlocked
         self._schedule_picker_verified = None
-        wanted = self._policy_edit().requested_schedule
+        wanted = expected if expected is not None else self._policy_edit().requested_schedule
         try:
             observed = self.driver.execute_script("""
                 const visible = e => !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length));
@@ -3869,9 +4149,16 @@ class YouTubeStudioDOM:
                 const radios = Array.from(scope.querySelectorAll('tp-yt-paper-radio-button[name="PUBLISH_FROM_PRIVATE"]')).filter(visible);
                 const dates = Array.from(picker.querySelectorAll('#datepicker-trigger div.left-container')).filter(visible);
                 const times = Array.from(picker.querySelectorAll('#time-of-day-container input')).filter(visible);
-                const invalid = Array.from(scope.querySelectorAll('[aria-invalid="true"], [invalid]')).some(visible);
-                if (radios.length !== 1 || dates.length !== 1 || times.length !== 1) return null;
-                return {selected: radios[0].checked === true || radios[0].getAttribute('aria-checked') === 'true',
+                const invalid = scope.getAttribute('second-container-style') === 'error' ||
+                    Array.from(scope.querySelectorAll('[aria-invalid="true"], [invalid]')).some(visible);
+                if (radios.length > 1 || dates.length !== 1 || times.length !== 1) return null;
+                // Same expanded Schedule variant already handled by select_schedule_option.
+                const selected = radios.length ? radios[0].checked === true || radios[0].getAttribute('aria-checked') === 'true'
+                    : !scope.querySelector('[name="PUBLISH_FROM_PRIVATE"]') &&
+                      picker.matches('#second-container #publish-from-private-non-sponsor > ytcp-visibility-scheduler') &&
+                      visible(scope.querySelector('#first-container-expand-button')) &&
+                      !visible(scope.querySelector('#second-container-expand-button'));
+                return {selected,
                         date: (dates[0].innerText || dates[0].textContent || '').trim(),
                         time: (times[0].value || '').trim(), invalid};
             """)
@@ -3883,6 +4170,10 @@ class YouTubeStudioDOM:
                 if datetime.strptime(observed[key], pattern) != datetime.strptime(wanted[key], pattern):
                     raise ValueError('picker_value_mismatch')
             self._schedule_picker_verified = dict(wanted)
+            date = datetime.strptime(observed['date'], '%b %d, %Y')
+            clock = datetime.strptime(observed['time'], '%I:%M %p')
+            return {'date': f'{date:%b} {date.day}, {date.year}',
+                    'time': f'{clock.hour % 12 or 12}:{clock:%M %p}', 'visibility': 'scheduled'}
         except VerificationHandoff:
             raise
         except Exception as exc:
@@ -3940,7 +4231,11 @@ class YouTubeStudioDOM:
 
         total_time = time_module.time() - workflow_start
         timing_summary = ", ".join(f"{n}:{t:.1f}s" for n, t in step_times)
-        logger.info(f"[DOM] Scheduled {date_str} {time_str} in {total_time:.1f}s [{timing_summary}]")
+        if getattr(self, '_policy_confirm_schedule', False) is True:
+            confirmed = bool(self._policy_edit().verified_schedule)
+            logger.info('[DOM] Saved schedule readback %s after %.1fs', 'verified' if confirmed else 'unknown', total_time)
+            return confirmed
+        logger.info(f"[DOM] Schedule workflow returned in {total_time:.1f}s [{timing_summary}]")
         return True
 
     def update_video_tags(self, video_id: str, tags: List[str]) -> bool:
@@ -4038,3 +4333,429 @@ class YouTubeStudioDOM:
         except Exception as e:
             logger.error(f"[DOM] Tag update failed for {video_id}: {e}")
             return False
+
+    def link_short_related_video(self, related_video_id: str, related_title: str = "") -> bool:
+        """Link a same-channel Long-Form Video inside YouTube Studio's Short Details `Related video` picker.
+
+        Reuses `DOMSelectors.RELATED_VIDEO_*` (L5). Fail-closed: only clicks when the Short currently has
+        no related video linked, matches the exact `related_video_id` href or normalized `related_title`
+        in `ytcp-video-picker-dialog`, and dismisses the modal via Escape without saving if unmatched.
+        """
+        import time as time_module
+        from selenium.webdriver.common.keys import Keys
+
+        if not related_video_id:
+            return False
+        try:
+            opened = self.driver.execute_script(
+                """
+                const sec = document.querySelector(arguments[0]);
+                if (!sec) return 'absent';
+                const txt = (sec.innerText || '').trim().toLowerCase();
+                if (txt && !txt.includes('none') && !txt.includes('select') && txt.length > 24) {
+                    return 'already_linked';
+                }
+                const trig = sec.querySelector(arguments[1]) || sec.querySelector('ytcp-dropdown-trigger, button, [role="button"]');
+                if (!trig) return 'no_trigger';
+                trig.click();
+                return 'opened';
+                """,
+                self.selectors.RELATED_VIDEO_SECTION,
+                self.selectors.RELATED_VIDEO_BUTTON,
+            )
+            if opened != "opened":
+                return False
+            time_module.sleep(1.0)
+
+            query_str = (related_title or related_video_id).strip()[:80]
+            if query_str:
+                search_inputs = self.driver.find_elements(By.CSS_SELECTOR, self.selectors.RELATED_VIDEO_SEARCH_INPUT)
+                if search_inputs:
+                    inp = search_inputs[0]
+                    inp.clear()
+                    inp.send_keys(query_str)
+                    inp.send_keys(Keys.ENTER)
+                    time_module.sleep(1.2)
+
+            picked = self.driver.execute_script(
+                """
+                const [modalSel, itemSel, targetId, targetTitle] = arguments;
+                const modal = document.querySelector(modalSel) || document;
+                const items = [...modal.querySelectorAll(itemSel)];
+                const normTitle = (targetTitle || '').trim().toLowerCase();
+                for (const item of items) {
+                    const html = item.innerHTML || '';
+                    const text = (item.innerText || '').trim().toLowerCase();
+                    if (html.includes(targetId) || (normTitle.length >= 12 && text.includes(normTitle))) {
+                        item.click();
+                        return true;
+                    }
+                }
+                return false;
+                """,
+                self.selectors.RELATED_VIDEO_MODAL,
+                self.selectors.RELATED_VIDEO_GRID,
+                related_video_id,
+                related_title,
+            )
+            if not picked:
+                try:
+                    ActionChains(self.driver).send_keys(Keys.ESCAPE).perform()
+                except Exception:
+                    pass
+                return False
+
+            time_module.sleep(0.6)
+            save_clicked = self.driver.execute_script(
+                """
+                const save = document.querySelector('ytcp-button#save-button, button#save-button, ytcp-button#save');
+                if (!save || save.disabled || save.getAttribute('aria-disabled') === 'true') return false;
+                const inner = (save.shadowRoot && save.shadowRoot.querySelector('button')) || save.querySelector('button') || save;
+                inner.click();
+                return true;
+                """
+            )
+            if save_clicked:
+                time_module.sleep(1.5)
+                return True
+            return False
+        except Exception as exc:
+            logger.debug(f"[DOM] Related video link skipped for {related_video_id}: {exc}")
+            return False
+
+    # =========================================================================
+    # "No ad earnings" Reframing Save + Monetization Appeal (YT-DAE-S14)
+    # =========================================================================
+
+    def inspect_earnings_notice_state(self, channel_id: str, video_id: str) -> Dict[str, Any]:
+        """Read live Studio Video Details sidepanel notice + Appeal button state on /video/<id>/edit."""
+        from .video_policy import SCHEDULE_SNAPSHOT_SCRIPT, detail_identity
+
+        snap = self.driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT)
+        detail_identity(snap, channel_id, video_id)
+        extra = self.driver.execute_script(
+            r"""
+            const notices = [...document.querySelectorAll(
+                'ytcp-video-metadata-editor-sidepanel ytcp-video-metadata-notices ytcp-video-notices'
+            )].filter(n => n.isConnected && n.getClientRects().length > 0);
+            const text = notices.map(n => (n.innerText || '').trim()).join('\n');
+            const low = text.toLowerCase();
+            const appealBtns = [...document.querySelectorAll(
+                'ytcp-video-metadata-editor-sidepanel ytcp-video-notices button[aria-label="Appeal"], ' +
+                'ytcp-video-notices-tooltip-body button[aria-label="Appeal"], ' +
+                'ytcp-video-metadata-editor-sidepanel ytcp-video-notices ytcp-button#primary-action-button button'
+            )].filter(b => b.isConnected && !b.disabled && b.getAttribute('aria-disabled') !== 'true');
+            const underReview = (
+                low.includes('under review')
+                || low.includes('appeal submitted')
+                || low.includes('review requested')
+                || low.includes('being reviewed')
+            );
+            return {
+                notice_text: text,
+                appeal_button_present: appealBtns.length > 0,
+                under_review: underReview,
+            };
+            """
+        ) or {}
+        return {
+            "earnings_notice": snap.get("earnings_notice"),
+            "notice_text": extra.get("notice_text", ""),
+            "appeal_button_present": bool(extra.get("appeal_button_present")),
+            "under_review": bool(extra.get("under_review")),
+            "save_disabled": snap.get("save_disabled"),
+            "prompt_open": snap.get("prompt_open"),
+            "title": snap.get("title"),
+            "description": snap.get("description"),
+            "audience_ready": snap.get("audience_ready"),
+            "made_for_kids": snap.get("made_for_kids"),
+        }
+
+    def submit_no_ad_earnings_appeal(
+        self,
+        channel_id: str,
+        video_id: str,
+        handle: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Click Studio's 'Appeal' control on a saved clean /video/<id>/edit editor, check guidelines ack, and submit."""
+        import time as time_module
+        from .video_policy import DETAIL_SNAPSHOT_SCRIPT, detail_identity, require_public_gate
+
+        require_public_gate()
+        active_handle = handle or self.driver.current_window_handle
+        if not active_handle or self.driver.current_window_handle != active_handle:
+            return {"ok": False, "status": "editor_tab_changed"}
+
+        state = self.inspect_earnings_notice_state(channel_id, video_id)
+        if state.get("save_disabled") is not True or state.get("prompt_open") is not False:
+            return {"ok": False, "status": "editor_not_clean_before_appeal"}
+        if state.get("under_review"):
+            return {"ok": True, "status": "already_under_review", "notice_text": state.get("notice_text", "")}
+        if state.get("earnings_notice") is None and not state.get("appeal_button_present"):
+            return {"ok": True, "status": "notice_already_cleared", "notice_text": state.get("notice_text", "")}
+        if not state.get("appeal_button_present"):
+            return {"ok": False, "status": "appeal_control_missing", "notice_text": state.get("notice_text", "")}
+
+        def _cancel_open_appeal_dialog():
+            try:
+                self.driver.execute_script(
+                    """
+                    const cancel = document.querySelector(
+                        'ytcp-button#cancel-button.ytpp-limited-ads-appeal-dialog button, ' +
+                        'ytpp-limited-ads-appeal-dialog ytcp-button#cancel-button button'
+                    );
+                    if (cancel) cancel.click();
+                    """
+                )
+                time_module.sleep(0.5)
+            except Exception:
+                pass
+
+        # Step 1: Hover/focus notice row and click 'Appeal' inside ytcp-video-notices tooltip body.
+        clicked_appeal = self.driver.execute_script(
+            r"""
+            const host = document.querySelector(
+                'ytcp-video-metadata-editor-sidepanel ytcp-video-notices .ytcpVideoNoticesNoticesContent'
+            );
+            if (host) {
+                host.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+                const r = host.getBoundingClientRect();
+                host.dispatchEvent(new MouseEvent('mouseenter', {bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2}));
+                host.dispatchEvent(new MouseEvent('mouseover', {bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2}));
+                host.focus();
+            }
+            const btns = [...document.querySelectorAll(
+                'ytcp-video-metadata-editor-sidepanel ytcp-video-notices button[aria-label="Appeal"], ' +
+                'ytcp-video-notices-tooltip-body button[aria-label="Appeal"], ' +
+                'ytcp-video-metadata-editor-sidepanel ytcp-video-notices ytcp-button#primary-action-button button'
+            )].filter(b => b.isConnected && !b.disabled && b.getAttribute('aria-disabled') !== 'true');
+            if (!btns.length) return false;
+            const target = btns.find(b => b.getBoundingClientRect().width > 0) || btns[0];
+            target.click();
+            return true;
+            """
+        )
+        if not clicked_appeal:
+            return {"ok": False, "status": "appeal_click_failed"}
+
+        time_module.sleep(self.human_delay(0.85, 0.2))
+
+        # Step 2: Wait up to 8s for 'Request human review' modal (ytpp-limited-ads-appeal-dialog) to mount.
+        dialog_ready = False
+        deadline = time_module.monotonic() + 8.0
+        while time_module.monotonic() < deadline:
+            mounted = self.driver.execute_script(
+                r"""
+                const dlg = document.querySelector('ytcp-dialog.ytpp-limited-ads-appeal-dialog, ytpp-limited-ads-appeal-dialog');
+                const cb = document.querySelector('ytcp-checkbox-lit#ack-checkbox #checkbox, ytpp-limited-ads-appeal-dialog ytcp-checkbox-lit#ack-checkbox #checkbox');
+                const sub = document.querySelector('ytcp-button#submit-button.ytpp-limited-ads-appeal-dialog button, ytpp-limited-ads-appeal-dialog ytcp-button#submit-button button');
+                return !!(dlg && cb && sub);
+                """
+            )
+            if mounted:
+                dialog_ready = True
+                break
+            time_module.sleep(0.4)
+
+        if not dialog_ready:
+            _cancel_open_appeal_dialog()
+            return {"ok": False, "status": "appeal_dialog_not_mounted"}
+
+        # Step 3: Check "I have double checked that my video satisfies YouTube's Advertiser-Friendly Guidelines".
+        self.driver.execute_script(
+            r"""
+            const cb = document.querySelector(
+                'ytcp-checkbox-lit#ack-checkbox #checkbox, ytpp-limited-ads-appeal-dialog ytcp-checkbox-lit#ack-checkbox #checkbox'
+            );
+            if (cb && cb.getAttribute('aria-checked') !== 'true') {
+                cb.click();
+            }
+            """
+        )
+        time_module.sleep(self.human_delay(0.55, 0.15))
+
+        # Step 4: Verify checkbox is checked AND 'Request review' submit button unlocked, then click it once.
+        submitted = self.driver.execute_script(
+            r"""
+            const cbHost = document.querySelector('ytcp-checkbox-lit#ack-checkbox, ytpp-limited-ads-appeal-dialog ytcp-checkbox-lit#ack-checkbox');
+            const cb = document.querySelector('ytcp-checkbox-lit#ack-checkbox #checkbox, ytpp-limited-ads-appeal-dialog ytcp-checkbox-lit#ack-checkbox #checkbox');
+            const subHost = document.querySelector('ytcp-button#submit-button.ytpp-limited-ads-appeal-dialog, ytpp-limited-ads-appeal-dialog ytcp-button#submit-button');
+            const subBtn = subHost ? subHost.querySelector('button') : null;
+            const checked = (cb && cb.getAttribute('aria-checked') === 'true') || (cbHost && cbHost.checked === true);
+            const unlocked = !!(
+                subHost && subBtn
+                && !subHost.hasAttribute('disabled')
+                && subHost.getAttribute('aria-disabled') !== 'true'
+                && !subBtn.disabled
+                && subBtn.getAttribute('aria-disabled') !== 'true'
+            );
+            if (!checked || !unlocked) {
+                return {submitted: false, checked: !!checked, unlocked: !!unlocked};
+            }
+            subBtn.click();
+            return {submitted: true, caption: (subBtn.innerText || subBtn.textContent || '').trim()};
+            """
+        )
+        if not isinstance(submitted, dict) or not submitted.get("submitted"):
+            _cancel_open_appeal_dialog()
+            return {"ok": False, "status": "appeal_checkbox_unlock_failed", "detail": submitted}
+
+        # Step 5: Wait up to 10s for the appeal modal to close cleanly and read back post-submit notice state.
+        closed_clean = False
+        close_deadline = time_module.monotonic() + 10.0
+        while time_module.monotonic() < close_deadline:
+            time_module.sleep(0.6)
+            snap = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+            try:
+                detail_identity(snap, channel_id, video_id)
+            except Exception:
+                continue
+            if snap.get("prompt_open") is False and snap.get("save_disabled") is True:
+                closed_clean = True
+                break
+
+        if not closed_clean:
+            return {"ok": False, "status": "appeal_submit_readback_timeout"}
+
+        after = self.inspect_earnings_notice_state(channel_id, video_id)
+        provider_confirmed = bool(after.get("under_review")) or (
+            after.get("earnings_notice") is None and not after.get("appeal_button_present")
+        )
+        if (
+            not provider_confirmed
+            and callable(getattr(self.driver, "refresh", None))
+            and self.driver.current_window_handle == active_handle
+        ):
+            try:
+                self.driver.refresh()
+                refresh_deadline = time_module.monotonic() + 6.0
+                while time_module.monotonic() < refresh_deadline:
+                    time_module.sleep(max(0.25, self.human_delay(0.6, 0.1)))
+                    snap = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+                    try:
+                        detail_identity(snap, channel_id, video_id)
+                    except Exception:
+                        continue
+                    if snap.get("prompt_open") is False and snap.get("save_disabled") is True:
+                        break
+                after = self.inspect_earnings_notice_state(channel_id, video_id)
+                provider_confirmed = bool(after.get("under_review")) or (
+                    after.get("earnings_notice") is None and not after.get("appeal_button_present")
+                )
+            except Exception as refresh_exc:
+                logger.warning("[DOM][NO-AD-APPEAL] Post-submit provider reload readback failed: %s", refresh_exc)
+
+        if not provider_confirmed:
+            logger.warning(
+                "[DOM][NO-AD-APPEAL] Appeal click did not produce provider Under-review/cleared readback for %s (post_notice=%r, appeal_btn=%s)",
+                video_id,
+                after.get("notice_text"),
+                after.get("appeal_button_present"),
+            )
+            return {
+                "ok": False,
+                "status": "appeal_provider_unconfirmed",
+                "provider_verified": False,
+                "post_earnings_notice": after.get("earnings_notice"),
+                "post_notice_text": after.get("notice_text", ""),
+                "appeal_button_present": after.get("appeal_button_present"),
+                "under_review": after.get("under_review"),
+            }
+
+        logger.info(
+            "[DOM][NO-AD-APPEAL] Provider-confirmed human review request for %s (post_notice=%r, appeal_btn=%s)",
+            video_id,
+            after.get("notice_text"),
+            after.get("appeal_button_present"),
+        )
+        return {
+            "ok": True,
+            "status": "appeal_submitted",
+            "provider_verified": True,
+            "post_earnings_notice": after.get("earnings_notice"),
+            "post_notice_text": after.get("notice_text", ""),
+            "appeal_button_present": after.get("appeal_button_present"),
+            "under_review": after.get("under_review"),
+        }
+
+    def save_verified_metadata(
+        self,
+        channel_id: str,
+        video_id: str,
+        new_title: str,
+        new_description: str,
+        handle: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Save verified Title + Description + Hashtags on /video/<id>/edit with policy-guarded reload readback."""
+        from .video_policy import DETAIL_SNAPSHOT_SCRIPT, audience_target, detail_identity, require_public_gate
+
+        require_public_gate()
+        active_handle = handle or self.driver.current_window_handle
+        if not active_handle or self.driver.current_window_handle != active_handle:
+            return {"ok": False, "status": "editor_tab_changed", "metadata_saved": False}
+
+        editor_url = f"https://studio.youtube.com/video/{video_id}/edit"
+        if self.driver.current_url != editor_url:
+            self.navigate_to_video(video_id)
+
+        before = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        detail_identity(before, channel_id, video_id)
+        if before.get("save_disabled") is not True or before.get("prompt_open") is not False:
+            return {"ok": False, "status": "editor_not_clean", "metadata_saved": False}
+
+        metadata_changed = (before.get("title") != new_title or before.get("description") != new_description)
+        if metadata_changed:
+            prev_sched_flag = getattr(self, "_policy_scheduling", False)
+            self._policy_scheduling = False
+            try:
+                session = self.begin_policy_edit(channel_id, video_id, allow_metadata=True)
+                if before.get("audience_ready") is True and before.get("made_for_kids") is None:
+                    target_aud = audience_target(channel_id)
+                    session.required_audience = target_aud
+                    self._apply_bound_audience(session, before, target_aud)
+                if new_title != session.original["title"]:
+                    self.edit_title(new_title)
+                if new_description != session.original["description"]:
+                    self.edit_description(new_description)
+                if self.click_save() is not True:
+                    return {"ok": False, "status": "metadata_save_failed", "metadata_saved": False}
+            finally:
+                self._policy_scheduling = prev_sched_flag
+
+        return {
+            "ok": True,
+            "status": "verified" if metadata_changed else "matched_on_readback",
+            "metadata_saved": True,
+            "metadata_changed": metadata_changed,
+            "title": new_title,
+        }
+
+    def save_reframed_metadata_and_appeal(
+        self,
+        channel_id: str,
+        video_id: str,
+        new_title: str,
+        new_description: str,
+        handle: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Save Ask-Studio reframed Title + Description + Hashtags on /video/<id>/edit, verify readback, then click Appeal."""
+        active_handle = handle or self.driver.current_window_handle
+        meta_res = self.save_verified_metadata(
+            channel_id,
+            video_id,
+            new_title,
+            new_description,
+            handle=active_handle,
+        )
+        if not meta_res.get("ok"):
+            return meta_res
+
+        appeal_result = self.submit_no_ad_earnings_appeal(channel_id, video_id, handle=active_handle)
+        return {
+            "ok": bool(appeal_result.get("ok")),
+            "status": str(appeal_result.get("status") or "unknown"),
+            "metadata_saved": True,
+            "metadata_changed": bool(meta_res.get("metadata_changed")),
+            "title": new_title,
+            "appeal": appeal_result,
+        }

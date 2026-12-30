@@ -1,5 +1,80 @@
 # YouTube Shorts Scheduler - Interface Documentation
 
+## Multi-Channel LIVE Mashups & Dynamic Dual-Pipe (`upload` <-> `short`) Pivot (`src.video_lab_live_mashup`, `src.video_lab_feeder_policy`, `src.dae_vitals`) — 2026-12-27
+
+- **`resolve_dynamic_content_type(profile, *, shorts_scheduled=None, uploads_scheduled=None, min_scheduled_per_pipe=20) -> str`**:
+  - Evaluates `profile["supported_content_types"]` (e.g. `["short", "upload"]` on `antifaFM`, `Move2Japan`, `FoundUps`, `UnDaoDu`; `["short"]` on `HornetHunter`; disabled on `us_story_time`) against observed per-pipe scheduled counts and pivots dynamically to whichever pipe has the larger deficit below `min_scheduled_per_pipe` (`20`).
+- **`resolve_or_acquire_candidate_media(candidate, *, video_cache_dir, acquire_missing=False, allow_studio_dom_export=True, max_duration_sec=28800, acquire_fn=None) -> tuple[bool, dict]`**:
+  - Resolves single-LIVE and multi-LIVE (`source_ids=[...]`, `2..3` distinct owned completed `was_live` broadcasts) cache paths in `memory/video_cache/<video_id>.mp4`, falling back from `yt-dlp` to first-party Creator YouTube Studio `Options (⋮) -> Download` (`export_own_video_via_studio_dom`) under an `OperatorCommandQueue` Studio lease without ever bypassing anti-bot challenges.
+- **`discover_channel_mint_candidate(..., live_catalog=None, target_content_type=None) -> Optional[dict]`**:
+  - Merges completed `was_live` broadcasts from `memory/video_lab/live_streams_catalog.json` (`live_stream_harvester.load_or_refresh_live_streams_catalog`) with `memory/video_index`, enforces declarative `excluded_source_ids` (e.g. `CX4oJw_IL6A`), `exclude_keywords` (e.g. `["hentai"]` on `FoundUps`), and topic routing (`hornet`/`suzumebachi` -> `HornetHunter`), and emits `multi_live_mashup=True` (`multi_live:<a>+<b>`) when `>= 2` distinct channel-appropriate LIVEs are eligible on `content_type="upload"`.
+- **`get_priority_historical_unindexed_video_ids(..., live_catalog_path=None) -> list[str]`**:
+  - Feeds unindexed completed `was_live` video IDs from `memory/video_lab/live_streams_catalog.json` across `FoundUps`, `UnDaoDu`, `Move2Japan`, and `antifaFM` into Phase 2 `StudioAskIndexer` (`upload` pass).
+
+## Browser-Scoped Daily Feeder & DAE Auto-Governor (`src.video_lab_daily_feeder`) — 2026-12-27
+
+- **`feeder_runtime_mode(override=None) -> str`** (`"off"` | `"auto"` | `"force"`):
+  - Default `"off"` when `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED` is unset (preserving offline unit tests & library imports); `main.py:monitor_youtube` defaults `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED="auto"` so the DAE dynamically turns Video Creation Lab ON when a channel's scheduled pipe (`< 20`) or unlisted reserve (`< min_unlisted_buffer`) needs replenishment and turns it OFF when the pipe & reserve are healthy, when `unlisted_backlog >= max_unlisted_backlog` (`12`), during `DailyFeederLedger` exponential failure backoff / daily failure cap (`3`), or when free disk drops below `min_free_disk_gb` (`8.0 GiB`).
+- **`run_daily_feeder_cycle(*, role="shorts", browser=None, upload_to_studio=False, acquire_missing_pc_video=None, schedule_on_studio=None, announce_on_social=None, policy=None, ledger=None, should_stop=None, uploader_fn=None, scheduler_fn=None, social_announcer_fn=None, now_utc=None) -> dict`**:
+  - Filters registered channels to `browser` (`"chrome"` or `"edge"`) when supplied so each `AutoModeratorDAE` browser loop mints, uploads, and schedules only its own channels under its own `browser_lock`.
+  - Defaults `acquire_missing_pc_video=True` when `upload_to_studio=True` (`YT_VIDEO_LAB_ACQUIRE_PC_VIDEO`), honors cooperative `should_stop`, and isolates per-channel failures as `status="mint_or_upload_failed"` while recording `DailyFeederLedger.record_failure` backoff.
+
+## Direct Studio Video Upload Scheduler & `16:9` Mashup Renderer (`src.studio_dom_scheduler`, `src.video_lab_mint_renderer`) — 2026-12-26
+
+- **`schedule_video_via_studio_dom(*, channel_key, video_ids, content_type="upload", update_metadata=False, dry_run=False, tracker_storage_dir=None, release_dae_lease=True, lock_wait_sec=30.0, ...) -> StudioDomScheduleResult`**:
+  - Acquires/reuses `OperatorCommandQueue.pause_studio(..., reason="operator_edit")`, verifies Brand-Account `CHANNEL_ID`, runs `YouTubeShortsScheduler(channel_key, content_type=content_type).run_scheduling_cycle(max_videos=len(video_ids), update_metadata=update_metadata, video_ids=list(video_ids))` with bounded calendar-lock retry, verifies independent saved-slot readback (`saved_state_verified=True`), updates `memory/video_index/<channel>/<video_id>.json`, and releases the Studio lease cleanly.
+- **`clear_cutaway_scheduling_hold(policy_id, *, command_path=None, acknowledgement_path=None) -> str`**:
+  - Enqueues `clear_video_policy` into `memory/012_manifest.json` for a previously placed cutaway scheduling hold.
+- **`render_mint_candidate_media(...) -> dict` & `compose_mint_metadata(..., youtube_chapters="") -> tuple[str, str]`**:
+  - Renders `1280x720` `16:9` condensed multi-act `0102` mashups (`content_type="upload"`) or `9:16` Shorts (`content_type="short"`), omitting `#Shorts` and weaving `0:00` `Chapters:` on Video Uploads.
+
+## Cutaway Clip Classifier & Studio `"clips"` Organizer (`src.cutaway_clip_classifier`, `src.studio_cutaway_organizer`) — 2026-12-26
+
+- **`classify_upload_asset_role(*, video_id, channel_key, channel_id="", title="", description="", content_type="upload", duration_sec=None, playlists=(), visibility="unlisted", index_doc=None, policy=None) -> dict`**:
+  - Wraps `pfmall_discovery.src.fractal_video_facets.extract_fractal_mall_video_facets` with declarative `cutaway_clips` thresholds (`min_standalone_upload_duration_sec=60.0`, `playlist_names=["clips", "Clips"]`) and returns `is_cutaway_clip`, `reasons`, `target_playlist`, `target_visibility="unlisted"`, `exclude_from_public_schedule`, and `facets` (`fractal_mall_video_facets.v1`).
+- **`reconcile_unscheduled_upload_slot(channel_id, video_id, *, storage_dir=None, clear_reservation=True) -> dict`**:
+  - Atomically removes a reverted cutaway clip's slot and reservation from `schedule_upload_<channel_id>.json` under `channel_calendar_lock(channel_id, "upload")`.
+- **`CutawayClipsInventory(path=None)`**:
+  - Atomic JSON registry (`memory/video_lab/cutaway_clips_inventory.json`, `cutaway_clips_inventory.v1`) with `upsert_clip`, `is_cutaway_clip`, `list_clips`, and `select_cutaway_media_paths` for Video Lab B-roll and `012_architect` Fractal Mall projection.
+- **`designate_studio_cutaway_clip(*, channel_key, video_id, playlist_name=None, create_playlist_if_missing=None, force_cutaway=False, register_scheduling_hold=True, release_dae_lease=True, ...) -> dict`**:
+  - Acquires `OperatorCommandQueue.pause_studio`, verifies exact Brand-Account `CHANNEL_ID`, assigns `"clips"` in `ytcp-playlist-dialog`, expands `#first-container-expand-button` when `Scheduled` to revert visibility to `Unlisted`, commits header `Save`, verifies reload readback, cleans `schedule_upload_<channel_id>.json`, registers in `CutawayClipsInventory`, enqueues a 24h `scheduling_enabled=False` policy hold, and releases the Studio lease cleanly.
+
+## Declarative Daily Video Lab Content Feeder (`src.video_lab_feeder_policy`, `src.video_lab_daily_feeder`) — 2026-12-25
+
+- **`load_feeder_policy(policy_path=None) -> dict` & `resolve_channel_feeder_profile(channel_entry, *, policy=None) -> dict`**:
+  - Merges `config/video_lab_feeder_policy.json` (`video_lab_feeder_policy.v1`) with optional registry `channel_entry["video_lab"]`; channels with `shorts.made_for_kids is True` default to `enabled=False` unless `allow_kids_lane is True` (zero hardcoded channel exclusions).
+- **`DailyFeederLedger(path=None)` & `discover_channel_mint_candidate(channel_entry, ...) -> Optional[dict]`**:
+  - Enforces 1/day per-channel mint quotas (`can_mint_today`) and durable `(channel_key, lineage_key)` + SHA-256 deduplication across `antifafm_song_catalog`, `historical_emergence_and_archive`, `topic_filtered_cross_archive` (`FoundUps` + `EDUIT`/`eSingularity` on `undaodu`), and `top_view_cohort_highlights` (`Move2Japan` `_rsi_view_cohort.json` with declarative subchannel topic routing to `hornethunter`).
+- **`evaluate_daily_feeder_wsp15_task(...) -> Optional[dict]` & `execute_daily_channel_mint(channel_entry, ..., upload_to_studio=False) -> dict`**:
+  - Emits `stage="video_lab_daily_mint"` (`P0 / MPS=16` when `unlisted_backlog < min_unlisted_buffer` and `pipe_deficit > 0`; `P2 / MPS=12` after scheduling/indexing goals settle) when `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED=true`, renders decode-verified `9:16` Shorts reusing `render_antifafm_music_video` / `assemble_editorial_short`, and optionally stages directly to YouTube Studio as `Unlisted` (`allow_public=False`) via `upload_video_via_studio_dom`.
+
+## Direct PC-to-Studio Brand-Account Uploader (`src.studio_dom_uploader`) — 2026-12-25
+
+- **`upload_video_via_studio_dom(*, channel_key, video_path, title, description, made_for_kids=False, visibility="unlisted", content_type="upload", allow_public=False, lease_anchor_video_id="RDJkIGTIxVc", release_dae_lease=True, upload_timeout_sec=900.0, ledger_path=None) -> StudioDomUploadResult`**:
+  - Validates local `.mp4`/`.mov`/`.webm` file stability (pre/post SHA-256 `size` + `mtime_ns`), YouTube angle-bracket prohibition, `metadata_audit_issues(title, description)`, `configured_audience(channel_id)` consistency, and `require_public_gate()`.
+  - Prevents duplicate or ambiguous retries via `StudioUploadLedger` (`memory/studio_dom_uploads.json`); interrupted transfers after `<input type="file">` submission persist `status="unknown"` and raise `StudioUploadOutcomeUnknown` while retaining the Studio handoff lease.
+  - Verifies exact Brand-Account `CHANNEL_ID` on `/videos/upload` via `confirm_index_catalog_channel` before opening Studio's `Create` (`ytcp-button.ytcpAppHeaderCreateIcon button[aria-label="Create"]`) -> `Upload videos` (`tp-yt-paper-item[test-id="upload"]`) dialog.
+  - Independently verifies the assigned 11-character `video_id` in the receiving channel's Studio catalog (`/videos/{upload|short}`) before marking `catalog_readback_verified=True` and releasing the `OperatorCommandQueue` Studio lease.
+
+## Dual-Pipe (`short` + `upload`), UI-TARS Field Verification & Relative-View RSI — 2026-12-24
+
+- **`ScheduleTracker(channel_id, storage_dir=None, *, persist=True, content_type="short")`**:
+  - `content_type="short"` persists to `schedule_<channel_id>.json`; `content_type="upload"` persists to `schedule_upload_<channel_id>.json` under a `content_type`-scoped `channel_calendar_lock`.
+- **`YouTubeShortsScheduler(channel_key, dry_run=False, *, content_type="short")`** & **`ContentPageScheduler`**:
+  - Supports both `content_type="short"` (`/videos/short`) and `content_type="upload"` (`/videos/upload`, 5-minute highlights and long-form uploads).
+  - When `YT_SHORTS_MIN_SCHEDULED` (e.g. `20`) is met across Shorts + Videos, `scripts.launch.run_multi_channel_scheduler` returns `status="pipe_target_met"` and releases Phase 2 Ask Studio Indexing & M2M SEO enhancement.
+- **`src.video_policy.observe_editor_fields(driver, channel_id, video_id, handle)`**:
+  - When `YT_SCHEDULER_VERIFY_MODE=wre-tars`, captures an isolated Studio Title+Description crop via CDP and returns a content-free UI-TARS (`ui-tars-1.5-7b`) verdict (`fields_populated`, `title_empty`, `description_empty`, `both_empty`, `unknown`, `unavailable`).
+- **`src.low_view_recovery.compute_relative_view_cohort(rows)` & `extract_top_performer_insights(channel_key, rows)`**:
+  - Dynamically derives `cutoff_views` and `top_cutoff_views` from the channel's own observed `total_views`, `mean_views`, and `median_views` (never locking to a hardcoded `< 100` threshold when low sits at `1,000` and top sits at `100,000`).
+  - Persists view-weighted winning hashtags/topics from top performers to `memory/video_index/<channel_key>/_rsi_view_cohort.json` (`extract_winning_channel_hashtags`) and optionally enhances/reschedules lower-cohort Public (`YT_PUBLIC_ENHANCE_APPLY=1` / `YT_PUBLIC_RESCHEDULE_APPLY=1`) items across `short` and `upload`.
+
+## Optional coverage controls — 2026-12-24
+
+Set shorts.interval_hours and shorts.max_per_day in the existing registry. Optional shorts.start_window takes first_date, timezone, earliest and latest with quarter-hour wall times. The same channel and cycle regenerate the same plan. Invalid explicit settings fail closed. Calendar counts exclude unresolved effects and count an exact matching booking and retained reservation once.
+
+YT_SHORTS_MIN_SCHEDULED prioritizes the smallest future calendar. YT_RECONCILE_ELAPSED_SHORTS=1 allows the queue owner to archive an expired, unscoped attempt after complete Scheduled and Unlisted reads. YT_STUDIO_COPY_REVIEW=1 enrolls clean editor observations in duplicate detection. Existing STOP, native-ID, policy and confirmation checks still apply.
+
 ## Bounded unlisted preview (2026-11-16, development only)
 
 `src.reschedule_planner.plan_bounded_unlisted_batch(...)` is a pure planning
@@ -94,11 +169,24 @@ The request uses the same attached driver throughout; expiry, STOP, scheduling
 switch, cancellation, detail identity and original title are rechecked before
 staging and Save. A browser port or configuration entry is not access proof.
 
-Every live `run_scheduling_cycle` requires a fresh complete Scheduled inventory,
-including selected batches. Exact occupied instants and retained unknown slots
-govern allocation, with cadence spacing, local daily caps and ET-to-local date
-rollover. Partial inventory, ambiguous timezone/DST, unresolved old claims without
-recoverable slots, or nonpersistent/noncanonical tracking refuse writes. A native
+Routine scheduling reuses the persisted channel tracker when its video IDs,
+daily counts and exact slots agree and every pending claim has a reservation.
+It enters the chosen date and time directly. Set `YT_SCHEDULER_DO_SYNC=true`
+to refresh from Studio after external schedule changes. Selected batches,
+missing or incomplete histories and unresolved legacy requests require a
+complete current calendar. A Scheduled row can supply its native publication
+instant when the video identity, action, status and visible date agree.
+
+A legacy request without a slot can stop blocking other videos only after
+one matching WRE submission and all recorded alternatives are safely past.
+The missing timezone is bounded conservatively by two days. The original
+video stays quarantined. Ambiguous, conflicting and future requests still
+block allocation. A partial calendar never replaces the tracker.
+
+Studio's default-local picker qualifies only with an explicit local-time hint,
+the configured IANA zone from the browser and matching current offsets. A
+numeric offset alone is insufficient. Only the exact native Done action can
+stage the picker. The guarded header Save remains separate. A native
 channel lock serializes local scheduling owners. A slot reservation is durable at
 the guarded Save boundary, after metadata/audience and observed Studio timezone
 checks. Existing bookings are not moved. External manual changes still require

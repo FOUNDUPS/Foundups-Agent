@@ -4,7 +4,7 @@
   "as_of": "2026-12-13",
   "policy_note": "WSP 15 MPS remains work priority; Ecosystem 4-factor scope rubric is a draft (not default policy); CABR and F-stage remain separate. Advisory only \u2014 grants no class promotion, token, or access.",
   "record_count": 14,
-  "excluded_non_public_count": 24,
+  "excluded_non_public_count": 25,
   "scores": {
     "gotjunk_001": {
       "foundup_id": "gotjunk_001",
@@ -145,7 +145,7 @@
     },
     "hpc": {
       "foundup_id": "hpc",
-      "parent_id": null,
+      "parent_id": "voteballots",
       "eligibility": "public_catalog",
       "wsp15_mps": 17,
       "rubric_version": "ecosystem_scope_4factor_draft_v1",
@@ -309,7 +309,7 @@
     },
     "kids_episodes": {
       "foundup_id": "kids_episodes",
-      "parent_id": null,
+      "parent_id": "eduit",
       "eligibility": "member_catalog",
       "wsp15_mps": 11,
       "rubric_version": "ecosystem_scope_4factor_draft_v1",
@@ -531,7 +531,7 @@
     },
     {
       "foundup_id": "hpc",
-      "parent_id": null,
+      "parent_id": "voteballots",
       "eligibility": "public_catalog",
       "wsp15_mps": 17,
       "rubric_version": "ecosystem_scope_4factor_draft_v1",
@@ -695,7 +695,7 @@
     },
     {
       "foundup_id": "kids_episodes",
-      "parent_id": null,
+      "parent_id": "eduit",
       "eligibility": "member_catalog",
       "wsp15_mps": 11,
       "rubric_version": "ecosystem_scope_4factor_draft_v1",

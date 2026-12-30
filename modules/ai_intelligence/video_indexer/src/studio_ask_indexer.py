@@ -25,7 +25,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_id
@@ -39,10 +39,12 @@ from modules.ai_intelligence.video_indexer.src.video_index_store import (
 # HumanBehavior.human_type / human_delay rather than reinventing typing cadence.
 try:
     from modules.infrastructure.foundups_selenium.src.human_behavior import (
+        get_012_behavior,
         get_human_behavior,
     )
     HUMAN_BEHAVIOR_AVAILABLE = True
 except ImportError:  # pragma: no cover - import guard mirrors reply_executor
+    get_012_behavior = None
     get_human_behavior = None
     HUMAN_BEHAVIOR_AVAILABLE = False
 
@@ -93,6 +95,33 @@ REINDEX_FILE = Path("memory") / "REINDEX_VIDEO_INDEXER"
 # time.monotonic() (NOT wall-clock that a test could mock away). Tests may inject
 # a tiny budget (e.g. 0.0) to force the timeout with a never-arriving answer.
 ASK_TOTAL_RUNTIME_BUDGET_SECONDS = 180.0
+UPLOAD_RESPONSE_TIMEOUT_SECONDS = 150.0
+UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS = 240.0
+_ASK_TIMEOUT_COOLDOWNS: Dict[Tuple[str, str], float] = {}
+
+
+def _clear_stale_catalog_orphan_claim(claim_path: Path, max_age_seconds: float = 600.0) -> bool:
+    """Clear an orphaned in-flight .ask-pending claim while scanning from a catalog list.
+
+    Preserves settled negative receipts (outcome == 'studio_source_unavailable')
+    and active/recent claims (< max_age_seconds).
+    """
+    if not claim_path.is_file():
+        return False
+    try:
+        raw = claim_path.read_text(encoding="utf-8").strip()
+        if raw:
+            receipt = json.loads(raw)
+            if isinstance(receipt, dict) and receipt.get("outcome") == "studio_source_unavailable":
+                return False
+        age = time.time() - claim_path.stat().st_mtime
+        if age < max(60.0, float(max_age_seconds)):
+            return False
+        claim_path.unlink(missing_ok=True)
+        logger.info("[STUDIO-ASK] Cleared stale catalog .ask-pending claim for %s (age=%.0fs)", claim_path.name, age)
+        return True
+    except (OSError, ValueError):
+        return False
 
 # Heartbeat cadence for the long readiness-wait / answer-capture loops. The loops
 # emit a periodic "[STUDIO-ASK] heartbeat: waiting for <phase> t+Ns/<budget>s" log
@@ -273,407 +302,61 @@ VideoContentIndex = None  # Placeholder
 logger.debug("[STUDIO-ASK] VideoContentIndex disabled (ChromaDB segfault workaround)")
 
 
-@dataclass
-class AskResult:
-    """Result from YouTube's Ask Gemini feature."""
-    video_id: str
-    title: str
-    response_text: str
-    topics: List[str]
-    timestamps: List[Dict[str, str]]
-    success: bool
-    # Content category detected from browser Gemini (no API needed)
-    content_category: str = "other"  # ffcpln_music, personal_vlog, ice_remix, educational, other
-    # RAW Gemini content_category string BEFORE enum normalization. Gemini often
-    # returns a richer label ("Educational Philosophy & Future Trends") than the
-    # 5-value enum. _parse_ask_response MAPS the raw label to the closest enum for
-    # content_category, but PRESERVES the original here (+ in the saved index) so
-    # the rich label is never lost. Equals content_category for an exact enum hit.
-    content_category_raw: Optional[str] = None
-    error: Optional[str] = None
-    # Identity/provenance fields used to prevent one Ask Studio answer from
-    # being persisted under several video IDs when a prior chat response remains
-    # visible in the channel-level assistant.
-    response_video_id: Optional[str] = None
-    identity_verified: bool = False
-    response_sha256: Optional[str] = None
+from modules.ai_intelligence.video_indexer.src.studio_ask_parsing import (
+    AskResult,
+    StudioAskParsingMixin,
+)
 
 
-class StudioAskIndexer:
+class StudioAskIndexer(StudioAskParsingMixin):
     """
     Index videos using YouTube Studio's built-in Gemini "Ask" feature.
-    
+
     This mirrors 012's behavior of using the Ask button in Studio to
     query video content, then stores results in VideoContentIndex.
     """
-    
+
     # =========================================================================
-    # PRIMARY (Phase 1): YouTube Studio "Ask Studio" header UI
-    # ---------------------------------------------------------------------
-    # The current Studio video-edit page exposes an "Ask Studio" entry in the
-    # page header (ytcp-icon-button). Clicking it opens a creator chat dialog
-    # with a contenteditable prompt box and a streaming response panel.
-    # This is the CANONICAL path for Phase 1. The legacy watch-page Ask button
-    # and the old Studio popup menu are DEMOTED to fallback (see SELECTORS).
-    # =========================================================================
-    # =========================================================================
-    # LIVE-GROUNDED SELECTORS (STUDIO_ASK_SHADOW_DOM_SELECTORS_PHASE1)
-    # ---------------------------------------------------------------------
-    # 012 captured these from the REAL shadow-rooted Studio DOM, so they are the
-    # source-of-truth PRIMARY targets (resolved via the shadow-DOM deep finder).
-    # The old aria-label="Ask Studio" flat selector does NOT exist on the live
-    # page -- the real entry is the creator-chat "spark" trigger. Each entry is
-    # either a CSS string (single deep step) or a list (a CROSS-SHADOW chain for
-    # shadow_query). The legacy flat selectors are kept ONLY as documented
-    # fallbacks (so light-DOM pages + the existing mock drivers still resolve).
-    # =========================================================================
-
-    # Edit-surface / title field (contains div#textbox[contenteditable]).
-    TITLE_TEXTAREA_SELECTOR = "ytcp-social-suggestions-textbox#title-textarea"
-
-    ASK_STUDIO_SELECTORS = {
-        # Header entry button that opens the Ask Studio dialog.
-        # PRIMARY (live-grounded): the "spark" creator-chat trigger chain
-        # ytcp-creator-chat-trigger -> ytcp-icon-button (NOT aria-label="Ask Studio").
-        "header_button": [
-            ["ytcp-creator-chat-trigger", "ytcp-icon-button"],
-            ["ytcp-creator-chat-trigger", "ytcp-creator-chat-spark", "ytcp-icon-button"],
-            "ytcp-creator-chat-trigger",
-            # Legacy flat fallbacks (resilience only; not present on live page).
-            'ytcp-icon-button[aria-label="Ask Studio"]',
-            'ytcp-icon-button[aria-label*="Ask Studio"]',
-            'button[aria-label="Ask Studio"]',
-            'button[aria-label*="Ask Studio"]',
-        ],
-        # Dialog container shown after clicking the header button. Live-observed:
-        # the dialog HOST computes visible:false while its CHILDREN are visible,
-        # so callers confirm "opened" via the PROMPT BOX / STREAM, not the dialog.
-        "dialog": [
-            "tp-yt-paper-dialog#dialog",
-            "ytcp-dialog",
-            # Legacy flat fallback.
-            'ytcp-dialog#dialog',
-        ],
-        # Contenteditable prompt box inside the dialog (live-grounded class).
-        "prompt_box": [
-            'div.ytcpCreatorChatEntityAttachmentInlineFlowPromptBox[contenteditable="true"][aria-label="Ask something"]',
-            'div.ytcpCreatorChatEntityAttachmentInlineFlowPromptBox[contenteditable="true"]',
-            # Legacy flat fallbacks.
-            'div[contenteditable][aria-label="Ask something"]',
-            'div[contenteditable="true"][aria-label*="Ask"]',
-        ],
-        # Send / submit button inside the dialog. PREFERRED submission path
-        # (mirror reply_executor's button-click submit, NEVER Enter-spam).
-        "send_button": [
-            # 012 live-grounded: the Ask Studio prompt-box send/action button
-            # (ytcp-ask-studio-input-view-model -> ...ActionButton -> ytcp-icon-button#action-button).
-            # Tried FIRST; the aria-label variants + the Enter fallback (_submit_prompt) remain.
-            "ytcp-icon-button#action-button",
-            'ytcp-icon-button[aria-label="Send"]',
-            'ytcp-icon-button[aria-label*="Send"]',
-            'button[aria-label="Send"]',
-            'button[aria-label*="Send"]',
-            'button[aria-label*="Submit"]',
-        ],
-        # Streaming / response container (live-grounded). DOM text, NOT clipboard.
-        "response_stream": [
-            "ytcp-engagement-panel-section-list-renderer#PAcreator_chat_streaming",
-            "#PAcreator_chat_streaming",
-            # Legacy flat fallbacks.
-            'div.ytcpCreatorChatEntityResponse',
-            'ytcp-creator-chat-response',
-            '[class*="CreatorChat"][class*="Response"]',
-        ],
-    }
-
-    # Zero-state suggestion view ("How can Ask Studio help me? Summarize comments
-    # ...") rendered in the stream BEFORE any real answer. Live caveat: this must
-    # NOT be scraped as the answer -- the real answer renders after submit.
-    ZERO_STATE_SELECTOR = "ytcp-ask-studio-zero-state-view-model"
-
-    # Markers proving a scraped stream block is the ZERO-STATE suggestion list,
-    # not a real answer. If the stabilized text is ONLY zero-state, fail closed.
-    #
-    # LIVE-PROVEN false-success (STUDIO_ASK_GEMINI_READINESS_RETRY_PHASE1): after
-    # submit the capture stabilized at +6s on the ZERO-STATE *suggestion* variant
-    # and saved 106 chars: "A/B Testing Guide / Hello, UnDaoDu / Suggest new video
-    # ideas / Summarize my channel performance / More suggestions" (topics=[],
-    # category=other). The old marker set ("how can ask studio help" / "summarize
-    # comments") did NOT contain these phrases, so the suggestion list survived
-    # _strip_boilerplate and was scraped as the answer. We extend the marker set
-    # to ALSO catch the suggestion-chip variant + the channel greeting so a stream
-    # of ONLY these (no JSON block, no substantial prose) is recognized as the
-    # zero-state and NEVER persisted as the answer.
-    ZERO_STATE_MARKERS = (
-        "how can ask studio help",
-        "how can i help you",
-        "summarize comments",
-        "summarize the comments",
-        # Suggestion-chip variant (live-captured 106-char false success).
-        "suggest new video ideas",
-        "summarize my channel performance",
-        "more suggestions",
-        "a/b testing",
-        # Channel greeting line ("Hello, <ChannelName>") that heads the zero-state.
-        "hello,",
-    )
-
-    # Refusal / no-answer markers. If the STABILIZED Ask Studio response contains
-    # any of these, we fail closed (success=False) and persist NOTHING - a refusal
-    # must never be stored as transcript_summary. (Data-integrity guard.)
-    REFUSAL_MARKERS = (
-        "query unsuccessful",
-        "i didn't quite understand",
-        "i'm not quite sure what you're asking",
-        "transcript is unavailable",
-        "i cannot analyze",
-        "you canceled this response",
-    )
-
-    # Response is considered COMPLETE once its text stops growing for this many
-    # consecutive polls (stabilization), guarding against partial/streaming reads.
-    RESPONSE_STABLE_POLLS = 3
-
-    # Minimum chars of boilerplate-stripped PROSE (no JSON block) to count as a
-    # REAL answer. LIVE-PROVEN guard: the zero-state suggestion variant stripped
-    # down to ~100 chars of chips ("Suggest new video ideas / Summarize my channel
-    # performance / More suggestions"). Below this length (and with no JSON index
-    # block) the stream is NOT an answer -> fail closed "ask_studio_no_answer".
-    # A genuine Gemini prose answer is well above this; the JSON-index happy path
-    # is unaffected (JSON block is extracted BEFORE this threshold applies).
-    MIN_SUBSTANTIAL_PROSE_CHARS = 400
-
-    # =====================================================================
-    # STUDIO_ASK_GEMINI_READINESS_RETRY_PHASE1 (live-proven loop constants)
-    # ---------------------------------------------------------------------
-    # GEMINI-READY marker: the zero-state greeting Gemini renders in the stream
-    # ONCE its chat has initialized ("how can i help"). Live-proven: when the
-    # dialog opens BLANK (no greeting, only the disclaimer placeholder), Gemini
-    # never initialized and typing scrapes the disclaimer as a false success.
-    # The greeting (case-insensitive substring) is the PRIMARY, proven readiness
-    # signal -- NOT a coordinate/vision check (that is Phase 2, out of scope).
-    # =====================================================================
-    GEMINI_READY_MARKER = "how can i help"
-
-    # Max seconds to poll the stream for the readiness greeting after opening Ask
-    # Studio, before declaring the panel BLANK (-> new-tab retry).
-    GEMINI_READY_TIMEOUT_SECONDS = 16.0
-
-    # Max NEW-TAB retries when Gemini loads blank (the load-bearing live fix:
-    # attempt1=BLANK, attempt2(new tab)=LOADED). After N exhausted attempts with
-    # no greeting -> fail closed "gemini_did_not_load".
-    GEMINI_MAX_LOAD_ATTEMPTS = 5
-
-    # DISCLAIMER footer rendered under every Ask Studio answer (NEVER the answer).
-    # Live-grounded: "AI can make mistakes. You are responsible for the content
-    # you publish. Learn more". Matched case-insensitively and stripped.
-    DISCLAIMER_MARKERS = (
-        "ai can make mistakes",
-        "you are responsible for the content you publish",
-    )
-
-    # Transient PROCESSING lines that stream BEFORE the real answer (never the
-    # answer). Live-grounded; stripped from the captured answer block.
-    PROCESSING_MARKERS = (
-        "reviewing your request",
-        "looking through your content",
-    )
-
-    # Legacy/fallback selectors (Watch Page AND Studio popup menu).
-    # FALLBACK ONLY (Phase 1): retained for resilience, never the primary path.
-    SELECTORS = {
-        "content_tab": "a[href*='/channel/'][href*='/videos']",
-        "video_row": "ytcp-video-row",
-        "video_title": "a#video-title",
-
-        # FALLBACK WATCH PAGE: Ask button is in #actions > ytd-menu-renderer > #flexible-item-buttons
-        "watch_ask_button": "#flexible-item-buttons button, yt-button-view-model button",
-        "watch_actions": "#actions ytd-menu-renderer",
-
-        # FALLBACK STUDIO POPUP: Menu trigger to open popup where old Ask lived
-        "studio_menu_trigger": "ytd-menu-renderer button, button[aria-label='More actions'], #button-shape button",
-        # Ask button is inside popup menu as tp-yt-paper-item
-        "studio_ask_popup_item": "tp-yt-paper-item.style-scope.ytd-menu-service-item-renderer",
-        "popup_menu": "ytd-menu-popup-renderer, tp-yt-iron-dropdown",
-
-        # Gemini chat interface (legacy fallback input/response)
-        "ask_input": "textarea[placeholder*='Ask'], input[placeholder*='Ask'], .gemini-input textarea",
-        "ask_response": ".gemini-response, .ask-response-content, .gemini-chat-response",
-        "video_details_link": "a[href*='/video/'][href*='/edit']",
-    }
-
-    # Phase 1: PRIMARY path is the Studio "Ask Studio" header (NOT watch page).
-    # Watch-page Ask is demoted to a labelled fallback only.
-    USE_WATCH_PAGE = False
-
-    # Max seconds to wait for the Ask Studio response stream to produce text
-    # before failing closed (no partial/garbage indexing). LIVE-PROVEN: the real
-    # JSON index streams ~30s AFTER submit (the zero-state is immediately stable
-    # at +6s), so the wait must outlast the zero-state and STABILIZE ON THE
-    # EXTRACTED ANSWER, not the immediately-stable zero-state. Bumped 30s -> 60s.
-    RESPONSE_TIMEOUT_SECONDS = 60.0
-
-    # WRE "no hang actions" (class-attribute mirrors of the module constants so a
-    # test can monkeypatch a tiny budget). ASK_TOTAL_RUNTIME_BUDGET_SECONDS is the
-    # guaranteed-terminating OUTER ceiling on the whole ask_about_video flow
-    # (monotonic-measured); past it the flow aborts "ask_studio_timeout" and
-    # persists nothing. ASK_HEARTBEAT_INTERVAL_SECONDS paces the liveness beat.
     ASK_TOTAL_RUNTIME_BUDGET_SECONDS = ASK_TOTAL_RUNTIME_BUDGET_SECONDS
     ASK_HEARTBEAT_INTERVAL_SECONDS = ASK_HEARTBEAT_INTERVAL_SECONDS
-
-    # ---------------------------------------------------------------------
-    # STUDIO_ASK_CHANNEL_CONTEXT_PHASE1: right TARGET -> right CHANNEL -> verify
-    # ---------------------------------------------------------------------
-    # STEP 0 (target selection): 012 live-observed Selenium attach to a Chrome
-    # SIDE-PANEL target first (chrome://glic / the gemini.google.com glic side
-    # panel / accounts.google.com RotateCookiesPage), NOT the Studio tab. A
-    # URL whose scheme/host matches any of these is NEVER a valid Ask target.
-    NON_STUDIO_TARGET_URL_MARKERS = (
-        "chrome://glic",
-        "chrome-untrusted://glic",
-        "gemini.google.com/glic",
-        "/glic",
-        "rotatecookiespage",
-        "accounts.google.com/rotatecookies",
-    )
-
-    # A usable Ask target is a YouTube Studio tab or (acceptably) a normal
-    # https web tab we can drive to Studio. about:blank / new-tab pages are
-    # acceptable normal targets the driver can navigate.
-    ACCEPTABLE_TARGET_URL_PREFIXES = (
-        "https://studio.youtube.com",
-        "https://www.youtube.com",
-        "https://youtube.com",
-    )
-    ACCEPTABLE_NORMAL_URL_PREFIXES = (
-        "https://",
-        "http://",
-        "about:blank",
-        "chrome://newtab",
-    )
-
-    # STEP 2 (observable verification): markers that the channel-scoped Studio
-    # context did NOT load as the owning channel (permission / not-found /
-    # sign-in / account-switch / generic Oops). Detected in page title/body.
-    WRONG_CONTEXT_MARKERS = (
-        "oops",
-        "not found",
-        "no access",
-        "don't have access",
-        "permission",
-        "unavailable",
-        "switch account",
-        "choose an account",
-        "sign in",
-        "this page isn",
-        "something went wrong",
-    )
-
-    # Standard prompt for video analysis with content category detection
-    ASK_PROMPT = """Analyze this video and respond in JSON format:
-{
-  "content_category": "ffcpln_music|personal_vlog|ice_remix|educational|other",
-  "topics": ["topic1", "topic2"],
-  "segments": [
-    {"time": "0:00", "topic": "Introduction", "summary": "..."},
-    {"time": "1:30", "topic": "Main point", "summary": "..."}
-  ]
-}
-
-CONTENT CATEGORY (pick ONE):
-- ffcpln_music: Music video, no speech, instrumental/electronic, visualizers
-- personal_vlog: Person talking, daily life, conversational, personal stories
-- ice_remix: Political content, ICE/immigration, news clips, activist
-- educational: Tutorial, how-to, teaching, informational
-- other: None of the above"""
-
-    # Channel-specific Ask Studio prompts.
-    # Keyed by the channel registry `description_template` value
-    # (youtube_channel_registry: undaodu->undaodu, foundups->foundups,
-    #  move2japan/antifafm->ffcpln). Music/ffcpln channels get a LIGHTER prompt
-    # that does NOT demand a full transcript (no speech to transcribe).
-    CHANNEL_PROMPTS = {
-        "undaodu": """Analyze this UnDaoDu video and respond in JSON format:
-{
-  "content_category": "personal_vlog|educational|ice_remix|other",
-  "topics": ["topic1", "topic2"],
-  "segments": [
-    {"time": "0:00", "topic": "Introduction", "summary": "..."},
-    {"time": "1:30", "topic": "Main point", "summary": "..."}
-  ]
-}
-Focus on the spoken ideas: identity, consciousness, pAVS/FoundUps themes.
-Include timestamped segments for the key points discussed.""",
-        "foundups": """Analyze this FoundUps video and respond in JSON format:
-{
-  "content_category": "educational|personal_vlog|other",
-  "topics": ["topic1", "topic2"],
-  "segments": [
-    {"time": "0:00", "topic": "Introduction", "summary": "..."},
-    {"time": "1:30", "topic": "Main point", "summary": "..."}
-  ]
-}
-Focus on startup / autonomous-venture themes and the key points discussed.
-Include timestamped segments.""",
-        # Lighter prompt for FFCPLN / music channels (Move2Japan, antifaFM):
-        # mostly instrumental, no full transcript expected.
-        "ffcpln": """Analyze this music/short video and respond in JSON format:
-{
-  "content_category": "ffcpln_music|other",
-  "topics": ["mood", "genre"],
-  "segments": []
-}
-This is a music or short visual piece. Do NOT produce a full transcript.
-Give a brief category and a few mood/genre topics only.""",
-    }
-
-    @classmethod
-    def _prompt_for_channel(cls, channel_entry: Optional[Dict[str, Any]]) -> str:
-        """
-        Select the Ask Studio prompt for a channel.
-
-        Resolution order:
-          1. channel registry `shorts.description_template` -> CHANNEL_PROMPTS
-          2. unknown / missing -> generic ASK_PROMPT (safe default)
-
-        Does NOT invent a new registry; reads existing description_template.
-        """
-        template = ""
-        if channel_entry:
-            template = str(
-                (channel_entry.get("shorts") or {}).get("description_template", "")
-            ).strip().lower()
-        return cls.CHANNEL_PROMPTS.get(template, cls.ASK_PROMPT)
-
-    @staticmethod
-    def _build_video_prompt(title: str, video_id: str) -> str:
-        """
-        Build a SINGLE-LINE prompt that NAMES the exact video (title + video id +
-        studio URL) and requests a CLEAN JSON index.
-
-        LIVE-PROVEN correctness requirement (STUDIO_ASK_GEMINI_READINESS_RETRY):
-        Ask Studio is a CHANNEL assistant. A query WITHOUT the specific video id
-        made Gemini analyze a DIFFERENT video even though the right one was loaded
-        (a data-integrity disaster). Naming title+id+url pins it to THIS video.
-        The JSON-requesting form is live-proven to return a clean JSON index
-        (content_category + topics[] + segments[{time,topic,summary}]). Single
-        line (no embedded "\\n") so the contenteditable never sees a stray ENTER.
-        """
-        safe_title = (title or "").replace('"', "'").strip()
-        return (
-            f'Analyze the video titled "{safe_title}" (video id {video_id}, '
-            f"studio.youtube.com/video/{video_id}). Respond ONLY with a JSON "
-            f'index: {{"source_video_id":"{video_id}",'
-            '"content_category":"...","topics":["..."],'
-            '"segments":[{"time":"0:00","topic":"...","summary":"..."}]}'
-        )
-
-    @staticmethod
-    def _response_sha256(response_text: str) -> str:
-        """Return a stable digest for cross-video duplicate detection."""
-        normalized = " ".join((response_text or "").split())
-        return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-
+    UPLOAD_RESPONSE_TIMEOUT_SECONDS = UPLOAD_RESPONSE_TIMEOUT_SECONDS
+    UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS = UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS
+    def _effective_timeouts(self, content_type: Optional[str] = None) -> Tuple[float, float]:
+        """Return (response_timeout, total_budget) scaled for Long-Form upload videos."""
+        kind = str(content_type or getattr(self, "_current_content_type", "") or "").strip().lower()
+        resp = float(self.RESPONSE_TIMEOUT_SECONDS)
+        budget = float(self.ASK_TOTAL_RUNTIME_BUDGET_SECONDS)
+        if kind == "upload":
+            if resp == StudioAskIndexer.RESPONSE_TIMEOUT_SECONDS:
+                try:
+                    env_resp = float(os.getenv("YT_ASK_UPLOAD_RESPONSE_TIMEOUT_SECONDS", str(self.UPLOAD_RESPONSE_TIMEOUT_SECONDS)))
+                except ValueError:
+                    env_resp = float(self.UPLOAD_RESPONSE_TIMEOUT_SECONDS)
+                resp = max(resp, env_resp)
+            if budget == StudioAskIndexer.ASK_TOTAL_RUNTIME_BUDGET_SECONDS:
+                try:
+                    env_budget = float(os.getenv("YT_ASK_UPLOAD_TOTAL_BUDGET_SECONDS", str(self.UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS)))
+                except ValueError:
+                    env_budget = float(self.UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS)
+                budget = max(budget, env_budget)
+        return resp, budget
+    def _ask_title(self):
+        selectors = [self.TITLE_TEXTAREA_SELECTOR, "input#title-field, h1.title", "input#title-field", "h1.title"]
+        selectors.insert(0, self.TITLE_TEXTAREA_SELECTOR + " #textbox")
+        field = self._first_element(selectors)
+        if field is None:
+            return ""
+        try:
+            raw = field.get_attribute("value") or field.get_attribute("textContent") or field.text or ""
+            lines = [
+                ln.strip()
+                for ln in str(raw).splitlines()
+                if ln.strip()
+                and ln.strip().casefold() not in {"title (required)", "suggested hashtags", "a/b testing"}
+            ]
+            return " ".join(lines)
+        except Exception:
+            return ""
     def __init__(
         self,
         driver=None,
@@ -682,7 +365,7 @@ Give a brief category and a few mood/genre topics only.""",
     ):
         """
         Initialize Studio Ask Indexer.
-        
+
         Args:
             driver: Selenium WebDriver (Chrome or Edge)
             human: HumanBehaviorSimulator for anti-detection
@@ -695,7 +378,7 @@ Give a brief category and a few mood/genre topics only.""",
         # end-of-flow cleanup (step 7) closes ONLY flow-created tabs, never the
         # operator's pre-existing tabs.
         self._created_handles: List[str] = []
-        
+
         # Initialize video index if available
         self.video_index = None
         if VIDEO_INDEX_AVAILABLE:
@@ -704,7 +387,7 @@ Give a brief category and a few mood/genre topics only.""",
                 logger.info("[STUDIO-ASK] VideoContentIndex connected")
             except Exception as e:
                 logger.warning(f"[STUDIO-ASK] VideoContentIndex init failed: {e}")
-    
+
     async def _human_delay(self, base: float = 1.0, variance: float = 0.3) -> None:
         """Human-like delay for anti-detection."""
         import asyncio
@@ -738,250 +421,18 @@ Give a brief category and a few mood/genre topics only.""",
         if (now - last_beat) < self.ASK_HEARTBEAT_INTERVAL_SECONDS:
             return last_beat
         elapsed = now - start_monotonic
+        active_budget = getattr(self, "_active_total_budget", None)
+        budget_readout = active_budget if active_budget is not None else self.ASK_TOTAL_RUNTIME_BUDGET_SECONDS
         logger.info(
             f"[STUDIO-ASK] heartbeat: waiting for {phase} "
-            f"t+{elapsed:.0f}s/{self.ASK_TOTAL_RUNTIME_BUDGET_SECONDS:.0f}s"
+            f"t+{elapsed:.0f}s/{budget_readout:.0f}s"
         )
         return now
-    
-    def _extract_video_id_from_url(self, url: str) -> Optional[str]:
-        """Extract video ID from YouTube URL."""
-        match = re.search(r'/video/([^/?]+)', url)
-        if match:
-            return match.group(1)
-        match = re.search(r'[?&]v=([^&]+)', url)
-        if match:
-            return match.group(1)
-        return None
 
-    @staticmethod
-    def _index_exists(index_root: Path, channel_key: str, video_id: str) -> bool:
-        if not channel_key or not video_id:
-            return False
-        path = index_root / channel_key / f"{video_id}.json"
-        return path.exists()
 
-    @staticmethod
-    def _find_duplicate_response(
-        index_root: Path,
-        channel_key: str,
-        video_id: str,
-        response_sha256: Optional[str],
-    ) -> Optional[str]:
-        """Return the other video ID owning an identical Ask response digest."""
-        if not response_sha256:
-            return None
-        channel_dir = index_root / channel_key
-        if not channel_dir.exists():
-            return None
-        for path in channel_dir.glob("*.json"):
-            if path.stem == video_id:
-                continue
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-                provenance = (data.get("metadata") or {}).get("provenance") or {}
-                if provenance.get("response_sha256") == response_sha256:
-                    return str(data.get("video_id") or path.stem)
-            except Exception:
-                continue
-        return None
-
-    @staticmethod
-    def _parse_timestamp(ts: str) -> Optional[float]:
-        """Convert 'M:SS' or 'H:MM:SS' to seconds."""
-        if not ts:
-            return None
-        try:
-            parts = ts.split(":")
-            if len(parts) == 2:
-                return int(parts[0]) * 60 + int(parts[1])
-            if len(parts) == 3:
-                return int(parts[0]) * 3600 + int(parts[1]) * 60 + int(parts[2])
-        except (ValueError, IndexError):
-            return None
-        return None
-
-    @staticmethod
-    def _ask_result_to_index_data(
-        ask_result: AskResult,
-        channel_key: str,
-        content_type: str = "upload",
-    ) -> IndexData:
-        """Build IndexData from Ask Gemini response.
-
-        ``content_type`` records WHICH Studio list pass produced this artifact
-        ("upload" long-form vs "short"); it is stored in metadata so shorts and
-        long-form indices are distinguishable downstream (INDEXER_SHORTS_PASS).
-        """
-        segments = []
-        for seg in ask_result.timestamps or []:
-            start = StudioAskIndexer._parse_timestamp(seg.get("time", ""))
-            summary = seg.get("summary") or seg.get("topic") or ""
-            if not summary:
-                continue
-            segments.append(
-                {
-                    "start": start if start is not None else 0,
-                    "end": None,
-                    "text": summary,
-                    "speaker": "",
-                }
-            )
-
-        audio = {
-            "segments": segments,
-            "transcript_summary": ask_result.response_text or "",
-        }
-
-        return IndexData(
-            video_id=ask_result.video_id,
-            channel=channel_key,
-            title=ask_result.title or "",
-            duration=0,
-            indexed_at=datetime.now().isoformat(),
-            audio=audio,
-            visual={"description": "", "keyframes": []},
-            moments=[],
-            clips=[],
-            metadata={
-                "topics": ask_result.topics or [],
-                "key_points": [],
-                "summary": ask_result.response_text or "",
-                # Which Studio list pass produced this artifact ("short" | "upload").
-                # Lets shorts and long-form indices be told apart (INDEXER_SHORTS_PASS).
-                "content_type": content_type,
-                "content_category": ask_result.content_category or "other",
-                # PRESERVE Gemini's raw (pre-normalization) category in the saved
-                # index so the rich label is never lost. None if Gemini returned no
-                # category string (parse failure / prose fallback edge).
-                "content_category_raw": ask_result.content_category_raw,
-                "provenance": {
-                    "provider": "youtube_studio_ask",
-                    "requested_video_id": ask_result.video_id,
-                    "response_video_id": ask_result.response_video_id,
-                    "identity_verified": ask_result.identity_verified,
-                    "response_sha256": ask_result.response_sha256,
-                },
-                # Ask Studio/Gemini text is an index/teacher label, not a
-                # verbatim 012 utterance. It is retrieval-eligible but must not
-                # enter SFT/DPO/voice corpora as ground truth.
-                "retrieval_eligible": True,
-                "training_eligible": False,
-                "training_exclusion_reason": "gemini_summary_not_verbatim",
-            },
-            gemini_summary={
-                "ask_response": ask_result.response_text or "",
-                "ask_topics": ask_result.topics or [],
-                "ask_segments": ask_result.timestamps or [],
-            },
-            transcript_source="gemini_summary",
-        )
-    
     # Canonical content_category enum (the 5 values the index/classifier expect).
-    CONTENT_CATEGORY_ENUM = ("educational", "personal_vlog", "ice_remix", "ffcpln_music", "other")
 
-    @classmethod
-    def _normalize_content_category(cls, raw: Any) -> str:
-        """
-        Map an arbitrary Gemini content_category string to the closest enum value.
 
-        Gemini frequently returns a RICHER label than the 5-value enum (e.g.
-        "Educational Philosophy & Future Trends"). An EXACT enum value passes
-        through unchanged. Otherwise we keyword-map (case-insensitive substring):
-          contains "educat"                              -> educational
-          "vlog"/"personal"/"daily"/"diary"             -> personal_vlog
-          "ice"/"immigration"/"politic"/"activist"/"news"-> ice_remix
-          "music"/"instrumental"/"visualizer"           -> ffcpln_music
-          else                                          -> other
-        The RAW string is preserved separately (content_category_raw) by callers
-        so the rich label is never lost; this method only resolves the enum slot.
-        """
-        if not isinstance(raw, str):
-            return "other"
-        low = raw.strip().lower()
-        if low in cls.CONTENT_CATEGORY_ENUM:
-            return low
-        if "educat" in low:
-            return "educational"
-        if any(kw in low for kw in ("vlog", "personal", "daily", "diary")):
-            return "personal_vlog"
-        if any(kw in low for kw in ("ice", "immigration", "politic", "activist", "news")):
-            return "ice_remix"
-        if any(kw in low for kw in ("music", "instrumental", "visualizer")):
-            return "ffcpln_music"
-        return "other"
-
-    def _parse_ask_response(self, response_text: str) -> Dict[str, Any]:
-        """
-        Parse the Ask Studio answer: the JSON index block FIRST (Gemini returns a
-        clean JSON index for the JSON-requesting prompt - live-proven:
-        content_category + topics[] + segments[{time,topic,summary}]), then a
-        prose/keyword fallback if no JSON block parses. Strict JSON is NOT
-        required (prose tolerance is the documented fallback).
-
-        CONTENT_CATEGORY NORMALIZE + PRESERVE: a content_category NOT in the enum
-        (e.g. "Educational Philosophy & Future Trends") is MAPPED to the closest
-        enum value (_normalize_content_category) for content_category, while the
-        ORIGINAL Gemini string is preserved in content_category_raw (never lost).
-        An exact enum value passes through unchanged with raw == that same value.
-        """
-        try:
-            # JSON BLOCK FIRST: the last balanced {...} with topics /
-            # content_category (the proven Gemini JSON index). Tolerant: try the
-            # extracted block, falling back to the legacy non-greedy match.
-            json_block = self._extract_json_block(response_text)
-            if json_block:
-                try:
-                    parsed = json.loads(json_block)
-                    return self._apply_category_normalization(parsed)
-                except Exception:
-                    pass  # malformed JSON block -> try legacy match, then prose
-            json_match = re.search(r'\{[\s\S]*?"topics"[\s\S]*?\}(?=\s*$|\s*```)', response_text)
-            if json_match:
-                parsed = json.loads(json_match.group())
-                return self._apply_category_normalization(parsed)
-
-            # Fallback: extract topics manually + detect category from keywords
-            topics = re.findall(r'"([^"]+)"', response_text)
-            category = "other"
-            text_lower = response_text.lower()
-            if any(kw in text_lower for kw in ["music", "instrumental", "beat", "melody"]):
-                category = "ffcpln_music"
-            elif any(kw in text_lower for kw in ["vlog", "talking", "personal", "daily"]):
-                category = "personal_vlog"
-            elif any(kw in text_lower for kw in ["ice", "immigration", "deport", "resist"]):
-                category = "ice_remix"
-            elif any(kw in text_lower for kw in ["tutorial", "how to", "learn", "explain"]):
-                category = "educational"
-            return {
-                "topics": topics[:10],
-                "segments": [],
-                "content_category": category,
-                "content_category_raw": category,
-            }
-        except Exception as e:
-            logger.warning(f"[STUDIO-ASK] JSON parse failed: {e}")
-            return {
-                "topics": [],
-                "segments": [],
-                "content_category": "other",
-                "content_category_raw": None,
-                "raw": response_text,
-            }
-
-    def _apply_category_normalization(self, parsed: Dict[str, Any]) -> Dict[str, Any]:
-        """
-        Normalize ``parsed["content_category"]`` to the enum + preserve the RAW
-        Gemini string in ``parsed["content_category_raw"]``. A non-string / missing
-        category yields content_category="other" with raw=None; an exact enum value
-        passes through with raw == that same value; a rich label is mapped to the
-        closest enum while raw keeps the original. Mutates and returns ``parsed``.
-        """
-        raw = parsed.get("content_category")
-        parsed["content_category"] = self._normalize_content_category(raw)
-        parsed["content_category_raw"] = raw if isinstance(raw, str) else None
-        return parsed
-    
     def _first_element(self, selectors: List[Any]):
         """
         Return the first element resolving from the selector list, else None.
@@ -1014,6 +465,21 @@ Give a brief category and a few mood/genre topics only.""",
                 continue
         return None
 
+    @staticmethod
+    def _is_real_webdriver(driver) -> bool:
+        """True when driver is an attached Selenium WebDriver (Chrome/Edge) rather than a lightweight mock."""
+        return bool(driver is not None and getattr(driver, "session_id", None) and callable(getattr(driver, "execute_script", None)))
+
+    def _human_click_element(self, element) -> None:
+        """Click via 012 HumanBehavior Bezier movement + hover pause on real WebDrivers, falling back cleanly on mocks."""
+        if self.human is not None and self._is_real_webdriver(self.driver):
+            try:
+                self.human.human_click(element)
+                return
+            except Exception as exc:
+                logger.debug("[STUDIO-ASK] HumanBehavior.human_click fallback to direct click: %s", exc)
+        element.click()
+
     def _open_ask_studio(self) -> bool:
         """
         PRIMARY (Phase 1): open the Studio "Ask Studio" dialog from the header.
@@ -1027,7 +493,7 @@ Give a brief category and a few mood/genre topics only.""",
             logger.info("[STUDIO-ASK] Ask Studio header button not found")
             return False
         try:
-            header_btn.click()
+            self._human_click_element(header_btn)
         except Exception as e:
             logger.info(f"[STUDIO-ASK] Ask Studio header click failed: {e}")
             return False
@@ -1092,21 +558,6 @@ Give a brief category and a few mood/genre topics only.""",
     # =====================================================================
     # GEMINI-READINESS GATE (step 2)
     # =====================================================================
-    @classmethod
-    def _is_gemini_ready(cls, text: str) -> bool:
-        """
-        True if the stream text shows Gemini has INITIALIZED: the proven
-        zero-state greeting ("how can i help") OR the Ask Studio zero-state
-        suggestion view ("How can Ask Studio help me? / Summarize comments ...").
-        Either greeting proves the chat loaded (not the BLANK disclaimer-only
-        placeholder). A blank/disclaimer-only stream is NOT ready (-> retry).
-        """
-        if not text:
-            return False
-        low = text.lower()
-        if cls.GEMINI_READY_MARKER in low:
-            return True
-        return any(m in low for m in cls.ZERO_STATE_MARKERS)
 
     async def _wait_for_gemini_ready(self, start_monotonic: Optional[float] = None) -> bool:
         """
@@ -1149,96 +600,7 @@ Give a brief category and a few mood/genre topics only.""",
     # =====================================================================
     # REAL-ANSWER CAPTURE (step 5) - strip boilerplate, never zero on greeting
     # =====================================================================
-    @classmethod
-    def _strip_boilerplate(cls, text: str) -> str:
-        """
-        Remove Ask Studio boilerplate from a stream block: the persistent
-        zero-state greeting + suggestion list, the transient PROCESSING lines
-        ("Reviewing your request", "Looking through your content"), and the
-        DISCLAIMER footer ("AI can make mistakes..."). Returns the remaining body
-        text. NOTE: this is used to decide whether a REAL answer is present -- it
-        does NOT zero the stream merely because the persistent greeting is there
-        (the proven scraper bug). Pure string helper (no DOM).
-        """
-        if not text:
-            return ""
-        kept: List[str] = []
-        for raw_line in text.splitlines():
-            line = raw_line.strip()
-            if not line:
-                continue
-            low = line.lower()
-            if any(m in low for m in cls.ZERO_STATE_MARKERS):
-                continue
-            if any(m in low for m in cls.PROCESSING_MARKERS):
-                continue
-            if any(m in low for m in cls.DISCLAIMER_MARKERS):
-                continue
-            if low == "learn more":
-                continue
-            kept.append(line)
-        return "\n".join(kept).strip()
 
-    @staticmethod
-    def _extract_json_block(text: str) -> Optional[str]:
-        """
-        Return the LAST balanced ``{...}`` block in ``text`` that contains a
-        ``topics`` or ``content_category`` key (the JSON index Gemini returns for
-        the JSON prompt), else None. Scans balanced brace runs so prompt-echo
-        JSON examples ABOVE the answer don't shadow the real (last) answer block.
-        """
-        if not text or "{" not in text:
-            return None
-        best: Optional[str] = None
-        depth = 0
-        start = -1
-        for i, ch in enumerate(text):
-            if ch == "{":
-                if depth == 0:
-                    start = i
-                depth += 1
-            elif ch == "}":
-                if depth > 0:
-                    depth -= 1
-                    if depth == 0 and start >= 0:
-                        block = text[start : i + 1]
-                        low = block.lower()
-                        if '"topics"' in low or '"content_category"' in low:
-                            best = block  # keep LAST qualifying block
-                        start = -1
-        return best
-
-    def _extract_answer(self, stream_text: str, prompt: str = "") -> str:
-        """
-        Extract the REAL answer from the Ask Studio stream, fixing BOTH the
-        false-success scrape AND the greeting-zeroing bug.
-
-        The stream PERSISTS the greeting + suggestions + prompt echo ABOVE the
-        answer, so we must NOT reject the whole stream just because the greeting
-        ("how can i help") is present. Instead:
-          1. Prefer the JSON index block (last balanced {...} with topics /
-             content_category) -- returned verbatim for tolerant JSON parsing.
-          2. Else strip boilerplate (greeting/suggestions/processing/disclaimer)
-             and the prompt echo, returning the remaining prose body.
-        Returns "" only when nothing but boilerplate/greeting/disclaimer remains
-        (caller fails closed "ask_studio_no_answer").
-        """
-        if not stream_text:
-            return ""
-        # 1) JSON index block (proven happy path for the JSON-requesting prompt).
-        json_block = self._extract_json_block(stream_text)
-        if json_block:
-            return json_block
-        # 2) Prose fallback: drop boilerplate, then drop the echoed prompt lines.
-        body = self._strip_boilerplate(stream_text)
-        if not body:
-            return ""
-        if prompt:
-            prompt_lines = {ln.strip() for ln in prompt.splitlines() if ln.strip()}
-            body = "\n".join(
-                ln for ln in body.splitlines() if ln.strip() not in prompt_lines
-            ).strip()
-        return body
 
     def _current_extracted_answer(self, prompt: str = "") -> str:
         """Read the answer already visible before a new prompt is submitted.
@@ -1441,16 +803,59 @@ Give a brief category and a few mood/genre topics only.""",
             survivor = driver.current_window_handle
         except Exception:
             survivor = None
-        for handle in created:
-            if handle == survivor:
-                # Keep the active working tab; just drop it from bookkeeping.
-                if handle in self._created_handles:
-                    try:
-                        self._created_handles.remove(handle)
-                    except ValueError:
-                        pass
-                continue
-            self._close_handle(handle, restore_to=survivor)
+            for handle in created:
+                if handle == survivor:
+                    # Keep the active working tab; just drop it from bookkeeping.
+                    if handle in self._created_handles:
+                        try:
+                            self._created_handles.remove(handle)
+                        except ValueError:
+                            pass
+                    continue
+                self._close_handle(handle, restore_to=survivor)
+
+    def _close_ask_studio_panel(self) -> None:
+        """Best-effort close of the Ask Studio side panel so an unanswered/captionless clip leaves a clean editor."""
+        close_selectors = (
+            "#PAcreator_chat_streaming button[aria-label='Close']",
+            "#PAcreator_chat_streaming ytcp-icon-button[aria-label='Close']",
+            "ytcp-ask-studio-panel button[aria-label*='Close']",
+            "ytcp-ask-studio-panel ytcp-icon-button[aria-label*='Close']",
+            "ytcp-gemini-chat button[aria-label*='Close']",
+            "tp-yt-paper-dialog button[aria-label*='Close']",
+        )
+        btn = self._first_element(close_selectors)
+        if btn is not None:
+            try:
+                self._human_click_element(btn)
+            except Exception:
+                try:
+                    btn.click()
+                except Exception:
+                    pass
+
+    def _transcribe_local_fallback_segments(self, video_id: str, channel_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Generate a rough timestamped transcript via local AudioAnalyzer (Faster-Whisper) when Studio captions are absent."""
+        if os.getenv("PYTHON_DOTENV_DISABLED") == "1":
+            return []
+        if os.getenv("YT_ASK_LOCAL_TRANSCRIPT_FALLBACK", "true").strip().lower() not in {"1", "true", "yes", "on"}:
+            return []
+        try:
+            from .audio_analyzer import AudioAnalyzer
+            whisper_model = os.getenv("YT_ASK_WHISPER_MODEL", "base").strip() or "base"
+            analyzer = AudioAnalyzer(whisper_model=whisper_model, enable_diarization=False)
+            res = analyzer.transcribe_video(video_id, channel_id=channel_id)
+            out: List[Dict[str, Any]] = []
+            for seg in (getattr(res, "segments", None) or ()):
+                txt = str(getattr(seg, "text", "") or "").strip()
+                if not txt:
+                    continue
+                sec = max(0, int(float(getattr(seg, "start_time", 0.0) or 0.0)))
+                out.append({"time": f"{sec // 60}:{sec % 60:02d}", "start_time": sec, "text": txt})
+            return out
+        except Exception as exc:
+            logger.warning("[STUDIO-ASK] %s: local Faster-Whisper fallback unavailable (%s)", video_id, type(exc).__name__)
+            return []
 
     @staticmethod
     def _is_refusal(text: str) -> bool:
@@ -1514,7 +919,9 @@ Give a brief category and a few mood/genre topics only.""",
         if start_monotonic is None:
             start_monotonic = _time.monotonic()
         last_beat = _time.monotonic()
-        deadline = _time.monotonic() + self.RESPONSE_TIMEOUT_SECONDS
+        active_resp_timeout = getattr(self, "_active_response_timeout", None)
+        resp_window = active_resp_timeout if active_resp_timeout is not None else self.RESPONSE_TIMEOUT_SECONDS
+        deadline = _time.monotonic() + resp_window
         # Honor the OUTER total-runtime budget: never poll past it.
         if total_deadline is not None:
             deadline = min(deadline, total_deadline)
@@ -1542,12 +949,14 @@ Give a brief category and a few mood/genre topics only.""",
             if baseline_answer and extracted == baseline_answer:
                 extracted = ""
 
-            if extracted and self._is_real_answer(extracted):
+            if extracted and (self._is_real_answer(extracted) or self._is_refusal(extracted)):
                 if extracted == answer_text:
-                    # Real answer unchanged since last poll -> may be done.
+                    # Real answer or explicit refusal unchanged since last poll -> settled.
                     stable_count += 1
                     if stable_count >= self.RESPONSE_STABLE_POLLS:
-                        # Stabilized: stopped growing for N consecutive polls.
+                        if not self._is_refusal(answer_text):
+                            # A timed-out partial response or refusal never authorizes metadata reuse.
+                            self._settled_answer = (prompt, answer_text)
                         break
                 else:
                     # Still streaming (answer grew/changed) -> reset stability.
@@ -1629,8 +1038,8 @@ Give a brief category and a few mood/genre topics only.""",
         """
         Submit the typed prompt EXACTLY ONCE.
 
-        PREFERRED: locate + click an Ask Studio send/submit button (mirror
-        reply_executor's button-click submit). If no button is present, send
+        PREFERRED: locate + click an Ask Studio send/submit button via 012 HumanBehavior
+        (mirror reply_executor's button-click submit). If no button is present, send
         EXACTLY ONE Keys.ENTER after the full prompt. Returns the method used
         ("button" or "enter") for observability/tests.
         """
@@ -1639,7 +1048,7 @@ Give a brief category and a few mood/genre topics only.""",
         send_btn = self._first_element(self.ASK_STUDIO_SELECTORS["send_button"])
         if send_btn is not None:
             try:
-                send_btn.click()
+                self._human_click_element(send_btn)
                 return "button"
             except Exception as e:
                 logger.info(f"[STUDIO-ASK] Send button click failed, using Enter: {e}")
@@ -1785,6 +1194,19 @@ Give a brief category and a few mood/genre topics only.""",
         logger.info(f"[STUDIO-ASK] STEP1 setting channel context: {context_url}")
         self.driver.get(context_url)
 
+    @classmethod
+    def _contains_wrong_context_marker(cls, text: str) -> bool:
+        """Word-boundary marker match so video copy words like 'troops' never match 'oops'."""
+        if not text:
+            return False
+        for marker in cls.WRONG_CONTEXT_MARKERS:
+            pattern = r"\b" + re.escape(marker)
+            if marker[-1].isalnum():
+                pattern += r"\b"
+            if re.search(pattern, text, flags=re.IGNORECASE):
+                return True
+        return False
+
     def _detect_wrong_context(self) -> bool:
         """
         True if the current page shows a permission / not-found / sign-in /
@@ -1796,7 +1218,7 @@ Give a brief category and a few mood/genre topics only.""",
             title = (driver.title or "").lower()
         except Exception:
             title = ""
-        if any(marker in title for marker in self.WRONG_CONTEXT_MARKERS):
+        if self._contains_wrong_context_marker(title):
             return True
         # Bounded body text sample (avoid scraping the whole DOM).
         body_text = ""
@@ -1805,7 +1227,7 @@ Give a brief category and a few mood/genre topics only.""",
             body_text = (body_el.text or "")[:2000].lower()
         except Exception:
             body_text = ""
-        return any(marker in body_text for marker in self.WRONG_CONTEXT_MARKERS)
+        return self._contains_wrong_context_marker(body_text)
 
     def _edit_surface_present(self) -> bool:
         """
@@ -1832,13 +1254,29 @@ Give a brief category and a few mood/genre topics only.""",
         """
         STEP 2: OBSERVABLE owner-context verification AFTER navigating
         channel-scoped context -> /video/{id}/edit. NOT URL-only. Requires:
-          - NO permission/not-found/sign-in/account-switch/Oops signal, AND
-          - the edit surface (title field) present within the timeout.
+          - NO permission/not-found/sign-in/account-switch/Oops page title, AND
+          - the edit surface (title field) present within the timeout (checked
+            BEFORE scanning generic body text so words like 'permission' or
+            'unavailable' inside a valid video's description never false-fail).
         Returns True if the owning-channel edit surface is observably present;
         False (-> wrong_channel_context) otherwise.
         """
         import time as _time
 
+        def _title_is_wrong_context() -> bool:
+            try:
+                t = (self.driver.title or "").lower()
+            except Exception:
+                t = ""
+            return self._contains_wrong_context_marker(t)
+
+        if _title_is_wrong_context():
+            logger.warning(
+                f"[STUDIO-ASK] STEP2 wrong-context page title detected for {video_id}"
+            )
+            return False
+        if self._edit_surface_present():
+            return True
         if self._detect_wrong_context():
             logger.warning(
                 f"[STUDIO-ASK] STEP2 wrong-context page detected for {video_id}"
@@ -1847,18 +1285,38 @@ Give a brief category and a few mood/genre topics only.""",
 
         deadline = _time.monotonic() + self.RESPONSE_TIMEOUT_SECONDS
         while _time.monotonic() < deadline:
+            if _title_is_wrong_context():
+                logger.warning(
+                    f"[STUDIO-ASK] STEP2 wrong-context title appeared for {video_id}"
+                )
+                return False
+            if self._edit_surface_present():
+                return True
             if self._detect_wrong_context():
                 logger.warning(
                     f"[STUDIO-ASK] STEP2 wrong-context appeared for {video_id}"
                 )
                 return False
-            if self._edit_surface_present():
-                return True
             await self._human_delay(1.0, 0.2)
         logger.warning(
             f"[STUDIO-ASK] STEP2 edit surface absent after timeout for {video_id}"
         )
         return False
+
+    def _verified_answer_editor(self, channel_id, video_id, handle):
+        """Restrict reuse to the native owner and exact unchanged details tab."""
+        from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
+            DETAIL_SNAPSHOT_SCRIPT, detail_identity, VideoPolicyBlocked,
+        )
+        if self.driver.current_window_handle != handle:
+            return False
+        snap = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        try:
+            detail_identity(snap, channel_id, video_id)
+        except VideoPolicyBlocked:
+            return False
+        return (self.driver.current_window_handle == handle and snap.get("save_disabled") is True
+                and snap.get("prompt_open") is False and self.driver.current_url == snap["url"])
 
     async def ask_about_video(
         self,
@@ -1866,6 +1324,7 @@ Give a brief category and a few mood/genre topics only.""",
         prompt: Optional[str] = None,
         channel_entry: Optional[Dict[str, Any]] = None,
         channel_id: Optional[str] = None,
+        content_type: Optional[str] = None,
     ) -> AskResult:
         """
         Use the YouTube Studio "Ask Studio" feature to index a specific video.
@@ -1907,7 +1366,10 @@ Give a brief category and a few mood/genre topics only.""",
         # each stage; this is the hard total-runtime ceiling beyond which we ABORT
         # and persist nothing. Tests may inject a tiny budget to force the timeout.
         ask_start_monotonic = time.monotonic()
-        total_deadline = ask_start_monotonic + self.ASK_TOTAL_RUNTIME_BUDGET_SECONDS
+        resp_timeout, total_budget = self._effective_timeouts(content_type)
+        self._active_response_timeout = resp_timeout
+        self._active_total_budget = total_budget
+        total_deadline = ask_start_monotonic + total_budget
 
         if not self.driver:
             return AskResult(
@@ -2012,30 +1474,45 @@ Give a brief category and a few mood/genre topics only.""",
                     error="wrong_channel_context",
                 )
 
-            # Studio title is in the (shadow-rooted) title textarea. Use the
-            # deep finder PRIMARY (ytcp-social-suggestions-textbox#title-textarea),
-            # flat input#title-field / h1.title as documented fallback.
-            title = ""
-            title_el = self._first_element(
-                [
-                    self.TITLE_TEXTAREA_SELECTOR,
-                    "input#title-field, h1.title",
-                    "input#title-field",
-                    "h1.title",
-                ]
-            )
-            if title_el is not None:
+            title = self._ask_title()
+            self._last_observed_earnings_notice = None
+            reframe_no_ad = bool(getattr(self, "_force_no_ad_reframe", False))
+            if not reframe_no_ad:
                 try:
-                    title = title_el.get_attribute("value") or title_el.text
+                    from .copy_review import no_ad_appeal_enabled
+                    if no_ad_appeal_enabled() and self._is_real_webdriver(self.driver):
+                        from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
+                            SCHEDULE_SNAPSHOT_SCRIPT,
+                        )
+                        notice_snap = self.driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT)
+                        if isinstance(notice_snap, dict) and notice_snap.get("earnings_notice") == "no_ad_earnings":
+                            self._last_observed_earnings_notice = "no_ad_earnings"
+                            reframe_no_ad = True
+                            logger.info(
+                                "[STUDIO-ASK][NO-AD] %s has 'No ad earnings' -> requesting clean advertiser-friendly reframe copy",
+                                video_id,
+                            )
                 except Exception:
-                    title = ""
+                    pass
 
             used_ask_studio = False
             ask_clicked = False
             baseline_answer = ""
-            # PRIMARY prompt: NAME the exact video (title+id+url) + request JSON.
-            # Falls back to ask_prompt only if no title resolved (still id-pinned).
-            primary_prompt = self._build_video_prompt(title, video_id)
+            # PRIMARY prompt: NAME the exact video (title+id+url) + request JSON,
+            # or omit the inherited livestream title when reframing a 'No ad earnings' clip.
+            if reframe_no_ad:
+                from .copy_review import build_no_ad_reframe_ask_prompt
+                primary_prompt = build_no_ad_reframe_ask_prompt(
+                    video_id,
+                    content_type=getattr(self, "_current_content_type", "upload") or "upload",
+                )
+            else:
+                primary_prompt = self._build_video_prompt(title, video_id)
+            from modules.communication.livechat.src.studio_stall import studio_step
+            from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import observe_stalled_editor
+            ask_tab = getattr(self.driver, "current_window_handle", None)
+            studio_step(resolved_channel_id, video_id, "ask_requested",
+                        lambda: observe_stalled_editor(self.driver, resolved_channel_id, video_id, ask_tab))
 
             # ---- PRIMARY PATH: Ask Studio header + READINESS GATE + NEW-TAB
             # RETRY ON BLANK (the live-proven loop). Never type into a blank
@@ -2231,6 +1708,7 @@ Give a brief category and a few mood/genre topics only.""",
             # _scrape_ask_response strips the persistent greeting/suggestions +
             # processing + disclaimer and returns ONLY the answer block. Fails
             # closed. ----
+            self._settled_answer = None
             if used_ask_studio:
                 response_text = await self._scrape_ask_response(
                     primary_prompt,
@@ -2296,12 +1774,52 @@ Give a brief category and a few mood/genre topics only.""",
                     error="ask_studio_no_answer",
                 )
 
+            # Conversational 012 HumanBehavior retry: if Ask Studio rejected the raw title prompt
+            # ("I can't help with that. Can you try something else?"), pause naturally and try ONE
+            # title-free video-ID-pinned creator question when the prompt box cleared cleanly.
+            if used_ask_studio and self._is_refusal(response_text) and (time.monotonic() + 5.0 < total_deadline):
+                retry_box = self._first_element(self.ASK_STUDIO_SELECTORS["prompt_box"])
+                box_draft = ""
+                if retry_box is not None:
+                    try:
+                        box_draft = (retry_box.get_attribute("textContent") or getattr(retry_box, "text", "") or "").strip()
+                    except Exception:
+                        box_draft = "occupied"
+                if retry_box is not None and box_draft == "":
+                    logger.info(
+                        "[STUDIO-ASK] %s: Ask Studio rejected initial prompt -> pausing via 012 HumanBehavior and retrying once without raw title",
+                        video_id,
+                    )
+                    if self.human is not None and self._is_real_webdriver(self.driver):
+                        try:
+                            self.human.random_micro_movement()
+                        except Exception:
+                            pass
+                    await self._human_delay(2.2, 0.35)
+                    gentle_prompt = self._build_gentle_video_prompt(video_id)
+                    refusal_baseline = response_text
+                    try:
+                        self._type_prompt_human(retry_box, gentle_prompt)
+                        await self._human_delay(1.1, 0.3)
+                        self._submit_ask_prompt(retry_box)
+                        primary_prompt = gentle_prompt
+                        self._settled_answer = None
+                        response_text = await self._scrape_ask_response(
+                            gentle_prompt,
+                            start_monotonic=ask_start_monotonic,
+                            total_deadline=total_deadline,
+                            baseline_answer=refusal_baseline,
+                        )
+                    except Exception as retry_exc:
+                        logger.warning("[STUDIO-ASK] %s: gentle refusal retry failed: %s", video_id, retry_exc)
+
             # FAIL CLOSED on a refusal / no-answer: never persist a refusal as
             # index content (transcript_summary). success=False, store nothing.
-            if self._is_refusal(response_text):
+            if not response_text or self._is_refusal(response_text):
                 logger.warning(
                     f"[STUDIO-ASK] {video_id}: Ask Studio refusal/no-answer (fail closed)"
                 )
+                self._close_ask_studio_panel()
                 self._cleanup_created_tabs()
                 return AskResult(
                     video_id=video_id,
@@ -2312,6 +1830,77 @@ Give a brief category and a few mood/genre topics only.""",
                     success=False,
                     error="ask_studio_no_answer",
                 )
+
+            # NO-CAPTION PROSE BRIDGE (YT-DAE-S13c):
+            # When Ask Studio replies in prose that no captions/transcript exist ("I can't review the actual
+            # content... If you'd like to paste a rough transcript..."), auto-transcribe locally via
+            # Faster-Whisper and paste the timestamped rough transcript back into Ask Studio via 012 HumanBehavior.
+            from .ask_answer import format_rough_transcript_followup, is_missing_transcript_prose
+            if is_missing_transcript_prose(response_text):
+                logger.info(
+                    "[STUDIO-ASK] %s: Ask Studio reported missing captions/transcript -> attempting local Faster-Whisper bridge",
+                    video_id,
+                )
+                local_segments = await asyncio.to_thread(
+                    self._transcribe_local_fallback_segments, video_id, resolved_channel_id
+                )
+                followup_prompt = (
+                    format_rough_transcript_followup(
+                        video_id,
+                        local_segments,
+                        title=title,
+                        content_type=getattr(self, "_current_content_type", "upload") or "upload",
+                    )
+                    if local_segments
+                    else ""
+                )
+                bridged_ok = False
+                if used_ask_studio and followup_prompt and (time.monotonic() + 8.0 < total_deadline):
+                    retry_box = self._first_element(self.ASK_STUDIO_SELECTORS["prompt_box"])
+                    box_draft = ""
+                    if retry_box is not None:
+                        try:
+                            box_draft = (retry_box.get_attribute("textContent") or getattr(retry_box, "text", "") or "").strip()
+                        except Exception:
+                            box_draft = "occupied"
+                    if retry_box is not None and box_draft == "":
+                        prose_baseline = response_text
+                        await self._human_delay(1.6, 0.3)
+                        try:
+                            self._type_prompt_human(retry_box, followup_prompt)
+                            await self._human_delay(1.0, 0.25)
+                            self._submit_ask_prompt(retry_box)
+                            primary_prompt = followup_prompt
+                            self._settled_answer = None
+                            response_text = await self._scrape_ask_response(
+                                followup_prompt,
+                                start_monotonic=ask_start_monotonic,
+                                total_deadline=total_deadline,
+                                baseline_answer=prose_baseline,
+                            )
+                            bridged_ok = bool(
+                                response_text
+                                and not self._is_refusal(response_text)
+                                and not is_missing_transcript_prose(response_text)
+                            )
+                        except Exception as bridge_exc:
+                            logger.warning("[STUDIO-ASK] %s: local transcript follow-up failed: %s", video_id, bridge_exc)
+                if not bridged_ok:
+                    logger.warning(
+                        "[STUDIO-ASK] %s: captions/transcript unavailable and no speech bridge resolved -> studio_source_unavailable",
+                        video_id,
+                    )
+                    self._close_ask_studio_panel()
+                    self._cleanup_created_tabs()
+                    return AskResult(
+                        video_id=video_id,
+                        title=title,
+                        response_text="",
+                        topics=[],
+                        timestamps=[],
+                        success=False,
+                        error="studio_source_unavailable",
+                    )
 
             # Parse response (JSON block FIRST, prose fallback). content_category
             # is enum-normalized; content_category_raw keeps Gemini's rich label.
@@ -2350,6 +1939,14 @@ Give a brief category and a few mood/genre topics only.""",
                 f" (raw={content_category_raw!r}, identity_verified={identity_verified})"
             )
 
+            capture = None
+            if (used_ask_studio and ask_tab and identity_verified
+                    and self._settled_answer == (primary_prompt, response_text)
+                    and self._verified_answer_editor(resolved_channel_id, video_id, ask_tab)):
+                from .ask_answer import answer_summary
+                if answer_summary(response_text, video_id):
+                    capture = "settled_studio_edit_answer"
+
             # TAB CLEANUP (step 7): close any retry tabs THIS flow opened, leaving
             # the operator session clean (success path).
             self._cleanup_created_tabs()
@@ -2365,7 +1962,7 @@ Give a brief category and a few mood/genre topics only.""",
                 content_category_raw=content_category_raw,
                 response_video_id=response_video_id,
                 identity_verified=identity_verified,
-                response_sha256=self._response_sha256(response_text),
+                response_sha256=self._response_sha256(response_text), capture=capture,
             )
 
         except Exception as e:
@@ -2384,6 +1981,9 @@ Give a brief category and a few mood/genre topics only.""",
                 success=False,
                 error=str(e)
             )
+        finally:
+            self._active_response_timeout = None
+            self._active_total_budget = None
 
     async def index_channel_videos(
         self,
@@ -2417,7 +2017,7 @@ Give a brief category and a few mood/genre topics only.""",
         max_videos = max_videos or self.max_videos_per_cycle
         results = []
         skipped = 0
-        
+
         channel_entry = get_channel_by_id(channel_id)
         channel_key = (channel_entry or {}).get("key") or channel_id or "unknown"
         channel_name = (channel_entry or {}).get("name", channel_key)
@@ -2495,6 +2095,36 @@ Give a brief category and a few mood/genre topics only.""",
             video_ids = []
             live_videos = []
             regular_videos = []
+            no_ad_reframe_ids = set()
+            highlight_repair_ids = set()
+            from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import is_highlight_title
+            try:
+                ch_idx_dir = INDEX_ROOT / channel_key
+                if ch_idx_dir.is_dir():
+                    for idx_file in ch_idx_dir.glob("*.json"):
+                        if idx_file.name.startswith("_"):
+                            continue
+                        try:
+                            idx_doc = json.loads(idx_file.read_text(encoding="utf-8"))
+                            if isinstance(idx_doc, dict) and is_highlight_title(str(idx_doc.get("title") or "")):
+                                highlight_repair_ids.add(idx_file.stem)
+                        except (OSError, ValueError):
+                            continue
+            except Exception:
+                pass
+            try:
+                from .copy_review import has_submitted_appeal, no_ad_appeal_enabled, pending_no_ad_reviews
+                db_path_for_appeals = INDEX_ROOT / "metadata.sqlite3"
+                appeal_feature_on = no_ad_appeal_enabled(
+                    channel_id=channel_id,
+                    channel_key=channel_key,
+                    channel_entry=channel_entry,
+                )
+                if appeal_feature_on:
+                    no_ad_reframe_ids.update(pending_no_ad_reviews(channel_id, db_path=db_path_for_appeals))
+            except Exception:
+                appeal_feature_on = False
+                db_path_for_appeals = INDEX_ROOT / "metadata.sqlite3"
             try:
                 seen_ids = set()
                 stagnant_rounds = 0
@@ -2513,11 +2143,21 @@ Give a brief category and a few mood/genre topics only.""",
                             if not vid_id or vid_id in seen_ids:
                                 continue
 
-                            row_text = row.text.lower()
+                            raw_row_text = row.text or ""
+                            row_text = raw_row_text.lower()
                             if not is_shorts_pass and ("short" in row_text or "#short" in row_text):
                                 continue
 
                             seen_ids.add(vid_id)
+                            row_first_line = next((ln.strip() for ln in raw_row_text.splitlines() if ln.strip()), "")
+                            link_title = str(link.get_attribute("title") or getattr(link, "text", "") or "").strip()
+                            if is_highlight_title(link_title or row_first_line):
+                                highlight_repair_ids.add(vid_id)
+                            if appeal_feature_on and any(
+                                marker in row_text for marker in ("no ad earnings", "limited", "ineligible")
+                            ):
+                                if not has_submitted_appeal(channel_id, vid_id, db_path=db_path_for_appeals):
+                                    no_ad_reframe_ids.add(vid_id)
                             is_live = any(
                                 kw in row_text
                                 for kw in ["live", "streamed", "premiered", "stream"]
@@ -2530,7 +2170,11 @@ Give a brief category and a few mood/genre topics only.""",
                     pending_now = ordered_now if force_reindex else [
                         candidate_id
                         for candidate_id in ordered_now
-                        if not self._index_exists(INDEX_ROOT, channel_key, candidate_id)
+                        if (
+                            not self._index_exists(INDEX_ROOT, channel_key, candidate_id)
+                            or candidate_id in no_ad_reframe_ids
+                            or candidate_id in highlight_repair_ids
+                        )
                     ]
                     if len(pending_now) >= max_videos:
                         break
@@ -2563,19 +2207,79 @@ Give a brief category and a few mood/genre topics only.""",
                     video_ids = ordered_ids[:max_videos]
                 else:
                     pending_ids = []
+                    stale_age = max(600.0, self._effective_timeouts(content_type)[1] * 2)
                     for candidate_id in ordered_ids:
-                        if self._index_exists(index_root=INDEX_ROOT, channel_key=channel_key, video_id=candidate_id):
+                        if (
+                            self._index_exists(index_root=INDEX_ROOT, channel_key=channel_key, video_id=candidate_id)
+                            and candidate_id not in no_ad_reframe_ids
+                            and candidate_id not in highlight_repair_ids
+                        ):
+                            skipped += 1
+                            continue
+                        if _ASK_TIMEOUT_COOLDOWNS.get((channel_id, candidate_id), 0.0) > time.monotonic():
+                            skipped += 1
+                            continue
+                        claim_file = INDEX_ROOT / channel_key / ".ask-pending" / candidate_id
+                        if claim_file.exists() and not _clear_stale_catalog_orphan_claim(claim_file, max_age_seconds=stale_age):
                             skipped += 1
                             continue
                         pending_ids.append(candidate_id)
-                    video_ids = pending_ids[:max_videos]
+                    from .archive_discovery import rank_catalog_work
+                    ranked_pending = rank_catalog_work(pending_ids, channel_id, INDEX_ROOT)
+                    # MEMEX SPOOL Q3 ("Are the videos scheduled indexed?"): prioritize any
+                    # scheduled posts in ScheduleTracker that still lack an Ask Studio index
+                    # BEFORE historical 2015-2020 archive videos.
+                    try:
+                        from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                            get_scheduled_unindexed_video_ids,
+                        )
+                        sched_missing = [
+                            vid for vid in get_scheduled_unindexed_video_ids(
+                                channel_id, channel_key, content_type=content_type, index_root=INDEX_ROOT
+                            )
+                            if _ASK_TIMEOUT_COOLDOWNS.get((channel_id, vid), 0.0) <= time.monotonic()
+                        ]
+                    except Exception:
+                        sched_missing = []
+                    if sched_missing:
+                        logger.info(
+                            "[STUDIO-ASK][MEMEX] Prioritizing %d scheduled unindexed %s video(s) first: %s",
+                            len(sched_missing[:max_videos]),
+                            content_type,
+                            sched_missing[:max_videos],
+                        )
+                    hist_missing: List[str] = []
+                    if content_type == "upload":
+                        try:
+                            from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                                get_priority_historical_unindexed_video_ids,
+                            )
+                            hist_missing = [
+                                vid for vid in get_priority_historical_unindexed_video_ids(
+                                    channel_id, channel_key, index_root=INDEX_ROOT
+                                )
+                                if _ASK_TIMEOUT_COOLDOWNS.get((channel_id, vid), 0.0) <= time.monotonic()
+                            ]
+                        except Exception:
+                            hist_missing = []
+                    if hist_missing:
+                        logger.info(
+                            "[STUDIO-ASK][HISTORICAL] Queuing %d priority historical archive video(s) for read-only indexing: %s",
+                            len(hist_missing[:max_videos]),
+                            hist_missing[:max_videos],
+                        )
+                    combined_queue = list(dict.fromkeys(sched_missing + hist_missing + ranked_pending))
+                    video_ids = combined_queue[:max_videos]
 
                 if live_videos:
                     logger.info(f"[STUDIO-ASK] Found {len(live_videos)} LIVE videos (prioritized)")
 
             except Exception as e:
-                logger.warning(f"[STUDIO-ASK] Failed to get video list: {e}")
-            
+                logger.warning("[STUDIO-ASK] Catalog unavailable (%s)", type(e).__name__)
+                return {"channel_id": channel_id, "content_type": content_type,
+                        "indexed": 0, "error": "catalog_unavailable",
+                        "complete_for_visible_catalog": False}
+
             if not video_ids:
                 return {
                     "channel_id": channel_id,
@@ -2586,18 +2290,81 @@ Give a brief category and a few mood/genre topics only.""",
                     "videos": [],
                     "complete_for_visible_catalog": True,
                 }
-            
+
             logger.info(f"[STUDIO-ASK] Found {len(video_ids)} videos to index")
-            
+
             # Index each video
             index_root = INDEX_ROOT
             store = VideoIndexStore(base_path=str(index_root / channel_key))
+            from modules.communication.livechat.src.studio_stall import studio_halted, studio_step
             for vid_id in video_ids:
-                result = await self.ask_about_video(
-                    vid_id, channel_entry=channel_entry, channel_id=channel_id
-                )
+                if studio_halted():
+                    return {"channel_id": channel_id, "indexed": sum(r.success for r in results), "error": "studio_paused"}
+                if (
+                    appeal_feature_on
+                    and vid_id in no_ad_reframe_ids
+                    and not force_reindex
+                    and self._index_exists(index_root=index_root, channel_key=channel_key, video_id=vid_id)
+                ):
+                    try:
+                        appeal_out = await execute_no_ad_reframe_and_appeal(
+                            self.driver,
+                            channel_id=channel_id,
+                            channel_key=channel_key,
+                            video_id=vid_id,
+                            content_type=content_type,
+                            index_root=index_root,
+                            indexer=self,
+                        )
+                        logger.info(
+                            "[STUDIO-ASK][NO-AD] %s existing-index reframe+appeal result: %s",
+                            vid_id,
+                            appeal_out.get("status"),
+                        )
+                    except Exception as appeal_exc:
+                        logger.warning("[STUDIO-ASK][NO-AD] %s existing-index reframe+appeal skipped: %s", vid_id, appeal_exc)
+                    await self._human_delay(2.0, 0.3)
+                    continue
+                if (
+                    vid_id in highlight_repair_ids
+                    and not force_reindex
+                    and self._index_exists(index_root=index_root, channel_key=channel_key, video_id=vid_id)
+                ):
+                    try:
+                        hl_out = await execute_highlight_metadata_repair(
+                            self.driver,
+                            channel_id=channel_id,
+                            channel_key=channel_key,
+                            video_id=vid_id,
+                            content_type=content_type,
+                            index_root=index_root,
+                            indexer=self,
+                        )
+                        logger.info(
+                            "[STUDIO-ASK][HIGHLIGHT] %s existing-index title/desc/hashtag repair result: %s",
+                            vid_id,
+                            hl_out.get("status"),
+                        )
+                    except Exception as hl_exc:
+                        logger.warning("[STUDIO-ASK][HIGHLIGHT] %s existing-index repair skipped: %s", vid_id, hl_exc)
+                    await self._human_delay(2.0, 0.3)
+                    continue
+                prev_ct = getattr(self, "_current_content_type", None)
+                self._current_content_type = content_type
+                try:
+                    result = await self.ask_about_video(
+                        vid_id, channel_entry=channel_entry, channel_id=channel_id
+                    )
+                finally:
+                    self._current_content_type = prev_ct
+                if not result.success and result.error in {"ask_studio_timeout", "ask_studio_no_answer", "studio_source_unavailable"}:
+                    try:
+                        cooldown_sec = max(60.0, float(os.getenv("YT_ASK_VIDEO_TIMEOUT_COOLDOWN", "3600")))
+                    except ValueError:
+                        cooldown_sec = 3600.0
+                    _ASK_TIMEOUT_COOLDOWNS[(channel_id, vid_id)] = time.monotonic() + cooldown_sec
                 results.append(result)
-                
+                studio_step(channel_id, vid_id, "answer_received" if result.success else "answer_unavailable")
                 if result.success:
                     logger.info(f"[STUDIO-ASK] ✅ {vid_id}: {len(result.topics)} topics")
 
@@ -2643,11 +2410,46 @@ Give a brief category and a few mood/genre topics only.""",
                         )
 
                     store.save_index(vid_id, index_data)
+                    if is_highlight_title(result.title or "") or vid_id in highlight_repair_ids:
+                        try:
+                            hl_out = await execute_highlight_metadata_repair(
+                                self.driver,
+                                channel_id=channel_id,
+                                channel_key=channel_key,
+                                video_id=vid_id,
+                                content_type=content_type,
+                                index_root=index_root,
+                                indexer=self,
+                            )
+                            logger.info(
+                                "[STUDIO-ASK][HIGHLIGHT] %s post-index title/desc/hashtag repair result: %s",
+                                vid_id,
+                                hl_out.get("status"),
+                            )
+                        except Exception as hl_exc:
+                            logger.warning("[STUDIO-ASK][HIGHLIGHT] %s post-index repair skipped: %s", vid_id, hl_exc)
+                    if appeal_feature_on and (
+                        getattr(self, "_last_observed_earnings_notice", None) == "no_ad_earnings"
+                        or vid_id in no_ad_reframe_ids
+                    ):
+                        try:
+                            appeal_out = await execute_no_ad_reframe_and_appeal(
+                                self.driver,
+                                channel_id=channel_id,
+                                channel_key=channel_key,
+                                video_id=vid_id,
+                                content_type=content_type,
+                                index_root=index_root,
+                                indexer=self,
+                            )
+                            logger.info("[STUDIO-ASK][NO-AD] %s reframe+appeal result: %s", vid_id, appeal_out.get("status"))
+                        except Exception as appeal_exc:
+                            logger.warning("[STUDIO-ASK][NO-AD] %s reframe+appeal skipped: %s", vid_id, appeal_exc)
                 else:
                     logger.warning(f"[STUDIO-ASK] ❌ {vid_id}: {result.error}")
-                
+
                 await self._human_delay(2.0, 0.3)
-            
+
             # Summary
             indexed = sum(1 for r in results if r.success)
             return {
@@ -2658,271 +2460,28 @@ Give a brief category and a few mood/genre topics only.""",
                 "failed": len(results) - indexed,
                 "videos": [r.video_id for r in results if r.success],
             }
-            
+
         except Exception as e:
             logger.error(f"[STUDIO-ASK] Channel indexing failed: {e}")
             return {"error": str(e), "indexed": 0}
 
-
-# Canonical, ordered Studio list passes for a channel: long-form first, shorts
-# second. A channel with no usable registry content_types is indexed on BOTH.
-_DEFAULT_INDEX_PASSES = ("upload", "short")
-
-
-def _resolve_index_passes(channel_id: str) -> List[str]:
-    """Return the ordered list of content-type passes for ``channel_id``.
-
-    INDEXER_SHORTS_PASS: derived from the channel registry ``content_types``
-    (move2japan/undaodu = ["short","upload"] -> both; foundups/antifafm =
-    ["short"] -> shorts only). Unknown channel or missing/empty content_types
-    falls back to indexing BOTH lists. Order is normalized to upload-then-short
-    so long-form is indexed first, shorts second.
-    """
-    try:
-        channel_entry = get_channel_by_id(channel_id) or {}
-        content_types = channel_entry.get("content_types") or []
-        wanted = {str(ct).strip().lower() for ct in content_types}
-    except Exception as e:
-        logger.warning(f"[VIDEO-INDEX] content_types lookup failed for {channel_id}: {e}")
-        wanted = set()
-
-    passes = [ct for ct in _DEFAULT_INDEX_PASSES if ct in wanted]
-    if not passes:
-        # Absent / unrecognized content_types -> default to both passes.
-        passes = list(_DEFAULT_INDEX_PASSES)
-    return passes
-
-
-def _merge_pass_results(channel_id: str, pass_results: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Combine per-pass index_channel_videos summaries into one channel summary.
-
-    Sums indexed/skipped/failed across passes, unions the indexed video ids, and
-    keeps a per-pass breakdown (``passes``) so shorts vs long-form contribution
-    stays observable. Pass-level errors are surfaced under ``pass_errors``.
-    """
-    merged: Dict[str, Any] = {
-        "channel_id": channel_id,
-        "indexed": 0,
-        "skipped": 0,
-        "failed": 0,
-        "videos": [],
-        "passes": {},
-    }
-    pass_errors: Dict[str, str] = {}
-    for pr in pass_results:
-        ct = pr.get("content_type", "unknown")
-        merged["indexed"] += int(pr.get("indexed", 0) or 0)
-        merged["skipped"] += int(pr.get("skipped", 0) or 0)
-        merged["failed"] += int(pr.get("failed", 0) or 0)
-        merged["videos"].extend(pr.get("videos", []) or [])
-        merged["passes"][ct] = pr
-        if pr.get("error"):
-            pass_errors[ct] = pr["error"]
-    if pass_errors:
-        merged["pass_errors"] = pass_errors
-    return merged
-
-
-async def run_video_indexing_cycle(
-    driver=None,
-    channels: Optional[List[str]] = None,
-    max_videos_per_channel: int = 3,
-    browser: str = "chrome",
-    force_reindex: Optional[bool] = None,
-) -> Dict[str, Any]:
-    """
-    Run one cycle of video indexing across all channels.
-
-    Called by auto_moderator_dae after comment engagement completes.
-
-    Args:
-        driver: Selenium WebDriver (if None, will connect based on browser param)
-        channels: List of channel IDs (defaults to env vars)
-        max_videos_per_channel: Max videos to index per channel (9999 = all)
-        browser: "chrome" (port 9222) or "edge" (port 9223)
-
-    Returns:
-        Summary of indexing cycle
-    """
-    if not os.getenv("YT_VIDEO_INDEXING_ENABLED", "true").lower() in ("1", "true", "yes"):
-        logger.info("[VIDEO-INDEX] Video indexing disabled (YT_VIDEO_INDEXING_ENABLED)")
-        return {"skipped": True}
-    if _stop_active():
-        logger.warning("[VIDEO-INDEX] STOP file active (memory/STOP_VIDEO_INDEXER)")
-        return {"skipped": True, "reason": "STOP file active"}
-
-    # 2026-03-10: CRITICAL FIX - Filter channels by browser to prevent OOPS
-    # Chrome (9222): Move2Japan, UnDaoDu (Set 1)
-    # Edge (9223): FoundUps, antifaFM (Set 10)
-    # Trying to index an Edge channel on Chrome causes OOPS (wrong account)
-    if not channels:
-        try:
-            from modules.infrastructure.shared_utilities.youtube_channel_registry import (
-                group_channels_by_browser,
-            )
-            grouped = group_channels_by_browser(role="indexing")
-            browser_channels = grouped.get(browser.lower(), [])
-            channels = [ch.get("id") for ch in browser_channels if ch.get("id")]
-            logger.info(f"[VIDEO-INDEX] Filtered to {browser.upper()} channels: {[ch.get('key') for ch in browser_channels]}")
-        except ImportError:
-            # Fallback to hardcoded if registry unavailable
-            if browser.lower() == "chrome":
-                channels = [
-                    os.getenv("MOVE2JAPAN_CHANNEL_ID", "UC-LSSlOZwpGIRIYihaz8zCw"),
-                    os.getenv("UNDAODU_CHANNEL_ID", "UCfHM9Fw9HD-NwiS0seD_oIA"),
-                ]
-            else:
-                channels = [
-                    os.getenv("FOUNDUPS_CHANNEL_ID", "UCSNTUXjAgpd4sgWYP0xoJgw"),
-                    os.getenv("ANTIFAFM_CHANNEL_ID", "UCVSmg5aOhP4tnQ9KFUg97qA"),
-                ]
-        channels = [c for c in channels if c]
-
-    logger.info("=" * 60)
-    logger.info(f"[VIDEO-INDEX] Starting video indexing cycle ({browser.upper()})")
-    logger.info(f"[VIDEO-INDEX] Channels: {len(channels)}")
-    logger.info(f"[VIDEO-INDEX] Max videos per channel: {max_videos_per_channel}")
-    logger.info("=" * 60)
-
-    # Connect to browser if no driver provided
-    # HARDENED: Use retry helpers with DevTools verification (2026-02-22)
-    if driver is None:
-        try:
-            from modules.infrastructure.dependency_launcher.src.dae_dependencies import (
-                connect_chrome_with_retry,
-                connect_edge_with_retry,
-            )
-
-            if browser.lower() == "edge":
-                logger.info("[VIDEO-INDEX] Connecting to Edge with retry...")
-                driver = connect_edge_with_retry(max_retries=3, retry_delay=2.0)
-                if driver is None:
-                    logger.error("[VIDEO-INDEX] Edge connection failed after retries")
-                    return {"error": "Edge connection failed", "total_indexed": 0}
-                logger.info("[VIDEO-INDEX] Connected to Edge (with retry)")
-            else:
-                logger.info("[VIDEO-INDEX] Connecting to Chrome with retry...")
-                driver = connect_chrome_with_retry(max_retries=3, retry_delay=2.0)
-                if driver is None:
-                    logger.error("[VIDEO-INDEX] Chrome connection failed after retries")
-                    return {"error": "Chrome connection failed", "total_indexed": 0}
-                logger.info("[VIDEO-INDEX] Connected to Chrome (with retry)")
-        except Exception as e:
-            logger.error(f"[VIDEO-INDEX] Failed to connect to {browser}: {e}")
-            return {"error": str(e), "total_indexed": 0}
-
-    indexer = StudioAskIndexer(
-        driver=driver,
-        max_videos_per_cycle=max_videos_per_channel
-    )
-
-    counts_before = _count_indexed_by_channel(INDEX_ROOT)
-    if force_reindex is None:
-        force_reindex = _consume_reindex_signal()
-    else:
-        force_reindex = bool(force_reindex)
-
-    results = {}
-    for channel_id in channels:
-        # INDEXER_SHORTS_PASS: run the passes appropriate to this channel's
-        # registry content_types. A ["short"] channel gets the shorts pass; a
-        # ["short","upload"] channel gets both; absent/unknown -> default both.
-        passes = _resolve_index_passes(channel_id)
-        pass_results = []
-        for content_type in passes:
-            # Per-pass try/except so one pass failing does not abort the other.
-            try:
-                pass_result = await indexer.index_channel_videos(
-                    channel_id,
-                    force_reindex=force_reindex,
-                    content_type=content_type,
-                )
-            except Exception as e:
-                logger.error(
-                    f"[VIDEO-INDEX] {channel_id} pass={content_type} raised: {e}"
-                )
-                pass_result = {
-                    "channel_id": channel_id,
-                    "content_type": content_type,
-                    "error": str(e),
-                    "indexed": 0,
-                }
-            pass_results.append(pass_result)
-            logger.info(
-                f"[VIDEO-INDEX] {channel_id} [{content_type}]: "
-                f"{pass_result.get('indexed', 0)} videos indexed"
-            )
-
-        result = _merge_pass_results(channel_id, pass_results)
-        results[channel_id] = result
-        logger.info(f"[VIDEO-INDEX] {channel_id}: {result.get('indexed', 0)} videos indexed (all passes)")
-
-    total_indexed = sum(r.get("indexed", 0) for r in results.values())
-    total_skipped = sum(r.get("skipped", 0) for r in results.values())
-    counts_after = _count_indexed_by_channel(INDEX_ROOT)
-    indexed_delta = {k: counts_after.get(k, 0) - counts_before.get(k, 0) for k in counts_after}
-    logger.info(f"[VIDEO-INDEX] Cycle complete: {total_indexed} videos indexed")
-    logger.info(f"[VIDEO-INDEX] Skip count: {total_skipped}")
-
-    # Provider credentials are not permission for a second, paid analysis pass.
-    # Preserve Studio Ask evidence; video-capable shared routing is a separate
-    # qualification task. Keep the legacy result key empty for callers.
-
-    return {
-        "total_indexed": total_indexed,
-        "total_skipped": total_skipped,
-        "channels": results,
-        "gemini_analysis": {},
-        "index_counts_before": counts_before,
-        "index_counts_after": counts_after,
-        "index_counts_delta": indexed_delta,
-        "force_reindex": force_reindex,
-        "timestamp": datetime.now().isoformat(),
-    }
-
-
-async def run_indexing_daemon(
-    channels: Optional[List[str]] = None,
-    max_videos_per_channel: int = 3,
-    browser: str = "chrome",
-    interval_minutes: int = 60,
-    max_cycles: Optional[int] = None,
-) -> Dict[str, Any]:
-    """
-    Run continuous indexing cycles with STOP/reindex signals.
-    """
-    cycles = 0
-    last_result: Dict[str, Any] = {}
-    logger.info("[VIDEO-INDEX] Daemon started")
-
-    while True:
-        if _stop_active():
-            logger.warning("[VIDEO-INDEX] Daemon stopped (STOP file active)")
-            break
-
-        last_result = await run_video_indexing_cycle(
-            channels=channels,
-            max_videos_per_channel=max_videos_per_channel,
-            browser=browser,
-        )
-        cycles += 1
-
-        if max_cycles and cycles >= max_cycles:
-            logger.info("[VIDEO-INDEX] Daemon reached max cycles")
-            break
-
-        sleep_seconds = max(60, int(interval_minutes * 60))
-        logger.info(f"[VIDEO-INDEX] Daemon sleeping for {sleep_seconds}s")
-        for _ in range(0, sleep_seconds, 10):
-            if _stop_active():
-                break
-            await asyncio.sleep(10)
-        if _stop_active():
-            logger.warning("[VIDEO-INDEX] Daemon stopped during sleep")
-            break
-
-    return {
-        "cycles": cycles,
-        "last_result": last_result,
-        "timestamp": datetime.now().isoformat(),
-    }
+from modules.ai_intelligence.video_indexer.src.studio_ask_reframe_runner import (
+    _extract_verified_reframe_payload,
+    execute_highlight_metadata_repair,
+    execute_no_ad_reframe_and_appeal,
+)
+from modules.ai_intelligence.video_indexer.src.studio_indexing_cycle import (
+    _DEFAULT_INDEX_PASSES,
+    _INDEX_AUDIT_FILENAME,
+    _SCHEDULE_CACHE_REL,
+    _index_empty_cooldown_seconds,
+    _load_index_audit_cache,
+    _merge_pass_results,
+    _prioritize_indexing_channels,
+    _record_index_audit_result,
+    _resolve_index_passes,
+    _save_index_audit_cache,
+    _score_channel_indexing_need,
+    run_indexing_daemon,
+    run_video_indexing_cycle,
+)

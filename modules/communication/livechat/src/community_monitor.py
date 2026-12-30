@@ -161,12 +161,18 @@ class CommunityMonitor:
         Returns:
             str: Channel ID to process
         """
-        # PRIORITY: Live channel override (Phase 3R: commenting dictated by live chat)
+        # PRIORITY: Live channel override (alternates fairly with non-live channels so 24/7 radio never starves Move2Japan/UnDaoDu)
         if self.live_channel_priority:
-            logger.info(f"[COMMUNITY] 🎯 PRIORITY MODE: Processing LIVE channel {self.live_channel_priority}")
-            logger.info(f"[COMMUNITY]   Video ID: {self.live_video_id}")
-            logger.info(f"[COMMUNITY]   Reason: Active live stream detected")
-            return self.live_channel_priority
+            has_other_channels = self.channel_rotation_enabled and any(
+                ch != self.live_channel_priority for ch in self.all_channels
+            )
+            served_live_last = getattr(self, "_served_live_priority_last", False)
+            if not has_other_channels or not served_live_last:
+                self._served_live_priority_last = True
+                logger.info("[COMMUNITY] PRIORITY MODE: Processing active live priority channel")
+                return self.live_channel_priority
+            self._served_live_priority_last = False
+            logger.info("[COMMUNITY] FAIR ROTATION INTERLEAVE: Giving non-live channel a turn after live priority check")
 
         # FALLBACK: Single channel mode
         if not self.channel_rotation_enabled:
@@ -445,7 +451,7 @@ class CommunityMonitor:
             # - For unlimited mode (max_comments=0), use a larger ceiling (configurable).
             # - For bounded runs, assume UI-TARS may take ~2-4 minutes per comment (model inference + UI latency).
             if max_comments == 0:
-                timeout = int(os.getenv("COMMUNITY_UNLIMITED_TIMEOUT", "3600"))  # unified default: 1 hour
+                timeout = int(os.getenv("COMMUNITY_UNLIMITED_TIMEOUT", "900"))  # YT-DAE-S19: 15m bounded slice
             else:
                 timeout = (max_comments * 240) + 60  # 4 min/comment + buffer
 

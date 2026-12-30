@@ -84,28 +84,16 @@ class LayerResult:
 # Channel Configuration
 # =============================================================================
 
-CHANNEL_CONFIG = {
-    "move2japan": {
-        "channel_id": "UC-LSSlOZwpGIRIYihaz8zCw",
-        "browser": "chrome",
-        "port": 9222,
-    },
-    "undaodu": {
-        "channel_id": "UCfHM9Fw9HD-NwiS0seD_oIA",  # UnDaoDu consciousness channel
-        "browser": "chrome",
-        "port": 9222,
-    },
-    "foundups": {
-        "channel_id": "UCSNTUXjAgpd4sgWYP0xoJgw",
-        "browser": "edge",
-        "port": 9223,
-    },
-    "antifafm": {
-        "channel_id": "UCVSmg5aOhP4tnQ9KFUg97qA",  # antifaFM music/video channel
-        "browser": "edge",
-        "port": 9223,
-    },
-}
+def _index_channels():
+    from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channels
+    return {
+        row["key"]: {"channel_id": row["id"], "browser": row["browser"]["comment_browser"],
+                     "port": row["browser"]["preferred_port"]}
+        for row in get_channels(role="indexing") if row.get("id")
+    }
+
+
+CHANNEL_CONFIG = _index_channels()
 
 
 # =============================================================================
@@ -754,7 +742,10 @@ class VideoIndexer:
         generator = self._get_clip_generator()
         result = generator.generate_clips(multimodal_data or {}, video_id)
 
-        # Convert to dict for pipeline
+        if result.candidates and not self.config.dry_run and not self.config.stop_active:
+            from .archive_discovery import index_clip_candidates
+            index_clip_candidates(self.channel_config["channel_id"], video_id, result.candidates,
+                                  db_path=self.artifact_path / "metadata.sqlite3")
         clips_data = result.to_dict()
 
         logger.info(

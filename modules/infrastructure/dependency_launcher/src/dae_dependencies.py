@@ -36,9 +36,10 @@ CHROME_PROFILE = Path(os.getenv(
     "CHROME_PROFILE_PATH",
     "O:/Foundups-Agent/modules/platform_integration/browser_profiles/youtube_move2japan/chrome"
 ))
-# FIX (2025-12-30): Added NOT_ENGAGED filter to show only unprocessed comments
-# Without this filter, already-liked/hearted comments still appear and cause 0-comment detection
-STUDIO_FILTER = "%5B%7B%22isDisabled%22%3Afalse%2C%22isPinned%22%3Atrue%2C%22name%22%3A%22SORT_BY%22%2C%22value%22%3A%22SORT_BY_MOST_RELEVANT%22%7D%2C%7B%22name%22%3A%22ENGAGED_STATUS%22%2C%22value%22%3A%5B%22COMMENT_CATEGORY_NOT_ENGAGED%22%5D%7D%2C%7B%22name%22%3A%22PARENT_ENTITY_CONTENT_TYPE%22%2C%22value%22%3A%5B%22PARENT_ENTITY_CONTENT_TYPE_WATCH%22%2C%22PARENT_ENTITY_CONTENT_TYPE_SHORT%22%2C%22PARENT_ENTITY_CONTENT_TYPE_CREATOR_POST%22%5D%7D%5D"
+# FIX (2025-12-30 / 2026-12-28 YT-DAE-S19): Canonical Unresponded + Newest Studio filter.
+# Omitting PARENT_ENTITY_CONTENT_TYPE ("Videos, Shorts +1") and using SORT_BY_NEWEST +
+# COMMENT_CATEGORY_NOT_ENGAGED ensures engaged comments clear immediately on refresh.
+STUDIO_FILTER = "%5B%7B%22isDisabled%22%3Afalse%2C%22isPinned%22%3Atrue%2C%22name%22%3A%22SORT_BY%22%2C%22value%22%3A%22SORT_BY_NEWEST%22%7D%2C%7B%22name%22%3A%22ENGAGED_STATUS%22%2C%22value%22%3A%5B%22COMMENT_CATEGORY_NOT_ENGAGED%22%5D%7D%5D"
 YOUTUBE_STUDIO_URL = f"https://studio.youtube.com/channel/UC-LSSlOZwpGIRIYihaz8zCw/comments/inbox?filter={STUDIO_FILTER}"
 
 EDGE_DEBUG_PORT = int(os.getenv("FOUNDUPS_EDGE_PORT", os.getenv("EDGE_DEBUG_PORT", "9223")))
@@ -320,6 +321,102 @@ def is_lm_studio_running() -> bool:
     return is_server_reachable(LM_STUDIO_PORT)
 
 
+def _ensure_studio_window_bounds(
+    port: int,
+    min_width: int = 1440,
+    min_height: int = 920,
+    *,
+    min_css_width: int = 1320,
+    wait_studio_hydration: bool = False,
+) -> None:
+    """Widen Chromium Studio windows (accounting for 1.25x+ High-DPI CSS breakpoints where
+    window.innerWidth < 1312 collapses #entity-name) and uncollapse the Studio left drawer."""
+    if not isinstance(time.time(), (int, float)):
+        return
+    if not is_devtools_responding(port, timeout=1.0):
+        return
+    try:
+        from urllib.parse import urlsplit
+        from selenium import webdriver
+        from selenium.webdriver.chrome.options import Options as ChromeOptions
+        from selenium.webdriver.edge.options import Options as EdgeOptions
+
+        if port == EDGE_DEBUG_PORT:
+            opts = EdgeOptions()
+            opts.add_experimental_option("debuggerAddress", f"127.0.0.1:{port}")
+            drv = webdriver.Edge(options=opts)
+        else:
+            opts = ChromeOptions()
+            opts.add_experimental_option("debuggerAddress", f"127.0.0.1:{port}")
+            drv = webdriver.Chrome(options=opts)
+        win_info = drv.execute_cdp_cmd("Browser.getWindowForTarget", {})
+        wid = win_info.get("windowId")
+        bounds = win_info.get("bounds") or {}
+        if wid is not None:
+            win_state = bounds.get("windowState")
+            cur_w = int(bounds.get("width") or 0)
+            cur_h = int(bounds.get("height") or 0)
+            inner_w = 0
+            if win_state != "minimized":
+                try:
+                    inner_w = int(drv.execute_script("return window.innerWidth || 0;") or 0)
+                except Exception:
+                    inner_w = 0
+            if (win_state == "minimized"
+                    or cur_w < min_width
+                    or cur_h < min_height
+                    or (0 < inner_w < min_css_width)):
+                drv.execute_cdp_cmd(
+                    "Browser.setWindowBounds",
+                    {
+                        "windowId": wid,
+                        "bounds": {
+                            "windowState": "normal",
+                            "width": max(cur_w, min_width),
+                            "height": max(cur_h, min_height),
+                        },
+                    },
+                )
+                re_bounds = (drv.execute_cdp_cmd("Browser.getWindowForTarget", {}) or {}).get("bounds") or {}
+                re_inner_w = int(re_bounds.get("width") or 0)
+                try:
+                    re_inner_w = int(drv.execute_script("return window.innerWidth || 0;") or re_inner_w)
+                except Exception:
+                    pass
+                if int(re_bounds.get("width") or 0) < min_width or (0 < re_inner_w < min_css_width):
+                    drv.execute_cdp_cmd(
+                        "Browser.setWindowBounds",
+                        {"windowId": wid, "bounds": {"windowState": "maximized"}},
+                    )
+        if urlsplit(str(getattr(drv, "current_url", "") or "")).hostname == "studio.youtube.com":
+            probe_js = """
+                const app = document.querySelector('ytcp-app');
+                if (!app) return 'loading';
+                const surface = document.querySelector(
+                    'ytcp-comments-section, ytcp-comment-thread, ytcp-video-section-content, ytcd-channel-dashboard, ytcp-channel-dashboard'
+                );
+                if (!surface) return 'mounting';
+                const main = document.querySelector('main#main');
+                if (main && main.getBoundingClientRect().left < 200) {
+                    const hdr = document.querySelector('ytcp-header');
+                    const sr = hdr && hdr.shadowRoot;
+                    const menu = (sr && sr.querySelector('ytcp-icon-button#menu-button'))
+                        || document.querySelector('ytcp-icon-button#menu-button');
+                    const btn = (menu && menu.shadowRoot && menu.shadowRoot.querySelector('button')) || menu;
+                    if (btn && typeof btn.click === 'function') btn.click();
+                }
+                return 'ready';
+            """
+            max_polls = 12 if wait_studio_hydration else 1
+            for step in range(max_polls):
+                verdict = drv.execute_script(probe_js)
+                if verdict == "ready" or not wait_studio_hydration:
+                    break
+                time.sleep(0.5)
+    except Exception as exc:
+        logger.debug(f"[DEPS] Window bounds check skipped on port {port}: {exc}")
+
+
 def launch_chrome() -> Tuple[bool, str]:
     """
     Launch Chrome with remote debugging port and YouTube profile.
@@ -328,6 +425,7 @@ def launch_chrome() -> Tuple[bool, str]:
         Tuple of (success, message)
     """
     if is_chrome_running():
+        _ensure_studio_window_bounds(CHROME_DEBUG_PORT)
         logger.info(f"[DEPS] Chrome already running on port {CHROME_DEBUG_PORT} (DevTools responding)")
         return True, "Chrome already running"
     
@@ -348,6 +446,7 @@ def launch_chrome() -> Tuple[bool, str]:
             "--disable-background-timer-throttling",      # Prevents timer throttling in background tabs
             # FIX (2026-01-23): Prevent multi-tab issue from session restore
             "--no-restore-session-state",                 # Prevents restoring previous tabs
+            "--window-size=1440,920",                     # Keep Studio left drawer uncollapsed (#entity-name visible)
             YOUTUBE_STUDIO_URL
         ]
 
@@ -365,6 +464,7 @@ def launch_chrome() -> Tuple[bool, str]:
         for i in range(30):  # 30 seconds timeout
             time.sleep(1)
             if is_chrome_running():
+                _ensure_studio_window_bounds(CHROME_DEBUG_PORT, wait_studio_hydration=True)
                 logger.info(f"[DEPS] [OK] Chrome started on port {CHROME_DEBUG_PORT}")
                 return True, f"Chrome started on port {CHROME_DEBUG_PORT}"
         
@@ -384,6 +484,7 @@ def launch_edge() -> Tuple[bool, str]:
         Tuple of (success, message)
     """
     if is_edge_running():
+        _ensure_studio_window_bounds(EDGE_DEBUG_PORT)
         logger.info(f"[DEPS] Edge already running on port {EDGE_DEBUG_PORT} (DevTools responding)")
         return True, "Edge already running"
 
@@ -407,6 +508,7 @@ def launch_edge() -> Tuple[bool, str]:
             "--disable-background-timer-throttling",      # Prevents timer throttling in background tabs
             # FIX (2026-01-23): Prevent 3-tab issue from session restore
             "--no-restore-session-state",                 # Prevents restoring previous tabs
+            "--window-size=1440,920",                     # Keep Studio left drawer uncollapsed (#entity-name visible)
             FOUNDUPS_STUDIO_URL
         ]
 
@@ -422,6 +524,7 @@ def launch_edge() -> Tuple[bool, str]:
         for _ in range(30):
             time.sleep(1)
             if is_edge_running():
+                _ensure_studio_window_bounds(EDGE_DEBUG_PORT, wait_studio_hydration=True)
                 logger.info(f"[DEPS] [OK] Edge started on port {EDGE_DEBUG_PORT}")
                 return True, f"Edge started on port {EDGE_DEBUG_PORT}"
 
@@ -719,6 +822,91 @@ def get_dependency_status() -> Dict[str, bool]:
     }
 
 
+def _bind_primary_page_target(driver, port: int) -> None:
+    """Switch off Chromium non-page / glic side-panel targets onto the active normal page tab."""
+    if driver is None or not hasattr(driver, "window_handles") or not hasattr(driver, "switch_to"):
+        return
+    try:
+        import json as _json
+        import urllib.request as _req
+        from modules.communication.livechat.src.ooda_activity_signal import (
+            is_glic_or_internal_browser_url,
+        )
+
+        handles = list(getattr(driver, "window_handles", ()) or ())
+        if not handles or not all(isinstance(h, str) and h for h in handles):
+            return
+        cur_url = str(getattr(driver, "current_url", "") or "").strip()
+        needs_rebind = (
+            not cur_url
+            or cur_url == "about:blank"
+            or is_glic_or_internal_browser_url(cur_url)
+        )
+        if not needs_rebind:
+            return
+
+        targets = None
+        if callable(getattr(driver, "execute_cdp_cmd", None)):
+            try:
+                raw_cdp = driver.execute_cdp_cmd("Target.getTargets", {})
+                if isinstance(raw_cdp, dict) and isinstance(raw_cdp.get("targetInfos"), list):
+                    targets = [
+                        {
+                            "type": t.get("type"),
+                            "id": t.get("targetId") or t.get("id"),
+                            "url": t.get("url"),
+                        }
+                        for t in raw_cdp["targetInfos"]
+                        if isinstance(t, dict)
+                    ]
+            except Exception:
+                targets = None
+
+        if targets is None:
+            exec_mod = type(getattr(driver, "command_executor", None)).__module__
+            if not is_glic_or_internal_browser_url(cur_url) and not str(exec_mod).startswith("selenium."):
+                return
+            with _req.urlopen(f"http://127.0.0.1:{port}/json", timeout=1.5) as resp:
+                targets = _json.loads(resp.read().decode("utf-8"))
+        if not isinstance(targets, list):
+            return
+
+        def _match_handle(tid: str) -> Optional[str]:
+            if tid in handles:
+                return tid
+            suffix = f"-{tid}"
+            for h in handles:
+                if h.endswith(suffix):
+                    return h
+            return None
+
+        normal_pages = []
+        for t in targets:
+            if (
+                isinstance(t, dict)
+                and t.get("type") == "page"
+                and isinstance(t.get("id"), str)
+                and not is_glic_or_internal_browser_url(t.get("url"))
+            ):
+                matched_h = _match_handle(t["id"])
+                if matched_h:
+                    normal_pages.append({"handle": matched_h, "url": str(t.get("url") or "")})
+        if not normal_pages:
+            return
+        cur_handle = getattr(driver, "current_window_handle", None)
+        normal_handles = {str(p["handle"]) for p in normal_pages}
+        if cur_handle in normal_handles and not is_glic_or_internal_browser_url(cur_url):
+            return
+        studio_pages = [
+            p for p in normal_pages if p["url"].startswith("https://studio.youtube.com/")
+        ]
+        preferred = studio_pages[0]["handle"] if len(studio_pages) == 1 else normal_pages[0]["handle"]
+        if preferred and preferred != cur_handle and preferred in handles:
+            driver.switch_to.window(preferred)
+    except Exception:
+        return
+
+
 def _guard_attached_chromium_driver(driver, port: int, vendor_prefix: str):
     """Bind CDP routing to this connection before exposing the driver."""
     from modules.infrastructure.foundups_selenium.src.youtube_verification import install_youtube_verification_guard
@@ -733,7 +921,9 @@ def _guard_attached_chromium_driver(driver, port: int, vendor_prefix: str):
         **commands,
         "executeCdpCommand": ("POST", f"/session/$sessionId/{vendor_prefix}/cdp/execute"),
     }
-    return install_youtube_verification_guard(driver, port)
+    guarded = install_youtube_verification_guard(driver, port)
+    _bind_primary_page_target(guarded, port)
+    return guarded
 
 
 def connect_chrome_with_retry(

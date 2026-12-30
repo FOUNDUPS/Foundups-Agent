@@ -4,7 +4,9 @@ AI hook for exploratory YouTube video/channel discovery beyond known catalog cha
 
 ## Purpose
 
-This module provides the **discovery layer** for pfMALL - searching YouTube for content that might belong to existing FoundUps or represent new opportunities. It is separate from the deterministic channel-pull ingest path.
+This module provides the **discovery and indexing-to-Fractal-Mall projection layer** for pfMALL:
+1. Exploratory YouTube search for content that might belong to existing FoundUps (`youtube_discovery.py`, `proposal_generator.py`).
+2. Concatenating YouTube DAE `video_indexer` / Ask Studio outputs and Studio `"clips"` cutaways into the FoundUps **Fractal Mall Engine** (`fractal_video_facets.py`, `fractal_video_index_projector.py`, `foundup_matcher.py`) across `012_architect` (`principal_only` 0102 cutaway & training repository) and `public_mall` (decomposed public video tiles).
 
 **Key distinction:**
 - `youtube_channel_pull`: Deterministic pull from known channel IDs
@@ -116,14 +118,19 @@ If credentials are unavailable:
 pfmall_discovery/
 ├── src/
 │   ├── __init__.py
-│   ├── youtube_discovery.py    # YouTube search
-│   ├── foundup_matcher.py      # Match to existing FoundUps
-│   ├── proposal_generator.py   # Generate proposal artifacts
-│   └── discovery_cli.py        # CLI entry point
+│   ├── youtube_discovery.py            # YouTube search
+│   ├── foundup_matcher.py              # Match proposals & indexed videos/clips to Fractal Mall tiles
+│   ├── fractal_video_facets.py         # fractal_mall_video_facets.v1 (visual cues, T_decompose, asset_role)
+│   ├── fractal_video_index_projector.py# Project video_index + CutawayClipsInventory into Fractal Tile Graph
+│   ├── proposal_generator.py           # Generate proposal artifacts
+│   └── discovery_cli.py                # CLI entry point
 ├── tests/
-│   └── test_discovery.py       # 18 tests
+│   ├── test_discovery.py               # 19 discovery/matching tests
+│   └── test_fractal_video_discoverability.py # 6 Fractal Mall concatenation tests
 ├── README.md
-└── INTERFACE.md
+├── INTERFACE.md
+├── ROADMAP.md
+└── ModLog.md
 ```
 
 ## WSP References

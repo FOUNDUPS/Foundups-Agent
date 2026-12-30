@@ -70,6 +70,21 @@ class SocialMediaDAE:
         while self.active:
             cycle += 1
             try:
+                from modules.platform_integration.social_media_orchestrator.src.video_social_announcer import (
+                    dispatch_due_video_announcements,
+                )
+
+                ann_summary = await asyncio.to_thread(dispatch_due_video_announcements)
+                if ann_summary.get("dispatched"):
+                    logger.info(
+                        "[SOCIAL-DAE] Cycle %d dispatched %d due video announcements",
+                        cycle,
+                        len(ann_summary["dispatched"]),
+                    )
+            except Exception as ann_exc:
+                logger.warning("[SOCIAL-DAE] Cycle %d video announcement check error: %s", cycle, ann_exc)
+
+            try:
                 if self._trigger_available and self._trigger_mixin:
                     results = await self._trigger_mixin.fire_pending_skills(
                         extra_context={"cycle": cycle},

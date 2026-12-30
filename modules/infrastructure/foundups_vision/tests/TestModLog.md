@@ -1,5 +1,11 @@
 # FoundUps Vision test inventory and history
 
+## Bounded Studio observation — 2026-12-24
+
+The owned antifaFM editor returned the selected bottom radio in a local UI-TARS check. Studio's native field agreed. Blank selection recovery and conflicting outcomes are covered by the synthetic scheduler fixtures. No live selection was cleared to simulate a failure.
+
+Exercise native notice exclusion and unavailable or stale observations in the scheduler and livechat suites. Real loss of the host process is outside these tests.
+
 ## Existing inventory retrieved before the2026-11-01 parser repair
 
 - `test_ui_tars_bridge.py`: bridge/result/observer and executor compatibility.

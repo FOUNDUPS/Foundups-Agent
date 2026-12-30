@@ -1,3 +1,27 @@
+## 2026-12-27 - Multi-channel LIVE mashups & dynamic dual-pipe pivot (`YT-DAE-S18`, offline)
+
+`test_s18_multi_channel_live_mashups.py` verifies YouTube Data API v3 completed `was_live` stream catalog harvesting (`live_stream_harvester`) and Phase 2 `get_priority_historical_unindexed_video_ids` indexing injection across `FoundUps`, `UnDaoDu`, `Move2Japan`, and `antifaFM`; declarative `excluded_source_ids` (`CX4oJw_IL6A`), `exclude_keywords` (`"hentai"` on `FoundUps`), and hornet/suzumebachi routing to `HornetHunter`; dynamic dual-pipe (`upload` <-> `short`) deficit pivoting (`resolve_dynamic_content_type`); first-party Creator YouTube Studio `Options (⋮) -> Download` fallback (`export_own_video_via_studio_dom`) when anonymous `yt-dlp` hits an authentication challenge; and FFmpeg-verified multi-LIVE `1280x720` `16:9` chronicle mashup rendering (`condense_multi_source_chronicle` + `execute_daily_channel_mint`) with channel-branded `PART 1` / `PART 2` cards and multi-source attribution.
+
+## 2026-12-27 - Video Creation Lab DAEmon wiring & Chrome/Edge hold repairs (`YT-DAE-S17`, offline)
+
+`test_s17_video_lab_daemon_and_holds.py` verifies browser-scoped `run_daily_feeder_cycle(browser="chrome" | "edge")` channel filtering, PC source acquisition, and per-channel exception isolation; `AutoModeratorDAE._execute_video_lab_daily_feeder_phase` lock discipline without `_active_studio` lease self-deadlock; `_bind_primary_page_target` switching off Chromium `gemini.google.com/glic` non-page targets; `rectify_safe_studio_stall` dismissal of passive `"Welcome to YouTube Studio"` promo modals while retaining real `012` drafts; `upload_video_via_studio_dom` `/comments/inbox` fallback & pre-transfer lease release; and `refresh_all_channels_memex` `video_lab_daily_mint` queue projection.
+
+## 2026-12-26 - Direct Studio Video Upload scheduler & `16:9` `0102` mashup feeder (`S11`, offline)
+
+`test_studio_dom_scheduler_and_upload_feeder.py` verifies `schedule_video_via_studio_dom` lease acquisition, Brand-Account alignment, bounded `scheduling_channel_busy` lock retry, independent saved-slot readback, fail-closed foreign-lease / `editor_hold` retention, `clear_cutaway_scheduling_hold`, and `execute_daily_channel_mint` `1280x720` `16:9` condensed `0102` mashup FFmpeg rendering + Studio upload + immediate scheduling + `LinkedIn`/`X`/`Facebook` social announcer handoff.
+
+## 2026-12-26 - Cutaway clip classifier, `"clips"` playlist organizer & B-roll feeder (`S10`, offline)
+
+`test_cutaway_clips_and_playlist.py` verifies `< 60s` & `"clips"` playlist cutaway classification, atomic `reconcile_unscheduled_upload_slot` cleanup of `schedule_upload_<channel_id>.json`, synthetic Studio DOM `"clips"` checkbox + `#first-container-expand-button` `Scheduled -> Unlisted` revert + reload readback + DAE lease release, fail-closed Brand-Account `CHANNEL_ID` mismatch refusal, and `discover_channel_mint_candidate` primary-source exclusion + `CutawayClipsInventory.select_cutaway_media_paths` B-roll selection.
+
+## 2026-12-25 - Declarative WSP 15 daily content feeder (`S09B`, offline)
+
+`test_video_lab_daily_feeder.py` verifies declarative exclusion of `us_story_time` and `made_for_kids: true` channels (preserving `channel_complete_timeout`), `antifafm` non-repeating song rotation + 1/day `DailyFeederLedger` quota, `foundups` cross-archive `EDUIT`/`eSingularity` candidate discovery from `undaodu`, `move2japan` top-cohort selection with hornet/nature subchannel routing to `hornethunter`, `Unlisted`-only `uploader_fn` handoff, and WSP 15 `MPS=16` (`unlisted_buffer_depleted`) vs `MPS=12` (`daily_goal_gated_mint`) prioritization.
+
+## 2026-12-25 - Direct PC-to-Studio Brand-Account DOM uploader (offline)
+
+`test_studio_dom_uploader.py` verifies `src.studio_dom_uploader.upload_video_via_studio_dom` offline using synthetic Studio DOM and `OperatorCommandQueue` fixtures: exact Brand-Account `CHANNEL_ID` gating before `<input type="file">`, SHA-256 duplicate prevention and durable `unknown` locks on interrupted transfers, `<`/`>` and public-visibility policy gates, independent catalog readback, and sanctioned DAEmon lease release.
+
 ## 2026-11-16 - Bounded unlisted preview (offline)
 
 `test_reschedule_planner.py` retains the legacy rebalance cases and adds the

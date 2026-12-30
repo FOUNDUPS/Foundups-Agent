@@ -8,6 +8,8 @@ By participating in this project, you agree to maintain a respectful and collabo
 
 ## How to Contribute
 
+The [FoundUps vision](docs/foundups_vision.md#why-foundups-exists) explains how ongoing maintenance fits alongside building a new service.
+
 ### Reporting Issues
 
 1. Check existing issues to avoid duplicates

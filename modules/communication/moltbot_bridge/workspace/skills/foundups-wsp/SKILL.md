@@ -109,6 +109,10 @@ cannot stand in for a native bootstrap or an execution receipt.
 
 ## FoundUp Drive organization
 
+For work spanning the public and Personal Malls, use the
+[FMA-01 definitions](../../../../../foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#public-foundups-mall-and-personal-mall)
+to identify the Mall, principal, source audience and existing Kitchen order.
+
 When a FoundUp intake or launch includes Drive setup, use the existing
 [Organize FoundUps Drive selector](../organize-foundups-drive/SKILL.md) and its
 shared topology reference. Resolve the current FoundUp, owner and private
@@ -154,8 +158,45 @@ Return receipts in the authorized written conversation without unsolicited
 spoken interruption; result closure does not override silent listening.
 Apply this operating contract across AI interfaces only within their actual
 verified capabilities. Record unsupported listening, handoff or ledger access
-as a limitation, not a simulated success. Google Wave is a future collaboration
-concept here, not a current named feature or available integration.
+as a limitation, not a simulated success. Treat the current canonical Kitchen
+ticket and latest source/owner evidence as the authority for status. Preserve
+the canonical evidence labels exactly: VERIFIED_SOURCE,
+VERIFIED_IMPLEMENTATION, TESTED_LOCAL, OBSERVED_DEPLOYED, USER_REPORT,
+PROPOSED and UNKNOWN. Use VERIFIED_SOURCE for documented activity and
+VERIFIED_IMPLEMENTATION only for established implementation. If receipts
+are stale or conflict, compare scope, revision, time and authoritative owner.
+Keep the disputed fact UNKNOWN until reconciled. Preserve independent
+implementation and local test evidence. Active development with hosted acceptance pending is
+active, acceptance-unverified. Use TESTED_LOCAL only when local tests
+independently support it; otherwise report the established development state
+and the missing evidence. Never infer OBSERVED_DEPLOYED. If the ticket, source,
+owner or acceptance receipt
+cannot be read, keep voice quiet while on hold or state UNKNOWN with the
+concrete missing evidence. Never convert a missing hosted receipt into a claim
+that work has not started.
+Literal or routine voice turns that make no work-status claim (greeting,
+acknowledgment, direct answer or requested silence) do not require a Kitchen
+status lookup. Do not manufacture a status assertion for those turns.
+
+Regression examples:
+- FME-BUILD documents active development while FME-WAVE-HOSTED-PILOT
+  is pending -> VERIFIED_SOURCE for activity and UNKNOWN hosted acceptance.
+- Historical mention without current ticket/source -> UNKNOWN current status.
+- Principal completion report alone -> USER_REPORT for completion and
+  UNKNOWN deployment.
+- A stale deployment receipt for revision A does not establish revision B
+  -> UNKNOWN deployment for revision B. Preserve TESTED_LOCAL for B if
+  supported by its own test results.
+- Two contradictory owner receipts for the same revision disagree on
+  deployment -> deployment remains UNKNOWN until reconciled. Retain
+  VERIFIED_IMPLEMENTATION and TESTED_LOCAL where independently established.
+- Local tests pass while hosted evidence is absent -> TESTED_LOCAL plus
+  UNKNOWN hosted status; never OBSERVED_DEPLOYED.
+- Active development is reported but local tests were not run -> report the
+  development state plus UNKNOWN local-test and hosted-acceptance evidence;
+  do not add TESTED_LOCAL.
+- A future change is described without an admitted implementation -> PROPOSED;
+  do not report VERIFIED_IMPLEMENTATION.
 
 1. Resolve the requested lane by existing title, purpose, current owner and
    stable provider thread ID. Reuse the verified thread for YouTube Work,

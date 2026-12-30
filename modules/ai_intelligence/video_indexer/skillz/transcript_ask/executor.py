@@ -11,6 +11,16 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 
+def assess_editor(channel_id, video_id, title, description, *, notice=None):
+    """Assess the scheduler's verified editor in place without taking another browser."""
+    from modules.ai_intelligence.video_indexer.src.copy_review import observe_copy, review_enabled
+    from modules.platform_integration.youtube_shorts_scheduler.src.index_weave import get_index_base_dir
+    if not review_enabled():
+        return None
+    return observe_copy(channel_id, video_id, title, description, notice=notice,
+                        db_path=get_index_base_dir() / "metadata.sqlite3")
+
+
 async def execute_skill(
     video_id: Optional[str] = None,
     channel: str = "undaodu",

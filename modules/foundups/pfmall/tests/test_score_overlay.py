@@ -180,6 +180,56 @@ def test_reconcile_foundup_roster_handles_aliases_parent_edges_exclusions_and_du
         )
 
 
+def test_full_roster_parents_survive_reconciliation_and_safe_export(tmp_path):
+    catalog_path = REPO_ROOT / "modules/foundups/pfmall/foundup_score_catalog.json"
+    catalog = FoundUpScoreCatalog.from_json(catalog_path)
+    registry_path = REPO_ROOT / "modules/foundups/foundup_registry.json"
+    member_path = REPO_ROOT / "public/member/mall-video-catalog.json"
+    public_path = REPO_ROOT / "public/f/public_catalog.json"
+    registry = json.loads(registry_path.read_text(encoding="utf-8"))["entities"]
+    entities = {entity["foundup_id"]: entity for entity in registry}
+    # Synthetic Kitchen input: one key per score record, no parent hints or private source rows.
+    kitchen_keys = [
+        "storytime" if record.foundup_id == "kids_episodes" else record.foundup_id
+        for record in catalog.records
+    ]
+    report = reconcile_foundup_roster(
+        kitchen_rows=[{"key": key} for key in kitchen_keys],
+        registry_entities=registry,
+        mall_catalog_items=json.loads(member_path.read_text(encoding="utf-8")),
+        public_catalog_entities=json.loads(public_path.read_text(encoding="utf-8"))["entities"],
+        score_catalog=catalog,
+    )
+    rows = {row.canonical_id: row for row in report.rows}
+    assert {row.canonical_id for row in report.rows if row.kitchen_keys} == {
+        record.foundup_id for record in catalog.records
+    }
+    assert rows["kids_episodes"].kitchen_keys == ("storytime",)
+    assert rows["kids_episodes"].match_kind == "alias"
+    expected_parents = {"hpc": "voteballots", "kids_episodes": "eduit"}
+    assert {child: entities[child]["parent_foundup_id"] for child in expected_parents} == expected_parents
+    assert {child: rows[child].parent_id for child in expected_parents} == expected_parents
+    assert all(rows[parent].in_registry for parent in expected_parents.values())
+
+    output = tmp_path / "foundup-scores.json"
+    export_public_scores_file(catalog_path, output, reference_date=catalog.as_of)
+    exported = json.loads(output.read_text(encoding="utf-8"))
+    assert exported == json.loads((REPO_ROOT / "public/member/discovery/foundup-scores.json").read_text(encoding="utf-8"))
+    scores = exported["scores"]
+    assert {child: scores[child]["parent_id"] for child in expected_parents} == expected_parents
+    assert scores["hpc"]["eligibility"] == "public_catalog"
+    assert scores["kids_episodes"]["eligibility"] == "member_catalog"
+    assert set(scores) == {
+        record.foundup_id for record in catalog.records
+        if record.evidence_scope == "public_safe" and record.eligibility in ("public_catalog", "member_catalog")
+    }
+    assert {entry["foundup_id"]: entry for entry in exported["records"]} == scores
+    for entry in scores.values():
+        assert entry["advisory_only"] is True
+        assert entry["grants_promotion"] is False
+        assert entry["grants_token_or_access"] is False
+
+
 def test_single_score_update_propagates_to_simulator_shell_and_js_without_promotion(tmp_path):
     score_file = tmp_path / "score_catalog.json"
     public_export = tmp_path / "foundup-scores.json"

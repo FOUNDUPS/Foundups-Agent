@@ -3,6 +3,7 @@
     "channel_id": "UC-LSSlOZwpGIRIYihaz8zCw",
     "channel_name": "Move2Japan",
     "linkedin_page": "104834798",
+    "facebook_page": "Move2Japan",
     "enabled": true,
     "x_account": "Move2Japan",
     "use_foundups_x": false
@@ -11,14 +12,25 @@
     "channel_id": "UC-LSSlOZwpGIRIYihaz8zCw",
     "channel_name": "Move2Japan",
     "linkedin_page": "104834798",
+    "facebook_page": "Move2Japan",
     "enabled": true,
     "x_account": "Move2Japan",
+    "use_foundups_x": false
+  },
+  "UnDaoDu": {
+    "channel_id": "UCfHM9Fw9HD-NwiS0seD_oIA",
+    "channel_name": "UnDaoDu",
+    "linkedin_page": "68706058",
+    "facebook_page": "UnDaoDu",
+    "enabled": true,
+    "x_account": "UnDaoDu",
     "use_foundups_x": false
   },
   "@UnDaoDu": {
     "channel_id": "UCfHM9Fw9HD-NwiS0seD_oIA",
     "channel_name": "UnDaoDu",
-    "linkedin_page": "165749317",
+    "linkedin_page": "68706058",
+    "facebook_page": "UnDaoDu",
     "enabled": true,
     "x_account": "UnDaoDu",
     "use_foundups_x": false
@@ -26,7 +38,8 @@
   "UnDaoDu [MINDFUL]": {
     "channel_id": "UCfHM9Fw9HD-NwiS0seD_oIA",
     "channel_name": "UnDaoDu",
-    "linkedin_page": "165749317",
+    "linkedin_page": "68706058",
+    "facebook_page": "UnDaoDu",
     "enabled": true,
     "x_account": "UnDaoDu",
     "use_foundups_x": false
@@ -35,6 +48,7 @@
     "channel_id": "UCSNTUXjAgpd4sgWYP0xoJgw",
     "channel_name": "FoundUps",
     "linkedin_page": "1263645",
+    "facebook_page": "FoundUps",
     "enabled": true,
     "x_account": "FoundUps",
     "use_foundups_x": true
@@ -43,6 +57,7 @@
     "channel_id": "UCSNTUXjAgpd4sgWYP0xoJgw",
     "channel_name": "FoundUps",
     "linkedin_page": "1263645",
+    "facebook_page": "FoundUps",
     "enabled": true,
     "x_account": "FoundUps",
     "use_foundups_x": true
@@ -51,6 +66,7 @@
     "channel_id": "UCSNTUXjAgpd4sgWYP0xoJgw",
     "channel_name": "FoundUps",
     "linkedin_page": "1263645",
+    "facebook_page": "FoundUps",
     "enabled": true,
     "x_account": "FoundUps",
     "use_foundups_x": true
@@ -59,6 +75,7 @@
     "channel_id": "UCVSmg5aOhP4tnQ9KFUg97qA",
     "channel_name": "antifaFM",
     "linkedin_page": "104834798",
+    "facebook_page": "antifaFM",
     "enabled": true,
     "x_account": "antifaFM",
     "use_foundups_x": false
@@ -67,6 +84,7 @@
     "channel_id": "UCVSmg5aOhP4tnQ9KFUg97qA",
     "channel_name": "antifaFM",
     "linkedin_page": "104834798",
+    "facebook_page": "antifaFM",
     "enabled": true,
     "x_account": "antifaFM",
     "use_foundups_x": false
@@ -75,15 +93,26 @@
     "channel_id": "UCVSmg5aOhP4tnQ9KFUg97qA",
     "channel_name": "antifaFM",
     "linkedin_page": "104834798",
+    "facebook_page": "antifaFM",
     "enabled": true,
     "x_account": "antifaFM",
     "use_foundups_x": false,
     "_comment": "Legacy alias - channel renamed to antifaFM"
   },
+  "HornetHunter": {
+    "channel_id": "UC_lY08knSkEV5FCZj9Xf37A",
+    "channel_name": "HornetHunter.com",
+    "linkedin_page": "68706058",
+    "facebook_page": "HornetHunter",
+    "enabled": true,
+    "x_account": "UnDaoDu",
+    "use_foundups_x": false
+  },
   "Move 2 Japan": {
     "channel_id": "UCMjyY1Sh8TAQCTnSGiLVGnQ",
     "channel_name": "Move 2 Japan",
     "linkedin_page": "104834798",
+    "facebook_page": "Move2Japan",
     "enabled": true,
     "x_account": "Move2Japan",
     "use_foundups_x": false

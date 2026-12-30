@@ -1,3 +1,83 @@
+## 2026-12-29 — Unblock Live-Chat Handoff in `_wait_for_inbox_clear` on Missing Edge Attempt Timeout (`YT-DAE-S23`)
+
+- **`src/auto_moderator_dae.py`**: Fixed an infinite `while True: continue` deadlock in `_wait_for_inbox_clear` where missing Edge comment attempts (`missing=['UCSNTUXjAgpd4sgWYP0xoJgw', 'UCVSmg5aOhP4tnQ9KFUg97qA']`) bypassed the `timeout_seconds` guard (`line 1112`) and starved live-chat entry when a broadcast was already live at startup or `studio_runner` was inactive. Checked `studio_runner` availability upfront and enforced `timeout_seconds` before `continue`. WSP 15, 22, 50, 91, 97.
+
+## 2026-12-29 — Live `Blood v0.0.26` WASM Circuit-Breaker & Heartbeat Telemetry Wiring (`YT-BLOOD-S02`)
+
+- **`src/auto_moderator_dae.py` & `src/youtube_dae_heartbeat.py`**: Wired `_try_rectify_stalled_browser` strike and cooldown transitions to `evaluate_rectify_stall_live` (`yt_dae_rectify_packed` in zero-import `wasm/yt_dae_kernel.wasm`) and added `"blood_wasm_kernel"` live execution telemetry (`sha256`, `wasm_bytes`, `stream_worker_alive`, `wasm_calls`, `ops`) to `logs/youtube_dae_heartbeat.jsonl`. WSP 22, 71, 91, 97.
+
+## 2026-12-28 — `[DAEMON-RECTIFY]` 3-Strike Circuit Breaker, False-Live Suppression & Human Idle Backoff (`YT-DAE-S22`)
+
+- **`src/auto_moderator_dae.py`**: Added per-browser `_rectify_backoff_state` (`5m -> 15m -> 60m` 3-strike circuit breaker within `YT_RECTIFY_RELAPSE_WINDOW_SEC=900`, stopping the 55-restart `studio_source_unverified` storm that hit `UnDaoDu` 35x and `antifaFM` 22x); reset strike count on healthy cycle completion (`error_count == 0`); called `no_quota_checker.record_false_live_video(video_id, target_channel_id)` when authenticated resolution yields no `activeLiveChatId`; replaced inverted `idle_sleep = max(120, interval_seconds // 3)` with escalating `012` human idle backoff (`1.25x -> 1.75x -> 2.5x`, cap `YT_IDLE_MAX_SLEEP_SEC=2700`, ±20% jitter) plus ±20% jitter on normal cycle sleep. WSP 15, 22, 50, 77, 91, 97.
+
+## 2026-12-28 — Non-Destructive Edge Studio Handle Focus Under `VerificationGate` (`YT-DAE-S21c`)
+
+- **`src/multi_channel_coordinator.py`**: Switched `_run_edge_engagement` to focus the active `studio.youtube.com` window handle without calling `.close()` on Edge 159's internal `type='other'` pre-render NTP handle (`VerificationGate.execute` probes `current_window_handle` before dispatching `SWITCH_TO_WINDOW`, so closing the active handle first caused `NoSuchWindowException` -> `verification_observation_unavailable`). WSP 15, 22, 91, 97.
+
+## 2026-12-28 — Edge Studio Tab Focus & Automatic MSN/NTP Tab Pruning (`YT-DAE-S21`)
+
+- **`src/multi_channel_coordinator.py`**: Added post-attach Studio window focus and automatic `ntp.msn.com` / `edge://newtab` / `about:blank` tab closure in `_run_edge_engagement` (using `urlsplit(...).hostname`) so Edge comment engagement never hits `VerificationHandoff("verification_observation_unavailable")` on an auxiliary Edge startup tab. WSP 15, 22, 91, 97.
+
+## 2026-12-28 — Canonical Unresponded Filter on Inbox Verification & Subprocess Local Comment Timeout Propagation (`YT-DAE-S20`)
+
+- **`src/auto_moderator_dae.py`, `src/engagement_runner.py`**: Updated `_verify_studio_inbox_clear` to navigate with `STUDIO_FILTER` (`SORT_BY_NEWEST` + `COMMENT_CATEGORY_NOT_ENGAGED`) when not already on the channel inbox, and propagated `YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC=25` / `YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC=20` defaults to `run_skill.py` comment engagement subprocesses. WSP 15, 22, 91, 97.
+
+## 2026-12-28 — Idle Studio Subpage Rectification, Closed-Browser CDP Auto-Relaunch & 15m Unlimited Comment Slice (`YT-DAE-S19`)
+
+- **`src/studio_stall.py`**: Extended `rectify_safe_studio_stall` to auto-relaunch Edge (`:9223`) or Chrome (`:9222`) once via `launch_edge` / `launch_chrome` when `cdp_targets_unavailable` (`YT_AUTO_RELAUNCH_STALLED_BROWSER=true`), and added Case D so clean non-channel Studio subpages (such as `/post/<id>/comments/inbox` left open with zero active dialog or reply draft) return cleanly to `https://studio.youtube.com/`.
+- **`src/engagement_runner.py`, `src/community_monitor.py`**: Lowered default `COMMUNITY_UNLIMITED_TIMEOUT` from `3600s` to `900s` (`15m`) so 24/7 channel rotation never stalls for an hour on a single channel pass. WSP 15, 22, 84, 91, 97.
+
+## 2026-12-27 — `stop_active("scheduling")` Scope Alignment & Owned Worker Settlement Under `browser_lock` (`YT-DAE-S17b`)
+
+- **`src/auto_moderator_dae.py`**: Aligned `_execute_video_lab_daily_feeder_phase` deferral check from `stop_active("youtube")` (not in `automation_gates.stop_active`'s allowed scope tuple, causing fail-closed `True`) to `stop_active("scheduling") or stop_active("global")`; passed canonical `browser_name` (`"chrome"` / `"edge"`) to `studio_handoff` (distinguishing internal `"operator_edit"` transfers from foreign `012` drafts inside the worker); and added an owned `threading.Event` `stop_event` + `asyncio.shield` worker settlement loop so `browser_lock` never releases while the `to_thread` worker is still unwinding after `TimeoutError` or P0 `CancelledError`. WSP 22, 91, 97.
+
+## 2026-12-27 — Autonomous Video Creation Lab `PHASE 2.5` Hook & Studio `"Welcome"` Promo Dialog Auto-Dismissal (`YT-DAE-S17`)
+
+- **Per-Browser Video Creation Lab Execution & DAE Auto-Governor (`src/auto_moderator_dae.py`, `main.py`)**: Added `AutoModeratorDAE._execute_video_lab_daily_feeder_phase` (`PHASE 2.5`) inside `_browser_engagement_loop`, invoking `run_daily_feeder_cycle(browser=browser_name, upload_to_studio=True, acquire_missing_pc_video=True)` under `browser_lock` without binding `_active_studio` so `studio_dom_uploader` / `studio_dom_scheduler` own their `OperatorCommandQueue` lease cleanly, deferring on `stop_active("youtube"|"global")`, active `OperatorCommandQueue.studio_handoff`, or P0 live chat, and defaulting `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED=auto` in `main.py:monitor_youtube` so the DAE dynamically turns Video Creation Lab ON/OFF per channel.
+- **Passive Studio Onboarding Promo Dismissal & Glic Target Filtering (`src/ooda_activity_signal.py`, `src/studio_stall.py`)**: Added `is_glic_or_internal_browser_url` and `dismiss_passive_studio_promo_dialogs` (strictly allowlisted for input-free Studio welcome promos such as `ytcp-dialog#welcome-dialog` -> `"Continue"`), integrating it into `rectify_safe_studio_stall` so onboarding modals on saved editors do not hold Edge (`:9223`) as `unsaved_editor_draft_or_dialog` while preserving all real `012` drafts and action modals fail-closed. WSP 10, 15, 22, 50, 62, 84, 91, 97.
+
+## 2026-12-27 — Passive COPPA Help Tab Cleanup, 0-Page CDP Recovery & Non-Comment Sibling Channel Pivot (`YT-DAE-S15`)
+
+- **Passive Auxiliary Tab Cleanup (`src/ooda_activity_signal.py`, `src/studio_stall.py`)**: Added `is_passive_auxiliary_tab_url` and `close_passive_auxiliary_tabs` to auto-close Studio-spawned `https://support.google.com/youtube/*` COPPA `"made for kids"` help video tabs and browser NTP tabs (`ntp.msn.com`, `chrome://newtab`, `edge://newtab`) while failing closed on any editor, auth, or operator watch tab.
+- **0-Page Chrome `:9222` Recovery & Non-Comment Channel Pivot (`src/studio_stall.py`, `src/multi_channel_coordinator.py`)**: Enabled `rectify_safe_studio_stall` to spawn a Studio tab via `open_devtools_page(port)` when only background `glic` targets exist, and added `_pivot_off_non_comment_channel_if_needed` so browsers stranded on `comments=False` or COPPA `made_for_kids: True` channels (`Us Story Time`, `HornetHunter.com`) switch via `TarsAccountSwapper` to their same-section `comments=True` sibling channel; added COPPA defense-in-depth exclusion in `_get_ordered_accounts_by_browser`. WSP 15, 22, 50, 84, 91, 97.
+
+## 2026-12-26 — WSP 15 P0 Comment Precedence, Fair Live-Priority Rotation & `!trump` Educational Fact Quiz Routing (`YT-DAE-S13` / `MAGADOOM-TRUMP-QUIZ-20261226`)
+
+- **WSP 15 P0 Comment Precedence (`src/auto_moderator_dae.py`, `main.py`, `src/community_monitor.py`)**: Enabled `YT_WSP15_COMMENTS_FIRST=true` in `main.py:monitor_youtube` so `_browser_engagement_loop` executes `PHASE 1: COMMENT ENGAGEMENT` (`P0, MPS=18`) at the top of every cycle before scheduling/indexing; recognized optional Long-Form `long_form_calendar_unqualified` / `no_unlisted_uploads` zero-error receipts as settled; and interleaved `CommunityMonitor.get_next_channel()` fairly between `live_channel_priority` and non-live channels so 24/7 radio streams never starve `Move2Japan` or `UnDaoDu`.
+- **`!trump` & `/trump` Public-Record Fact Quiz Routing (`src/command_handler.py`, `src/message_processor.py`)**: Added exact case-insensitive `!trump` and `/trump` command detection (`!trump`, `/trump`, `!trump 1..4`, `!trump leaderboard`) without triggering MAGA moderation or matching unrelated prefixes (`!trumpet`); unshadowed `/quizboard` and `/quizleader` ahead of `/quiz`; eliminated `!1..4` double flood-counting via `_skip_flood_check=True`; and allowed explicit commands past `YT_LIVECHAT_ENGAGE_MODS_ONLY` so `CommandHandler` enforces its subscriber/mod/owner gate uniformly. WSP 15, 22, 50, 77, 84, 91, 97.
+
+## 2026-12-26 — Exact Studio `Oops` Detection, Non-Blocking 24/7 Radio LiveChat Deferral, Passive Multi-Tab Dedup & `save_pending` Self-Discard (`YT-DAE-S12`)
+
+- Enhanced existing `src/ooda_activity_signal.py` (`is_studio_permission_oops_page`, `should_live_chat_defer_studio`, `deduplicate_passive_studio_tabs`, `try_discard_own_save_pending_draft`) and delegated `multi_channel_coordinator._is_oops_page`, `AutoModeratorDAE._try_rectify_stalled_browser`, and `studio_stall.rectify_safe_studio_stall` / `supervise_studio` to it (WSP 84).
+- Eliminates false-positive `[OOPS] Permission error` aborts on `Move2Japan` when video titles contain `"Troops"`, `"Loops"`, `"Whoops"`, or `"Oops"` (`"oops"` substring match), prevents 24/7 HTTP-polled radio/stream LiveChat from freezing Chrome (`:9222`) and Edge (`:9223`) YouTube Studio supervision, deduplicates passive session-restored `/comments/inbox` Studio tabs (`studio_tab_ambiguous` on Edge), and discards interrupted DAE-owned `save_pending` drafts verified by exact `draft_sha256` while keeping any `012` edit fail-closed. WSP 15, 22, 62, 84, 91, 97.
+
+## 2026-12-25 — Multi-Tab Studio Window Binding, Cold New-Tab Recovery & Active `StudioActivity` Non-Stall Guard (`YT-DAE-S11b`/`S12`)
+
+- Switched `rectify_safe_studio_stall` (`src/studio_stall.py`) to filter `/glic` side-panel targets, bind explicitly to `studio_pages[0]["id"]` when non-Studio browser tabs coexist alongside the single Studio tab, and navigate freshly restarted single-newtab browsers (`chrome://newtab` / `edge://newtab` / `about:blank`) to `https://studio.youtube.com/`; prevented active non-stalled `StudioActivity` sessions from being misclassified as `"held"` stalls in `YouTubeDAEHeartbeat._evaluate_loop_stalls` (`src/youtube_dae_heartbeat.py`); and honored `YT_AI_MONITORING_ENABLED` in `main.py:monitor_youtube`. WSP 15, 22, 91, 97.
+
+## 2026-12-25 — DAEmon Stall Auto-Rectification, CRITICAL Escalation, Fix Tracking & 6-Process Boot Schema (`YT-DAE-S11`)
+
+- **Safe Studio Stall Auto-Rectifier (`src/studio_stall.py`, `src/auto_moderator_dae.py`)**: Added `rectify_safe_studio_stall` and wired it into the 60s `AutoModeratorDAE` supervisor loop under `_browser_locks`. Auto-heals Studio `Oops` Brand-Account URL/cookie mismatches (`https://studio.youtube.com/` redirect), clean stranded `/videos/upload` catalogs, and clean saved editors while strictly preserving unsaved `012` drafts, active modals, auth pages, and `OperatorCommandQueue` handoffs.
+- **Escalating Heartbeat & Monitor Patterns (`src/youtube_dae_heartbeat.py`, `skillz/youtube_daemon_monitor.json`)**: Tracked per-browser stall durations (`stalled_browsers`), escalated persistent stalls (`>= YT_DAEMON_STALL_CRITICAL_SECONDS`, default `300s`) to `HeartbeatStatus.CRITICAL` (`total_errors_detected`), recorded autonomous supervisor recoveries via `record_fix_applied` (`total_fixes_applied`), projected compact `spool_memex` into `youtube_dae_heartbeat.jsonl`, and added `studio_stall_or_handoff` (`WSP 15 P0/17`) to `youtube_daemon_monitor.json`.
+- **6-Process Boot Schema & Timeout Settlement (`src/auto_moderator_dae.py`)**: Executed `run_dae_process_schema_audit` at supervisor boot and treated `complete_channel_timeout` / `no_unlisted_recent` skipped channel receipts as settled so sibling channels continue into Phase 2 Video Indexing. WSP 15, 22, 77, 84, 91, 97.
+
+## 2026-12-24 — Honest browser-loop heartbeat degradation & `pipe_target_met` phase settlement
+
+- Tracked per-browser loop states (`running` vs `operator_handoff_required`/`held`) in `AutoModeratorDAE._browser_loop_states` and surfaced `browser_loops` in `YouTubeDAEHeartbeat`, degrading heartbeat status from `healthy` to `warning` whenever any browser loop is held or awaiting review.
+- Recognized `status="pipe_target_met"` (`>= 20` scheduled items in pipe) as a settled scheduling state in `_browser_engagement_loop` so Phase 2 Ask Studio Indexing & M2M enhancement runs automatically once the scheduling floor is met. WSP 15, 22, 91, 97.
+
+## DAEmon pulse and DAE recovery — 2026-12-24
+
+Activated telemetry during Studio work independently of optional AI monitoring. The DAE supervises the original browser and requests a read-only UI-TARS observation on a stall. Retain expired attempt records with replay protection. Serialize read-only AI analysis off the browser event loop. Keep writing the DAEmon pulse while it runs. Following a UI-TARS check the DAE rereads both pulse age and activity progress before it can hold the lane.
+
+## 2026-12-24 — YouTube DAE repair and local review
+
+## 2026-12-24 — Studio repair evidence
+
+Rotation failures now reach the local review queue. The supervisor retains deferred-channel status so an operator or live-session pause can stay eligible for resumption. The published index worker now inspects per-channel pass errors and failed-video counts before signaling completion.
+
+Browser workers now emit one structured Studio stall on entry to a blocked phase. The observation contains the browser, phase and available native outcome. The operator review queue is local.
+
 ## 2026-11-10 — Explicit recorded source and exact-request intake
 
 Extend the existing stream action with paired closed recorded-source/first-test

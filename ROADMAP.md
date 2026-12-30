@@ -6,6 +6,14 @@ Planning baseline: main `fb58e5279673ef9de30735ccfedc8001c3bb79d6`, audited 2026
 
 This is a planning artifact. No work packet in this document or `docs/roadmaps/rsi_swarm_backlog.json` is an executable authorization. Compile each packet into the existing admitted work-order/job contracts after reconciling the active lane and exact source state. Do not introduce a second scheduler or reinterpret planning metadata as signed authority.
 
+## YouTube coverage, archive discovery and learning — 2026-12-24
+
+The YouTube DAE prioritizes verified Shorts coverage before routine indexing. DAEmon reports progress. UI-TARS can inspect a bounded control. The DAE owns the decision to stop or resume its browser. Keep unresolved writes and human review with their original owner.
+
+1. [Scheduling](modules/platform_integration/youtube_shorts_scheduler/ROADMAP.md) measures confirmed future inventory by channel. Check required metadata on the video, verify the saved schedule independently and retain the result across restarts.
+2. [Indexing](modules/ai_intelligence/video_indexer/ROADMAP.md) links answers, authored copy, timed evidence and cross-channel remix candidates to a canonical source. The indexer owns ranking. Video Lab consumes reviewed excerpts.
+3. [Digital Twin](modules/ai_intelligence/digital_twin/ROADMAP.md) should retrieve evidence by subject and time. Compare exposure, retention and membership outcomes through the audience feedback owner before promoting a WRE change. This stage still needs measured follow-up.
+
 ## Authority and fast start
 
 Status: canonical **system planning and completion-gate authority** in this repository revision. Updated 2026-09-23. This replaces the old root system roadmap and module-wide rollup; it does not replace WSP requirements, current module contracts, or signed runtime policy.

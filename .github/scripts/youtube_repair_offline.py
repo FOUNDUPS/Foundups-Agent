@@ -32,9 +32,10 @@ SUITES = {
         'modules/communication/video_comments/tests/test_reply_visual_evidence.py')),
     'quality_stop': (68, '2a5ac5f9e9a8bd249f78ddf959a99e319a613df2b6a346749d49304f34f18b73', (
         'modules/communication/livechat/tests/test_comment_quality_stop.py',)),
-    'studio': (137, '012d0519ef03b757222bb16b021f3e297fd9b82908d251fdbce9391024f498d4', (
+    'studio': (138, 'c3aa7fe119035d5a01799ca376f0f4827e709b8748c093ebf7dc3c42c1e747d8', (
         'modules/communication/video_comments/tests/test_studio_row_identity.py',
-        'modules/communication/video_comments/tests/test_reply_editor_input.py')),
+        'modules/communication/video_comments/tests/test_reply_editor_input.py',
+        SCHEDULER_TESTS + 'test_native_detail_controls.py')),
     'startup': (185, 'f0bb505c605a5e9d7ca810589a2033ed842248350578196f46c326772776c2dc', (
         'modules/infrastructure/dependency_launcher/tests/test_llmster_startup_fallback.py',
         'modules/infrastructure/shared_utilities/tests/test_local_model_selection.py',
@@ -46,19 +47,19 @@ SUITES = {
         'modules/ai_intelligence/ai_overseer/tests/test_wsp_framework_sentinel.py',
         'modules/infrastructure/cli/tests/test_console_prompt.py',
         'modules/communication/moltbot_bridge/tests/test_supervisor_model_startup.py')),
-    'inventory': (102, 'dc14189b4474df1d2f62cb18858206d861078fabad24de6451d242aeb098ef49', (
+    'inventory': (113, 'b02108132d0adb48a482c0985e544b07251b19029b7612d606f3b27567a0b564', (
         SCHEDULER_TESTS + 'test_scheduled_inventory.py',
         SCHEDULER_TESTS + 'test_visibility_filter_enforcement.py',
         SCHEDULER_TESTS + 'test_schedule_audit_breadcrumb.py')),
     'rotation': (35, '664830788a43165c40b0166e2f7736d63cc06e1f73346db9b1d1f2cb1a0bc07d', (
         SCHEDULER_TESTS + 'test_schedule_rotation_fairness.py',)),
-    'directives': (115, 'b22273c0c12e48318caadaa17a3e2a3385089ed600688a1f9024411e9bbe05b3', (
+    'directives': (124, '3c02a7200c6850d6245b253167d2ea1da7e16afb2424a5b4a7a25ff44fcdaff0', (
         SCHEDULER_TESTS + 'test_presave_audit.py',
         SCHEDULER_TESTS + 'test_video_policy_consumers.py',
         SCHEDULER_TESTS + 'test_video_policy_save_readback.py',
         SCHEDULER_TESTS + 'test_video_policy_inline.py',
         'modules/communication/youtube_shorts/tests/test_operator_upload_policy.py')),
-    'calendar': (283, '6f023a55efaa1140f8efee0c5f4e0cdfdb4c5142859be4fb022d691be91c2dd8', (
+    'calendar': (297, 'fe59f307eba2ca917449872a4006718dfbc6f52bb23bf42ade4d1826129f5171', (
         'modules/communication/livechat/tests/test_operator_stream_schedule.py',
         'modules/communication/livechat/tests/test_operator_recorded_stream_schedule.py',
         SCHEDULER_TESTS + 'test_stream_schedule_calendar.py',
@@ -67,6 +68,8 @@ SUITES = {
 
 # Reviewed literals only; no caller-provided JavaScript or runtime browser.
 NODE_FIXTURES = {
+    SCHEDULER_TESTS + 'test_native_detail_controls.py':
+        ('DETAIL_DOM', 'ae8c7ec3b64bd337b0d18bc9c764efd60c63ab6d39f15e96676a8564984a2154'),
     'modules/communication/video_comments/tests/test_studio_row_identity.py':
         ('STUDIO_DOM', 'c93324766519e5b7d15a60990df6c816ba12cee04fcad5b6e0436147f1350e5c'),
     'modules/communication/video_comments/tests/test_reply_editor_input.py':

@@ -17,10 +17,11 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .content_generator import validated_video_evidence
 
@@ -28,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 INDEX_BLOCK_HEADER = "0102 DIGITAL TWIN INDEX v1"
+RSI_COHORT_FILENAME = "_rsi_view_cohort.json"
 
 
 def _now_iso() -> str:
@@ -123,6 +125,30 @@ def get_index_json_path(*, channel_key: str, video_id: str, base_dir: Optional[P
     return base / channel_key.lower() / f"{video_id}.json"
 
 
+def extract_winning_channel_hashtags(
+    channel_key: str,
+    *,
+    base_dir: Optional[Path] = None,
+    max_tags: int = 2,
+) -> Tuple[str, ...]:
+    """Load persisted top-performer hashtags for a channel (used by Ask/M2M description weave)."""
+    if not isinstance(channel_key, str) or not channel_key.strip():
+        return ()
+    root = Path(base_dir) if base_dir is not None else get_index_base_dir()
+    path = root / channel_key.lower() / RSI_COHORT_FILENAME
+    if not path.exists():
+        return ()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    tags = data.get("winning_hashtags") if isinstance(data, dict) else None
+    if not isinstance(tags, list):
+        return ()
+    valid = [t for t in tags if isinstance(t, str) and re.fullmatch(r"#\w{2,40}", t)]
+    return tuple(valid[: max(0, int(max_tags))])
+
+
 def load_index_json(*, channel_key: str, video_id: str, base_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     path = get_index_json_path(channel_key=channel_key, video_id=video_id, base_dir=base_dir)
     if not path.exists():
@@ -160,10 +186,11 @@ class EnsureIndexResult:
     error: Optional[str] = None
 
 
-def _extract_topics_from_title(title: str) -> List[str]:
+def _extract_topics_from_title(title: str, *, default_topics: Optional[List[str]] = None) -> List[str]:
     """Extract meaningful topics from video title using keyword detection."""
+    fallback = list(default_topics) if default_topics else ["FFCPLN", "Music"]
     if not title:
-        return ["FFCPLN", "Music"]
+        return fallback
 
     title_lower = title.lower()
     detected: List[str] = []
@@ -188,16 +215,19 @@ def _extract_topics_from_title(title: str) -> List[str]:
         "deport": "Immigration",
         "protest": "Protest",
         "raid": "ICE Raids",
+        "story": "Storytime",
+        "kids": "KidsStories",
+        "hornet": "HornetHunter",
+        "wasp": "NatureDocumentary",
     }
 
     for keyword, topic in topic_keywords.items():
         if keyword in title_lower and topic not in detected:
             detected.append(topic)
 
-    # Ensure we have at least the defaults
     if not detected:
-        detected = ["FFCPLN", "Music"]
-    elif "FFCPLN" not in detected:
+        detected = list(fallback)
+    elif fallback and fallback[0] == "FFCPLN" and "FFCPLN" not in detected:
         detected.insert(0, "FFCPLN")
 
     return detected[:5]  # Max 5 topics
@@ -255,12 +285,33 @@ def create_stub_index_json(
     }
 
     channel_lower = (channel_key or "").lower()
-    default_cats, summary_prefix = channel_defaults.get(channel_lower, (["FFCPLN", "Music", "Shorts"], "FFCPLN short"))
+    if channel_lower in channel_defaults:
+        default_cats, summary_prefix = channel_defaults[channel_lower]
+    else:
+        try:
+            from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
+            reg = get_channel_by_key(channel_lower) or {}
+        except Exception:
+            reg = {}
+        reg_name = str(reg.get("name") or channel_key or "Channel").strip()
+        reg_shorts = reg.get("shorts") or {}
+        reg_tpl = str(reg_shorts.get("description_template") or "").strip().lower()
+        reg_tag = str(reg_shorts.get("description_hashtag") or "").strip().lstrip("#")
+        if reg_shorts.get("made_for_kids") is True:
+            base_tag = reg_tag or _sanitize_hashtag(reg_name) or "StoryTime"
+            default_cats = [base_tag, "Storytime", "Kids", "Shorts"]
+            summary_prefix = f"{reg_name} story short"
+        elif reg_tpl and reg_tpl != "ffcpln":
+            base_tag = reg_tag or _sanitize_hashtag(reg_name) or "Shorts"
+            default_cats = [base_tag, "Documentary", "Shorts"]
+            summary_prefix = f"{reg_name} short"
+        else:
+            default_cats, summary_prefix = (["FFCPLN", "Music", "Shorts"], "FFCPLN short")
 
     cats = categories[:] if categories else default_cats
 
     # Extract topics from title for richer metadata
-    tops = topics[:] if topics else _extract_topics_from_title(title)
+    tops = topics[:] if topics else _extract_topics_from_title(title, default_topics=default_cats[:2])
 
     # Generate key point from title for description context
     key_points = _generate_key_point_from_title(title)
@@ -414,7 +465,7 @@ def build_topic_hashtags(index_json: Dict[str, Any], *, max_tags: int = 5) -> Li
 
     tags: List[str] = []
     for t in topics:
-        if not isinstance(t, str):
+        if not isinstance(t, str) or "highlight" in t.casefold():
             continue
         ht = _sanitize_hashtag(t)
         if ht:
@@ -556,6 +607,142 @@ class MetadataContext:
     used_index: bool
 
 
+def _weave_ask_hashtags(
+    description: str,
+    payload: str,
+    channel_key: str,
+    *,
+    original_title: str = "",
+    original_description: str = "",
+    rsi_enhance: bool = False,
+    base_dir: Optional[Path] = None,
+    content_type: str = "short",
+) -> str:
+    """Weave topic + winning channel hashtags + channel tags before [Ask Studio video index ...]
+    when authoring a missing/placeholder description, repairing a Highlight clip, during RSI low-view
+    enhancement, or when YT_SCHEDULER_INDEX_TOPIC_HASHTAGS=true / YT_STUDIO_SEO_ENHANCE=1.
+    Never mutates human-authored descriptions otherwise.
+    """
+    prefix = "[Ask Studio video index "
+    if prefix not in description:
+        return description
+    from modules.ai_intelligence.video_indexer.src.ask_answer import manually_pasted_answer
+    from modules.ai_intelligence.video_indexer.src.copy_review import (
+        _ADVERTISER_UNSAFE_TAG_TOKENS,
+        seo_enhance_enabled,
+    )
+    from .video_policy import is_highlight_title, is_studio_highlight_placeholder
+    original_head, _, original_index = (original_description or "").partition(prefix)
+    _, _, original_tail = original_index.partition("[/Ask Studio video index]")
+    if manually_pasted_answer(original_head, payload) or manually_pasted_answer(original_tail, payload):
+        return description
+
+    raw_orig = (original_head + original_tail).strip()
+    authored_missing = not raw_orig or raw_orig.casefold() in {"n/a", "tbd", "description", "none"}
+    seo_explicitly_off = os.getenv("YT_STUDIO_SEO_ENHANCE", "").strip().lower() in {"0", "false", "no", "off"}
+    highlight_repair = (
+        is_studio_highlight_placeholder(original_title or "")
+        or (not seo_explicitly_off and is_highlight_title(original_title or ""))
+    )
+    explicit_opt_in = (
+        os.getenv("YT_SCHEDULER_INDEX_TOPIC_HASHTAGS", "false").lower() in ("1", "true", "yes")
+        or seo_enhance_enabled()
+    )
+    if not (authored_missing or highlight_repair or rsi_enhance or explicit_opt_in):
+        return description
+
+    try:
+        answer = json.loads(payload)
+    except ValueError:
+        return description
+    is_kids_ch = False
+    ch: Dict[str, Any] = {}
+    try:
+        from modules.infrastructure.shared_utilities.youtube_channel_registry import (
+            get_channel_by_key,
+            is_coppa_kids_channel,
+        )
+        ch = get_channel_by_key(channel_key) or {}
+        is_kids_ch = is_coppa_kids_channel(channel_key=channel_key, channel_entry=ch)
+    except Exception:
+        ch = {}
+        is_kids_ch = (ch.get("shorts") or {}).get("made_for_kids") is True
+
+    tags: List[str] = []
+    for topic in (answer.get("topics") or ()):
+        if not isinstance(topic, str) or "highlight" in topic.casefold():
+            continue
+        clean = _sanitize_hashtag(topic)
+        if len(clean) < 2:
+            continue
+        if is_kids_ch and any(bad in clean.casefold() for bad in _ADVERTISER_UNSAFE_TAG_TOKENS):
+            continue
+        tags.append(f"#{clean}")
+        if len(tags) >= 3:
+            break
+    topic_count = len(tags)
+    winners = [
+        wtag
+        for wtag in extract_winning_channel_hashtags(channel_key, base_dir=base_dir, max_tags=2)
+        if not (is_kids_ch and any(bad in wtag.casefold() for bad in _ADVERTISER_UNSAFE_TAG_TOKENS))
+    ]
+    try:
+        ch_tag = str(
+            ch.get("description_hashtag")
+            or (ch.get("shorts") or {}).get("description_hashtag")
+            or ""
+        ).strip()
+        if ch_tag:
+            for token in ch_tag.split():
+                clean = _sanitize_hashtag(token.lstrip("#"))
+                if len(clean) >= 2:
+                    tags.append(f"#{clean}")
+        elif is_kids_ch:
+            tags.append("#KidsStories")
+        elif isinstance(ch.get("name"), str) and ch.get("name").strip():
+            clean_name = _sanitize_hashtag(ch["name"])
+            if len(clean_name) >= 2:
+                tags.append(f"#{clean_name}")
+    except Exception:
+        pass
+    if content_type != "upload":
+        tags.append("#Shorts")
+    # Reserve format/channel slots, then render in the existing topic, cohort,
+    # channel, format order so posts that already fit retain their tag line.
+    priority = dict.fromkeys(tag.casefold() for tag in [*tags, *winners])
+    selected = set(list(priority)[:6])
+    tags[topic_count:topic_count] = winners
+
+    head, sep, tail = description.partition(prefix)
+    _, _, after_index = tail.partition("[/Ask Studio video index]")
+    existing_lower = {t.casefold() for t in (head + " " + after_index).split() if t.startswith("#")}
+    deduped: List[str] = []
+    for tag in tags:
+        key = tag.casefold()
+        if key in selected and key not in existing_lower:
+            deduped.append(tag)
+            existing_lower.add(key)
+    if not deduped:
+        return description
+    tag_line = " ".join(deduped)
+    candidate = f"{head.rstrip()}\n\n{tag_line}\n\n{sep}{tail}" if head.strip() else f"{tag_line}\n\n{sep}{tail}"
+    if len(candidate.encode("utf-16-le")) // 2 > 5000:
+        return description
+    return candidate
+
+
+def _finalize_metadata_context(channel_key: str, new_title: str, new_description: str) -> MetadataContext:
+    """Apply COPPA child-safe sanitization when channel_key is a made_for_kids channel."""
+    try:
+        from modules.infrastructure.shared_utilities.youtube_channel_registry import is_coppa_kids_channel
+        if is_coppa_kids_channel(channel_key=channel_key):
+            from modules.ai_intelligence.video_indexer.src.copy_review import sanitize_coppa_kids_metadata
+            new_title, new_description = sanitize_coppa_kids_metadata(new_title, new_description)
+    except Exception:
+        pass
+    return MetadataContext(new_title=new_title, new_description=new_description, used_index=True)
+
+
 def build_index_metadata_context(
     *,
     channel_key: str,
@@ -565,6 +752,8 @@ def build_index_metadata_context(
     inform_title: bool = False,
     enhance_description: bool = True,
     base_dir: Optional[Path] = None,
+    rsi_enhance: bool = False,
+    content_type: str = "short",
 ) -> Optional[MetadataContext]:
     """
     PURE, read-only context builder (Phase 1 decoupling).
@@ -589,6 +778,92 @@ def build_index_metadata_context(
     if not isinstance(idx, dict):
         # Artifact missing -> caller skips enhancement (does NOT index now).
         return None
+
+    metadata = idx.get("metadata")
+    origin = metadata.get("provenance") if isinstance(metadata, dict) else None
+    if isinstance(origin, dict) and origin.get("capture") == "settled_studio_edit_answer":
+        from modules.ai_intelligence.video_indexer.src.ask_answer import description_payload, indexed_description
+        try:
+            payload = description_payload(idx, video_id, channel_key)
+            from modules.ai_intelligence.video_indexer.src.copy_review import (
+                audit_video_seo,
+                clip_title_suggestion,
+                compose_seo_copy,
+                current_review,
+                replacement_copy,
+                review_enabled,
+                seo_enhance_enabled,
+            )
+            from .video_policy import is_highlight_title, is_studio_highlight_placeholder
+            if enhance_description and review_enabled():
+                from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
+                native = (get_channel_by_key(channel_key) or {}).get("id")
+                reason = current_review(native, video_id, original_title, base_description,
+                                        db_path=(base_dir or get_index_base_dir()) / "metadata.sqlite3")
+                if reason in {"same_fields", "reused_pair"}:
+                    new_title, body = replacement_copy(original_title, base_description, payload, video_id)
+                    body = _weave_ask_hashtags(
+                        body, payload, channel_key, original_title=original_title,
+                        original_description=base_description,
+                        rsi_enhance=rsi_enhance, base_dir=base_dir, content_type=content_type,
+                    )
+                    return _finalize_metadata_context(channel_key, new_title, body)
+                if reason:
+                    return None
+            inherited_title = is_studio_highlight_placeholder(original_title or "")
+            seo_explicitly_off = os.getenv("YT_STUDIO_SEO_ENHANCE", "").strip().lower() in {"0", "false", "no", "off"}
+            orig_is_highlight = (not seo_explicitly_off) and (
+                inherited_title or is_highlight_title(original_title or "")
+            )
+            if (enhance_description or orig_is_highlight) and (seo_enhance_enabled() or rsi_enhance or orig_is_highlight):
+                seo_issues = audit_video_seo(
+                    original_title,
+                    base_description,
+                    video_id=video_id,
+                    content_type=content_type,
+                    index=idx,
+                )
+                if orig_is_highlight or (set(seo_issues) - {"seo_creation_fields_missing"}):
+                    try:
+                        seo_title, seo_desc = compose_seo_copy(
+                            original_title,
+                            base_description,
+                            payload,
+                            video_id,
+                            content_type=content_type,
+                            seo_issues=seo_issues,
+                            allow_title_upgrade=bool(inform_title or seo_enhance_enabled() or rsi_enhance or orig_is_highlight),
+                            allow_description_upgrade=bool(enhance_description or orig_is_highlight),
+                            channel_key=channel_key,
+                        )
+                        seo_desc = _weave_ask_hashtags(
+                            seo_desc,
+                            payload,
+                            channel_key,
+                            original_title=original_title,
+                            original_description=base_description,
+                            rsi_enhance=rsi_enhance,
+                            base_dir=base_dir,
+                            content_type=content_type,
+                        )
+                        return _finalize_metadata_context(channel_key, seo_title, seo_desc)
+                    except ValueError:
+                        pass
+            new_title = original_title
+            if inherited_title:
+                new_title = clip_title_suggestion(original_title, json.loads(payload).get("suggested_title"))
+            if enhance_description:
+                description = indexed_description(base_description, payload, video_id)
+                description = _weave_ask_hashtags(
+                    description, payload, channel_key, original_title=original_title,
+                    original_description=base_description,
+                    rsi_enhance=rsi_enhance, base_dir=base_dir, content_type=content_type,
+                )
+            else:
+                description = base_description
+        except ValueError:
+            return None
+        return _finalize_metadata_context(channel_key, new_title, description)
 
     evidence = validated_video_evidence(idx, video_id)
     if evidence is None:
@@ -639,11 +914,7 @@ def build_index_metadata_context(
         logger.info("[INDEX-WEAVE] Metadata exceeds platform limits for %s", video_id)
         return None
 
-    return MetadataContext(
-        new_title=new_title,
-        new_description=new_description,
-        used_index=True,
-    )
+    return _finalize_metadata_context(channel_key, new_title, new_description)
 
 
 def update_index_after_schedule(

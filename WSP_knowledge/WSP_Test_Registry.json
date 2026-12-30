@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 1969,
+  "total_tests": 2005,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -4030,6 +4030,19 @@
       "description": "Tests for pfMALL YouTube Discovery module.\n\nTests:\n- Input parsing and validation\n- Proposal formatting\n- FoundUp matching logic\n- Duplicate suppression"
     },
     {
+      "id": "test::modules::ai_intelligence::pfmall_discovery::tests::test_fractal_video_discoverability",
+      "path": "modules/ai_intelligence/pfmall_discovery/tests/test_fractal_video_discoverability.py",
+      "owner": "modules/ai_intelligence/pfmall_discovery",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-pfmall-discovery-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Tests for Indexing -> Fractal Mall Video & Cutaway Clip Discoverability (S10)."
+    },
+    {
       "id": "test::modules::ai_intelligence::post_meeting_feedback::tests::test_post_meeting_feedback",
       "path": "modules/ai_intelligence/post_meeting_feedback/tests/test_post_meeting_feedback.py",
       "owner": "modules/ai_intelligence/post_meeting_feedback",
@@ -4642,6 +4655,32 @@
       "description": "Tests for the video indexing typed SKILLz/ACTION SURFACE (Phase 1).\n\nNO live browser: StudioAskIndexer / its driver / ask_about_video and the\ndae_dependencies connect helpers are mocked. Asserts the single_video action\nroutes ONLY to ask_about_video and provably never calls GeminiVideoAnalyzer,\nthe Shorts Scheduler, or any metadata-mutation / publish / schedule path.\n\nWSP Compliance:\n    WSP 5/6: Test coverage + audit\n    WSP 72: Module Independence (no cross-module live calls)\n    WSP 84: Code "
     },
     {
+      "id": "test::modules::ai_intelligence::video_indexer::tests::test_archive_discovery",
+      "path": "modules/ai_intelligence/video_indexer/tests/test_archive_discovery.py",
+      "owner": "modules/ai_intelligence/video_indexer",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-video-indexer-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Public view evidence is channel scoped and grants no publication authority."
+    },
+    {
+      "id": "test::modules::ai_intelligence::video_indexer::tests::test_ask_m2m_hashtags_and_tars_validation",
+      "path": "modules/ai_intelligence/video_indexer/tests/test_ask_m2m_hashtags_and_tars_validation.py",
+      "owner": "modules/ai_intelligence/video_indexer",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-video-indexer-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Layer 2 tests: Ask Studio topic-hashtag + M2M SEO weave and UI-TARS editor validation."
+    },
+    {
       "id": "test::modules::ai_intelligence::video_indexer::tests::test_audio_label_observe",
       "path": "modules/ai_intelligence/video_indexer/tests/test_audio_label_observe.py",
       "owner": "modules/ai_intelligence/video_indexer",
@@ -4666,6 +4705,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Test real analyzer conversion without YouTube requests or model downloads."
+    },
+    {
+      "id": "test::modules::ai_intelligence::video_indexer::tests::test_clean_editor_and_upload_ask_layer8",
+      "path": "modules/ai_intelligence/video_indexer/tests/test_clean_editor_and_upload_ask_layer8.py",
+      "owner": "modules/ai_intelligence/video_indexer",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-video-indexer-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Layer 8 regressions: Long-Form upload Ask timeout scaling & stale catalog orphan recovery."
     },
     {
       "id": "test::modules::ai_intelligence::video_indexer::tests::test_gemini_video_analyzer",
@@ -4706,7 +4758,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Guard test: the auto_moderator scheduler order is comments -> index -> schedule.\n\nPhase 1 does NOT change the scheduler. This static assertion documents and\nlocks the existing PHASE 1 (comments) -> PHASE 2 (video indexing) ->\nPHASE 3 (shorts scheduling) ordering so a future regression (index AFTER\nschedule) is caught. Re-ordering is deferred to INDEX_BEFORE_SHORTS_SCHEDULE_PHASE3.\n\nThis reads source text only - no live YouTube, no browser, no network."
+      "description": "Scheduling and its handoff precede routine indexing and comments.\n\nThe numbered phase labels are stable for readers of historic logs.\nRuntime order and uncertain saves are covered by test_browser_loop_phase2_indexing."
     },
     {
       "id": "test::modules::ai_intelligence::video_indexer::tests::test_integration_oldest_video",
@@ -4739,6 +4791,36 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Offline unit tests for LocalArchiveRetrievalPilot and DatasetBuilder fail-closed gates.\n\nUses 100% synthetic temporary fixtures (zero private transcripts, zero private paths,\nzero network calls, zero model downloads, zero media decoding or ASR)."
+    },
+    {
+      "id": "test::modules::ai_intelligence::video_indexer::tests::test_s14_no_ad_reframe_and_appeal",
+      "path": "modules/ai_intelligence/video_indexer/tests/test_s14_no_ad_reframe_and_appeal.py",
+      "owner": "modules/ai_intelligence/video_indexer",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-video-indexer-unit",
+      "capabilities": [
+        "network"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline unit regressions for YT-DAE-S14: 'No ad earnings' Ask Studio reframe + hashtags + Appeal."
+    },
+    {
+      "id": "test::modules::ai_intelligence::video_indexer::tests::test_s16_highlight_ask_seo",
+      "path": "modules/ai_intelligence/video_indexer/tests/test_s16_highlight_ask_seo.py",
+      "owner": "modules/ai_intelligence/video_indexer",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-video-indexer-unit",
+      "capabilities": [
+        "network"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "YT-DAE-S16 offline unit & regression tests: Ask Studio 'Highlight' title, description,\n0:00 chapter, and hashtag audit/repair across Phase 3 Scheduling & Phase 2 Indexing."
     },
     {
       "id": "test::modules::ai_intelligence::video_indexer::tests::test_selenium_navigation",
@@ -4925,6 +5007,22 @@
       "description": "Tests for STUDIO_ASK_GEMINI_READINESS_RETRY_PHASE1 final polish (SSREADY-POLISH).\n\nTwo focused additions on top of #836, each NON-VACUOUS (fails on the pre-polish\nbehavior):\n\n  (1) HEARTBEAT + NO-HANG BUDGET (WRE \"no hang actions\"):\n      - the readiness / answer-capture loops emit a periodic heartbeat log so an\n        operator/WRE sees the action is ALIVE (not hung). NON-VACUOUS: pre-polish\n        the loops emitted NO heartbeat line at all.\n      - a HARD total-runtime budget (monotonic) over"
     },
     {
+      "id": "test::modules::ai_intelligence::video_indexer::tests::test_studio_ask_seo_skill",
+      "path": "modules/ai_intelligence/video_indexer/tests/test_studio_ask_seo_skill.py",
+      "owner": "modules/ai_intelligence/video_indexer",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-video-indexer-unit",
+      "capabilities": [
+        "browser",
+        "network"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Unit tests for `studio_ask_seo` skill (SEO Title/Description Audit, Chapter Composer,\nRSI-cohort-aware Ask Studio prompt builder), Shorts->Long-Form Related Video matching,\nHigh-DPI Studio viewport + left-drawer recovery, and 24h/7d RSI Lift Ledger."
+    },
+    {
       "id": "test::modules::ai_intelligence::video_indexer::tests::test_studio_ask_shadow_dom",
       "path": "modules/ai_intelligence/video_indexer/tests/test_studio_ask_shadow_dom.py",
       "owner": "modules/ai_intelligence/video_indexer",
@@ -5058,6 +5156,32 @@
       "description": "Test scaffold for consent_engine; SPECIFIED_NOT_IMPLEMENTED.\n\nNo behavioral coverage exists yet. Production code is not imported during\ncollection. Replace the placeholders with behavioral assertions before removing\nthe scaffold marker and skip. SOURCE_MODULE is the intended future test subject."
     },
     {
+      "id": "test::modules::communication::headless_video_orchestrator::tests::test_antifafm_song_catalog_and_mv",
+      "path": "modules/communication/headless_video_orchestrator/tests/test_antifafm_song_catalog_and_mv.py",
+      "owner": "modules/communication/headless_video_orchestrator",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-headless-video-orchestrator-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline unit & FFmpeg integration tests for AntifaFM 300-song catalog & LEGO/clip MV factory."
+    },
+    {
+      "id": "test::modules::communication::headless_video_orchestrator::tests::test_blood_wasm_kernel",
+      "path": "modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py",
+      "owner": "modules/communication/headless_video_orchestrator",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-headless-video-orchestrator-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline contract, WSP 71 zero-import isolation, and differential parity tests for `yt_dae_kernel.wasm`."
+    },
+    {
       "id": "test::modules::communication::headless_video_orchestrator::tests::test_headless_video_orchestrator",
       "path": "modules/communication/headless_video_orchestrator/tests/test_headless_video_orchestrator.py",
       "owner": "modules/communication/headless_video_orchestrator",
@@ -5071,6 +5195,36 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Deterministic offline tests for headless_video_orchestrator and Antifa FM staging."
+    },
+    {
+      "id": "test::modules::communication::headless_video_orchestrator::tests::test_livestream_condenser",
+      "path": "modules/communication/headless_video_orchestrator/tests/test_livestream_condenser.py",
+      "owner": "modules/communication/headless_video_orchestrator",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-headless-video-orchestrator-unit",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline deterministic tests for livestream_condenser (S06-CONDENSE).\n\nSynthesizes local MP4 + JSON3 fixtures via FFmpeg with speech bursts, long dead-air gaps,\nmusic-tagged stretches, and TTS error messages \u2014 zero network, browser, or paid API calls."
+    },
+    {
+      "id": "test::modules::communication::headless_video_orchestrator::tests::test_video_lab_bridge",
+      "path": "modules/communication/headless_video_orchestrator/tests/test_video_lab_bridge.py",
+      "owner": "modules/communication/headless_video_orchestrator",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-headless-video-orchestrator-unit",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Deterministic offline tests for Video Lab bridge, editorial short assembler, and multi-act stitcher."
     },
     {
       "id": "test::modules::communication::intent_manager::tests::test_intent_manager",
@@ -6965,11 +7119,24 @@
       "description": "Test script to verify QWEN integration with YouTube DAE\nTests that QWEN intelligence features work without breaking existing functionality"
     },
     {
+      "id": "test::modules::communication::livechat::tests::test_s13_comments_memex_trump_quiz",
+      "path": "modules/communication/livechat/tests/test_s13_comments_memex_trump_quiz.py",
+      "owner": "modules/communication/livechat",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-livechat-unit-part-02",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Regression tests for YT-DAE-S13 (a/b/c/d) and MAGADOOM-TRUMP-QUIZ-20261226."
+    },
+    {
       "id": "test::modules::communication::livechat::tests::test_security_fix_toggle",
       "path": "modules/communication/livechat/tests/test_security_fix_toggle.py",
       "owner": "modules/communication/livechat",
       "suite_class": "unit",
-      "shard_id": "modules-communication-livechat-unit-part-02",
+      "shard_id": "modules-communication-livechat-unit-part-03",
       "capabilities": [
         "import_path_mutation"
       ],
@@ -7070,6 +7237,32 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Test stream detection without chat_id\nVerifies the fix for quota exhaustion scenarios"
+    },
+    {
+      "id": "test::modules::communication::livechat::tests::test_studio_heartbeat",
+      "path": "modules/communication/livechat/tests/test_studio_heartbeat.py",
+      "owner": "modules/communication/livechat",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-livechat-unit-part-03",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "DAEmon records progress. UI-TARS observes. Only the DAE requests a hold."
+    },
+    {
+      "id": "test::modules::communication::livechat::tests::test_studio_live_defer_and_oops_policy",
+      "path": "modules/communication/livechat/tests/test_studio_live_defer_and_oops_policy.py",
+      "owner": "modules/communication/livechat",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-livechat-unit-part-03",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline unit tests for YouTube Studio Oops false-positive guard & selective LiveChat deferral."
     },
     {
       "id": "test::modules::communication::livechat::tests::test_surgical_migration_live",
@@ -14466,6 +14659,22 @@
       "description": "Separate exact delivery evidence from optional visual locator observations."
     },
     {
+      "id": "test::modules::communication::video_comments::tests::test_s19_comment_engagement_and_memory",
+      "path": "modules/communication/video_comments/tests/test_s19_comment_engagement_and_memory.py",
+      "owner": "modules/communication/video_comments",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-video-comments-unit-part-02",
+      "capabilities": [
+        "network",
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Regression suite for YT-DAE-S19: Studio filter, DOM reaction state, moderator/chat memory, and 24/7 timeouts."
+    },
+    {
       "id": "test::modules::communication::video_comments::tests::test_studio_row_identity",
       "path": "modules/communication/video_comments/tests/test_studio_row_identity.py",
       "owner": "modules/communication/video_comments",
@@ -17311,6 +17520,21 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Tests for FoundUp score overlay schema, reconciliation, fail-closed public export, and simulator/shell integration."
+    },
+    {
+      "id": "test::modules::foundups::pfmall::tests::test_score_roster_check",
+      "path": "modules/foundups/pfmall/tests/test_score_roster_check.py",
+      "owner": "modules/foundups/pfmall",
+      "suite_class": "unit",
+      "shard_id": "modules-foundups-pfmall-unit",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Synthetic operator inputs only; no live workbook values or receipts."
     },
     {
       "id": "test::modules::foundups::pfmall::tests::test_shell_core",
@@ -22800,6 +23024,19 @@
       "description": "Tests for skill manifest hash/signature verification."
     },
     {
+      "id": "test::modules::infrastructure::wre_core::tests::test_studio_stall_intake",
+      "path": "modules/infrastructure/wre_core/tests/test_studio_stall_intake.py",
+      "owner": "modules/infrastructure/wre_core",
+      "suite_class": "unit",
+      "shard_id": "modules-infrastructure-wre-core-unit-part-03",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": ""
+    },
+    {
       "id": "test::modules::infrastructure::wre_core::tests::test_validate_session_closeout",
       "path": "modules/infrastructure/wre_core/tests/test_validate_session_closeout.py",
       "owner": "modules/infrastructure/wre_core",
@@ -23075,7 +23312,7 @@
       "path": "modules/infrastructure/wre_core/tests/test_wre_test_differential_runtime.py",
       "owner": "modules/infrastructure/wre_core",
       "suite_class": "unit",
-      "shard_id": "modules-infrastructure-wre-core-unit-part-03",
+      "shard_id": "modules-infrastructure-wre-core-unit-part-04",
       "capabilities": [
         "process"
       ],
@@ -25045,6 +25282,19 @@
       "description": "Offline evidence for the API publication boundary; no application bootstrap.\n\nLoad the actual three owned leaves with inert package parents, use injected fake\nclients, and keep all SQLite effects inside each test's disposable directory.\nRun this file directly; do not discover the mixed live integration directory."
     },
     {
+      "id": "test::modules::platform_integration::social_media_orchestrator::tests::test_video_social_announcer_and_facebook",
+      "path": "modules/platform_integration/social_media_orchestrator/tests/test_video_social_announcer_and_facebook.py",
+      "owner": "modules/platform_integration/social_media_orchestrator",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-social-media-orchestrator-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline unit tests for 012 Digital Twin Facebook, X, and LinkedIn Video Announcer (S11)."
+    },
+    {
       "id": "test::modules::platform_integration::stream_resolver::scripts::test_live_detection",
       "path": "modules/platform_integration/stream_resolver/scripts/test_live_detection.py",
       "owner": "modules/platform_integration/stream_resolver",
@@ -25164,6 +25414,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Test script to verify WSP 62 refactoring of stream_resolver.py"
+    },
+    {
+      "id": "test::modules::platform_integration::stream_resolver::tests::test_s22_antibot_pacing_and_breakers",
+      "path": "modules/platform_integration/stream_resolver/tests/test_s22_antibot_pacing_and_breakers.py",
+      "owner": "modules/platform_integration/stream_resolver",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-stream-resolver-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "YT-DAE-S22 anti-bot pacing, CAPTCHA challenge detection, and rectify circuit-breaker tests."
     },
     {
       "id": "test::modules::platform_integration::stream_resolver::tests::test_stream_resolver",
@@ -25867,6 +26130,71 @@
       "description": "Exact calendar and durable reservation controls with synthetic local state."
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_channel_interval",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_channel_interval.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Explicit per-channel cadence uses a complete calendar, including outstanding claims."
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_cutaway_clips_and_playlist",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_cutaway_clips_and_playlist.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline tests for Cutaway Clip Classifier, Studio ``\"clips\"`` Organizer & Daily Feeder B-Roll (S10)."
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_dual_pipe_and_hydration_layer1",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_dual_pipe_and_hydration_layer1.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Layer 1 regressions: dual short/upload 20-pipe floor, upload ScheduleTracker isolation, and heartbeat loop truth."
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_dynamic_channel_roster_layer3",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_dynamic_channel_roster_layer3.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Layer 3 tests: Dynamic channel roster, Us Story Time / HornetHunter onboarding, and zero hardcoding."
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_elapsed_schedule_claims",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_elapsed_schedule_claims.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Read-only WRE calendar recovery against a disposable on-disk database."
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_full_chain",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_full_chain.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
@@ -25922,6 +26250,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Layer 0: Entry - Select first unlisted video from list.\n\nTest Modes:\n    --visual: Use browser subagent for visual validation (slow, reliable)\n    --selenium: Use pure Selenium DOM automation (fast, requires verified selectors)\n\nUsage:\n    python -m modules.platform_integration.youtube_shorts_scheduler.tests.test_layer0_entry\n    python -m modules.platform_integration.youtube_shorts_scheduler.tests.test_layer0_entry --selenium"
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_layer11_daemon_memex_wsp15_spool",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_layer11_daemon_memex_wsp15_spool.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Regression suite for Layer 11: DAEmon Stall Auto-Rectification, Unified Memex,\nWSP 15 MPS Goal-Pivoting Spooler, 6h-12h Complete-Channel Timeout, Ask Studio Title/Description\nOptimization, Scheduled-First Indexing, and 6-Process Verification Schema."
     },
     {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_layer1_filter",
@@ -25990,6 +26331,19 @@
       "description": "Layer 4 Test: Scheduled Audit (Dates + Conflicts)\n\nScans scheduled shorts and reports duplicate date/time conflicts.\nIndependent layer: no scheduling actions performed.\n\nRun:\n  python -m modules.platform_integration.youtube_shorts_scheduler.tests.test_layer4_schedule_audit --selenium"
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_layer9_layer10_closure",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_layer9_layer10_closure.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Regression suite for Layer 9 & Layer 10 live YouTube DAE closure seams.\n\nCovers:\n1. Word-boundary `StudioAskIndexer._detect_wrong_context` (`\"troops\"` vs `\"Oops\"`).\n2. Linkless aborted Studio upload draft row handling across `collect_unlisted_inventory(..., content_type=\"upload\")`\n   and `YouTubeStudioDOM.click_next_page`.\n3. Cross-surface (`short` <-> `upload`) scheduled-claim coverage in `YouTubeShortsScheduler._sync_scheduled_videos`.\n4. Canonical no-write `long_form_calendar_unqualified` rec"
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_live_schedule_signal_priority",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_live_schedule_signal_priority.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
@@ -26042,6 +26396,21 @@
       "description": "Offline evidence, preservation and learning-boundary regressions."
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_native_detail_controls",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_native_detail_controls.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline synthetic Studio editor fixtures."
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_oops_recovery",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_oops_recovery.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
@@ -26082,6 +26451,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Actual save/preparation owners against synthetic drafts; no browser/model calls."
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_relative_view_rsi_layer4",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_relative_view_rsi_layer4.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Layer 4 tests: Channel-relative view-distribution RSI (no hardcoded <100 lock-in),\ntop-performer winning hashtag mining, and dual short/upload Public enhancement & rescheduling."
     },
     {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_remote_cli",
@@ -26125,11 +26507,69 @@
       "description": "Unit tests for the reschedule_plan SKILLz + reschedule_planner (Mode B Phase 1).\n\nSlice: SHORTS_RESCHEDULE_PLAN_PHASE1\n\nModel under test\n----------------\nGiven the persisted per-channel schedule tracker (date -> count, date -> [ids]),\ncompute a dry-run REBALANCE PLAN: for any day with count > HARD_CAP_PER_DAY, move\nthe excess (count - cap) onto the nearest under-target upcoming days, into US-ET\npeak slots converted to the channel tz, NEVER exceeding the cap on a target day.\n\nThese tests are mock"
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_s15_coppa_and_rotation_flow",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_s15_coppa_and_rotation_flow.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline regression suite for YT-DAE-S15: COPPA policy, passive tab cleanup, 0-page recovery, and rotation flow."
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_s17_video_lab_daemon_and_holds",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_s17_video_lab_daemon_and_holds.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [
+        "network"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline regression tests for YT-DAE-S17: Video Creation Lab DAEmon wiring & Chrome/Edge hold repairs."
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_s18_multi_channel_live_mashups",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_s18_multi_channel_live_mashups.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline unit & FFmpeg tests for Multi-Channel LIVE-to-Mashup Pipeline & Dual-Pipe Pivot (YT-DAE-S18)."
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_saved_schedule_observation",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_saved_schedule_observation.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline end-to-end calendar allocation, durable claims and saved-slot readback."
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_schedule_audit_breadcrumb",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_schedule_audit_breadcrumb.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [
         "import_path_mutation"
       ],
@@ -26144,7 +26584,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_schedule_include_private.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
@@ -26157,7 +26597,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_schedule_rotation_fairness.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
@@ -26170,7 +26610,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_scheduled_inventory.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
@@ -26183,7 +26623,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_scheduler.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
@@ -26196,7 +26636,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_shorts_live_schedule_signal.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
@@ -26209,7 +26649,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_shorts_priority_wiring.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
@@ -26222,7 +26662,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_shorts_skillz_domain_registration.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
@@ -26235,7 +26675,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_stream_schedule_calendar.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [
         "browser",
         "network"
@@ -26247,11 +26687,37 @@
       "description": "Frozen stream selection and mandatory calendar boundaries with synthetic DOMs."
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_studio_dom_scheduler_and_upload_feeder",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_studio_dom_scheduler_and_upload_feeder.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline tests for Direct Studio Video Upload Scheduler & 16:9 0102 Mashup Feeder (S11)."
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_studio_dom_uploader",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_studio_dom_uploader.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline unit tests for fail-closed YouTube Studio DOM uploader."
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_unified_shorts_videos_priority",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_unified_shorts_videos_priority.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
@@ -26260,11 +26726,24 @@
       "description": "Unit tests for YOUTUBE_ROTATION_UNIFIED_SHORTS_VIDEOS_SIGNAL_PHASE1.\n\nSlice: YOUTUBE_ROTATION_UNIFIED_SHORTS_VIDEOS_SIGNAL_PHASE1\n\nWhat is wired\n-------------\n1. read_live_schedule_signal (shorts_live_schedule_signal/executor.py) now accepts\n   content_type (\"short\" | \"upload\"). Validates at entry; invalid -> fail closed.\n   DOM scan logic (HAS_SCHEDULE filter + row scrape) is REUSED unchanged (WSP 84).\n\n2. build_live_count_fn (what_should_i_schedule/executor.py) now accepts\n   content_type. Thr"
     },
     {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_video_lab_daily_feeder",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_video_lab_daily_feeder.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline unit & FFmpeg integration tests for YouTube DAE daily content feeder (S09B)."
+    },
+    {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_video_policy_consumers",
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_video_policy_consumers.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [
         "browser"
       ],
@@ -26279,7 +26758,7 @@
       "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_video_policy_inline.py",
       "owner": "modules/platform_integration/youtube_shorts_scheduler",
       "suite_class": "unit",
-      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-01",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
@@ -26357,6 +26836,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Unit tests for the what_should_i_schedule SKILLz (channel scheduling-priority).\n\nSlice: WHAT_SHOULD_I_SCHEDULE_SKILLZ_PHASE1\n\nModel under test\n----------------\nGiven the persisted per-channel schedule tracker (date -> count), rank the\nshorts-enabled channels by scheduling NEED:\n  per-day deficit = max(0, HARD_CAP_PER_DAY - count)\n  total_deficit   = sum over the next N upcoming days\nAn empty-schedule channel ranks HIGHEST; a channel full at the cap every day ranks\nLOWEST with recommend=\"sufficie"
+    },
+    {
+      "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_workload_priority_layer7",
+      "path": "modules/platform_integration/youtube_shorts_scheduler/tests/test_workload_priority_layer7.py",
+      "owner": "modules/platform_integration/youtube_shorts_scheduler",
+      "suite_class": "unit",
+      "shard_id": "modules-platform-integration-youtube-shorts-scheduler-unit-part-02",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Layer 7 regression tests for zero-hardcoding workload-aware channel priority,\nempty-audit exponential backoff (Us Story Time / HornetHunter.com), high-unlisted\nbacklog ordering (Move2Japan), and Ask Studio indexing backlog priority + adaptive\nbatch boost (FoundUps & UnDaoDu)."
     },
     {
       "id": "test::public::member::tests::test_account_concierge",

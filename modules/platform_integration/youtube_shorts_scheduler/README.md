@@ -1,5 +1,48 @@
 # YouTube Shorts Scheduler
 
+## Multi-Channel Completed LIVE Mashups & Dynamic Dual-Pipe Pivot (`YT-DAE-S18`) — 2026-12-27
+
+`src.video_lab_live_mashup`, `src.video_lab_feeder_policy`, and `src.dae_vitals` wire first-party completed livestream harvesting (`live_stream_harvester.py`), multi-LIVE `16:9` chronicle mashup rendering (`multi_source_chronicle.py`), first-party Creator YouTube Studio `Options (⋮) -> Download` fallback (`export_own_video_via_studio_dom`), and dynamic dual-pipe (`upload` <-> `short`) deficit pivoting across `FoundUps`, `UnDaoDu`, `Move2Japan`, `antifaFM`, and `HornetHunter`:
+
+- **Completed LIVE Discovery & Phase 2 Ask Studio Indexing**: Harvests completed `was_live` broadcasts (`duration >= 600s`) via YouTube Data API v3 into `memory/video_lab/live_streams_catalog.json` and feeds unindexed LIVEs into `get_priority_historical_unindexed_video_ids` (`StudioAskIndexer` `upload` pass) alongside Video Lab candidate discovery.
+- **Channel-Appropriate Topic Filtering & Multi-LIVE Mashups**: Mashes `2..3` distinct owned LIVEs (`condense_multi_source_chronicle`, `strip_music=True`, dead-air jump-cuts, channel-branded `PART 1` / `PART 2` cards, `0:00` YouTube chapters, multi-source attribution) while enforcing declarative `excluded_source_ids` (e.g. `CX4oJw_IL6A`), `exclude_keywords` (e.g. `"hentai"` on `FoundUps`), and hornet/suzumebachi routing from `Move2Japan` to `HornetHunter`.
+- **Dynamic Dual-Pipe (`upload` <-> `short`) Deficit Auto-Pivot**: Evaluates `supported_content_types` against real 20-video pipe deficits (`resolve_dynamic_content_type`) so channels automatically switch between `16:9` `upload` mashups/MVs and `9:16` `short` cuts as either pipe fills (`us_story_time` remains declaratively disabled under COPPA).
+
+## Autonomous Per-Browser Video Creation Lab DAEmon Integration (`YT-DAE-S17`) — 2026-12-27
+
+`src.video_lab_daily_feeder.run_daily_feeder_cycle(browser="chrome" | "edge", upload_to_studio=True, acquire_missing_pc_video=True)` is invoked autonomously inside `AutoModeratorDAE._browser_engagement_loop` (`PHASE 2.5`) under each browser's lock with `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED=auto` (default in `main.py:monitor_youtube`; default-off `"false"` in offline imports), dynamically turning Video Creation Lab ON when a channel's scheduled pipe (`< 20`) or unlisted reserve (`< min_unlisted_buffer`) needs replenishment and turning it OFF when pipe + reserve are healthy, `unlisted_backlog >= max_unlisted_backlog` (`12`), failure circuit-breaker cooldown is active, or free disk `< min_free_disk_gb` (`8.0 GiB`). Mints 1 non-repeating daily video per eligible channel (`us_story_time` declaratively excluded, `"Highlight"` placeholder titles/hashtags sanitized at mint), acquires uncached owned sources via `acquire_owned_livestream` when needed, uploads as `Unlisted` via `upload_video_via_studio_dom`, schedules via `schedule_video_via_studio_dom`, and queues `012` Digital Twin social announcements.
+
+## Direct Studio Video Upload Scheduling & `16:9` `0102` Mashup Social Handoff (`S11`) — 2026-12-26
+
+`src.studio_dom_scheduler` (`schedule_video_via_studio_dom`) and `src.video_lab_mint_renderer` concatenate `16:9` condensed `0102` mashup creation, direct Studio upload, immediate `Content -> Videos -> Scheduled` placement, and `012` Digital Twin cross-platform social announcements (`LinkedIn`, `X`, `Facebook`) into `src.video_lab_daily_feeder`:
+
+- **`undaodu` & `foundups` `16:9` `0102` Mashup Video Uploads (`content_type="upload"`)**: Declaratively configured in `config/video_lab_feeder_policy.json` to condense non-repeating `600s` livestream windows via `analyze_speech_and_dead_space` + `plan_condensed_acts` + `render_condensed_livestream` (`1280x720`, `-14 LUFS`, `0:00` `Chapters:` woven into description without `#Shorts`).
+- **Immediate Post-Upload Scheduling (`schedule_video_via_studio_dom`)**: Chains directly after `upload_video_via_studio_dom` under one unbroken `OperatorCommandQueue.pause_studio` handoff lease, delegating exact `video_ids` to `YouTubeShortsScheduler(..., content_type="upload")` so newly created `0102` mashups never sit unscheduled behind legacy `Unlisted` backlogs and appear immediately in YouTube Studio `Content -> Videos -> Scheduled` for `012` inspection.
+- **`012` Digital Twin Social Announcement Queue**: Automatically hands scheduled/uploaded releases to `social_media_orchestrator.src.video_social_announcer.queue_or_dispatch_video_announcement` across `LinkedIn`, `X`, and `Facebook`.
+
+## Cutaway Clip Identification, `"clips"` Playlist Routing & Fractal Mall Inventory (`S10`) — 2026-12-26
+
+`src.cutaway_clip_classifier`, `src.studio_cutaway_dom`, and `src.studio_cutaway_organizer` identify short horizontal building-block clips on `/videos/upload` (declaratively configured under `cutaway_clips` in `config/video_lab_feeder_policy.json`: `< min_standalone_upload_duration_sec` [`60.0s`], `"clips"` playlist membership, or Ask Studio `asset_role == "cutaway_clip"`):
+
+- Assigns reusable building-block clips to YouTube Studio's `"clips"` playlist (`ytcp-video-metadata-playlists`), reverts mistakenly `Scheduled` cutaways (e.g. `19s` `-N3r8tKFaio` on `UnDaoDu`) back to `Unlisted` with independent reload readback, purges the bogus slot from `schedule_upload_<channel_id>.json` (`reconcile_unscheduled_upload_slot`), and places a bounded `OperatorCommandQueue` `set_video_policy` (`scheduling_enabled=False`) hold.
+- Registers each clip + its `fractal_mall_video_facets.v1` visual/scene/training cues in `memory/video_lab/cutaway_clips_inventory.json` (`visibility_scope="principal_only"`), excluding cutaways as standalone primary Video Lab sources while supplying local PC-cached B-roll paths for `clip_montage` mashups and `012_architect` Fractal Mall discovery.
+
+## Declarative WSP 15 Goal-Gated Daily Content Feeder (`S09B`) — 2026-12-25
+
+`src.video_lab_feeder_policy` (`config/video_lab_feeder_policy.json`) and `src.video_lab_daily_feeder` wire `headless_video_orchestrator` and `studio_dom_uploader` into the YouTube DAE `WSP 15` spooler (`video_lab_daily_mint`, master-gated by `YT_VIDEO_LAB_DAILY_FEEDER_ENABLED`):
+
+- **Declarative channel profiles (zero hardcoded exclusions)**: `us_story_time` and `shorts.made_for_kids: true` channels resolve `enabled=False` declaratively and enter normal `6h–12h` `channel_complete_timeout`; `antifafm` rotates through all ~300 owned songs via `discover_antifafm_songs` + `AntifaFMSongRotationLedger` (`lego_stepped` / owned `clip_montage`); `undaodu` digests `historical_emergence_targets.json` + archive livestreams; `foundups` cross-mines `foundups` + `undaodu` (`EDUIT` / `eSingularity` / `FoundUps` / `0102`) topics; `move2japan` selects `_rsi_view_cohort.json` top-viewed highlights while routing hornet/nature topics to `hornethunter`.
+- **WSP 15 goal-gated priority & 1/day lineage ledger**: Scores `MPS = 16` (`P0`, `unlisted_buffer_depleted`) when `unlisted_backlog < min_unlisted_buffer` and `pipe_deficit > 0`, or `MPS = 12` (`P2`, `daily_goal_gated_mint`) once scheduling and indexing goals settle, bounded by `DailyFeederLedger` (`1/day` per channel + non-repeating segment/song lineage + SHA-256 duplicate refusal) and staged as `Unlisted` via `upload_video_via_studio_dom`.
+
+## Direct PC-to-Studio Brand-Account Upload Seam (`S08-STUDIO-POST`) — 2026-12-25
+
+For PC-rendered Long-Form (`content_type="upload"`) or Short (`content_type="short"`) artifacts targeting Brand-Account channels that share a primary Google login (such as `UnDaoDu` `UCfHM9Fw9HD-NwiS0seD_oIA`, where OAuth token set 1 resolves `Move2Japan`), `src.studio_dom_uploader.upload_video_via_studio_dom(...)` uploads directly from local disk into YouTube Studio without routing multi-hundred-MB Long-Form renders through Google Drive:
+
+- Acquires a sanctioned `OperatorCommandQueue.pause_studio` browser handoff lease (preserving `memory/STOP_YT_AUTOMATION` and resident DAEmon `AutoModeratorDAE` continuity).
+- Switches and verifies exact Brand-Account identity (`confirm_index_catalog_channel` + `window.ytcfg.get('CHANNEL_ID') == expected_channel_id`) before touching `<input type="file">`.
+- Enforces durable SHA-256 duplicate prevention and `unknown`-outcome retry blocking in `memory/studio_dom_uploads.json`.
+- Stages uploads as `Unlisted` by default, verifies independent catalog readback on `/videos/{upload|short}`, returns the tab to a clean Shorts catalog, and releases the handoff lease so the resident DAEmon runs Ask Studio indexing, UI-TARS verification, and 20-item pipe scheduling automatically.
+
 ## First test after a stream ends
 
 For an already accepted, pending request, add `--inspect-request` to the native

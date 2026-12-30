@@ -15,6 +15,7 @@ NAVIGATION: YouTube DAE lifecycle orchestrator.
 import asyncio
 import logging
 import os
+import random
 import re
 import threading
 import time
@@ -280,14 +281,16 @@ class AutoModeratorDAE:
             logger.warning(f"[VERIFY] {account_name} inbox check skipped: no browser driver")
             return None
 
-        target_url = f"https://studio.youtube.com/channel/{channel_id}/comments/inbox"
+        from modules.infrastructure.dependency_launcher.src.dae_dependencies import STUDIO_FILTER
+        base_inbox_url = f"https://studio.youtube.com/channel/{channel_id}/comments/inbox"
+        target_url = f"{base_inbox_url}?filter={STUDIO_FILTER}"
         try:
             current_url = driver.current_url
         except Exception as e:
             logger.warning(f"[VERIFY] {account_name} inbox check skipped: browser session error ({e})")
             return None
 
-        if target_url not in (current_url or ""):
+        if not str(current_url or "").startswith(base_inbox_url):
             logger.info(f"[VERIFY] Navigating to {account_name} inbox for final check: {target_url}")
             try:
                 driver.get(target_url)
@@ -909,6 +912,12 @@ class AutoModeratorDAE:
                             logger.info(f"[OK] Got chat ID with API: {live_chat_id[:20]}...")
                         else:
                             logger.warning("[WARN] Could not get chat ID even with API")
+                            _nq = getattr(self.stream_resolver, "no_quota_checker", None)
+                            if _nq is not None and hasattr(_nq, "record_false_live_video") and video_id:
+                                try:
+                                    _nq.record_false_live_video(video_id, target_channel_id)
+                                except Exception:
+                                    pass
             except OAuthReauthRequiredError as reauth_err:
                 # Pinned credential set is dead (invalid_grant). Do NOT silently
                 # authenticate via another account/set and do NOT log
@@ -1068,11 +1077,17 @@ class AutoModeratorDAE:
                     return
 
                 if not channel_id:
+                    if not getattr(self, "studio_runner", None):
+                        logger.warning("[LOCK] Comment engagement runner unavailable; proceeding to live chat")
+                        return
                     # If we have required Edge channels, wait until we have at least one status update
                     # for each (attempted), or until timeout.
                     if required_edge_channels:
                         missing = [c for c in required_edge_channels if c not in self._comment_engagement_status]
                         if missing:
+                            if timeout_seconds and (time.time() - start_time) > timeout_seconds:
+                                logger.warning("[LOCK] Inbox-clear wait timed out; proceeding to live chat")
+                                return
                             logger.info(
                                 "[LOCK] No active channel yet; waiting for Edge comment attempt(s) before live chat. missing=%s",
                                 missing,
@@ -1304,12 +1319,27 @@ class AutoModeratorDAE:
             "chrome": asyncio.Lock(),
             "edge": asyncio.Lock(),
         }
+        self._browser_locks = _browser_locks
         # Stop events: set when Phase 3 times out so the scheduler thread
         # knows to stop touching the browser ASAP.
         _scheduler_stop_events: dict = {
             "chrome": threading.Event(),
             "edge": threading.Event(),
         }
+
+        def _set_loop_state(b: str, st: str, reason: Optional[str] = None) -> None:
+            recorder = getattr(self, "_record_browser_loop_state", None)
+            if callable(recorder):
+                recorder(b, st, reason)
+                return
+            states = getattr(self, "_browser_loop_states", None)
+            if not isinstance(states, dict):
+                states = {}
+                self._browser_loop_states = states
+            entry = {"state": st, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+            if reason:
+                entry["reason"] = reason
+            states[b] = entry
 
         def _create_browser_task(browser_name: str) -> asyncio.Task:
             """Create a browser engagement task."""
@@ -1325,14 +1355,44 @@ class AutoModeratorDAE:
                 ),
                 name=f"engagement-{browser_name}",
             )
+            _set_loop_state(browser_name, "running")
+            def _on_browser_done(done_task, b=browser_name):
+                if done_task.cancelled():
+                    return
+                exc = done_task.exception()
+                if exc is not None:
+                    _set_loop_state(b, "crashed", type(exc).__name__)
+                elif isinstance(done_task.result(), dict) and done_task.result().get("status") == "operator_handoff_required":
+                    _set_loop_state(b, "operator_handoff_required", "loop_handoff_required")
+            task.add_done_callback(_on_browser_done)
             logger.info(f"[SUPERVISOR] {browser_name.upper()} loop task CREATED")
             return task
+
+        # Launch process verification schema audit before starting browser loops
+        if hasattr(self, "_execute_video_lab_daily_feeder_phase"):
+            try:
+                from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                    run_dae_process_schema_audit,
+                )
+                _schema_report = await asyncio.to_thread(run_dae_process_schema_audit, probe_ports=True)
+                _verdicts = {
+                    k: bool(v.get("ok"))
+                    for k, v in (_schema_report.get("schemas") or {}).items()
+                    if isinstance(v, dict)
+                }
+                logger.info(
+                    "[DAEMON-SCHEMA] Boot verification ok=%s schemas=%s",
+                    _schema_report.get("ok"),
+                    _verdicts,
+                )
+            except Exception as _schema_err:
+                logger.debug("[DAEMON-SCHEMA] Boot verification skipped: %s", _schema_err)
 
         # Launch both loops
         for _browser in ("chrome", "edge"):
             _browser_tasks[_browser] = _create_browser_task(_browser)
 
-        # Supervision loop: monitor both tasks, restart individually on failure
+        # Supervision loop: monitor both tasks, auto-rectify safe stalls, restart individually on failure
         while True:
             try:
                 await asyncio.sleep(_HEALTH_CHECK_INTERVAL)
@@ -1357,8 +1417,11 @@ class AutoModeratorDAE:
                             and _task.exception() is None
                             and _task.result() == {'status': 'operator_handoff_required'}):
                         # An intentional editor handoff is not a crashed worker.
-                        # Keep this browser held while supervising its peer.
-                        continue
+                        # When running inside AutoModeratorDAE, inspect for safe machine stalls
+                        # (Oops Brand-Account mismatch / clean catalog) while preserving real 012 drafts.
+                        _rectify_fn = getattr(self, "_try_rectify_stalled_browser", None)
+                        if not callable(_rectify_fn) or not await _rectify_fn(_browser):
+                            continue
                     if _task is None or _task.done():
                         _tag = _browser.upper()
                         # Log what happened
@@ -1395,6 +1458,130 @@ class AutoModeratorDAE:
                 logger.error(f"[SUPERVISOR] Health check error: {_sup_err}", exc_info=True)
                 await asyncio.sleep(10)
 
+    async def _try_rectify_stalled_browser(self, browser_name: str) -> bool:
+        """Auto-rectify safe machine Studio stalls with escalating backoff and 3-strike circuit breaker (YT-DAE-S22)."""
+        from modules.communication.livechat.src.ooda_activity_signal import (
+            should_live_chat_defer_studio,
+        )
+        stop_fn = lambda: should_live_chat_defer_studio(
+            browser_name,
+            live_stream_pending=bool(getattr(self, "_live_stream_pending", False)),
+            live_chat_active=bool(getattr(self, "_live_chat_active", False)),
+            confirmed_live_channel_id=self._get_confirmed_live_channel() if hasattr(self, "_get_confirmed_live_channel") else None,
+        )
+        if stop_fn():
+            return False
+        tag = browser_name.upper()
+        now_ts = time.time()
+        backoff_map = getattr(self, "_rectify_backoff_state", None)
+        if not isinstance(backoff_map, dict):
+            backoff_map = {}
+            self._rectify_backoff_state = backoff_map
+        entry = backoff_map.get(browser_name)
+        if not isinstance(entry, dict):
+            entry = {"consecutive": 0, "cooldown_until": 0.0, "last_rectified_at": 0.0}
+            backoff_map[browser_name] = entry
+        cooldown_remaining = float(entry.get("cooldown_until", 0.0)) - now_ts
+        if cooldown_remaining > 0:
+            logger.info(
+                f"[DAEMON-RECTIFY] {tag} cooling down ({cooldown_remaining:.0f}s remaining, "
+                f"strikes={entry.get('consecutive', 0)}) — skipping browser retry"
+            )
+            return False
+        try:
+            relapse_window = max(60.0, float(os.getenv("YT_RECTIFY_RELAPSE_WINDOW_SEC", "900")))
+        except ValueError:
+            relapse_window = 900.0
+        try:
+            max_strikes = max(1, int(os.getenv("YT_RECTIFY_MAX_CONSECUTIVE", "3")))
+        except ValueError:
+            max_strikes = 3
+        locks = getattr(self, "_browser_locks", None)
+        lock = locks.get(browser_name) if isinstance(locks, dict) else None
+        try:
+            from modules.communication.livechat.src.studio_stall import rectify_safe_studio_stall
+            if lock is not None:
+                async with lock:
+                    rect = await asyncio.to_thread(rectify_safe_studio_stall, browser_name, should_stop=stop_fn)
+            else:
+                rect = await asyncio.to_thread(rectify_safe_studio_stall, browser_name, should_stop=stop_fn)
+        except Exception as rect_exc:
+            rect = {"rectified": False, "reason": f"supervisor_error:{type(rect_exc).__name__}"}
+        if not isinstance(rect, dict) or rect.get("rectified") is not True:
+            reason = (rect or {}).get("reason", "unverified") if isinstance(rect, dict) else "unverified"
+            recorder = getattr(self, "_record_browser_loop_state", None)
+            if callable(recorder):
+                recorder(browser_name, "operator_handoff_required", reason)
+            else:
+                states = getattr(self, "_browser_loop_states", None)
+                if not isinstance(states, dict):
+                    states = {}
+                    self._browser_loop_states = states
+                states[browser_name] = {
+                    "state": "operator_handoff_required",
+                    "reason": reason,
+                    "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                }
+            logger.info(f"[DAEMON-RECTIFY] {tag} hold retained ({reason})")
+            return False
+        last_rect = float(entry.get("last_rectified_at", 0.0))
+        jitter_bp = random.randint(8500, 11500)
+        rect_action = None
+        try:
+            from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+                RECTIFY_CIRCUIT_TRIPPED,
+                evaluate_rectify_stall_live,
+            )
+            rect_action, strikes, cd_delta_ms = evaluate_rectify_stall_live(
+                live_defer=False,
+                is_safe_stall=True,
+                now_ms=int(now_ts * 1000),
+                last_rectified_ms=int(last_rect * 1000) if last_rect > 0 else 0,
+                cooldown_until_ms=0,
+                prev_strikes=int(entry.get("consecutive", 0)),
+                relapse_window_ms=int(relapse_window * 1000),
+                max_strikes=max_strikes,
+                jitter_bp=jitter_bp,
+            )
+            entry["consecutive"] = strikes
+            entry["last_rectified_at"] = now_ts
+            cooldown = cd_delta_ms / 1000.0
+            entry["cooldown_until"] = now_ts + cooldown
+            if rect_action == RECTIFY_CIRCUIT_TRIPPED:
+                logger.warning(
+                    f"[DAEMON-RECTIFY] {tag} circuit breaker TRIPPED after {strikes} consecutive stalls "
+                    f"— holding {cooldown/60:.0f}m (no browser retries)"
+                )
+                return False
+        except Exception:
+            if last_rect > 0 and (now_ts - last_rect) <= relapse_window:
+                entry["consecutive"] = int(entry.get("consecutive", 0)) + 1
+            else:
+                entry["consecutive"] = 1
+            entry["last_rectified_at"] = now_ts
+            strikes = entry["consecutive"]
+            if strikes >= max_strikes:
+                cooldown = 3600.0 * (jitter_bp / 10000.0)
+                entry["cooldown_until"] = now_ts + cooldown
+                logger.warning(
+                    f"[DAEMON-RECTIFY] {tag} circuit breaker TRIPPED after {strikes} consecutive stalls "
+                    f"— holding {cooldown/60:.0f}m (no browser retries)"
+                )
+                return False
+            base_cd = 300.0 if strikes == 1 else 900.0
+            entry["cooldown_until"] = now_ts + base_cd * (jitter_bp / 10000.0)
+        holds = getattr(self, "_index_editor_holds", None)
+        if isinstance(holds, dict):
+            holds.pop(browser_name, None)
+        hb = getattr(self, "heartbeat_service", None)
+        if hb is not None and hasattr(hb, "record_fix_applied"):
+            hb.record_fix_applied(browser_name, str(rect.get("action") or "rectified"))
+        logger.warning(
+            f"[DAEMON-RECTIFY] {tag} stall auto-rectified ({rect.get('action')}, strike={strikes}/{max_strikes}) "
+            f"-> restarting browser spool"
+        )
+        return True
+
     async def _ensure_multi_channel_coordinator(self, runner, mode: str):
         """Lazy-init MultiChannelCoordinator with DAE callbacks (called once)."""
         if not self.multi_channel_coordinator:
@@ -1410,6 +1597,14 @@ class AutoModeratorDAE:
                 get_confirmed_live_channel=self._get_confirmed_live_channel,
             )
 
+    def _record_browser_loop_state(self, browser_name: str, state: str, reason: Optional[str] = None) -> None:
+        if not hasattr(self, "_browser_loop_states"):
+            self._browser_loop_states = {}
+        entry: Dict[str, Any] = {"state": state, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        if reason:
+            entry["reason"] = reason
+        self._browser_loop_states[browser_name] = entry
+
     async def _browser_engagement_loop(
         self,
         browser_name: str,
@@ -1421,7 +1616,7 @@ class AutoModeratorDAE:
         scheduler_stop_event: threading.Event = None,
     ):
         """
-        Per-browser engagement loop: Comments → Scheduling → Sleep.
+        Per-browser engagement loop: Scheduling → Indexing → Comments → Sleep.
 
         2026-01-30: Each browser independently cycles through its own channels.
         Chrome and Edge run in parallel — neither blocks the other.
@@ -1441,10 +1636,13 @@ class AutoModeratorDAE:
             scheduler_stop_event: threading.Event to signal scheduler thread to stop
         """
         tag = browser_name.upper()
+        from modules.communication.livechat.src.studio_stall import report_schedule_stall, report_stall, schedule_receipts
+        from .studio_stall import begin_studio, finish_studio
+        stall_episodes = {}
         cycle_count = 0
         interval_seconds = interval_minutes * 60
 
-        logger.info(f"[{tag}-LOOP] Browser loop STARTED — cycling Comments → Scheduling every {interval_minutes} min")
+        logger.info(f"[{tag}-LOOP] Browser loop STARTED — cycling Scheduling → Indexing → Comments every {interval_minutes} min")
 
         while True:
             try:
@@ -1456,144 +1654,106 @@ class AutoModeratorDAE:
                 logger.info(f"[{tag}-LOOP]   Shorts scheduling: {'ENABLED' if self._shorts_scheduler_available else 'UNAVAILABLE'}")
                 logger.info("=" * 60)
 
-                # ============================================
-                # PHASE 1: COMMENT ENGAGEMENT (this browser only)
-                # HARDENED: 90-minute timeout prevents infinite hang if
-                # WebDriver connect, OOPS recovery, or subprocess stalls.
-                # 2026-02-01: Browser lock prevents contention with leaked
-                # Phase 3 scheduler threads from the previous cycle.
-                # 2026-03-10: DAEmon switch for visibility (YT_COMMENTS_ENABLED)
-                # ============================================
-                phase1_start = time.time()
-                phase1_timeout = int(os.getenv("COMMUNITY_PHASE1_TIMEOUT", "5400"))  # 90 min default
                 comments_processed = 0
-                comments_enabled = os.getenv("YT_COMMENTS_ENABLED", "true").lower() in ("1", "true", "yes")
-                logger.info(f"[{tag}-LOOP] PHASE 1: YT_COMMENTS_ENABLED={comments_enabled}")
+                ran_comments_first = _env_truthy("YT_WSP15_COMMENTS_FIRST", "false")
 
-                # FIX 2026-02-06: Emit breadcrumb so stream resolver knows to skip vision detection
-                try:
-                    from modules.communication.livechat.src.breadcrumb_telemetry import get_breadcrumb_telemetry
-                    telemetry = get_breadcrumb_telemetry()
-                    telemetry.store_breadcrumb(
-                        source_dae="comment_engagement",
-                        event_type="comment_engagement_active",
-                        message=f"{tag} comment engagement starting cycle #{cycle_count}",
-                        phase="COMMENT-ENGAGEMENT",
-                        metadata={"browser": browser_name, "cycle": cycle_count}
-                    )
-                except Exception:
-                    pass  # Telemetry not critical
-
-                # 2026-03-07: RotationSupervisor toggle - uses spawn/heartbeat/kill paradigm
-                # instead of nested async loops. Detects stalls and auto-rotates.
-                use_rotation_supervisor = _env_truthy("YT_USE_ROTATION_SUPERVISOR", "false")
-
-                # 2026-03-10: DAEmon switch - skip comment engagement if disabled
-                if self._comments_halted():
-                    logger.warning(f"[{tag}-LOOP] PHASE 1 HALTED: comments require explicit recovery")
-                elif not comments_enabled:
-                    logger.info(f"[{tag}-LOOP] PHASE 1 SKIPPED: comments disabled via YT_COMMENTS_ENABLED=false")
-                elif use_rotation_supervisor:
-                    # NEW: Task-based rotation with heartbeat stall detection
-                    logger.info(f"[{tag}-LOOP] PHASE 1: Using RotationSupervisor (stall detection ENABLED)")
+                async def _execute_phase1_comments() -> int:
+                    p1_hdr = "PHASE 1"
+                    p1_start = time.time()
+                    p1_timeout = int(os.getenv("COMMUNITY_PHASE1_TIMEOUT", "5400"))
+                    p1_processed = 0
+                    c_enabled = os.getenv("YT_COMMENTS_ENABLED", "true").lower() in ("1", "true", "yes")
+                    logger.info(f"[{tag}-LOOP] {p1_hdr}: YT_COMMENTS_ENABLED={c_enabled}")
                     try:
-                        supervisor = RotationSupervisor(
-                            browser=browser_name,
-                            heartbeat_timeout=float(os.getenv("YT_ROTATION_HEARTBEAT_TIMEOUT", "60")),
-                            task_timeout=float(os.getenv("YT_ROTATION_TASK_TIMEOUT", "300")),
-                            get_confirmed_live_channel=self._get_confirmed_live_channel,
+                        from modules.communication.livechat.src.breadcrumb_telemetry import get_breadcrumb_telemetry
+                        telemetry = get_breadcrumb_telemetry()
+                        telemetry.store_breadcrumb(
+                            source_dae="comment_engagement",
+                            event_type="comment_engagement_active",
+                            message=f"{tag} comment engagement starting cycle #{cycle_count}",
+                            phase="COMMENT-ENGAGEMENT",
+                            metadata={"browser": browser_name, "cycle": cycle_count},
                         )
-                        result = await run_owned_rotation(
-                            self, supervisor, browser_name, max_comments, RotationOperation.COMMENTS)
-                        comments_processed = result.total_comments
-                        if result.halted:
-                            self._comments_halted({'halted_for_comments_stop': True})
+                    except Exception:
+                        pass
 
-                        # Emit stall detection breadcrumb for AI Overseer
-                        if result.failed_channels:
-                            try:
-                                from modules.communication.livechat.src.breadcrumb_telemetry import get_breadcrumb_telemetry
-                                telemetry = get_breadcrumb_telemetry()
-                                telemetry.store_breadcrumb(
-                                    source_dae="rotation_supervisor",
-                                    event_type="stall_detected",
-                                    message=f"{tag} rotation stalled on: {result.failed_channels}",
-                                    phase="COMMENT-ENGAGEMENT",
-                                    metadata={"failed": result.failed_channels, "browser": browser_name},
-                                )
-                            except Exception:
-                                pass
-                    except Exception as e:
-                        logger.error(f"[{tag}-LOOP] PHASE 1 RotationSupervisor error: {e}", exc_info=True)
-                        comments_processed = 0
-                else:
-                    # LEGACY: Nested async loops (no stall detection)
-                    if browser_lock:
-                        logger.info(f"[{tag}-LOOP] PHASE 1: Acquiring browser lock...")
-                        await browser_lock.acquire()
-                        logger.info(f"[{tag}-LOOP] PHASE 1: Browser lock ACQUIRED")
-                    try:
-                        logger.info(f"[{tag}-LOOP] PHASE 1: COMMENT ENGAGEMENT starting (timeout={phase1_timeout}s)...")
+                    use_rot_sup = _env_truthy("YT_USE_ROTATION_SUPERVISOR", "false")
+                    rot_result = None
+                    if self._comments_halted():
+                        logger.warning(f"[{tag}-LOOP] {p1_hdr} HALTED: comments require explicit recovery")
+                    elif not c_enabled:
+                        logger.info(f"[{tag}-LOOP] {p1_hdr} SKIPPED: comments disabled via YT_COMMENTS_ENABLED=false")
+                    elif use_rot_sup:
+                        logger.info(f"[{tag}-LOOP] {p1_hdr}: Using RotationSupervisor (stall detection ENABLED)")
                         try:
-                            comments_processed = await asyncio.wait_for(
-                                self.multi_channel_coordinator.run_browser_engagement(
-                                    browser=browser_name,
-                                    runner=runner,
-                                    max_comments=max_comments,
-                                    mode=mode,
-                                ),
-                                timeout=phase1_timeout,
+                            supervisor = RotationSupervisor(
+                                browser=browser_name,
+                                heartbeat_timeout=float(os.getenv("YT_ROTATION_HEARTBEAT_TIMEOUT", "60")),
+                                task_timeout=float(os.getenv("YT_ROTATION_TASK_TIMEOUT", "300")),
+                                get_confirmed_live_channel=self._get_confirmed_live_channel,
                             )
-                            if self.multi_channel_coordinator._comments_halt():
-                                self._comments_halted(self.multi_channel_coordinator._comments_halt_receipt)
-                        except asyncio.TimeoutError:
-                            logger.error(f"[{tag}-LOOP] PHASE 1 TIMEOUT after {phase1_timeout}s — skipping to next phase")
-                    finally:
-                        if browser_lock and browser_lock.locked():
-                            browser_lock.release()
-                            logger.debug(f"[{tag}-LOOP] PHASE 1: Browser lock RELEASED")
-                phase1_elapsed = time.time() - phase1_start
-                if self._comments_halted():
-                    logger.warning(f"[{tag}-LOOP] PHASE 1: COMMENT ENGAGEMENT halted ({phase1_elapsed:.1f}s)")
-                else:
-                    logger.info(f"[{tag}-LOOP] PHASE 1: COMMENT ENGAGEMENT complete ({phase1_elapsed:.1f}s, {comments_processed} comments)")
-                    # ACTIVITY ROUTING: Only settled non-halted comment work completes.
-                    try:
-                        activity_router = get_activity_router()
-                        activity_router.signal_activity_complete(
-                            ActivityType.COMMENT_ENGAGEMENT,
-                            metadata={"cycle": cycle_count, "browser": browser_name, "comments": comments_processed}
-                        )
-                    except Exception as e:
-                        logger.debug(f"[{tag}-LOOP] [ACTIVITY-ROUTER] Signal failed: {e}")
-
-                # ============================================
-                # PHASE 2: VIDEO INDEXING (per-browser, optional)
-                # 2026-06-18 (EDGE_LOOP_INDEXING_PHASE1): Run for WHICHEVER
-                # browser drives this loop, not Chrome-only. The Chrome-only
-                # gate left Edge channels (FoundUps/antifaFM, port 9223) never
-                # indexed by the loop. run_video_indexing_cycle already filters
-                # channels by the browser param (WSP 84 reuse), so passing
-                # browser_name="edge" indexes FoundUps/antifaFM, "chrome" still
-                # indexes Move2Japan/UnDaoDu. Same YT_VIDEO_INDEXING_ENABLED gate.
-                # ============================================
-                if os.getenv("YT_VIDEO_INDEXING_ENABLED", "false").lower() in ("1", "true", "yes"):
-                    try:
-                        from modules.ai_intelligence.video_indexer.src.studio_ask_indexer import run_video_indexing_cycle
-                        logger.info(f"[{tag}-LOOP] PHASE 2: VIDEO INDEXING starting...")
-                        await run_video_indexing_cycle(browser=browser_name)
+                            rot_result = await run_owned_rotation(
+                                self, supervisor, browser_name, max_comments, RotationOperation.COMMENTS
+                            )
+                            p1_processed = rot_result.total_comments
+                            if rot_result.halted:
+                                self._comments_halted({'halted_for_comments_stop': True})
+                            if rot_result.failed_channels and not rot_result.halted:
+                                report_stall(stall_episodes, browser_name, "comments", "worker_failed", reason="rotation_channel_failed")
+                            elif not rot_result.halted and not rot_result.deferred_channels:
+                                stall_episodes.pop("comments", None)
+                        except Exception as e:
+                            if not self._comments_halted():
+                                report_stall(stall_episodes, browser_name, "comments", "worker_failed", reason="rotation_supervisor_failed")
+                            logger.error(f"[{tag}-LOOP] {p1_hdr} RotationSupervisor error: {e}", exc_info=True)
+                            p1_processed = 0
+                    else:
+                        if browser_lock:
+                            logger.info(f"[{tag}-LOOP] {p1_hdr}: Acquiring browser lock...")
+                            await browser_lock.acquire()
+                            logger.info(f"[{tag}-LOOP] {p1_hdr}: Browser lock ACQUIRED")
+                        try:
+                            logger.info(f"[{tag}-LOOP] {p1_hdr}: COMMENT ENGAGEMENT starting (timeout={p1_timeout}s)...")
+                            try:
+                                p1_processed = await asyncio.wait_for(
+                                    self.multi_channel_coordinator.run_browser_engagement(
+                                        browser=browser_name,
+                                        runner=runner,
+                                        max_comments=max_comments,
+                                        mode=mode,
+                                    ),
+                                    timeout=p1_timeout,
+                                )
+                                if self.multi_channel_coordinator._comments_halt():
+                                    self._comments_halted(self.multi_channel_coordinator._comments_halt_receipt)
+                            except asyncio.TimeoutError:
+                                report_stall(stall_episodes, browser_name, "comments", "timeout")
+                                logger.error(f"[{tag}-LOOP] {p1_hdr} TIMEOUT after {p1_timeout}s — skipping to next phase")
+                            else:
+                                stall_episodes.pop("comments", None)
+                        finally:
+                            if browser_lock and browser_lock.locked():
+                                browser_lock.release()
+                                logger.debug(f"[{tag}-LOOP] {p1_hdr}: Browser lock RELEASED")
+                    p1_elapsed = time.time() - p1_start
+                    if self._comments_halted():
+                        logger.warning(f"[{tag}-LOOP] {p1_hdr}: COMMENT ENGAGEMENT halted ({p1_elapsed:.1f}s)")
+                    elif "comments" not in stall_episodes and c_enabled and not (
+                        use_rot_sup and rot_result is not None and rot_result.deferred_channels
+                    ):
+                        logger.info(f"[{tag}-LOOP] {p1_hdr}: COMMENT ENGAGEMENT complete ({p1_elapsed:.1f}s, {p1_processed} comments)")
                         try:
                             activity_router = get_activity_router()
                             activity_router.signal_activity_complete(
-                                ActivityType.VIDEO_INDEXING,
-                                metadata={"method": "studio_ask_indexer", "browser": browser_name}
+                                ActivityType.COMMENT_ENGAGEMENT,
+                                metadata={"cycle": cycle_count, "browser": browser_name, "comments": p1_processed},
                             )
-                        except Exception:
-                            pass
-                    except ImportError:
-                        logger.debug(f"[{tag}-LOOP] Video indexer not available")
-                    except Exception as e:
-                        logger.warning(f"[{tag}-LOOP] Video indexing failed: {e}")
+                        except Exception as e:
+                            logger.debug(f"[{tag}-LOOP] [ACTIVITY-ROUTER] Signal failed: {e}")
+                    return p1_processed
+
+                if ran_comments_first:
+                    comments_processed = await _execute_phase1_comments()
 
                 # ============================================
                 # PHASE 3: SHORTS SCHEDULING (this browser only)
@@ -1603,6 +1763,9 @@ class AutoModeratorDAE:
                 scheduled_count = 0
                 error_count = 0
                 results = None
+                schedule_settled = not shorts_enabled
+                repeated_block = False
+                pending_count = 0
 
                 logger.info(f"[{tag}-LOOP] PHASE 3: SHORTS SCHEDULING")
                 logger.info(f"[{tag}-LOOP]   Enabled: {shorts_enabled} | Module: {self._shorts_scheduler_available}")
@@ -1623,6 +1786,8 @@ class AutoModeratorDAE:
                     if scheduler_stop_event:
                         scheduler_stop_event.clear()
 
+                    schedule_activity = begin_studio(self, browser_name, "scheduling", scheduler_stop_event)
+                    scheduler_stop_event = schedule_activity.stop
                     try:
                         from modules.platform_integration.youtube_shorts_scheduler.scripts.launch import run_multi_channel_scheduler
                         max_shorts = int(os.getenv("YT_SHORTS_PER_CYCLE", "9999"))
@@ -1656,6 +1821,7 @@ class AutoModeratorDAE:
                                 ))
                                 results = await asyncio.wait_for(asyncio.shield(request_worker), timeout=phase3_timeout)
                         except asyncio.TimeoutError:
+                            report_stall(stall_episodes, browser_name, "scheduling", "timeout")
                             logger.error(f"[{tag}-LOOP] PHASE 3 TIMEOUT after {phase3_timeout}s")
                             # Signal the owned thread and wait for it to settle below.
                             if scheduler_stop_event:
@@ -1681,15 +1847,60 @@ class AutoModeratorDAE:
                                     elif results is None:
                                         results = request_worker.result()
 
-                        # Parse results
-                        if isinstance(results, dict) and "channels" in results:
-                            for ch_key, ch_data in results["channels"].items():
-                                if isinstance(ch_data, dict):
-                                    scheduled_count += ch_data.get("total_scheduled", 0)
-                                    error_count += ch_data.get("total_errors", 0)
-
+                        channels = results.get("channels") if isinstance(results, dict) else None
+                        schedule_settled = (bool(channels) and isinstance(channels, dict) and not stream_requests
+                                            and not any(results.get(k) for k in ("error", "operator_handoff_required",
+                                                "aborted_by_stop_signal", "abort", "not_attempted_channels")))
+                        submitted_count = pending_count = 0
+                        for row in channels.values() if isinstance(channels, dict) else ():
+                            if not isinstance(row, dict):
+                                schedule_settled = False
+                                continue
+                            sent, saved = schedule_receipts(row)
+                            submitted_count += len(sent)
+                            scheduled_count += len(saved)
+                            pending_count += len((sent | set(row.get("reserved_ids") or [])) - saved)
+                            error_count += row.get("total_errors", 0)
+                            confirmed = (
+                                (saved and row.get("status") == "verified" and row.get("saved_state_verified") is True)
+                                or (
+                                    not sent
+                                    and row.get("status") == "pipe_target_met"
+                                    and row.get("saved_state_verified") is True
+                                )
+                            )
+                            empty = (
+                                (not sent and not row.get("scheduled") and not row.get("total_scheduled")
+                                 and row.get("status") == "no_eligible_candidates"
+                                 and (row.get("unlisted_inventory") or {}).get("complete") is True
+                                 and row["unlisted_inventory"].get("remaining") == 0)
+                                or (
+                                    not sent
+                                    and not row.get("total_scheduled")
+                                    and row.get("skipped_reason") in {"no_unlisted_recent", "complete_channel_timeout"}
+                                    and row.get("prior_empty_pass_settled") is True
+                                )
+                                or (
+                                    not sent
+                                    and not row.get("total_scheduled")
+                                    and row.get("total_errors", 0) == 0
+                                    and row.get("reason") in {"long_form_calendar_unqualified", "no_unlisted_uploads", "no_unlisted_shorts"}
+                                )
+                            )
+                            if (not row.get("channel_id") or row.get("channel_id") != row.get("requested_channel_id")
+                                    or row.get("error") or row.get("errors") or row.get("hold_reason")
+                                    or row.get("editor_hold") or not (confirmed or empty)):
+                                schedule_settled = False
                         phase3_elapsed = time.time() - phase3_start
-                        logger.info(f"[{tag}-LOOP] PHASE 3 COMPLETE: {scheduled_count} scheduled | {error_count} errors | {phase3_elapsed:.1f}s")
+                        schedule_settled = schedule_settled and not error_count and not pending_count
+                        if schedule_settled:
+                            stall_episodes.pop("scheduling", None)
+                        elif not stream_requests and not (isinstance(results, dict) and results.get("aborted_by_stop_signal")):
+                            repeated_block = report_schedule_stall(
+                                stall_episodes, browser_name, "submission_readback_pending" if pending_count else "blocked_or_failed",
+                                results, submitted=submitted_count, verified=scheduled_count)
+                        logger.info("[%s-LOOP] Scheduling verified=%s submitted=%s pending=%s errors=%s",
+                                    tag, scheduled_count, submitted_count, pending_count, error_count)
 
                         # Update DAE-level tracking (thread-safe: only one browser writes at a time per its own loop)
                         self._shorts_total_cycles += 1
@@ -1703,29 +1914,108 @@ class AutoModeratorDAE:
                             "elapsed_seconds": phase3_elapsed,
                         }
 
-                        # Signal scheduling complete
-                        try:
-                            activity_router = get_activity_router()
-                            activity_router.signal_activity_complete(
-                                ActivityType.SHORTS_SCHEDULING,
-                                metadata={"total_scheduled": scheduled_count, "browser": browser_name}
-                            )
-                        except Exception:
-                            pass
+                        if schedule_settled:
+                            try:
+                                get_activity_router().signal_activity_complete(
+                                    ActivityType.SHORTS_SCHEDULING,
+                                    metadata={"total_scheduled": scheduled_count, "browser": browser_name}
+                                )
+                            except Exception:
+                                pass
 
                     except ImportError as ie:
                         logger.warning(f"[{tag}-LOOP] IMPORT FAILED: {ie}")
                     except Exception as e:
+                        repeated_block = report_stall(stall_episodes, browser_name, "scheduling", "worker_failed")
                         logger.error(f"[{tag}-LOOP] PHASE 3 CRASHED: {e}", exc_info=True)
                     finally:
+                        finish_studio(self, schedule_activity)
                         # 2026-02-01: ALWAYS release browser lock after Phase 3
                         if browser_lock and browser_lock.locked():
                             browser_lock.release()
                             logger.debug(f"[{tag}-LOOP] PHASE 3: Browser lock RELEASED")
+                    if schedule_activity.inspected:
+                        return {"status": "operator_handoff_required"}
 
                 if isinstance(results, dict) and results.get('operator_handoff_required') is True:
                     logger.warning(f"[{tag}-LOOP] Stream scheduling owner settled; awaiting operator review")
                     return {'status': 'operator_handoff_required'}
+
+                # ============================================
+                if pending_count or (repeated_block and not scheduled_count):
+                    logger.warning("[%s-LOOP] Same schedule failure without progress. Local review pending", tag)
+                    return {"status": "operator_handoff_required"}
+
+                # PHASE 2: VIDEO INDEXING (per-browser, optional)
+                # 2026-06-18 (EDGE_LOOP_INDEXING_PHASE1): Run for WHICHEVER
+                # browser drives this loop, not Chrome-only. The Chrome-only
+                # gate left Edge channels (FoundUps/antifaFM, port 9223) never
+                # indexed by the loop. run_video_indexing_cycle already filters
+                # channels by the browser param (WSP 84 reuse), so passing
+                # browser_name="edge" indexes FoundUps/antifaFM, "chrome" still
+                # indexes Move2Japan/UnDaoDu. Same YT_VIDEO_INDEXING_ENABLED gate.
+                # ============================================
+                if not schedule_settled:
+                    await asyncio.sleep(max(1, interval_seconds))
+                    continue
+                if os.getenv("YT_VIDEO_INDEXING_ENABLED", "false").lower() in ("1", "true", "yes"):
+                    stop_indexing = threading.Event()
+                    index_activity = begin_studio(self, browser_name, "indexing", stop_indexing)
+                    try:
+                        from modules.ai_intelligence.video_indexer.src.studio_ask_indexer import run_video_indexing_cycle
+                        logger.info(f"[{tag}-LOOP] PHASE 2: VIDEO INDEXING starting...")
+                        index_result = await run_video_indexing_cycle(browser=browser_name)
+                        from modules.communication.livechat.src.studio_stall import index_failure
+                        failure = index_failure(index_result)
+                        if failure:
+                            reason, channel = failure
+                            repeated = report_stall(stall_episodes, browser_name, "indexing", "worker_failed",
+                                                    reason=reason, channel=channel)
+                            if repeated and not (isinstance(index_result, dict) and index_result.get("total_indexed")):
+                                return {"status": "operator_handoff_required"}
+                        elif not index_result.get("deferred") and index_result.get("skipped") is not True:
+                            stall_episodes.pop("indexing", None)
+                            try:
+                                activity_router = get_activity_router()
+                                activity_router.signal_activity_complete(
+                                    ActivityType.VIDEO_INDEXING,
+                                    metadata={"method": "studio_ask_indexer", "browser": browser_name}
+                                )
+                            except Exception:
+                                pass
+                    except ImportError:
+                        logger.debug(f"[{tag}-LOOP] Video indexer not available")
+                    except Exception as e:
+                        report_stall(stall_episodes, browser_name, "indexing", "worker_failed")
+                        logger.warning(f"[{tag}-LOOP] Video indexing failed: {e}")
+                    finally:
+                        finish_studio(self, index_activity)
+                    if index_activity.inspected:
+                        return {"status": "operator_handoff_required"}
+
+                # ============================================
+                # PHASE 1: COMMENT ENGAGEMENT (this browser only; skipped if already executed at P0 top of cycle)
+                # ============================================
+                if not ran_comments_first:
+                    comments_processed = await _execute_phase1_comments()
+
+                # ============================================
+                # PHASE 2.5: VIDEO CREATION LAB DAILY FEEDER (per-browser, DAE auto-governed)
+                # ============================================
+                video_lab_enabled = os.getenv("YT_VIDEO_LAB_DAILY_FEEDER_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on", "auto")
+                video_lab_minted = 0
+                video_lab_scheduled = 0
+                if video_lab_enabled and hasattr(self, "_execute_video_lab_daily_feeder_phase"):
+                    video_lab_summary = await self._execute_video_lab_daily_feeder_phase(
+                        browser_name=browser_name,
+                        browser_lock=browser_lock,
+                        cycle_count=cycle_count,
+                    )
+                    video_lab_minted = int(video_lab_summary.get("minted") or 0)
+                    video_lab_scheduled = int(video_lab_summary.get("scheduled") or 0)
+                if video_lab_scheduled > 0:
+                    scheduled_count += video_lab_scheduled
+                    self._shorts_total_scheduled += video_lab_scheduled
 
                 # ============================================
                 # PHASE 4: LINKEDIN FEED ENGAGEMENT (Edge only)
@@ -1772,12 +2062,20 @@ class AutoModeratorDAE:
                 # CYCLE SUMMARY + IDLE DETECTION
                 # ============================================
                 total_cycle_elapsed = time.time() - cycle_start
-                is_idle = (comments_processed == 0 and scheduled_count == 0 and error_count == 0)
+                is_idle = (
+                    comments_processed == 0
+                    and scheduled_count == 0
+                    and video_lab_minted == 0
+                    and error_count == 0
+                )
 
                 logger.info("")
                 logger.info("-" * 50)
                 logger.info(f"[{tag}-LOOP] CYCLE #{cycle_count} COMPLETE ({total_cycle_elapsed:.1f}s)")
-                logger.info(f"[{tag}-LOOP]   Comments: {comments_processed} | Scheduled: {scheduled_count} | Errors: {error_count}")
+                logger.info(
+                    f"[{tag}-LOOP]   Comments: {comments_processed} | Scheduled: {scheduled_count} "
+                    f"| VideoLab: {video_lab_minted} | Errors: {error_count}"
+                )
                 logger.info(f"[{tag}-LOOP]   Lifetime: {self._shorts_total_cycles} scheduling cycles, {self._shorts_total_scheduled} total videos")
 
                 # Push status to Discord for 012 visibility
@@ -1813,12 +2111,30 @@ class AutoModeratorDAE:
                     except ImportError:
                         pass
 
-                    # Shorten sleep when idle — check again sooner
-                    idle_sleep = max(120, interval_seconds // 3)  # At least 2 min, at most 1/3 of normal
-                    logger.info(f"[{tag}-LOOP] [IDLE-DETECT] Shortened sleep: {idle_sleep}s (instead of {interval_seconds}s)")
+                    # YT-DAE-S22: Lengthen idle backoff with human jitter instead of spinning faster when idle.
+                    _idle_map = getattr(self, "_browser_idle_streaks", None)
+                    if not isinstance(_idle_map, dict):
+                        _idle_map = {}
+                        self._browser_idle_streaks = _idle_map
+                    _idle_streak = int(_idle_map.get(browser_name, 0)) + 1
+                    _idle_map[browser_name] = _idle_streak
+                    _idle_mult = 1.25 if _idle_streak == 1 else (1.75 if _idle_streak == 2 else 2.5)
+                    try:
+                        _idle_max = max(float(interval_seconds), float(os.getenv("YT_IDLE_MAX_SLEEP_SEC", "2700")))
+                    except ValueError:
+                        _idle_max = max(float(interval_seconds), 2700.0)
+                    idle_sleep = min(float(interval_seconds) * _idle_mult, _idle_max) * random.uniform(0.8, 1.2)
+                    logger.info(f"[{tag}-LOOP] [IDLE-DETECT] Escalating human sleep: {idle_sleep:.0f}s (streak={_idle_streak})")
                     logger.info("-" * 50)
                     await asyncio.sleep(idle_sleep)
                 else:
+                    _idle_map = getattr(self, "_browser_idle_streaks", None)
+                    if isinstance(_idle_map, dict):
+                        _idle_map[browser_name] = 0
+                    if error_count == 0:
+                        _bk_map = getattr(self, "_rectify_backoff_state", None)
+                        if isinstance(_bk_map, dict) and browser_name in _bk_map:
+                            _bk_map[browser_name]["consecutive"] = 0
                     # Fire WRE youtube skill triggers before sleeping
                     if self._skill_trigger:
                         try:
@@ -1831,10 +2147,11 @@ class AutoModeratorDAE:
                         except Exception as skill_exc:
                             logger.debug(f"[{tag}-LOOP] [WRE-TRIGGER] Skill fire error: {skill_exc}")
 
-                    logger.info(f"[{tag}-LOOP] Sleeping {interval_minutes} minutes before next cycle...")
+                    _active_sleep = float(interval_seconds) * random.uniform(0.85, 1.25)
+                    logger.info(f"[{tag}-LOOP] Sleeping {_active_sleep/60:.1f} minutes (jittered) before next cycle...")
                     logger.info("-" * 50)
                     # Wait before next cycle
-                    await asyncio.sleep(interval_seconds)
+                    await asyncio.sleep(_active_sleep)
 
             except asyncio.CancelledError:
                 logger.info(f"[{tag}-LOOP] Loop CANCELLED after {cycle_count} cycles")
@@ -1843,6 +2160,163 @@ class AutoModeratorDAE:
                 logger.error(f"[{tag}-LOOP] Cycle #{cycle_count} EXCEPTION: {e}", exc_info=True)
                 # Wait before retry on error
                 await asyncio.sleep(60)
+
+    async def _execute_video_lab_daily_feeder_phase(
+        self,
+        *,
+        browser_name: str,
+        browser_lock: Optional[asyncio.Lock] = None,
+        cycle_count: int = 0,
+    ) -> dict:
+        """Run per-browser WSP 15 goal-gated Video Creation Lab daily mint, Studio upload & scheduling."""
+        tag = browser_name.upper()
+        try:
+            from modules.communication.livechat.src.automation_gates import stop_active
+            from modules.communication.livechat.src.ooda_activity_signal import (
+                should_live_chat_defer_studio,
+            )
+            from modules.platform_integration.youtube_shorts_scheduler.src.video_lab_daily_feeder import (
+                feeder_runtime_enabled,
+                run_daily_feeder_cycle,
+            )
+        except ImportError as ie:
+            logger.debug(f"[{tag}-LOOP] [VIDEO-LAB] Feeder unavailable: {ie}")
+            return {"status": "unavailable", "minted": 0, "uploaded": 0, "scheduled": 0}
+
+        if not feeder_runtime_enabled():
+            return {"status": "disabled", "minted": 0, "uploaded": 0, "scheduled": 0}
+
+        def _should_defer(*, in_worker: bool = False) -> bool:
+            if stop_active("scheduling") or stop_active("global"):
+                return True
+            q = getattr(self, "operator_command_queue", None) or getattr(self, "_operator_command_queue", None)
+            if q is not None and callable(getattr(q, "studio_handoff", None)):
+                handoff = q.studio_handoff(browser_name)
+                if handoff is not None and (not in_worker or handoff.get("reason") != "operator_edit"):
+                    return True
+            live_cid = self._get_confirmed_live_channel() if hasattr(self, "_get_confirmed_live_channel") else None
+            return should_live_chat_defer_studio(
+                browser_name,
+                live_stream_pending=bool(getattr(self, "_live_stream_pending", False)),
+                live_chat_active=bool(getattr(self, "_live_chat_active", False)),
+                confirmed_live_channel_id=live_cid,
+            )
+
+        if _should_defer():
+            logger.info(f"[{tag}-LOOP] PHASE 2.5 [VIDEO-LAB]: deferred (stop or live chat active)")
+            return {"status": "deferred", "minted": 0, "uploaded": 0, "scheduled": 0}
+
+        upload_enabled = _env_truthy("YT_VIDEO_LAB_UPLOAD_TO_STUDIO", "true")
+        acquire_enabled = _env_truthy("YT_VIDEO_LAB_ACQUIRE_PC_VIDEO", "true")
+        phase_timeout = max(1.0, float(os.getenv("YT_VIDEO_LAB_PHASE_TIMEOUT", "2700")))
+        started = time.time()
+        stop_event = threading.Event()
+
+        def _worker_should_stop() -> bool:
+            return stop_event.is_set() or _should_defer(in_worker=True)
+
+        logger.info(
+            f"[{tag}-LOOP] PHASE 2.5: VIDEO CREATION LAB DAILY FEEDER starting "
+            f"(upload={upload_enabled}, acquire_pc={acquire_enabled})..."
+        )
+
+        # Do NOT bind _active_studio here: studio_dom_uploader / studio_dom_scheduler
+        # acquire and release their own sanctioned OperatorCommandQueue Studio lease.
+        # Hold browser_lock until the worker thread fully settles on timeout/cancel.
+        lock_ctx = browser_lock if browser_lock is not None else asyncio.Lock()
+        async with lock_ctx:
+            worker_task = asyncio.create_task(
+                asyncio.to_thread(
+                    run_daily_feeder_cycle,
+                    browser=browser_name,
+                    upload_to_studio=upload_enabled,
+                    acquire_missing_pc_video=acquire_enabled,
+                    should_stop=_worker_should_stop,
+                )
+            )
+
+            async def _settle_worker() -> None:
+                while not worker_task.done():
+                    try:
+                        await asyncio.shield(worker_task)
+                    except asyncio.CancelledError:
+                        await asyncio.sleep(0.02)
+                    except Exception:
+                        break
+
+            try:
+                cycle_res = await asyncio.wait_for(asyncio.shield(worker_task), timeout=phase_timeout)
+            except asyncio.TimeoutError:
+                stop_event.set()
+                logger.error(f"[{tag}-LOOP] PHASE 2.5 [VIDEO-LAB] TIMEOUT after {phase_timeout}s; settling worker under browser_lock")
+                await _settle_worker()
+                return {"status": "timeout", "minted": 0, "uploaded": 0, "scheduled": 0}
+            except asyncio.CancelledError:
+                stop_event.set()
+                logger.info(f"[{tag}-LOOP] PHASE 2.5 [VIDEO-LAB] cancelled; settling worker under browser_lock")
+                await _settle_worker()
+                raise
+            except Exception as exc:
+                stop_event.set()
+                await _settle_worker()
+                logger.error(f"[{tag}-LOOP] PHASE 2.5 [VIDEO-LAB] error: {exc}", exc_info=True)
+                return {"status": "error", "minted": 0, "uploaded": 0, "scheduled": 0, "error": str(exc)}
+
+        ch_results = (cycle_res or {}).get("channels") if isinstance(cycle_res, dict) else {}
+        minted = uploaded = scheduled = 0
+        for ch_key, row in (ch_results or {}).items():
+            if not isinstance(row, dict):
+                continue
+            st = str(row.get("status") or "")
+            if st in {"staged_local", "uploaded_unlisted", "scheduled_studio"}:
+                minted += 1
+            if st in {"uploaded_unlisted", "scheduled_studio"}:
+                uploaded += 1
+            if st == "scheduled_studio":
+                scheduled += 1
+            if st not in {"skipped_not_eligible", "daily_quota_reached"}:
+                logger.info(
+                    "[%s-LOOP] [VIDEO-LAB] channel=%s status=%s video_id=%s job_id=%s",
+                    tag,
+                    ch_key,
+                    st,
+                    row.get("youtube_video_id"),
+                    row.get("job_id"),
+                )
+
+        elapsed = time.time() - started
+        logger.info(
+            f"[{tag}-LOOP] PHASE 2.5: VIDEO CREATION LAB complete ({elapsed:.1f}s) | "
+            f"minted={minted} uploaded={uploaded} scheduled={scheduled}"
+        )
+        if minted > 0:
+            try:
+                from modules.communication.livechat.src.breadcrumb_telemetry import (
+                    get_breadcrumb_telemetry,
+                )
+
+                get_breadcrumb_telemetry().store_breadcrumb(
+                    source_dae="video_lab_daily_feeder",
+                    event_type="video_lab_daily_mint_complete",
+                    message=f"{tag} Video Lab minted={minted} uploaded={uploaded} scheduled={scheduled}",
+                    phase="VIDEO-LAB",
+                    metadata={
+                        "browser": browser_name,
+                        "cycle": cycle_count,
+                        "minted": minted,
+                        "uploaded": uploaded,
+                        "scheduled": scheduled,
+                    },
+                )
+            except Exception:
+                pass
+        return {
+            "status": "complete",
+            "minted": minted,
+            "uploaded": uploaded,
+            "scheduled": scheduled,
+            "channels": ch_results,
+        }
 
     async def _run_multi_channel_engagement(
         self,
@@ -1890,7 +2364,9 @@ class AutoModeratorDAE:
                     logger.info("[012-MANIFEST] Independent operator-manifest watcher started")
                     return await self._run_dae()
                 finally:
-                    tasks = ((watcher, "[012-MANIFEST] Operator watcher failed"),
+                    tasks = ((getattr(self, "_studio_watch", None), "[DAE] Studio supervisor failed"),
+                             (getattr(self, "_pulse_task", None), "[HEARTBEAT] Telemetry writer failed"),
+                             (watcher, "[012-MANIFEST] Operator watcher failed"),
                              (getattr(self, '_comment_engagement_task', None), "[COMMUNITY] Owned engagement failed"))
                     for task, _ in tasks:
                         if task is not None and not task.done():
@@ -1906,6 +2382,7 @@ class AutoModeratorDAE:
                         raise asyncio.CancelledError()
         finally:
             self.operator_manifest_task = None
+            self._pulse_task = self._studio_watch = None
             self._operator_manifest_run_active = False
 
     async def _run_dae(self):
@@ -2033,21 +2510,12 @@ class AutoModeratorDAE:
             except Exception as e:
                 logger.warning(f"[COMMUNITY] Startup engagement failed to launch: {e}")
 
-        # Initialize AI Overseer heartbeat monitoring if enabled
-        if self.enable_ai_monitoring:
-            try:
-                from .youtube_dae_heartbeat import YouTubeDAEHeartbeat
-                self.heartbeat_service = YouTubeDAEHeartbeat(
-                    dae_instance=self,
-                    heartbeat_interval=30,
-                    enable_ai_overseer=True
-                )
-                # Start heartbeat in background
-                asyncio.create_task(self.heartbeat_service.start_heartbeat())
-                logger.info("[HEARTBEAT] AI Overseer monitoring started - Qwen/Gemma watching for errors")
-            except Exception as e:
-                logger.warning(f"[HEARTBEAT] Failed to start AI Overseer monitoring: {e}")
-                logger.warning("[HEARTBEAT] Continuing without AI monitoring")
+        # Telemetry remains active during discovery and Studio work. AI monitoring is optional.
+        from .youtube_dae_heartbeat import YouTubeDAEHeartbeat
+        from .studio_stall import supervise_studio
+        self.heartbeat_service = YouTubeDAEHeartbeat(dae_instance=self, enable_ai_overseer=self.enable_ai_monitoring)
+        self._pulse_task = asyncio.create_task(self.heartbeat_service.start_heartbeat())
+        self._studio_watch = asyncio.create_task(supervise_studio(self))
 
         # Phase -1/0: Connect and authenticate
         if not self.connect():
@@ -2268,7 +2736,14 @@ class AutoModeratorDAE:
 
                     # Determine health status
                     status = "healthy"
-                    if not stream_active:
+                    loop_states = getattr(self, "_browser_loop_states", {}) or {}
+                    any_loop_held = any(
+                        isinstance(v, dict) and v.get("state") in {"operator_handoff_required", "held"}
+                        for v in loop_states.values()
+                    )
+                    if any_loop_held:
+                        status = "warning"
+                    elif not stream_active:
                         status = "idle"
                     elif moderation_actions > 100:
                         status = "warning"  # High moderation activity

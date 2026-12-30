@@ -1,5 +1,41 @@
 # YouTube Shorts Scheduler - ROADMAP
 
+## Dual-Pipe 20-Item Scheduling Floor, Declarative Roster & Relative-View RSI — 2026-12-24
+
+Consolidated `0102-ANTIGRAVITY` takeover from `0102-CODEX-PC` (`YT-DAE-DISCOVERY-MEMEX-20261224`), prioritized under **WSP 15 (MPS)**:
+
+| Slice ID | Summary | C | I | D | P | MPS | Priority | Status |
+|---|---|---|---|---|---|---|---|---|
+| `YT-DAE-S2` | `>= 20` scheduled pipe floor across BOTH `short` (`videos/short`) and `upload` (`videos/upload`) with automatic rotation to Indexing & M2M SEO once `>= 20` are in pipe | 4 | 5 | 4 | 5 | **18** | **P0** | Implemented & Verified |
+| `YT-DAE-S5` | Channel-relative view-distribution RSI (`compute_relative_view_cohort`, top-performer hashtag/topic mining, dual `short`/`upload` Public + Scheduled enhancement & rescheduling; zero hardcoded `< 100` thresholds) | 4 | 5 | 4 | 5 | **18** | **P0** | Implemented & Verified |
+| `YT-DAE-S1` | `1440x920` uncollapsed Studio drawer launch (`_ensure_studio_window_bounds`), studio editor unblock (`KQ7Tq6SeAs4`), and honest `warning` heartbeat on held loops | 3 | 5 | 4 | 5 | **17** | **P0** | Implemented & Live-Verified |
+| `YT-DAE-S4` | Ask Studio topic-hashtag + winning-cohort + M2M (`[Ask Studio video index ...]`) description weave and UI-TARS (`ui-tars-1.5-7b`, `YT_SCHEDULER_VERIFY_MODE=wre-tars`) visual editor-field validation | 3 | 5 | 4 | 5 | **17** | **P0** | Implemented & Verified |
+| `YT-DAE-S6` | `studio_ask_seo` Title/Description/Chapter SEO audit & composition (`0:00` Long-Form chapters, Shorts `Related Video` cross-linking, High-DPI `innerWidth >= 1320` drawer recovery, and 24h/7d `_rsi_lift_experiments.json` lift ledger) | 4 | 5 | 4 | 4 | **17** | **P0** | Implemented & Live-Verified (`#2606`) |
+| `YT-DAE-S7` | Workload-aware scheduling & indexing priority (`_refill_rotation` empty-tier demotion, `30m -> 4h` exponential empty-audit backoff, `YT_SURPLUS_DRAIN_PER_PASS=4`, and `_prioritize_indexing_channels` `3 -> 6` adaptive batch boost) | 3 | 5 | 4 | 5 | **17** | **P0** | Implemented & Live-Verified (`#2607`) |
+| `YT-DAE-S8` | Long-Form `upload` Ask Studio timeout scaling (`150s`/`240s`), stale `.ask-pending` orphan recovery, per-video timeout skip cooldown (`1h`), and Studio `"18+ only"` / `"Members only"` / `"Pending"` inventory row qualification | 4 | 5 | 4 | 5 | **18** | **P0** | Implemented & Live-Verified (`#2608`) |
+| `YT-DAE-S9` | Studio `<ytcp-button id="save">` + visible-only dialog wait in `click_save()`, and `[RESTORE]` cross-account Brand-Account Manager split-brain session prevention (`_can_restore_origin_without_account_split`) | 3 | 5 | 4 | 5 | **17** | **P0** | Implemented & Live-Verified (`#2609`) |
+| `YT-DAE-S10` | Word-boundary Ask wrong-context detection (`"troops"` vs `"Oops"`), linkless aborted Studio upload draft row pagination/inventory handling (`UnDaoDu` page 7), cross-surface `short`<->`upload` claim coverage (`Move2Japan` `C3N04yW_CSM`), and canonical `long_form_calendar_unqualified` Phase 2 Indexing release | 4 | 5 | 4 | 5 | **18** | **P0** | Implemented & Live-Verified (`#2609`) |
+| `YT-DAE-S11` | Perpetual DAEmon stall auto-rectification (`rectify_safe_studio_stall`, CRITICAL escalation & fix tracking), unified Memex (`youtube_dae_memex.json` horizon & next pickup slot), WSP 15 MPS goal-pivoting spooler (`dae_spool_pilot`), scheduled-first indexing, Ask Studio title/description + Unlisted pre-optimization, 6h–12h complete-channel timeout, and 6-process boot verification schema | 4 | 5 | 5 | 5 | **19** | **P0** | Implemented & Verified |
+| `S08-STUDIO-POST` | Direct PC-to-YouTube-Studio Brand-Account DOM uploader (`studio_dom_uploader.py`) bypassing Drive parking for PC Long-Form renders, with exact `CHANNEL_ID` pre-upload gate, SHA-256 duplicate/unknown ledger, sanctioned `OperatorCommandQueue` lease handoff, and independent catalog readback into resident DAEmon `Unlisted` pipe | 4 | 5 | 4 | 5 | **18** | **P0** | Implemented & Verified |
+| `S09B-DAE-FEEDER` | Declarative WSP 15 goal-gated daily content feeder (`video_lab_feeder_policy.py`, `video_lab_daily_feeder.py`, `video_lab_daily_mint`) wiring AntifaFM ~300-song LEGO/clip rotation, UnDaoDu emergence archive, FoundUps/EDUIT cross-archive, and Move2Japan/HornetHunter top-cohort highlights into the YouTube DAE (`us_story_time` declaratively excluded; 1/day lineage ledger) | 4 | 5 | 4 | 5 | **18** | **P0** | Implemented & Verified |
+| `S10-CUTAWAY-FRACTAL-MALL` | Declarative cutaway clip identification (`< 60s` `/videos/upload` + `"clips"` playlist), Studio `"clips"` assignment + `Scheduled -> Unlisted` revert (`-N3r8tKFaio`), `schedule_upload_<id>.json` slot cleanup, `CutawayClipsInventory` B-roll pool, and `fractal_mall_video_facets.v1` projection into `012_architect` Fractal Tile Graph (`0` `Unlisted` leaks into `public_mall`) | 4 | 5 | 4 | 5 | **18** | **P0** | Implemented & Verified (`#2617`) |
+| `S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE` | Direct Studio Video Upload scheduler (`studio_dom_scheduler.py`), `16:9` condensed `0102` mashup daily feeder concatenation (`undaodu` & `foundups` `content_type="upload"` + immediate `Content -> Videos -> Scheduled` placement), and `012` Digital Twin `LinkedIn`/`X`/`Facebook` social announcer handoff | 4 | 5 | 4 | 5 | **18** | **P0** | Implemented & Verified |
+| `YT-DAE-S17` | Autonomous per-browser Video Creation Lab DAEmon `PHASE 2.5` hook (`AutoModeratorDAE._execute_video_lab_daily_feeder_phase`, `run_daily_feeder_cycle(browser=...)`, PC source acquisition), Chromium `glic`/non-page target rebinding (`_bind_primary_page_target`), and passive Studio `"Welcome to YouTube Studio"` promo dialog dismissal (`dismiss_passive_studio_promo_dialogs`) | 4 | 5 | 5 | 5 | **19** | **P0** | Implemented & Verified |
+| `YT-DAE-S3` | Declarative channel rotation (`Us Story Time` `UCfo9NxwyjAQvaVn3cEjXT4g`, `HornetHunter.com` `UC_lY08knSkEV5FCZj9Xf37A`), `registry_signature()` hot-reload, registry-wide `is_owned_channel()`, and full CLI onboarding | 3 | 4 | 3 | 4 | **14** | **P1** | Implemented & Live-Verified (`#2605`) |
+
+## Coverage and recovery — 2026-12-24
+
+**Blocked Save.** Check for a missing Audience selection on the original draft before submitting. UI-TARS reads only the two radio buttons. The DAE fills a confirmed blank from the channel declaration and verifies both the selection and the enabled Save. Keep conflicts, warnings and uncertain submissions on hold.
+
+**Thumbnail pilot, planned.** Preserve scheduling priority. After the verified booking and index, use the [indexer thumbnail review](../../ai_intelligence/video_indexer/ROADMAP.md#thumbnail-review) when eligible. Keep the original editor owner, check the saved thumbnail on that video, and leave the booking untouched if the thumbnail is unavailable or uncertain.
+
+The operator deployment targets 20 confirmed future Shorts per channel. Its opt-in plan starts in a 20:00–22:00 Tokyo window, projects the varied four-hour cadence onto US Eastern dates and allows at most six new bookings per day per channel. Keep old bookings and reserve uncertain slots. A theoretical six daily slots yield 2,190 opportunities in 2027 per channel. Supply, restrictions and measured channel outcomes determine how many to use.
+
+- Verify the original browser, owner, visibility, notice and editor before edits. Check exact saved fields and time after Save. Do not replay unknown outcomes.
+- Prefer eligible Unlisted work on the most depleted calendars. Unknown inventory needs an observation. If none is eligible, evaluate existing permitted recovery separately. Never change a public video's visibility merely because of low reach.
+- Qualify the full operator-only Ask preparation and notice-review path on a clean release before promotion. Keep editorial review separate from a monetization appeal. No automatic attestation or appeal follows a text edit.
+- Measure eligible supply, confirmed slots, time to the next eligible booking and remaining unknowns. Check DST, clock rollover, channel mixtures and stored work on restart.
+
 ## Pre-save audit follow-through — 2026-11-10
 
 Source now adds metadata completeness and observed audience checks to the existing

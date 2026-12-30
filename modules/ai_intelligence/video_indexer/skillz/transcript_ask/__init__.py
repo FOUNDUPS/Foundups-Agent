@@ -1,13 +1,5 @@
-# -*- coding: utf-8 -*-
-"""
-Transcript Ask SKILLz
+"""Expose the supported Ask Studio actions and the same-tab metadata assessment."""
 
-Extract full transcripts from YouTube videos using the "Ask" Gemini feature.
-"""
-from .executor import TranscriptAskExecutor, execute_skill, TranscriptResult
+from .executor import assess_editor, execute_skill
 
-__all__ = [
-    "TranscriptAskExecutor",
-    "execute_skill",
-    "TranscriptResult",
-]
+__all__ = ["assess_editor", "execute_skill"]

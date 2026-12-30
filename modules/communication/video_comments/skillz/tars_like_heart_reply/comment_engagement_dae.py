@@ -331,13 +331,18 @@ class CommentEngagementDAE:
         Returns:
             True if should take break, False to continue
         """
+        # YT-DAE-S22: Restore 012 human-like breaks by default (explicit "false" opts out).
+        if os.getenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", "true").strip().lower() not in {"1", "true", "yes", "on"}:
+            return False
+
         # Force break after 6 sessions (safety valve - humans can't work forever)
         if self._sessions_since_long_break >= 6:
             logger.info(f"[ANTI-DETECTION] 🛑 Force break (6 sessions without long break)")
             return True
 
-        # Off day (5% chance) - humans take days off
-        if random.random() < 0.05:
+        # Off day (5% chance) - only when explicitly opted in via YT_COMMENT_ALLOW_OFF_DAY_BREAK
+        allow_off_day = os.getenv("YT_COMMENT_ALLOW_OFF_DAY_BREAK", "false").strip().lower() in {"1", "true", "yes", "on"}
+        if allow_off_day and random.random() < 0.05:
             logger.info(f"[ANTI-DETECTION] 🌙 Random off day triggered (5% probability)")
             return True
 
@@ -370,12 +375,13 @@ class CommentEngagementDAE:
             Tuple of (duration_seconds, reason_string)
         """
         roll = random.random()
+        allow_off_day = os.getenv("YT_COMMENT_ALLOW_OFF_DAY_BREAK", "false").strip().lower() in {"1", "true", "yes", "on"}
 
-        if roll < 0.05:  # 5% - Off day
+        if allow_off_day and roll < 0.05:  # 5% - Off day (opt-in only)
             duration = random.randint(18 * 3600, 30 * 3600)  # 18-30 hours
             reason = "off_day"
-        elif roll < 0.15:  # 10% - Very long break
-            duration = random.randint(4 * 3600, 8 * 3600)  # 4-8 hours
+        elif roll < 0.15:  # 10% - Evening rest / very long break (capped at 6h)
+            duration = random.randint(4 * 3600, 6 * 3600)  # 4-6 hours
             reason = "very_long"
         elif roll < 0.35:  # 20% - Long break
             duration = random.randint(2 * 3600, 4 * 3600)  # 2-4 hours
@@ -396,6 +402,10 @@ class CommentEngagementDAE:
         Returns:
             True if on break, False if ready to work
         """
+        if os.getenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", "true").strip().lower() not in {"1", "true", "yes", "on"}:
+            if self._on_break_until:
+                self._on_break_until = 0
+            return False
         if time.time() < self._on_break_until:
             remaining = self._on_break_until - time.time()
             logger.debug(f"[ANTI-DETECTION] On {self._last_break_reason} break (remaining: {remaining/60:.0f} min)")
@@ -713,40 +723,143 @@ class CommentEngagementDAE:
                 logger.warning(f"[DAE-CONNECT] UI-TARS unavailable: {e}")
                 self.use_vision = False
                 self.comment_processor.use_vision = False
-        
+
         return True
+
+    async def _ensure_reply_model_resident(self) -> bool:
+        """Ensure local general reply model (qwen3.5-4b) is co-resident in LM Studio before replying."""
+        if os.getenv("YT_ENSURE_REPLY_MODEL_RESIDENT", "true").strip().lower() not in {"1", "true", "yes", "on"}:
+            return False
+        if os.getenv("YT_COMMENT_REPLY_ENABLED", "true").strip().lower() in {"0", "false", "no", "off"}:
+            return False
+        model_id = os.getenv("QWEN_MODEL_ID", "qwen3.5-4b").strip() or "qwen3.5-4b"
+
+        def _probe_and_load() -> bool:
+            import subprocess
+            import urllib.request
+
+            api_url = f"{TARS_API_URL.rstrip('/')}/api/v0/models"
+            try:
+                with urllib.request.urlopen(api_url, timeout=2.5) as resp:
+                    payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            except Exception as exc:
+                logger.debug(f"[DAE-MODEL] LM Studio models probe skipped: {exc}")
+                return False
+
+            entries = payload.get("data") if isinstance(payload, dict) else None
+            if not isinstance(entries, list):
+                return False
+            target = next((m for m in entries if isinstance(m, dict) and m.get("id") == model_id), None)
+            if not target:
+                return False
+            if target.get("state") == "loaded":
+                return True
+
+            lms_candidates = [
+                Path(os.getenv("USERPROFILE", "")) / ".lmstudio" / "bin" / ("lms.exe" if os.name == "nt" else "lms"),
+                Path.home() / ".lmstudio" / "bin" / ("lms.exe" if os.name == "nt" else "lms"),
+            ]
+            lms_bin = next((p for p in lms_candidates if p.is_file()), None)
+            if lms_bin is None:
+                logger.warning(f"[DAE-MODEL] '{model_id}' is not-loaded and lms CLI not found")
+                return False
+
+            logger.info(f"[DAE-MODEL] Loading '{model_id}' into LM Studio for comment reply generation...")
+            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+            try:
+                proc = subprocess.run(
+                    [str(lms_bin), "load", model_id, "-y", "--gpu", "max", "--context-length", "4096", "--parallel", "1"],
+                    capture_output=True,
+                    text=True,
+                    timeout=35,
+                    check=False,
+                    creationflags=creationflags,
+                )
+                if proc.returncode == 0:
+                    logger.info(f"[DAE-MODEL] ✅ '{model_id}' loaded co-resident in LM Studio")
+                    return True
+                logger.warning(f"[DAE-MODEL] lms load '{model_id}' exited rc={proc.returncode}")
+            except Exception as exc:
+                logger.warning(f"[DAE-MODEL] lms load '{model_id}' failed: {type(exc).__name__}")
+            return False
+
+        to_thread = getattr(asyncio, "to_thread", None)
+        if callable(to_thread):
+            return bool(await to_thread(_probe_and_load))
+        return _probe_and_load()
+
+    def _focus_studio_window_if_needed(self) -> None:
+        """Focus active studio.youtube.com window handle without closing internal Edge pre-render handles."""
+        drv = getattr(self, "driver", None)
+        raw_drv = getattr(drv, "_driver", None) or drv
+        if raw_drv is None:
+            return
+        try:
+            from urllib.parse import urlsplit as _urlsplit
+            handles = list(getattr(raw_drv, "window_handles", None) or [])
+            if len(handles) <= 1:
+                return
+            studio_h = None
+            for h in handles:
+                raw_drv.switch_to.window(h)
+                cur_u = str(getattr(raw_drv, "current_url", "") or "").strip()
+                if _urlsplit(cur_u).hostname == "studio.youtube.com":
+                    studio_h = h
+                    break
+            if studio_h is not None:
+                raw_drv.switch_to.window(studio_h)
+                logger.info("[DAE-CONNECT] Focused active studio.youtube.com window handle")
+        except Exception as exc:
+            logger.debug(f"[DAE-CONNECT] Studio tab focus check skipped: {exc}")
     
     async def navigate_to_inbox(self) -> None:
         """
-        Navigate to YouTube Studio comments inbox.
-        OCCAM'S RAZOR: Comment DAE strictly handles comments only.
-        Navigation to live streams is handled by the orchestrator.
-        
-        FIX (2025-12-30): Uses NOT_ENGAGED filter to show only unprocessed comments.
-        Without this filter, already-liked/hearted comments appear and cause engagement failures.
+        Navigate to YouTube Studio comments inbox with canonical Unresponded + Newest filter.
         """
-        # Import the studio filter (URL-encoded params for NOT_ENGAGED)
         from modules.infrastructure.dependency_launcher.src.dae_dependencies import STUDIO_FILTER
         
         target_url = f"https://studio.youtube.com/channel/{self.channel_id}/comments/inbox?filter={STUDIO_FILTER}"
         
-        current_url = self.driver.current_url
-        # Check if already on inbox (with or without filter) - avoid unnecessary reload
-        base_inbox_url = f"https://studio.youtube.com/channel/{self.channel_id}/comments/inbox"
-        if base_inbox_url in current_url:
-            logger.info(f"[DAE-NAV] ✅ Already on Studio inbox - skipping navigation")
+        current_url = str(self.driver.current_url or "")
+        if current_url == target_url:
+            logger.info("[DAE-NAV] ✅ Already on Studio inbox with canonical Unresponded filter - skipping navigation")
             return
 
-        logger.info(f"[DAE-NAV] Navigating to Studio inbox with NOT_ENGAGED filter...")
+        # Fail-closed if 012 has an active modal or non-empty reply draft open on the current page.
+        try:
+            has_active_draft = bool(self.driver.execute_script("""
+                const shown = el => el.getClientRects?.().length && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none';
+                const modal = [...document.querySelectorAll('tp-yt-paper-dialog#dialog, dialog[open], [aria-modal="true"]')]
+                    .some(el => shown(el) && ((el.innerText || '').trim() !== ''));
+                const draft = [...document.querySelectorAll('ytcp-comment-creator textarea, ytcp-comment-creator [contenteditable="true"]')]
+                    .some(el => shown(el) && ((el.value || el.textContent || '').trim() !== ''));
+                return Boolean(modal || draft);
+            """))
+        except Exception:
+            has_active_draft = False
+        if has_active_draft:
+            logger.warning("[DAE-NAV] Active Studio dialog/reply draft detected - preserving operator surface")
+            return
+
+        logger.info("[DAE-NAV] Navigating to Studio inbox with SORT_BY_NEWEST + COMMENT_CATEGORY_NOT_ENGAGED filter...")
         self.driver.get(target_url)
 
-        # 2026-02-04: Reduced from 5s→3s (page loads fast on good connection)
+        from urllib.parse import urlsplit
+        nav_deadline = time.time() + 5.0
+        while time.time() < nav_deadline:
+            try:
+                if urlsplit(str(self.driver.current_url or "")).hostname == "studio.youtube.com":
+                    break
+            except Exception:
+                pass
+            await asyncio.sleep(0.4)
+
         if self.human:
             await asyncio.sleep(self.human.human_delay(3.0, 0.3))
         else:
             await asyncio.sleep(3)
 
-        logger.info(f"[DAE-NAV] Page ready for engagement")
+        logger.info("[DAE-NAV] Page ready for engagement")
 
     def _has_empty_inbox_indicator(self) -> bool:
         """Read existing positive empty-view evidence; zero threads is insufficient."""
@@ -799,8 +912,15 @@ class CommentEngagementDAE:
         logger.info(f"[DAE-WAIT] Waiting for comments to load (timeout: {timeout}s)...")
 
         while (time.time() - start_time) < timeout:
-            # Check for comment threads
-            count = self.get_comment_count()
+            # Check for comment threads (tolerate transient post-navigation CDP target settling)
+            try:
+                count = self.get_comment_count()
+            except Exception as exc:
+                if "verification_observation_unavailable" in str(exc):
+                    logger.debug("[DAE-WAIT] Transient post-navigation observation settling; retrying in 1.0s")
+                    await asyncio.sleep(1.0)
+                    continue
+                raise
             if count > 0:
                 elapsed = time.time() - start_time
                 logger.info(f"[DAE-WAIT] ✅ Found {count} comment(s) after {elapsed:.1f}s")
@@ -930,8 +1050,29 @@ class CommentEngagementDAE:
         total_processed = 0
         first_iteration = True  # FIX (2025-12-30): Track first iteration for proper wait
         bot_replied_threads = set()  # Training Mode: Track threads where bot posted replies
+        zero_action_streak = 0
+        active_comment_idx = 1
+        processed_row_signatures = set()
+        try:
+            max_zero_action_streak = max(1, int(os.getenv("YT_COMMENT_MAX_ZERO_ACTION_STREAK", "3") or "3"))
+        except ValueError:
+            max_zero_action_streak = 3
+        try:
+            per_item_timeout = max(0.0, float(os.getenv("YT_COMMENT_PER_ITEM_TIMEOUT_SEC", "110") or "110"))
+        except ValueError:
+            per_item_timeout = 110.0
+        try:
+            session_timeout = max(0.0, float(os.getenv("YT_COMMENT_SESSION_TIMEOUT_SEC", "600") or "600"))
+        except ValueError:
+            session_timeout = 600.0
+        session_start_ts = time.time()
 
         while total_processed < effective_max:
+            if session_timeout > 0 and (time.time() - session_start_ts) >= session_timeout:
+                logger.warning(
+                    f"[DAEMON][TIMEOUT-GUARD] Session budget reached ({session_timeout:.0f}s) after {total_processed} comment(s); rotating cleanly"
+                )
+                break
             halted = comment_stop_result()
             if halted:
                 return self._comments_halt_summary(halted, all_results, total_processed)
@@ -998,21 +1139,48 @@ class CommentEngagementDAE:
                 break
 
             logger.info(f"[DAEMON][PHASE--1] ✅ Comment detected (count: {comment_count})")
+            if active_comment_idx > comment_count:
+                logger.info(
+                    "[DAEMON][STALL-GUARD] All %d visible inbox row(s) already evaluated without clearing; ending pass",
+                    comment_count,
+                )
+                break
             
-            # Always process the FIRST visible comment (index 1)
-            # After reply + refresh, the next comment becomes first
+            # Process target visible comment (index 1 by default; advances if an uncleared row persists after refresh)
             max_label = "UNLIMITED" if unlimited_mode else str(max_comments)
-            logger.info(f"\n[DAEMON][PHASE-2] 🎯 AGENTIC EXECUTION: Comment {total_processed + 1}/{max_label}")
+            logger.info(f"\n[DAEMON][PHASE-2] 🎯 AGENTIC EXECUTION: Comment {total_processed + 1}/{max_label} (row_idx={active_comment_idx})")
             logger.info(f"[DAE] === Comment {total_processed + 1}/{max_label} ===")
 
-            result = await self.comment_processor.engage_comment(
-                1,  # Always first comment (shifts after refresh)
+            engage_coro = self.comment_processor.engage_comment(
+                active_comment_idx,
                 do_like,
                 do_heart,
                 reply_text,
                 do_reply=do_reply,
                 use_intelligent_reply=use_intelligent_reply
             )
+            wait_for_fn = getattr(asyncio, "wait_for", None)
+            if callable(wait_for_fn) and per_item_timeout > 0:
+                try:
+                    result = await wait_for_fn(engage_coro, timeout=per_item_timeout)
+                except Exception as item_exc:
+                    if item_exc.__class__.__name__ == "TimeoutError":
+                        logger.warning(
+                            f"[DAEMON][TIMEOUT-GUARD] Comment #{total_processed + 1} timed out after {per_item_timeout:.0f}s; advancing safely"
+                        )
+                        result = {
+                            "comment_idx": 1,
+                            "like": False,
+                            "heart": False,
+                            "reply": False,
+                            "author_name": "Unknown",
+                            "commenter_type": "timeout",
+                            "errors": ["per_comment_timeout"],
+                        }
+                    else:
+                        raise
+            else:
+                result = await engage_coro
             all_results.append(result)
             if result.get('halted_for_reply_quality') is True or result.get('halted_for_comments_stop') is True:
                 logger.error('[REPLY-QUALITY] Halting this session after rejected output; review before restarting')
@@ -1085,7 +1253,7 @@ class CommentEngagementDAE:
             # Process nested replies (BEFORE refresh!)
             # This engages with ongoing conversations in the thread
             nested_results = await self.reply_executor.process_nested_replies(
-                parent_thread_idx=1,  # Always first thread (same as parent comment)
+                parent_thread_idx=active_comment_idx,
                 do_like=do_like,
                 do_heart=do_heart,
                 use_intelligent_reply=use_intelligent_reply
@@ -1093,6 +1261,48 @@ class CommentEngagementDAE:
 
             # Add nested results to telemetry
             all_results.extend(nested_results)
+            row_sig = str(
+                result.get("comment_id")
+                or (
+                    f"{result.get('author_name')}|{result.get('video_id')}|{result.get('published_time')}"
+                    if result.get("author_name") and result.get("author_name") != "Unknown"
+                    else ""
+                )
+            ).strip()
+            if row_sig:
+                if row_sig in processed_row_signatures:
+                    active_comment_idx += 1
+                    logger.info(
+                        "[DAEMON][STALL-GUARD] Row %s persisted after refresh; advancing row_idx to %d",
+                        row_sig,
+                        active_comment_idx,
+                    )
+                else:
+                    processed_row_signatures.add(row_sig)
+
+            did_new_primary = (
+                bool(result.get("did_new_action"))
+                if "did_new_action" in result
+                else bool(result.get("like") or result.get("heart") or result.get("reply"))
+            )
+            did_engage_thread = bool(
+                did_new_primary
+                or any(
+                    isinstance(nr, dict) and (nr.get("like") or nr.get("heart") or nr.get("reply"))
+                    for nr in (nested_results or ())
+                )
+            )
+            if did_engage_thread:
+                zero_action_streak = 0
+            else:
+                zero_action_streak += 1
+                if zero_action_streak >= max_zero_action_streak:
+                    logger.warning(
+                        "[DAEMON][STALL-GUARD] Breaking comment loop after %d consecutive zero-action iterations on head thread (channel=%s)",
+                        zero_action_streak,
+                        self.channel_id,
+                    )
+                    break
             if nested_results:
                 logger.info(f"[NESTED] Engaged with {len(nested_results)} nested replies in this thread")
 
@@ -1409,6 +1619,8 @@ async def execute_skill(
     
     try:
         await dae.connect()
+        if use_intelligent_reply and not reply_text:
+            await dae._ensure_reply_model_resident()
         await dae.navigate_to_inbox()
         
         return await dae.engage_all_comments(

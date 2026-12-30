@@ -85,22 +85,12 @@ def _is_session_error(error_text: str) -> bool:
 
 
 def _is_oops_page(driver) -> bool:
-    """
-    Detect if current page is an 'Oops' permission error page.
+    """Detect genuine YouTube Studio 'Oops' permission-denial pages without matching video titles."""
+    from modules.communication.livechat.src.ooda_activity_signal import (
+        is_studio_permission_oops_page,
+    )
 
-    Returns True if page shows permission error (wrong account logged in).
-    """
-    try:
-        page_text = driver.execute_script("return document.body?.innerText || '';")
-        page_lower = page_text.lower()
-        return (
-            "don't have permission" in page_lower or
-            "oops" in page_lower or
-            "you need permission" in page_lower or
-            "access denied" in page_lower
-        )
-    except Exception:
-        return False
+    return is_studio_permission_oops_page(driver)
 
 
 # Bidirectional fallback mapping (built from registry, per account section)
@@ -164,14 +154,16 @@ CHANNEL_NAMES = {v: k for k, v in CHANNEL_IDS.items()}
 
 
 def _get_ordered_accounts_by_browser() -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
-    """Build ordered channel lists for Chrome and Edge based on registry rotation order."""
+    """Build ordered channel lists for Chrome and Edge based on registry rotation order (excluding COPPA kids channels)."""
+    from modules.infrastructure.shared_utilities.youtube_channel_registry import is_coppa_kids_channel
+
     ordered_keys = get_rotation_order(role="comments")
     channel_map = {ch.get("key"): ch for ch in get_channels(role="comments")}
     chrome_accounts: List[Tuple[str, str]] = []
     edge_accounts: List[Tuple[str, str]] = []
     for key in ordered_keys:
         ch = channel_map.get(key)
-        if not ch:
+        if not ch or is_coppa_kids_channel(channel_entry=ch):
             continue
         name = ch.get("name")
         cid = ch.get("id")
@@ -511,6 +503,24 @@ class MultiChannelCoordinator:
                 return 0
 
             logger.info(f"[ROTATE] Connected to Edge on port {edge_port} (with retry)")
+            # Bind Edge to its active Studio tab without closing internal Edge NTP pre-render handles
+            # (closing the active handle on a VerificationGate-wrapped driver invalidates current_window_handle).
+            try:
+                from urllib.parse import urlsplit as _urlsplit
+                handles = list(edge_driver.window_handles or [])
+                if len(handles) > 1:
+                    studio_h = None
+                    for h in handles:
+                        edge_driver.switch_to.window(h)
+                        cur_u = str(edge_driver.current_url or "").strip()
+                        if _urlsplit(cur_u).hostname == "studio.youtube.com":
+                            studio_h = h
+                            break
+                    if studio_h is not None:
+                        edge_driver.switch_to.window(studio_h)
+                        logger.info("[ROTATE] [Edge] Focused active studio.youtube.com window handle")
+            except Exception as tab_err:
+                logger.debug(f"[ROTATE] [Edge] Tab focus pre-check skipped: {tab_err}")
             edge_swapper = TarsAccountSwapper(edge_driver)
 
         except Exception as e:

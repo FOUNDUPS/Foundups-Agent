@@ -386,6 +386,7 @@ async def test_scraper_waits_for_stabilized_full_text(monkeypatch):
     "The transcript is unavailable for this video.",
     "I cannot analyze this content.",
     "You canceled this response.",
+    "I can't help with that. Can you try something else?",
 ])
 async def test_refusal_fails_closed_and_persists_nothing(monkeypatch, refusal):
     """A refusal -> success=False, typed error, response_text empty (store nothing)."""
@@ -487,3 +488,71 @@ async def test_fallback_path_single_submit(monkeypatch):
     assert box.submits == 1
     assert calls["human_type"] >= 1
     assert result.success is True
+
+
+def test_build_video_prompt_sanitizes_raw_hashtags_and_uses_natural_creator_tone():
+    prompt = StudioAskIndexer._build_video_prompt("wtf #trump & #gaza @news update", "b1Fn-NH_D5Q")
+    assert "#trump" not in prompt
+    assert "#gaza" not in prompt
+    assert "@news" not in prompt
+    assert "video id b1Fn-NH_D5Q" in prompt
+    assert "studio.youtube.com/video/b1Fn-NH_D5Q" in prompt
+    assert "searchable topic terms" in prompt
+    assert "suggested_title" in prompt
+    assert "Respond ONLY" not in prompt
+    assert "clickbait lies" not in prompt
+
+
+async def test_cant_help_with_that_refusal_retries_once_with_gentle_012_human_prompt(monkeypatch):
+    """When Ask Studio replies 'I can't help with that. Can you try something else?',
+    StudioAskIndexer pauses via 012 HumanBehavior and retries once with a title-free creator prompt."""
+    calls = _patch_human_for_box(monkeypatch)
+    typed_prompts = []
+
+    class ClearingStudioComposer(ContentEditableBox):
+        def get_attribute(self, name):
+            if name == "textContent":
+                return self.value
+            return super().get_attribute(name)
+
+    box = ClearingStudioComposer()
+
+    class TurnAwareStream(_Simple):
+        @property
+        def text(self):
+            if len(typed_prompts) == 0:
+                return "How can I help you today?"
+            if len(typed_prompts) == 1:
+                return "I can't help with that. Can you try something else?"
+            return (
+                '{"source_video_id":"vidX","content_category":"educational",'
+                '"topics":["emergence","0102"],"suggested_title":"0102 Emergence Session",'
+                '"viewer_description":"Key breakdown of the 0102 session.",'
+                '"segments":[{"time":"0:00","topic":"Opening","summary":"Session starts."}]}'
+            )
+
+    class ClearingSendButton(_Simple):
+        def click(self):
+            super().click()
+            typed_prompts.append(box.value)
+            box.value = ""
+
+    send_btn = ClearingSendButton(attributes={"id": "action-button"})
+    css = _make_css_map(box, response_text="", send_button=send_btn)
+    css["ytcp-icon-button#action-button"] = send_btn
+    css["#PAcreator_chat_streaming"] = TurnAwareStream()
+    css["input#title-field, h1.title"] = _Simple(attributes={"value": "Provocative Raw Title"})
+
+    driver = SoftNewlineDriver(css_map=css)
+    indexer = StudioAskIndexer(driver=driver)
+    monkeypatch.setattr(indexer, "_verified_answer_editor", lambda *_a, **_k: True, raising=False)
+
+    result = await indexer.ask_about_video("vidX", channel_id=UNDAODU_ID)
+
+    assert result.success is True
+    assert len(typed_prompts) == 2
+    assert "Provocative Raw Title" in typed_prompts[0]
+    assert "Provocative Raw Title" not in typed_prompts[1]
+    assert "video id vidX" in typed_prompts[1]
+    assert calls["human_type"] == 2
+    assert result.topics == ["emergence", "0102"]

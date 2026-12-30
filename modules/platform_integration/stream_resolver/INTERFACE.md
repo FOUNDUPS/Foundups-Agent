@@ -122,12 +122,13 @@ The `StreamResolver` class caches authenticated YouTube API services per credent
 - Subsequent calls return cached service (DEBUG log: "Reusing cached YouTube service")
 - On quota/auth error, cache is invalidated to allow rotation
 
-### NoQuotaStreamChecker Service Cache
-The `NoQuotaStreamChecker` class also caches its authenticated YouTube service.
+### NoQuotaStreamChecker Service Cache & Anti-Bot Pacing (`NoQuotaAntiBotPacerMixin`)
+The `NoQuotaStreamChecker` class caches its authenticated YouTube service and inherits `NoQuotaAntiBotPacerMixin` (`src/no_quota_antibot_pacing.py`) for `012` digital-twin pacing, challenge detection, per-channel scrape floors (`YT_NO_QUOTA_MIN_CHANNEL_INTERVAL_SEC`), and false-live video suppression (`record_false_live_video`, `YT_FALSE_LIVE_COOLDOWN_SEC`). Pure deterministic gate decisions are also exposed via `evaluate_antibot_scrape_gate(...)`.
 
 **Methods:**
 - `_get_authenticated_youtube_service()`: Returns cached service or builds and caches a new one
 - `_invalidate_youtube_service_cache(service=None)`: Drops cached services after quota/auth failures
+- `record_false_live_video(video_id, channel_id=None, cooldown_sec=None) -> float`: Suppresses repeated false-positive live scrapes lacking `activeLiveChatId`
 
 ## Request Timeout Configuration
 

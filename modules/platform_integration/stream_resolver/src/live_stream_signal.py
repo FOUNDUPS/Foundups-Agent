@@ -117,16 +117,18 @@ def clear_live_signal(channel_id: Optional[str] = None) -> bool:
         if not signal_path.exists():
             return True  # Already cleared
 
-        # Check if we should clear (optional channel_id filter)
-        if channel_id:
-            try:
-                with open(signal_path, 'r', encoding='utf-8') as f:
-                    current = json.load(f)
-                if current.get("channel_id") != channel_id:
-                    logger.debug(f"[SIGNAL] Signal not cleared - different channel")
+        # Check if already cleared or scoped to a different channel
+        try:
+            with open(signal_path, 'r', encoding='utf-8') as f:
+                current = json.load(f)
+            if isinstance(current, dict):
+                if current.get("live") is False:
+                    return True
+                if channel_id and current.get("channel_id") != channel_id:
+                    logger.debug(f"[SIGNAL] Signal not cleared - owned by active channel {current.get('channel_id')}")
                     return False
-            except Exception:
-                pass
+        except Exception:
+            pass
 
         # Clear by writing non-live signal
         signal = {

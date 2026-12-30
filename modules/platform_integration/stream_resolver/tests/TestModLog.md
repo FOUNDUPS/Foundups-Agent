@@ -1,5 +1,13 @@
 # Testing Evolution Log - Stream Resolver
 
+## 2026-12-29 — Scoped multi-channel `clear_live_signal` sibling broadcast preservation (`YT-BLOOD-S03`)
+
+Extended `test_no_quota_stream_checker.py` (`33/33` passed) with `test_clear_live_signal_preserves_active_sibling_channel_broadcast` proving offline sibling channel checks (`UnDaoDu`) never clear an active `Move2Japan` (`oM7RYwN8HS0`) `live_stream_signal.json` and subsequent offline polls remain idempotent. WSP 5, 22, 91, 97.
+
+## 2026-12-28 — `YT-DAE-S22` Anti-bot pacing, challenge detection & circuit-breaker suite (`WSP_62` extraction verified)
+
+Added `test_s22_antibot_pacing_and_breakers.py` verifying modern Google/YouTube bot-challenge markers, `15m -> 30m` escalating cooldown without clearing cookies, immediate fail-closed return during cooldown, strict live indicators (ignoring weak sidebar strings), per-channel scrape interval floor, `record_false_live_video` suppression, pure `evaluate_antibot_scrape_gate` decision priorities (`no_quota_antibot_pacing.py`, reducing `no_quota_stream_checker.py` below `1,330` LOC under `WSP_62`), `AutoModeratorDAE._try_rectify_stalled_browser` 3-strike 60m circuit breaker, and default-on bounded `CommentEngagementDAE` breaks. WSP 5, 22, 62, 97.
+
 ## 2026-11-15 — Zero-skip `test_stream_resolver.py` contract repair (supersedes PR #408)
 
 WSP 00/5/22/50/97. Repaired all 13 failing cases in `modules/platform_integration/stream_resolver/tests/test_stream_resolver.py` against current `DelayUtils`, `YouTubeAPIOperations`, and `StreamResolver` contracts with zero `@pytest.mark.skip` markers (superseding PR #408, which had skipped 10 tests).

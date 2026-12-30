@@ -15,6 +15,11 @@ Apply WSP_00 and WSP_97 through the existing FoundUps WSP skill. Use the connect
 
 ## FoundUp bootstrap topology
 
+Before filing material for either Mall, use the
+[FMA-01 definitions](../../../../../foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#public-foundups-mall-and-personal-mall)
+to distinguish the FoundUps working tree from an owner's Personal Mall.
+Verify the selected account, source access and destination audience.
+
 For ticket dispatch or PR reconciliation, follow the [FoundUp setup and PR pipeline](../../../../../foundups/pfmall/skillz/foundup_setup_and_pr_pipeline/SKILLz.md).
 
 For an authorized FoundUp launch, intake or working-folder reorganization, read

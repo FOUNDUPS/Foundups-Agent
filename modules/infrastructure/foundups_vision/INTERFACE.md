@@ -1,5 +1,9 @@
 # FoundUps Vision - Interface Specification
 
+## Scoped Studio observation — 2026-12-24
+
+The local bridge returns a bounded visual label from one notice or Save control. Unavailable, ambiguous or conflicting observations grant no action. The caller checks the editor identity, original tab and crop before and after capture. UI-TARS never owns the browser.
+
 **WSP 11 Compliance:** In Progress
 **Version:** 0.1.0
 

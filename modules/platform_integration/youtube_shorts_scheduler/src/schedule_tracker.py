@@ -24,7 +24,7 @@ from datetime import datetime, timedelta
 # a bare time that Studio interprets in the account's own tz, so an ET target
 # must be converted to the channel-local wall-clock before typing.
 from modules.platform_integration.youtube_shorts_scheduler.src.peak_window import (
-    convert_et_to_channel_tz, get_peak_slots_et, is_move2japan, require_same_date_cadence,
+    channel_interval, convert_et_to_channel_tz, get_peak_slots_et, is_move2japan, require_same_date_cadence,
     convert_et_to_channel_datetime, PEAK_SLOTS_TZ, _format_bare_time,
 )
 
@@ -35,14 +35,15 @@ _CALENDAR_LOCK_GUARD = threading.Lock()
 
 
 @contextmanager
-def channel_calendar_lock(channel_id):
+def channel_calendar_lock(channel_id, content_type: str = "short"):
     """Reuse a nested lock only in the same thread and asyncio task."""
     from modules.infrastructure.shared_utilities.runtime_artifact_safety import runtime_operation_lock
     try:
         task = asyncio.current_task()
     except RuntimeError:
         task = None
-    lock_key = 'youtube-schedule-channel:' + channel_id
+    suffix = "" if content_type == "short" else f":{content_type}"
+    lock_key = 'youtube-schedule-channel:' + channel_id + suffix
     local_key = os.path.normcase(lock_key)
     identity = (threading.get_ident(), task, local_key)
     held = _HELD_CALENDAR_LOCKS.get()
@@ -89,8 +90,9 @@ HARD_CAP_PER_DAY = 3
 
 
 def channel_daily_cap(channel_id: str, requested: Optional[int] = None) -> int:
-    """Explicit Move2Japan cadence; all other channels retain the hard-three cap."""
-    limit = 8 if is_move2japan(channel_id) else HARD_CAP_PER_DAY
+    """Respect a lower request and apply the legacy caps only without explicit policy."""
+    interval = channel_interval(channel_id)
+    limit = interval.cap if interval else (8 if is_move2japan(channel_id) else HARD_CAP_PER_DAY)
     return limit if requested is None else max(0, min(requested, limit))
 
 # Time jitter: max number of 15-minute steps to shift from base time
@@ -148,21 +150,37 @@ class ScheduleTracker:
     - Prioritizes empty dates over partially filled
     """
 
-    def __init__(self, channel_id: str, storage_dir: Optional[Path] = None, *, persist: bool = True):
+    def __init__(
+        self,
+        channel_id: str,
+        storage_dir: Optional[Path] = None,
+        *,
+        persist: bool = True,
+        content_type: str = "short",
+    ):
         """
         Initialize tracker for a channel.
 
         Args:
             channel_id: YouTube channel ID
             storage_dir: Optional custom storage directory
+            content_type: "short" or "upload" (isolated calendar persistence)
         """
+        if content_type not in {"short", "upload"}:
+            raise ValueError("invalid_content_type")
         self.channel_id = channel_id
+        self.content_type = content_type
         self.storage_dir = storage_dir or TRACKER_DIR
         self.persist = persist
         if self.persist:
             self.storage_dir.mkdir(parents=True, exist_ok=True)
 
-        self.tracker_file = self.storage_dir / f"schedule_{channel_id}.json"
+        filename = (
+            f"schedule_{channel_id}.json"
+            if content_type == "short"
+            else f"schedule_upload_{channel_id}.json"
+        )
+        self.tracker_file = self.storage_dir / filename
         self.schedule: Dict[str, int] = {}  # {date_str: count}
         self.video_ids: Dict[str, List[str]] = {}  # {date_str: [video_ids]}
         self.occupied_slots: List[Dict] = []
@@ -226,11 +244,14 @@ class ScheduleTracker:
             raise ValueError('tracker_slots_invalid')
         seen = set()
         for row in slots:
-            if (not isinstance(row, dict) or set(row) != {'video_id', 'date', 'time'}
+            if (not isinstance(row, dict) or set(row) not in ({'video_id', 'date', 'time'}, {'video_id', 'date', 'time', 'timezone'})
                     or not isinstance(row['video_id'], str) or not re.fullmatch(r'[A-Za-z0-9_-]{11}', row['video_id'])
                     or row['video_id'] in seen):
                 raise ValueError('tracker_slot_invalid')
-            self._slot_wall_time(row['date'], row['time'])
+            if 'timezone' in row:
+                self._slot_instant(row['date'], row['time'], row['timezone'])
+            else:
+                self._slot_wall_time(row['date'], row['time'])
             seen.add(row['video_id'])
         self._validate_reservations(data.get('reservations', {}))
 
@@ -247,7 +268,7 @@ class ScheduleTracker:
         """Persist history and retain every existing unknown reservation."""
         if not self.persist:
             return
-        with channel_calendar_lock(self.channel_id):
+        with channel_calendar_lock(self.channel_id, getattr(self, "content_type", "short")):
             retained = self._read_state().get('reservations', {})
             self._persist_state(self._merged_reservations(retained))
 
@@ -459,6 +480,51 @@ class ScheduleTracker:
     def _calendar_entries(self):
         return [*self.occupied_slots, *self.reservations.values()]
 
+    def _audience_dates(self, entries):
+        zone = pytz.timezone(PEAK_SLOTS_TZ)
+        days = {}
+        for row in entries:
+            at = self._slot_instant(row['date'], row['time'], self.calendar_timezone)
+            days.setdefault(at.astimezone(zone).date(), set()).add(row['video_id'])
+        return days
+
+    def confirmed_future_count(self, timezone, *, now=None, unresolved=()):
+        """Count distinct future bookings for ranking only. Never authorize an allocation."""
+        if not self.resume_calendar(timezone):
+            return None
+        try:
+            instant = now or datetime.now(pytz.UTC)
+            if instant.utcoffset() is None:
+                raise ValueError("aware_reference_required")
+            held = set(unresolved)
+            confirmed = set()
+            for row in self.occupied_slots:
+                vid = row["video_id"]
+                slot = self._slot_instant(row["date"], row["time"], timezone)
+                pending = self.reservations.get(vid)
+                # Retained evidence for the *same* independently verified slot is not a second booking.
+                if pending and self._slot_instant(pending["date"], pending["time"], pending["timezone"]) != slot:
+                    continue
+                if vid not in held and slot > instant:
+                    confirmed.add(vid)
+            return len(confirmed)
+        finally:
+            self.calendar_ready = False
+            self.calendar_timezone = None
+
+    def resume_calendar(self, timezone):
+        """Resume only exact persisted slots. Older count-only trackers need one sync."""
+        if not self.persist or not self.occupied_slots:
+            return False
+        slots = {(r["date"], r["video_id"]) for r in self.occupied_slots}
+        ids = {(day, vid) for day, videos in self.video_ids.items() for vid in videos}
+        if (slots != ids or len(slots) != sum(self.schedule.values())
+                or any(self.schedule.get(day) != len(videos) for day, videos in self.video_ids.items())):
+            return False
+        self._inventory_qualified = True
+        self.bind_calendar_timezone(timezone)
+        return True
+
     def bind_calendar_timezone(self, timezone):
         """Validate every observed/pending wall time before enabling allocation."""
         self.calendar_ready = False
@@ -507,12 +573,15 @@ class ScheduleTracker:
         today = datetime.now(source)
         start_date = start_date or today + timedelta(days=1)
         end_date = end_date or start_date + timedelta(days=60)
-        if is_move2japan(self.channel_id):
+        interval = channel_interval(self.channel_id)
+        if interval:
+            time_slots = interval.slots
+        elif is_move2japan(self.channel_id):
             time_slots = get_peak_slots_et(self.channel_id)
         if not time_slots:
             raise ValueError("calendar_slots_required")
         # Use configured cadence as the minimum separation, including midnight.
-        spacing = self._configured_spacing(time_slots)
+        spacing = interval.minimum_minutes if interval else self._configured_spacing(time_slots)
         entries = self._calendar_entries()
         occupied = {self._slot_instant(r['date'], r['time'], channel_tz) for r in entries}
         # Deduplicate one video observed in both inventory and its retained claim.
@@ -521,8 +590,13 @@ class ScheduleTracker:
             day_ids.setdefault(r['date'], set()).add(r['video_id'])
         cap = channel_daily_cap(self.channel_id, max_per_day)
         current = start_date
+        audience_days = self._audience_dates(entries) if interval else {}
         while current.date() <= end_date.date():
-            for candidate in self._valid_local_candidates(time_slots, channel_tz, current):
+            if len(audience_days.get(current.date(), ())) >= cap:
+                current += timedelta(days=1)
+                continue
+            slots = interval.slots_on(current) if interval else time_slots
+            for candidate in self._valid_local_candidates(slots, channel_tz, current):
                 date = f"{candidate:%b} {candidate.day}, {candidate.year}"
                 if candidate <= today or len(day_ids.get(date, set())) >= cap:
                     continue
@@ -531,6 +605,120 @@ class ScheduleTracker:
                 return date, _format_bare_time(candidate)
             current += timedelta(days=1)
         return None
+
+    def allocate_randomized_slot(
+        self,
+        time_slots: List[str],
+        max_per_day: Optional[int] = None,
+        start_date: Optional[datetime] = None,
+        end_date: Optional[datetime] = None,
+        channel_tz: Optional[str] = None,
+        *,
+        spread_days: Optional[int] = None,
+        rng: Optional[random.Random] = None,
+    ) -> Optional[Tuple[str, str]]:
+        """Allocate a randomized open slot across a multi-day horizon while keeping exact calendar tracking."""
+        if not self.calendar_ready:
+            return self.get_next_available_slot(time_slots, max_per_day, start_date, end_date, channel_tz)
+        if channel_tz != self.calendar_timezone:
+            raise ValueError("calendar_timezone_mismatch")
+
+        chooser = rng if rng is not None else random.SystemRandom()
+        if spread_days is None:
+            try:
+                spread_days = max(2, min(14, int(os.getenv("YT_SCHEDULE_SPREAD_DAYS", "5"))))
+            except ValueError:
+                spread_days = 5
+
+        source = pytz.timezone(PEAK_SLOTS_TZ)
+        today = datetime.now(source)
+        start_date = start_date or today + timedelta(days=1)
+        end_date = end_date or start_date + timedelta(days=60)
+        interval = channel_interval(self.channel_id)
+        if interval:
+            time_slots = interval.slots
+        elif is_move2japan(self.channel_id):
+            time_slots = get_peak_slots_et(self.channel_id)
+        if not time_slots:
+            raise ValueError("calendar_slots_required")
+
+        spacing = interval.minimum_minutes if interval else self._configured_spacing(time_slots)
+        entries = self._calendar_entries()
+        occupied = {self._slot_instant(r["date"], r["time"], channel_tz) for r in entries}
+        day_ids: Dict[str, set] = {}
+        for r in entries:
+            day_ids.setdefault(r["date"], set()).add(r["video_id"])
+        cap = channel_daily_cap(self.channel_id, max_per_day)
+        audience_days = self._audience_dates(entries) if interval else {}
+
+        pool: List[Tuple[str, str, int]] = []
+        open_days_collected = 0
+        current = start_date
+        while current.date() <= end_date.date() and open_days_collected < spread_days:
+            aud_count = len(audience_days.get(current.date(), ())) if interval else 0
+            if interval and aud_count >= cap:
+                current += timedelta(days=1)
+                continue
+            slots = interval.slots_on(current) if interval else time_slots
+            day_candidates: List[Tuple[str, str, int]] = []
+            for base_candidate in self._valid_local_candidates(slots, channel_tz, current):
+                candidate = base_candidate
+                if not interval:
+                    # Non-interval calendar (e.g. Long-Form uploads): apply :15-snapped jitter (+/-30m)
+                    jitter_offsets = [-30, -15, 0, 15, 30]
+                    chooser.shuffle(jitter_offsets)
+                    chosen_cand = None
+                    for offset_min in jitter_offsets:
+                        shifted = base_candidate + timedelta(minutes=offset_min)
+                        s_date = f"{shifted:%b} {shifted.day}, {shifted.year}"
+                        s_time = _format_bare_time(shifted)
+                        try:
+                            if self._slot_instant(s_date, s_time, channel_tz) != shifted:
+                                continue
+                        except pytz.InvalidTimeError:
+                            continue
+                        if shifted <= today or len(day_ids.get(s_date, set())) >= cap:
+                            continue
+                        if any(abs((shifted - old).total_seconds()) < spacing * 60 for old in occupied):
+                            continue
+                        chosen_cand = shifted
+                        break
+                    if chosen_cand is None:
+                        continue
+                    candidate = chosen_cand
+                date_str = f"{candidate:%b} {candidate.day}, {candidate.year}"
+                local_count = len(day_ids.get(date_str, set()))
+                if candidate <= today or local_count >= cap:
+                    continue
+                if any(abs((candidate - old).total_seconds()) < spacing * 60 for old in occupied):
+                    continue
+                weight = max(1, cap - max(local_count, aud_count))
+                day_candidates.append((date_str, _format_bare_time(candidate), weight))
+            if day_candidates:
+                pool.extend(day_candidates)
+                open_days_collected += 1
+            current += timedelta(days=1)
+
+        if not pool:
+            return self._next_unoccupied_slot(time_slots, max_per_day, start_date, end_date, channel_tz)
+
+        total_weight = sum(w for _, _, w in pool)
+        pick = chooser.uniform(0, total_weight)
+        acc = 0.0
+        chosen_date, chosen_time = pool[-1][0], pool[-1][1]
+        for d_str, t_str, w in pool:
+            acc += w
+            if pick <= acc:
+                chosen_date, chosen_time = d_str, t_str
+                break
+        logger.info(
+            "[TRACKER] Randomized calendar slot selected: %s at %s (pool=%d open slots across %d days)",
+            chosen_date,
+            chosen_time,
+            len(pool),
+            open_days_collected,
+        )
+        return chosen_date, chosen_time
 
     def reserve_slot(self, video_id, date, time, timezone):
         """Durably retain a proposed slot before a write; never retry a claim."""
@@ -541,12 +729,26 @@ class ScheduleTracker:
         instant = self._slot_instant(date, time, timezone)
         if instant <= datetime.now(pytz.UTC):
             raise ValueError('calendar_slot_in_past')
-        with channel_calendar_lock(self.channel_id):
+        with channel_calendar_lock(self.channel_id, getattr(self, "content_type", "short")):
             stored = self._read_state()
             reservations = self._merged_reservations(stored.get('reservations', {}))
             entries = [*self.occupied_slots, *stored.get('occupied_slots', []), *reservations.values()]
             if any(row['video_id'] == video_id for row in entries):
                 raise ValueError('calendar_reservation_blocked')
+            # A second scheduler may have reserved an adjacent slot since allocation.
+            interval = channel_interval(self.channel_id)
+            if interval:
+                day = instant.astimezone(pytz.timezone(PEAK_SLOTS_TZ)).date()
+                slots, cap = interval.slots_on(day), interval.cap
+                if instant not in self._valid_local_candidates(slots, timezone, day):
+                    raise ValueError("calendar_cadence_changed")
+                if (len(self._audience_dates(entries).get(day, ())) >= cap or
+                        len({row['video_id'] for row in entries if row['date'] == date}) >= cap):
+                    raise ValueError("calendar_cap_exceeded")
+                gap = interval.minimum_minutes * 60
+                if any(abs((instant - self._slot_instant(row['date'], row['time'], timezone)).total_seconds()) < gap
+                       for row in entries):
+                    raise ValueError("calendar_slot_occupied")
             for row in entries:
                 if row.get('timezone', timezone) != timezone:
                     raise ValueError('calendar_timezone_changed')
@@ -554,6 +756,29 @@ class ScheduleTracker:
                     raise ValueError('calendar_slot_occupied')
             reservations[video_id] = {'video_id': video_id, 'date': date, 'time': time,
                                       'timezone': timezone, 'outcome': 'unknown'}
+            self._persist_state(reservations)
+
+    def record_verified_schedule(self, receipt):
+        """Reflect a same-editor saved-slot readback once, retaining its durable attempt guard."""
+        if (self.persist is not True or not self.calendar_ready or not isinstance(receipt, dict)
+                or receipt.get('independent') is not True or receipt.get('channel_id') != self.channel_id
+                or receipt.get('timezone') != self.calendar_timezone or receipt.get('visibility') != 'scheduled'):
+            raise ValueError('calendar_readback_unqualified')
+        with channel_calendar_lock(self.channel_id, getattr(self, "content_type", "short")):
+            stored = self._read_state()
+            reservations = self._merged_reservations(stored.get('reservations', {}))
+            vid = receipt['video_id']
+            claim = reservations.get(vid)
+            if not claim or any(receipt[k] != claim[k] for k in ('video_id', 'date', 'time', 'timezone')):
+                raise ValueError('calendar_readback_claim_mismatch')
+            at = self._slot_instant(receipt['date'], receipt['time'], receipt['timezone'])
+            if receipt.get('schedule_et') != at.astimezone(pytz.timezone(PEAK_SLOTS_TZ)).isoformat():
+                raise ValueError('calendar_readback_instant_mismatch')
+            retained = [row for row in stored['occupied_slots'] if row['video_id'] != vid]
+            if any(row['date'] == receipt['date'] and row['time'] == receipt['time'] for row in retained):
+                raise ValueError('calendar_verified_slot_conflict')
+            retained.append({k: receipt[k] for k in ('video_id', 'date', 'time')})
+            self._set_occupied_slots(retained)
             self._persist_state(reservations)
 
     def get_summary(self) -> Dict:
@@ -727,26 +952,20 @@ class ScheduleTracker:
             logger.warning("[TRACKER] Refusing sync without complete matching scheduled inventory")
             return False
 
-        # Reset current schedule
-        self.schedule = {}
-        self.video_ids = {}
-        self.occupied_slots = [{key: video[key] for key in ('video_id', 'date', 'time')}
-                               for video in scheduled_videos]
-
-        # Rebuild from YouTube data
-        for video in scheduled_videos:
-            date_str = video.get("date", "")
-            video_id = video.get("video_id", "")
-
-            if date_str:
-                self.schedule[date_str] = self.schedule.get(date_str, 0) + 1
-
-                if video_id:
-                    if date_str not in self.video_ids:
-                        self.video_ids[date_str] = []
-                    self.video_ids[date_str].append(video_id)
-
+        self._set_occupied_slots(scheduled_videos)
         self.save()
         self._inventory_qualified = True
         logger.info(f"[TRACKER] Synced {len(scheduled_videos)} videos from YouTube")
         return True
+
+    def _set_occupied_slots(self, scheduled_videos):
+        """Rebuild all derived counters from the exact per-video slots."""
+        self.schedule = {}
+        self.video_ids = {}
+        self.occupied_slots = [{key: video[key] for key in ('video_id', 'date', 'time', 'timezone') if key in video}
+                               for video in scheduled_videos]
+
+        for row in self.occupied_slots:
+            day = row['date']
+            self.schedule[day] = self.schedule.get(day, 0) + 1
+            self.video_ids.setdefault(day, []).append(row['video_id'])

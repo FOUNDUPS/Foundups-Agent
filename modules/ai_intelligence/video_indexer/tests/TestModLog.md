@@ -1,5 +1,57 @@
 # Video Indexer Tests - ModLog
 
+## 2026-12-29 — `studio_ask_indexer.py` Tier-5 Mega-Monolith `WSP_62` decomposition parity verification (`YT-BLOOD-S03`)
+
+- Verified `test_action_surface.py`, `test_audio_label_observe.py`, `test_clean_editor_and_upload_ask_layer8.py`, `test_s14_no_ad_reframe_and_appeal.py`, `test_s16_highlight_ask_seo.py`, `test_studio_ask_seo_skill.py`, and `youtube_shorts_scheduler/tests/test_workload_priority_layer7.py` pass unchanged against `StudioAskParsingMixin`, `studio_ask_reframe_runner.py`, and `studio_indexing_cycle.py`. WSP 5, 22, 62, 97.
+
+## 2026-12-27 — Ask Studio `"Highlight"` Title, Description, Chapter & Hashtag Audit/Repair (`YT-DAE-S16`)
+
+- Added `test_s16_highlight_ask_seo.py` (10 offline cases): `is_highlight_title` & `metadata_audit_issues` flagging all Studio `"Highlight"` placeholder variants; `clean_suggested_title` & `usable_creation_fields` wrapper stripping vs empty-stub rejection; Ask Studio prompt de-priming & explicit `"Highlight"` prohibition; `build_index_metadata_context` automatic `gihRD6PvINI` `"Highlight"` title, inherited-stream description, `0:00` `Chapters:`, and topic + `#AntifaFMcom` hashtag upgrade (filtering `#antifaFMlivehighlight` and `#Shorts` on `upload`); `execute_highlight_metadata_repair` legacy re-ask, `save_verified_metadata` readback, and idempotency; and COPPA `made_for_kids` URL/CTA sanitization on `"Live highlight"` clips. WSP 5, 22, 84, 97.
+
+## 2026-12-27 — Studio highlight metadata
+
+Added offline Short and upload cases for inherited titles, authored titles, missing suggestions, hashtag selection and repeat processing with preserved credits and index data. WSP 5, 22, 50, 97.
+
+## 2026-12-27 — Default-Off Appeal Gate, COPPA Appeal Refusal & Provider-Verified Appeal Readback (`YT-DAE-S15`)
+
+- Extended `test_s14_no_ad_reframe_and_appeal.py` (8 offline cases) with `test_no_ad_appeal_default_off_and_coppa_disallowed` and reload-backed `appeal_provider_unconfirmed` fail-closed verification in `test_submit_no_ad_earnings_appeal_dom_flow_and_fail_closed_cancel`. WSP 5, 22, 84, 97.
+
+## 2026-12-26 — `"No ad earnings"` Ask Studio Reframing, Hashtag Weave & Automated Studio Appeal (`YT-DAE-S14`)
+
+- Added `test_s14_no_ad_reframe_and_appeal.py` (7 offline cases): title-free `build_no_ad_reframe_ask_prompt` safety, `compose_no_ad_reframe_copy` advertiser-safe hashtag/chapter/link composition, `studio_monetization_appeals` duplicate-appeal prevention + Memex unappealed `no_ad_earnings` release & `recheck_after_seconds` TTL, `YouTubeStudioDOM.submit_no_ad_earnings_appeal` (`ytpp-limited-ads-appeal-dialog` `#ack-checkbox` unlock + fail-closed `Cancel`), `execute_no_ad_reframe_and_appeal` idempotency, `YouTubeShortsScheduler._check_or_reframe_studio_notice`, and additional missing-caption prose variants. WSP 5, 22, 84, 97.
+
+## 2026-12-26 — Ask Studio missing-caption prose detection & Faster-Whisper transcript bridge (`YT-DAE-S13c`)
+
+- Covered `is_missing_transcript_prose`, `format_rough_transcript_followup`, `StudioAskIndexer.ask_about_video` local transcript follow-up recovery, and silent-clip `studio_source_unavailable` panel close in `modules/communication/livechat/tests/test_s13_comments_memex_trump_quiz.py` while keeping `test_shorts_indexing_pass.py` green. WSP 5, 22, 84, 97.
+
+## 2026-12-25 — `"I can't help with that"` Ask Studio Refusal Detection & `012` `HumanBehavior` Retry (`YT-DAE-S12`)
+
+- Extended `tests/test_studio_ask_human_input.py` with `"I can't help with that. Can you try something else?"` fail-closed parametrization, `_build_video_prompt` hashtag/imperative sanitization assertions, and `test_cant_help_with_that_refusal_retries_once_with_gentle_012_human_prompt` verifying 1-time title-free creator prompt recovery via `HumanBehavior`. WSP 5, 6, 22, 84, 97.
+
+## 2026-12-25 — Word-boundary Ask Studio wrong-context regression (`Layer 10`)
+
+- Covered `StudioAskIndexer._detect_wrong_context` word-boundary matching (`"troops"` vs `"Oops"` / `"This page isn't available"`) in `modules/platform_integration/youtube_shorts_scheduler/tests/test_layer9_layer10_closure.py` alongside `test_studio_ask_channel_context.py`.
+
+## 2026-12-25 — Long-Form `upload` Ask Studio timeout scaling & stale `.ask-pending` orphan recovery (`Layer 8`)
+
+- Added `test_clean_editor_and_upload_ask_layer8.py` (3 cases): `_effective_timeouts` scaling for `content_type="upload"` (`150.0s`/`240.0s` + env overrides) while preserving custom instance overrides; `_clear_stale_catalog_orphan_claim` clearing stale in-flight orphan claims while preserving `studio_source_unavailable` receipts and recent claims; and verified `0`-row catalog `complete_for_visible_catalog=True` qualification.
+
+## 2026-12-24 — Ask Studio indexing backlog priority, adaptive batch boost & empty-catalog cooldown
+
+- Covered `_prioritize_indexing_channels` (`UnDaoDu` `#1` on Chrome, `FoundUps` `#1` on Edge, `3 -> 6` adaptive batch boost, `Us Story Time` / `HornetHunter.com` empty-tier demotion) and `run_video_indexing_cycle` `empty_catalog_cooldown` skip behavior in `modules/platform_integration/youtube_shorts_scheduler/tests/test_workload_priority_layer7.py`.
+
+## 2026-12-24 — `studio_ask_seo`, Related-Video matching, High-DPI Studio viewport & 24h/7d RSI Lift Ledger
+
+- Added `test_studio_ask_seo_skill.py` (9 cases): `audit_video_seo` detection of raw filename titles, thin descriptions, missing Long-Form `0:00` chapters, and legacy indexes missing creation fields; `compose_seo_copy` & `build_index_metadata_context` (`YT_STUDIO_SEO_ENHANCE=1`) title/description/chapter composition with authored link preservation and `content_type="upload"` `#Shorts` omission; single-line video-pinned RSI-aware `build_seo_ask_prompt`; async `execute_skill` round-trip; `1.25x` High-DPI `window.innerWidth < 1320` maximization + cold-boot left-drawer `#menu-button` expansion; `select_related_longform_video` 5-minute highlight matching (rejecting sibling Shorts and unrelated Long-Form videos); and `record_rsi_experiment` / `evaluate_rsi_lift` 24h & 7d view-velocity lift boosting into `winning_hashtags`.
+
+## Studio review and indexed source selection — 2026-12-24
+
+Exercise cross-channel isolation, missing evidence, edited copy, duplicate pairs, malformed answers, overflowing descriptions, clip time bounds and review replay. Preserve the schedule → routine index → comments order and stop at an uncertain scheduling handoff. The two-row Shorts fixture injects a failed ranking read and verifies a reportable incident.
+
+## 2026-12-24 — Ask Studio title regression
+
+The synthetic editor exposes different strings for its title control and its editable field. The indexer uses the editable field.
+
 ## 2026-11-16 — Local archive retrieval pilot & fail-closed DatasetBuilder regressions
 
 - Updated `test_index_integrity.py::test_dataset_builder_rejects_gemini_summary_but_accepts_verbatim`

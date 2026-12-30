@@ -329,8 +329,49 @@ class TestGracefulFailure:
 
         assert hb1 is hb2, "Should return same singleton instance"
 
+        # Switching to a second browser driver (e.g. Chrome :9222 -> Edge :9223) must rebind
+        edge_driver = Mock()
+        hb_edge = human_behavior.get_012_behavior(edge_driver)
+        assert hb_edge is not hb1
+        assert hb_edge.driver is edge_driver
+
         # Cleanup
         human_behavior._human_behavior_instance = None
+
+    @patch('modules.infrastructure.foundups_selenium.src.human_behavior.time.sleep')
+    @patch('modules.infrastructure.foundups_selenium.src.human_behavior.ActionChains')
+    def test_contenteditable_long_prompt_skips_clear_and_preserves_exact_text(
+        self, mock_action_chains_class, mock_sleep
+    ):
+        """Contenteditable Polymer boxes skip .clear() and type exact structured text via 012 bursts."""
+        from modules.infrastructure.foundups_selenium.src.human_behavior import HumanBehavior
+
+        mock_driver = Mock()
+        mock_driver.execute_script.return_value = 1280
+        mock_action = MagicMock()
+        mock_action_chains_class.return_value = mock_action
+        mock_action.move_by_offset.return_value = mock_action
+        mock_action.pause.return_value = mock_action
+        mock_action.click.return_value = mock_action
+
+        typed_chunks = []
+        ce_el = Mock()
+        ce_el.location = {"x": 240, "y": 400}
+        ce_el.size = {"width": 300, "height": 48}
+        ce_el.get_attribute.side_effect = lambda attr: "true" if attr == "contenteditable" else ""
+        ce_el.send_keys.side_effect = lambda s: typed_chunks.append(s)
+
+        hb = HumanBehavior(mock_driver)
+        prompt = (
+            'Please help me review my video (video id RDJkIGTIxVc, studio.youtube.com/video/RDJkIGTIxVc) '
+            'and share a JSON index: {"source_video_id":"RDJkIGTIxVc","topics":["0102"],"segments":[{"time":"0:00","summary":"ok"}]}'
+        )
+        hb.human_type(ce_el, prompt)
+
+        ce_el.clear.assert_not_called()
+        mock_action.click.assert_called()
+        assert "".join(typed_chunks) == prompt
+        assert len(typed_chunks) > 25
 
 
 # =============================================================================

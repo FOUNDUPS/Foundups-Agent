@@ -18,6 +18,44 @@ class PreSaveAuditBlocked(VideoPolicyBlocked):
     """Incomplete draft: retain the page for diagnosis, without Save or Escape."""
 
 
+STUDIO_HIGHLIGHT_PREFIX = re.compile(
+    r"^\s*(?:live\s+)?(?:highlights?|clips?)\s+\d{1,2}:\d{2}(?::\d{2})?\s*[-–—]\s*"
+    r"\d{1,2}:\d{2}(?::\d{2})?\s+from\s+", re.I,
+)
+
+
+def clean_clip_title(title):
+    """Remove Studio's inherited clip range and title hashtags from a clip suggestion."""
+    text = re.sub(r"(?:^|\s)#\w+", "", title).strip()
+    return " ".join(STUDIO_HIGHLIGHT_PREFIX.sub("", text).strip(" -–—:|").split())
+
+
+def is_highlight_title(title) -> bool:
+    """True when a video title still carries a YouTube Studio 'Highlight' / 'Highlights' label."""
+    if not isinstance(title, str):
+        return False
+    title_subject = re.sub(r"(?:^|\s)#[^\s]+", "", title.strip()).strip()
+    return bool(re.search(r"\bhighlights?\b", title_subject, re.I))
+
+
+def is_studio_highlight_placeholder(title) -> bool:
+    """True for Studio auto-generated or Ask-echoed Highlight labels, excluding authored prose."""
+    if not isinstance(title, str):
+        return False
+    title_subject = re.sub(r"(?:^|\s)#[^\s]+", "", title.strip()).strip()
+    if not title_subject:
+        return False
+    if STUDIO_HIGHLIGHT_PREFIX.match(title_subject):
+        return True
+    if re.fullmatch(r"(?:live\s+)?highlights?(?:\s+overview)?(?:[\s#_-]*\d+)?", title_subject, re.I):
+        return True
+    if re.search(r"\blive\s+highlights?\b", title_subject, re.I):
+        return True
+    if re.search(r"\b(?:song|track|radio|music|stream|video|clip|channel)\s+highlights?\b", title_subject, re.I):
+        return True
+    return False
+
+
 def metadata_audit_issues(title, description):
     """Conservative completeness checks, not a content classifier or quality score."""
     issues = []
@@ -29,12 +67,12 @@ def metadata_audit_issues(title, description):
     dated = (re.fullmatch(r"[\d\s./:,年月日_-]+", title_subject) or
              re.fullmatch(rf"(?:\d{{1,2}}\s+)?(?:{months})(?:[\s,.-]+\d{{1,4}})*", title_subject, re.I))
     generic = re.fullmatch(r"(?:highlight[s]? overview|untitled|no title|video|short[s]?)(?:[\s#_-]*\d+)?", title_subject, re.I)
-    if not title_subject or dated or generic:
+    if not title_subject or dated or generic or is_studio_highlight_placeholder(title):
         issues.append("title_missing_or_placeholder")
     elif len(title) > 100:
         issues.append("title_too_long")
     # An index trailer alone is provenance, not a human-facing description.
-    body = description.split("M2M_CONTEXT", 1)[0].strip()
+    body = description.split("M2M_CONTEXT", 1)[0].split("[Ask Studio video index ", 1)[0].strip()
     if not body or re.fullmatch(r"(?:n/a|tbd|description|none)", body, re.I):
         issues.append("description_missing")
     elif len(description) > 5000:
@@ -62,6 +100,8 @@ def audit_schedule(session, snapshot):
     import pytz
     from .schedule_inventory import _date_value, _time_value
     session.check(snapshot)
+    if snapshot.get("earnings_notice"):
+        raise PreSaveAuditBlocked("presave_audit:" + snapshot["earnings_notice"])
     issues = metadata_audit_issues(snapshot.get("title"), snapshot.get("description"))
     if issues:
         raise PreSaveAuditBlocked("presave_audit:" + ",".join(issues))
@@ -103,6 +143,170 @@ def read_policy(channel_id, video_id=None, *, surface):
     if not isinstance(policy, dict) or policy.get("available") is not True or policy.get("blocked"):
         raise VideoPolicyBlocked("policy_unavailable_or_blocked")
     return policy
+
+
+_AUDIENCE_CROP = """
+    if (document.visibilityState !== 'visible' || window.top !== window) return null;
+    const pair = ['VIDEO_MADE_FOR_KIDS_MFK','VIDEO_MADE_FOR_KIDS_NOT_MFK'].map(name =>
+        [...document.querySelectorAll('ytkc-made-for-kids-select tp-yt-paper-radio-button[name="'+name+'"]')]
+            .filter(n => n.isConnected && n.getClientRects().length));
+    if (pair.some(group => group.length !== 1)) return null;
+    const [yes,no] = pair.map(group => group[0]);
+    if (yes.parentElement !== no.parentElement || !yes.parentElement.matches('tp-yt-paper-radio-group')) return null;
+    const a = yes.getBoundingClientRect(), b = no.getBoundingClientRect();
+    if (a.bottom > b.top || a.left < 0 || b.left < 0 || a.top < 0 || b.bottom > innerHeight ||
+        Math.max(a.right,b.right) > innerWidth || b.bottom-a.top > 160 ||
+        Math.max(a.width,b.width)>520 || Math.abs(a.left-b.left)>2) return null;
+    for (const n of [yes,no]) {
+        const c=n.querySelector('#radioContainer')?.getBoundingClientRect();
+        if (!c || !c.width || !c.height || !n.contains(document.elementFromPoint(c.x+c.width/2,c.y+c.height/2))) return null;
+    }
+    return {x:Math.min(a.left,b.left)+scrollX,y:a.top+scrollY,
+            width:Math.max(a.right,b.right)-Math.min(a.left,b.left),height:b.bottom-a.top};
+"""
+
+
+def observe_stalled_editor(driver, channel_id, video_id, handle, *, audience=False):
+    """One local look at the same video's Save control or isolated Audience choices."""
+    import base64
+    from modules.infrastructure.foundups_vision.src.ui_tars_bridge import _read_studio_crop
+
+    def sample():
+        if (not handle or driver.current_window_handle != handle
+                or driver.current_url != f"https://studio.youtube.com/video/{video_id}/edit"):
+            return
+        snapshot = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        detail_identity(snapshot, channel_id, video_id)
+        if snapshot.get("prompt_open") is not False:
+            return
+        if audience:
+            return driver.execute_script(_AUDIENCE_CROP)
+        return driver.execute_script(DETAIL_ACTION_SCRIPT + """
+            if (document.visibilityState !== "visible" || window.top !== window) return null;
+            const el = studioDetailAction('Save');
+            if (!el || !el.isConnected || !el.getClientRects().length) return null;
+            const r = el.getBoundingClientRect();
+            if (r.left<0 || r.top<0 || r.right>innerWidth || r.bottom>innerHeight ||
+                r.width<6 || r.height<6 || r.width>200 || r.height>60 ||
+                !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))) return null;
+            return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height};
+        """)
+    clip = sample()
+    if not clip:
+        return "unavailable"
+    zoom = driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"]
+    if zoom.get("scale") != 1 or not 0.25 <= zoom.get("zoom", 0) <= 5 or sample() != clip:
+        return "unavailable"
+    bounds = {k: v * zoom["zoom"] for k, v in clip.items()}
+    shot = driver.execute_cdp_cmd("Page.captureScreenshot", dict(
+        format="png", clip=dict(bounds, scale=1), captureBeyondViewport=False))
+    if sample() != clip or driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"] != zoom:
+        return "unavailable"
+    verdict = _read_studio_crop(base64.b64decode(shot["data"], validate=True), "audience" if audience else "editor")
+    return verdict if sample() == clip else "unavailable"
+
+
+def observe_editor_fields(driver, channel_id, video_id, handle):
+    """Visually inspect the isolated Title + Description boxes via local UI-TARS (wre-tars gate)."""
+    import base64
+    from modules.infrastructure.foundups_vision.src.ui_tars_bridge import _read_studio_crop
+
+    def sample():
+        if (not handle or driver.current_window_handle != handle
+                or driver.current_url != f"https://studio.youtube.com/video/{video_id}/edit"):
+            return None
+        snapshot = driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        detail_identity(snapshot, channel_id, video_id)
+        if snapshot.get("prompt_open") is not False:
+            return None
+        return driver.execute_script("""
+            if (document.visibilityState !== "visible" || window.top !== window) return null;
+            const t = document.querySelector('ytcp-social-suggestions-textbox#title-textarea');
+            const d = document.querySelector('ytcp-social-suggestions-textbox#description-textarea');
+            if (!t || !d || !t.isConnected || !d.isConnected || !t.getClientRects().length || !d.getClientRects().length) return null;
+            const a = t.getBoundingClientRect(), b = d.getBoundingClientRect();
+            const left = Math.max(0, Math.min(a.left, b.left));
+            const top = Math.max(0, Math.min(a.top, b.top));
+            const right = Math.min(innerWidth, Math.max(a.right, b.right));
+            const bottom = Math.min(innerHeight, Math.max(a.bottom, b.bottom));
+            if (right - left < 60 || bottom - top < 60) return null;
+            return {x: left + scrollX, y: top + scrollY, width: right - left, height: bottom - top};
+        """)
+
+    clip = sample()
+    if not clip:
+        return "unavailable"
+    zoom = driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"]
+    if zoom.get("scale") != 1 or not 0.25 <= zoom.get("zoom", 0) <= 5 or sample() != clip:
+        return "unavailable"
+    bounds = {k: v * zoom["zoom"] for k, v in clip.items()}
+    shot = driver.execute_cdp_cmd(
+        "Page.captureScreenshot",
+        dict(format="png", clip=dict(bounds, scale=1), captureBeyondViewport=False),
+    )
+    if sample() != clip or driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"] != zoom:
+        return "unavailable"
+    verdict = _read_studio_crop(base64.b64decode(shot["data"], validate=True), "details_fields")
+    return verdict if sample() == clip else "unavailable"
+
+
+def scheduling_notice(driver, channel_id, video_id, *, check_visual=False, on_observation=None):
+    """Inspect a clean editor. Never click, navigate or use a prediction to authorize a save."""
+    import base64
+
+    handle = driver.current_window_handle
+
+    def read_snapshot():
+        snap = driver.execute_script(SCHEDULE_SNAPSHOT_SCRIPT)
+        detail_identity(snap, channel_id, video_id)
+        if (not handle or driver.current_window_handle != handle or snap.get("prompt_open") is not False
+                or snap.get("save_disabled") is not True):
+            raise VideoPolicyBlocked("notice_editor_changed")
+        return snap
+
+    initial = read_snapshot()
+    notice = initial.get("earnings_notice")
+    if on_observation is not None:
+        on_observation(initial["title"], initial["description"], notice)
+
+    def read():
+        return read_snapshot().get("earnings_notice")
+    if notice is None or (notice == "no_ad_earnings" and not check_visual):
+        return notice, "native"
+    from modules.infrastructure.foundups_vision.src.ui_tars_bridge import observe_earnings_notice
+
+    def crop():
+        return driver.execute_script("""
+            const nodes=[...document.querySelectorAll(
+                'ytcp-video-metadata-editor-sidepanel ytcp-video-metadata-notices ytcp-video-notices')]
+                .filter(n=>n.getClientRects().length && getComputedStyle(n).visibility==='visible');
+            if(nodes.length!==1) return null;
+            const n=nodes[0], r=n.getBoundingClientRect();
+            if(r.left<0 || r.top<0 || r.right>innerWidth || r.bottom>innerHeight ||
+               r.width<1 || r.height<1 || n.closest('[contenteditable]')) return null;
+            for(const x of [r.left+1,r.left+r.width/2,r.right-1])
+                for(const y of [r.top+1,r.top+r.height/2,r.bottom-1])
+                    if(!n.contains(document.elementFromPoint(x,y))) return null;
+            return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height};
+        """)
+
+    visual = "unavailable"
+    rect = crop()
+    if rect:
+        viewport = driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"]
+        zoom = viewport.get("zoom")
+        if viewport.get("scale") == 1 and type(zoom) in (float, int) and 0.25 <= zoom <= 5 and read() == notice:
+            clip = {k: v * zoom for k, v in rect.items()}
+            image = driver.execute_cdp_cmd("Page.captureScreenshot", {
+                "format": "png", "clip": dict(clip, scale=1), "captureBeyondViewport": False})
+            if (read() == notice and crop() == rect and
+                    driver.execute_cdp_cmd("Page.getLayoutMetrics", {})["cssVisualViewport"] == viewport):
+                visual = observe_earnings_notice(base64.b64decode(image["data"], validate=True))
+    if read() != notice:
+        raise VideoPolicyBlocked("notice_changed")
+    if visual == "no_ad_earnings":
+        notice = visual
+    return notice, visual
 
 
 def observe(policy, *, surface, channel_id, video_id=None, outcome, detail=None):
@@ -154,7 +358,9 @@ class EditSession:
     window_handle: str | None = None
     requested_schedule: dict | None = None
     draft_sha256: str | None = None
+    verified_schedule: dict | None = None
     audience: bool | None = None
+    required_audience: bool | None = None
 
     @classmethod
     def capture(cls, snapshot, channel_id=None, video_id=None):
@@ -246,8 +452,38 @@ def verify_metadata_save(session, snapshot):
     return isinstance(result, dict) and result.get("verified") is True
 
 
+# Bind the current editor action by its public caption within the native
+# video details header. A missing or ambiguous control remains unverified.
+DETAIL_ACTION_SCRIPT = r"""
+function studioDetailAction(caption) {
+    const visible = n => n.getClientRects().length && n.getBoundingClientRect().height > 0 &&
+        getComputedStyle(n).visibility === 'visible';
+    const headers = [...document.querySelectorAll('ytcp-video-details-section ytcp-entity-page-header')].filter(visible);
+    if (!headers.length) return undefined;
+    if (headers.length !== 1) return null;
+    const actions = [...headers[0].querySelectorAll('ytcp-button,button')].filter(n => visible(n) &&
+        !(n.matches('button') && n.closest('ytcp-button')) && (n.innerText || '').trim() === caption);
+    if (!actions.length) return undefined;
+    return actions.length === 1 ? actions[0] : null;
+}
+function studioVisibilityDone(node) {
+    const dialog = node.closest?.('ytcp-video-visibility-edit-popup tp-yt-paper-dialog');
+    if (!dialog || !node.matches('ytcp-button#save-button')) return false;
+    const pickers = [...dialog.querySelectorAll('ytcp-visibility-scheduler')].filter(p => p.getClientRects().length);
+    const buttons = [...node.querySelectorAll('button')].filter(b => b.getClientRects().length);
+    return pickers.length === 1 && buttons.length === 1 && node.innerText.trim() === 'Done' &&
+        buttons[0].innerText.trim() === 'Done' && buttons[0].getAttribute('aria-label') === 'Done';
+}
+function studioDetailDisabled(control) {
+    if (!control || control.getAttribute('aria-disabled') === 'false') return false;
+    const disabled = n => n.disabled === true || n.hasAttribute('disabled') || n.getAttribute('aria-disabled') === 'true';
+    const inner = [...control.querySelectorAll('button')].filter(n => n.getBoundingClientRect().height > 0);
+    return inner.length ? inner.length === 1 && disabled(inner[0]) && inner[0].getAttribute('aria-disabled') !== 'false' : disabled(control);
+}
+"""
+
 # Exact strings, without strip/logging, from the existing detail editor owners.
-DETAIL_SNAPSHOT_SCRIPT = r"""
+DETAIL_SNAPSHOT_SCRIPT = DETAIL_ACTION_SCRIPT + r"""
 const nativeLocations = [
  window.ytcfg && typeof window.ytcfg.get === 'function' ? window.ytcfg.get('CHANNEL_ID') : null,
  window.yt && window.yt.config_ ? window.yt.config_.CHANNEL_ID : null
@@ -257,21 +493,46 @@ function text(selector) {
  const el = document.querySelector(selector);
  return el ? (typeof el.innerText === 'string' ? el.innerText : el.textContent) : null;
 }
-const saveButtons = Array.from(document.querySelectorAll('ytcp-button#save-button, button#save-button')).filter(el => el.getClientRects().length);
-const saveDisabled = saveButtons.length > 0 && saveButtons.every(el => el.disabled || el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true');
+const semanticSave = studioDetailAction('Save');
+const saveButtons = Array.from(document.querySelectorAll('ytcp-button#save-button, button#save-button'))
+ .filter(el => el.getClientRects().length && !(semanticSave && studioVisibilityDone(el)));
+const saveDisabled = semanticSave ? studioDetailDisabled(semanticSave) &&
+ (!saveButtons.length || (saveButtons.length === 1 && saveButtons[0] === semanticSave)) :
+ semanticSave !== null && saveButtons.length === 1 && studioDetailDisabled(saveButtons[0]);
 const promptOpen = Array.from(document.querySelectorAll('tp-yt-paper-dialog, [role="dialog"]')).some(el => el.getClientRects().length);
 const audience = ['VIDEO_MADE_FOR_KIDS_MFK', 'VIDEO_MADE_FOR_KIDS_NOT_MFK'].map(name =>
  Array.from(document.querySelectorAll('tp-yt-paper-radio-button[name="' + name + '"]')).filter(el => el.isConnected && el.getClientRects().length));
 const selected = el => el.checked === true || el.getAttribute('aria-checked') === 'true';
 const audienceReady = audience.every(group => group.length === 1 && !group[0].disabled &&
  !group[0].hasAttribute('disabled') && group[0].getAttribute('aria-disabled') !== 'true');
-const audienceKnown = audienceReady && selected(audience[0][0]) !== selected(audience[1][0]);
+const audienceConsistent = audienceReady && !audience.every(group => selected(group[0])) &&
+ audience.every(([el]) => typeof el.checked !== 'boolean' || !el.hasAttribute('aria-checked') ||
+    el.checked === (el.getAttribute('aria-checked') === 'true'));
+const audienceKnown = audienceConsistent && selected(audience[0][0]) !== selected(audience[1][0]);
 return {channel_id: ids.length === 1 ? ids[0] : null, url: window.location.href,
+ save_present: !!semanticSave || (semanticSave !== null && saveButtons.length === 1),
  save_disabled: saveDisabled, prompt_open: promptOpen,
  made_for_kids: audienceKnown ? selected(audience[0][0]) : null,
- audience_ready: audienceReady,
+ audience_ready: audienceConsistent,
  title: text('ytcp-social-suggestions-textbox#title-textarea #textbox'),
  description: text('ytcp-social-suggestions-textbox#description-textarea #textbox')};
+"""
+
+# Keep the shared editor snapshot unchanged. Inspect the notice on the
+# same DOM turn as the schedule decision, including its final pre-save check.
+SCHEDULE_SNAPSHOT_SCRIPT = "const details = (() => {\n" + DETAIL_SNAPSHOT_SCRIPT + r"""
+})();
+// Only Studio's visible native Notices widget is evidence. Never search authored fields.
+const notices = [...document.querySelectorAll(
+    'ytcp-video-metadata-editor-sidepanel ytcp-video-metadata-notices ytcp-video-notices')]
+    .filter(n => n.getClientRects().length && getComputedStyle(n).visibility === 'visible');
+const noticeLabels = notices.flatMap(n => n.innerText.split(/\r?\n/))
+    .map(s => s.trim().replace(/\s+/g, ' ').toLowerCase());
+const earningsNotice = noticeLabels.includes('no ad earnings') ? 'no_ad_earnings' :
+    (notices.length && (!noticeLabels.some(Boolean) || notices.some(n =>
+        n.getAttribute('aria-busy') === 'true') || noticeLabels.some(s => /ad earnings/.test(s)))
+        ? 'earnings_notice_unverified' : null);
+return {...details, earnings_notice: earningsNotice};
 """
 
 INLINE_SNAPSHOT_SCRIPT = DETAIL_SNAPSHOT_SCRIPT.split("function text(")[0] + r"""

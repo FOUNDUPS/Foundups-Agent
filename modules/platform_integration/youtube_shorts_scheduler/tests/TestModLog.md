@@ -1,3 +1,95 @@
+## 2026-12-29 — Live `Blood v0.0.26` WASM relative view-cohort & 24h/7d RSI lift parity (`YT-BLOOD-S03`)
+
+- Verified `test_relative_view_rsi_layer4.py`, `test_workload_priority_layer7.py`, and `test_layer11_daemon_memex_wsp15_spool.py` pass alongside `headless_video_orchestrator/tests/test_blood_wasm_kernel.py::test_pilot5_relative_view_cohort_and_rsi_lift_window_wasm_parity` (`156` differential parity trials across `wasm/yt_dae_kernel.wasm` and `low_view_recovery.py`). WSP 5, 15, 22, 48, 71, 97.
+
+## 2026-12-27 — Multi-channel completed-LIVE discovery, dual-pipe auto-pivot & 2-LIVE chronicle mashup regressions (`YT-DAE-S18`)
+
+- Added `test_s18_multi_channel_live_mashups.py` (4 offline API/Studio-lease/FFmpeg cases): YouTube Data API v3 `discover_completed_channel_lives` + `get_priority_historical_unindexed_video_ids` LIVE indexing feed & `CX4oJw_IL6A` Content-ID exclusion; `acquire_owned_livestream` -> `export_own_video_via_studio_dom` Studio-lease own-video download fallback; `resolve_dynamic_content_type` dual-pipe `short`<->`upload` auto-pivot (`antifaFM` `1280x720` `16:9` MV when Shorts full, `Move2Japan` `short->upload`, `HornetHunter` `short`-only); and `FoundUps` 2-LIVE (`zp1d6FkJA9g` + `c6pgHrAhHYQ`) `1280x720` `condense_multi_source_chronicle` mashup with `PART 1`/`PART 2` `0:00` chapters, multi-source attribution, and `exclude_keywords` (`drZPTffGAqY`) filtering. WSP 5, 15, 22, 62, 91, 97.
+
+## 2026-12-27 — `comment_browser` / `:9223` Edge routing & historical unlisted archive governor regression (`YT-DAE-S17b`)
+
+- Extended `test_s17_video_lab_daemon_and_holds.py` and `test_studio_dom_scheduler_and_upload_feeder.py` to verify `comment_browser` / `preferred_port=9223` Edge routing in `run_daily_feeder_cycle(browser="edge")`, historical `unlisted_count=66` non-lockout on `auto_schedule_upload=True` channels vs. `max_unlisted_backlog=12` gating on staging-only channels, post-upload `StudioScheduleError` deferral recording `uploaded_unlisted` in `DailyFeederLedger` without same-day double uploads, and `AutoModeratorDAE._execute_video_lab_daily_feeder_phase` timeout/P0-cancel `stop_event` settlement under `browser_lock` + mid-mint `should_stop` propagation before Studio upload. WSP 5, 15, 22, 91, 97.
+
+## 2026-12-27 — Autonomous Video Creation Lab DAEmon wiring, `glic` target binding & Studio promo dialog hold repairs (`YT-DAE-S17`)
+
+- Added `test_s17_video_lab_daemon_and_holds.py` (7 offline cases): browser-scoped `run_daily_feeder_cycle` filtering + `acquire_missing_pc_video` + per-channel error isolation; `AutoModeratorDAE._execute_video_lab_daily_feeder_phase` execution under `browser_lock` with `_active_studio is None`; `_bind_primary_page_target` `gemini.google.com/glic` rebinding preserving synthetic test drivers; `rectify_safe_studio_stall` `"Welcome to YouTube Studio"` promo modal dismissal vs. `012` unsaved draft preservation; `upload_video_via_studio_dom` `/comments/inbox` alignment fallback & pre-transfer lease release; `refresh_all_channels_memex` `video_lab_daily_mint` projection; and DAE `"auto"` on/off governor + `max_unlisted_backlog` saturation + `DailyFeederLedger` exponential failure circuit-breaker + free-disk floor + anti-`"Highlight"` title/hashtag sanitization. WSP 5, 15, 22, 97.
+
+## 2026-12-27 — `"Highlight"` pre-save audit gate, Highlight SEO/hashtag weave & `save_verified_metadata` regressions (`YT-DAE-S16`)
+
+- Covered `video_policy.is_highlight_title`, `metadata_audit_issues` `"Highlight"` placeholder blocking, `index_weave.build_index_metadata_context` + `_weave_ask_hashtags` automatic `"Highlight"` title/description/chapter/hashtag upgrade, and `YouTubeStudioDOM.save_verified_metadata` in `modules/ai_intelligence/video_indexer/tests/test_s16_highlight_ask_seo.py` while keeping all 9 `.github/scripts/youtube_repair_offline.py` suites (`1,084` tests) green. WSP 5, 15, 22, 97.
+
+## 2026-12-27 — COPPA channel policy, passive COPPA help tab cleanup, 0-page recovery & multi-channel rotation flow (`YT-DAE-S15`)
+
+- Added `test_s15_coppa_and_rotation_flow.py` (6 offline cases): declarative `made_for_kids: True` COPPA role defaults & `MultiChannelCoordinator` defense-in-depth exclusion; COPPA metadata CTA/external-URL sanitization + Related-Video suppression; `close_passive_auxiliary_tabs` closing `support.google.com/youtube/answer/9528076` COPPA child-video help popups and MSN NTP tabs while failing closed on operator watch/editor tabs; `rectify_safe_studio_stall` 0-page Chrome `:9222` `open_devtools_page` spawn + Edge `:9223` `switched_off_non_comment_channel` pivot via `TarsAccountSwapper`; `'No content available'` 2-frame `collect_unlisted_inventory` qualification + cache-independent `is_channel_in_complete_timeout` skip/demotion; and `CommentEngagementDAE` 3-streak zero-action stall breaker. WSP 5, 15, 22, 97.
+
+## 2026-12-26 — `"No ad earnings"` Studio DOM appeal & scheduler reframe-then-appeal regressions (`YT-DAE-S14`)
+
+- Covered `YouTubeStudioDOM.submit_no_ad_earnings_appeal` (`ytpp-limited-ads-appeal-dialog` `#ack-checkbox` unlock + fail-closed `Cancel`), `YouTubeShortsScheduler._check_or_reframe_studio_notice`, and `load_archived_unlisted_census` / `record_archived_census_disposition` `recheck_after_seconds` TTL in `modules/ai_intelligence/video_indexer/tests/test_s14_no_ad_reframe_and_appeal.py` while preserving `test_schedule_include_private.py::test_notice_does_not_spend_a_slot_or_block_next_video` and `test_video_policy_save_readback.py`. WSP 5, 15, 22, 97.
+
+## 2026-12-26 — Memex audit retention, anti-clustering candidate interleaving & randomized multi-day calendar slots (`YT-DAE-S13b` / `YT-DAE-S13d`)
+
+- Added regression tests in `modules/communication/livechat/tests/test_s13_comments_memex_trump_quiz.py` covering `P0` (`MPS=18`) comment precedence, Memex calendar/census archive retention + `no_ad_earnings` quarantine preservation across `refresh_all_channels_memex`, `diversify_unlisted_candidates` anti-clustering across livestream highlight bursts, and `ScheduleTracker.allocate_randomized_slot` multi-day/jittered reservation integrity alongside all 104 `test_calendar_reservations.py`, `test_channel_interval.py`, `test_schedule_include_private.py`, and `test_schedule_rotation_fairness.py` cases. WSP 5, 15, 22, 97.
+
+## 2026-12-26 — Direct Studio Video Upload scheduler & `16:9` `0102` mashup daily feeder (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
+
+- Added `test_studio_dom_scheduler_and_upload_feeder.py` (4 offline cases): `schedule_video_via_studio_dom` lease acquisition + `scheduling_channel_busy` lock retry + `YouTubeShortsScheduler` `content_type="upload"` delegation + index weave + lease release; fail-closed foreign-lease refusal & `editor_hold` lease retention; `undaodu` `1280x720` `16:9` condensed `0102` mashup FFmpeg render (`0:00` `Chapters:`, no `#Shorts`) + upload + immediate schedule + `LinkedIn`/`X`/`Facebook` announcement queue handoff; and `clear_cutaway_scheduling_hold` `clear_video_policy` command emission.
+
+## 2026-12-26 — Cutaway clip identification, `"clips"` playlist organizer & Fractal Mall B-roll inventory (`S10-CUTAWAY-FRACTAL-MALL`)
+
+- Added `test_cutaway_clips_and_playlist.py` (5 offline cases): `< 60s` / `"clips"` cutaway vs standalone long-form classification; `reconcile_unscheduled_upload_slot` removal of occupied slot and unknown reservation while preserving sibling bookings; end-to-end mocked Studio DOM `"clips"` assignment + `#first-container-expand-button` `Scheduled -> Unlisted` revert + persisted reload readback + `OperatorCommandQueue` scheduling hold & lease release; Brand-Account `CHANNEL_ID` mismatch refusal with zero DOM mutations; and `video_lab_feeder_policy` primary-source cutaway exclusion + `select_cutaway_media_paths` B-roll matching.
+
+## 2026-12-25 — Declarative WSP 15 goal-gated daily content feeder (`S09B-DAE-FEEDER`)
+
+- Added `test_video_lab_daily_feeder.py` (4 offline FFmpeg/SQLite/spooler cases): declarative `us_story_time` & `made_for_kids: true` exclusion preserving `channel_complete_timeout`; `antifafm` song rotation + 1/day `DailyFeederLedger` quota enforcement + next-day non-repeating advancement; `foundups` cross-archive `EDUIT`/`eSingularity` selection from `undaodu` + `move2japan` `_rsi_view_cohort.json` top-performer highlight selection with hornet/nature routing to `hornethunter` + `assemble_editorial_short` render + `Unlisted` Studio uploader handoff; and `evaluate_channel_wsp15_spool` WSP 15 `MPS=16` (`unlisted_buffer_depleted`) vs `MPS=12` (`daily_goal_gated_mint`) ranking.
+
+## 2026-12-25 — Direct PC-to-YouTube-Studio Brand-Account DOM uploader (`S08-STUDIO-POST`)
+
+- Added `test_studio_dom_uploader.py` (5 offline cases): end-to-end `Unlisted` Studio DOM upload + catalog readback + `OperatorCommandQueue.finish_studio_handoff` lease release + SHA-256 duplicate refusal; wrong Brand-Account `CHANNEL_ID` (`Move2Japan` vs `UnDaoDu`) refusal with zero file bytes sent; interrupted post-`send_keys` transfer transitioning ledger to `unknown` (`StudioUploadOutcomeUnknown`) while retaining the Studio handoff lease and blocking blind retries; validation refusals for `<`/`>` angle brackets, unapproved `public` visibility, and foreign `studio_handoff` drafts; and direct `/video/<id>/edit` clean persisted readback when `VISIBILITY:UNLISTED` hides a newly saved `"Pending"` SD-transcoding long-form upload (`SZx8t6fo89E`).
+
+## 2026-12-25 — Layer 11 DAEmon stall auto-rectification, Memex continuity, WSP 15 spooling & 6-process verification schema
+
+- Added `test_layer11_daemon_memex_wsp15_spool.py` (6 cases): `rectify_safe_studio_stall` healing Edge `Oops` Brand-Account mismatches, clean `/videos/upload` catalogs, and clean saved editors while failing closed on unsaved `012` drafts; `YouTubeDAEHeartbeat` escalating persistent stalls to `CRITICAL` and tracking `record_fix_applied`; `StudioAskIndexer._verify_channel_context` edit-surface priority over body words; `studio_ask_seo` (`seo_title_ask_upgrade_recommended` + `ask_title_desc_question`) title upgrade verification; Memex `horizon_end` / `next_pickup_slot` / `scheduled_unindexed_ids` + WSP 15 MPS goal-pivoting & 6h (`21,600s`) complete-channel timeout; and the 6-process verification schema (`dae_spool_pilot` `verify_processes`).
+
+## 2026-12-25 — Layer 9 & Layer 10 live YouTube DAE closure regressions
+
+- Added `test_layer9_layer10_closure.py` (5 cases): word-boundary `StudioAskIndexer._detect_wrong_context` (`"troops"` vs `"Oops"`), linkless aborted Studio upload draft pagination & `collect_unlisted_inventory(..., content_type="upload")`, cross-surface `short`<->`upload` scheduled-claim coverage in `YouTubeShortsScheduler._sync_scheduled_videos`, `_can_restore_origin_without_account_split` + canonical `long_form_calendar_unqualified` Phase 2 Indexing release, and `YouTubeStudioDOM.click_save` hidden-dialog filtering + `ytcp-button#save`.
+
+## 2026-12-24 — Workload-aware scheduling & indexing priority + empty-channel exponential backoff (`Layer 7`)
+
+- Added `test_workload_priority_layer7.py` (4 cases): `_refill_rotation` demotion of verified `0`-unlisted channels (`Us Story Time`, `HornetHunter.com`) below `UnDaoDu`/`Move2Japan`/`antifaFM`/`FoundUps` and surplus tie-breaking by `-last_unlisted_count`; exponential empty-audit cooldown (`30m -> 60m -> ... -> 4h`) with immediate reset on new upload; `_prioritize_indexing_channels` ranking `UnDaoDu` (`#1` on Chrome) and `FoundUps` (`#1` on Edge) with adaptive batch boost (`3 -> 6` videos/pass) while demoting empty channels; and `run_video_indexing_cycle` skipping `empty_catalog_cooldown` channels without browser round-trips.
+
+## 2026-12-24 — Ask Studio SEO weave, Shorts Related-Video, High-DPI bounds & 24h/7d RSI Lift Ledger
+
+- Covered `index_weave.build_index_metadata_context(..., content_type="upload")` (`YT_STUDIO_SEO_ENHANCE=1`), `select_related_longform_video`, `dae_dependencies._ensure_studio_window_bounds(..., wait_studio_hydration=True)` High-DPI `innerWidth < 1320` maximization, and `low_view_recovery` `record_rsi_experiment` / `evaluate_rsi_lift` 24h & 7d positive-lift hashtag promotion in `modules/ai_intelligence/video_indexer/tests/test_studio_ask_seo_skill.py` alongside `test_relative_view_rsi_layer4.py`.
+
+## 2026-12-24 — Dual-pipe (`short`/`upload`), dynamic roster, and relative-view RSI regression suites
+
+- Added `test_dual_pipe_and_hydration_layer1.py` (4 cases: `ScheduleTracker` `short` vs `upload` file/lock isolation & `/videos/upload` delegation, `content_type="upload"` `collect_unlisted_inventory`, `_refill_rotation` combined Shorts+Videos deficit ranking toward the 20-item floor, and `YouTubeDAEHeartbeat` `warning` status on held browser loops).
+- Added `test_dynamic_channel_roster_layer3.py` (2 cases: dynamic `Us Story Time` `UCfo9NxwyjAQvaVn3cEjXT4g` + `HornetHunter.com` `UC_lY08knSkEV5FCZj9Xf37A` registry onboarding across `channel_config`, `is_owned_channel`, `YouTubeStudioDOM`, and `TarsAccountSwapper`, plus `registry_signature()` hot-reload preserving `monkeypatch.setitem`).
+- Added `test_relative_view_rsi_layer4.py` (4 cases: `1,000` vs `100,000` channel-relative cohort scaling without `< 100` lock-in, top-performer winning hashtag/topic mining & persistence, `0`-view brand-new channel eligibility, and `content_type="upload"` Public video RSI enhancement + rescheduling).
+
+## Verified coverage and notice handling — 2026-12-24
+
+Recovery checks the original tab and staged fields, popup state and declared audience again immediately before the one native click. A changed tab, new popup or changed policy must produce zero radio clicks and zero Save attempts. The recovery path cannot rewrite metadata or retry the radio.
+
+Added 19 failure and recovery cases for hidden or disabled Save, explicit audience, user changes, conflicting observations, missing policy, notices, inactive tabs and previously submitted writes. The native control fixture checks the updated snapshot with a reviewed digest.
+
+Exercise window projection and DST, reservation overlap, notice exclusion, same-video reopened readback, detached tabs, unknown saves and dual-list archive guards. Preserve wrong-page and wrong-visibility landing fixtures before any metadata or schedule action. The isolated calendar runner verifies 297 cases including complete Unlisted pagination.
+
+## 2026-12-24 — Schedule recovery regressions
+
+Exercise changing list filters, incomplete and conflicting historical slot evidence, delayed Save completion and changed drafts. Test the native Done action against competing Save controls and require the browser and Studio timezone observations to agree. A live pass submitted one Unlisted Short. A separate editor read, the saved tracker and Studio's native publication timestamp agreed on the booking. Exercise tracker reuse, explicit sync, missing slot evidence and a newly opened dialog before Save. Verify mismatched zones are rejected before and after tracker reload. The 14 WRE cases run with a temporary database, separate from the 296 calendar cases that prohibit database access. The operator checkout additionally supports native icon-button readback and verified popup dismissal.
+
+
+## 2026-12-24 — Studio repair evidence
+
+The empty-calendar test also changes the active tab immediately after the first frame and checks missing tab handles. The legacy reservation test requires a specific hold reason.
+
+Added same-tab stable and changed-frame empty calendar regressions. The 103-case inventory suite retains all 102 original test names. Native Save cases cover eight current and legacy control combinations.
+## 2026-12-24 — Studio editor verification
+
+Executed the native snapshot against synthetic headers for modern, legacy, disabled, enabled, ambiguous and conflicting Save controls. The independent branch suite passed all 17 save/readback cases.
+
 ## 2026-11-15 - WRE visual harness stops on unverified steps
 
 Extend the existing `test_layer3_schedule.py` manual harness with three offline

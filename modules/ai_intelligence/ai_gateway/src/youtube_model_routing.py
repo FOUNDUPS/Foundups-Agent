@@ -113,11 +113,11 @@ def _require_current(deadline, cancel_event):
         raise ValueError('youtube_model_route_no_longer_current')
 
 
-def _local_call(model, payload, deadline=None, cancel_event=None):
+def _local_call(model, payload, deadline=None, cancel_event=None, *, request_timeout=3):
     from modules.infrastructure.shared_utilities.local_llm_backends import LMStudioBackend
     backend = LMStudioBackend(
         model_id=model, base_url=os.getenv('LM_STUDIO_BASE_URL', 'http://127.0.0.1:1234/v1'),
-        request_timeout=3, api_token=os.getenv('LM_API_TOKEN') or None,
+        request_timeout=request_timeout, api_token=os.getenv('LM_API_TOKEN') or None,
         max_retries=0, pre_dispatch_check=lambda: _require_current(deadline, cancel_event))
     if not backend.initialize():
         raise ValueError('youtube_local_model_not_resident')
@@ -181,8 +181,21 @@ def call_youtube_task(gateway, *, system_prompt, prompt, stage, surface='comment
         # The same guard protects local output from secrets carried in input.
         _guard_payload(payload)
         _require_current(deadline, cancel_event)
-        text = (_local_call(model, payload, deadline, cancel_event) if provider == 'lm_studio_local'
-                else _openrouter_call(gateway, model, payload, deadline, cancel_event))
+        if provider == 'lm_studio_local':
+            timeout = 3
+            if not configured and surface == 'comments':
+                try:
+                    review_budget = max(5, min(int(os.getenv('YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC', '5') or 5), 45))
+                except ValueError:
+                    review_budget = 5
+                try:
+                    stage_budget = max(10, min(int(os.getenv('YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC', '10') or 10), 60))
+                except ValueError:
+                    stage_budget = 10
+                timeout = review_budget if stage == 'review' else stage_budget
+            text = _local_call(model, payload, deadline, cancel_event, request_timeout=timeout)
+        else:
+            text = _openrouter_call(gateway, model, payload, deadline, cancel_event)
         _require_current(deadline, cancel_event)
         if _cancelled(cancel_event):
             return YouTubeModelResult(reason='cancelled')

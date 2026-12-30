@@ -592,6 +592,7 @@ async def test_existing_browser_loop_preserves_phase2_indexing_gate(dae_owner, m
     calls, phases = [], []
     async def index(**kwargs):
         calls.append(kwargs["browser"])
+        return {"channels": {}, "total_indexed": 0}
     module = ModuleType("modules.ai_intelligence.video_indexer.src.studio_ask_indexer")
     module.run_video_indexing_cycle = index
     monkeypatch.setitem(sys.modules, module.__name__, module)
@@ -602,7 +603,7 @@ async def test_existing_browser_loop_preserves_phase2_indexing_gate(dae_owner, m
     discord.push_idle = lambda *a: None
     monkeypatch.setitem(sys.modules, discord.__name__, discord)
     namespace["__package__"] = "modules.communication.livechat.src"
-    namespace["get_activity_router"] = lambda: SimpleNamespace(signal_activity_complete=lambda *a, **k: phases.append(a[0]))
+    namespace["get_activity_router"] = lambda: SimpleNamespace(signal_activity_complete=lambda phase, metadata: phases.append((phase, metadata)))
     namespace["ActivityType"] = SimpleNamespace(COMMENT_ENGAGEMENT="comments", VIDEO_INDEXING="index", SHORTS_SCHEDULING="shorts")
     async def stop(*args):
         raise asyncio.CancelledError
@@ -619,7 +620,11 @@ async def test_existing_browser_loop_preserves_phase2_indexing_gate(dae_owner, m
     with pytest.raises(asyncio.CancelledError):
         await dae._browser_engagement_loop(browser, None, 1, "subprocess")
     assert calls == ([browser] if enabled else [])
-    assert phases.count("comments") >= 2  # Reached the actual end-of-cycle idle branch.
+    assert [phase for phase, metadata in phases if metadata.get("idle") is True] == ["comments"]
+    assert [phase for phase, metadata in phases if metadata.get("method") == "studio_ask_indexer"] == (
+        ["index"] if enabled else []
+    )
+    assert all(metadata.get("idle") is True for phase, metadata in phases if phase == "comments")
 
 @pytest.mark.asyncio
 async def test_stop_failure_still_reaps_heartbeat_and_clears_identity(dae_owner):

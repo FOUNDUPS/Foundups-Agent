@@ -1,5 +1,24 @@
 # Video Indexer Interface
 
+## `StudioAskIndexer` Modular Decomposition (`src/studio_ask_parsing.py`, `src/studio_ask_reframe_runner.py`, `src/studio_indexing_cycle.py`) — 2026-12-29
+
+- `studio_ask_indexer.py` (`2,487` LOC) re-exports `AskResult`, `StudioAskParsingMixin`, `execute_highlight_metadata_repair`, `execute_no_ad_reframe_and_appeal`, `run_video_indexing_cycle`, and `run_indexing_daemon` across `studio_ask_parsing.py` (`695` LOC), `studio_ask_reframe_runner.py` (`449` LOC), and `studio_indexing_cycle.py` (`586` LOC) with zero breaking changes to callers or `studio_ask_indexer` monkeypatch targets.
+
+## `studio_ask_seo` Skill & SEO Copy Helpers — 2026-12-24
+
+`modules.ai_intelligence.video_indexer.skillz.studio_ask_seo.seo_engine` (re-exporting canonical pure helpers from `src.copy_review`):
+- `audit_video_seo(title, description, *, video_id="", content_type="short", index=None) -> list[str]`: flags `seo_title_filename_or_stub`, `seo_title_weak_topic_alignment`, `seo_description_thin`, `seo_chapters_missing` (Long-Form `upload`), and `seo_creation_fields_missing` alongside `metadata_audit_issues`.
+- `build_seo_ask_prompt(title, video_id, *, content_type="short", channel_entry=None, winning_topics=()) -> str`: single-line, video-pinned Ask Studio JSON prompt enriched with format rules, channel voice (`made_for_kids`), and `_rsi_view_cohort.json` winning themes.
+- `compose_seo_copy(title, description, payload, video_id, *, content_type="short", seo_issues=()) -> tuple[str, str]`: upgrades weak/RSI titles, enriches thin descriptions while preserving authored URLs/hashtags, and appends `0:00`-anchored YouTube `Chapters:` on Long-Form `upload` videos.
+- `select_related_longform_video(channel_key, short_video_id, short_index, *, short_title="") -> dict | None`: selects highest-overlap same-channel Long-Form Video (`upload` / `>= 180s`) for YouTube Studio Short `Related video` linking.
+- `await execute_skill(action="audit" | "build_prompt" | "compose_copy" | "select_related", ...) -> dict`.
+
+## Studio review and archival evidence — 2026-12-24
+
+The transcript_ask adapter exposes assess_editor for an already verified editor. It stores normalized digests in studio_copy_review. The scheduler may use an exact current match to request review. A digest or a notice alone never authorizes a Save.
+
+archive_discovery.record_public_views stores dated reach observations. index_clip_candidates binds timed evidence. review_indexed_clip accepts a reviewed excerpt and validates its source, duration, destination, evidence and reviewer. find_clip_reviews filters within one source channel by topic, publication date, destination and optional visible video IDs. The clip_editorial_v1 review is immutable and rights remain unverified. An unresolved source or conflicting review requires investigation.
+
 **WSP Compliance**: WSP 11 (Interface Protocol), WSP 49 (Module Structure)
 
 ## CLI Interface (Agent-Callable)

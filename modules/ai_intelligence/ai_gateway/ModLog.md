@@ -1,5 +1,9 @@
 # AI Gateway Module Change Log
 
+## 2026-12-28 — Configurable local comment assessment/writer/review request timeouts (`YT-DAE-S20`)
+
+Updated `src/youtube_model_routing.py` (`_local_call` and `call_youtube_task`) so unconfigured local `surface='comments'` calls default to `10s` (`assess`/`write`) and `5s` (`review`) — up from `3s` while remaining bounded-configurable via `YT_LOCAL_COMMENT_STAGE_TIMEOUT_SEC` (`10..60s`) and `YT_LOCAL_COMMENT_REVIEW_TIMEOUT_SEC` (`5..45s`) for single-GPU local inference hosts. `livechat` (`3s`) and signed runtime bindings remain unchanged. WSP 15, 22, 50, 77, 97.
+
 ## 2026-11-19 — Fractal auditor comparison documentation
 
 Link the benchmark README to the existing dispatch owner's bounded census and

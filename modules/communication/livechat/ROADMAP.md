@@ -1,3 +1,17 @@
+## Autonomous Video Creation Lab `PHASE 2.5` & Passive Studio Promo Dismissal — 2026-12-27
+
+Wired browser-scoped `run_daily_feeder_cycle` into `AutoModeratorDAE._browser_engagement_loop` (`PHASE 2.5`) and added input-free YouTube Studio welcome-dialog dismissal (`ooda_activity_signal.py`, `studio_stall.py`) so Chrome (`:9222`) and Edge (`:9223`) execute daily Video Creation Lab minting, Studio uploading, and `16:9` mashup scheduling autonomously without stalling on Studio onboarding promos.
+
+## Studio rotation resilience during 24/7 radio streams — 2026-12-26
+
+Completed selective LiveChat Studio deferral and exact Studio `Oops` permission-surface detection (`ooda_activity_signal.py`) so continuous HTTP-polled radio streams (`antifaFM`) and video titles containing `"Troops"`/`"Oops"` cannot stall Chrome (`:9222`) or Edge (`:9223`) Studio scheduling and Ask Studio indexing rotations.
+
+## Studio heartbeat and DAE supervision — 2026-12-24
+
+A telemetry writer records browser progress during discovery as well as active work. The YouTube DAE supervises each owned Studio phase independently. After two missed pulse intervals or an unchanged work stage past the vitals timeout, request a scoped visual observation and pause the affected owner. Record a local incident for WRE. Ignore stale observations and protect live-chat handoffs.
+
+Next test a full loss of the host process under an independent supervisor. An in-process check cannot act while its own process or event loop has stopped. Automatic re-entry requires a fresh safe owner check and reconciliation of every outstanding write.
+
 ## Conversation stewardship qualification — 2026-11-07
 
 The first source layer uses quiet candidate selection, session/native-ID context and

@@ -15,9 +15,19 @@ import os
 import re
 import socket
 
-from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channels
+from modules.infrastructure.shared_utilities import youtube_channel_registry as _yt_registry
+from modules.infrastructure.shared_utilities.youtube_channel_registry import (
+    coppa_feature_policy,
+    get_channels_readonly,
+    is_coppa_kids_channel,
+    registry_signature,
+)
 
-from .peak_window import get_peak_slots_et, is_move2japan
+# Default to read-only registry lookup (no disk writes under EffectGuard),
+# while keeping module-level `get_channels` patchable for tests.
+get_channels = get_channels_readonly
+
+from .peak_window import channel_interval, get_peak_slots_et, is_move2japan
 
 # Browser ports
 CHROME_PORT = 9222
@@ -70,7 +80,7 @@ def verify_schedule_target_access(driver, channel_id: str, parent_video_id: str,
 
 
 def _build_channel_config() -> Dict[str, Dict[str, Any]]:
-    """Build channel config dict from shared registry."""
+    """Build channel config dict from shared registry without mutating disk."""
     channels: Dict[str, Dict[str, Any]] = {}
     for ch in get_channels(role="shorts"):
         key = ch.get("key")
@@ -78,11 +88,15 @@ def _build_channel_config() -> Dict[str, Dict[str, Any]]:
             continue
         browser = ch.get("browser") or {}
         shorts = ch.get("shorts") or {}
-        if is_move2japan(ch.get("id", "")):
+        interval = channel_interval(ch.get("id", ""))
+        if interval:
+            shorts = {**shorts, "time_slots": interval.slots, "max_per_day": interval.cap}
+        elif is_move2japan(ch.get("id", "")):
             shorts = {**shorts, "time_slots": get_peak_slots_et(ch["id"]), "max_per_day": 8}
         channels[key] = {
             "id": ch.get("id"),
             "name": ch.get("name"),
+            "studio_label": ch.get("studio_label") or ch.get("name"),
             "handle": ch.get("handle"),
             "timezone": ch.get("timezone"),
             "time_slots": shorts.get("time_slots") or [],
@@ -92,14 +106,35 @@ def _build_channel_config() -> Dict[str, Dict[str, Any]]:
             "available_ports": browser.get("available_ports", ALL_PORTS),
             "account_section": browser.get("account_section", 0),
             "description_template": shorts.get("description_template", "ffcpln"),
+            "description_hashtag": shorts.get("description_hashtag"),
             "content_types": ch.get("content_types") or ["short"],
             "made_for_kids": shorts.get("made_for_kids"),
+            "coppa_made_for_kids": shorts.get("made_for_kids") is True,
         }
     return channels
 
 
-# Channel configurations (registry-driven)
+# Channel configurations (registry-driven, hot-reloaded on youtube_channels.json edit)
 CHANNELS: Dict[str, Dict[str, Any]] = _build_channel_config()
+_LAST_REGISTRY_PATH = str(_yt_registry._REGISTRY_PATH)
+_LAST_REGISTRY_SIG = registry_signature()
+
+
+def _sync_channels_from_registry() -> Dict[str, Dict[str, Any]]:
+    """Refresh CHANNELS in-place only when the active youtube_channels.json changes on disk."""
+    global _LAST_REGISTRY_PATH, _LAST_REGISTRY_SIG
+    cur_path = str(_yt_registry._REGISTRY_PATH)
+    sig = registry_signature()
+    if cur_path != _LAST_REGISTRY_PATH:
+        _LAST_REGISTRY_PATH = cur_path
+        _LAST_REGISTRY_SIG = sig
+        return CHANNELS
+    if sig != _LAST_REGISTRY_SIG:
+        _LAST_REGISTRY_SIG = sig
+        fresh = _build_channel_config()
+        CHANNELS.clear()
+        CHANNELS.update(fresh)
+    return CHANNELS
 
 
 def configured_audience(channel_id: str) -> Optional[bool]:
@@ -115,6 +150,7 @@ def configured_audience(channel_id: str) -> Optional[bool]:
             if not re.fullmatch(r"UC[A-Za-z0-9_-]{22}", value) or value in environment:
                 raise ValueError("audience_environment_invalid_or_duplicate")
             environment[value] = target
+    _sync_channels_from_registry()
     matches = [config for config in CHANNELS.values() if config.get("id") == channel_id]
     if len(matches) > 1:
         raise ValueError("audience_registry_ambiguous")
@@ -160,6 +196,7 @@ def select_browser_for_channel(channel_key: str, current_port: Optional[int] = N
     Returns:
         Browser port to use
     """
+    _sync_channels_from_registry()
     config = CHANNELS.get(channel_key.lower(), {})
     preferred = config.get("preferred_port", CHROME_PORT)
     available = config.get("available_ports", ALL_PORTS)
@@ -186,11 +223,12 @@ def get_channel_config(channel_key: str) -> Optional[Dict[str, Any]]:
     Get configuration for a channel.
 
     Args:
-        channel_key: "move2japan", "undaodu", "foundups", or "antifafm"
+        channel_key: registered channel key (e.g. "move2japan", "us_story_time")
 
     Returns:
         Channel config dict or None
     """
+    _sync_channels_from_registry()
     return CHANNELS.get(channel_key.lower())
 
 
@@ -204,6 +242,7 @@ def get_channels_by_content_type(content_type: str) -> List[str]:
     Returns:
         List of channel keys supporting that content type
     """
+    _sync_channels_from_registry()
     content_type = content_type.lower().strip()
     return [
         key for key, config in CHANNELS.items()

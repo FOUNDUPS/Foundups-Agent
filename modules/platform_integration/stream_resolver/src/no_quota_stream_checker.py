@@ -30,6 +30,10 @@ from typing import Optional, Dict, Any
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from .stream_db import StreamResolverDB
+from .no_quota_antibot_pacing import (
+    DEFAULT_WINDOWS_USER_AGENTS,
+    NoQuotaAntiBotPacerMixin,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +68,7 @@ def _api_verification_enabled() -> bool:
     return os.getenv("YT_STREAM_API_VERIFY", "true").lower() not in ("false", "0", "no")
 
 
-class NoQuotaStreamChecker:
+class NoQuotaStreamChecker(NoQuotaAntiBotPacerMixin):
     """Check YouTube stream status without using API quota
 
     Uses direct HTTP requests to check stream status with configurable
@@ -82,15 +86,8 @@ class NoQuotaStreamChecker:
         self._live_verifier_initialized = False
         logger.info("[U+1F310] NO-QUOTA mode: Web scraping with API verification fallback (lazy-loaded to prevent circular dependency)")
 
-        # Pool of realistic User-Agents (2024)
-        self.USER_AGENTS = [
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
-            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:123.0) Gecko/20100101 Firefox/123.0',
-            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.3 Safari/605.1.15',
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0'
-        ]
+        # Pool of modern consistent Windows Chrome/Edge User-Agents (YT-DAE-S22)
+        self.USER_AGENTS = list(DEFAULT_WINDOWS_USER_AGENTS)
 
         # Initialize database for QWEN intelligence and history tracking
         try:
@@ -105,10 +102,12 @@ class NoQuotaStreamChecker:
         self.request_timeout_sec = self._parse_timeout_env()
         self._youtube_service_cache = {}
         
-        # CAPTCHA defense: Global cooldown mode
+        # CAPTCHA defense: Global cooldown mode + per-channel floor + false-live suppression (YT-DAE-S22)
         self.captcha_cooldown_until = None
         self.consecutive_captcha_count = 0
         self.max_videos_to_check = 3  # Dynamically reduced on CAPTCHA
+        self._channel_last_scrape: Dict[str, float] = {}
+        self._false_live_cooldowns: Dict[str, float] = {}
 
         logger.info("[INFO] NO-QUOTA stream checker initialized")
 
@@ -166,127 +165,6 @@ class NoQuotaStreamChecker:
         adapter = HTTPAdapter(max_retries=retry_strategy)
         self.session.mount("http://", adapter)
         self.session.mount("https://", adapter)
-
-    def _get_random_headers(self):
-        """Generate randomized headers to avoid detection"""
-        # Use simpler headers that don't break live detection
-        return {
-            'User-Agent': random.choice(self.USER_AGENTS),
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-            'Accept-Language': 'en-US,en;q=0.9',
-            'Accept-Encoding': 'gzip, deflate',
-            'Connection': 'keep-alive'
-        }
-
-    @staticmethod
-    def _looks_like_captcha(text: str) -> bool:
-        if not text or not isinstance(text, str):
-            return False
-        lowered = text.lower()
-        return ("google.com/sorry" in lowered) or ("www.google.com/sorry" in lowered)
-
-    @staticmethod
-    def _extract_video_id(text: str) -> Optional[str]:
-        """Extract a YouTube video ID from a URL or HTML snippet."""
-        if not text:
-            return None
-
-        patterns = (
-            r"(?:\?|&)v=([a-zA-Z0-9_-]{11})",
-            r"/watch\?v=([a-zA-Z0-9_-]{11})",
-            r"youtu\.be/([a-zA-Z0-9_-]{11})",
-            r"embed/([a-zA-Z0-9_-]{11})",
-        )
-        for pattern in patterns:
-            match = re.search(pattern, text)
-            if match:
-                return match.group(1)
-        return None
-
-    def _anti_detection_delay(self, multiplier: float = 1.0, min_delay: float = 10.0, max_delay: float = 18.0):
-        """Add randomized backoff to reduce rate limiting."""
-        # Increased default delays from 8-15s to 10-18s to reduce CAPTCHA triggers
-        base_delay = random.uniform(min_delay, max_delay)
-        delay = min(base_delay * max(multiplier, 1.0), 60.0)
-        if _env_truthy("STREAM_VERBOSE_LOGS", "false") or delay >= 8.0:
-            logger.info(f"[NO-QUOTA] Scrape backoff delay: {delay:.1f}s")
-        else:
-            logger.debug(f"[NO-QUOTA] Scrape backoff delay: {delay:.1f}s")
-        time.sleep(delay)
-
-    def _is_channel_rate_limited(self, channel_id: str):
-        """Check if a channel is currently cooling down after a rate limit event."""
-        expires_at = self.channel_cooldowns.get(channel_id)
-        if not expires_at:
-            return False, 0.0
-        remaining = expires_at - time.time()
-        if remaining > 0:
-            return True, remaining
-        self.channel_cooldowns.pop(channel_id, None)
-        return False, 0.0
-
-    def _register_rate_limit(self, channel_id: str, channel_name: Optional[str] = None) -> float:
-        """Record a rate-limit hit and schedule a cooldown for the channel."""
-        cooldown = random.uniform(180.0, 420.0)
-        self.channel_cooldowns[channel_id] = time.time() + cooldown
-        self.last_rate_limit = time.time()
-        name = channel_name or channel_id
-        logger.warning(f"[RATE-LIMIT] Triggered for {name}; cooling down {cooldown:.0f}s before retry")
-        return cooldown
-
-    def _register_captcha_hit(self) -> float:
-        """
-        Handle CAPTCHA detection with a global cooldown and conservative backoff.
-        
-        Strategy:
-        1. Enter global cooldown mode before further verification calls
-        2. Shrink candidate video list
-        3. Clear session cookies
-        4. Track consecutive CAPTCHAs for escalating backoff
-        """
-        self.consecutive_captcha_count += 1
-        
-        # Escalating backoff: more CAPTCHAs = longer cooldown
-        base_cooldown = 30.0
-        escalation = min(self.consecutive_captcha_count * 15, 120)  # Max 2 min extra
-        cooldown = base_cooldown + escalation + random.uniform(0, 15)
-        
-        self.captcha_cooldown_until = time.time() + cooldown
-        
-        # Shrink candidate list when CAPTCHA detected
-        self.max_videos_to_check = 1
-        
-        # Clear session cookies to appear as new client
-        self.session.cookies.clear()
-        
-        logger.warning("[CAPTCHA] Backoff activated:")
-        logger.warning(f"  - Global cooldown: {cooldown:.0f}s before verification calls")
-        logger.warning(f"  - Video candidates reduced: {self.max_videos_to_check}")
-        logger.warning("  - Session cookies cleared")
-        logger.warning(f"  - Consecutive CAPTCHAs: {self.consecutive_captcha_count}")
-        
-        return cooldown
-
-    def _is_in_captcha_cooldown(self) -> tuple[bool, float]:
-        """Check if we're in global CAPTCHA cooldown mode."""
-        if not self.captcha_cooldown_until:
-            return False, 0.0
-        remaining = self.captcha_cooldown_until - time.time()
-        if remaining > 0:
-            return True, remaining
-        # Cooldown expired - reset state
-        self.captcha_cooldown_until = None
-        self.max_videos_to_check = 3  # Restore candidate count
-        # Don't reset consecutive count - let it decay over successful requests
-        return False, 0.0
-
-    def _reset_captcha_state(self):
-        """Reset CAPTCHA state after successful request (no CAPTCHA)."""
-        if self.consecutive_captcha_count > 0:
-            self.consecutive_captcha_count = max(0, self.consecutive_captcha_count - 1)
-            if self.consecutive_captcha_count == 0:
-                self.max_videos_to_check = 3  # Fully restore
-                logger.info("[CAPTCHA] Backoff state reset after successful requests")
 
     def _get_authenticated_youtube_service(self):
         """Return a cached YouTube service for this checker process."""
@@ -387,13 +265,17 @@ class NoQuotaStreamChecker:
                 if elapsed >= 8.0:
                     logger.info("[NO-QUOTA] Video scrape completed after %.1fs for %s", elapsed, video_id)
 
-                # Detect CAPTCHA redirect to Google sorry page
+                # Detect CAPTCHA / bot-challenge redirect or body marker
                 captcha_hit = False
-                if self._looks_like_captcha(response.url):
-                    logger.warning("[CAPTCHA] Detected - redirected to Google verification page")
+                _resp_text = getattr(response, "text", "")
+                _resp_head = _resp_text[:65536] if isinstance(_resp_text, str) else ""
+                if (
+                    self._looks_like_captcha(response.url)
+                    or self._looks_like_captcha(_resp_head)
+                ):
+                    logger.warning("[CAPTCHA] Detected - Google/YouTube bot challenge page")
                     logger.warning(f"  Triggered URL: {url}")
                     captcha_hit = True
-                    # CAPTCHA backoff: register and enter cooldown mode
                     cooldown = self._register_captcha_hit()
                     logger.info(f"[CAPTCHA] Backoff {cooldown:.0f}s before verification")
 
@@ -417,6 +299,8 @@ class NoQuotaStreamChecker:
                     # FIRST PRINCIPLES: Quick pre-filter - if NO live indicators, skip API entirely
                     has_any_live_indicator = (
                         '"isLiveNow":true' in html or
+                        '"isLive":true' in html or
+                        '"popoutLiveChatEndpoint"' in html or
                         'BADGE_STYLE_TYPE_LIVE_NOW' in html or
                         'watching now' in html or
                         '"text":"LIVE"' in html or
@@ -878,19 +762,29 @@ class NoQuotaStreamChecker:
         verbose_logs = _env_truthy("STREAM_VERBOSE_LOGS", "false")
         skip_api = not _api_verification_enabled()
         saw_strong_live_indicator = False
+        live_page_succeeded_quiet = False
 
-        # Check global CAPTCHA cooldown first
+        # Check global CAPTCHA cooldown first — return immediately without sleeping or scraping (YT-DAE-S22).
         in_captcha_cooldown, captcha_remaining = self._is_in_captcha_cooldown()
         if in_captcha_cooldown:
-            logger.warning(f"[CAPTCHA] Global cooldown active - {captcha_remaining:.0f}s remaining")
-            logger.info("  Waiting for cooldown to expire before scraping...")
-            time.sleep(captcha_remaining)  # Wait out the cooldown
-        
+            logger.warning(f"[CAPTCHA] Global cooldown active - {captcha_remaining:.0f}s remaining; skipping scrape")
+            return {"rate_limited": True, "captcha": True, "cooldown": captcha_remaining}
+
         in_cooldown, remaining = self._is_channel_rate_limited(channel_id)
         if in_cooldown:
             display_name = channel_name or channel_id
             logger.warning(f"[RATE-LIMIT] Skipping {display_name} - {remaining:.0f}s cooldown remaining")
             return {"rate_limited": True, "cooldown": remaining}
+
+        in_floor, floor_remaining = self._check_channel_scrape_floor(channel_id)
+        if in_floor:
+            display_name = channel_name or channel_id
+            logger.debug(
+                "[NO-QUOTA] Skipping %s - per-channel scrape floor active (%.0fs remaining)",
+                display_name,
+                floor_remaining,
+            )
+            return None
 
         # Try multiple URL formats - handle (@username) and channel ID
         urls_to_try = []
@@ -935,6 +829,7 @@ class NoQuotaStreamChecker:
                 # Anti-detection measures for channel check
                 self._anti_detection_delay()
                 headers = self._get_random_headers()
+                self._mark_channel_scraped(channel_id)
 
                 # Use session with retry strategy for better rate limit handling
                 # Important: do NOT follow redirects to watch pages (high CAPTCHA risk).
@@ -950,9 +845,15 @@ class NoQuotaStreamChecker:
                     return {"rate_limited": True, "status": 429, "cooldown": cooldown}
 
                 redirect_location = response.headers.get("Location", "")
-                # Check for CAPTCHA redirect (Location or final URL)
-                if self._looks_like_captcha(response.url) or self._looks_like_captcha(redirect_location):
-                    logger.warning("[CAPTCHA] Channel page blocked (google.com/sorry redirect)")
+                _resp_text = getattr(response, "text", "")
+                body_head = _resp_text[:65536] if isinstance(_resp_text, str) else ""
+                # Check for CAPTCHA / bot-challenge redirect or body
+                if (
+                    self._looks_like_captcha(response.url)
+                    or self._looks_like_captcha(redirect_location)
+                    or self._looks_like_captcha(body_head)
+                ):
+                    logger.warning("[CAPTCHA] Channel page blocked (bot challenge / sorry redirect)")
                     cooldown = self._register_captcha_hit()
                     return {"rate_limited": True, "captcha": True, "cooldown": cooldown}
 
@@ -999,34 +900,40 @@ class NoQuotaStreamChecker:
                 if response.status_code == 200:
                     html = response.text
 
-                    # Debug: Check what live indicators are present
+                    # Strict live indicators only (YT-DAE-S22 / S23): include 2026 YouTube /@handle/live
+                    # videoViewCountRenderer `"isLive":true` and `"popoutLiveChatEndpoint"` while ignoring
+                    # weak sidebar "LIVE"/"watching now" text that caused offline false positives.
                     has_is_live_now = '"isLiveNow":true' in html
                     has_live_badge = 'BADGE_STYLE_TYPE_LIVE_NOW' in html
+                    has_player_is_live = '"isLive":true' in html or '"popoutLiveChatEndpoint"' in html
                     has_watching = 'watching now' in html
                     has_live_text = '>LIVE<' in html or '"text":"LIVE"' in html
                     has_live_stream = '"liveStreamability"' in html
 
-                    has_strong_live_indicator = has_is_live_now or has_live_badge or has_watching or has_live_text
+                    has_strong_live_indicator = has_is_live_now or has_live_badge or has_player_is_live
 
                     if verbose_logs:
                         logger.info("[INFO] Page indicators found:")
                         logger.info(f"  - isLiveNow: {has_is_live_now}")
+                        logger.info(f"  - playerIsLive: {has_player_is_live}")
                         logger.info(f"  - BADGE: {has_live_badge}")
                         logger.info(f"  - watching: {has_watching}")
                         logger.info(f"  - LIVE text: {has_live_text}")
                         logger.info(f"  - liveStreamability: {has_live_stream}")
                     else:
                         logger.debug(
-                            "[INFO] Page indicators: isLiveNow=%s badge=%s watching=%s live_text=%s liveStreamability=%s",
+                            "[INFO] Page indicators: isLiveNow=%s playerIsLive=%s badge=%s watching=%s live_text=%s liveStreamability=%s",
                             has_is_live_now,
+                            has_player_is_live,
                             has_live_badge,
                             has_watching,
                             has_live_text,
                             has_live_stream,
                         )
 
-                    # If no strong live indicators on /live, treat as offline (avoid streams-tab scraping).
+                    # If no strong live indicators on /live HTTP 200, treat as offline (avoid duplicate /streams scrape).
                     if not has_strong_live_indicator:
+                        live_page_succeeded_quiet = True
                         display_name = channel_name or channel_id
                         if verbose_logs:
                             logger.info(f"[OK] No strong live indicators on /live for {display_name}")
@@ -1034,12 +941,15 @@ class NoQuotaStreamChecker:
                             logger.debug("[OK] No strong live indicators on /live for %s", display_name)
                         continue
 
-                    # Strong indicators found, try to extract video ID
+                    # Strong indicators found, try to extract video ID (prioritizing live player endpoints over sidebar thumbnails)
                     if has_strong_live_indicator:
                         logger.info("[SUCCESS] Found live indicators! Searching for video ID...")
 
-                        # Try multiple patterns to find video ID
+                        # Try multiple patterns to find video ID (2026 live-player anchors first)
                         video_patterns = [
+                            r'"updatedMetadataEndpoint":\{"videoId":"([a-zA-Z0-9_-]{11})"',
+                            r'live_chat\?is_popout=1(?:\\u0026|&)v=([a-zA-Z0-9_-]{11})',
+                            r'"resolveUrlCommandMetadata":\{"isVanityUrl":true\}\},"watchEndpoint":\{"videoId":"([a-zA-Z0-9_-]{11})"',
                             r'"videoId":"([^"]+)"',
                             r'watch\?v=([a-zA-Z0-9_-]{11})',
                             r'/vi/([a-zA-Z0-9_-]{11})/',
@@ -1054,8 +964,8 @@ class NoQuotaStreamChecker:
                             if matches:
                                 video_ids.extend(matches)
 
-                        # Deduplicate video IDs
-                        video_ids = list(dict.fromkeys(video_ids))
+                        # Deduplicate video IDs and skip recently suppressed false-live IDs (YT-DAE-S22)
+                        video_ids = [vid for vid in dict.fromkeys(video_ids) if not self._is_false_live_suppressed(vid)]
 
                         if video_ids:
                             saw_strong_live_indicator = True
@@ -1219,16 +1129,22 @@ class NoQuotaStreamChecker:
                     # Look for live streams in the page
                     html = response.text
                     redirect_location = response.headers.get("Location", "")
-                    if self._looks_like_captcha(response.url) or self._looks_like_captcha(redirect_location):
+                    _html_head = html[:65536] if isinstance(html, str) else ""
+                    if (
+                        self._looks_like_captcha(response.url)
+                        or self._looks_like_captcha(redirect_location)
+                        or self._looks_like_captcha(_html_head)
+                    ):
                         cooldown = self._register_captcha_hit()
                         return {"rate_limited": True, "captcha": True, "cooldown": cooldown}
 
-                    # If the streams tab shows no strong live indicators, skip expensive verification.
+                    # Strict live indicators only (YT-DAE-S22 / S23)
                     has_is_live_now = '"isLiveNow":true' in html
                     has_live_badge = 'BADGE_STYLE_TYPE_LIVE_NOW' in html
+                    has_player_is_live = '"isLive":true' in html or '"popoutLiveChatEndpoint"' in html
                     has_watching = 'watching now' in html
                     has_live_text = '>LIVE<' in html or '"text":"LIVE"' in html or '"label":"LIVE"' in html
-                    has_strong_live_indicator = has_is_live_now or has_live_badge or has_watching or has_live_text
+                    has_strong_live_indicator = has_is_live_now or has_live_badge or has_player_is_live
                     if not has_strong_live_indicator:
                         return None
 

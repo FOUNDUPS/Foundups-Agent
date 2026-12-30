@@ -1,3 +1,7 @@
+## `012` Digital Twin video social announcer & Facebook interface (`S11`, offline) — 2026-12-26
+
+Run `python -B -m pytest modules/platform_integration/social_media_orchestrator/tests/test_video_social_announcer_and_facebook.py --import-mode=importlib` for `compose_012_digital_twin_announcement` (`<= 280` X limit + `0:00` chapters), declarative `UnDaoDu` LinkedIn `68706058` & `enable_facebook: true` routing, `UnifiedFacebookInterface` Graph API + tab-isolated `HumanBehavior` composer + duplicate prevention, and `queue_or_dispatch_video_announcement` / `dispatch_due_video_announcements` release-time gating preserving YouTube Studio's active tab.
+
 ## Editorial review prototype
 
 Run `python -B -m unittest modules.platform_integration.social_media_orchestrator.tests.test_content.test_editorial_review`

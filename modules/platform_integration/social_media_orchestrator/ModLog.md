@@ -1,3 +1,8 @@
+## 2026-12-26 — `012` Digital Twin Video Release Social Announcer (`LinkedIn`, `X`, `Facebook`) (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
+
+- Added `src/facebook_anti_detection_poster.py`, `src/unified_facebook_interface.py`, `src/social_tab_adapters.py`, and `src/video_social_announcer.py` (all `< 390` lines per WSP 62), wired `dispatch_due_video_announcements` into `scripts/launch.py` (`SocialMediaDAE.run`), and updated `config/channels_config.json`, `config/channel_routing.json`, and `config/social_accounts.yaml`, keeping `scripts/reddog_backend_manifest.json` untouched (`1fe23e8c53bb4a5f6aa7cc9d28df7fe34b26237d59d2c644eda6e728b465a57b`):
+  - Repaired `UnDaoDu` LinkedIn Company ID (`165749317` -> `68706058`), respected per-call numeric `company_id` in a non-hijacking temporary browser tab (`isolated_browser_tab`), eliminated Python 3 binary `encoding="utf-8"` crashes on X while preferring `publish_verified_x` when API credentials exist, added Meta Graph API + tab-isolated `HumanBehavior` Facebook Page posting (`enable_facebook: true`), and queued scheduled video announcements in `memory/video_social_announcements.json` until release time. WSP 00, 10, 11, 15, 17, 22, 49, 50, 62, 71, 73, 84, 91, 97.
+
 ## 2026-11-18 - Bounded reusable editorial review
 
 WSP 00/10/15/22/50/84/97. Extend existing content owner with exact-revision

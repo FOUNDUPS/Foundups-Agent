@@ -250,7 +250,7 @@
     },
     {
       "foundup_id": "hpc",
-      "parent_id": null,
+      "parent_id": "voteballots",
       "eligibility": "public_catalog",
       "wsp15_mps": 17,
       "rubric_version": "ecosystem_scope_4factor_draft_v1",
@@ -549,7 +549,7 @@
     },
     {
       "foundup_id": "kids_episodes",
-      "parent_id": null,
+      "parent_id": "eduit",
       "eligibility": "member_catalog",
       "wsp15_mps": 11,
       "rubric_version": "ecosystem_scope_4factor_draft_v1",

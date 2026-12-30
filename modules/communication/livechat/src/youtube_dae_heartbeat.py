@@ -7,7 +7,7 @@ Provides:
 2. Health check with metrics (uptime, memory, CPU, stream status)
 3. JSONL telemetry for external monitoring (MCP servers, dashboards)
 4. AI Overseer integration for proactive error detection
-5. Self-healing via autonomous code patching
+5. Per-browser Studio progress for the DAE supervisor
 
 WSP Compliance:
 - WSP 77: Agent Coordination (AI Overseer monitors heartbeat)
@@ -15,7 +15,7 @@ WSP Compliance:
 
 Architecture:
   Heartbeat Loop (30s) → Metrics Collection → Health Check → AI Overseer Scan
-  → Autonomous Fix (if needed) → Telemetry Write → Repeat
+  → Telemetry Write → Repeat. Recovery actions belong to the DAE.
 """
 
 import asyncio
@@ -100,6 +100,7 @@ class YouTubeDAEHeartbeat:
         self.start_time = datetime.now()
         self.last_heartbeat = None
         self.pulse_count = 0
+        self._observation = None
         self.running = False
 
         # AI Overseer integration
@@ -113,8 +114,92 @@ class YouTubeDAEHeartbeat:
         self.max_history_size = 100
         self.total_errors_detected = 0
         self.total_fixes_applied = 0
+        self._fixes_this_pulse = 0
+        self._stall_started_monotonic: Dict[str, float] = {}
+        self._counted_stall_episodes: set = set()
 
         logger.info(f"[HEARTBEAT] YouTube DAE Heartbeat initialized (interval: {heartbeat_interval}s, AI Overseer: {enable_ai_overseer})")
+
+    def record_fix_applied(self, browser: str = "", action: str = "") -> None:
+        """Record an autonomous stall/health rectification performed by the DAE supervisor."""
+        self.total_fixes_applied += 1
+        self._fixes_this_pulse += 1
+        if browser:
+            self._stall_started_monotonic.pop(browser, None)
+            self._counted_stall_episodes = {
+                ep for ep in self._counted_stall_episodes if ep[0] != browser
+            }
+        logger.info(
+            "[HEARTBEAT] Recorded autonomous fix #%d (browser=%s action=%s)",
+            self.total_fixes_applied,
+            browser or "dae",
+            action or "rectified",
+        )
+
+    def _evaluate_loop_stalls(self) -> Dict[str, Any]:
+        """Track per-browser stall durations and escalate persistent stalls to CRITICAL."""
+        import time as _t
+
+        now_m = _t.monotonic()
+        try:
+            crit_sec = max(60.0, float(os.getenv("YT_DAEMON_STALL_CRITICAL_SECONDS", "300")))
+        except ValueError:
+            crit_sec = 300.0
+
+        loop_states = getattr(self.dae, "_browser_loop_states", None) or {}
+        studio_activities = getattr(self.dae, "_studio_activity", None) or {}
+        stalled_browsers: Dict[str, Dict[str, Any]] = {}
+        new_errors = 0
+        has_critical = False
+        has_warning = False
+
+        if isinstance(loop_states, dict):
+            for browser, raw in loop_states.items():
+                active_studio = studio_activities.get(browser) if isinstance(studio_activities, dict) else None
+                if active_studio is not None and not getattr(active_studio, "finished", False):
+                    vitals = getattr(active_studio, "vitals", None)
+                    if vitals is not None and not vitals.is_stalled():
+                        self._stall_started_monotonic.pop(browser, None)
+                        self._counted_stall_episodes = {
+                            ep for ep in self._counted_stall_episodes if ep[0] != browser
+                        }
+                        continue
+                if isinstance(raw, dict):
+                    st = str(raw.get("state") or "running")
+                    reason = str(raw.get("reason") or st)
+                else:
+                    st = str(raw or "running")
+                    reason = st
+                if st in {"held", "operator_handoff_required", "crashed", "browser_attach_failed"}:
+                    started = self._stall_started_monotonic.setdefault(browser, now_m)
+                    dur = round(max(0.0, now_m - started), 1)
+                    is_crit = dur >= crit_sec or st == "crashed"
+                    has_warning = True
+                    if is_crit:
+                        has_critical = True
+                        ep_key = (browser, st, reason)
+                        if ep_key not in self._counted_stall_episodes:
+                            self._counted_stall_episodes.add(ep_key)
+                            new_errors += 1
+                    stalled_browsers[browser] = {
+                        "state": st,
+                        "reason": reason,
+                        "stalled_seconds": dur,
+                        "critical": is_crit,
+                    }
+                else:
+                    self._stall_started_monotonic.pop(browser, None)
+                    self._counted_stall_episodes = {
+                        ep for ep in self._counted_stall_episodes if ep[0] != browser
+                    }
+
+        return {
+            "stalled_browsers": stalled_browsers,
+            "new_errors": new_errors,
+            "has_warning": has_warning,
+            "has_critical": has_critical,
+            "critical_threshold_seconds": crit_sec,
+        }
 
     def _init_ai_overseer(self):
         """Initialize AI Overseer for proactive monitoring"""
@@ -176,21 +261,28 @@ class YouTubeDAEHeartbeat:
             errors_detected = 0
             fixes_applied = 0
             if self.enable_ai_overseer and self.ai_overseer:
-                overseer_result = await self._run_ai_overseer_check()
-                errors_detected = overseer_result.get("bugs_detected", 0)
-                fixes_applied = overseer_result.get("bugs_fixed", 0)
+                # Sample at most one completed observation per pulse. Slow analysis
+                # must neither stop the writer nor schedule overlapping checks.
+                if self._observation is not None and self._observation.done():
+                    if not self._observation.cancelled():
+                        errors_detected = self._observation.result().get("bugs_detected", 0)
+                        self.total_errors_detected += errors_detected
+                    self._observation = None
+                if self._observation is None:
+                    self._observation = asyncio.create_task(self._run_ai_overseer_check())
 
-                self.total_errors_detected += errors_detected
-                self.total_fixes_applied += fixes_applied
-
-                # Check for rotation stalls and auto-trigger recovery (G1)
-                stall_result = self.ai_overseer.check_rotation_stalls(minutes=5, auto_trigger=True)
-                if stall_result.get("rotations_triggered", 0) > 0:
-                    logger.info(f"[HEARTBEAT] Auto-triggered rotation recovery (PID: {stall_result.get('rotation_pid')})")
+            # Evaluate per-browser stall state & autonomous fix counters
+            stall_eval = self._evaluate_loop_stalls()
+            self._latest_stall_eval = stall_eval
+            if stall_eval["new_errors"] > 0:
+                errors_detected += stall_eval["new_errors"]
+                self.total_errors_detected += stall_eval["new_errors"]
+            fixes_applied = self._fixes_this_pulse
+            self._fixes_this_pulse = 0
 
             # Determine health status
             status = self._calculate_health_status(
-                uptime, memory_usage, cpu_usage, errors_detected
+                uptime, memory_usage, cpu_usage, errors_detected, stall_eval=stall_eval
             )
 
             # Create heartbeat data
@@ -223,6 +315,12 @@ class YouTubeDAEHeartbeat:
                 logger.info(f"[HEARTBEAT] Pulse #{self.pulse_count} - Status: {status.value}")
                 logger.info(f"  Uptime: {uptime:.0f}s | Stream: {stream_video_id or 'None'}")
                 logger.info(f"  Total: {self.total_errors_detected} errors, {self.total_fixes_applied} fixes")
+                if stall_eval["stalled_browsers"]:
+                    stall_desc = ", ".join(
+                        f"{b}={info['state']}({info['reason']},{info['stalled_seconds']:.0f}s)"
+                        for b, info in sorted(stall_eval["stalled_browsers"].items())
+                    )
+                    logger.warning(f"  Stalled loops: {stall_desc}")
 
         except Exception as e:
             logger.error(f"[HEARTBEAT] Pulse failed: {e}")
@@ -244,7 +342,7 @@ class YouTubeDAEHeartbeat:
         Run AI Overseer proactive health check.
 
         Reads recent daemon logs and passes to AI Overseer for autonomous
-        error detection and fixing.
+        read-only error detection.
         """
         try:
             if not self.ai_overseer or not self.overseer_skill_path:
@@ -259,49 +357,16 @@ class YouTubeDAEHeartbeat:
                 # No recent logs - daemon healthy
                 return {"bugs_detected": 0, "bugs_fixed": 0, "fixes_applied": []}
 
-            # Call AI Overseer with daemon output (synchronous call)
-            # Pass THROTTLED chat_sender from DAE instance for live announcements (012's vision!)
-            chat_sender = None
-            announce_to_chat = False
-            if hasattr(self.dae, 'livechat') and self.dae.livechat is not None:
-                # Use livechat_core's throttled send_chat_message instead of raw chat_sender
-                if hasattr(self.dae.livechat, 'send_chat_message'):
-                    # Create a wrapper that uses the throttled send_chat_message
-                    class ThrottledChatSender:
-                        def __init__(self, livechat_core):
-                            self.livechat_core = livechat_core
-
-                        async def send_message(self, message_text: str, response_type: str = 'general', skip_delay: bool = False):
-                            """Send message through throttled livechat_core instead of raw chat_sender"""
-                            return await self.livechat_core.send_chat_message(
-                                message_text=message_text,
-                                skip_delay=skip_delay,  # Still allow skip_delay for priority messages
-                                response_type=response_type
-                            )
-
-                    chat_sender = ThrottledChatSender(self.dae.livechat)
-                    announce_to_chat = True
-                    logger.debug("[HEARTBEAT] Throttled chat sender available - live announcements ENABLED with intelligent throttling")
-
-            result = self.ai_overseer.monitor_daemon(
-                bash_output=bash_output,
-                skill_path=self.overseer_skill_path,
-                auto_fix=True,  # Enable autonomous fixing
-                chat_sender=chat_sender,  # Wire up DAE chat_sender for live announcements
-                announce_to_chat=announce_to_chat  # Enable when chat_sender available
+            # DAEmon supplies evidence. No browser actions, repairs or live announcements here.
+            result = await asyncio.to_thread(
+                self.ai_overseer.monitor_daemon,
+                bash_output=bash_output, skill_path=self.overseer_skill_path,
+                auto_fix=False, chat_sender=None, announce_to_chat=False,
             )
 
             # Log results
             if result.get("bugs_detected", 0) > 0:
                 logger.info(f"[HEARTBEAT] AI Overseer detected {result['bugs_detected']} errors")
-
-            if result.get("bugs_fixed", 0) > 0:
-                logger.info(f"[HEARTBEAT] AI Overseer applied {result['bugs_fixed']} autonomous fixes")
-
-                # Check if restart needed
-                for fix in result.get("fixes_applied", []):
-                    if fix.get("needs_restart"):
-                        logger.warning("[HEARTBEAT] Fix requires daemon restart - will apply on next restart cycle")
 
             return result
 
@@ -357,6 +422,25 @@ class YouTubeDAEHeartbeat:
             telemetry_file.parent.mkdir(parents=True, exist_ok=True)
 
             payload = heartbeat.to_dict()
+            payload["studio"] = {browser: activity.snapshot() for browser, activity in
+                                 tuple(getattr(self.dae, "_studio_activity", {}).items())}
+            payload["browser_loops"] = dict(getattr(self.dae, "_browser_loop_states", {}) or {})
+            stall_eval = getattr(self, "_latest_stall_eval", None) or {}
+            payload["stalled_browsers"] = stall_eval.get("stalled_browsers", {})
+            try:
+                from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                    get_compact_memex_telemetry,
+                )
+                payload["spool_memex"] = get_compact_memex_telemetry()
+            except Exception:
+                pass
+            try:
+                from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+                    get_blood_kernel_telemetry,
+                )
+                payload["blood_wasm_kernel"] = get_blood_kernel_telemetry()
+            except Exception:
+                pass
             run_id = os.getenv("YT_AUTOMATION_RUN_ID", "").strip()
             payload["run_id"] = run_id or None
             payload["automation_gates"] = gate_snapshot()
@@ -376,6 +460,8 @@ class YouTubeDAEHeartbeat:
             with open(telemetry_file, 'a', encoding='utf-8') as f:
                 json.dump(payload, f, ensure_ascii=False)
                 f.write('\n')
+            import time
+            self.last_pulse_at = time.monotonic()
 
         except Exception as e:
             # Don't crash heartbeat on telemetry errors
@@ -386,7 +472,8 @@ class YouTubeDAEHeartbeat:
         uptime: float,
         memory_mb: Optional[float],
         cpu_percent: Optional[float],
-        errors_detected: int
+        errors_detected: int,
+        stall_eval: Optional[Dict[str, Any]] = None,
     ) -> HeartbeatStatus:
         """Calculate health status from metrics"""
 
@@ -400,10 +487,19 @@ class YouTubeDAEHeartbeat:
             status = HeartbeatStatus.WARNING
 
         # Check for critical conditions
-        if errors_detected > 0:  # Active errors detected
+        if errors_detected > 0 or (isinstance(stall_eval, dict) and stall_eval.get("has_critical")):
             status = HeartbeatStatus.CRITICAL
 
-        if uptime < 60:  # Recently restarted
+        if uptime < 60 and status == HeartbeatStatus.HEALTHY:  # Recently restarted
+            status = HeartbeatStatus.WARNING
+
+        loop_states = getattr(self.dae, "_browser_loop_states", {}) or {}
+        has_loop_warn = (isinstance(stall_eval, dict) and stall_eval.get("has_warning")) or any(
+            (isinstance(v, dict) and v.get("state") in {"operator_handoff_required", "held", "browser_attach_failed"})
+            or (isinstance(v, str) and v in {"operator_handoff_required", "held", "browser_attach_failed"})
+            for v in loop_states.values()
+        )
+        if status == HeartbeatStatus.HEALTHY and has_loop_warn:
             status = HeartbeatStatus.WARNING
 
         return status

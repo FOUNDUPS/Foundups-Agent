@@ -1,29 +1,104 @@
-## 2026-12-23 — Refactoring guard manifest exact binding renewal
+## 2026-12-30 - Refactoring guard on main `fc58f52e94`
 
-Run `51267922723`, job `158365461071`, on head
-`b9181ba9ac84b30d77cbc47fcb6dfc75385536c2` reported 38 unreviewed tracked-tree
-findings in `scripts/reddog_backend_manifest.json`; its introduced-history scan
-returned zero findings, exit 0. Independent read-only review verified every
-flagged line is byte-identical at the same position in predecessor
-`b59955026f1344c34d989f7ea273dced0a123940`, with its prior exact fingerprint
-already approved. Each mapping belongs to `required_runtime_sha256` and matches
-the normalized source Git blob. The only manifest delta is the approved
-refactoring guard hash; all 1,511 members and other fields remain unchanged.
+The regenerated backend manifest keeps all 1,568 runtime members. Only the
+digest of `holo_index/qwen_advisor/orchestration/autonomous_refactoring.py`
+changes. The manifest's LF SHA-256 moves from
+`4d5b091c44a38e16382a7567016f26f71660e11e92298c46fad7ff438da775dc` to
+`564cadc163a525e7f6951d58a0fc22c8d8b30ca47ee594c242cbaf802b78398a`.
 
-Reviewed locations: `discord-api-token` lines 1881, 2932;
-`generic-api-key` lines 1634, 1775, 1815, 1816, 1818, 1823, 1927, 2007, 2045,
-2060, 2133, 2134, 2135, 2136, 2280, 2281, 2284, 2311, 2312, 2316, 2328, 2476,
-2502, 2537, 2788, 2789, 2790, 2795, 2945, 2992, 3016, 3023, 3027, 3028, 3032,
-3087. Append these 38 exact bindings while retaining all 5,709 earlier entries
-in order (5,747 total). The SHA-256 of the sorted compact JSON array of new IDs
-is `f7ebe5f0f0445fbbf0a05d68343f1087d35c431cb61071b944bd052c49e104c2`.
+For each existing binding, the path, rule, line number and complete line bytes
+match the base. Each source checksum matches its normalized Git blob. The
+39 renewed bindings cover 37 `generic-api-key` and two `discord-api-token`
+locations in the generated manifest. They follow the 6,995 prior entries in
+their original order. The sorted compact JSON array of new IDs hashes to
+`db99029afb42dc24ecac5257504d61c08fb299b9e4b58d01563b6fb562fd9ad7`.
 
-No matched values, scanner rules, exclusions, fingerprint formula or coverage
-change. All 53 existing security-gate regressions pass with Python UTF-8 mode
-and the existing Git Bash route. The pinned scanner is unavailable locally;
-fresh hosted tracked-tree and introduced-history checks on the updated exact
-head remain required.
-This metadata renewal does not release the separate runtime/security hold.
+The scanner policy is unchanged. Independent review and pinned scans of
+the proposed tree and introduced history remain required before acceptance.
+
+## 2026-12-29 - Blood S02 selector on Pilot 5
+
+Only the kernel digest changed in scripts/reddog_backend_manifest.json relative to 97b5937080. LF SHA-256 1f63ce6e6d64fcf88417cac3b54a08e67d255253246fa04ba1d72c60bd3b5ff0 to 4d5b091c44a38e16382a7567016f26f71660e11e92298c46fad7ff438da775dc. Renewed 39 existing reviewed manifest checksum bindings with identical path, rule, line number and line bytes. Independent review required. No policy changes.
+
+## 2026-12-29 — RedDog backend manifest digest renewal (`YT-BLOOD-S03` Blood Pilot #5 & `studio_ask_indexer.py` WSP 62 split)
+
+Extracts `studio_ask_parsing.py`, `studio_ask_reframe_runner.py`, and `studio_indexing_cycle.py` from `studio_ask_indexer.py` (`4,229 -> 2,487` LOC; `1,565 -> 1568` runtime files) and wires `Blood v0.0.26` Pilot #5 (`yt_dae_view_cohort`, `yt_dae_rsi_lift_window`), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `9fabf5641d4f776d9788897ed8ea024270acf070a571767e7979201667f79afb` (`origin/main` `826f83d6f8`) to `1f63ce6e6d64fcf88417cac3b54a08e67d255253246fa04ba1d72c60bd3b5ff0` (canonical digest `5796db580e02902a185576bd3514962921c53ac37555621cc27d77708c50693e`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical in content to `origin/main` at their deterministic shifted line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6917` -> `6956` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-29 — RedDog backend manifest digest renewal (`YT-DAE-S23` 2026 `/@handle/live` live-player markers)
+
+Updates `no_quota_stream_checker.py` and `no_quota_antibot_pacing.py` (`1,565` runtime files unchanged), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `040198c39ab392674e5d15546fd90eaa75a7b46ddb6c9b8d79357ee069f3eb80` (`origin/main` `fcfab492ac`) to `9fabf5641d4f776d9788897ed8ea024270acf070a571767e7979201667f79afb` (canonical digest `91274e915397ba5a4dfdadbf7b652cf157c010b34385986ebaa0b398e75d14b4`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6878` -> `6917` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-29 — RedDog backend manifest digest renewal (`YT-BLOOD-S02` Blood WASM Pilots #3–#4 & `dae_wsp15_spool.py` WSP 62 split)
+
+Extracts `modules/platform_integration/youtube_shorts_scheduler/src/dae_wsp15_spool.py` (`1564 -> 1565` runtime files) and wires `Blood v0.0.26` zero-import WebAssembly kernels across `blood_wasm_kernel.py`, `media_signal_audit.py`, `no_quota_antibot_pacing.py`, `auto_moderator_dae.py`, `youtube_dae_heartbeat.py`, and `reply_context.py`, advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `3d565177b9c64528f9ca37d45c659210128f510a4e2b8b3c3a54744713bd5ae0` (`origin/main` `dd9485535b`) to `040198c39ab392674e5d15546fd90eaa75a7b46ddb6c9b8d79357ee069f3eb80` (canonical digest `476400207f5920abb158c2ac148148182b5914145272fed680cc6f59b8ed11d6`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical in content to `origin/main` at their deterministic shifted line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6839` -> `6878` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-29 — RedDog backend manifest digest renewal (`YT-BLOOD-S01` Blood WASM kernel)
+
+Adds `modules/communication/headless_video_orchestrator/src/blood_wasm_kernel.py` (`1563 -> 1564` runtime files), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `c60ae89b21cb17de786541c6e3cc7e23a1c78120dd41faffe18fdab6aa4cb8b8` (`origin/main` `2af028c538`) to `3d565177b9c64528f9ca37d45c659210128f510a4e2b8b3c3a54744713bd5ae0` (canonical digest `ac73cea0c577be1f0393f918ec95bc5003d96fe125d910f214daf53a8177756e`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical in content to `origin/main`; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6800` -> `6839` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-29 — RedDog backend manifest digest renewal (`YT-DAE-S22` WSP 62 split)
+
+Extracts `modules/platform_integration/stream_resolver/src/no_quota_antibot_pacing.py` (`NoQuotaAntiBotPacerMixin`) from `no_quota_stream_checker.py` (`1,537 -> 1,326` LOC) alongside `YT-DAE-S22` anti-bot pacing hardening (`1,562 -> 1563` runtime files), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `4673e9a202277492378a9c95f82b1ac675f3e7ac6baf591adcbc6b5f066f3c0b` (`origin/main` `2088e2d2fe`) to `c60ae89b21cb17de786541c6e3cc7e23a1c78120dd41faffe18fdab6aa4cb8b8` (canonical digest `e18c7909c82ab1533fa6d8fa0b796b574f679a2a0903a1dc0c8b0da25ea49d55`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical in content to `origin/main`; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6761` -> `6800` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-28 — RedDog backend manifest digest renewal (`YT-DAE-S21c`)
+
+Updates existing comment/coordinator runtime owners (`intelligent_reply_generator.py`, `comment_engagement_dae.py`, and `multi_channel_coordinator.py`; `1,559` of `1,562` runtime files unchanged), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `a25313048a80ea5c7e4e26cae29e378a3083310bf08527d3bc23e64923a2a38f` (`origin/main` `c9cae701dc`) to `4673e9a202277492378a9c95f82b1ac675f3e7ac6baf591adcbc6b5f066f3c0b` (canonical digest `8c28517b3c4f529370b07d7cb2c50a3f082461ef087c22ce473585679ece6b7c`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6722` -> `6761` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-28 — RedDog backend manifest digest renewal (`YT-DAE-S21b`)
+
+Updates existing comment reply/engagement runtime owners (`intelligent_reply_generator.py`, `comment_engagement_dae.py`, and `run_skill.py`; `1,559` of `1,562` runtime files unchanged), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `2aa49d893050db93a61963eb57ef9e30b46e68f2a6488cb29448827eb57d03aa` (`origin/main` `3e63fb9edf`) to `a25313048a80ea5c7e4e26cae29e378a3083310bf08527d3bc23e64923a2a38f` (canonical digest `9ac5f3ab3731df857194b89176cfa4de1998077cbf8238e3c9dd145384c5f6af`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6683` -> `6722` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-28 — RedDog backend manifest digest renewal (`YT-DAE-S21`)
+
+Updates existing comment reply/coordinator runtime owners (`reply_executor.py`, `intelligent_reply_generator.py`, and `multi_channel_coordinator.py`; `1,559` of `1,562` runtime files unchanged), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `f35a2295dbc5e0d052517403dd6d65b658f8558d22cedb342a16a21ab93a9e81` (`origin/main` `994fc6744e`) to `2aa49d893050db93a61963eb57ef9e30b46e68f2a6488cb29448827eb57d03aa` (canonical digest `5d592b9c2588eb02ed7e2cb135ef0c482dce6a550eb3b5db6956d75d4d6d610f`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6644` -> `6683` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-28 — RedDog backend manifest digest renewal (`YT-DAE-S20b`)
+
+Updates existing comment reply/context runtime owners (`reply_context.py` and `intelligent_reply_generator.py`; `1,560` of `1,562` runtime files unchanged), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `06c921a566de63f0fca53505614e327b9b027e994508fb900202aa82d19a6a69` (`origin/main` `e4e0638f0b`) to `f35a2295dbc5e0d052517403dd6d65b658f8558d22cedb342a16a21ab93a9e81` (canonical digest `0ee50e7261bdb594b53ffdc7389b2dfe10a2025dd2b065f303d6f989f4ebb7ae`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6605` -> `6644` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-28 — RedDog backend manifest digest renewal (`YT-DAE-S20`)
+
+Updates existing comment/gateway runtime owners (`main.py`, `youtube_model_routing.py`, `auto_moderator_dae.py`, `engagement_runner.py`, `comment_engagement_dae.py`, `run_skill.py`, `comment_processor.py`, `comment_row_context.py`, `reply_executor.py`, `account_swapper_skill.py`, `moderator_lookup.py`, and `intelligent_reply_generator.py`; `1,562` runtime files unchanged), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `3a9b54cd8cdc8d8f04c6f58c6f2ef071c011739fd79fa4bab6cf622ec1651a60` (`origin/main` `3f20b52064`) to `06c921a566de63f0fca53505614e327b9b027e994508fb900202aa82d19a6a69` (canonical digest `109a6f21009b9de3300c8a76d1395898fe1ef89ae9f92478398c49073e96052a`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6566` -> `6605` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-28 — RedDog backend manifest digest renewal (`YT-DAE-S19`)
+
+Updates existing comment/stall runtime owners (`dae_dependencies.py`, `comment_engagement_dae.py`, `comment_processor.py`, `comment_row_context.py`, `moderator_lookup.py`, `commenter_classifier.py`, `intelligent_reply_generator.py`, `studio_stall.py`, `engagement_runner.py`, and `community_monitor.py`; `1,562` runtime files unchanged), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `376971b68731df7a5b6663fb3a4b3e6aed7f9196f8d510d757818c2d2deec2a7` (`origin/main` `d358eaa03e`) to `3a9b54cd8cdc8d8f04c6f58c6f2ef071c011739fd79fa4bab6cf622ec1651a60` (canonical digest `ab5852417f1f4a7be38909e652c16fb3d0cf9190f6ea9d868c20ec33c2b2263c`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6527` -> `6566` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-27 — RedDog backend manifest digest renewal (`YT-DAE-S18`)
+
+Adds `live_stream_harvester.py` and `video_lab_live_mashup.py` and updates Video Lab multi-LIVE chronicle/dual-pipe owners, advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `341aa8a84b0806b9e83fa6c732d61575bfac9609d4494bea7b8978e7723650ca` (`origin/main` `a2e632381c`) to `376971b68731df7a5b6663fb3a4b3e6aed7f9196f8d510d757818c2d2deec2a7` (canonical digest `c34b4a92b2dd411a504e4501cc44e07cf59a1d186e2f99866a7c82b6d5019451`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical in content to `origin/main` at their deterministic shifted line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6488` -> `6527` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-27 — RedDog backend manifest digest renewal (`YT-DAE-S17b`)
+
+Updates `video_lab_feeder_policy.py`, `video_lab_daily_feeder.py`, `studio_dom_scheduler.py`, `dae_vitals.py`, and `auto_moderator_dae.py` (`1,558` runtime files unchanged), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `392779705aefe85600dd10bc2027c03cb0cea51c36131a17f7d57a5b583598de` (`origin/main` `bafb477e70`) to `341aa8a84b0806b9e83fa6c732d61575bfac9609d4494bea7b8978e7723650ca` (canonical digest `5faadb76367309b10f6da1fae513fdaddb621403614a2739e465516e644aa09b`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6449` -> `6488` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-27 — RedDog backend manifest digest renewal (`YT-DAE-S17`)
+
+Wires `video_lab_daily_feeder`, `headless_video_orchestrator`, `studio_dom_uploader`, `studio_dom_scheduler`, `pfmall_discovery`, and `video_social_announcer` into `AutoModeratorDAE` (`PHASE 2.5`) and `dae_vitals`, advancing `scripts/reddog_backend_manifest.json` (`1,528 -> 1,560` runtime files) from LF SHA-256 `a233162a3f9e84d9b8dfe526438a3c08ef9c3719f1db40df753cd5fb7f0064a0` (`origin/main` `8b2e5f674d`) to `392779705aefe85600dd10bc2027c03cb0cea51c36131a17f7d57a5b583598de` (canonical digest `944a09429d5a74c8759debd75177d26cd7ed1c0661d6283d1b112c73e2cf12e3`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical in content to `origin/main` at their deterministic shifted line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6410` -> `6449` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-27 — RedDog backend manifest digest renewal (`YT-DAE-S16`)
+
+Updates existing runtime owners across `video_indexer`, `youtube_shorts_scheduler`, and `main.py`, advancing `scripts/reddog_backend_manifest.json` (`1,528` runtime files) from LF SHA-256 `ab235b12484c29f0b611759adbf742e05a514500adb2c0891530ebc140c33efd` (`origin/main` `031edccf77`) to `a233162a3f9e84d9b8dfe526438a3c08ef9c3719f1db40df753cd5fb7f0064a0` (canonical digest `03b688e99b5172efce98091c8e3382031fbe482b0c359934295bbc2f498ec158`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6371` -> `6410` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-27 — Studio highlight metadata manifest
+
+GitHub job 160860726840 reported 39 findings in the regenerated backend manifest at d55fd1e50. Each of the 37 generic-api-key and two discord-api-token matches was a source SHA-256. All 39 matched the corresponding Git blob and occupied the same line with identical content and a prior review fingerprint at dcf84eb3b. The history scan reported zero findings. The exact-finding ledger adds the 39 fingerprints for the new manifest bytes.
+
+## 2026-12-27 — RedDog backend manifest digest renewal (`YT-DAE-S15`)
+
+Updates existing runtime owners across `shared_utilities`, `livechat`, `video_comments`, `video_indexer`, `youtube_shorts_scheduler`, and `main.py`, advancing `scripts/reddog_backend_manifest.json` (`1,528` runtime files, `345,010` bytes) from LF SHA-256 `190eef7fa5fcfad518bdc09a10de1fd30434cbc326e19b6a7e007a1bdde2d385` (`origin/main` `459a0f876c`) to `500de40e872c495b7c15604180df2c5bf6d104f675185daebe498745504b4ff6` (canonical digest `fd037d0edf9440042277b76ccf796626a113b4873e00b4f1aab9b503329fbc9c`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6,293` -> `6,332` total; sorted compact JSON SHA-256 `3e9c972c6925025e3900c366184e35c6e0db1d7b72523f7b8a16b909c67c89c2`). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-26 — RedDog backend manifest digest renewal (`YT-DAE-S14`)
+
+Updates existing runtime owners across `video_indexer`, `youtube_shorts_scheduler`, and `main.py`, advancing `scripts/reddog_backend_manifest.json` (`1,528` runtime files, `345,010` bytes) from LF SHA-256 `e1e4237e337aa991fce14f04baf4f498c4bf8ed64a419e31739f70cb33588bcd` (`origin/main` `3d661a3b0a`) to `190eef7fa5fcfad518bdc09a10de1fd30434cbc326e19b6a7e007a1bdde2d385` (canonical digest `f65d47f8547268e370b24b9a95e3a63d4aeeae4e550891bd18b45553f1bd4b22`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) remain at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6,254` -> `6,293` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-26 — RedDog backend manifest digest renewal (`YT-DAE-S13` / `MAGADOOM-TRUMP-QUIZ-20261226`)
+
+Updates existing runtime owners across `livechat`, `video_comments`, `video_indexer`, `youtube_shorts_scheduler`, `youtube_live_audio`, `whack_a_magat`, and `main.py`, advancing `scripts/reddog_backend_manifest.json` (`1,528` runtime files, `345,010` bytes) from LF SHA-256 `cdb36dbbbc812d8d8b72f47d42b945c61dc917d95438d3a2bfdb4770d1283d93` (`origin/main` `3116815db9`) to `e1e4237e337aa991fce14f04baf4f498c4bf8ed64a419e31739f70cb33588bcd` (canonical digest `01bb9cb7e58937b3650d056cbe2b43605dab657d91500bb3603b009a1d61e418`). All 39 flagged public source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) remain at the same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6,215` -> `6,254` total). No scanner rules, exclusions, or workflow gates changed.
+
+## 2026-12-26 — PR #2619 RedDog backend manifest digest renewal (`YT-DAE-S12`)
+
+PR `#2619` updates existing runtime files (`modules/communication/livechat/src/ooda_activity_signal.py`, `studio_stall.py`, and `modules/platform_integration/youtube_shorts_scheduler/src/dom_automation.py`), advancing `scripts/reddog_backend_manifest.json` (`1,528` runtime files) from LF SHA-256 `3fc8af664e0ae78a6cfa501eaf9020b20d1e40f6b5fa7ee6eb2bde0a7ed80d5f` (`origin/main` `931ab9127f`) to `cdb36dbbbc812d8d8b72f47d42b945c61dc917d95438d3a2bfdb4770d1283d93` (canonical digest `f4595b1d6b26743158dccbf12efa15242b006e1b3fc05ba1be0e8e69d0a32cf6`). All 39 flagged source-path/checksum lines (`37` `generic-api-key` + `2` `discord-api-token`) are byte-identical to `origin/main` at the same line numbers; introduced commit history has zero findings. Append only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6,176` -> `6,215` total; sorted compact JSON SHA-256 `44ccaf7746fcb2d952c67cd8b5342e364d29729e6e3b9716079662bf3f603953`). No scanner rules, exclusions, or workflow gates changed.
 
 ## 2026-12-16 — WAVE pilot changelog exact binding candidate
 
@@ -1764,3 +1839,34 @@ Append only its exact whole-file/rule/location binding, preserving all 5,455
 prior entries in order (5,456 total). No matched value is retained.
 Scanner, rules, exclusions, history coverage and gate behavior are unchanged.
 Fresh exact-head hosted scans remain required; no merge or deployment is implied.
+
+### Studio DAE runtime manifest review — 2026-12-24
+
+[Hosted scan 158966548550](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/51443466695/job/158966548550)
+reported 39 tracked-tree findings on `5770ef319` and zero introduced-history findings.
+Two independent checks matched each reported source checksum to its named Git
+blob using the generator's newline handling. Each complete line and named source
+is unchanged from the reviewed base at `d6cfb9a19`. All 39 prior exact
+file/rule/line bindings were present. The new bindings apply to the regenerated
+manifest bytes only (37 generic-api-key, 2 discord-api-token).
+
+### Studio scheduler manifest review — 2026-12-24
+
+[Hosted scan 159070192760](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/51474060687/job/159070192760)
+reported 39 tracked checksum lines on `4dd7e775e` and no introduced-history findings.
+Each line, path and source blob also matched the reviewed base `28c33e728` and
+the final staged manifest. All 39 hashes were recomputed from both Git and the
+working files. The 37 generic-api-key and 2 discord-api-token bindings cover
+only these exact public checksums in the updated manifest.
+
+### Studio supervision and audience checks — 2026-12-24
+
+[Hosted scan 159197277591](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/51512581081/job/159197277591)
+flagged 39 existing checksum lines at 78d33f487. Independent review matched
+all named sources and prior file, rule and line bindings against f7c82fbbb.
+The audited package changed four other checksums. The pre-click ownership fix
+updates the Studio DOM checksum again. The previous package passed
+[hosted validation](https://github.com/FOUNDUPS/Foundups-Agent/actions/runs/51515150111/job/159205607198). All 39 reported lines still
+match exactly at the same positions and were rechecked against their sources.
+The 37 generic-api-key and two discord-api-token entries apply only to the
+final manifest digest, rule and line. No detector or path is excluded.

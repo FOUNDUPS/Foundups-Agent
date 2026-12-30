@@ -122,15 +122,22 @@ def _normalize_channel(channel: Dict[str, Any]) -> Dict[str, Any]:
     normalized["id"] = str(normalized.get("id", "")).strip()
     normalized["name"] = str(normalized.get("name", key)).strip() or key
     normalized["handle"] = str(normalized.get("handle", f"@{normalized['name']}")).strip() or f"@{normalized['name']}"
+    if "studio_label" in normalized and str(normalized.get("studio_label", "")).strip():
+        normalized["studio_label"] = str(normalized["studio_label"]).strip()
     normalized["timezone"] = str(normalized.get("timezone", "UTC")).strip() or "UTC"
+
+    shorts = normalized.get("shorts") or {}
+    made_for_kids = shorts.get("made_for_kids")
+    is_coppa_kids = made_for_kids is True
 
     roles = normalized.get("roles") or {}
     normalized["roles"] = {
-        "live_check": bool(roles.get("live_check", True)),
-        "comments": bool(roles.get("comments", True)),
+        "live_check": bool(roles["live_check"]) if "live_check" in roles else (not is_coppa_kids),
+        "comments": bool(roles["comments"]) if "comments" in roles else (not is_coppa_kids),
         "shorts": bool(roles.get("shorts", True)),
         "indexing": bool(roles.get("indexing", True)),
     }
+    normalized["coppa_made_for_kids"] = is_coppa_kids
 
     browser = normalized.get("browser") or {}
     comment_browser = str(browser.get("comment_browser", "")).strip().lower() or "chrome"
@@ -143,14 +150,15 @@ def _normalize_channel(channel: Dict[str, Any]) -> Dict[str, Any]:
         "account_section": int(browser.get("account_section", 0)),
     }
 
-    shorts = normalized.get("shorts") or {}
     normalized["shorts"] = {
         "time_slots": list(shorts.get("time_slots") or _DEFAULT_TIME_SLOTS),
         "max_per_day": int(shorts.get("max_per_day", 3)),
+        # Preserve opt-in scheduling, including invalid values for explicit refusal.
+        **{k: shorts[k] for k in ("interval_hours", "start_window", "description_hashtag") if k in shorts},
         "description_template": str(shorts.get("description_template", "ffcpln")),
         # Preserve explicit policy, including malformed input for consumer refusal.
         # Never coerce a string such as "false" to a truthy audience selection.
-        "made_for_kids": shorts.get("made_for_kids"),
+        "made_for_kids": made_for_kids,
     }
 
     # Content types: what this channel produces (short, upload)
@@ -201,6 +209,15 @@ def _load_registry_raw() -> Dict[str, Any]:
     return {}
 
 
+def registry_signature() -> Tuple[int, int]:
+    """Return (mtime_ns, size) of youtube_channels.json for zero-cost hot reload."""
+    try:
+        st = _REGISTRY_PATH.stat()
+        return (int(st.st_mtime_ns), int(st.st_size))
+    except OSError:
+        return (0, 0)
+
+
 def _write_registry(data: Dict[str, Any]) -> None:
     _REGISTRY_PATH.parent.mkdir(parents=True, exist_ok=True)
     _REGISTRY_PATH.write_text(json.dumps(data, indent=2, sort_keys=False), encoding="utf-8")
@@ -225,6 +242,20 @@ def save_registry(data: Dict[str, Any]) -> None:
     channels = [_normalize_channel(ch) for ch in data.get("channels", [])]
     payload = {"version": int(data.get("version", 1)), "channels": channels}
     _write_registry(payload)
+
+
+def get_channels_readonly(role: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Return channels in-memory without creating/writing youtube_channels.json on disk."""
+    data = _load_registry_raw()
+    if not data.get("channels"):
+        data = {"version": 1, "channels": _default_channels()}
+    else:
+        data = _merge_defaults(data)
+    channels = [_normalize_channel(ch) for ch in data.get("channels", [])]
+    if not role:
+        return channels
+    role_key = role.strip().lower()
+    return [ch for ch in channels if ch.get("roles", {}).get(role_key, True)]
 
 
 def get_channels(role: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -295,6 +326,76 @@ def get_rotation_order(role: Optional[str] = None) -> List[str]:
             return ordered
 
     return [ch["key"] for ch in channels]
+
+
+def group_channels_by_browser_readonly(role: Optional[str] = None) -> Dict[str, List[Dict[str, Any]]]:
+    """Group channels by comment_browser (chrome/edge) without mutating disk."""
+    grouped: Dict[str, List[Dict[str, Any]]] = {"chrome": [], "edge": []}
+    for ch in get_channels_readonly(role=role):
+        browser = (ch.get("browser") or {}).get("comment_browser", "chrome")
+        grouped.setdefault(browser, []).append(ch)
+    return grouped
+
+
+def is_coppa_kids_channel(
+    channel_id: str = "",
+    channel_key: str = "",
+    channel_entry: Optional[Dict[str, Any]] = None,
+) -> bool:
+    """Declarative read-only COPPA / 'made for kids' detector (zero hardcoded channel names)."""
+    if isinstance(channel_entry, dict):
+        if channel_entry.get("coppa_made_for_kids") is True or channel_entry.get("made_for_kids") is True:
+            return True
+        shorts_cfg = channel_entry.get("shorts")
+        if isinstance(shorts_cfg, dict) and shorts_cfg.get("made_for_kids") is True:
+            return True
+        if not channel_id:
+            channel_id = str(channel_entry.get("id") or "").strip()
+        if not channel_key:
+            channel_key = str(channel_entry.get("key") or "").strip().lower()
+
+    cid = str(channel_id or "").strip()
+    ckey = str(channel_key or "").strip().lower()
+    if cid:
+        raw_kids = os.environ.get("YT_MADE_FOR_KIDS_CHANNEL_IDS", "").strip()
+        if raw_kids and cid in {tok.strip() for tok in raw_kids.split(",") if tok.strip()}:
+            return True
+        raw_not_kids = os.environ.get("YT_NOT_MADE_FOR_KIDS_CHANNEL_IDS", "").strip()
+        if raw_not_kids and cid in {tok.strip() for tok in raw_not_kids.split(",") if tok.strip()}:
+            return False
+
+    if not cid and not ckey:
+        return False
+    for ch in get_channels_readonly():
+        if (cid and ch.get("id") == cid) or (ckey and ch.get("key") == ckey):
+            return bool(
+                ch.get("coppa_made_for_kids") is True
+                or (ch.get("shorts") or {}).get("made_for_kids") is True
+            )
+    return False
+
+
+def coppa_feature_policy(
+    channel_id: str = "",
+    channel_key: str = "",
+    channel_entry: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Return canonical COPPA feature gates derived strictly from channel policy."""
+    is_kids = is_coppa_kids_channel(
+        channel_id=channel_id,
+        channel_key=channel_key,
+        channel_entry=channel_entry,
+    )
+    return {
+        "coppa_made_for_kids": is_kids,
+        "audience_made_for_kids": True if is_kids else None,
+        "comments_allowed": not is_kids,
+        "live_chat_allowed": not is_kids,
+        "personalized_ads_appeal_allowed": not is_kids,
+        "external_social_promo_allowed": not is_kids,
+        "related_video_popup_allowed": not is_kids,
+        "engagement_ctas_allowed": not is_kids,
+    }
 
 
 def group_channels_by_browser(role: Optional[str] = None) -> Dict[str, List[Dict[str, Any]]]:

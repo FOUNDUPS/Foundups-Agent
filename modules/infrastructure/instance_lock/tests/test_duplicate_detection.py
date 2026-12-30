@@ -9,6 +9,18 @@ class _FakeProc:
         self.info = info
 
 
+def test_only_exact_windows_venv_parent_is_a_redirector(monkeypatch):
+    import sys
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "prefix", "fixture-venv")
+    monkeypatch.setattr(sys, "orig_argv", [sys.executable, "main.py", "--youtube"])
+    own = {"pid": os.getppid(), "exe": sys.executable, "cmdline": list(sys.orig_argv)}
+    assert InstanceLock._own_venv_launcher(own)
+    assert not InstanceLock._own_venv_launcher(dict(own, pid=os.getpid()))
+    assert not InstanceLock._own_venv_launcher(dict(own, exe="another-interpreter"))
+    assert not InstanceLock._own_venv_launcher(dict(own, cmdline=[sys.executable, "main.py"]))
+
+
 def test_check_duplicates_ignores_parent_shell_processes(monkeypatch):
     """
     Windows commonly shows parent shells (e.g. bash.exe) whose cmdline contains

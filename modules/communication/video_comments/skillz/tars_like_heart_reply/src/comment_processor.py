@@ -34,11 +34,30 @@ OWNED_CHANNELS = frozenset([
     "UnDaoDu",
     "FoundUps",
     "Foundups",  # Case variation
+    "antifaFM",
     "@Move2Japan",
     "@UnDaoDu",
     "@FoundUps",
     "@Foundups",
+    "@antifaFM",
 ])
+
+
+def _owned_channel_tokens() -> set[str]:
+    """Resolve all registered channel names, Studio labels, handles, and keys dynamically."""
+    tokens = {t.casefold() for t in OWNED_CHANNELS} | {t.lstrip("@").casefold() for t in OWNED_CHANNELS}
+    try:
+        from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channels_readonly
+        for ch in get_channels_readonly():
+            for field in ("name", "studio_label", "handle", "key"):
+                val = str(ch.get(field) or "").strip()
+                if val:
+                    clean = val.lstrip("@").casefold()
+                    tokens.add(clean)
+                    tokens.add(f"@{clean}")
+    except Exception:
+        pass
+    return tokens
 
 
 def is_owned_channel(username: str) -> bool:
@@ -57,9 +76,12 @@ def is_owned_channel(username: str) -> bool:
     """
     if not username:
         return False
-    # Check exact match and handle variations
-    clean_name = username.strip().lstrip('@')
-    return username in OWNED_CHANNELS or clean_name in OWNED_CHANNELS or f"@{clean_name}" in OWNED_CHANNELS
+    raw = username.strip()
+    if not raw:
+        return False
+    clean_name = raw.lstrip("@").casefold()
+    owned = _owned_channel_tokens()
+    return raw.casefold() in owned or clean_name in owned or f"@{clean_name}" in owned
 
 
 # Import commenter history store (WSP 60 module memory)
@@ -433,6 +455,7 @@ class CommentProcessor:
         script = f"""
         const threadIndex = arguments[0];
         const targetSelector = arguments[1];
+        const actionType = arguments[2];
 
         function findInShadow(root, selector) {{
             if (!root) return null;
@@ -481,13 +504,24 @@ class CommentProcessor:
             return {{ found: false, error: 'Target not found' }};
         }}
 
-        // Many YT components wrap a <button> or role=button.
-        const el = raw.closest && (raw.closest('button,[role="button"]') || raw) || raw;
+        // YT Studio wraps the interactive button/role="button" INSIDE #like-button / #creator-heart-button.
+        const innerBtn = (raw.matches && raw.matches('button,[role="button"]') ? raw : null)
+            || (raw.querySelector && raw.querySelector('button,[role="button"]'))
+            || (raw.closest && raw.closest('button,[role="button"]'))
+            || raw;
+        const el = innerBtn || raw;
 
-        const ariaPressed = el.getAttribute && (el.getAttribute('aria-pressed') || el.getAttribute('aria-checked')) || null;
-        const ariaDisabled = el.getAttribute && el.getAttribute('aria-disabled') || null;
-        const disabledAttr = el.hasAttribute ? el.hasAttribute('disabled') : false;
-        const disabledProp = (typeof el.disabled === 'boolean') ? el.disabled : false;
+        const ariaPressed = (el.getAttribute && (el.getAttribute('aria-pressed') || el.getAttribute('aria-checked')))
+            || (raw.getAttribute && (raw.getAttribute('aria-pressed') || raw.getAttribute('aria-checked')))
+            || null;
+        const ariaLabel = ((el.getAttribute && el.getAttribute('aria-label'))
+            || (raw.getAttribute && raw.getAttribute('aria-label')) || '').trim().toLowerCase();
+        const ariaDisabled = (el.getAttribute && el.getAttribute('aria-disabled'))
+            || (raw.getAttribute && raw.getAttribute('aria-disabled')) || null;
+        const disabledAttr = (el.hasAttribute ? el.hasAttribute('disabled') : false)
+            || (raw.hasAttribute ? raw.hasAttribute('disabled') : false);
+        const disabledProp = ((typeof el.disabled === 'boolean') && el.disabled)
+            || ((typeof raw.disabled === 'boolean') && raw.disabled);
 
         const style = window.getComputedStyle ? window.getComputedStyle(el) : null;
         const opacity = style ? parseFloat(style.opacity || '1') : null;
@@ -497,14 +531,45 @@ class CommentProcessor:
         // "Greyed out" heuristic: unclickable or clearly disabled.
         const disabled = Boolean(disabledProp || disabledAttr || ariaDisabled === 'true' || pointerEvents === 'none' || (opacity !== null && opacity < 0.55));
 
-        // "Pressed" safety: if it looks already toggled on, do not click again.
-        const pressed = (ariaPressed === 'true');
+        // Modern YouTube Studio encodes active state in aria-label ("Unlike" / "Remove heart")
+        // and Polymer actionButtonsRenderer rather than aria-pressed.
+        let labelPressed = null;
+        if (actionType === 'like') {{
+            if (ariaLabel === 'unlike') labelPressed = true;
+            else if (ariaLabel === 'like') labelPressed = false;
+        }} else if (actionType === 'heart') {{
+            if (ariaLabel === 'remove heart' || ariaLabel === 'unheart') labelPressed = true;
+            else if (ariaLabel === 'heart') labelPressed = false;
+        }}
+
+        let polymerPressed = null;
+        try {{
+            const ab = thread.__data && thread.__data.comment && thread.__data.comment.commentRenderer
+                && thread.__data.comment.commentRenderer.actionButtons
+                && thread.__data.comment.commentRenderer.actionButtons.commentActionButtonsRenderer;
+            if (ab) {{
+                if (actionType === 'like' && ab.likeButton && ab.likeButton.toggleButtonRenderer
+                        && typeof ab.likeButton.toggleButtonRenderer.isToggled === 'boolean') {{
+                    polymerPressed = ab.likeButton.toggleButtonRenderer.isToggled;
+                }} else if (actionType === 'heart' && ab.creatorHeart && ab.creatorHeart.creatorHeartRenderer
+                        && typeof ab.creatorHeart.creatorHeartRenderer.isHearted === 'boolean') {{
+                    polymerPressed = ab.creatorHeart.creatorHeartRenderer.isHearted;
+                }}
+            }}
+        }} catch (e) {{}}
+
+        let pressed = false;
+        if (ariaPressed === 'true' || labelPressed === true) {{
+            pressed = true;
+        }} else if (ariaPressed !== 'false' && labelPressed !== false && polymerPressed === true) {{
+            pressed = true;
+        }}
 
         return {{
             found: true,
             disabled,
             pressed,
-            aria_pressed: ariaPressed,
+            aria_pressed: ariaPressed || (pressed ? 'true' : (labelPressed === false ? 'false' : null)),
             aria_disabled: ariaDisabled,
             opacity,
             pointer_events: pointerEvents,
@@ -513,7 +578,7 @@ class CommentProcessor:
         """
 
         try:
-            raw = self.driver.execute_script(script, comment_idx - 1, element_selector) or {}
+            raw = self.driver.execute_script(script, comment_idx - 1, element_selector, element_type) or {}
             if not raw.get("found"):
                 return self._UIActionState(found=False, disabled=True, pressed=False, notes=raw.get("error") or "not_found")
             return self._UIActionState(
@@ -577,6 +642,7 @@ class CommentProcessor:
         find_and_click_script = f"""
         const threadIndex = arguments[0];
         const targetSelector = arguments[1];
+        const actionType = arguments[2];
 
         function findInShadow(root, selector) {{
             if (!root) return null;
@@ -628,9 +694,22 @@ class CommentProcessor:
         const targetElement = findInShadow(startNode, targetSelector);
 
         if (targetElement) {{
-            targetElement.scrollIntoView({{behavior: 'smooth', block: 'center'}});
-            targetElement.click();
-            return {{success: true}};
+            const clickBtn = (targetElement.matches && targetElement.matches('button,[role="button"]') ? targetElement : null)
+                || (targetElement.querySelector && targetElement.querySelector('button,[role="button"]'))
+                || targetElement;
+            const ariaPressed = (clickBtn.getAttribute && (clickBtn.getAttribute('aria-pressed') || clickBtn.getAttribute('aria-checked')))
+                || (targetElement.getAttribute && (targetElement.getAttribute('aria-pressed') || targetElement.getAttribute('aria-checked')))
+                || '';
+            const ariaLabel = ((clickBtn.getAttribute && clickBtn.getAttribute('aria-label'))
+                || (targetElement.getAttribute && targetElement.getAttribute('aria-label')) || '').trim().toLowerCase();
+            if (ariaPressed === 'true'
+                    || (actionType === 'like' && ariaLabel === 'unlike')
+                    || (actionType === 'heart' && (ariaLabel === 'remove heart' || ariaLabel === 'unheart'))) {{
+                return {{success: true, already_active: true}};
+            }}
+            clickBtn.scrollIntoView({{behavior: 'smooth', block: 'center'}});
+            clickBtn.click();
+            return {{success: true, already_active: false}};
         }} else {{
             return {{success: false, error: 'Element ' + targetSelector + ' not found in Deep Shadow DOM'}};
         }}
@@ -638,11 +717,14 @@ class CommentProcessor:
 
         try:
             # Execute the robust script
-            result = self.driver.execute_script(find_and_click_script, comment_idx - 1, element_selector)
+            result = self.driver.execute_script(find_and_click_script, comment_idx - 1, element_selector, element_type)
             
             success = result.get('success', False)
             if success:
-                logger.info(f"[DOM] {element_type.upper()} clicked via Deep Shadow Query")
+                if result.get('already_active'):
+                    logger.info(f"[DOM] {element_type.upper()} already active in DOM - skipped toggle-off click")
+                else:
+                    logger.info(f"[DOM] {element_type.upper()} clicked via Deep Shadow Query")
                 return True
             else:
                 logger.warning(f"[DOM] {element_type.upper()} click failed: {result.get('error')}")
@@ -651,6 +733,24 @@ class CommentProcessor:
         except Exception as e:
             logger.warning(f"[DOM] {element_type} click script exception: {e}")
             return False
+
+    async def _confirm_dom_reaction_state(self, comment_idx: int, element_type: str, timeout: float = 2.0) -> bool:
+        """Authoritatively confirm Like/Heart active state via DOM (Unlike / Remove heart)."""
+        state = self._read_action_ui_state(comment_idx, element_type)
+        if state.pressed:
+            if self.delay_multiplier > 0:
+                await asyncio.sleep(0.35)
+                return bool(self._read_action_ui_state(comment_idx, element_type).pressed)
+            return True
+        if self.delay_multiplier <= 0:
+            return False
+        deadline = time.monotonic() + max(0.2, timeout)
+        while time.monotonic() < deadline:
+            await asyncio.sleep(0.2)
+            if self._read_action_ui_state(comment_idx, element_type).pressed:
+                await asyncio.sleep(0.35)
+                return bool(self._read_action_ui_state(comment_idx, element_type).pressed)
+        return False
 
     async def hide_user_from_channel(self, comment_idx: int, username: str) -> bool:
         """
@@ -796,6 +896,26 @@ class CommentProcessor:
 
         days = conversions.get(unit, 0)
         return int(days)
+
+    @staticmethod
+    def _regular_comment_deserves_heart(comment_text: str, is_subscriber: bool = False) -> bool:
+        """Evaluate whether a Tier 1 (1✋ non-troll) comment deserves a Creator Heart.
+
+        YT-DAE-S19: Every non-troll (Tier >= 1) comment without explicit negative/hostile
+        cues earns both Like and Creator Heart so engaged rows clear cleanly on refresh.
+        """
+        text = (comment_text or "").strip()
+        if not text:
+            return False
+        low = text.lower()
+        negative_markers = (
+            "boring", "trash", "garbage", "stupid", "dumb", "hate this",
+            "unsubscribe", "unsub", "dislike", "cringe", "worst", "shut up",
+            "clickbait", "waste of time", "sucks",
+        )
+        if any(m in low for m in negative_markers):
+            return False
+        return True
     
     async def engage_comment(
         self,
@@ -902,22 +1022,28 @@ class CommentProcessor:
              # This logging is kept just for confirmation.
              logger.info("[OCCAM] Mode active via Environment Variable - All AI layers will fallback if slow.")
 
-        # Phase 0.5: Moderator Detection - Check if commenter is active moderator
-        if self.check_moderators and self.mod_lookup and comment_data.get('channel_id'):
-            channel_id = comment_data['channel_id']
-            is_active_mod, mod_name = self.mod_lookup.is_active_moderator(
-                channel_id,
-                activity_window_minutes=10
-            )
+        # Phase 0.5: Moderator Detection - Check by channel_id AND @handle/author_name
+        mod_author_hint = comment_data.get('author_name') or comment_data.get('author_handle')
+        if self.check_moderators and self.mod_lookup and (comment_data.get('channel_id') or mod_author_hint):
+            channel_id = comment_data.get('channel_id')
+            try:
+                is_active_mod, mod_name = self.mod_lookup.is_active_moderator(
+                    channel_id,
+                    activity_window_minutes=10,
+                    username=mod_author_hint,
+                )
+            except TypeError:
+                is_active_mod, mod_name = self.mod_lookup.is_active_moderator(
+                    channel_id or mod_author_hint,
+                    activity_window_minutes=10,
+                )
 
             if is_active_mod:
-                logger.info(f"[MOD-DETECT] [POSTER-LOOKUP] 🔍 Verified in DB: @{mod_name} (ACTIVE MODERATOR)")
+                logger.info(f"[MOD-DETECT] [POSTER-LOOKUP] 🔍 Verified in DB: @{mod_name} (MODERATOR)")
                 self.stats['moderators_detected'] += 1
                 results['moderator_detected'] = True
                 results['moderator_name'] = mod_name
-
-                # TODO: Post notification to live chat (requires AutoModeratorDAE integration)
-                # For now, just log the detection
+                comment_data['is_mod'] = True
             else:
                 logger.info(f"[MOD-DETECT] [POSTER-LOOKUP] 🔍 User not in moderator DB")
                 results['moderator_detected'] = False
@@ -936,6 +1062,110 @@ class CommentProcessor:
                 self.use_vision,
                 bool(self.ui_tars_bridge),
             )
+
+        # ============================================================
+        # PHASE 1A (S13a): PRE-REACTION COMMENTER EVALUATION (0✊ / 1✋ / 2🖐️)
+        # Evaluate every comment BEFORE Like or Heart:
+        #   - 0✊ Troll: Like=False, Heart=False, Reply=True (Socratic/witty opportunity)
+        #   - 2🖐️ Mod / Ally / >=90d Loyal: Like=True, Heart=True, Reply=True (100%)
+        #   - 1✋ Regular: Like=True (100%), Heart=selective merit, Reply=True (100%)
+        # ============================================================
+        classified_pre_reaction = False
+        deterministic_like = bool(results.get("owned_channel_detected"))
+        deterministic_heart = bool(results.get("owned_channel_detected"))
+        force_prob_skip = os.getenv("YT_FORCE_PROBABILISTIC_SKIP", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+        if (
+            not results.get("owned_channel_detected")
+            and not self.no_classification
+            and not self.reply_basic_only
+            and INTELLIGENT_REPLIES_AVAILABLE
+        ):
+            hb_stop = asyncio.Event()
+            hb_task = asyncio.create_task(self._thinking_heartbeat("Layer 3 (Pre-Reaction Classification)", hb_stop))
+            try:
+                async def _classify_pre_reaction():
+                    generator = get_reply_generator()
+                    return generator.classify_commenter(
+                        author_name=comment_data.get('author_name', ''),
+                        comment_text=comment_data.get('text', ''),
+                        author_channel_id=comment_data.get('channel_id'),
+                        is_mod=comment_data.get('is_mod', False) or bool(results.get('moderator_detected')),
+                        is_subscriber=comment_data.get('is_subscriber', False),
+                    )
+
+                profile = await asyncio.wait_for(_classify_pre_reaction(), timeout=3.0)
+                hb_stop.set()
+                classified_pre_reaction = True
+                results['commenter_type'] = profile.commenter_type.value
+                tier = (
+                    profile.commenter_type.to_012_code()
+                    if hasattr(profile.commenter_type, "to_012_code")
+                    else int(profile.commenter_type.value)
+                )
+                days_ago = self.parse_comment_age_days(comment_data.get('published_time'))
+                if tier == 1 and days_ago is not None and days_ago >= 90:
+                    logger.info(f"  [STRATEGY] Loyalty Escalation ({days_ago}d old): Tier 1 -> Tier 2")
+                    tier = 2
+
+                comment_data['tier'] = tier
+                comment_data['is_ally'] = bool(getattr(profile, 'is_ally', False))
+                logger.info(
+                    f"  [PRE-EVAL] @{results['author_name']} classified as {profile.commenter_type.value} (Tier {tier})"
+                )
+
+                if tier == 0:
+                    # TROLLS (0✊): NEVER reward with Like or Heart; use Reply as educational/troll opportunity!
+                    if do_like:
+                        do_like = False
+                        action_plan["like"]["intended"] = False
+                        action_plan["like"]["reason"] = "troll_no_like"
+                    if do_heart:
+                        do_heart = False
+                        action_plan["heart"]["intended"] = False
+                        action_plan["heart"]["reason"] = "troll_no_heart"
+                    logger.info("  [PRE-EVAL] ✊ Troll detected -> Suppressing LIKE & HEART; keeping REPLY opportunity active")
+                elif tier == 2:
+                    deterministic_like = True
+                    deterministic_heart = True
+                else:
+                    # REGULAR (1✋): Like deserving engagement; Heart only when earned
+                    deterministic_like = True
+                    if do_heart:
+                        if self._regular_comment_deserves_heart(
+                            comment_data.get('text', ''),
+                            is_subscriber=bool(profile.is_subscriber or comment_data.get('is_subscriber')),
+                        ):
+                            deterministic_heart = True
+                        else:
+                            do_heart = False
+                            action_plan["heart"]["intended"] = False
+                            action_plan["heart"]["reason"] = "undeserved_low_effort_or_negative"
+                            logger.info("  [PRE-EVAL] ✋ Regular comment did not earn Creator Heart (low-effort/negative)")
+
+                if do_reply and force_prob_skip:
+                    bias = (1.0 - self.reply_skip_probability) if tier == 1 else (0.88 if tier == 2 else 0.65)
+                    do_it, p = self._should_attempt("reply", bias)
+                    if not do_it:
+                        logger.info(f"  [STRATEGY] Probabilistic skip opted-in (tier={tier}, p≈{p:.2f})")
+                        do_reply = False
+                        action_plan["reply"]["intended"] = False
+                        action_plan["reply"]["reason"] = f"random_skip(p≈{p:.2f})"
+            except asyncio.TimeoutError:
+                hb_stop.set()
+                logger.warning("  [PRE-EVAL] Classification TIMEOUT (3s) - proceeding with default non-troll policy")
+                results['commenter_type'] = 'unknown'
+            except Exception as e:
+                hb_stop.set()
+                logger.warning(f"  [PRE-EVAL] Classification ERROR: {e}")
+                results['commenter_type'] = 'unknown'
+            finally:
+                if not hb_task.done():
+                    hb_stop.set()
+                    try:
+                        await hb_task
+                    except Exception:
+                        pass
 
         # Anti-Detection (WSP 49): Random action order + probabilistic execution
         # Build action queue with requested actions
@@ -988,11 +1218,15 @@ class CommentProcessor:
             elif like_ui.pressed:
                 action_plan["like"]["intended"] = False
                 action_plan["like"]["reason"] = "already_liked"
-                logger.info("  [LIKE] Already liked (pressed) - skipping to avoid unliking")
-                results["like"] = False
+                logger.info("  [LIKE] Already liked (pressed) - skipping click to avoid unliking")
+                results["like"] = True
+                results["like_already_active"] = True
             else:
-                # Probabilistic execution (dynamic by default; fixed if YT_ACTION_RANDOMNESS_MODE=fixed)
-                do_it, p = self._should_attempt("like", self.like_probability)
+                # Deterministic execution when pre-reaction policy evaluated comment merit
+                if deterministic_like and not force_prob_skip:
+                    do_it, p = True, 1.0
+                else:
+                    do_it, p = self._should_attempt("like", self.like_probability)
                 if not do_it:
                     action_plan["like"]["intended"] = False
                     action_plan["like"]["reason"] = f"random_skip(p≈{p:.2f})"
@@ -1001,40 +1235,43 @@ class CommentProcessor:
                 else:
                     logger.info(f"  [LIKE] Executing...")
                     like_ok = False
+                    dom_clicked_like = False
                     if dom_threads_accessible and self.use_dom:
                         action_plan["like"]["attempted"] = True
                         action_plan["like"]["path"] = "dom"
-                        like_ok = await self.click_element_dom(comment_idx, 'like')
+                        dom_clicked_like = await self.click_element_dom(comment_idx, 'like')
+                        like_ok = dom_clicked_like
                         if self.action_debug:
                             logger.info(f"  [LIKE] DOM click result={like_ok}")
-                        if like_ok:
-                            # 2026-02-04: Reduced min from 0.8s→0.4s (API persistence is fast)
-                            random_mult = self._get_random_delay_multiplier()
-                            if self.human:
-                                calculated_delay = self.human.human_delay(0.4, 0.3) * random_mult
-                                await asyncio.sleep(max(calculated_delay, 0.4))
+                        if dom_clicked_like:
+                            dom_confirmed = await self._confirm_dom_reaction_state(comment_idx, "like")
+                            if dom_confirmed:
+                                like_ok = True
+                                logger.info("  [LIKE] ✅ Verified active via DOM state (Unlike)")
                             else:
-                                calculated_delay = 0.4 * random_mult
-                                await asyncio.sleep(max(calculated_delay, 0.4))
-                            like_ok = await self._verify_action_with_vision(
-                                "LIKE",
-                                self.VISION_DESCRIPTIONS["like_verify"],
-                                timeout=30.0,
-                            )
+                                random_mult = self._get_random_delay_multiplier()
+                                if self.human:
+                                    calculated_delay = self.human.human_delay(0.4, 0.3) * random_mult
+                                    await asyncio.sleep(max(calculated_delay, 0.0 if self.delay_multiplier <= 0 else 0.4))
+                                elif self.delay_multiplier > 0:
+                                    await asyncio.sleep(max(0.4 * random_mult, 0.4))
+                                like_ok = await self._verify_action_with_vision(
+                                    "LIKE",
+                                    self.VISION_DESCRIPTIONS["like_verify"],
+                                    timeout=12.0,
+                                )
 
-                    if not like_ok and self.use_vision:
+                    # NEVER re-click via UI-TARS vision if DOM already clicked the button (would un-toggle Like!)
+                    if not like_ok and not dom_clicked_like and self.use_vision:
                         if self.action_debug:
                             logger.info(f"  [LIKE] Vision fallback engaged (ui_tars={bool(self.ui_tars_bridge)})")
                         action_plan["like"]["attempted"] = True
-                        if action_plan["like"]["path"] == "dom":
-                            action_plan["like"]["path"] = "dom+vision"
-                        else:
-                            action_plan["like"]["path"] = "vision"
+                        action_plan["like"]["path"] = "vision"
                         like_ok = await self._vision_click_verified(
                             action_name="LIKE",
                             click_description=self.VISION_DESCRIPTIONS["like_click"],
                             verify_description=self.VISION_DESCRIPTIONS["like_verify"],
-                            max_retries=3,
+                            max_retries=2,
                             min_confidence=0.6,
                             require_verification=False,
                         )
@@ -1044,8 +1281,9 @@ class CommentProcessor:
                     logger.info(f"  [LIKE] {'OK' if results['like'] else 'FAIL'}")
         else:
             action_plan["like"]["intended"] = False
-            action_plan["like"]["reason"] = "disabled"
-            logger.info("  [LIKE] DISABLED (do_like=False)")
+            if not action_plan["like"].get("reason"):
+                action_plan["like"]["reason"] = "disabled"
+            logger.info(f"  [LIKE] DISABLED (do_like=False, reason={action_plan['like']['reason']})")
 
             # 2026-02-04: Reduced inter-action delay from 1.0s→0.3s
             random_mult = self._get_random_delay_multiplier()
@@ -1089,10 +1327,14 @@ class CommentProcessor:
             elif heart_ui.pressed:
                 action_plan["heart"]["intended"] = False
                 action_plan["heart"]["reason"] = "already_hearted"
-                logger.info("  [HEART] Already hearted (pressed) - skipping to avoid removing heart")
-                results["heart"] = False
+                logger.info("  [HEART] Already hearted (pressed) - skipping click to avoid removing heart")
+                results["heart"] = True
+                results["heart_already_active"] = True
             else:
-                do_it, p = self._should_attempt("heart", self.heart_probability)
+                if deterministic_heart and not force_prob_skip:
+                    do_it, p = True, 1.0
+                else:
+                    do_it, p = self._should_attempt("heart", self.heart_probability)
                 if not do_it:
                     action_plan["heart"]["intended"] = False
                     action_plan["heart"]["reason"] = f"random_skip(p≈{p:.2f})"
@@ -1101,40 +1343,43 @@ class CommentProcessor:
                 else:
                     logger.info(f"  [HEART] Executing...")
                     heart_ok = False
+                    dom_clicked_heart = False
                     if dom_threads_accessible and self.use_dom:
                         action_plan["heart"]["attempted"] = True
                         action_plan["heart"]["path"] = "dom"
-                        heart_ok = await self.click_element_dom(comment_idx, 'heart')
+                        dom_clicked_heart = await self.click_element_dom(comment_idx, 'heart')
+                        heart_ok = dom_clicked_heart
                         if self.action_debug:
                             logger.info(f"  [HEART] DOM click result={heart_ok}")
-                        if heart_ok:
-                            # 2026-02-04: Reduced from 1.0s→0.4s base (speed optimization)
-                            random_mult = self._get_random_delay_multiplier()
-                            if self.human:
-                                calculated_delay = self.human.human_delay(0.4, 0.3) * random_mult
-                                await asyncio.sleep(max(calculated_delay, 0.4))
+                        if dom_clicked_heart:
+                            dom_confirmed = await self._confirm_dom_reaction_state(comment_idx, "heart")
+                            if dom_confirmed:
+                                heart_ok = True
+                                logger.info("  [HEART] ✅ Verified active via DOM state (Remove heart)")
                             else:
-                                calculated_delay = 0.4 * random_mult
-                                await asyncio.sleep(max(calculated_delay, 0.4))
-                            heart_ok = await self._verify_action_with_vision(
-                                "HEART",
-                                self.VISION_DESCRIPTIONS["heart_verify"],
-                                timeout=30.0,
-                            )
+                                random_mult = self._get_random_delay_multiplier()
+                                if self.human:
+                                    calculated_delay = self.human.human_delay(0.4, 0.3) * random_mult
+                                    await asyncio.sleep(max(calculated_delay, 0.0 if self.delay_multiplier <= 0 else 0.4))
+                                elif self.delay_multiplier > 0:
+                                    await asyncio.sleep(max(0.4 * random_mult, 0.4))
+                                heart_ok = await self._verify_action_with_vision(
+                                    "HEART",
+                                    self.VISION_DESCRIPTIONS["heart_verify"],
+                                    timeout=12.0,
+                                )
 
-                    if not heart_ok and self.use_vision:
+                    # NEVER re-click via UI-TARS vision if DOM already clicked the button (would remove Heart!)
+                    if not heart_ok and not dom_clicked_heart and self.use_vision:
                         if self.action_debug:
                             logger.info(f"  [HEART] Vision fallback engaged (ui_tars={bool(self.ui_tars_bridge)})")
                         action_plan["heart"]["attempted"] = True
-                        if action_plan["heart"]["path"] == "dom":
-                            action_plan["heart"]["path"] = "dom+vision"
-                        else:
-                            action_plan["heart"]["path"] = "vision"
+                        action_plan["heart"]["path"] = "vision"
                         heart_ok = await self._vision_click_verified(
                             action_name="HEART",
                             click_description=self.VISION_DESCRIPTIONS["heart_click"],
                             verify_description=self.VISION_DESCRIPTIONS["heart_verify"],
-                            max_retries=3,
+                            max_retries=2,
                             min_confidence=0.6,
                             require_verification=False,
                         )
@@ -1144,8 +1389,9 @@ class CommentProcessor:
                     logger.info(f"  [HEART] {'OK' if results['heart'] else 'FAIL'}")
         else:
             action_plan["heart"]["intended"] = False
-            action_plan["heart"]["reason"] = "disabled"
-            logger.info("  [HEART] DISABLED (do_heart=False)")
+            if not action_plan["heart"].get("reason"):
+                action_plan["heart"]["reason"] = "disabled"
+            logger.info(f"  [HEART] DISABLED (do_heart=False, reason={action_plan['heart']['reason']})")
 
             # 2026-02-04: Reduced inter-action delay from 1.0s→0.3s
             random_mult = self._get_random_delay_multiplier()
@@ -1169,12 +1415,11 @@ class CommentProcessor:
             # Determine reply text (initially basic)
             actual_reply_text = reply_text
             
-            # Default state (Tier 1 = Regular)
-            tier = 1
+            # Default state (Tier 1 = Regular, or pre-evaluated tier from Phase 1A)
+            tier = comment_data.get('tier', 1)
 
-            # Layer 3: Commenter Classification (MOVED BEFORE LAYER 2)
-            # We need classification first to determine the reply strategy (Tier)
-            if not self.no_classification and not self.reply_basic_only and INTELLIGENT_REPLIES_AVAILABLE:
+            # Layer 3: Commenter Classification (skipped when already completed in Phase 1A)
+            if not classified_pre_reaction and not self.no_classification and not self.reply_basic_only and INTELLIGENT_REPLIES_AVAILABLE:
                 
                 # Start Heartbeat
                 hb_stop = asyncio.Event()
@@ -1196,42 +1441,26 @@ class CommentProcessor:
                     hb_stop.set()
                     
                     results['commenter_type'] = profile.commenter_type.value
+                    tier = (
+                        profile.commenter_type.to_012_code()
+                        if hasattr(profile.commenter_type, "to_012_code")
+                        else int(profile.commenter_type.value)
+                    )
+                    logger.info(f"  [STRATEGY] Class: {profile.commenter_type.value} -> Base Tier: {tier}")
                     
-                    # === SMART ENGAGEMENT STRATEGY (Phase 3) ===
-                    # 1. Base Tier Determination
-                    # FIX (2025-12-30): Use .value (int 0/1/2) not .to_012_code() (string "0✊"/"1✋"/"2🖐️")
-                    # TIER_EMOJI expects int keys: {0: "✊", 1: "✋", 2: "🖐️"}
-                    tier = profile.commenter_type.value
-                    logger.info(f"  [STRATEGY] Class: {profile.commenter_type.value} -> Base Tier: {tier} ({profile.commenter_type.to_012_code()})")
-                    
-                    # 2. Tier Escalation (Loyalty Reward)
-                    # If Regular (1) and Older than 90 days -> Mod treatment (2)
                     days_ago = self.parse_comment_age_days(comment_data.get('published_time'))
-                    if tier == 1 and days_ago >= 90:
+                    if tier == 1 and days_ago is not None and days_ago >= 90:
                          logger.info(f"  [STRATEGY] Loyalty Escalation! Comment is {days_ago} days old. Promoting Tier 1 -> Tier 2.")
                          tier = 2
                     
-                    # 3. Probabilistic Gating (Natural Pace)
-                    # Tier 1 (Regular) -> configurable skip probability (YT_012_REPLY_SKIP_PROB)
-                    if tier == 1:
-                         do_it, p = self._should_attempt("reply", 1.0 - self.reply_skip_probability)
-                         # reply_skip_probability is a skip rate; convert to bias for "do reply"
-                         if not do_it:
-                             logger.info(f"  [STRATEGY] Randomly skipping reply for Tier 1 user (dynamic p≈{p:.2f}).")
-                             do_reply = False
-                             actual_reply_text = None
-                    elif tier in (0, 2):
-                         # Non-fixed gating for other tiers too (requested: don't always reply)
-                         # Tier 2 (mod/subscriber): high bias, but still occasional skip
-                         # Tier 0 (unknown): medium bias
-                         base = 0.88 if tier == 2 else 0.65
-                         do_it, p = self._should_attempt("reply", base)
+                    if force_prob_skip:
+                         bias = (1.0 - self.reply_skip_probability) if tier == 1 else (0.88 if tier == 2 else 0.65)
+                         do_it, p = self._should_attempt("reply", bias)
                          if not do_it:
                              logger.info(f"  [STRATEGY] Randomly skipping reply (tier={tier}, dynamic p≈{p:.2f}).")
                              do_reply = False
                              actual_reply_text = None
                     
-                    # Store Final Tier for Layer 2
                     comment_data['tier'] = tier
 
                 except asyncio.TimeoutError:
@@ -1408,6 +1637,13 @@ class CommentProcessor:
                  logger.info("  [REPLY] DISABLED (do_reply=False)")
 
         action_plan["reply"]["success"] = bool(results.get("reply"))
+        results["comment_id"] = comment_data.get("comment_id")
+        results["published_time"] = comment_data.get("published_time")
+        results["did_new_action"] = bool(
+            (results.get("like") and not results.get("like_already_active"))
+            or (results.get("heart") and not results.get("heart_already_active"))
+            or results.get("reply")
+        )
 
         # ============================================================
         # DAEmon VISIBILITY: Clear interaction summary for 012 monitoring
@@ -1485,17 +1721,21 @@ class CommentProcessor:
         hb_task = asyncio.create_task(self._thinking_heartbeat("Layer 2 (Intelligence)", hb_stop))
         generation_cancel = Event()
         try:
+            gen_timeout = max(10.0, float(os.getenv("YT_COMMENT_REPLY_GEN_TIMEOUT_SEC", "10.0") or 10.0))
+        except ValueError:
+            gen_timeout = 10.0
+        try:
             generation = await asyncio.wait_for(
                 asyncio.to_thread(self._generate_intelligent_reply, comment_data,
                                   with_source=True, cancel_event=generation_cancel),
-                timeout=10.0,
+                timeout=gen_timeout,
             )
             comment_data['_reply_theme'] = getattr(generation, 'theme', None)
             comment_data['_generation_context'] = getattr(generation, 'context', None)
             comment_data['_reply_rejection_reason'] = getattr(generation, 'rejection_reason', None)
             return generation.text, generation.source
         except asyncio.TimeoutError:
-            logger.warning("[HARD-THINK] Layer 2 TIMEOUT (10s) - skipping this generation")
+            logger.warning(f"[HARD-THINK] Layer 2 TIMEOUT ({gen_timeout:.0f}s) - skipping this generation")
             return None, "unknown"
         except Exception as exc:
             logger.error("[HARD-THINK] Layer 2 ERROR: %s", type(exc).__name__)
@@ -1549,9 +1789,13 @@ class CommentProcessor:
     async def _inspect_reply(self, comment_data, reply_text):
         review_cancel = Event()
         try:
+            rev_timeout = max(5.0, float(os.getenv("YT_COMMENT_REPLY_REVIEW_TIMEOUT_SEC", "5.0") or 5.0))
+        except ValueError:
+            rev_timeout = 5.0
+        try:
             return await asyncio.wait_for(asyncio.to_thread(
                 get_reply_generator().inspect_reply, dict(comment_data), reply_text,
-                cancel_event=review_cancel), timeout=5)
+                cancel_event=review_cancel), timeout=rev_timeout)
         except Exception as exc:
             logger.warning('[REPLY-INSPECT] No approval: %s', type(exc).__name__)
             return {'approved': False, 'reason': 'review_unavailable'}

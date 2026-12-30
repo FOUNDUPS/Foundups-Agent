@@ -1,5 +1,9 @@
 ## TestModLog - FoundUps Selenium
 
+### 2026-12-25 — Dual-driver `get_012_behavior` rebinding & `contenteditable` burst typing (`YT-DAE-S12`)
+
+Extended `tests/test_human_behavior.py` (`TestGracefulFailure`) with dual-driver `get_012_behavior` rebinding (Chrome `:9222` -> Edge `:9223`) and `contenteditable="true"` Polymer long-prompt typing verification (asserting `.clear()` is skipped, `ActionChains` Bezier click fires, and structured JSON/video-ID characters arrive 100% verbatim across >25 human bursts). WSP 5, 6, 22, 84, 97.
+
 ### 2026-11-15 — Visual runner test reuse decision
 
 The existing inventory below covers driver/Gemini helpers, telemetry, human

@@ -1,5 +1,14 @@
 # Social Media Orchestrator
 
+## `012` Digital Twin Video Release Announcer (`LinkedIn`, `X`, `Facebook`) — 2026-12-26
+
+`src.facebook_anti_detection_poster`, `src.unified_facebook_interface`, `src.social_tab_adapters`, and `src.video_social_announcer` (wired into `scripts.launch.SocialMediaDAE.run`) announce new YouTube DAE / Video Lab releases across `LinkedIn`, `X` (`Twitter`), and `Facebook` using `012` Digital Twin voice (`WSP 73`) and `HumanBehavior` (`Bezier` curves + `012` burst-cadence typing):
+
+- **Tab-isolated browser safety**: Opens and closes temporary browser tabs (`isolated_browser_tab`) so YouTube Studio's active tab on Chrome `:9222` is never navigated away or closed.
+- **LinkedIn & X repairs**: Honors per-call numeric LinkedIn `company_id` (`UnDaoDu = 68706058`, `Move2Japan = 104834798`, `FoundUps = 1263645` in `config/channels_config.json` and `config/channel_routing.json`) and avoids legacy Python 3 binary `encoding="utf-8"` crashes while preferring `publish_verified_x` when X API credentials exist.
+- **Facebook Page support (`enable_facebook: true`)**: Supports official Meta Graph Page API (`/{page_id}/feed`) when `FACEBOOK_PAGE_ID_*` / `FACEBOOK_PAGE_TOKEN_*` are configured, falling back to tab-isolated `012` `HumanBehavior` browser posting with centralized duplicate protection (`memory/unified_facebook_history.json`).
+- **Release-time announcement queue (`memory/video_social_announcements.json`)**: Queues scheduled video releases until `release_at_iso <= now_utc` (gated by `YT_SOCIAL_ANNOUNCE_LIVE_ENABLED`) so links only go out once public.
+
 The [reusable editorial review cycle](docs/EDITORIAL_REVIEW.md) adds bounded
 source/audience/writing/image review and an existing-harness benchmark task
 projection. Discover it through `review-publishing`. This local prototype does

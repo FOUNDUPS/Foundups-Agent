@@ -26,6 +26,7 @@ Contact Memory, Moshpit, and the specified-not-implemented Memex emitter.
 
 | Need | Existing owner |
 |---|---|
+| Project purpose and who should benefit | [FoundUps vision](foundups_vision.md#why-foundups-exists) |
 | Plain-language explanation | [FoundUps vision: how the fractal works](foundups_vision.md#how-the-fractal-system-works) |
 | Stable identities, composition and evidence | [Master architecture](../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#fractal-views-of-the-same-work) |
 | Selection, pinned evidence and Back | [Mall navigation contract](../modules/foundups/docs/PFMALL_MALL_NAVIGATION_CONTRACT.md#13-fractal-work-navigation) |

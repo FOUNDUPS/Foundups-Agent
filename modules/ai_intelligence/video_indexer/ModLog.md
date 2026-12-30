@@ -1,5 +1,86 @@
 # Video Indexer Module - Modification Log
 
+## 2026-12-29 — `WSP_62` Tier-5 Mega-Monolith Decomposition of `studio_ask_indexer.py` (`4,229 -> 2,487` LOC — `YT-BLOOD-S03`)
+
+- **`src/studio_ask_indexer.py`, `src/studio_ask_parsing.py`, `src/studio_ask_reframe_runner.py`, `src/studio_indexing_cycle.py`**: Decomposed the `4,229`-line Tier-5 Mega-Monolith `studio_ask_indexer.py` down to `2,487` LOC (`-1,742` lines, eliminating it from the `>= 3,000` LOC Mega-Monolith tier) into three domain-compliant submodules strictly under the `900`-line `ai_intelligence` `WSP_62` limit:
+  - `src/studio_ask_parsing.py` (`695` LOC): `AskResult` and `StudioAskParsingMixin` (selectors, markers, prompt builders, JSON/prose index parsing, category normalization).
+  - `src/studio_ask_reframe_runner.py` (`449` LOC): `_extract_verified_reframe_payload`, `execute_highlight_metadata_repair`, and `execute_no_ad_reframe_and_appeal`.
+  - `src/studio_indexing_cycle.py` (`586` LOC): `_resolve_index_passes`, `_merge_pass_results`, empty-catalog cooldown/scoring, `run_video_indexing_cycle`, and `run_indexing_daemon`.
+- Preserved 100% of public/private `studio_ask_indexer` re-exports and dynamic `_sai` namespace lookup so existing callers and test monkeypatches remain unchanged. WSP 3, 11, 22, 50, 62, 84, 97.
+
+## 2026-12-27 — Ask Studio `"Highlight"` Title, Description, Chapter & Hashtag Audit/Repair (`YT-DAE-S16`)
+
+- **`"Highlight"` Sanitization, Prompt De-Priming & SEO Copy Upgrade (`src/ask_answer.py`, `src/copy_review.py`, `skillz/studio_ask_seo/seo_engine.py`)**: Added `clean_suggested_title` and `clean_viewer_description_highlights` (stripping Studio UI chrome, `"Highlight <ts> - <ts> from "`, `"<Channel> Live Highlight:"`, `"Highlight from <Channel>"`, and `"is live!"` wrappers while failing closed on empty stubs in `usable_creation_fields`); updated `_build_video_prompt`, `_build_gentle_video_prompt`, `build_seo_ask_prompt`, `build_no_ad_reframe_ask_prompt`, and `format_rough_transcript_followup` so Ask Studio is never primed with `"Highlight"` and explicitly forbids `"Highlight"` / `"Highlights"` in `suggested_title`; added `seo_highlight_description_inherited` and `seo_hashtags_missing` to `audit_video_seo` and upgraded `compose_seo_copy` to replace inherited parent-livestream dump copy with clip-specific `viewer_description`, `0:00` `Chapters:` (`upload`), and preserved links.
+- **End-to-End Phase 2 Indexing & Phase 3 Scheduling `"Highlight"` Repair (`src/studio_ask_indexer.py`)**: Added `execute_highlight_metadata_repair` (re-querying Ask Studio when an index is missing or lacks `usable_creation_fields`, composing upgraded Title + Description + Chapters + `#hashtags` + signed `[Ask Studio video index ...]`, and saving with reload readback via `YouTubeStudioDOM.save_verified_metadata`) and wired `highlight_repair_ids` into `StudioAskIndexer.index_channel_videos`. WSP 15, 22, 50, 84, 91, 97.
+
+## 2026-12-27 — Studio highlight metadata
+
+Studio clip title suggestions now use the same timestamp-prefix cleanup in ordinary and monetization-review metadata. WSP 5, 22, 50, 97.
+
+## 2026-12-27 — COPPA Child-Safe Metadata Sanitization, Default-Off Appeal Gate & Provider Reconciliation (`YT-DAE-S15`)
+
+- **Default-Off & COPPA-Gated Appeal Policy (`src/copy_review.py`, `src/studio_ask_indexer.py`)**: Reconciled `S14` non-author review by making `no_ad_appeal_enabled` an explicit default-OFF opt-in gate (`YT_AUTO_REFRAME_AND_APPEAL_NO_AD=1/true`) that always returns `False` on COPPA `made_for_kids: True` channels, and guarded `execute_no_ad_reframe_and_appeal` with fail-closed `coppa_made_for_kids_appeal_disallowed`.
+- **COPPA Child-Safe Copy & Related-Video Suppression (`src/copy_review.py`)**: Added `sanitize_coppa_kids_metadata` (stripping `"comment below"` / notification-bell CTAs, external social URLs, and adult tokens while preserving signed `[Ask Studio video index ...]` and `M2M_CONTEXT` blocks), hardened `build_seo_ask_prompt` and `compose_seo_copy` for `is_coppa_kids_channel`, and disabled `select_related_longform_video` by default on COPPA channels. WSP 15, 22, 50, 84, 97.
+
+## 2026-12-26 — `"No ad earnings"` Ask Studio Reframing, Advertiser-Safe Hashtags & Automated Monetization Appeal (`YT-DAE-S14`)
+
+- **Advertiser-Safe Reframe Prompt, Copy Composer & Appeal Ledger (`src/copy_review.py`, `src/ask_answer.py`)**: Added `no_ad_appeal_enabled` (`YT_AUTO_REFRAME_AND_APPEAL_NO_AD`), `studio_monetization_appeals` SQLite ledger (`record_monetization_appeal`, `get_appeal_record`, `has_submitted_appeal`, `pending_no_ad_reviews`), single-line `build_no_ad_reframe_ask_prompt` (omitting raw inherited parent-livestream titles so profanity/trigger words never trip Ask Studio's prompt filter), `build_advertiser_safe_hashtags`, and `compose_no_ad_reframe_copy` (weaving clip-specific reframed title, advertiser-safe description, `0:00` chapters for `upload` clips, preserved links, topic + channel `#hashtags`, and signed `[Ask Studio video index ...]`). Added extra Studio missing-caption prose variants in `ask_answer.py`.
+- **End-to-End Phase 2 & Phase 3 Reframe + Appeal Orchestration (`src/studio_ask_indexer.py`)**: Updated `StudioAskIndexer.ask_about_video` and `index_channel_videos` to detect `"No ad earnings"` (`SCHEDULE_SNAPSHOT_SCRIPT` + catalog row/review markers), close `#PAcreator_chat_streaming` cleanly, save reframed Title + Description + `#hashtags`, and invoke `execute_no_ad_reframe_and_appeal` to submit Studio's `Request human review` appeal once per clip. WSP 15, 22, 50, 84, 91, 97.
+
+## 2026-12-26 — Ask Studio Missing-Caption Prose Detection & Local Faster-Whisper Rough-Transcript Bridge (`YT-DAE-S13c`)
+
+- **Missing-Caption Prose Detection & Follow-Up Formatter (`src/ask_answer.py`)**: Added `is_missing_transcript_prose` (detecting Ask Studio prose responses when a clip has no captions/transcript available) and single-line `format_rough_transcript_followup`.
+- **Faster-Whisper Transcript Bridge & Local Cache Priority (`src/studio_ask_indexer.py`, `youtube_live_audio.py`)**: Updated `StudioAskIndexer.ask_about_video` to bridge missing-caption prose by transcribing audio locally via `AudioAnalyzer` (`FasterWhisperSTT`), pasting the bounded timestamped rough transcript (`<=2,400` chars) back into Ask Studio via `012` `HumanBehavior`, and capturing the grounded JSON index + title + hook + chapters; silent/unreachable clips close the Ask Studio panel cleanly (`_close_ask_studio_panel`) and return `studio_source_unavailable` on cooldown without stalling. Hardened `VideoArchiveExtractor.extract_audio` to check `memory/video_cache/<video_id>.*` first and unlink 0-byte temp files before `yt_dlp` download (`js_runtimes={'node': {}}`). WSP 15, 22, 50, 84, 91, 97.
+
+## 2026-12-25 — `012` `HumanBehavior` Ask Studio Wiring & `"I can't help with that"` Refusal Recovery (`YT-DAE-S12`)
+
+- **Reused `012` `HumanBehavior` (`foundups_selenium/src/human_behavior.py`) end-to-end (`src/studio_ask_indexer.py`)**: Routed `_open_ask_studio`, `_type_prompt_human`, and `_submit_ask_prompt` through `get_012_behavior` / `HumanBehavior` (`human_click` Bezier mouse travel + hover pause, `contenteditable`-safe `human_type` burst cadence, and `random_micro_movement`).
+- **Ask Studio Refusal Detection, Hashtag Sanitization & 1-Time Gentle Retry (`src/studio_ask_indexer.py`)**: Added `"i can't help with that"`, `"can you try something else"`, `"i'm unable to help"`, and sibling markers to `REFUSAL_MARKERS`; settled explicit refusals immediately in `_scrape_ask_response` instead of waiting out the full 150s–240s timeout; sanitized raw `#hashtag`/`@mention` prefixes and removed system-override imperatives in `_build_video_prompt`; and added a 1-time `012` `HumanBehavior` conversational retry (`_build_gentle_video_prompt`, omitting the raw unedited title string) before failing closed. WSP 15, 22, 50, 77, 84, 91, 97.
+
+## 2026-12-25 — Declarative Priority Historical Archive Indexing Queue (`S05-LAB`)
+
+- Wired `get_priority_historical_unindexed_video_ids` (`modules/communication/headless_video_orchestrator/src/historical_emergence.py`) into `StudioAskIndexer.index_channel_videos` (`upload` pass) immediately after `get_scheduled_unindexed_video_ids` so priority historical livestreams declared in `memory/video_lab/historical_emergence_targets.json` are Ask-Studio indexed read-only (preserving original public titles/descriptions) ahead of unranked catalog pages. WSP 15, 22, 84, 97.
+
+## 2026-12-25 — Edit-surface priority in `_verify_channel_context`, Scheduled-First Memex Indexing & Ask Studio Title Upgrade Triggers (`YT-DAE-S11`)
+
+- **Edit-surface priority (`src/studio_ask_indexer.py:_verify_channel_context`)**: Checked `_edit_surface_present()` (`#title-textarea`) after page-title verification and before generic body-text `WRONG_CONTEXT_MARKERS` scanning so valid Video Details pages containing English copy words like `"permission"` or `"unavailable"` never false-fail as `wrong_channel_context`, while `title="Oops"` and non-editor permission error pages remain fail-closed.
+- **Scheduled-First Memex Indexing & Complete-Channel Timeout (`src/studio_ask_indexer.py`)**: Prioritized currently scheduled video IDs lacking an Ask Studio index (`get_scheduled_unindexed_video_ids`) ahead of historical archive rows in `index_channel_videos` and boosted their channel priority score in `_score_channel_indexing_need`, while respecting the 6h–12h complete-channel timeout (`is_channel_in_complete_timeout`).
+- **Ask Studio Title Optimization (`src/copy_review.py`, `skillz/studio_ask_seo/`)**: Added `seo_title_ask_upgrade_recommended` detection for Ask-flagged (`title_optimized: false`), clip-range/stream-dump (`0 - 0:55 from ...`), hashtag-stuffed (`>= 3` inline hashtags), and raw all-lowercase titles, plus the `ask_title_desc_question` skill action. WSP 15, 22, 50, 84, 95, 97.
+
+## 2026-12-25 — Word-boundary Ask Studio wrong-context detection (`YT-DAE-S10`)
+
+- Added `StudioAskIndexer._contains_wrong_context_marker` in `src/studio_ask_indexer.py` using regex word boundaries (`\b`) for `WRONG_CONTEXT_MARKERS`, preventing English words in video titles/descriptions such as `"troops"` (`Move2Japan` `b1Fn-NH_D5Q`) from substring-matching `"oops"` as `wrong_channel_context` while preserving fail-closed detection of real `"Oops"` / `"don't have permission"` / `"This page isn't available"` pages. WSP 15, 22, 50, 97.
+
+## 2026-12-25 — Long-Form `upload` Ask Studio timeout scaling, stale `.ask-pending` orphan recovery & empty-catalog completion (`YT-DAE-S8`)
+
+- Added `UPLOAD_RESPONSE_TIMEOUT_SECONDS` (`150.0`, `YT_ASK_UPLOAD_RESPONSE_TIMEOUT_SECONDS`) and `UPLOAD_TOTAL_RUNTIME_BUDGET_SECONDS` (`240.0`, `YT_ASK_UPLOAD_TOTAL_BUDGET_SECONDS`) via `StudioAskIndexer._effective_timeouts(content_type)`, preventing 5-minute+ Long-Form `upload` highlights from hitting the 60s Shorts cutoff while preserving custom test/instance timeout overrides.
+- Added `_clear_stale_catalog_orphan_claim`, per-video `_ASK_TIMEOUT_COOLDOWNS` (`YT_ASK_VIDEO_TIMEOUT_COOLDOWN=3600`), and `complete_for_visible_catalog=True` on verified `0`-row catalogs (`Us Story Time`) in `src/studio_ask_indexer.py`. WSP 10, 15, 22, 50, 84, 91, 97.
+
+## 2026-12-24 — Workload-aware Ask Studio indexing priority, adaptive batch boost & empty-catalog backoff (`YT-DAE-S7`)
+
+- Added zero-hardcoding Ask Studio indexing prioritization (`_score_channel_indexing_need`, `_prioritize_indexing_channels`) and persistent empty-audit tracking (`_channel_index_audit.json`, `_index_empty_cooldown_seconds`) in `src/studio_ask_indexer.py`.
+- Prioritizes high non-Ask archive backlogs whose scheduling pipe is healthy or lower-pressure (ranking `FoundUps` `#1` on Edge and `UnDaoDu` `#1` on Chrome) and scales `max_videos_per_cycle` adaptively up to `YT_INDEX_BOOST_MAX_VIDEOS` (`6` videos/pass when `non_ask_backlog >= 50`), while demoting verified `0`-pending channels (`Us Story Time`, `HornetHunter.com`) with `30m -> 1h -> 2h -> 4h` exponential cooldown skips (`skipped_reason="empty_catalog_cooldown"`). WSP 15, 22, 27, 84, 97.
+
+## 2026-12-24 — `studio_ask_seo` Title/Description/Chapter SEO Audit Skill & Shorts Related-Video Matcher
+
+- Added `skillz/studio_ask_seo/{SKILLz.md, seo_engine.py}` backed by canonical `copy_review.py` owners (`audit_video_seo`, `build_seo_ask_prompt`, `build_youtube_chapters`, `compose_seo_copy`, `select_related_longform_video`, `seo_enhance_enabled`) and `ask_answer.usable_creation_fields` without duplicating browser/Save executors (WSP 77, WSP 84, WSP 95, WSP 97).
+- Upgraded `StudioAskIndexer._build_video_prompt` with unified first-pass SEO title auditing (`suggested_title` <= 100 chars replacing raw date/filename/stub phrasing) and above-the-fold `viewer_description` (hook in first 160 chars) while preserving the single-line video-ID-pinned JSON schema.
+- Added `select_related_longform_video` to match Shorts (`short`) against same-channel Long-Form Videos (`upload` / `schedule_upload_<id>.json` / verified segments `>= 180s` such as 5-minute highlights) by topic/title overlap (fail-closed against self, other Shorts, and zero-overlap videos).
+
+## 2026-12-24 — Ask Studio topic + winning-cohort hashtag weave & UI-TARS editor-field validation
+
+- Integrated topic + winning-cohort (`_rsi_view_cohort.json`) + channel hashtag weaving before `[Ask Studio video index ...]` on newly authored/missing Unlisted descriptions and `rsi_enhance=True` passes while preserving human-authored descriptions and standalone pasted JSON (`test_ask_m2m_hashtags_and_tars_validation.py`). WSP 15, 22, 77, 97.
+
+## Studio review and indexed source selection — 2026-12-24
+
+Catalog ranking loads the optional Shorts provider stack only when running the separate reach comparison. Added a format-aware thumbnail pilot, verification and performance checks to the roadmap.
+
+Extended transcript_ask, the metadata database and clip generation. Verify identity and source before reuse. Preserve authored links and separate views from dated evidence and editorial ratings. Return an explicit catalog error if the local ranking queue is unavailable. Only a verified catalog can be complete.
+
+## 2026-12-24 — Ask Studio prompt identity
+
+Read the native title field when constructing a video-specific Ask Studio question. The surrounding control can include a field caption that changes the prompt fingerprint.
+
 ## 2026-11-16 — Fail-closed `DatasetBuilder` admission & bounded `<=10`-record local archive retrieval pilot
 
 WSP 00/11/22/50/62/72/84/91/97. Verified code-level admission/attribution seams (kept strictly separate from direct on-disk artifact observations):

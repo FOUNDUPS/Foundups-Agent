@@ -1,19 +1,21 @@
 {
   "channel_routing": {
-    "UCklMTNnu5POwRmQsg5JJumA": {
+    "UC-LSSlOZwpGIRIYihaz8zCw": {
       "name": "Move2Japan",
       "linkedin_page_id": "104834798",
       "linkedin_page_name": "Move2Japan",
       "x_account": "X_Acc1",
       "x_handle": "@GeozeAi",
+      "facebook_page": "move2japan",
       "enabled": true
     },
-    "UC-LSSlOZwpGIRIYihaz8zCw": {
+    "UCfHM9Fw9HD-NwiS0seD_oIA": {
       "name": "UnDaoDu",
       "linkedin_page_id": "68706058",
       "linkedin_page_name": "UnDaoDu",
       "x_account": "X_Acc2",
       "x_handle": "@Foundups",
+      "facebook_page": "undaodu",
       "enabled": true
     },
     "UCSNTUXjAgpd4sgWYP0xoJgw": {
@@ -22,14 +24,43 @@
       "linkedin_page_name": "FoundUps",
       "x_account": "X_Acc2",
       "x_handle": "@Foundups",
-      "enabled": false
+      "facebook_page": "foundups",
+      "enabled": true
+    },
+    "UCVSmg5aOhP4tnQ9KFUg97qA": {
+      "name": "antifaFM",
+      "linkedin_page_id": "104834798",
+      "linkedin_page_name": "Move2Japan",
+      "x_account": "antifafm",
+      "x_handle": "@antifaFM",
+      "facebook_page": "antifafm",
+      "enabled": true
+    },
+    "UC_lY08knSkEV5FCZj9Xf37A": {
+      "name": "HornetHunter.com",
+      "linkedin_page_id": "68706058",
+      "linkedin_page_name": "UnDaoDu",
+      "x_account": "X_Acc1",
+      "x_handle": "@GeozeAi",
+      "facebook_page": "hornethunter",
+      "enabled": true
+    },
+    "UCklMTNnu5POwRmQsg5JJumA": {
+      "name": "Move2Japan (Legacy)",
+      "linkedin_page_id": "104834798",
+      "linkedin_page_name": "Move2Japan",
+      "x_account": "X_Acc1",
+      "x_handle": "@GeozeAi",
+      "facebook_page": "move2japan",
+      "enabled": true
     },
     "UC8NMhWbOE9OVJF0V4DRmNnQ": {
-      "name": "FoundUps (Actual)",
+      "name": "FoundUps (Legacy)",
       "linkedin_page_id": "1263645",
       "linkedin_page_name": "FoundUps",
       "x_account": "X_Acc2",
       "x_handle": "@Foundups",
+      "facebook_page": "foundups",
       "enabled": true
     }
   },
@@ -38,20 +69,25 @@
     "linkedin_page_name": "FoundUps",
     "x_account": "X_Acc2",
     "x_handle": "@Foundups",
+    "facebook_page": "foundups",
     "enabled": false
   },
   "git_posting": {
     "linkedin_page_id": "1263645",
     "linkedin_page_name": "FoundUps",
     "x_account": "X_Acc2",
-    "x_handle": "@Foundups"
+    "x_handle": "@Foundups",
+    "facebook_page": "foundups"
   },
   "posting_rules": {
     "enable_linkedin": true,
     "enable_x": true,
-    "enable_facebook": false,
-    "facebook_disabled_note": "Facebook posting DISABLED - not implemented",
-    "post_order": ["linkedin", "x"],
+    "enable_facebook": true,
+    "post_order": [
+      "linkedin",
+      "x",
+      "facebook"
+    ],
     "delay_between_platforms_seconds": 10,
     "delay_between_streams_seconds": 15,
     "duplicate_check_hours": 4

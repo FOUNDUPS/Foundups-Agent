@@ -54,19 +54,20 @@ _ACTIVE_SCHEDULE_GUARD = threading.Lock()
 
 
 @contextmanager
-def scheduling_channel_lock(channel_id):
+def scheduling_channel_lock(channel_id, content_type: str = "short"):
     """One native-channel owner across CLI, browser threads and storage roots."""
     from .schedule_tracker import channel_calendar_lock
+    lock_id = channel_id if content_type == "short" else f"{channel_id}:{content_type}"
     with _ACTIVE_SCHEDULE_GUARD:
-        if channel_id in _ACTIVE_SCHEDULE_CHANNELS:
+        if lock_id in _ACTIVE_SCHEDULE_CHANNELS:
             raise TimeoutError('scheduling_channel_busy')
-        _ACTIVE_SCHEDULE_CHANNELS.add(channel_id)
+        _ACTIVE_SCHEDULE_CHANNELS.add(lock_id)
     try:
-        with channel_calendar_lock(channel_id):
+        with channel_calendar_lock(channel_id, content_type):
             yield
     finally:
         with _ACTIVE_SCHEDULE_GUARD:
-            _ACTIVE_SCHEDULE_CHANNELS.discard(channel_id)
+            _ACTIVE_SCHEDULE_CHANNELS.discard(lock_id)
 SELECTED_BATCH_MAX_PAGES = 100
 
 
@@ -90,15 +91,21 @@ class YouTubeShortsScheduler:
         channel_key: str,
         storage_dir: Optional[Path] = None,
         dry_run: bool = False,
+        *,
+        content_type: str = "short",
     ):
         """
         Initialize scheduler for a channel.
 
         Args:
-            channel_key: "move2japan", "undaodu", "foundups", or "antifafm"
+            channel_key: registered Shorts/Videos channel key
             storage_dir: Optional custom storage directory
             dry_run: If True, don't actually make changes
+            content_type: "short" or "upload"
         """
+        if content_type not in {"short", "upload"}:
+            raise ValueError(f"Unsupported content_type: {content_type}")
+        self.content_type = content_type
         self.channel_key = channel_key.lower()
         self.config = get_channel_config(self.channel_key)
 
@@ -118,8 +125,13 @@ class YouTubeShortsScheduler:
         self.max_per_day = self.config["max_per_day"]
         self.dry_run = dry_run
 
-        # Initialize tracker
-        self.tracker = ScheduleTracker(self.channel_id, storage_dir, persist=not dry_run)
+        # Initialize tracker (content_type-scoped persistence)
+        if content_type == "short":
+            self.tracker = ScheduleTracker(self.channel_id, storage_dir, persist=not dry_run)
+        else:
+            self.tracker = ScheduleTracker(
+                self.channel_id, storage_dir, persist=not dry_run, content_type=content_type
+            )
 
         # Driver and DOM (initialized on connect)
         self.driver = None
@@ -357,7 +369,8 @@ class YouTubeShortsScheduler:
             raise ValueError('max_videos must be a nonnegative integer')
         original_tracker = self.tracker
         if not self.dry_run:
-            with scheduling_channel_lock(self.channel_id):
+            ct = getattr(self, "content_type", "short")
+            with scheduling_channel_lock(self.channel_id, ct):
                 from .schedule_tracker import TRACKER_DIR
                 if not self.tracker.persist or self.tracker.storage_dir.resolve() != TRACKER_DIR.resolve():
                     raise ValueError('live_calendar_requires_canonical_persistence')
@@ -365,19 +378,30 @@ class YouTubeShortsScheduler:
                 self.tracker.calendar_ready = False
                 try:
                     self.tracker._load()
-                    if not await self._sync_scheduled_videos():
+                    routine = video_ids is None and getattr(self, "stream_schedule_request", None) is None
+                    if not (routine and self._resume_routine_calendar()) and not await self._sync_scheduled_videos():
                         return {'channel_id': self.channel_id, 'status': 'blocked',
                                 'reason': 'calendar_inventory_or_legacy_claim_unresolved',
+                                'hold_reason': getattr(self, '_calendar_hold_reason', None) or 'calendar_inventory_unverified',
                                 'total_scheduled': 0, 'scheduled': [], 'submitted_ids': [],
                                 'batch_complete': False, 'errors': [{'error': 'calendar_not_qualified'}]}
                     self.dom.begin_policy_cycle()
                     result = await self._run_scheduling_cycle(max_videos, update_metadata, video_ids)
-                    result['status'] = 'unknown' if result.get('reserved_ids') or result.get('submitted_ids') else 'blocked'
-                    result['saved_state_verified'] = False
+                    attempted = set(result.get("reserved_ids", ())) | set(result.get("submitted_ids", ()))
+                    verified = {row["video_id"] for row in result.get("scheduled", ())
+                                if row.get("independent") is True and row.get("channel_id") == self.channel_id}
+                    result["saved_state_verified"] = bool(verified) and attempted == verified
+                    if result["saved_state_verified"]:
+                        result["status"] = "verified"
+                    elif not attempted and result.get("total_errors") == 0 and result.get("unlisted_inventory", {}).get("complete"):
+                        result["status"] = "no_eligible_candidates"
+                    else:
+                        result["status"] = "unknown" if attempted else "blocked"
                     return result
                 finally:
                     self.tracker.calendar_ready = False
                     if self.dom:
+                        self.dom._policy_confirm_schedule = False
                         self.dom._policy_before_schedule_submit = None
                         self.dom._policy_on_schedule_submitting = None
         if self.dry_run:
@@ -684,6 +708,147 @@ class YouTubeShortsScheduler:
         results['errors'].append({'error': 'Selected batch pagination limit reached', 'visibility': target})
         return None
 
+    def _skip_studio_notice(self, video_id, results):
+        from .video_policy import scheduling_notice
+        from modules.ai_intelligence.video_indexer.skillz.transcript_ask.executor import assess_editor
+        from modules.ai_intelligence.video_indexer.src.copy_review import review_enabled
+        def remember(title, body, notice):
+            reason = assess_editor(self.channel_id, video_id, title, body, notice=notice)
+            if reason:
+                results.setdefault("metadata_review", {})[video_id] = reason
+                logger.info("[SCHEDULER] Studio review queued reason=%s", reason,
+                            extra={"youtube_channel": self.channel_id})
+        reason, visual = scheduling_notice(self.driver, self.channel_id, video_id,
+                                           on_observation=remember if review_enabled() else None)
+        from modules.communication.livechat.src.studio_stall import studio_step
+        from .video_policy import observe_stalled_editor
+        handle = self.driver.current_window_handle
+        studio_step(self.channel_id, video_id, "notice_held" if reason else "editor_checked",
+                    lambda: observe_stalled_editor(self.driver, self.channel_id, video_id, handle))
+        if not reason:
+            return False
+        results["skipped"].append({"video_id": video_id, "reason": reason, "visual": visual})
+        if not self.dry_run:
+            try:
+                from .dae_vitals import record_archived_census_disposition
+                record_archived_census_disposition(
+                    self.channel_key,
+                    self.channel_id,
+                    video_id,
+                    "quarantined",
+                    reason=str(reason),
+                    content_type=getattr(self, "content_type", "short"),
+                    scheduler_mem_dir=getattr(self.tracker, "storage_dir", None),
+                )
+            except Exception:
+                pass
+        logger.info("[SCHEDULER] Unlisted candidate skipped before edits reason=%s observation=%s",
+                    reason, visual, extra={"youtube_channel": self.channel_id})
+        return True
+
+    async def _check_or_reframe_studio_notice(self, video_id, results) -> bool:
+        """When 'No ad earnings' is detected and explicitly opted in (non-COPPA), reframe via Ask Studio + hashtags + click Appeal."""
+        from modules.ai_intelligence.video_indexer.src.copy_review import no_ad_appeal_enabled
+        if self.dry_run or not no_ad_appeal_enabled(channel_id=self.channel_id, channel_key=self.channel_key):
+            return self._skip_studio_notice(video_id, results)
+
+        from .video_policy import observe_stalled_editor, scheduling_notice
+        from modules.ai_intelligence.video_indexer.skillz.transcript_ask.executor import assess_editor
+        from modules.ai_intelligence.video_indexer.src.copy_review import review_enabled
+        from modules.communication.livechat.src.studio_stall import studio_step
+
+        def remember(title, body, notice):
+            obs_reason = assess_editor(self.channel_id, video_id, title, body, notice=notice)
+            if obs_reason:
+                results.setdefault("metadata_review", {})[video_id] = obs_reason
+                logger.info("[SCHEDULER] Studio review queued reason=%s", obs_reason,
+                            extra={"youtube_channel": self.channel_id})
+
+        reason, visual = scheduling_notice(
+            self.driver,
+            self.channel_id,
+            video_id,
+            on_observation=remember if review_enabled() else None,
+        )
+        handle = self.driver.current_window_handle
+        if not reason:
+            studio_step(
+                self.channel_id,
+                video_id,
+                "editor_checked",
+                lambda: observe_stalled_editor(self.driver, self.channel_id, video_id, handle),
+            )
+            return False
+
+        if reason == "no_ad_earnings":
+            from modules.ai_intelligence.video_indexer.src.studio_ask_indexer import (
+                execute_no_ad_reframe_and_appeal,
+            )
+            appeal_res = await execute_no_ad_reframe_and_appeal(
+                self.driver,
+                channel_id=self.channel_id,
+                channel_key=self.channel_key,
+                video_id=video_id,
+                content_type=getattr(self, "content_type", "short"),
+            )
+            results.setdefault("no_ad_appeals", {})[video_id] = appeal_res
+            logger.info(
+                "[SCHEDULER][NO-AD] %s Ask Studio reframe + Appeal outcome=%s",
+                video_id,
+                appeal_res.get("status"),
+                extra={"youtube_channel": self.channel_id},
+            )
+            reason, visual = scheduling_notice(self.driver, self.channel_id, video_id)
+            if not reason:
+                studio_step(
+                    self.channel_id,
+                    video_id,
+                    "editor_checked",
+                    lambda: observe_stalled_editor(self.driver, self.channel_id, video_id, handle),
+                )
+                return False
+            if appeal_res.get("ok"):
+                skip_reason = "no_ad_earnings_appeal_pending"
+                try:
+                    recheck_sec = max(300.0, float(os.getenv("YT_NO_AD_APPEAL_RECHECK_SEC", "14400")))
+                except ValueError:
+                    recheck_sec = 14400.0
+            else:
+                skip_reason = str(reason)
+                recheck_sec = 3600.0
+        else:
+            skip_reason = str(reason)
+            recheck_sec = None
+
+        studio_step(
+            self.channel_id,
+            video_id,
+            "notice_held",
+            lambda: observe_stalled_editor(self.driver, self.channel_id, video_id, handle),
+        )
+        results["skipped"].append({"video_id": video_id, "reason": skip_reason, "visual": visual})
+        try:
+            from .dae_vitals import record_archived_census_disposition
+            record_archived_census_disposition(
+                self.channel_key,
+                self.channel_id,
+                video_id,
+                "quarantined",
+                reason=skip_reason,
+                content_type=getattr(self, "content_type", "short"),
+                scheduler_mem_dir=getattr(self.tracker, "storage_dir", None),
+                recheck_after_seconds=recheck_sec,
+            )
+        except Exception:
+            pass
+        logger.info(
+            "[SCHEDULER] Unlisted candidate deferred reason=%s observation=%s",
+            skip_reason,
+            visual,
+            extra={"youtube_channel": self.channel_id},
+        )
+        return True
+
     async def _run_visibility_pass(
         self,
         target: str,
@@ -726,8 +891,10 @@ class YouTubeShortsScheduler:
             # selected IDs enter this pass; exact detail identity is checked later.
             selected_rows = [{'video_id': vid, 'title': request['stream_title']} for vid in video_ids]
         else:
-            if not self.dom.navigate_to_shorts_with_fallback(self.channel_id, target):
-                logger.error(f"[SCHEDULER] Failed to navigate to {target} Shorts")
+            ct = getattr(self, "content_type", "short")
+            nav_kw = {"content_type": ct} if ct != "short" else {}
+            if not self.dom.navigate_to_shorts_with_fallback(self.channel_id, target, **nav_kw):
+                logger.error(f"[SCHEDULER] Failed to navigate to {target} {ct}")
                 results["errors"].append({"error": f"Navigation to {target} Shorts failed"})
                 return True
             filter_state = self.dom.read_visibility_filter_state()
@@ -743,6 +910,30 @@ class YouTubeShortsScheduler:
             self.dom.set_page_size(50)
             await asyncio.sleep(1)
 
+            if (not self.dry_run and target == "UNLISTED" and video_ids is None
+                    and os.getenv("YT_RECONCILE_ELAPSED_SHORTS") == "1"
+                    and getattr(self, "_scheduled_inventory", None) and getattr(self, "_scheduled_handle", None)):
+                from .schedule_inventory import collect_unlisted_inventory
+                from modules.communication.livechat.src.operator_command_queue import (
+                    OperatorCommandQueue, get_unresolved_scheduling_claims,
+                )
+                from modules.communication.livechat.src.operator_video_policy_owner import archive_elapsed_schedule
+                stop = getattr(self, "stop_event", None)
+                receipt = collect_unlisted_inventory(self.dom, self.channel_id, should_stop=stop.is_set if stop else None)
+                if not receipt["complete"] or self.driver.current_window_handle != self._scheduled_handle:
+                    results["errors"].append({"error": "calendar_reconciliation_unverified"})
+                    return True
+                selected_rows = receipt["videos"]
+                queue = OperatorCommandQueue(None)
+                for claim in get_unresolved_scheduling_claims(self.channel_id):
+                    self._guard_stream_request()
+                    if self.driver.current_window_handle != self._scheduled_handle:
+                        results["errors"].append({"error": "calendar_owner_changed"})
+                        return True
+                    if claim["video_id"] in receipt["video_ids"] and archive_elapsed_schedule(
+                            queue, self.channel_id, claim, unlisted=receipt, scheduled=self._scheduled_inventory):
+                        self._unresolved_schedule_ids.discard(claim["video_id"])
+                        results.setdefault("elapsed_unlisted", []).append(claim["video_id"])
             if video_ids is not None:
                 selected_rows = await self._collect_selected_rows(target, video_ids, results)
                 if selected_rows is None:
@@ -752,34 +943,163 @@ class YouTubeShortsScheduler:
         # Process batches of videos until none remain under this filter.
         batch_num = 0
         total_processed = 0
+        ct_for_memex = getattr(self, "content_type", "short")
+        memex_dir = getattr(self.tracker, "storage_dir", None)
+        archived_census = None
+        from .dae_vitals import runtime_feature_default
+        trust_memex_census = runtime_feature_default("YT_TRUST_MEMEX_UNLISTED_CENSUS", True)
+        if (
+            trust_memex_census
+            and not self.dry_run
+            and target == "UNLISTED"
+            and video_ids is None
+            and getattr(self, "stream_schedule_request", None) is None
+        ):
+            try:
+                from .dae_vitals import load_archived_unlisted_census
+                archived_census = load_archived_unlisted_census(
+                    self.channel_key,
+                    self.channel_id,
+                    content_type=ct_for_memex,
+                    scheduler_mem_dir=memex_dir,
+                )
+                if archived_census and archived_census.get("eligible_videos"):
+                    logger.info(
+                        "[SCHEDULER][MEMEX] Loaded archived Unlisted census for %s (%d eligible, %d quarantined, age=%.0fs)",
+                        self.channel_key,
+                        len(archived_census["eligible_videos"]),
+                        len(archived_census.get("quarantined") or {}),
+                        archived_census.get("archive_age_seconds", 0.0),
+                    )
+            except Exception:
+                archived_census = None
 
         while True:
                 batch_num += 1
                 logger.info(f"[SCHEDULER] === BATCH {batch_num} ===")
 
                 # Step 2: Get videos for this batch under the active filter.
-                unlisted = selected_rows if selected_rows is not None else self._scrape_videos_for_visibility(target)
+                if selected_rows is not None:
+                    unlisted = list(selected_rows)
+                elif (
+                    batch_num == 1
+                    and archived_census is not None
+                    and archived_census.get("eligible_videos")
+                    and trust_memex_census
+                ):
+                    unlisted = list(archived_census["eligible_videos"])
+                    logger.info(
+                        f"[SCHEDULER][MEMEX] Trusting archived Unlisted pool ({len(unlisted)} eligible candidates)"
+                    )
+                else:
+                    unlisted = self._scrape_videos_for_visibility(target)
+                    if (
+                        not self.dry_run
+                        and target == "UNLISTED"
+                        and video_ids is None
+                        and getattr(self, "stream_schedule_request", None) is None
+                        and unlisted
+                    ):
+                        # Sample up to YT_RANDOM_EXTRA_PAGES additional pages when page 1 is dominated by one source stream
+                        try:
+                            from .dae_vitals import candidate_topic_cluster_key, save_archived_unlisted_census
+                            extra_pages = max(0, min(3, int(os.getenv("YT_RANDOM_EXTRA_PAGES", "2"))))
+                            clusters_p1 = {
+                                candidate_topic_cluster_key(v, self.channel_key, fallback_idx=idx)
+                                for idx, v in enumerate(unlisted)
+                            }
+                            if extra_pages > 0 and len(clusters_p1) <= 2 and hasattr(self.dom, "has_next_page") and self.dom.has_next_page():
+                                pages_walked = 0
+                                seen_vids = {v.get("video_id") for v in unlisted if v.get("video_id")}
+                                while pages_walked < extra_pages and self.dom.has_next_page():
+                                    self.dom.click_next_page()
+                                    await asyncio.sleep(1.0)
+                                    pages_walked += 1
+                                    more = self._scrape_videos_for_visibility(target)
+                                    for row in (more or ()):
+                                        rvid = row.get("video_id")
+                                        if rvid and rvid not in seen_vids:
+                                            seen_vids.add(rvid)
+                                            unlisted.append(row)
+                                logger.info(
+                                    "[SCHEDULER][DIVERSIFY] Sampled %d extra page(s) -> pool expanded to %d Unlisted candidates",
+                                    pages_walked,
+                                    len(unlisted),
+                                )
+                            save_archived_unlisted_census(
+                                self.channel_key,
+                                self.channel_id,
+                                unlisted,
+                                content_type=ct_for_memex,
+                                complete=not bool(hasattr(self.dom, "has_next_page") and self.dom.has_next_page()),
+                                scheduler_mem_dir=memex_dir,
+                            )
+                        except Exception as census_exc:
+                            logger.debug(f"[SCHEDULER][MEMEX] Census save/expand skipped: {census_exc}")
                 logger.info(f"[SCHEDULER] Found {len(unlisted)} {target} videos in batch {batch_num}")
 
                 if not unlisted:
                     if batch_num == 1:
                         results["message"] = f"No {target} videos found"
+                        if (not self.dry_run and target == "UNLISTED" and video_ids is None
+                                and results.get("visibility_targets") == ["UNLISTED"]):
+                            from .schedule_inventory import verified_empty_unlisted
+                            ct = getattr(self, "content_type", "short")
+                            empty_kw = {"content_type": ct} if ct != "short" else {}
+                            if verified_empty_unlisted(self.dom, self.channel_id, **empty_kw):
+                                results["unlisted_inventory"] = {"complete": True, "remaining": 0}
+                                try:
+                                    from .dae_vitals import save_archived_unlisted_census
+                                    save_archived_unlisted_census(
+                                        self.channel_key,
+                                        self.channel_id,
+                                        [],
+                                        content_type=ct_for_memex,
+                                        complete=True,
+                                        scheduler_mem_dir=memex_dir,
+                                    )
+                                except Exception:
+                                    pass
                     else:
                         results["message"] = f"All {target} videos processed after {batch_num - 1} batches"
                     logger.info(f"[SCHEDULER] No more {target} videos - continuous processing complete")
                     break
 
+                # Anti-clustering & candidate randomization (YT-DAE-S13d):
+                # Never schedule 10 clips of the same livestream/topic sequentially.
+                quarantined_map = (archived_census or {}).get("quarantined") if isinstance(archived_census, dict) else {}
+                allow_randomize_candidates = (
+                    (video_ids is None or getattr(self, "_randomize_candidates", False))
+                    and getattr(self, "stream_schedule_request", None) is None
+                    and runtime_feature_default("YT_SCHEDULE_RANDOMIZE_CANDIDATES", True)
+                )
+                if allow_randomize_candidates and len(unlisted) > 1:
+                    try:
+                        from .dae_vitals import diversify_unlisted_candidates
+                        unlisted = diversify_unlisted_candidates(
+                            unlisted,
+                            channel_key=self.channel_key,
+                            tracker=self.tracker,
+                            quarantined=quarantined_map,
+                        )
+                        logger.info(
+                            "[SCHEDULER][DIVERSIFY] Interleaved %d candidates across topic/source clusters",
+                            len(unlisted),
+                        )
+                    except Exception as div_exc:
+                        logger.debug(f"[SCHEDULER][DIVERSIFY] Candidate diversification skipped: {div_exc}")
+
                 # Step 4: Process each video in this batch
                 processed = 0
                 slots_exhausted = False  # 2026-01-29: Track if slots ran out (fixes infinite loop bug)
                 # max_videos=0 means unlimited (process all)
-                videos_to_process = unlisted if max_videos == 0 else unlisted[:max_videos - total_processed]
+                videos_to_process = unlisted if (max_videos == 0 or not self.dry_run) else unlisted[:max_videos - total_processed]
                 total_to_process = len(videos_to_process)
                 logger.info(f"[SCHEDULER] Processing {total_to_process} videos (max_videos={max_videos}, batch={batch_num})")
 
                 for video in videos_to_process:
                     self._guard_stream_request()
-                    if max_videos > 0 and processed >= max_videos:
+                    if max_videos > 0 and total_processed >= max_videos:
                         break
 
                     video_id = video.get("video_id")
@@ -793,8 +1113,16 @@ class YouTubeShortsScheduler:
                             results["skipped"].append({"video_id": video_id, "reason": "operator_policy_blocked"})
                             return True
 
+                    # MEMEX QUARANTINE FAST-SKIP: Do not re-open /video/<id>/edit for quarantined IDs
+                    if not self.dry_run and video_ids is None and isinstance(quarantined_map, dict) and video_id in quarantined_map:
+                        q_reason = (quarantined_map.get(video_id) or {}).get("reason") or "quarantined"
+                        logger.info(f"[SCHEDULER][MEMEX] Fast-skipping quarantined candidate {video_id} ({q_reason})")
+                        results["skipped"].append({"video_id": video_id, "reason": f"memex_quarantined:{q_reason}"})
+                        continue
+
                     # RESUME CAPABILITY: Skip already-scheduled videos
-                    if video_id in self.tracker.reservations:
+                    if (video_id in self.tracker.reservations
+                            or video_id in getattr(self, '_unresolved_schedule_ids', set())):
                         results['skipped'].append({'video_id': video_id, 'reason': 'schedule_outcome_unknown'})
                         continue
                     if video_id and self.tracker.is_video_scheduled(video_id):
@@ -840,6 +1168,20 @@ class YouTubeShortsScheduler:
                                             "reason": f"Content mismatch confirmed: {new_content_type} on {self.channel_key}",
                                             "classification": reclassification,
                                         })
+                                        if not self.dry_run:
+                                            try:
+                                                from .dae_vitals import record_archived_census_disposition
+                                                record_archived_census_disposition(
+                                                    self.channel_key,
+                                                    self.channel_id,
+                                                    video_id,
+                                                    "quarantined",
+                                                    reason=f"content_mismatch:{new_content_type}",
+                                                    content_type=ct_for_memex,
+                                                    scheduler_mem_dir=memex_dir,
+                                                )
+                                            except Exception:
+                                                pass
                                         continue
                                     # Reclassification passed - proceed with scheduling.
                                     logger.info(f"[SCHEDULER] [GATE] Reclassified as {new_content_type} - proceeding")
@@ -866,12 +1208,27 @@ class YouTubeShortsScheduler:
 
                     results['attempted_video_ids'].append(video_id)
                     try:
-                        # Get next available slot
-                        slot = self.tracker.get_next_available_slot(
-                            self.time_slots,
-                            self.max_per_day,
-                            channel_tz=self.channel_tz,
+                        # Get next available slot (randomized across multi-day window in routine live scheduling)
+                        use_random_slot = (
+                            not self.dry_run
+                            and (video_ids is None or getattr(self, "_randomize_slots", False))
+                            and getattr(self, "stream_schedule_request", None) is None
+                            and hasattr(self.tracker, "allocate_randomized_slot")
+                            and getattr(self.tracker, "calendar_ready", False) is True
+                            and runtime_feature_default("YT_SCHEDULE_RANDOMIZE_SLOTS", True)
                         )
+                        if use_random_slot:
+                            slot = self.tracker.allocate_randomized_slot(
+                                self.time_slots,
+                                self.max_per_day,
+                                channel_tz=self.channel_tz,
+                            )
+                        else:
+                            slot = self.tracker.get_next_available_slot(
+                                self.time_slots,
+                                self.max_per_day,
+                                channel_tz=self.channel_tz,
+                            )
 
                         if not slot:
                             logger.warning("[SCHEDULER] No available slots in date range - slots exhausted")
@@ -946,11 +1303,15 @@ class YouTubeShortsScheduler:
                             })
                             continue
 
+                        if (not is_private and request is None and await self._check_or_reframe_studio_notice(video_id, results)):
+                            continue
+
                         # Update metadata if requested
                         self.dom.begin_policy_edit(self.channel_id, video_id, allow_metadata=update_metadata)
                         self._guard_stream_request(self.dom._policy_edit())
                         self.dom._policy_timezone = self.channel_tz
                         self.dom._policy_calendar_required = True
+                        self.dom._policy_confirm_schedule = request is None and not is_private
                         def reserve_before_submit(session):
                             self._guard_stream_request(session)
                             self.tracker.reserve_slot(session.video_id, date_str, time_str, self.channel_tz)
@@ -971,17 +1332,44 @@ class YouTubeShortsScheduler:
 
                         # Schedule the video
                         self._guard_stream_request(self.dom._policy_edit())
+                        from modules.communication.livechat.src.studio_stall import studio_step
+                        from .video_policy import observe_stalled_editor
+                        tab = self.driver.current_window_handle
+                        studio_step(self.channel_id, video_id, "schedule_requested",
+                                    lambda vid=video_id, h=tab: observe_stalled_editor(self.driver, self.channel_id, vid, h))
                         success = self.dom.schedule_video(date_str, time_str)
 
                         if video_id in results['submitted_ids']:
+                            receipt = getattr(self.dom._policy_edit(), 'verified_schedule', None)
+                            if isinstance(receipt, dict) and receipt.get('video_id') == video_id:
+                                self.tracker.record_verified_schedule(receipt)
+                                try:
+                                    from .dae_vitals import record_archived_census_disposition
+                                    record_archived_census_disposition(
+                                        self.channel_key,
+                                        self.channel_id,
+                                        video_id,
+                                        "scheduled",
+                                        reason="verified_schedule",
+                                        content_type=ct_for_memex,
+                                        scheduler_mem_dir=memex_dir,
+                                    )
+                                except Exception:
+                                    pass
+                                studio_step(self.channel_id, video_id, "schedule_verified")
+                                if not any(row['video_id'] == video_id for row in results['scheduled']):
+                                    results['scheduled'].append(receipt)
+                                logger.info('[SCHEDULER] Confirmed saved slot for %s at %s Eastern',
+                                            video_id, receipt['schedule_et'], extra={"youtube_channel": self.channel_id})
                             results.setdefault('submission_attempts', []).append({
                                 'video_id': video_id, 'date': date_str, 'time': time_str,
-                                'outcome': 'unknown', 'workflow_returned': bool(success),
+                                'outcome': 'verified' if any(r['video_id'] == video_id for r in results['scheduled'])
+                                           else 'unknown', 'workflow_returned': bool(success),
                             })
-                            logger.info('[SCHEDULER] Schedule submitted; independent readback required')
-                            # A clean editor permits the next distinct clip, but does not
-                            # prove this schedule persisted. Its occupied slot stays reserved.
                             if not self.dom.schedule_editor_clean_after_submit():
+                                results['editor_hold'] = True
+                                results['hold_reason'] = (getattr(self.dom, '_schedule_readback_hold', None)
+                                                          or 'submission_readback_pending')
                                 return True
                         else:
                             results['errors'].append({'video_id': video_id,
@@ -1080,9 +1468,11 @@ class YouTubeShortsScheduler:
                     results["preview_scope"] = "first_visible_batch_per_visibility"
                     break
 
-                # Navigate back to the target-visibility Shorts list for next batch
-                logger.info(f"[SCHEDULER] Navigating back to {target} Shorts for next batch...")
-                if not self.dom.navigate_to_shorts_with_fallback(self.channel_id, target):
+                # Navigate back to the target-visibility Shorts/Videos list for next batch
+                ct = getattr(self, "content_type", "short")
+                nav_kw = {"content_type": ct} if ct != "short" else {}
+                logger.info(f"[SCHEDULER] Navigating back to {target} {ct} for next batch...")
+                if not self.dom.navigate_to_shorts_with_fallback(self.channel_id, target, **nav_kw):
                     logger.warning("[SCHEDULER] Could not navigate back, attempting back button...")
                     self.dom.click_back_to_shorts_list()
                 await asyncio.sleep(2)
@@ -1091,26 +1481,67 @@ class YouTubeShortsScheduler:
         # Pass completed normally (not aborted).
         return False
 
+    def _resume_routine_calendar(self):
+        """Use the saved tracker for ordinary runs, as before stream-selected batches."""
+        if os.getenv("YT_SCHEDULER_DO_SYNC", "false").lower() in ("1", "true", "yes"):
+            return False
+        from modules.communication.livechat.src.operator_command_queue import get_unresolved_scheduling_claims
+        pending = {row["video_id"] for row in get_unresolved_scheduling_claims(self.channel_id)}
+        if not pending.issubset(self.tracker.reservations):
+            return False
+        if self.tracker.resume_calendar(self.channel_tz) is not True:
+            return False
+        self._unresolved_schedule_ids = pending
+        self._calendar_hold_reason = self._scheduled_inventory = None
+        logger.info("[SCHEDULER] Resuming routine scheduling from the saved channel tracker")
+        return True
+
     async def _sync_scheduled_videos(self):
-        """Mandatory full calendar read before live allocation, selected or not."""
+        """Read Studio for selected batches, explicit sync or incomplete local history."""
+        self._calendar_hold_reason = None
+        self._unresolved_schedule_ids = set()
         try:
             from .content_page_scheduler import ContentPageScheduler
             from .schedule_inventory import qualified_inventory
             from modules.communication.livechat.src.operator_command_queue import get_unresolved_scheduling_claims
 
-            if ContentPageScheduler(self.driver, self.dom).navigate_to_scheduled(self.channel_key) is not True:
+            ct = getattr(self, "content_type", "short")
+            nav_kw = {"content_type": ct} if ct != "short" else {}
+            if ContentPageScheduler(self.driver, self.dom).navigate_to_scheduled(self.channel_key, **nav_kw) is not True:
                 return False
-            inventory = self.dom.read_scheduled_inventory(self.channel_id)
+            inventory = self.dom.read_scheduled_inventory(self.channel_id, **nav_kw)
             if not qualified_inventory(inventory, self.channel_id):
                 logger.warning("[SCHEDULER] Scheduled inventory incomplete; tracker sync refused")
                 return False
             covered = {v['video_id'] for v in inventory['videos']} | set(self.tracker.reservations)
-            if any(c['video_id'] not in covered for c in get_unresolved_scheduling_claims(self.channel_id)):
+            from .schedule_dba import elapsed_schedule_claims
+            claims = get_unresolved_scheduling_claims(self.channel_id)
+            self._unresolved_schedule_ids = {c['video_id'] for c in claims}
+            missing = [c for c in claims if c['video_id'] not in covered]
+            elapsed = elapsed_schedule_claims(self.channel_id, missing)
+            if any(c['video_id'] not in elapsed for c in missing) and ct != 'short':
+                sibling_cps = ContentPageScheduler(self.driver, self.dom)
+                if sibling_cps.navigate_to_scheduled(self.channel_key) is True:
+                    sibling_inv = self.dom.read_scheduled_inventory(self.channel_id)
+                    if qualified_inventory(sibling_inv, self.channel_id):
+                        covered |= {v['video_id'] for v in sibling_inv['videos']}
+                        missing = [c for c in claims if c['video_id'] not in covered]
+                        elapsed = elapsed_schedule_claims(self.channel_id, missing)
+                if sibling_cps.navigate_to_scheduled(self.channel_key, **nav_kw) is not True:
+                    return False
+            if elapsed:
+                logger.info('[SCHEDULER] %d past requests isolated from future allocation. '
+                            'Their video claims remain unresolved.', len(elapsed))
+            if any(c['video_id'] not in elapsed for c in missing):
+                self._calendar_hold_reason = 'legacy_unknown_schedule_slot'
                 logger.warning('[SCHEDULER] Legacy unknown schedule has no recoverable occupied slot')
                 return False
             if not self.tracker.sync_from_youtube(inventory['videos'], inventory=inventory):
                 return False
             self.tracker.bind_calendar_timezone(self.channel_tz)
+            self._scheduled_inventory = inventory
+            self._scheduled_handle = (self.driver.current_window_handle if elapsed
+                                      and os.getenv("YT_RECONCILE_ELAPSED_SHORTS") == "1" else None)
             return True
         except VerificationHandoff:
             raise
@@ -1125,6 +1556,7 @@ class YouTubeShortsScheduler:
         original_title: str,
         date_str: str,
         time_str: str,
+        rsi_enhance: bool = False,
     ):
         """Apply matched analyzer evidence, otherwise preserve existing metadata."""
         try:
@@ -1138,11 +1570,60 @@ class YouTubeShortsScheduler:
             original_description = session.original["description"]
             if not isinstance(original_description, str):
                 return False  # Cannot safely preserve an unread description.
+            ct = getattr(self, "content_type", "short") or "short"
+            ctx_kw: Dict[str, Any] = {}
+            if rsi_enhance:
+                ctx_kw["rsi_enhance"] = True
+            if ct != "short":
+                ctx_kw["content_type"] = ct
+            from modules.ai_intelligence.video_indexer.src.copy_review import seo_enhance_enabled
+            from .video_policy import is_highlight_title
+            orig_is_highlight = is_highlight_title(original_title)
+            if orig_is_highlight and not self.dry_run and getattr(self, "driver", None) is not None:
+                existing_idx = load_index_json(channel_key=self.channel_key, video_id=video_id)
+                from modules.ai_intelligence.video_indexer.src.studio_ask_indexer import (
+                    StudioAskIndexer,
+                    _extract_verified_reframe_payload,
+                )
+                if StudioAskIndexer._is_real_webdriver(self.driver) and not _extract_verified_reframe_payload(
+                    existing_idx or {}, video_id, self.channel_key
+                ):
+                    try:
+                        from modules.ai_intelligence.video_indexer.src.video_index_store import VideoIndexStore
+                        from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_id
+                        ask_owner = StudioAskIndexer(driver=self.driver)
+                        ask_owner._current_content_type = ct
+                        ask_res = await ask_owner.ask_about_video(
+                            video_id,
+                            channel_entry=get_channel_by_id(self.channel_id),
+                            channel_id=self.channel_id,
+                        )
+                        if ask_res.success:
+                            idx_store = VideoIndexStore(base_path=str(get_index_base_dir() / self.channel_key))
+                            idx_store.save_index(
+                                video_id,
+                                ask_owner._ask_result_to_index_data(
+                                    ask_res, channel_key=self.channel_key, content_type=ct
+                                ),
+                            )
+                            try:
+                                ask_owner._close_ask_studio_panel()
+                            except Exception:
+                                pass
+                    except Exception as ask_exc:
+                        logger.warning("[SCHEDULER][HIGHLIGHT] Ask Studio pre-schedule title/desc acquisition skipped for %s: %s", video_id, ask_exc)
+            inform_title_flag = (
+                os.getenv("YT_SCHEDULER_INDEX_INFORM_TITLE", "false").lower() in ("1", "true", "yes")
+                or seo_enhance_enabled()
+                or bool(rsi_enhance)
+                or orig_is_highlight
+            )
             ctx = build_index_metadata_context(
                 channel_key=self.channel_key, video_id=video_id,
                 original_title=original_title, base_description=original_description,
-                inform_title=os.getenv("YT_SCHEDULER_INDEX_INFORM_TITLE", "false").lower() in ("1", "true", "yes"),
+                inform_title=inform_title_flag,
                 enhance_description=os.getenv("YT_SCHEDULER_INDEX_ENHANCE_DESCRIPTION", "true").lower() in ("1", "true", "yes"),
+                **ctx_kw,
             )
             if ctx is None:
                 logger.info("[SCHEDULER] index_context=missing_or_ineligible for %s", video_id)
@@ -1152,8 +1633,36 @@ class YouTubeShortsScheduler:
                 self.dom.edit_title(ctx.new_title)
             if ctx.new_description != original_description:
                 self.dom.edit_description(ctx.new_description)
+            if (ct == "short"
+                    and os.getenv("YT_SHORTS_RELATED_VIDEO_ENABLED", "0").strip().lower() in {"1", "true", "yes", "on"}
+                    and hasattr(self.dom, "link_short_related_video")):
+                try:
+                    from modules.ai_intelligence.video_indexer.src.copy_review import select_related_longform_video
+                    short_idx = load_index_json(channel_key=self.channel_key, video_id=video_id)
+                    rel = select_related_longform_video(
+                        self.channel_key, video_id, short_idx, short_title=ctx.new_title or original_title
+                    )
+                    if isinstance(rel, dict) and rel.get("related_video_id"):
+                        if self.dom.link_short_related_video(rel["related_video_id"], rel.get("related_title", "")):
+                            logger.info(
+                                "[SCHEDULER] Linked Short %s -> Long-Form Related Video %s",
+                                video_id,
+                                rel["related_video_id"],
+                            )
+                except Exception as rel_exc:
+                    logger.debug("[SCHEDULER] Related video hook skipped for %s: %s", video_id, rel_exc)
+            if os.getenv("YT_SCHEDULER_VERIFY_MODE", "none").strip().lower() == "wre-tars":
+                from .video_policy import PreSaveAuditBlocked, observe_editor_fields
+                handle = getattr(session, "window_handle", None) or getattr(self.driver, "current_window_handle", None)
+                verdict = observe_editor_fields(self.driver, self.channel_id, video_id, handle)
+                logger.info("[SCHEDULER] UI-TARS editor field check for %s: %s", video_id, verdict)
+                if verdict in {"title_empty", "description_empty", "both_empty"}:
+                    raise PreSaveAuditBlocked("presave_audit:ui_tars_" + verdict)
             return True
         except Exception as exc:
+            from .video_policy import PreSaveAuditBlocked
+            if isinstance(exc, PreSaveAuditBlocked):
+                raise
             logger.warning("[SCHEDULER] Metadata update failed: %s", exc)
             return False
 
@@ -1521,7 +2030,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="YouTube Shorts Scheduler")
     parser.add_argument(
         "channel",
-        choices=["move2japan", "undaodu", "foundups", "antifafm"],
+        choices=sorted(CHANNELS),
         help="Channel to schedule for",
     )
     parser.add_argument(

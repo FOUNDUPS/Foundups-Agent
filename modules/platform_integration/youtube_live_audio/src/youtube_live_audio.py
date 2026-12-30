@@ -428,13 +428,35 @@ class VideoArchiveExtractor:
             logger.info(f"[ARCHIVE] Using cached audio: {video_id}")
             return self._load_wav(cache_path)
 
+        # Check local PC video_cache first (0 network latency; supports local Studio/Takeout exports)
+        local_video_cache_dir = Path("memory/video_cache")
+        for ext in (".mp4", ".mkv", ".webm", ".m4a", ".mov"):
+            local_media = local_video_cache_dir / f"{video_id}{ext}"
+            if local_media.is_file() and local_media.stat().st_size > 0:
+                try:
+                    logger.info(f"[ARCHIVE] Extracting 16kHz WAV from local video_cache: {local_media}")
+                    subprocess.run(
+                        [
+                            "ffmpeg", "-y", "-i", str(local_media),
+                            "-f", "wav", "-ac", "1",
+                            "-ar", str(self.config.sample_rate_hz),
+                            str(cache_path),
+                        ],
+                        capture_output=True,
+                        check=True,
+                    )
+                    return self._load_wav(cache_path)
+                except Exception as local_exc:
+                    logger.warning(f"[ARCHIVE] Local video_cache ffmpeg failed for {video_id}: {local_exc}")
+
         video_url = f"https://www.youtube.com/watch?v={video_id}"
         logger.info(f"[ARCHIVE] Extracting audio from: {video_id}")
 
         try:
-            # Download to temp file
+            # Reserve temp path and unlink 0-byte placeholder so yt-dlp does not skip download
             with tempfile.NamedTemporaryFile(suffix='.m4a', delete=False) as temp_audio:
                 temp_path = temp_audio.name
+            Path(temp_path).unlink(missing_ok=True)
 
             ydl_opts = {
                 'quiet': True,
@@ -442,6 +464,8 @@ class VideoArchiveExtractor:
                 # More flexible format: try m4a, then any audio, then best overall
                 'format': 'bestaudio[ext=m4a]/bestaudio/best',
                 'outtmpl': temp_path,
+                'overwrites': True,
+                'js_runtimes': {'node': {}},
                 'postprocessors': [],  # No post-processing, we'll use ffmpeg
             }
 

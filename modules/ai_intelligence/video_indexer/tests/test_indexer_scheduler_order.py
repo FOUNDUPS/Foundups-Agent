@@ -1,12 +1,7 @@
-"""
-Guard test: the auto_moderator scheduler order is comments -> index -> schedule.
+"""Scheduling and its handoff precede routine indexing and comments.
 
-Phase 1 does NOT change the scheduler. This static assertion documents and
-locks the existing PHASE 1 (comments) -> PHASE 2 (video indexing) ->
-PHASE 3 (shorts scheduling) ordering so a future regression (index AFTER
-schedule) is caught. Re-ordering is deferred to INDEX_BEFORE_SHORTS_SCHEDULE_PHASE3.
-
-This reads source text only - no live YouTube, no browser, no network.
+The numbered phase labels are stable for readers of historic logs.
+Runtime order and uncertain saves are covered by test_browser_loop_phase2_indexing.
 """
 
 from pathlib import Path
@@ -26,30 +21,17 @@ def _dae_source() -> str:
     return dae.read_text(encoding="utf-8", errors="ignore")
 
 
-def test_comments_then_index_then_schedule_order():
-    src = _dae_source()
-
-    comments_marker = "PHASE 1: COMMENT ENGAGEMENT"
-    index_marker = "PHASE 2: VIDEO INDEXING"
-    schedule_marker = "PHASE 3: SHORTS SCHEDULING"
-
-    i_comments = src.find(comments_marker)
-    i_index = src.find(index_marker)
-    i_schedule = src.find(schedule_marker)
-
-    assert i_comments != -1, "comment-engagement phase marker missing"
-    assert i_index != -1, "video-indexing phase marker missing"
-    assert i_schedule != -1, "shorts-scheduling phase marker missing"
-
-    # comments -> index -> schedule  (NOT comments -> schedule -> index)
-    assert i_comments < i_index < i_schedule
+def test_schedule_then_index_then_comments_order():
+    loop = _dae_source().split("async def _browser_engagement_loop", 1)[1]
+    scheduling = loop.index("PHASE 3: SHORTS SCHEDULING")
+    indexing = loop.index("PHASE 2: VIDEO INDEXING")
+    comments = loop.index("PHASE 1: COMMENT ENGAGEMENT")
+    assert scheduling < indexing < comments
 
 
-def test_indexing_invoked_before_scheduler_call():
-    """The run_video_indexing_cycle call precedes the shorts scheduler launch."""
-    src = _dae_source()
-    i_index_call = src.find("run_video_indexing_cycle(browser=browser_name)")
-    i_sched_call = src.find("run_multi_channel_scheduler")
-    assert i_index_call != -1
-    assert i_sched_call != -1
-    assert i_index_call < i_sched_call
+def test_scheduling_handoff_precedes_routine_indexing():
+    loop = _dae_source().split("async def _browser_engagement_loop", 1)[1]
+    scheduling = loop.index("run_multi_channel_scheduler, browser=browser_name")
+    handoff = loop.index("results.get('operator_handoff_required')", scheduling)
+    indexing = loop.index("await run_video_indexing_cycle(browser=browser_name)")
+    assert scheduling < handoff < indexing

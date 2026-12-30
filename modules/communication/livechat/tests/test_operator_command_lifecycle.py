@@ -220,6 +220,7 @@ async def test_runtime_owner_waits_through_repeated_cancellation(lifecycle, runt
 @pytest.mark.parametrize('mode', ['timeout', 'cancel'])
 async def test_ordinary_phase3_waits_for_owned_scheduler_worker(monkeypatch, mode):
     from modules.communication.livechat.src.engagement_lifecycle import _await_owned_completion
+    from modules.communication.livechat.src.studio_stall import report_stall
 
     tree = ast.parse(_SOURCE.read_text(encoding='utf-8'))
     method = next(node for node in ast.walk(tree) if isinstance(node, ast.AsyncFunctionDef)
@@ -240,6 +241,7 @@ async def test_ordinary_phase3_waits_for_owned_scheduler_worker(monkeypatch, mod
 
     monkeypatch.setattr(asyncio, 'to_thread', worker)
     namespace = {'asyncio': asyncio, '_await_owned_completion': _await_owned_completion,
+                 'report_stall': report_stall, 'stall_episodes': {},
                  'stream_requests': [], 'run_multi_channel_scheduler': object(), 'browser_name': 'chrome',
                  'max_shorts': 1, 'scheduler_stop_event': stop, 'phase3_timeout': .01 if mode == 'timeout' else 10,
                  'logger': logging.getLogger(__name__), 'tag': 'OFFLINE'}
@@ -261,6 +263,7 @@ async def test_ordinary_phase3_waits_for_owned_scheduler_worker(monkeypatch, mod
                 await running
         else:
             await running
+    assert ('scheduling' in namespace['stall_episodes']) == (mode == 'timeout')
 
 
 @pytest.mark.asyncio

@@ -153,3 +153,53 @@ async def test_chrome_loop_skips_phase2_when_indexing_disabled():
     await _run_one_cycle("chrome", indexing_enabled=False, mock_indexing_cycle=mock_cycle)
 
     mock_cycle.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("outcome", ["verified", "missing", "unrelated", "blocked"])
+async def test_verified_scheduling_precedes_indexing_and_comments(monkeypatch, outcome):
+    from modules.platform_integration.youtube_shorts_scheduler.scripts import launch
+    from modules.ai_intelligence.video_indexer.src import studio_ask_indexer
+    from modules.communication.livechat.src import auto_moderator_dae
+    seen = []
+    dae = _make_dae()
+    dae._live_chat_active = dae._live_stream_pending = False
+    dae._shorts_scheduler_available = True
+    dae._comments_halted = lambda *args: False
+    dae.multi_channel_coordinator._comments_halt.return_value = False
+    for name, value in dict(_ISOLATE_PHASE2_ENV, YT_COMMENTS_ENABLED="true",
+                            YT_SHORTS_SCHEDULING_ENABLED="true", YT_VIDEO_INDEXING_ENABLED="true").items():
+        monkeypatch.setenv(name, value)
+    owner, vid = "UC" + "a" * 22, "a" * 11
+    def schedule(**kwargs):
+        seen.append("schedule")
+        saved = [{"video_id": vid if outcome == "verified" else "b" * 11, "channel_id": owner,
+                  "independent": True}] if outcome in ("verified", "unrelated") else []
+        row = dict(channel_id=owner, requested_channel_id=owner, total_errors=0, total_scheduled=1,
+                   status="blocked" if outcome == "blocked" else "verified",
+                   scheduled=saved, submitted_ids=[] if outcome == "blocked" else [vid],
+                   saved_state_verified=True, unlisted_inventory={"complete": True, "remaining": 0})
+        return {"planned_channels": ["sample"], "channels": {"sample": row}}
+    async def index(**kwargs):
+        seen.append("index")
+        return {"planned_passes": {owner: ["short"]}, "channels": {owner: {"channel_id": owner,
+                "passes": {"short": {"channel_id": owner, "content_type": "short",
+                "complete_for_visible_catalog": True}}}}}
+    async def comments(**kwargs):
+        seen.append("comments")
+        return 0
+    async def stop(*args, **kwargs):
+        raise asyncio.CancelledError
+    monkeypatch.setattr(launch, "run_multi_channel_scheduler", schedule)
+    monkeypatch.setattr(studio_ask_indexer, "run_video_indexing_cycle", index)
+    monkeypatch.setattr(auto_moderator_dae, "get_activity_router", MagicMock())
+    monkeypatch.setattr(dae.multi_channel_coordinator, "run_browser_engagement", comments)
+    monkeypatch.setattr(asyncio, "sleep", stop)
+    try:
+        await dae._browser_engagement_loop(browser_name="edge", runner=MagicMock(), max_comments=0,
+                                            mode="test", interval_minutes=10,
+                                            browser_lock=None, scheduler_stop_event=None)
+    except asyncio.CancelledError:
+        pass
+    assert seen == (["schedule", "index", "comments"] if outcome == "verified" else ["schedule"])
+    assert dae._shorts_total_scheduled == int(outcome == "verified")

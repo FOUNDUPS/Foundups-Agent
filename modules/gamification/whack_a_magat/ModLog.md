@@ -1,5 +1,14 @@
 # ModLog — MAGADOOM Whack-a-Magat Autonomous DAE
 
+## `!trump` & `/trump` Source-Backed Educational Public-Record Fact Quiz Expansion (2026-12-26)
+
+**WSP References**: WSP 15, WSP 22, WSP 50, WSP 84, WSP 97 (`MAGADOOM-TRUMP-QUIZ-20261226`)
+
+- **Source-Backed Corpus (`config/trump_quiz_bank.csv`)**: Added 18 `REVIEW_APPROVED` UTF-8 RFC4180 public-record items (`TR-EP-001..005`, `TR-BIZ-001..003`, `TR-HS-001..002`, `TR-LAW-001..003`, `TR-CRYP-001` `$TRUMP` ~99% drawdown, `TR-CRYP-002` `WLFI` ~95%+ drawdown, `TR-CLEM-001` Proclamation 10887 ~1,500 Jan. 6 pardons + 14 commutations, `TR-BIO-001` 3 marriages / 2 divorces civil record, `TR-REL-001` July 18, 2015 Family Leadership Summit forgiveness statement vs. New Testament repentance).
+- **Fail-Closed Loader & `<=200`-Char LiveChat Formatting (`src/quiz_engine.py`)**: Added `QuizEngine.validate_trump_quiz_csv` (rejecting unapproved rows, formula-injection prefixes, non-`https://` sources, and duplicate IDs), `handle_trump_quiz_command`, `@mention`-budget-aware `<=200`-char compact questions and `[Ref: TR-...]` answer explanations, non-repeating consecutive per-user question selection, and active-session preservation on out-of-range answers.
+
+---
+
 ## Managing Director Bypass Gates in invite_distributor.py (2026-03-07)
 
 **WSP References**: WSP 64 (Permission Verification), WSP 77 (Agent Coordination)

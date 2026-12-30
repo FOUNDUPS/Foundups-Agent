@@ -170,6 +170,54 @@ accounts:
         typing_speed: "normal"
         profile_dir: "data/chrome_profiles/x_geozeai"
 
+    antifafm:
+      username: "antifaFM"
+      display_name: "antifaFM Radio"
+      credentials_key: "X_ANTIFAFM"
+      posting_rules:
+        - event_type: "youtube_live"
+        - event_type: "video_release"
+      anti_detection:
+        typing_speed: "normal"
+        profile_dir: "data/chrome_profiles/x_antifafm"
+
+  facebook:
+    foundups:
+      page_key: "foundups"
+      display_name: "FoundUps"
+      credentials_key: "FACEBOOK_PAGE_TOKEN_FOUNDUPS"
+      posting_rules:
+        - event_type: "youtube_live"
+        - event_type: "video_release"
+        - event_type: "announcement"
+    undaodu:
+      page_key: "undaodu"
+      display_name: "UnDaoDu"
+      credentials_key: "FACEBOOK_PAGE_TOKEN_UNDAODU"
+      posting_rules:
+        - event_type: "youtube_live"
+        - event_type: "video_release"
+    move2japan:
+      page_key: "move2japan"
+      display_name: "Move2Japan"
+      credentials_key: "FACEBOOK_PAGE_TOKEN_MOVE2JAPAN"
+      posting_rules:
+        - event_type: "youtube_live"
+        - event_type: "video_release"
+    antifafm:
+      page_key: "antifafm"
+      display_name: "antifaFM"
+      credentials_key: "FACEBOOK_PAGE_TOKEN_ANTIFAFM"
+      posting_rules:
+        - event_type: "youtube_live"
+        - event_type: "video_release"
+    hornethunter:
+      page_key: "hornethunter"
+      display_name: "HornetHunter.com"
+      credentials_key: "FACEBOOK_PAGE_TOKEN_HORNETHUNTER"
+      posting_rules:
+        - event_type: "video_release"
+
 # Event routing rules - which accounts post for which events
 event_routing:
   youtube_live:
@@ -177,7 +225,19 @@ event_routing:
       - "foundups_company"
     x_twitter:
       - "foundups"
-      # - "geozeai"  # Uncomment to also post from GeozeAi
+    facebook:
+      - "foundups"
+
+  video_release:
+    linkedin:
+      - "undaodu_page"
+      - "foundups"
+    x_twitter:
+      - "foundups"
+      - "geozeai"
+    facebook:
+      - "undaodu"
+      - "foundups"
 
   git_push:
     linkedin:

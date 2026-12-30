@@ -121,6 +121,55 @@ class WREAutoResearcher:
     Orchestrates the autonomous ROC optimization loop using an injected IGitRunner.
     """
 
+    @staticmethod
+    def review_studio_repair_route(ticket, directed):
+        """Describe the observed repair and ask the existing gateway for evaluation candidates."""
+        from modules.ai_intelligence.ai_gateway.src.model_intelligence_catalog import build_canonical_model_catalog
+        from modules.ai_intelligence.ai_gateway.src.model_intelligence_selection import ModelTaskRequirements, select_models_for_task
+        from modules.infrastructure.wre_core.src.repair_operation_contract import RepairOperationState
+
+        job = directed.job
+        route = {
+            "ticket_id": ticket, "improvement_job_id": job.job_id,
+            "repair_state": RepairOperationState.OBSERVED.value, "direction": directed.direction.value,
+            "ready_to_advance": directed.ready_to_advance, "dry_run": job.dry_run,
+            "next_required_evidence": "failure_reproduction", "builder_run_receipt": None,
+            "independent_verifier_receipt": None, "retained_repair_receipt": None,
+        }
+        # Selection is for an isolated evaluation only. The worker's own
+        # benchmark and independent verifier decide whether the repair earned credit.
+        catalog = build_canonical_model_catalog()
+        candidates = {}
+        for family in ("local_code", "coding"):
+            selected = select_models_for_task(catalog, ModelTaskRequirements(task_family=family))
+            candidates[family] = {"decision": selected.decision.value,
+                                  "model_ids": list(selected.selected_model_ids),
+                                  "selection_receipt_id": selected.receipt_id,
+                                  "purpose": selected.requirements.purpose.value}
+        route["evaluation_candidates"] = candidates
+        route["catalog_snapshot_id"] = catalog.snapshot_id
+        return route
+
+    @staticmethod
+    def review_studio_history(observation, earlier_tasks):
+        """Compare local DAE episodes on the same browser, channel, step and cause."""
+        from modules.communication.livechat.src.studio_stall import validate_stall
+
+        if validate_stall(observation) is None:
+            raise ValueError("invalid_studio_review_observation")
+        keys = ("browser", "channel", "phase", "reason", "outcome")
+        related = []
+        for task in earlier_tasks:
+            previous = validate_stall(task.get("observation")) if isinstance(task, dict) else None
+            if (previous and previous["observed_at"] < observation["observed_at"]
+                    and all(previous[key] == observation[key] for key in keys)
+                    and isinstance(task.get("ticket_id"), str)):
+                related.append((previous["observed_at"], task["ticket_id"]))
+        submitted, verified = observation["submitted"], observation["verified"]
+        outstanding = None if submitted is None or verified is None else max(0, submitted - verified)
+        return {"prior_matching_episodes": len(related), "last_related_ticket": max(related)[1] if related else None,
+                "unverified_submission_lower_bound": outstanding, "repair_verified": False}
+
     def __init__(
         self,
         target_path: Path,

@@ -18,7 +18,14 @@ Usage:
 
 import logging
 from typing import Optional, List
-from modules.infrastructure.shared_utilities.youtube_channel_registry import group_channels_by_browser, get_channel_by_key
+from modules.infrastructure.shared_utilities import youtube_channel_registry as _yt_registry
+from modules.infrastructure.shared_utilities.youtube_channel_registry import (
+    get_channel_by_key,
+    get_channels,
+    get_channels_readonly,
+    group_channels_by_browser,
+    registry_signature,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -31,15 +38,34 @@ except ImportError:
     run_dae_preflight = None
 
 def _build_browser_channels() -> dict:
-    grouped = group_channels_by_browser(role="shorts")
-    return {
-        "chrome": [ch["key"] for ch in grouped.get("chrome", [])],
-        "edge": [ch["key"] for ch in grouped.get("edge", [])],
-    }
+    grouped = {"chrome": [], "edge": []}
+    for ch in get_channels_readonly(role="shorts"):
+        browser = (ch.get("browser") or {}).get("comment_browser", "chrome")
+        grouped.setdefault(browser, []).append(ch["key"])
+    return grouped
 
 
-# Browser-channel mappings for rotation (registry-driven)
+# Browser-channel mappings for rotation (registry-driven, hot-reloaded on youtube_channels.json edit)
 BROWSER_CHANNELS = _build_browser_channels()
+_LAST_BROWSER_REGISTRY_PATH = str(_yt_registry._REGISTRY_PATH)
+_LAST_BROWSER_REGISTRY_SIG = registry_signature()
+
+
+def _get_browser_channels() -> dict:
+    """Refresh BROWSER_CHANNELS in-place only when the active youtube_channels.json changes on disk."""
+    global _LAST_BROWSER_REGISTRY_PATH, _LAST_BROWSER_REGISTRY_SIG
+    cur_path = str(_yt_registry._REGISTRY_PATH)
+    sig = registry_signature()
+    if cur_path != _LAST_BROWSER_REGISTRY_PATH:
+        _LAST_BROWSER_REGISTRY_PATH = cur_path
+        _LAST_BROWSER_REGISTRY_SIG = sig
+        return BROWSER_CHANNELS
+    if sig != _LAST_BROWSER_REGISTRY_SIG:
+        _LAST_BROWSER_REGISTRY_SIG = sig
+        fresh = _build_browser_channels()
+        BROWSER_CHANNELS.clear()
+        BROWSER_CHANNELS.update(fresh)
+    return BROWSER_CHANNELS
 
 BROWSER_PORTS = {
     "chrome": 9222,
@@ -71,7 +97,28 @@ import time as _time
 from pathlib import Path
 
 _SCHEDULE_CACHE_PATH = Path(__file__).resolve().parent.parent / "memory" / "channel_schedule_cache.json"
-_SKIP_COOLDOWN_SECONDS = int(os.getenv("YT_SCHEDULE_SKIP_COOLDOWN", "1800"))  # 30 min default
+_SKIP_COOLDOWN_SECONDS = int(os.getenv("YT_SCHEDULE_SKIP_COOLDOWN", "1800"))  # 30 min base
+_MAX_EMPTY_COOLDOWN_SECONDS = int(os.getenv("YT_EMPTY_CHANNEL_MAX_COOLDOWN", "14400"))  # 4h cap for repeated empty audits
+
+
+def _extract_studio_channel_id(url: object) -> Optional[str]:
+    """Extract the `UC...` channel ID from a channel-scoped YouTube Studio URL, or None."""
+    if not isinstance(url, str) or not url.strip():
+        return None
+    from urllib.parse import urlsplit
+    parts = [p for p in urlsplit(url.strip()).path.split("/") if p]
+    if len(parts) >= 2 and parts[0] == "channel" and parts[1].startswith("UC"):
+        return parts[1]
+    return None
+
+
+def _can_restore_origin_without_account_split(origin_url: object, current_url: object) -> bool:
+    """Allow raw `driver.get(origin_url)` only when it will not split Studio Brand-Account cookies."""
+    origin_cid = _extract_studio_channel_id(origin_url)
+    current_cid = _extract_studio_channel_id(current_url)
+    if origin_cid and current_cid and origin_cid != current_cid:
+        return False
+    return True
 
 
 def _load_schedule_cache() -> dict:
@@ -85,7 +132,7 @@ def _load_schedule_cache() -> dict:
 
 
 def _save_schedule_cache(cache: dict) -> None:
-    """Persist the per-channel scheduling cache."""
+    """Persist the per-channel scheduling cache and refresh the WSP 15 DAE Memex."""
     try:
         _SCHEDULE_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
         _SCHEDULE_CACHE_PATH.write_text(
@@ -93,38 +140,88 @@ def _save_schedule_cache(cache: dict) -> None:
         )
     except Exception as e:
         print(f"[CACHE] Warning: could not save schedule cache: {e}")
+    try:
+        from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+            refresh_all_channels_memex,
+        )
+        refresh_all_channels_memex(persist=True)
+    except Exception:
+        pass
+
+
+def _channel_empty_cooldown_seconds(entry: Optional[dict]) -> float:
+    """Adaptive exponential backoff (30m -> 1h -> 2h -> 4h) for channels repeatedly auditing at 0 unlisted videos."""
+    base = float(_SKIP_COOLDOWN_SECONDS)
+    max_cd = max(base, float(_MAX_EMPTY_COOLDOWN_SECONDS))
+    if not isinstance(entry, dict):
+        return base
+    try:
+        streak = max(1, int(entry.get("consecutive_empty_passes", 1) or 1))
+    except (TypeError, ValueError):
+        streak = 1
+    return min(max_cd, base * (2 ** min(streak - 1, 6)))
+
+
+def _is_verified_empty_channel(channel_key: str, cache: Optional[dict], *, channel_id: str = None) -> bool:
+    """True when the latest verified catalog audit confirmed 0 unlisted videos for this exact channel_id."""
+    if not isinstance(cache, dict):
+        return False
+    entry = cache.get(channel_key)
+    if not isinstance(entry, dict):
+        return False
+    expected = channel_id or (get_channel_by_key(channel_key) or {}).get("id")
+    if not expected or entry.get("channel_id") != expected or entry.get("inventory_complete") is not True:
+        return False
+    return entry.get("last_unlisted_count", -1) == 0
 
 
 def _should_skip_channel(channel_key: str, cache: dict, *, channel_id: str = None) -> bool:
     """
-    Return True if this channel had 0 unlisted videos on the last cycle
-    AND the cooldown hasn't expired yet.
+    Return True if this channel is currently in its WSP 15 complete-channel timeout (6h -> 12h),
+    OR had 0 unlisted videos on the last cycle and its adaptive empty-audit cooldown hasn't expired yet.
 
     Channels that had videos (even if all were already-scheduled "skips")
-    are NEVER skipped — new uploads could appear at any time.
+    are NEVER skipped unless explicitly placed in complete-channel timeout.
     """
-    entry = cache.get(channel_key)
-    if not entry:
-        return False  # Never checked → must process
-    expected = channel_id or (get_channel_by_key(channel_key) or {}).get("id")
-    if not expected or entry.get("channel_id") != expected or entry.get("inventory_complete") is not True:
+    try:
+        from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+            is_channel_in_complete_timeout,
+        )
+        in_to, _ = is_channel_in_complete_timeout(channel_key, channel_id=channel_id)
+        if in_to:
+            return True
+    except Exception:
+        pass
+    if not _is_verified_empty_channel(channel_key, cache, channel_id=channel_id):
         return False
-
-    last_unlisted = entry.get("last_unlisted_count", -1)
+    entry = cache.get(channel_key) or {}
     last_ts = entry.get("last_checked_ts", 0)
     elapsed = _time.time() - last_ts
-
-    if last_unlisted == 0 and elapsed < _SKIP_COOLDOWN_SECONDS:
-        return True  # Empty channel, still within cooldown
-    return False
+    return elapsed < _channel_empty_cooldown_seconds(entry)
 
 
 def _record_channel_result(channel_key: str, cache: dict, unlisted_count: int, skipped_count: int,
                            *, channel_id: str = None, inventory_complete: bool = False) -> None:
-    """Record this cycle's result for future pre-checks."""
+    """Record this cycle's result and update consecutive_empty_passes for adaptive backoff."""
+    resolved_id = channel_id or (get_channel_by_key(channel_key) or {}).get("id")
+    prev = cache.get(channel_key) if isinstance(cache, dict) else None
+    prev_streak = 0
+    if isinstance(prev, dict) and prev.get("channel_id") == resolved_id:
+        try:
+            prev_streak = max(0, int(prev.get("consecutive_empty_passes", 0) or 0))
+        except (TypeError, ValueError):
+            prev_streak = 0
+    if inventory_complete is True and unlisted_count == 0:
+        streak = prev_streak + 1
+    elif unlisted_count > 0:
+        streak = 0
+    else:
+        streak = prev_streak
     cache[channel_key] = {
-        "channel_id": channel_id or (get_channel_by_key(channel_key) or {}).get("id"),
+        "channel_id": resolved_id,
         "inventory_complete": inventory_complete is True,
+        "settled_empty": inventory_complete is True and unlisted_count == 0,
+        "consecutive_empty_passes": streak,
         "last_unlisted_count": unlisted_count,
         "last_skipped_count": skipped_count,
         "last_checked_ts": _time.time(),
@@ -169,6 +266,81 @@ def _record_channel_result(channel_key: str, cache: dict, unlisted_count: int, s
 # cross-pass contamination. Thread safety: the channel rotation loop is single-threaded
 # per browser pass so a module-level dict is sufficient.
 _pass_video_ranking: "dict[str, list]" = {}
+
+
+def _refill_rotation(channels, target, *, schedule_cache: Optional[dict] = None):
+    """Prioritize least-stocked active calendars while demoting verified 0-unlisted channels and
+    tie-breaking by cached unlisted backlog (so high-backlog channels like Move2Japan outrank idle peers)."""
+    if target <= 0:
+        return list(channels), {}
+    from modules.communication.livechat.src.operator_command_queue import get_unresolved_scheduling_claims
+    from modules.platform_integration.youtube_shorts_scheduler.src.schedule_tracker import ScheduleTracker
+    include_uploads = os.getenv("YT_VIDEO_PROCESSING_ENABLED", "false").lower() in ("1", "true", "yes")
+    observed = {}
+    native_by_key = {}
+    for key in dict.fromkeys(channels):
+        try:
+            channel = get_channel_by_key(key)
+            native = channel["id"]
+            native_by_key[key] = native
+            # Both browser workers and the command watcher share the manifest lock.
+            # Retry a busy read only. No edit or reservation runs in this loop.
+            for attempt in range(4):
+                try:
+                    claims = get_unresolved_scheduling_claims(native)
+                    break
+                except TimeoutError:
+                    if attempt == 3:
+                        raise
+                    _time.sleep(0.05 * (attempt + 1))
+            unresolved_ids = {q["video_id"] for q in claims}
+            shorts_count = ScheduleTracker(native).confirmed_future_count(
+                channel["timezone"], unresolved=unresolved_ids
+            )
+            upload_count = 0
+            if include_uploads and "upload" in (channel.get("content_types") or ()):
+                up_tracker = ScheduleTracker(native, content_type="upload")
+                if up_tracker.tracker_file.exists():
+                    up_confirmed = up_tracker.confirmed_future_count(
+                        channel["timezone"], unresolved=unresolved_ids
+                    )
+                    if up_confirmed is not None:
+                        upload_count = up_confirmed
+            observed[key] = None if shorts_count is None else (shorts_count + upload_count)
+        except Exception as exc:
+            logger.info("[ROTATION] Future inventory unknown for %s (%s)", key, type(exc).__name__)
+            observed[key] = None
+        logger.info("[ROTATION] %s confirmed_future=%s minimum=%d", key, observed[key], target)
+
+    def _in_complete_timeout(key, native):
+        try:
+            from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                is_channel_in_complete_timeout,
+            )
+            in_to, _ = is_channel_in_complete_timeout(key, channel_id=native)
+            return bool(in_to)
+        except Exception:
+            return False
+
+    if not isinstance(schedule_cache, dict) or not schedule_cache:
+        return sorted(
+            channels,
+            key=lambda key: (1 if _in_complete_timeout(key, native_by_key.get(key)) else 0, min(observed[key] or 0, target)),
+        ), observed
+
+    def _workload_key(key):
+        native = native_by_key.get(key)
+        is_empty = _is_verified_empty_channel(key, schedule_cache, channel_id=native) or _in_complete_timeout(key, native)
+        entry = schedule_cache.get(key) if isinstance(schedule_cache.get(key), dict) else {}
+        cached_unlisted = 0
+        if native and entry.get("channel_id") == native:
+            try:
+                cached_unlisted = max(0, int(entry.get("last_unlisted_count", 0) or 0))
+            except (TypeError, ValueError):
+                cached_unlisted = 0
+        return (1 if is_empty else 0, min(observed[key] or 0, target), -cached_unlisted)
+
+    return sorted(channels, key=_workload_key), observed
 
 
 def _prioritize_channels(channels: "list[str]", driver=None) -> "list[str]":
@@ -417,12 +589,9 @@ def _is_browser_idle(cache: dict, channels: list, cooldown: int = None) -> bool:
     Check if ALL channels for a browser have no work (idle state).
 
     Returns True if every channel either:
-    - Had 0 unlisted videos recently (within cooldown)
+    - Had 0 unlisted videos recently (within adaptive cooldown)
     - Has been checked and has no work
     """
-    if cooldown is None:
-        cooldown = _SKIP_COOLDOWN_SECONDS
-
     now = _time.time()
 
     for ch in channels:
@@ -431,12 +600,13 @@ def _is_browser_idle(cache: dict, channels: list, cooldown: int = None) -> bool:
             # Never checked - has potential work
             return False
 
+        eff_cd = _channel_empty_cooldown_seconds(entry) if cooldown is None else cooldown
         last_unlisted = entry.get("last_unlisted_count", -1)
         last_ts = entry.get("last_checked_ts", 0)
         elapsed = now - last_ts
 
         # Channel has work if: had videos OR cooldown expired
-        if last_unlisted != 0 or elapsed >= cooldown:
+        if last_unlisted != 0 or elapsed >= eff_cd:
             return False
 
     # All channels skipped within cooldown = browser idle
@@ -449,9 +619,6 @@ def _get_idle_wait_time(cache: dict, channels: list, cooldown: int = None) -> fl
 
     Returns seconds until next channel becomes available, or 0 if one is ready now.
     """
-    if cooldown is None:
-        cooldown = _SKIP_COOLDOWN_SECONDS
-
     now = _time.time()
     min_wait = float('inf')
 
@@ -464,9 +631,10 @@ def _get_idle_wait_time(cache: dict, channels: list, cooldown: int = None) -> fl
         if last_unlisted != 0:
             return 0  # Had videos - ready to check again
 
+        eff_cd = _channel_empty_cooldown_seconds(entry) if cooldown is None else cooldown
         last_ts = entry.get("last_checked_ts", 0)
         elapsed = now - last_ts
-        remaining = cooldown - elapsed
+        remaining = eff_cd - elapsed
 
         if remaining <= 0:
             return 0  # Cooldown expired - ready now
@@ -832,13 +1000,21 @@ def show_shorts_scheduler_menu() -> str:
     Display the scheduler submenu and return choice.
 
     2026-02-24: Added browser selection and continuous autonomous mode.
+    2026-12-24: Dynamic browser roster labels from youtube_channel_registry.
     """
+    browser_map = _get_browser_channels()
+    chrome_label = " + ".join(
+        (get_channel_by_key(k) or {}).get("name", k) for k in browser_map.get("chrome", [])
+    ) or "(none)"
+    edge_label = " + ".join(
+        (get_channel_by_key(k) or {}).get("name", k) for k in browser_map.get("edge", [])
+    ) or "(none)"
     print("\n[MENU] YouTube Shorts Scheduler")
     print("=" * 60)
     print("Select browser to schedule shorts:")
     print("=" * 60)
-    print("1. CHROME (9222) - Move2Japan + UnDaoDu")
-    print("2. EDGE (9223)   - FoundUps + antifaFM")
+    print(f"1. CHROME (9222) - {chrome_label}")
+    print(f"2. EDGE (9223)   - {edge_label}")
     print("3. BOTH PARALLEL - Chrome + Edge at same time")
     print("4. CONTINUOUS    - Auto-rotate until Ctrl+C (never idle)")
     print("0. Back")
@@ -904,9 +1080,13 @@ async def _has_schedule_target_access(swapper, channel_key: str, expected_channe
         if (not isinstance(expected_channel_id, str) or not expected_channel_id
                 or not channel or channel.get("id") != expected_channel_id):
             return False
-        name = {"move2japan": "Move2Japan", "undaodu": "UnDaoDu",
-                "foundups": "FoundUps", "antifafm": "antifaFM"}.get(channel_key)
-        if not name or swapper.CHANNELS.get(name, {}).get("id") != channel["id"]:
+        candidates = []
+        for attr in ("studio_label", "name"):
+            val = channel.get(attr)
+            if isinstance(val, str) and val.strip() and val.strip() not in candidates:
+                candidates.append(val.strip())
+        name = next((c for c in candidates if swapper.CHANNELS.get(c, {}).get("id") == channel["id"]), None)
+        if not name:
             return False
         return await swapper._ensure_target_access(name, navigate_to_comments=False,
                                                   expected_channel_id=expected_channel_id) is True
@@ -1101,11 +1281,12 @@ def run_multi_channel_scheduler(
     vitals = DAEVitals()
 
     browser = browser.lower()
-    if browser not in BROWSER_CHANNELS:
+    browser_channels = _get_browser_channels()
+    if browser not in browser_channels:
         print(f"[ERROR] Unknown browser: {browser}. Use 'chrome' or 'edge'")
         return {"error": f"Unknown browser: {browser}"}
 
-    channels = BROWSER_CHANNELS[browser]
+    channels = list(browser_channels[browser])
     port = BROWSER_PORTS[browser]
 
     # SHORTS_SCHEDULE_ROTATION_FAIRNESS_PHASE1: per-channel per-pass budget.
@@ -1203,12 +1384,22 @@ def run_multi_channel_scheduler(
     # unavailable, _prioritize_channels degrades to offline tracker (no behavior
     # change vs. the original SHORTS_PRIORITY_WIRING_PHASE1 path). On any error
     # the original channel order is returned unchanged -> scheduler never breaks.
-    channels = _prioritize_channels(channels, driver=driver)
+    # 2026-01-30: Load schedule cache BEFORE ranking so verified 0-unlisted channels
+    # are demoted behind active backlog channels instead of jumping to #1 on 0 < 20.
+    schedule_cache = _load_schedule_cache()
+
+    try:
+        refill_target = max(0, int(os.getenv("YT_SHORTS_MIN_SCHEDULED", "0")))
+    except ValueError:
+        refill_target = 0
+        logger.warning("[ROTATION] Invalid future booking minimum, using regular rotation")
+    future_counts = {}
+    if refill_target:
+        channels, future_counts = _refill_rotation(channels, refill_target, schedule_cache=schedule_cache)
+    else:
+        channels = _prioritize_channels(channels, driver=driver)
 
     results = {"browser": browser, "channels": {}}
-
-    # 2026-01-30: Load schedule cache for pre-check (skip empty channels)
-    schedule_cache = _load_schedule_cache()
 
     # 2026-01-30: Track origin URL so we can restore the browser after scheduling.
     # Without this, the browser stays on the LAST channel processed, leaving the
@@ -1220,12 +1411,11 @@ def run_multi_channel_scheduler(
     except Exception:
         pass
 
-    # Channel key → display name mapping (used in multiple places)
+    # Channel key → Studio switcher label mapping (registry-driven; zero hardcoded roster)
     _DISPLAY_NAMES = {
-        "move2japan": "Move2Japan",
-        "undaodu": "UnDaoDu",
-        "foundups": "FoundUps",
-        "antifafm": "antifaFM",
+        ch["key"]: (ch.get("studio_label") or ch.get("name") or ch["key"])
+        for ch in get_channels_readonly(role="shorts")
+        if ch.get("key")
     }
 
     attempted_channel_ids = set()
@@ -1253,16 +1443,42 @@ def run_multi_channel_scheduler(
             continue
         attempted_channel_ids.add(expected_channel_id)
 
-        # 2026-01-30: PRE-CHECK — skip channels that had 0 unlisted videos recently.
-        # Avoids a 30s account-swap + navigate + filter round-trip for nothing.
+        # 2026-01-30 / 2026-12-25: PRE-CHECK — skip channels that had 0 unlisted videos recently
+        # OR are sleeping in their WSP 15 complete-channel timeout (6h -> 12h cap).
         if _should_skip_channel(channel_key, schedule_cache, channel_id=expected_channel_id):
-            cache_entry = schedule_cache.get(channel_key, {})
-            mins_ago = (_time.time() - cache_entry.get("last_checked_ts", 0)) / 60
-            cooldown_mins = _SKIP_COOLDOWN_SECONDS / 60
-            print(f"[SKIP] {channel_key} had 0 unlisted videos {mins_ago:.0f}m ago (cooldown: {cooldown_mins:.0f}m)")
+            _in_complete_to, _rem_to_sec = False, 0.0
+            try:
+                from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                    is_channel_in_complete_timeout,
+                )
+                _in_complete_to, _rem_to_sec = is_channel_in_complete_timeout(
+                    channel_key, channel_id=expected_channel_id
+                )
+            except Exception:
+                _in_complete_to, _rem_to_sec = False, 0.0
+            if _in_complete_to:
+                print(
+                    f"[SKIP][COMPLETE-TIMEOUT] {channel_key} all goals complete — sleeping "
+                    f"{_rem_to_sec / 3600.0:.1f}h before next check"
+                )
+                _skip_reason = "complete_channel_timeout"
+            else:
+                cache_entry = schedule_cache.get(channel_key, {})
+                mins_ago = (_time.time() - cache_entry.get("last_checked_ts", 0)) / 60
+                cooldown_mins = _channel_empty_cooldown_seconds(cache_entry) / 60
+                print(f"[SKIP] {channel_key} had 0 unlisted videos {mins_ago:.0f}m ago (adaptive cooldown: {cooldown_mins:.0f}m)")
+                _skip_reason = "no_unlisted_recent"
             results["channels"][channel_key] = {
+                "channel_id": expected_channel_id,
+                "requested_channel_id": expected_channel_id,
+                "status": "no_eligible_candidates",
+                "prior_empty_pass_settled": True,
+                "unlisted_inventory": {"complete": True, "count": 0, "remaining": 0},
                 "total_scheduled": 0, "total_errors": 0, "total_skipped": 0,
-                "skipped_reason": "no_unlisted_recent", "cycle_seconds": 0,
+                "scheduled": [], "submitted_ids": [], "reserved_ids": [],
+                "skipped_reason": _skip_reason,
+                "timeout_remaining_seconds": _rem_to_sec if _in_complete_to else 0.0,
+                "cycle_seconds": 0,
             }
             vitals.record_channel(processed=True)
             continue
@@ -1327,10 +1543,99 @@ def run_multi_channel_scheduler(
             # per-pass budget so we schedule ~3 days then rotate. max_videos only
             # limits the count inside run_scheduling_cycle (no other behavior).
             pass_budget = min(max_per_channel, per_channel_per_pass)
-            cycle_started = True
-            channel_results = asyncio.run(
-                scheduler.run_scheduling_cycle(max_videos=pass_budget)
+            known = future_counts.get(channel_key)
+            cache_row = schedule_cache.get(channel_key) if isinstance(schedule_cache, dict) else None
+            cached_unlisted = (
+                max(0, int(cache_row.get("last_unlisted_count", 0) or 0))
+                if isinstance(cache_row, dict) and cache_row.get("channel_id") == expected_channel_id
+                else 0
             )
+            sibling_needs_refill = any(
+                (future_counts.get(sib) is None or future_counts.get(sib, 0) < refill_target)
+                and not _is_verified_empty_channel(sib, schedule_cache)
+                for sib in channels if sib != channel_key
+            )
+            try:
+                surplus_drain_cap = max(0, int(os.getenv("YT_SURPLUS_DRAIN_PER_PASS", "4")))
+            except ValueError:
+                surplus_drain_cap = 4
+            allow_surplus_drain = bool(
+                refill_target > 0 and known is not None and known >= refill_target
+                and not sibling_needs_refill and cached_unlisted > 0 and surplus_drain_cap > 0
+            )
+            if refill_target > 0 and known is not None and known >= refill_target and not allow_surplus_drain:
+                print(
+                    f"[PIPE-TARGET-MET] {channel_key}: {known} >= {refill_target} scheduled in pipe "
+                    f"-> rotating to Indexing / Enhancement / Comments"
+                )
+                preopt_summary = None
+                if (
+                    not dry_run
+                    and cached_unlisted > 0
+                    and os.getenv("YT_UNLISTED_PREOPT_ENABLED", "false").lower() in ("1", "true", "yes")
+                ):
+                    try:
+                        from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                            preoptimize_unlisted_batch,
+                        )
+                        preopt_cap = max(1, int(os.getenv("YT_UNLISTED_PREOPT_PER_PASS", "2")))
+                        print(
+                            f"[PRE-OPTIMIZE] {channel_key}: pipe >= {refill_target} met; "
+                            f"pre-optimizing up to {preopt_cap} still-Unlisted video(s) via Ask Studio"
+                        )
+                        preopt_summary = asyncio.run(
+                            preoptimize_unlisted_batch(
+                                driver,
+                                channel_key,
+                                expected_channel_id,
+                                content_type="short",
+                                max_videos=preopt_cap,
+                                stop_event=stop_event,
+                            )
+                        )
+                    except Exception as preopt_exc:
+                        print(f"[PRE-OPTIMIZE] {channel_key}: skipped ({preopt_exc})")
+                channel_results = {
+                    "channel": scheduler.channel_name,
+                    "channel_id": expected_channel_id,
+                    "requested_channel_id": expected_channel_id,
+                    "status": "pipe_target_met",
+                    "saved_state_verified": True,
+                    "confirmed_future_scheduled": known,
+                    "pipe_target": refill_target,
+                    "total_scheduled": 0,
+                    "total_errors": 0,
+                    "total_skipped": 0,
+                    "scheduled": [],
+                    "skipped": [],
+                    "errors": [],
+                    "submitted_ids": [],
+                    "reserved_ids": [],
+                    "cycle_seconds": 0,
+                }
+                if preopt_summary is not None:
+                    channel_results["unlisted_preoptimization"] = preopt_summary
+            else:
+                if allow_surplus_drain:
+                    pass_budget = min(pass_budget, surplus_drain_cap)
+                    print(
+                        f"[SURPLUS-DRAIN] {channel_key}: pipe {known}>={refill_target} met across active siblings; "
+                        f"draining up to {pass_budget} of {cached_unlisted} cached unlisted videos"
+                    )
+                elif known is not None and 0 < refill_target - known < pass_budget:
+                    pass_budget = refill_target - known
+                cycle_started = True
+                channel_results = asyncio.run(
+                    scheduler.run_scheduling_cycle(max_videos=pass_budget)
+                )
+            if isinstance(channel_results, dict) and channel_results.get("editor_hold") is True:
+                result = dict(channel_results, requested_channel_id=expected_channel_id)
+                if result.get("channel_id") != expected_channel_id:
+                    result = dict(requested_channel_id=expected_channel_id, error="editor_owner_mismatch",
+                                  total_errors=1, hold_reason="editor_owner_mismatch", editor_hold=True)
+                results["channels"][channel_key] = result
+                results["operator_handoff_required"] = True
+                return results
             if (not isinstance(channel_results, dict)
                     or channel_results.get("channel_id") != expected_channel_id
                     or not asyncio.run(_has_schedule_target_access(swapper, channel_key, expected_channel_id))):
@@ -1410,7 +1715,16 @@ def run_multi_channel_scheduler(
                 else:
                     reg_channel = get_channel_by_key(channel_key)
                     channel_content_types = (reg_channel or {}).get("content_types", ["short"])
-                    if "upload" in channel_content_types:
+                    pipe_now = (known or 0) + scheduled if known is not None else None
+                    if refill_target > 0 and pipe_now is not None and pipe_now >= refill_target:
+                        print(
+                            f"[VIDEO][PIPE-TARGET-MET] {channel_key}: {pipe_now} >= {refill_target} "
+                            f"scheduled across Shorts+Videos -> skipping video refill this pass"
+                        )
+                        results["channels"].setdefault(channel_key, {}).update(
+                            {"video_pass_skipped_reason": "pipe_target_met"}
+                        )
+                    elif "upload" in channel_content_types:
                         print(f"\n[VIDEO] Processing Videos tab for {channel_key}...")
                         try:
                             from modules.platform_integration.youtube_shorts_scheduler.src.content_page_scheduler import ContentPageScheduler
@@ -1419,7 +1733,11 @@ def run_multi_channel_scheduler(
                             vps = ContentPageScheduler(driver)
                             if (vps.navigate_to_content(channel_key, content_type="upload", visibility="UNLISTED")
                                     and asyncio.run(_has_schedule_target_access(swapper, channel_key, expected_channel_id))):
-                                vps_tracker = ScheduleTracker(expected_channel_id)
+                                import inspect
+                                if "content_type" in inspect.signature(ScheduleTracker).parameters:
+                                    vps_tracker = ScheduleTracker(expected_channel_id, content_type="upload")
+                                else:
+                                    vps_tracker = ScheduleTracker(expected_channel_id)
                                 vps_config = None
                                 try:
                                     from modules.platform_integration.youtube_shorts_scheduler.src.channel_config import get_channel_config
@@ -1452,6 +1770,8 @@ def run_multi_channel_scheduler(
                                 if vps_per_pass <= 0:
                                     vps_per_pass = 8
                                 vps_max = min(max_per_channel, vps_per_pass)  # rotation-budgeted
+                                if refill_target > 0 and pipe_now is not None and 0 < refill_target - pipe_now < vps_max:
+                                    vps_max = refill_target - pipe_now
 
                                 # LONG_FORM_TZ_PEAK_WINDOW_PHASE1 (#847 follow-up, GAP CLOSED):
                                 # The channel's Studio-account tz (registry field) is now
@@ -1506,11 +1826,41 @@ def run_multi_channel_scheduler(
                                 vitals.record_scheduling_cycle(vps_scheduled)
                                 for _ in range(vps_scheduled):
                                     vitals.record_op(success=True)
-                                for _ in range(vps_errors):
-                                    vitals.record_op(success=False)
+                                vps_err_rows = vps_results.get("errors") if isinstance(vps_results, dict) else None
+                                vps_local_inv_only = bool(
+                                    vps_errors
+                                    and isinstance(vps_err_rows, list)
+                                    and vps_err_rows
+                                    and not vps_results.get("submitted_ids")
+                                    and not vps_results.get("reserved_ids")
+                                    and not vps_results.get("editor_hold")
+                                    and all(
+                                        isinstance(e, dict)
+                                        and e.get("error") in {"unlisted_inventory_unverified", "calendar_not_qualified"}
+                                        for e in vps_err_rows
+                                    )
+                                )
+                                if vps_local_inv_only and hasattr(vitals, "record_channel_inventory_error"):
+                                    for _ in range(vps_errors):
+                                        vitals.record_channel_inventory_error()
+                                else:
+                                    for _ in range(vps_errors):
+                                        vitals.record_op(success=False)
 
-                                # Store video results alongside shorts
-                                results["channels"][f"{channel_key}_videos"] = vps_results
+                                # Store video results alongside shorts; normalize pure no-write
+                                # optional Long-Form refusals so qualified Shorts release Phase 2 Indexing.
+                                if vps_local_inv_only and vps_scheduled == 0:
+                                    results["channels"][f"{channel_key}_videos"] = {
+                                        "channel_id": expected_channel_id,
+                                        "requested_channel_id": expected_channel_id,
+                                        "status": "blocked",
+                                        "reason": "long_form_calendar_unqualified",
+                                        "total_errors": 0,
+                                        "total_scheduled": 0,
+                                        "scheduled": [],
+                                    }
+                                else:
+                                    results["channels"][f"{channel_key}_videos"] = vps_results
                             else:
                                 print(f"[VIDEO] Navigation to Videos tab failed for {channel_key}")
                         except Exception as vps_err:
@@ -1601,21 +1951,46 @@ def run_multi_channel_scheduler(
                 except Exception as cps_err:
                     print(f"[FALLBACK] CPS failed: {cps_err}")
 
-    # 2026-02-05: CALENDAR AUDIT — detect scheduling conflicts after rotation.
-    # Gated by YT_SCHEDULE_AUDIT_ENABLED (default: true).
+    # 2026-02-05 / 2026-12-26 (YT-DAE-S13b): CALENDAR AUDIT WITH MEMEX RETENTION
+    # Trust the last healthy archived calendar audit in Memex when 0 new videos were scheduled
+    # on that channel this pass, eliminating repetitive 'Has schedule' Studio table scans.
     audit_enabled = os.getenv("YT_SCHEDULE_AUDIT_ENABLED", "true").lower() in ("1", "true", "yes")
     if audit_enabled and not dry_run and not results.get("abort"):
-        print(f"\n[AUDIT] Running calendar audit for {len(channels)} channels...")
+        print(f"\n[AUDIT] Checking calendar audit / Memex archive for {len(channels)} channels...")
         for channel_key_audit in channels:
             try:
+                ch_cfg_audit = get_channel_by_key(channel_key_audit) or {}
+                ch_id_audit = str(ch_cfg_audit.get("id") or "").strip()
+                ch_res_audit = results["channels"].get(channel_key_audit) or {}
+                newly_scheduled = int(ch_res_audit.get("total_scheduled", 0) or 0) + int(
+                    (results["channels"].get(f"{channel_key_audit}_videos") or {}).get("total_scheduled", 0) or 0
+                )
+                from modules.platform_integration.youtube_shorts_scheduler.src.dae_vitals import (
+                    load_archived_calendar_audit,
+                    runtime_feature_default,
+                    save_archived_calendar_audit,
+                )
+                if newly_scheduled == 0 and ch_id_audit and runtime_feature_default("YT_TRUST_MEMEX_CALENDAR_AUDIT", True):
+                    archived_audit = load_archived_calendar_audit(channel_key_audit, ch_id_audit)
+                    if archived_audit is not None:
+                        age_mins = float(archived_audit.get("archive_age_seconds") or 0.0) / 60.0
+                        print(
+                            f"[AUDIT][MEMEX] {channel_key_audit}: trusting last archived audit "
+                            f"({archived_audit.get('total_scheduled')} scheduled, 0 conflicts, age={age_mins:.0f}m)"
+                        )
+                        results["channels"].setdefault(channel_key_audit, {})["audit"] = archived_audit
+                        continue
+
                 from modules.platform_integration.youtube_shorts_scheduler.src.content_page_scheduler import ContentPageScheduler
                 audit_cps = ContentPageScheduler(driver)
                 audit_result = audit_cps.audit_calendar(channel_key_audit, max_per_day=8)
                 conflicts = len(audit_result.get("conflicts", []))
                 heavy_days = len(audit_result.get("heavy_days", []))
                 if audit_result.get("status") == "complete":
-                    total_scheduled = audit_result.get("total_scheduled")
-                    print(f"[AUDIT] {channel_key_audit}: {total_scheduled} scheduled, {conflicts} conflicts, {heavy_days} heavy days")
+                    total_scheduled_audit = audit_result.get("total_scheduled")
+                    print(f"[AUDIT] {channel_key_audit}: {total_scheduled_audit} scheduled, {conflicts} conflicts, {heavy_days} heavy days")
+                    if ch_id_audit:
+                        save_archived_calendar_audit(channel_key_audit, ch_id_audit, audit_result)
                 else:
                     print(f"[AUDIT] {channel_key_audit}: incomplete inventory; scheduled total unknown")
                 results["channels"].setdefault(channel_key_audit, {})["audit"] = audit_result
@@ -1654,22 +2029,27 @@ def run_multi_channel_scheduler(
     results["total_errors"] = total_errors
     results["total_seconds"] = round(total_seconds, 1)
 
-    # 2026-01-30: Save schedule cache for next cycle's pre-checks
-    _save_schedule_cache(schedule_cache)
+    # 2026-01-30: Save schedule cache for next cycle's pre-checks & refresh WSP 15 Memex
+    if not dry_run:
+        _save_schedule_cache(schedule_cache)
 
-    # 2026-01-30: RESTORE browser to origin URL after scheduling rotation.
-    # Without this, the browser stays on the LAST channel's Studio page,
-    # which confuses the next comment engagement cycle (it detects
-    # the wrong channel as "active" and reorders incorrectly).
+    # 2026-01-30: RESTORE browser to origin URL after scheduling rotation only when
+    # doing so does not split a Studio Brand-Account Manager session across channel IDs.
     if origin_url and len(channels) > 1:
         try:
             current_url = driver.current_url
             if current_url != origin_url:
-                print(f"[RESTORE] Returning browser to origin channel...")
-                driver.get(origin_url)
-                import time as _restore_time
-                _restore_time.sleep(3)
-                print(f"[RESTORE] Browser restored to: {origin_url[:80]}...")
+                if _can_restore_origin_without_account_split(origin_url, current_url):
+                    print(f"[RESTORE] Returning browser to origin channel...")
+                    driver.get(origin_url)
+                    import time as _restore_time
+                    _restore_time.sleep(3)
+                    print(f"[RESTORE] Browser restored to: {origin_url[:80]}...")
+                else:
+                    print(
+                        "[RESTORE] Skipping cross-account raw URL restore to avoid "
+                        "Studio Brand-Account split-brain session"
+                    )
             else:
                 print(f"[RESTORE] Browser already on origin — no restore needed")
         except Exception as restore_err:
