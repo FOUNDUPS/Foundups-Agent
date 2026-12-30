@@ -1,5 +1,8 @@
 """Build private Kitchen projections. No network, publication or order mutation."""
 import json
+from functools import wraps
+from zipfile import BadZipFile
+from xml.etree.ElementTree import ParseError
 import re
 import sys
 from collections import Counter, defaultdict
@@ -19,7 +22,24 @@ HEADER = ["Project","Review key","Menu row","Registry","Member","Public","Order 
 HEADER += ["Derived band", "Menu order ID", "Link check"]
 
 
+def _checked(fn):
+    @wraps(fn)
+    def validate(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except (TypeError, AttributeError, KeyError, IndexError, BadZipFile, ParseError) as exc:
+            raise ValueError("Malformed roster input") from exc
+    return validate
+
+
+def _strings(*fields):
+    if any(type(field) is not str for field in fields):
+        raise ValueError("Expected literal string")
+
+
+@_checked
 def read_orders(text):
+    _strings(text)
     if text.count(START) != 1 or text.count(END) != 1 or text.index(END) < text.index(START):
         raise ValueError("Expected one complete active queue")
     result = {}
@@ -29,6 +49,7 @@ def read_orders(text):
             continue
         if line.startswith("- {"):
             row = json.loads(line[2:])
+            _strings(row["id"], row["status"], row.get("wsp15", ""))
             key = row["id"]
             state = row["status"].split(":", 1)[0]
             score, label, kind = row.get("mps"), row.get("wsp15") or "", "JSON"
@@ -58,10 +79,15 @@ def read_orders(text):
     return result
 
 
+@_checked
 def index(rows):
     result = {}
     for row in rows:
         key = row["foundup_id"]
+        _strings(key)
+        for field in ("display_name", "parent_foundup_id", "entity_type", "mall_entry_status", "portfolio_status"):
+            if row.get(field) is not None:
+                _strings(row[field])
         if not KEY.fullmatch(key) or key in result:
             raise ValueError("Invalid or duplicate source identity")
         result[key] = row
@@ -70,7 +96,9 @@ def index(rows):
     return result
 
 
+@_checked
 def reference(value):
+    _strings(value)
     if value in ("", "No standalone work"):
         return ""
     if not value or not ORDER.fullmatch(value):
@@ -78,6 +106,7 @@ def reference(value):
     return value
 
 
+@_checked
 def project(menu, review, registry, member, public, orders):
     """Join by explicit key only. Retain source row coordinates and unmatched inputs."""
     reg, cards, portfolio = map(index, (registry, member, public))
@@ -87,12 +116,14 @@ def project(menu, review, registry, member, public, orders):
     sources = defaultdict(list)
     seen = set()
     for number, raw, order in menu:
+        _strings(raw, order)
         if not raw or not KEY.fullmatch(raw) or raw in seen:
             raise ValueError("Invalid or duplicate Menu key")
         seen.add(raw)
         sources[aliases.get(raw, raw)].append((number, raw, reference(order)))
     ranked = {}
     for number, raw, name, entity_type, relationship, order in review:
+        _strings(raw, name, entity_type, relationship, order)
         key = aliases.get(raw, raw)
         if not key or not KEY.fullmatch(key) or key in ranked or not name:
             raise ValueError("Invalid or duplicate review identity")
@@ -146,9 +177,15 @@ def project(menu, review, registry, member, public, orders):
             "counts": dict(counts)}
 
 
+@_checked
 def snapshot(directory):
     files = {name: (directory / name).read_bytes() for name in (
         "menu.xlsx", "review.xlsx", "registry.json", "member.json", "public.json", "orders.txt")}
+    return _project_files(files)
+
+
+@_checked
+def _project_files(files):
     result = project(
         read_columns(files["menu.xlsx"], "Menu", ("Key", "Kitchen order")),
         read_columns(files["review.xlsx"], "Ranked review",
@@ -162,6 +199,7 @@ def snapshot(directory):
 TABLES = ("Roster", "Priorities", "Text orders")
 
 
+@_checked
 def projection_digest(tables):
     normalized = {}
     for name in TABLES:
@@ -171,6 +209,7 @@ def projection_digest(tables):
     return sha256(json.dumps(normalized, sort_keys=True).encode()).hexdigest()
 
 
+@_checked
 def managed_views(result):
     roster = result["Roster"][1:]
     counts = result["counts"]
@@ -193,12 +232,21 @@ def managed_views(result):
     return {"Read me": summary, **{k: result[k] for k in TABLES}}
 
 
-def plan(result, current):
+@_checked
+def _batch(result, current):
     """Plan one atomic Sheets batch for the existing private derived ranges only."""
     requests = []
     views = managed_views(result)
+    if result["digest"] != projection_digest(result):
+        raise ValueError("Invalid projection digest")
+    for name in views:
+        rows = current[name]["values"]
+        if not isinstance(rows, list) or any(
+                not isinstance(row, list) or any(type(cell) not in (str, int) for cell in row)
+                for row in rows):
+            raise ValueError("Malformed destination")
     ids = [current[name]["id"] for name in views]
-    if len(set(ids)) != len(ids) or any(type(i) is not int for i in ids):
+    if len(set(ids)) != len(ids) or any(type(i) is not int or i < 0 for i in ids):
         raise ValueError("Invalid destination binding")
     if current["Read me"]["values"][1][1] != projection_digest(
             {k: current[k]["values"] for k in TABLES}):
@@ -207,6 +255,8 @@ def plan(result, current):
         sheet = current[name]
         old = sheet["values"]
         width = len(rows[0])
+        if name == "Read me":
+            old = old[:12]
         if not old or not old[0] or old[0][0] != rows[0][0]:
             raise ValueError("Unrecognized destination")
         if name == "Read me" and len(old) != len(rows):
@@ -233,6 +283,42 @@ def plan(result, current):
             requests.append({"setBasicFilter": {"filter": {
                 "range": dict(area, endRowIndex=len(rows))}}})
     return requests
+
+
+def plan(result, current):
+    """Untrusted local comparison only. Never emit executable Sheets writes."""
+    if _batch(result, current):
+        raise ValueError("Changes require atomic revision and exclusive writer support")
+    return []
+
+
+SOURCES = ("menu.xlsx", "review.xlsx", "registry.json", "member.json", "public.json", "orders.txt")
+
+
+@_checked
+def guarded_replay(expected, observed, current, files):
+    """Check trusted independent capture pins. Return change count only, never authority."""
+    if (json.dumps(expected, sort_keys=True) != json.dumps(observed, sort_keys=True)
+            or set(files) != set(SOURCES)):
+        raise ValueError("Source or destination drift")
+    if set(observed) != {*SOURCES, "destination"}:
+        raise ValueError("Incomplete capture")
+    for name in (*SOURCES, "destination"):
+        pin = observed[name]
+        _strings(pin["id"], pin["revision"], pin["sha256"])
+        if not pin["id"].strip() or not pin["revision"].strip():
+            raise ValueError("Missing identity or revision")
+        data = (json.dumps(current, sort_keys=True).encode()
+                if name == "destination" else files[name])
+        if sha256(data).hexdigest() != pin["sha256"]:
+            raise ValueError("Unapproved bytes")
+    target = observed["destination"]
+    if (target["owner_only"] is not True
+            or any(type(value) is not int for value in target["tabs"].values())
+            or target["tabs"] != {
+            name: current[name]["id"] for name in (*TABLES, "Read me")}):
+        raise ValueError("Wrong destination")
+    return len(_batch(_project_files(files), current))
 
 
 if __name__ == "__main__":

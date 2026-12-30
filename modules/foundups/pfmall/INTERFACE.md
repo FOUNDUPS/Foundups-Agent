@@ -585,8 +585,8 @@ Admin client libraries and deployment configuration remain external.
 Use `python -m modules.foundups.pfmall.kitchen_roster_sync INPUT_DIR [current.json]`
 from an approved checkout. Keep all inputs and stdout outside version control.
 With no second argument this produces a private projection. With current.json it
-returns an array of Google Sheets batchUpdate requests. An empty array means
-no change. The module has no credentials, remote calls or publication authority.
+returns [] for an unchanged local comparison and raises ValueError on drift.
+Neither mode authorizes a write. The internal batch builder is for offline tests. The module has no credentials, remote calls or publication authority.
 
 - Copy the original Menu and reviewed workbook into a private temporary directory
   as menu.xlsx and review.xlsx. Read the complete active queue into orders.txt.
@@ -594,14 +594,20 @@ no change. The module has no credentials, remote calls or publication authority.
   public/member/mall-catalog.json to member.json and public/f/public_catalog.json
   to public.json. Record that commit in the run receipt.
 - Read plain unformatted values from Roster A:U, Priorities A:F, Text orders A:D
-  and Read me A1:C12. Key current.json by those exact tab names. Each value has
+  and Read me A:C including any lower source links for the destination digest. Key current.json by those exact tab names. Each value has
   integer id (sheetId) and values (row arrays). Use an existing initialized
   owner-only projection. The summary stores the digest of its three tables.
-- Verify file identity, private access, target tab IDs and current source versions
-  before applying one batch. Serialize writers. The Sheets API offers no revision
-  guard here. Stop on concurrent edits, unexpected filters, missing inputs or
-  planner errors. Read back and replan for zero requests. A changed digest or
-  identity removal requires review. Keep source links below row 12 intact.
+- For offline verification call guarded_replay(expected, observed, current, files).
+  Supply an independently approved pin map and a fresh trusted observation.
+  Each of the six input filenames and destination needs id, revision and sha256.
+  Hash raw input bytes and json.dumps(current, sort_keys=True).encode() respectively.
+  Destination also requires owner_only true and tabs mapping names to numeric IDs.
+  Only the change count is returned. Local inputs cannot authenticate a provider.
+- Live writes remain disabled. Sheets batch atomicity alone cannot condition an
+  update on a prior read. Require a governed exclusive writer and an atomic
+  revision check covering every editor before enabling writes. The test lock only
+  models a private in-memory transaction. Reject stale captures and manual edits,
+  preserve links after row 12 and recheck fresh pins on zero-change replay.
 - Only explicit aliases merge. Review and Menu orders remain visible on conflict.
   A calculated WSP 15 band never changes a ticket, claim, score or release gate.
   The existing score_roster_check remains the authority for score diagnostics.
