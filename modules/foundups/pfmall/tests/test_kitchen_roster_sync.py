@@ -232,6 +232,62 @@ def test_pinned_replay_and_serialized_fixture(monkeypatch):
     assert sync.publish_version(host, lease, pins, staged) == "unchanged"
     assert host.writes == 1
 
+    from modules.foundups.pfmall.roster_docs_host import DocsRosterHost
+
+    class Connector:
+        writes = 0
+        revision = "r1"
+        shared = False
+        content = body
+        line = '- {"id":"order","sync_versions_1230":{"state":"CLAIMED",' + (
+            '"claimant":"worker","generation":"gen1"},' + marker + '}')
+
+        def get_file_metadata(self, fileId, fields):
+            return {"id": fileId, "shared": self.shared, "drive_id": None,
+                    "mime_type": "application/vnd.google-apps.document",
+                    "permissions": [{"role": "owner", "type": "user", "emailAddress": "owner"}]}
+
+        def get_document(self, document_id):
+            root = document_id == "pointer"
+            text = self.line if root else self.content.decode()
+            item = {"startIndex": 1, "paragraph": {"elements": [
+                {"textRun": {"content": text + "\n"}}]}}
+            return {"documentId": document_id, "revisionId": self.revision if root else "v1",
+                    "tabs": [{"tabId": "t.0", "body": {"content": [item]}}]}
+
+        def batch_update_document(self, document_id, write_control, requests):
+            assert document_id == "pointer"
+            assert write_control["requiredRevisionId"] == self.revision
+            area = requests[0]["deleteContentRange"]["range"]
+            self.line = (self.line[:area["startIndex"]-1] + requests[1]["insertText"]["text"]
+                         + self.line[area["endIndex"]-1:])
+            self.writes += 1
+            self.revision = "r2"
+            raise TimeoutError
+
+    api = Connector()
+    native = DocsRosterHost(api, host.capture, "owner", "pointer", "order", "worker",
+                            ("snapshot",), pins)
+    assert native.refresh(lease, pins, staged) == "dry-run"
+    api.shared = True
+    with pytest.raises(ValueError):
+        native.refresh(lease, pins, staged, dry_run=False)
+    api.shared = False
+    api.line = Connector.line.replace("roster_publication", "absent")
+    with pytest.raises(ValueError, match="marker"):
+        native.refresh(lease, pins, staged, dry_run=False)
+    api.line = Connector.line
+    with pytest.raises(ValueError):
+        native.refresh(lease, capture("stale"), staged, dry_run=False)
+    assert api.writes == 0
+    assert native.refresh(lease, pins, staged, dry_run=False) == "verified"
+    latest = native.private_pointer("pointer")
+    assert native.refresh(latest, pins, staged, dry_run=False) == "unchanged"
+    api.content = b"changed"
+    with pytest.raises(ValueError):
+        native.private_pointer("pointer")
+    assert api.writes == 1
+
     current = original
     before = capture("1")
     assert sync.guarded_replay(before, capture("1"), current, files) > 0
