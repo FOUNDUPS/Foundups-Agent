@@ -1,3 +1,21 @@
+## 2026-12-30 - Refactoring guard on main `fc58f52e94`
+
+The regenerated backend manifest keeps all 1,568 runtime members. Only the
+digest of `holo_index/qwen_advisor/orchestration/autonomous_refactoring.py`
+changes. The manifest's LF SHA-256 moves from
+`4d5b091c44a38e16382a7567016f26f71660e11e92298c46fad7ff438da775dc` to
+`564cadc163a525e7f6951d58a0fc22c8d8b30ca47ee594c242cbaf802b78398a`.
+
+For each existing binding, the path, rule, line number and complete line bytes
+match the base. Each source checksum matches its normalized Git blob. The
+39 renewed bindings cover 37 `generic-api-key` and two `discord-api-token`
+locations in the generated manifest. They follow the 6,995 prior entries in
+their original order. The sorted compact JSON array of new IDs hashes to
+`db99029afb42dc24ecac5257504d61c08fb299b9e4b58d01563b6fb562fd9ad7`.
+
+The scanner policy is unchanged. Independent review and pinned scans of
+the proposed tree and introduced history remain required before acceptance.
+
 ## 2026-12-29 - Blood S02 selector on Pilot 5
 
 Only the kernel digest changed in scripts/reddog_backend_manifest.json relative to 97b5937080. LF SHA-256 1f63ce6e6d64fcf88417cac3b54a08e67d255253246fa04ba1d72c60bd3b5ff0 to 4d5b091c44a38e16382a7567016f26f71660e11e92298c46fad7ff438da775dc. Renewed 39 existing reviewed manifest checksum bindings with identical path, rule, line number and line bytes. Independent review required. No policy changes.

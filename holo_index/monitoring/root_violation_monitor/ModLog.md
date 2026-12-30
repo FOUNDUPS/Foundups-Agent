@@ -2,6 +2,13 @@
 
 **WSP 22 Compliant** | **Change Tracking** | **Chronological Documentation**
 
+## 2026-12-23: Preserve caller files when refactoring is rejected
+
+Added a disposable-file integration case through the existing root monitor,
+real relocation planner and preflight executor. Rejection must propagate without
+moving the source or changing its caller. Constructor/model and pattern storage
+are inert collaborators; this does not qualify autonomous execution. WSP 22/50/97.
+
 ## 2026-03-23: Root Script Routing + Canonical Root Config Allowlist
 
 **WSP Protocols Referenced:**

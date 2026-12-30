@@ -1,3 +1,32 @@
+## 2026-12-23 — Refactoring plan preflight
+
+Run `python -B -m unittest -v holo_index.tests.test_refactoring_preflight`.
+On a source subset from `d6cfb9a19`, the original executor passed 1 of 9
+checks and the candidate passed all 9. The fixtures cover unsupported steps,
+bulk cleanup, empty plans, approval refusal, partial progress, supported
+moves and command-free recovery. A separate caller check reproduced a
+broken import despite four reported successes. The candidate blocked the
+move and preserved the caller. Model startup and a full checkout remain
+outside these focused checks.
+
+PC qualification: all 9 focused checks passed on the full checkout, and the
+root-monitor owner passed 3 cases including the real planner/executor refusal.
+The new caller case rejects a source-bound replay of the original executor
+methods; that is a bounded regression control, not a full baseline checkout run.
+Canonical registry and import-safety owners passed 51 cases. The existing registry
+generator adds only the new focused test file (1,969 entries, 263 quarantined);
+all earlier entries and quarantine decisions remain unchanged. No model or live
+index was started. WSP 22/50/84/97.
+
+CI run 51263896716 exposed two stale backend-manifest assertions after the
+guard changed. The owner generator refresh changes only the approved guard
+member hash and its two canonical digest pins. All 8 manifest-owner cases
+pass, including independent regeneration and staged-index consistency, after
+both pins are updated. The extension backend-compatibility contract and async
+entrypoints pass; the registry remains current at 1,969 entries / 263 quarantines.
+Guard code and test assertions are otherwise unchanged. These are local
+candidate checks; fresh independent review and hosted CI remain required.
+
 ## Ready-only optional video memory — 2026-11-05
 
 Cross-owner source-bound RED23: 18 failures/5 passes; GREEN23 + unchanged
