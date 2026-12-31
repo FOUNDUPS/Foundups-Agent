@@ -800,6 +800,8 @@
     }
   </style>
   <link rel="stylesheet" href="/member/css/project-links.css">
+  <link rel="stylesheet" href="/f/card-face.css">
+  <script src="/f/card-face.js"></script>
 </head>
 <body>
   <div class="entry-shell">
@@ -1219,6 +1221,7 @@
       // .href PROPERTY (a CodeQL-recognized safe sink), never via an innerHTML
       // string. safeUrl()-rejected (non-http(s)/relative) values are skipped.
       wireShowcaseLinks(grid, visible);
+      window.decorateFoundupCards?.(grid);
     }
 
     // Build the internal View-Details link and outbound CTA links for each

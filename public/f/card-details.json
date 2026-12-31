@@ -1,0 +1,50 @@
+{
+  "esingularity_001": {
+    "as_of": null,
+    "cabr_score": null,
+    "f_stage": "F0_DAE",
+    "status": "unreviewed",
+    "ttl_days": 30,
+    "wsp15_mps": 13
+  },
+  "gotjunk_001": {
+    "as_of": null,
+    "cabr_score": null,
+    "f_stage": "F0_DAE",
+    "status": "unreviewed",
+    "ttl_days": 30,
+    "wsp15_mps": 14
+  },
+  "holoindex_prod_01": {
+    "as_of": null,
+    "cabr_score": null,
+    "f_stage": "F3_INFRA",
+    "status": "unreviewed",
+    "ttl_days": 30,
+    "wsp15_mps": 16
+  },
+  "hpc": {
+    "as_of": null,
+    "cabr_score": null,
+    "f_stage": "F0_DAE",
+    "status": "unreviewed",
+    "ttl_days": 30,
+    "wsp15_mps": 17
+  },
+  "kosei": {
+    "as_of": null,
+    "cabr_score": null,
+    "f_stage": "F0_DAE",
+    "status": "unreviewed",
+    "ttl_days": 30,
+    "wsp15_mps": 11
+  },
+  "move2japan": {
+    "as_of": null,
+    "cabr_score": null,
+    "f_stage": "F0_DAE",
+    "status": "unreviewed",
+    "ttl_days": 30,
+    "wsp15_mps": 13
+  }
+}
