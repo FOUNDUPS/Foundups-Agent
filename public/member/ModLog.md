@@ -1,5 +1,11 @@
 # Member Area Module Change Log
 
+## 2026-12-31 UTC — Local RedDog lesson cards
+
+RedDog Mall search can display a host-supplied learning preview on an
+explicitly bound development session. The shared reader displays the
+portable engine's document text. [Host interface and test](../../modules/foundups/pfmall/INTERFACE.md#local-reddog-learning-preview).
+
 ## 2026-12-14 — Authenticated spoken Red Dog private member Mall creation (`MALL-REDDOG-MEMBER-CREATE-20261208`)
 
 - Extended `public/member/js/mall-tile-field.js` with session-bound private member Mall creation (`setAuthenticatedMemberSession`, `getAuthenticatedMemberSession`, `parseMemberMallSpokenIntent`, `requestMemberMallCreate`, `confirmMemberMallCreate`, `cancelMemberMallCreate`, `getPendingMemberMallRequest`, `getMemberMalls`, `openMemberMall`, `returnToCaller`) and `member_mall` scope filtering + banner/return button rendering, preserving `hpc` / `foundup_registry.json` (`parent_foundup_id: "hpc"`, `civic_parent_lineage: ["voteballots", "hpc"]`) without mutating HPC.

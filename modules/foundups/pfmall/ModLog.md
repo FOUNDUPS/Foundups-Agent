@@ -1,3 +1,11 @@
+## 2026-12-31 UTC — RedDog learning preview
+
+The host accepts a learning request for a public lesson collection, records
+a Kitchen direction through the caller's transport, and returns a portable
+engine projection. The proof uses temporary state. The member contract and
+FAM compute specification now distinguish private alpha access, future
+allowances and model costs. WSP 11, 22, 50, 97 and 102.
+
 ## 2026-12-30 - Read-only roster guard
 
 Reject malformed fields and stale pins. Disable executable CLI batches.

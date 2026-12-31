@@ -1,5 +1,37 @@
 # p.fMALL Interface
 
+## Local RedDog learning preview
+
+On loopback with `?devMall=1`, the local host can bind a member-specific
+transport using `redDog.bindLocalLearningPreview(submit)`. In RedDog Mall
+search, enter `Teach me <subject>` and press Enter. Rebinding identity clears
+the transport. Outside the explicit development harness the binding is refused.
+
+The host calls [request_learning_preview](learning_preview.py) with a
+host-selected mapping of subject names to `LearningObject(key, title, text)`,
+a ticket ID, a retry key and the current caller's authenticated command
+transport. Keys identify leaves in one preview. Only supply content already
+approved for public presentation. `foundups_orientation()` reads the
+introductions to the three repository papers as three distinct learning
+objects. The browser supplies the requested subject.
+The host keeps the ticket identity and public catalog under its control.
+
+The transport submits `create_direction` to `POST /api/wave/kitchen/commands`
+and raises on denial. Only a matching direction receipt releases the preview.
+The portable `EngineRegistry` returns a `fractal_tile_graph.v1` public
+projection. The shell opens the course root and displays one card per lesson.
+Opening a card uses the engine's document body in the shared reader. Unknown
+subjects require approved material. There is no generated curriculum or
+automatic transition to claimed work.
+
+The [local browser test](tests/test_wave_host.py) supplies the adapter, two
+authored course fixtures, synthetic Clerk sessions and a temporary SQLite
+store. With the portable engine checkout, WAVE test dependencies, Playwright
+and Chromium available, set `FRACTAL_MALL_ROOT` to the engine checkout and run
+`python -m pytest -q modules/foundups/pfmall/tests/test_wave_host.py -k learning_preview_browser`.
+The browser runs offline. Hosted member transport, production admission,
+cross-device persistence and model billing require separate acceptance.
+
 ## 2026-11-25 — Optional member-card projection
 
 VOTE's two reviewed records reuse the existing fixed field, HTML5 player branch,

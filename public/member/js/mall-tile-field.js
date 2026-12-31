@@ -6532,6 +6532,7 @@
   function isDocumentReaderTile(tile, tileId) {
     if (!tile || typeof tile !== 'object') return false;
     var meta = tile.metadata || {};
+    if (isPortableDocument(meta)) return true;
     if (meta.doc_id && Array.isArray(meta.sections) && isClassActionTile(tileId)) return true;
     var children = Array.isArray(tile.children_tile_ids) ? tile.children_tile_ids : [];
     var hasChapterChildren = Number(meta.chapter_count || 0) > 0 || children.some(isChapterTileId);
@@ -6547,6 +6548,11 @@
       Boolean(meta.parent_document_title) ||
       isChapterTileId(tileId) ||
       /\.md$/i.test(repoPath);
+  }
+
+  function isPortableDocument(meta) {
+    return Array.isArray(meta.fixture_surfaces) && meta.fixture_surfaces.includes('document') &&
+      typeof meta.body === 'string' && !!meta.body.trim();
   }
 
   function parseRevisionAndLinesFromUrl(rawUrl) {
@@ -10577,6 +10583,9 @@
       } else if (typeof meta.chapter_excerpt === 'string' && meta.chapter_excerpt.trim()) {
         rawDocMarkdown = meta.chapter_excerpt;
         docContentSource = 'chapter_excerpt';
+      } else if (isPortableDocument(meta)) {
+        rawDocMarkdown = meta.body;
+        docContentSource = 'engine_document';
       }
 
       var isCaDocTile = isClassActionTile(tileId) && !!meta.doc_id;

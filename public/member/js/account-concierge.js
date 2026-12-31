@@ -416,6 +416,13 @@
   var storedUserData = null;
   var memberAuthSession = null;
   var memberMallPromptEl = null;
+  var learningPreviewSequence = 0;
+  var localLearningTransport = null;
+
+  function canPreviewLessons() {
+    return (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+      new URLSearchParams(window.location.search).get('devMall') === '1' && !!memberAuthSession;
+  }
 
   function updateConversationAccountBinding(clerkUser) {
     var next = clerkUser && typeof clerkUser.id === 'string' ? clerkUser.id : '';
@@ -425,6 +432,7 @@
   }
 
   function syncAuthenticatedMemberSession() {
+    localLearningTransport = null;
     var userId = storedClerkUser && typeof storedClerkUser.id === 'string' ? storedClerkUser.id.trim() : '';
     if (!memberPresentationAdmitted || !userId || (productDiscovery && !discoveryAdmitted)) {
       memberAuthSession = null;
@@ -1285,6 +1293,10 @@
     var searchInput = channelsEl.querySelector('[data-reddog-search-input]');
     if (searchInput) {
       searchInput.addEventListener('input', function (e) {
+        if (localLearningTransport) {
+          learningPreviewSequence++;
+          searchInput.setCustomValidity('');
+        }
         var query = e.target.value.trim();
         if (window.mallTileField && typeof window.mallTileField.searchCatalog === 'function') {
           if (query.length > 0) {
@@ -1295,7 +1307,22 @@
         }
       });
 
-      searchInput.addEventListener('keydown', function (e) {
+      searchInput.addEventListener('keydown', async function (e) {
+        if (e.key === 'Enter' && !e.isComposing && localLearningTransport &&
+            /^teach me /i.test(searchInput.value.trim())) {
+          e.preventDefault();
+          var requestedSession = memberAuthSession;
+          var requestText = searchInput.value;
+          try {
+            var outcome = await api.requestLocalLearningPreview(searchInput.value.trim());
+            if (outcome.ok) closePlane();
+          } catch (_) {
+            if (requestedSession !== memberAuthSession || searchInput.value !== requestText) return;
+            searchInput.setCustomValidity('This lesson preview is unavailable.');
+            searchInput.reportValidity();
+          }
+          return;
+        }
         if (e.key === 'Escape') {
           clearSearch();
         }
@@ -2096,6 +2123,33 @@
     },
     getAuthenticatedMemberSession: function () {
       return memberAuthSession ? Object.assign({}, memberAuthSession) : null;
+    },
+    // The local harness supplies a caller-bound Kitchen transport. The shared
+    // hosted shell has no learning-preview transport or authority to issue one.
+    bindLocalLearningPreview: function (submit) {
+      if (!canPreviewLessons() || typeof submit !== 'function') return false;
+      learningPreviewSequence++;
+      localLearningTransport = submit;
+      return true;
+    },
+    requestLocalLearningPreview: async function (utterance) {
+      if (!canPreviewLessons() || !localLearningTransport) {
+        return { ok: false, reason: 'preview_unavailable' };
+      }
+      var session = memberAuthSession;
+      var sequence = ++learningPreviewSequence;
+      var preview = await localLearningTransport(utterance);
+      if (session !== memberAuthSession || sequence !== learningPreviewSequence) {
+        return { ok: false, reason: 'preview_superseded' };
+      }
+      var graph = preview && preview.graph;
+      window.mallTileGraphClient.assertPublicProjection(graph);
+      if (graph.schema_version !== 'fractal_tile_graph.v1' ||
+          preview.focus !== 'tile:learning_preview:root' || !graph.tiles[preview.focus]) {
+        return { ok: false, reason: 'invalid_preview' };
+      }
+      window.mallTileField.loadFractalGraph(graph);
+      return window.mallTileField.explodeTile(preview.focus);
     },
     handleSpokenRequest: function (utterance, options) {
       options = options || {};

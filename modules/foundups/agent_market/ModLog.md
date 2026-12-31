@@ -1,5 +1,12 @@
 # ModLog - FoundUps Agent Market
 
+## 2026-12-31 UTC — RedDog compute planning
+
+Added the free allowance and paid upgrade design, capped open-weight fallback,
+provider terms and a $4.95 contribution analysis to the existing compute-access
+specification. WSP 22, 26 and 97. Billing and inference remain proposals for
+the member product.
+
 ## 2026-10-31 — Local-only main/PR2261 reconciliation
 
 WSP15/22/26/29/50/97. Applied the reviewed14-path PR2261 delta to actual main4050

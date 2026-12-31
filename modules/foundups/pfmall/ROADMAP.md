@@ -2,6 +2,22 @@
 
 The [Fractal Mall build guide](../../../WSP_knowledge/docs/Papers/Fractal_Mall.md#build) links the shared player, routing and navigation contracts that apply across these milestones.
 
+## RedDog member learning preview — 2026-12-31 UTC
+
+**TESTED_LOCAL.** The local RedDog search, authenticated WAVE direction,
+portable public projection and member renderer work together with the three
+FoundUps paper introductions and an unrelated two-object course. A direction
+can be retried without opening another order. The shared host supplies reviewed
+objects for each subject. [Interface and executable acceptance](INTERFACE.md#local-reddog-learning-preview)
+
+**Next hosted acceptance.** The membership owner must qualify atomic invitation
+redemption, active entitlement and revocation on every protected operation,
+including delegated and cross-tenant requests. Then bind the same member app
+to the admitted WAVE transport and verify browser/installed return and private
+storage. Keep the portable engine in its own repository. The separate
+[compute plan](../agent_market/docs/COMPUTE_ACCESS_PAYWALL_SPEC.md#reddog-member-compute)
+requires durable accounting and measured workload costs before a commercial pilot.
+
 ## 2026-12-15 — Cloud Run WAVE Host Adapter, Clerk Auth Binding & Dual-Run Pilot (`FME-WAVE-HOSTED-PILOT-20261215`)
 
 **Status:** In-process Cloud Run WAVE ASGI host (`wave_host.py`, `wave_host_routes.py`, `wave_host_kitchen.py`, `Dockerfile.wave`, `requirements-wave-host.txt`) and read-only Drive/Gmail dual-run harness (`modules/communication/moltbot_bridge/src/kitchen_wave_dual_run.py`) verified via synthetic FastAPI `TestClient` + RSA/Clerk JWT + `PostgresWaveStore` backup/failover tests. **Live Cloud Run deploy, Cloud SQL, DNS/TLS, production Clerk keys, physical devices, and Drive/Gmail cutover remain `HELD_EXTERNAL_GATES`** (recorded in `docs/audits/architecture/WAVE_HOSTED_PILOT_INFRA_AUDIT_20261215.md`).

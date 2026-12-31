@@ -36,6 +36,27 @@ authorize work.
 
 ## 2. Current PFMall implementation truth
 
+FoundUps.com in the browser and its installed PWA share one member shell.
+The VS Code extension remains a separate host. For the private alpha, Clerk
+authentication must be followed by server-verified invitation redemption,
+active membership and a resource-scoped grant on protected requests. The
+future public allowance and a paid upgrade buy compute only. See the
+[architecture and access decision](../../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#foundupscom-member-entry-and-the-fractal-kitchen).
+
+At the audited revision, [member entry](index.html) reads a Firestore profile
+for presentation. The [WAVE host](../../modules/foundups/pfmall/wave_host.py)
+verifies a Clerk session and looks up a principal role in server policy.
+Neither observation proves atomic invitation redemption or current membership
+on every protected operation. Hosted acceptance needs a redeemed active
+member admitted and a registered account without redemption, an invalid or
+replayed invitation, a revoked member and a foreign tenant all denied.
+Run those cases for both browser and installed entry with the same backend.
+
+The [local learning preview](../../modules/foundups/pfmall/INTERFACE.md#local-reddog-learning-preview)
+connects the existing Mall search input to the Kitchen command handler and
+the portable player graph in an explicitly bound development harness.
+The hosted member shell still needs its admitted transport.
+
 The current member shell implements one unified Red Dog/account concierge
 surface through `account-concierge.js` and `window.redDog`. It provides shell
 navigation, identity display, FoundUp context, invites, search, and

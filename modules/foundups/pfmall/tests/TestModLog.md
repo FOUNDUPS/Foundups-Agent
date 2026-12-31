@@ -1,5 +1,21 @@
 # p.fMALL Test ModLog
 
+## 2026-12-31 UTC — Member search to rendered lessons
+
+Two headless Chromium cases exercise FoundUps.com and lunar phases using
+the same adapter. Each enters the request in RedDog search, checks the WAVE
+direction, verifies three public paper cards or two astronomy cards, retries
+and reads a lesson. The fixture
+also checks missing admission and subjects, server denial, sign-out during
+a pending reply and refusal to bind on a hosted origin. Host base
+`8560c02e9`, portable engine `1da78ed34`. These are local results.
+
+The combined WAVE host, FAM compute access, mocked gateway request and
+localhost harness run passed 63 Python tests. The member-create, fractal
+graph, WAVE room and WAVE v1 suites passed 8, 32, 14 and 8 Node checks.
+The hosted Clerk, SQL, subscription processor and provider were outside
+these runs.
+
 ## 2026-12-30 - Read-only roster guard
 
 Test malformed fields, identity and revision drift, competing fixture writers, lower links and zero-change replay.

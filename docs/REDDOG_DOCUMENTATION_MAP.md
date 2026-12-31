@@ -16,6 +16,7 @@ not mean RedDog has 376 canonical specifications.
 | Need | Canonical entry | Authority |
 |---|---|---|
 | What RedDog is becoming | `docs/REDDOG_OUTCOME_VISION.md` | Product North Star; future statements are not implementation claims |
+| FoundUps.com member app, Kitchen and compute | [Member architecture](../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#foundupscom-member-entry-and-the-fractal-kitchen) · [Local learning preview](../modules/foundups/pfmall/INTERFACE.md#local-reddog-learning-preview) · [Compute economics](../modules/foundups/agent_market/docs/COMPUTE_ACCESS_PAYWALL_SPEC.md#reddog-member-compute) | Browser and installed PWA share one app. The local preview has executable evidence. Hosted admission and commercial compute need separate qualification. |
 | RedDog identity boundary | `extensions/reddog/ARCHITECTURE.md` | Canonical invariant: RedDog fast surface != 0102 deep Digital Twin |
 | Fast RedDog + deep 0102 cognition split | `docs/architecture/REDDOG_DUAL_LOOP_COGNITION_ARCHITECTURE.md` | Cross-domain architecture vision; not implementation truth |
 | Hybrid tickets, bounded teams and active-012 feedback into 3V | [Hybrid architecture decision](architecture/REDDOG_HYBRID_TICKET_SWARM_FEEDBACK_MODEL.md), [R24](roadmaps/R24_AGENT_PRODUCTION_LINE_PACKET.md), [R25](roadmaps/R25_REDDOG_FEEDBACK_LOOP_PACKET.md) | Cross-domain implementation plan; not live federation or voting authority |

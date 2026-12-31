@@ -357,6 +357,49 @@ capabilities from UI state.
 
 ## 4. RedDog and the Progressive Web Agent direction
 
+### FoundUps.com member entry and the Fractal Kitchen
+
+The browser and installed PWA open the same FoundUps.com member application.
+The VS Code extension is a separate client. Each client can reuse the conversation,
+routing and permission contracts while keeping its own UI and session. The
+three papers assign navigation and return to the Mall, encounter continuity
+to RedDog, and classification and benefit evidence to the Ecosystem. Lick
+can restore encounter context within consent. Admission, work claims and
+benefit decisions each require their own evidence. [Paper index](../../../WSP_knowledge/docs/Papers/README.md#foundups-architecture-and-research-papers) · [Lick contract](../../../extensions/reddog/docs/REDDOG_LICK_CONNECTION_HANDSHAKE.md)
+
+**Private alpha.** The required sequence for every protected operation is Clerk
+session verification, server evidence of invitation redemption and current active
+membership, then authorization for the tenant, resource and operation. Additional
+participants enter individually. Agent delegation needs a separate scoped grant.
+Installation, Lick, an account, a browser flag or a subscription cannot grant
+Kitchen access. A future public free tier needs its own admitted capabilities.
+Unauthenticated public discovery already has a separate owner. [Member contract](../../../public/member/RED_DOG_DIGITAL_TWIN_CONTRACT.md)
+
+**Host boundary.** Play FoundUps Mall is the alpha consumer of the portable
+Fractal Mall Engine. A Kitchen direction records intent. A builder claims work,
+returns a revision and evidence, and a separate reviewer checks it before
+integration. Only a separately reviewed public artifact can feed the public
+player. Private orders and conversation history stay in their source audience.
+The [Cloud Run WAVE host](../pfmall/wave_host.py) exposes the Kitchen command
+handler with SQLite and PostgreSQL adapters. [Firebase Hosting](../../../firebase.json)
+serves the web shell. Neither configuration establishes a running private
+Kitchen, a production membership store or an installed-device acceptance result.
+The [host roadmap](../pfmall/ROADMAP.md) tracks those gates.
+
+**Local integration.** In the development harness, entering “Teach me …” in
+RedDog's Mall search can record a direction through the real WAVE command
+handler and open one card per host-supplied public learning object. An
+in-memory engine registry validates and projects the package. The existing
+Mall grid and document reader render it. A FoundUps.com orientation and a school
+subject use the same contract. This preview creates no FoundUp and issues no
+worker claim. The test supplies the transport and synthetic identity. [Preview contract](../pfmall/INTERFACE.md#local-reddog-learning-preview)
+
+**Compute.** An authored card can open without inference. For a request that
+needs inference, the proposed member service selects a permitted route through
+the internal AI Gateway. The service owns credentials, model selection and
+budget reservation. No provider key is required in either member client.
+The [compute-access specification](../agent_market/docs/COMPUTE_ACCESS_PAYWALL_SPEC.md#reddog-member-compute) defines reset, upgrade, exhaustion and the price hypothesis.
+
 **Target topology.** Each arrow represents a separately scoped interface.
 
 ```text

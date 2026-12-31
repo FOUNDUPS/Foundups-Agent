@@ -487,3 +487,97 @@ def test_duplicate_origin_and_authorization_headers_rejected(tmp_path: Path, mon
         assert dup_origin.status_code == 403
         dup_auth = client.get("/api/wave/rooms", params={"wavelet_uri": wuri}, headers=[("Origin", ORIGIN), ("Authorization", f"Bearer {tok}"), ("authorization", f"Bearer {tok}")])
         assert dup_auth.status_code == 401
+
+
+@pytest.mark.parametrize("subject", ["FoundUps.com", "Lunar phases"])
+def test_reddog_learning_preview_browser(tmp_path, monkeypatch, rsa_keypair, subject):
+    """Actual browser assets + authenticated ASGI command + portable registry, no listener."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    from modules.foundups.pfmall.learning_preview import LearningObject, foundups_orientation, request_learning_preview
+
+    priv, pub_pem = rsa_keypair
+    monkeypatch.setenv("WAVE_HOST_POLICY_FILE", str(_write_policy(tmp_path, pub_pem)))
+    monkeypatch.setenv("FOUNDUPS_DB_PATH", str(tmp_path / "agent_db.sqlite"))
+    courses = {
+        "FoundUps.com": foundups_orientation(),
+        "Lunar phases": [
+            LearningObject("full", "Full Moon", "The near side appears fully illuminated."),
+            LearningObject("quarter", "First quarter", "Half the visible disk is sunlit."),
+        ],
+    }
+    lessons = courses[subject]
+    member_dir = Path(__file__).resolve().parents[4] / "public/member"
+    shell_html = ('<div class="mall-tile-field-wrapper"><section id="mallTileField"></section></div>'
+                  '<aside id="accountPlane"><div data-reddog-concierge></div></aside>'
+                  '<div id="accountPlaneScrim"></div>')
+    with TestClient(create_wave_app(), base_url=HOST_BASE_URL) as client, playwright.sync_playwright() as pw:
+        headers = _auth_headers(priv)
+        commands = []
+
+        def post_command(command):
+            commands.append(command)
+            response = client.post("/api/wave/kitchen/commands", headers=headers, json=command)
+            response.raise_for_status()
+            return response.json()
+
+        def submit(utterance):
+            return request_learning_preview(utterance, public_courses=courses, ticket_id="PREVIEW-1",
+                                            idempotency_key="preview-1", post_command=post_command)
+
+        with pw.chromium.launch() as browser:
+            page = browser.new_page()
+            page.route("**/*", lambda route: route.fulfill(body=shell_html, content_type="text/html")
+                       if route.request.is_navigation_request() else route.abort())
+            page.goto("http://localhost/member/?devMall=1")
+            for asset in ("mall-tile-graph-client.js", "mall-tile-field.js",
+                          "pfmall-control-dispatcher.js", "account-concierge.js"):
+                page.add_script_tag(path=member_dir / "js" / asset)
+            page.expose_function("localKitchen", submit)
+            page.evaluate("mallTileField.initialize([])")
+            request_preview = "(text) => redDog.requestLocalLearningPreview(text)"
+            utterance = "Teach me " + subject
+            assert page.evaluate(request_preview, utterance)["ok"] is False
+            assert page.evaluate("redDog.bindLocalLearningPreview(window.localKitchen)") is False
+            assert not commands
+            page.evaluate("redDog.setMemberAdmission(true)")
+            page.evaluate("redDog.setIdentity({id:'user_Owner1'}, {username:'local'})")
+            assert page.evaluate("redDog.bindLocalLearningPreview(window.localKitchen)")
+            with pytest.raises(playwright.Error, match="No unique public course"):
+                page.evaluate(request_preview, "Teach me an unpublished course")
+            assert not commands
+            headers = _auth_headers(priv, sub="user_Unlisted1")
+            with pytest.raises(playwright.Error, match="403"):
+                page.evaluate(request_preview, utterance)
+            assert page.locator(".fractal-tile").count() == 0
+            headers = _auth_headers(priv)
+            page.evaluate("redDog.openSearchMall()")
+            search = page.locator("[data-reddog-search-input]")
+            search.fill(utterance)
+            search.press("Enter")
+            page.locator(".fractal-tile.is-leaf").first.wait_for(timeout=4000)
+            assert commands[-1]["payload"]["direction_text"] == utterance
+            ticket = client.get("/api/wave/kitchen/tickets/PREVIEW-1", headers=headers)
+            assert ticket.json()["ticket"]["status"] == "DIRECTED"
+            assert ticket.json()["ticket"]["direction_principal_id"] == _principal_for("user_Owner1")
+            assert page.locator(".fractal-tile.is-leaf").count() == len(lessons)
+            for lesson in lessons:
+                card = page.locator(f'article[data-tile-id="tile:learning_preview:{lesson.key}"]')
+                assert lesson.title in card.inner_text()
+            assert page.evaluate(request_preview, utterance)["ok"]  # retry, same Kitchen direction
+            page.evaluate("(key) => mallTileField.explodeTile('tile:learning_preview:' + key)", lessons[0].key)
+            reader = page.locator('[data-content-source="engine_document"]').first
+            assert lessons[0].text in reader.inner_text(timeout=3000)
+            assert len(commands) == 3  # one denied command, then one accepted command and its replay
+            assert page.evaluate("""async () => {
+                let deliver;
+                redDog.bindLocalLearningPreview(() => new Promise(resolve => { deliver = resolve; }));
+                const pending = redDog.requestLocalLearningPreview('Teach me anything');
+                redDog.setMemberAdmission(false);
+                deliver(null);
+                return (await pending).reason;
+            }""") == "preview_superseded"
+            page.goto("https://foundups.example.com/member/?devMall=1")
+            page.add_script_tag(path=member_dir / "js/account-concierge.js")
+            page.evaluate("redDog.setMemberAdmission(true)")
+            page.evaluate("redDog.setIdentity({id:'user_Owner1'}, {username:'local'})")
+            assert page.evaluate("redDog.bindLocalLearningPreview(window.localKitchen)") is False
