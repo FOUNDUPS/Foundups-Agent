@@ -7,6 +7,15 @@
 
 ## Public API
 
+### Source-bound video campaigns
+
+`src.content.video_campaign.execute_video_campaign(params)` is routed by existing
+`social campaign video_launch`. Its exact manifest, preview/execute/reconcile
+contract and admission/receipt semantics are documented in
+[VIDEO_CAMPAIGN.md](docs/VIDEO_CAMPAIGN.md). `PublicationStore.campaign_lookup`,
+`campaign_claim` and `campaign_observe` own the durable asset/account binding.
+No new daemon or provider credential interface is introduced.
+
 ### `012` Digital Twin Video Social Announcer & Unified Facebook Interface (`S11`, 2026-12-26)
 
 - **`UnifiedFacebookInterface` (`src/unified_facebook_interface.py`) & `AntiDetectionFacebook` (`src/facebook_anti_detection_poster.py`)**:

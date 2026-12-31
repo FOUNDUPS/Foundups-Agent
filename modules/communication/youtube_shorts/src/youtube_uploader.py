@@ -264,6 +264,7 @@ class YouTubeShortsUploader:
         publish_at: Optional[str] = None,
         policy_surface: Optional[str] = None,
         policy_fingerprint: Optional[str] = None,
+        campaign_guard: Optional[Callable[..., Any]] = None,
     ) -> YouTubePublishResult:
         """Upload one verified media file and optionally attach it to a playlist."""
         path = Path(video_path)
@@ -275,13 +276,17 @@ class YouTubeShortsUploader:
             raise YouTubeUploadError("YouTube title exceeds 100 characters")
         if privacy not in ALLOWED_PRIVACY:
             raise YouTubeUploadError(f"Unsupported YouTube privacy status: {privacy}")
+        if policy_surface == "video_campaign":
+            from modules.platform_integration.social_media_orchestrator.src.content.video_campaign import CampaignUploadGuard
+            if type(campaign_guard) is not CampaignUploadGuard or privacy != "private" or playlist_id:
+                raise YouTubeUploadPolicyBlocked("Campaign requires its exact admitted guard, private privacy and no playlist")
         normalized_publish_at = (
             self._normalize_publish_at(publish_at, privacy)
             if publish_at is not None
             else None
         )
         if normalized_publish_at is not None:
-            if policy_surface != "shorts":
+            if policy_surface not in {"shorts", "video_campaign"}:
                 raise YouTubeUploadPolicyBlocked(
                     "Scheduled publish_at requires policy_surface='shorts' for durable SHA256 claim and unknown-outcome tracking"
                 )
@@ -316,6 +321,8 @@ class YouTubeShortsUploader:
         policy, artifact = None, None
         if policy_surface == "shorts":
             policy, artifact = self._claim_shorts_upload(media, policy_fingerprint)
+        elif policy_surface == "video_campaign":
+            CampaignUploadGuard.authorize(campaign_guard, media, self.channel_info["id"], body)
         elif policy_surface is not None:
             raise YouTubeUploadPolicyBlocked("Unsupported upload policy surface")
         started = False
@@ -330,6 +337,8 @@ class YouTubeShortsUploader:
             response = None
             last_logged = -10
             while response is None:
+                if policy_surface == "video_campaign":
+                    CampaignUploadGuard.check_current_admission(campaign_guard)
                 status, response = request.next_chunk()
                 if status:
                     progress = int(status.progress() * 100)

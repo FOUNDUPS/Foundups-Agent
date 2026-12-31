@@ -147,3 +147,83 @@ class PublicationStore:
                   error, now, *self._binding(claim), post_id))
             if cursor.rowcount != 1:
                 raise RuntimeError("Publication receipt no longer matches")
+
+    @staticmethod
+    def _campaign_table(conn):
+        conn.execute("""CREATE TABLE IF NOT EXISTS video_campaign_publications (
+            platform TEXT NOT NULL, account_id TEXT NOT NULL,
+            asset_sha256 TEXT NOT NULL, payload_hash TEXT NOT NULL,
+            claim_token TEXT NOT NULL, status TEXT NOT NULL,
+            provider_id TEXT, receipt_json TEXT,
+            created_at REAL NOT NULL, updated_at REAL NOT NULL,
+            PRIMARY KEY (platform, account_id, asset_sha256))""")
+
+    @staticmethod
+    def _campaign_existing(row, payload_hash):
+        if row is None:
+            return None
+        result = dict(row)
+        result["decision"] = ("content_conflict" if row["payload_hash"] != payload_hash
+                              else "readback" if row["provider_id"] else "outcome_unknown")
+        return result
+
+    def campaign_lookup(self, platform, account_id, asset_sha256, payload_hash):
+        """Read an existing claim without creating a database, table, or write lease."""
+        if not self.path.exists():
+            return None
+        with closing(sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+            conn.row_factory = sqlite3.Row
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='video_campaign_publications'").fetchone():
+                return None
+            row = conn.execute("""SELECT * FROM video_campaign_publications
+                WHERE platform=? AND account_id=? AND asset_sha256=?""",
+                (platform, account_id, asset_sha256)).fetchone()
+            return self._campaign_existing(row, payload_hash)
+
+    def campaign_claim(self, platform, account_id, asset_sha256, payload_hash):
+        """Reserve an asset/account once across campaign names; unknown never expires."""
+        with self._transaction() as conn:
+            self._campaign_table(conn)
+            key = (platform, account_id, asset_sha256)
+            old = conn.execute("""SELECT * FROM video_campaign_publications
+                WHERE platform=? AND account_id=? AND asset_sha256=?""", key).fetchone()
+            if old:
+                return self._campaign_existing(old, payload_hash)
+            token = uuid.uuid4().hex
+            conn.execute("""INSERT INTO video_campaign_publications
+                (platform,account_id,asset_sha256,payload_hash,claim_token,status,created_at,updated_at)
+                VALUES (?,?,?,?,?,'publishing',?,?)""", (*key, payload_hash, token, time.time(), time.time()))
+            return dict(platform=platform, account_id=account_id, asset_sha256=asset_sha256,
+                        payload_hash=payload_hash, claim_token=token, decision="claimed")
+
+    def campaign_begin(self, claim):
+        """Consume this grant once immediately before the provider write."""
+        key = tuple(claim[k] for k in ("platform", "account_id", "asset_sha256",
+                                      "payload_hash", "claim_token"))
+        with self._transaction() as conn:
+            cursor = conn.execute("""UPDATE video_campaign_publications
+                SET status='in_flight',updated_at=?
+                WHERE platform=? AND account_id=? AND asset_sha256=?
+                    AND payload_hash=? AND claim_token=?
+                    AND status='publishing' AND provider_id IS NULL""", (time.time(), *key))
+            if cursor.rowcount != 1:
+                raise RuntimeError("Campaign grant already consumed or changed")
+
+    def campaign_observe(self, claim, *, provider_id=None, receipt=None, verified=False):
+        """Persist returned ID before readback, retaining uncertainty after interruption."""
+        import json
+        key = tuple(claim[k] for k in ("platform", "account_id", "asset_sha256",
+                                      "payload_hash", "claim_token"))
+        with self._transaction() as conn:
+            cursor = conn.execute("""UPDATE video_campaign_publications SET
+                provider_id=COALESCE(provider_id,?),
+                receipt_json=COALESCE(?,receipt_json),
+                status=CASE WHEN status='verified' THEN status ELSE ? END,
+                updated_at=?
+                WHERE platform=? AND account_id=? AND asset_sha256=?
+                    AND payload_hash=? AND claim_token=?
+                    AND (provider_id IS NULL OR provider_id=?)""",
+                (provider_id, json.dumps(receipt) if receipt is not None else None,
+                 "verified" if verified else "outcome_unknown", time.time(), *key, provider_id))
+            if cursor.rowcount != 1:
+                raise RuntimeError("Campaign receipt binding changed")

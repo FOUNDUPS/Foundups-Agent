@@ -320,3 +320,153 @@ def test_publish_at_rejects_non_private_naive_or_past_timestamps(tmp_path, monke
             policy_surface="shorts",
         )
     assert service._videos.insert_args is None
+
+
+def campaign_uploader(monkeypatch):
+    monkeypatch.setenv("YT_UPLOAD_CHANNEL_ID_FOUNDUPS", "UCaaaaaaaaaaaaaaaaaaaaaa")
+    service = FakeYouTube()
+    return YouTubeShortsUploader("foundups", youtube_service=service), service
+
+
+def campaign_future_slot():
+    from datetime import datetime, timedelta, timezone
+
+    return (datetime.now(timezone.utc) + timedelta(days=1)).replace(microsecond=0).isoformat()
+
+
+@pytest.fixture
+def campaign_admission(monkeypatch, tmp_path):
+    # Reuse the SOCIAL owner's inert host/source/store fixture without app imports.
+    path = Path(__file__).parents[4] / "modules/platform_integration/social_media_orchestrator/tests/test_video_campaign.py"
+    spec = importlib.util.spec_from_file_location("campaign_contract_support", path)
+    support = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(support)
+    context = support.build_campaign_context(monkeypatch, tmp_path)
+    item = context.manifest["destinations"][0]
+    item["publish_at"] = campaign_future_slot()
+    package = support.prepare(context)
+    claim = context.store.campaign_claim(*support.binding(context))
+    guard = context.owner.CampaignUploadGuard(package, item, claim, context.store, context.source)
+    return context, item, guard
+
+
+def test_video_campaign_schedule_keeps_existing_public_release_gate(tmp_path, monkeypatch, campaign_admission):
+    context, item, guard = campaign_admission
+    uploader, service = campaign_uploader(monkeypatch)
+    monkeypatch.delenv("YT_ALLOW_SCHEDULED_PUBLISH_AT", raising=False)
+
+    with pytest.raises(YouTubeUploadPolicyBlocked, match="YT_ALLOW_SCHEDULED_PUBLISH_AT"):
+        uploader.publish_video(
+            str(context.source), item["title"], item["description"],
+            privacy="private", publish_at=item["publish_at"],
+            policy_surface="video_campaign", campaign_guard=guard,
+        )
+
+    assert service._videos.insert_args is None
+
+
+@pytest.mark.parametrize("scheduled", [False, True])
+@pytest.mark.parametrize("guard", [None, "approved", False, lambda media: None])
+def test_video_campaign_requires_exact_admitted_guard(tmp_path, monkeypatch, scheduled, guard, campaign_admission):
+    uploader, service = campaign_uploader(monkeypatch)
+    monkeypatch.setenv("YT_ALLOW_SCHEDULED_PUBLISH_AT", "true")
+
+    with pytest.raises(YouTubeUploadPolicyBlocked):
+        uploader.publish_video(
+            video_file(tmp_path), "Long-form presentation", "Website introduction",
+            privacy="private", publish_at=campaign_future_slot() if scheduled else None,
+            policy_surface="video_campaign", campaign_guard=guard,
+        )
+
+    assert service._videos.insert_args is None
+
+
+def test_video_campaign_guard_rejection_prevents_provider_insert(tmp_path, monkeypatch, campaign_admission):
+    context, item, guard = campaign_admission
+    uploader, service = campaign_uploader(monkeypatch)
+    monkeypatch.setenv("SOCIAL_VIDEO_CAMPAIGN_LIVE_ENABLED", "false")
+
+    with pytest.raises(ValueError, match="host_gate_closed"):
+        uploader.publish_video(
+            str(context.source), item["title"], item["description"], tags=item["tags"],
+            contains_synthetic_media=item["contains_synthetic_media"],
+            privacy="private", publish_at=item["publish_at"],
+            policy_surface="video_campaign", campaign_guard=guard,
+        )
+
+    assert service._videos.insert_args is None
+
+
+def test_video_campaign_guard_binds_actual_descriptor_before_longform_insert(tmp_path, monkeypatch, campaign_admission):
+    context, item, guard = campaign_admission
+    uploader, service = campaign_uploader(monkeypatch)
+    guarded_media = []
+    original_insert = service._videos.insert
+
+    def observed_insert(**kwargs):
+        assert service._videos.insert_args is None
+        media = kwargs["media_body"]
+        stream = media.stream()
+        assert not stream.closed
+        stream.seek(0)
+        assert stream.read() == b"approved video bytes"
+        stream.seek(0)
+        current = context.store.campaign_lookup(
+            "youtube", item["account_id"], context.manifest["asset_sha256"], context.owner.digest(item))
+        assert current["status"] == "in_flight"
+        guarded_media.append(media)
+        return original_insert(**kwargs)
+
+    monkeypatch.setattr(service._videos, "insert", observed_insert)
+
+    result = uploader.publish_video(
+        str(context.source), item["title"], item["description"],
+        tags=item["tags"], privacy="private", publish_at=item["publish_at"],
+        contains_synthetic_media=True, policy_surface="video_campaign", campaign_guard=guard,
+    )
+
+    assert service._videos.insert_args["media_body"] is guarded_media[0]
+    body = service._videos.insert_args["body"]
+    assert body["snippet"]["tags"] == ["Foundups", "AI agents"]
+    assert body["snippet"]["description"] == item["description"]
+    assert body["status"] == {
+        "privacyStatus": "private", "selfDeclaredMadeForKids": False,
+        "containsSyntheticMedia": True, "publishAt": result.requested_publish_at,
+    }
+    assert result.requested_publish_at == item["publish_at"].replace("+00:00", "Z")
+    assert result.watch_url == "https://www.youtube.com/watch?v=aaaaaaaaaaa"
+    assert result.schedule_readback_verified is False
+    assert service._videos.insert_args["notifySubscribers"] is False
+    guarded_media[0].stream().close()
+
+
+@pytest.mark.parametrize("revoke_at", ["before_first_chunk", "between_chunks"])
+def test_video_campaign_rechecks_admission_before_every_upload_chunk(monkeypatch, campaign_admission, revoke_at):
+    context, item, guard = campaign_admission
+    uploader, service = campaign_uploader(monkeypatch)
+    chunks, media = [], []
+    original_insert = service._videos.insert
+    class Request:
+        def next_chunk(self):
+            chunks.append("attempt")
+            monkeypatch.setenv("SOCIAL_VIDEO_CAMPAIGN_LIVE_ENABLED", "false")
+            return None, None
+    def constructed(**kwargs):
+        original_insert(**kwargs)
+        media.append(kwargs["media_body"])
+        if revoke_at == "before_first_chunk":
+            monkeypatch.setenv("SOCIAL_VIDEO_CAMPAIGN_LIVE_ENABLED", "false")
+        return Request()
+    monkeypatch.setattr(service._videos, "insert", constructed)
+    with pytest.raises(YouTubeUploadError) as caught:
+        uploader.publish_video(
+            str(context.source), item["title"], item["description"], tags=item["tags"],
+            contains_synthetic_media=item["contains_synthetic_media"], privacy="private",
+            publish_at=item["publish_at"], policy_surface="video_campaign", campaign_guard=guard,
+        )
+    assert type(caught.value).__name__ == "YouTubeUploadOutcomeUnknown"
+    assert len(chunks) == (0 if revoke_at == "before_first_chunk" else 1)
+    current = context.store.campaign_lookup(
+        "youtube", item["account_id"], context.manifest["asset_sha256"], context.owner.digest(item))
+    assert current["decision"] == "outcome_unknown" and current["provider_id"] is None
+    media[0].stream().close()

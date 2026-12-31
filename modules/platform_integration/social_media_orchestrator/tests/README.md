@@ -309,3 +309,5 @@ All tests follow WSP 49 (Module Directory Structure) and WSP 22 (ModLog Document
 - Real API calls only when explicitly enabled
 - Comprehensive mocking for external dependencies
 - Rate limiting awareness in all test scenarios
+
+Video launch acceptance: run test_video_campaign.py with uploader boundary and SOCIAL adapter suites using --noconftest --import-mode=importlib -p no:cacheprovider and disabled plugin autoload. Temporary media/SQLite and fake providers prove no live delivery. See ../docs/VIDEO_CAMPAIGN.md.

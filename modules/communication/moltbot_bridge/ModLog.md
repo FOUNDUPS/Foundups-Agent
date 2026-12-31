@@ -13785,3 +13785,11 @@ skill's hash through the existing manifest owner, retaining all other entries.
 This is repository guidance, not proof of installed use, live vision wiring or
 production RSI. WSP22/50/71/95/97; offline manifest integrity is checked separately
 from scanner, CI and runtime acceptance.
+
+## 2027-01-01 — Route explicit video launch campaigns
+
+WSP00/10/11/15/22/50/71/84/97. Extended the existing strict SOCIAL campaign parser
+and lazy dispatcher with `video_launch`; retained content/provenance and other
+campaign routing. The owning social module documents exact host admission,
+source/account deduplication and readback-only recovery. This source change does
+not establish provider delivery or a new recurring publisher.
