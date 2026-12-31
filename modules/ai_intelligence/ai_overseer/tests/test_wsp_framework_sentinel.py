@@ -9,11 +9,26 @@ import asyncio
 import shutil
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import MagicMock
 
 from modules.ai_intelligence.ai_overseer.src.ai_overseer import AIIntelligenceOverseer
 from modules.ai_intelligence.ai_overseer.src.wsp_framework_sentinel import WSPFrameworkSentinel
+
+
+@contextmanager
+def sentinel_setting(name: str, value: str):
+    """Restore only this setting. Rebuilding os.environ loses empty Git values on Windows."""
+    previous = os.environ.get(name)
+    os.environ[name] = value
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = previous
 
 
 class TestWSPFrameworkSentinel(unittest.TestCase):
@@ -146,7 +161,7 @@ class TestWSPFrameworkSentinel(unittest.TestCase):
         self.assertIn("report_path", status)
 
     def test_uses_cache_within_ttl(self) -> None:
-        with unittest.mock.patch.dict(os.environ, {"WSP_FRAMEWORK_AUDIT_TTL_SEC": "3600"}, clear=False):
+        with sentinel_setting("WSP_FRAMEWORK_AUDIT_TTL_SEC", "3600"):
             first = self.sentinel.check(force=True)
             second = self.sentinel.check(force=False)
         self.assertFalse(first["cached"])
@@ -171,11 +186,7 @@ class TestWSPFrameworkSentinel(unittest.TestCase):
             encoding="utf-8",
         )
 
-        with unittest.mock.patch.dict(
-            os.environ,
-            {"WSP_FRAMEWORK_ALLOW_KNOWLEDGE_ONLY": "0"},
-            clear=False,
-        ):
+        with sentinel_setting("WSP_FRAMEWORK_ALLOW_KNOWLEDGE_ONLY", "0"):
             status = self.sentinel.check(force=True)
         self.assertEqual(status["drift_count"], 0)
         self.assertEqual(status["severity"], "warning")
@@ -198,7 +209,7 @@ class TestAIOverseerWSPAuditApi(unittest.TestCase):
         overseer.wsp_framework_sentinel = sentinel
         overseer.wsp_framework_last_status = None
 
-        with unittest.mock.patch.dict(os.environ, {"WSP_FRAMEWORK_ALERT_TO_STDOUT": "0"}, clear=False):
+        with sentinel_setting("WSP_FRAMEWORK_ALERT_TO_STDOUT", "0"):
             result = AIIntelligenceOverseer.monitor_wsp_framework(
                 overseer,
                 force=True,

@@ -7,6 +7,8 @@ Naming Rule:
 - Annexes in this folder use plain names without `WSP_`.
 
 Current Annexes:
+- `MODLOG_ROADMAP_TEMPLATES_REFERENCE.md` (WSP 22 templates)
+- `WSP_60_FOUNDUP_MEMEX_ADDENDUM.md` (retained filename, reference only under WSP 81 §2.3)
 - `MODULE_CONCATENATION_GATE.md`
 - `MODULE_DECISION_MATRIX.md`
 - `MODULE_PLACEMENT_GUIDE.md`

@@ -175,8 +175,9 @@ Never equate a merge with a live release or take another worker's claim.
 ## Concatenated repository owners
 
 These merged repository owners enforce read-only verification or staged pilot
-boundaries alongside the Drive/Gmail workflow above (`work_authority=False`;
-they do not grant write/claim authority or replace Drive/Gmail authorization):
+boundaries alongside the Drive claim workflow above (`work_authority=False`;
+they cannot grant write authority or replace the verified Drive ACTIVE row).
+Gmail recipes and legacy receipts provide context only:
 
 - **Work-order integrity, merged-PR reconciliation & Trash Can RSI**:
   [Kitchen auditor interface](../../../../infrastructure/wre_core/recursive_improvement/INTERFACE.md)

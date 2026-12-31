@@ -4,6 +4,8 @@
 
 This document defines the framework implementation of the Consensus-Driven Autonomous Benefit Rate (CABR) engine (also referred to as Collective Autonomous Benefit Rate) and its Proof of Benefit validation system. It serves as the operational blueprint for CABR calculation, validation, and integration with the FoundUps ecosystem.
 
+See the [WSP 29 architecture addendum](WSP_29_CABR_MEMEX_AUTHORITY_ADDENDUM.md) for the scope of identity and Memex authority.
+
 ### CABR Canonical Intent
 
 - WHY: CABR exists to power Proof of Benefit (PoB).

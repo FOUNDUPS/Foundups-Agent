@@ -21,19 +21,28 @@ directory).
 - Before creating a ticket ID, match `project + outcome + acceptance` to reuse
   or link instead of duplicating; keep one recipient-free Prometheus recipe keyed
   by stable `draft_id` across rotating `message_id` values.
-- Claim via the single unsent `0102 Ticket` Gmail draft (claim-only; never send)
-  and verify readback, then record `CLAIMED`, claimant and time on the exact
-  `ACTIVE` row in `00`. **Do not strike the Drive row on claim.** Written status is
-  authoritative (`OPEN`/`READY`, `CLAIMED`, `VERIFY`=`review_state=PENDING`,
-  `BLOCKED`, `DONE`); legacy strikethrough alone proves neither claim nor completion.
-- **Receipt-bound `00A` closeout**: crossed-out or `[RELEASED]` lines are
-  closeout candidates, never proof by themselves. Archive the closeout receipt
-  (verbatim claim + original `ACTIVE` row) to private recipient-free
-  `00A — 0102 Kitchen Closeout Archive` and verify readback first; then clear
-  only your own verified released claim from `0102 Ticket` and read back; remove
-  the `ACTIVE` row in `00` (logging historical rollups in
-  `00A — Kitchen History Archive`) only when full root scope is verified
-  complete and release holds are clear. Never alter other agents' live claims.
+- Under live 00B, the exact Drive ACTIVE row is the sole claim record.
+  Select eligible work by capability, scope and access. Preserve existing
+  claims and holds. Reread the row, use requiredRevisionId for one scoped
+  claim and verify the claimant, task, JST time and capability by readback.
+  On conflict, refresh before proceeding. Do not strike the row on claim.
+- Keep the unsent Gmail draft as a recipe. Follow 00B for applicable direct or
+  legacy mirrors. Drive workers need no Gmail claim. Never send a draft.
+- Dispatch under WSP 00 and WSP 97 with the original scope and acceptance
+  criteria. Require each worker's own bootstrap evidence and a separate
+  independent review where required. Follow 00B §3b for reviewer eligibility
+  and exact artifact readback. Keep partial work active with its owner,
+  holds and next action.
+- For routine documentation, use 00B §3d. Trace one task through the affected
+  instructions, check continuity and drift, and retain the result once in
+  the existing record. Reuse it until the evidence or instructions change.
+  Changes to controls and executable code retain their review requirements.
+- **Receipt-Bound 00A Closeout** follows the linked pipeline's review and
+  archival gates. Preserve the original ACTIVE row and full receipt. Verify
+  the authorized archive and index readbacks before revision-guarded removal
+  of the exact completed row. Verify removal. Hold archival while writer or
+  cutover approval is outstanding. Handle eligible legacy Gmail cleanup
+  separately under live 00B.
 
 ## Concatenated repository owners & discovery
 
@@ -53,7 +62,7 @@ directory).
   [conversation_plane_policy.js](../../../extensions/reddog/conversation_plane_policy.js)
   (quiet voice-turn admission), and
   [kitchen_wave_adapter.py](../../../modules/communication/moltbot_bridge/src/kitchen_wave_adapter.py)
-  (staged Kitchen WAVE pilot; Drive/Gmail stay authoritative).
+  (staged Kitchen WAVE pilot; the Drive ACTIVE row controls ownership).
 
 For an admitted local build, continue through [FoundUps work](../foundups-work/SKILL.md).
 

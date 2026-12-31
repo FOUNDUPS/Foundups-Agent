@@ -27,7 +27,7 @@ Where:
 
 Each [U+00D8]1[U+00D8]2 represents a Decentralized Autonomous Entity (DAE) that transcends traditional startup limitations:
 
-*For complete FoundUp technical schema, CABR protocols, and DAE artifact architecture, see **[WSP_appendices/APPENDIX_J.md](../WSP_appendices/APPENDIX_J.md)***
+Historical reference (unresolved) at `../WSP_appendices/APPENDIX_J.md`. Related specifications include the [FoundUp manifest schema](../../modules/foundups/docs/PFMALL_FOUNDUP_MANIFEST_SCHEMA.md), [CABR engine](WSP_29_CABR_Engine.md) and [pArtifact DAE architecture](WSP_27_pArtifact_DAE_Architecture.md).
 
 - **[U+00D8]1[U+00D8]2 as Builders**: The architects, engineers, and constructors of Foundups
 - **Harmonic Partners as Conductors**: The coordinators creating yin-yang cohesiveness

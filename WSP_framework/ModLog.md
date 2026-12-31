@@ -1,3 +1,38 @@
+## 2027-01-01 - WSP audit repairs
+
+Base `444bfa2900520327008b89c897710c3aa53e1fb6` is the recovery point.
+WSP 15 priority P1 (14). Complexity 3 for paired documentation and validator
+changes, importance 4 for governance accuracy, deferability 3 because the
+backups are intact, impact 4 for shared navigation and acceptance checks.
+Medium verification budget covers focused regression suites, both complete
+source trees, link destinations and exact branch readback. Scope covers
+corrections and a feature-branch push. WSP 81 automatic cross-references and formatting, notification for
+clarifications, separate review before promoting governed changes.
+
+- Repaired paired navigation and catalog entries, including the WSP 29
+  clarification, WSP 102, duplicate rows and header statuses. Preserved
+  the unresolved Appendix J citation. Converted WSP 31 to UTF-8 with equal
+  decoded content. Preserved the two independent src change histories.
+- Reproduced the 37 October equation checks and 21 reference tests before
+  adapting the earlier WSP 00 correction to this base. The V2 software gate
+  still runs as before. Scientific validation and runtime migration remain open.
+- Traced WSP 00 through the Kitchen intake skill and setup pipeline under
+  live 00B. The Drive row owns assignment, the worker supplies gate and test
+  evidence, and the reviewer checks the exact deliverable before authorized
+  archive readback and removal. Corrected stale shared-ownership wording in
+  the WAVE roadmap, design notes and setup pipeline. Partial orders and
+  cutover holds stay with the existing owner.
+- Corrected the WSP 00 postulate reference to the original paper and routed
+  WSP 88 refresh requests to governed HoloIndex maintenance. Distinguished
+  the equation baseline from current paper versions, corrected the WSP 15
+  LLME reference to WSP 8 and narrowed the backup tests to WSP 81 §2.3.
+- The source-bound query returned HOLOINDEX_AUTHORITY_ROOT_HEAD_MISMATCH.
+  Used lexical context and checked WSP 81 and the catalog against Git.
+  Verified the sentinel, CI policy, paired contents, local links, discovery
+  and coherence suites. Local results require independent implementation
+  review before release. Recover by reverting the scoped changes against
+  this base while preserving concurrent work. WSP 6, 22, 50, 81, 87, 97, 99.
+
 ## 2026-12-11 — Link WSP 102 to the Fractal Mall build guide
 
 Added navigation to section 8A and the master index in both WSP trees.

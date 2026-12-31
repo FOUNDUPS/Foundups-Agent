@@ -22,7 +22,7 @@ The fingerprint system (MODULE_FINGERPRINTS.json) has proven ineffective:
 
 ### 1. HoloIndex Semantic Search Layer (PRIMARY DISCOVERY)
 
-**CLI Interface**: `python holo_index.py` (from project root)
+**Query entry**: `scripts/reddog_holoindex_owner_query_once.py` (WSP 00 §0.4)
 **SSD Storage**: E:\HoloIndex\ (vectors, models, cache)
 **Purpose**: AI-powered semantic code discovery that prevents vibecoding
 **Capabilities**:
@@ -32,14 +32,11 @@ The fingerprint system (MODULE_FINGERPRINTS.json) has proven ineffective:
 - Explains WHY files match your search
 - WSP violation detection and warnings
 
-**MANDATORY USAGE**:
-```bash
-# Before ANY coding task, MUST run from project root:
-python holo_index.py --search "what you need to do"
-
-# Note: Data and models remain on E:\HoloIndex for SSD performance
-# The CLI interface (holo_index.py) lives in root for easy access
-```
+**Mandatory retrieval** follows WSP 00 §0.4 and the
+[source-bound owner query](../../holo_index/CLI_REFERENCE.md#source-bound-owner-queries).
+Run the selected checkout's helper with vetted dependencies. Record the source,
+generation and freshness. On failure preserve the error and use the documented
+lexical fallback with explicit limits. Leave index maintenance to its owner.
 
 ### 2. Central Navigation Index (NAVIGATION.py)
 
@@ -169,34 +166,11 @@ This WSP deprecates:
 - DAE_FINGERPRINTS.json reliance
 - Fingerprint checking in CLAUDE.md
 
-## Example Usage (ENHANCED)
+## Example search
 
-```bash
-# When 0102 needs to send a chat message:
-
-# 1. DUAL SEARCH: Code + WSP violations in parallel
-python E:\HoloIndex\holo_index.py --search "create enhanced chat sender"
-# Returns:
-#   [CODE] chat_sender.py (85% match)
-#   [WSP WARNING] WSP 84 - NEVER create "enhanced_" versions!
-#   [SUGGESTION] Edit existing chat_sender.py instead
-#   [REMINDER] WSP 50 - Pre-action verification required
-
-# 2. Index both code and WSPs
-python E:\HoloIndex\holo_index.py --index-all
-# Indexes codebase + all WSP protocols for violation prevention
-
-# 3. Benchmark performance
-python E:\HoloIndex\holo_index.py --benchmark
-# Validates SSD optimization and search speed
-
-# 4. Navigate with complete breadcrumbs
-# All 19 LiveChat modules now have NAVIGATION: comments
-
-# 5. EXPECT PREVIEWS: Verify `[CODE RESULTS]` includes `Preview:` text + `path:line`
-python holo_index.py --search "handle item classification" --limit 3 --verbose
-# Output MUST show `[GREEN] [SOLUTION FOUND]` + code previews. If preview missing, rerun --index-code then escalate.
-```
+For a chat sender change, query for "chat sender" through the WSP 00 §0.4
+bridge. Verify the returned path and preview against the checkout and inspect
+the module contracts before extending the existing sender (WSP 84).
 
 ## Memory-First Retrieval Contract (WSP 60)
 
@@ -221,20 +195,20 @@ AI_overseer runs a silent watcher on first Holo call per session. It never write
 Escalation rule: emit a single critical alert only when both code hits and WSP hits are zero after a retry.
 
 ## 0102 Usage Checklist (Machine-Language Contract)
-1. **Run HoloIndex First**: `python holo_index.py --search "<need>" --limit 3` (never skip; WSP 50 + WSP 87).
-2. **Confirm `[MEMORY]`**: Must appear before results. If missing, rerun with `--index-wsp` and check AI_overseer memory for gaps.
-3. **Confirm `[CODE RESULTS]`**: Output must list at least one code hit with `Preview`, `path`, and `line`. If `[NO SOLUTION FOUND]`, rerun with `--verbose` and inspect HOLO_INDEX_IMPROVEMENT_LOG.md before touching files.
+1. **Run HoloIndex First** using the WSP 00 §0.4 owner query.
+2. **Check memory** before results. Verify missing documents at their source paths.
+3. **Check code hits** against the task revision. Record missing previews and retry with a narrower query.
 4. **Read Preview Before Editing**: Follow the provided `path:line`, open the file, and modify in place (no new modules without WSP 49 gating).
 5. **Document Search**: Reference the command + top hit in ModLog/PR description to prove WSP 87 compliance.
-6. **Keep Index Fresh**: If previews look stale, run `python holo_index.py --index-code --index-wsp` then re-search. SSD location must remain `E:\HoloIndex`.
+6. **Report stale evidence** to the governed maintenance owner. Query callers never reindex.
 
-## HoloIndex Command Matrix (0102 Execution Modes)
+## HoloIndex Command Matrix (historical CLI reference)
 
-| Command / Flag | Purpose | When 0102 MUST run it |
+| Command / Flag | Purpose | Historical use |
 |----------------|---------|-----------------------|
-| `--search "<need>"` (default) | Dual semantic search (code + WSP) with preview enforcement | **Every task** before editing (WSP 50/87). |
+| `--search "<need>"` (default) | Dual semantic search (code + WSP) with preview enforcement | For task retrieval, follow the owner query above. |
 | `--limit N`, `--verbose`, `--quiet-root-alerts` | Tune result volume / advisor output | Use `--limit 3` for console, `--verbose` when previews missing or advisor context needed. |
-| `--index-code`, `--index-wsp`, `--index-all` | Refresh NAVIGATION + WSP embeddings on SSD | Run when search output says `[AUTO-REFRESH] Code/WSP index stale`, after major repo changes, or before production missions. |
+| `--index-code`, `--index-wsp`, `--index-all` | Refresh NAVIGATION + WSP embeddings on SSD | Reserved for governed maintenance. |
 | `--code-index`, `--function-index`, `--dae-cubes` | Enable function-level indexing, LEGO mapping, and DAE flow diagrams | When preparing refactors, surgical audits, or Rubik/DAE planning (0102 “brain surgeon” missions). |
 | `--benchmark` | SSD + vector query health check | Weekly or before large ops to verify E:\ throughput; rerun if latency > 50ms. |
 | `--check-module <name>` | WSP 49 module existence + doc compliance | Before proposing new modules or touching unfamiliar paths; prevents phantom directories. |
@@ -246,7 +220,7 @@ Escalation rule: emit a single critical alert only when both code hits and WSP h
 | `--start-holodae`, `--stop-holodae`, `--holodae-status` | Control autonomous HoloDAE monitoring | Start before long-lived sessions, check status if breadcrumbs stop updating, stop when maintenance needed. |
 | `--mcp-hooks`, `--mcp-log`, `--monitor-work`, `--organize-docs` | MCP integration + doc auto-organization | Use when MCP tools are failing or when 012 authorizes DocDAE re-org during refresh windows. |
 
-**Rule**: If a workflow above matches your intent, run the command through HoloIndex—do not script bespoke queries. This table supersedes ad-hoc memory of flags; keep it in sync with `holo_index/CLI_REFERENCE.md` whenever new switches appear.
+Use WSP 00 §0.4 and the current CLI reference for execution. The table grants no launch or maintenance authority.
 
 ## Compliance
 

@@ -331,7 +331,7 @@ Each DAE has a skills file defining domain-specific knowledge and behavior that 
 6. Update learned patterns (WSP 48)
 
 ## Available Actions/Tools
-- holo_index.py --search (semantic code search)
+- WSP 00 §0.4 owner query (semantic code search)
 - analyze_module_dependencies() (dependency graph)
 - validate_wsp_compliance() (structural checks)
 - suggest_refactoring() (pattern-based improvements)
@@ -433,7 +433,7 @@ Load: holo_skills.md (WSP validation patterns)
   ↓
 Recall: "Check HoloIndex BEFORE coding" (learned pattern)
   ↓
-Action: python holo_index.py --search (prevent vibecoding)
+Action: WSP 00 §0.4 owner query (prevent vibecoding)
 ```
 
 ---

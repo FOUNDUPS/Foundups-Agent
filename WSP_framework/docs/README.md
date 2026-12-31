@@ -8,7 +8,7 @@
 - `AGENT_ARCHITECTURE_DISTINCTION.md` - Distinguishes coding agents vs runtime DAEs
 - `architecture/DAE_ARCHITECTURE.md` - DAE pattern memory overview and cube transformation
 - `CUBE_LEVEL_DAE_ARCHITECTURE.md` - Cube-level DAE pattern and responsibilities
-- `WSP_COMMENT_PATTERN.md` - Commenting best-practices aligned to WSP
+- `WSP_COMMENT_PATTERN.md` is an unresolved historical reference.
 
 ## Relationship to WRE/DAE
 - Documents here describe how active protocols (e.g., WSP 3, WSP 54, WSP 80) are realized

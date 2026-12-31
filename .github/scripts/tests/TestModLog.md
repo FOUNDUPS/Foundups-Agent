@@ -1,5 +1,10 @@
 # CI merge verification test history
 
+## 2027-01-01 - WSP 29 addendum
+
+Checked the existing engine and clarification together, missing engine,
+mirror drift and a second unrecognized addendum. WSP 6, 29, 81 and 97.
+
 ## 2026-11-14 - inventory before extension
 
 Retrieved both existing test files before adding coverage. `test_ci_merge_scope.py`

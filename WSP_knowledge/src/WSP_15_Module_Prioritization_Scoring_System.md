@@ -6,7 +6,7 @@
 - **Output:** A priority score (P0-P4) recorded in the appropriate planning artifact for the domain, such as `modules_to_score.yaml`, queue/backlog artifacts, or a variant-specific output contract.
 - **Responsible Agent(s):** ScoringAgent
 
-The **Module Prioritization Scoring (MPS) System** provides a consistent, objective methodology for evaluating and ranking modules. The same 4-dimension scaffold may also be applied to approved non-module work items through explicit domain variants such as memory prioritization. This is augmented by the **LLME Semantic Triplet Rating** (see `WSP 11`), which provides a qualitative layer for understanding a module's state, local impact, and systemic importance. This combined approach enables the development team to:
+The **Module Prioritization Scoring (MPS) System** provides a consistent, objective methodology for evaluating and ranking modules. The same 4-dimension scaffold may also be applied to approved non-module work items through explicit domain variants such as memory prioritization. This is augmented by the **LLME Semantic Triplet Rating** (see [WSP 8](WSP_8_LLME_Semantic_Triplet_WSP_Rating_System.md)), which provides a qualitative layer for understanding a module's state, local impact, and systemic importance. This combined approach enables the development team to:
 
 -   Focus efforts on the highest-value modules first.
 -   Make informed decisions about resource allocation.
