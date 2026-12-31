@@ -14,6 +14,15 @@ from modules.communication.moltbot_bridge.src.social_campaign_adapter import (
 
 
 class TestSocialCampaignAdapter(unittest.IsolatedAsyncioTestCase):
+    async def test_video_launch_routes_to_inert_owner(self):
+        result = await execute_social_campaign("video_launch", {"manifest": "{}"})
+        self.assertEqual(result["status"], "launch_input_rejected")
+        self.assertTrue(result["no_publication_performed"])
+
+    def test_video_launch_strict_parser_rejects_duplicate_flags(self):
+        parsed = _parse_campaign_command('social campaign video_launch action=execute dry_run=true dry_run=false')
+        self.assertEqual(parsed, ("video_launch", {"_invalid_command": "true"}))
+
     def test_parse_valid_campaign_command(self):
         parsed = _parse_campaign_command(
             'social campaign research_x_to_ln_group content="new research summary"'

@@ -1369,3 +1369,15 @@ schedule_id = await orchestrator.schedule_content(
 - Replaced the launch wrapper with an ASCII-clean version that exposes broker-visible runtime state.
 - Added `stop_social_media_dae()` so the runtime broker can stop the social cadence loop instead of returning `stop_unsupported`.
 - SocialMediaDAE now uses an interruptible wait so stop requests do not sit behind the full cadence sleep.
+
+## 2027-01-01 — One-shot source-bound video campaign
+
+WSP00/10/11/15/22/50/71/84/91/97. Added existing SOCIAL `video_launch` routing,
+inert exact-manifest preview, host-only destination admission, official long-form
+YouTube upload with final descriptor hash/approval/STOP checks, atomic asset/account
+claims and provider-ID-first receipts in the existing PublicationStore database.
+Read-only reconcile survives expired schedules and missing source media; it does
+not authorize another upload. Public metadata remains distinct from public-link
+verification. Other platform transports and Video Lab caption/thumbnail delivery
+remain separately qualified scope. See docs/VIDEO_CAMPAIGN.md. Validation is recorded
+in tests/TestModLog.md; no live delivery is established by these source changes.

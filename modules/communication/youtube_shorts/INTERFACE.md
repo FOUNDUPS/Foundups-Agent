@@ -365,3 +365,5 @@ Optional Boolean `captions_in_scene` defaults to false. When true, input clips
 already contain the visible words; renderer skips subtitle burn-in but still
 validates cues and writes the SRT sidecar. This prevents duplicate text for
 EDUIT's shared scene; callers must verify visible text against that sidecar.
+
+For the existing SOCIAL long-form campaign owner, publish_video accepts policy_surface=video_campaign with the exact campaign-owned CampaignUploadGuard, which binds host approval, source/store paths, durable one-use claim, actual receiving channel and upload body before insert. Future private scheduling retains the existing release environment gate. This guard is an internal owner callback, not command-provided permission.

@@ -290,3 +290,19 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirna
   - Confirms `SocialMediaDAE.stop()` interrupts the cadence wait instead of waiting out the full sleep.
   - Confirms the launch wrapper exposes a live Social Media DAE instance that can be stopped through the broker hook.
   - Confirms `main.bootstrap_runtime_dae_launches()` registers `social_media` with a real `stop_callable`.
+
+## 2027-01-01 — Video launch offline acceptance
+
+TESTED_LOCAL on base444bfa2 plus campaign overlay: focused campaign, uploader
+boundary and SOCIAL adapter selection returned80passed plus17subtests, with two
+existing async-plugin configuration warnings. Temporary SQLite/descriptor hashing
+and fake providers cover unknown/no-retry, concurrent claims, account/source
+binding, final approval/STOP revocation, processed metadata/disclosure,
+continuation, and past-schedule/missing-source recovery. No live delivery proved.
+
+The broader Windows verified-X selection returned59passed,2failed: temporary
+SQLite cleanup WinError32 and existing network-denial interception of Windows
+asyncio socketpair. This is not a passing regression result; Linux CI is required.
+WSP00/10/11/15/22/50/71/84/91/97.
+
+Final independent focused acceptance after one-use guards, host path/store pins and per-chunk gates:94passed plus17subtests. No live provider actions by these tests.

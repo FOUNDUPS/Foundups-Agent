@@ -1047,3 +1047,13 @@ and390x844,844x390,1280x900. Closest Node layout/viewport checks:5 passed,
 2 existing Windows file-URL path failures. Harness syntax and diff checks pass.
 See EDUIT `docs/PHONE_FULLSCREEN_REPAIR.md`. No native-device/audio acceptance,
 Git commit/push, merge or publication is claimed. WSP22/50/84/97.
+
+## 2027-01-01 — Guarded long-form campaign upload boundary
+
+WSP00/10/11/15/22/50/71/84/91/97. Existing publish_video accepts policy_surface
+video_campaign only with its exact campaign-owned guard binding host admission,
+source/store paths, actual receiving channel/body and a one-use durable claim. Scheduled private
+uploads retain YT_ALLOW_SCHEDULED_PUBLISH_AT; ordinary Shorts policy/claims are
+unchanged. Campaign owner supplies separate durable source/account claims and
+host admission. Inert boundary tests: 29 passed using fake providers and temporary
+media; no OAuth/provider calls. Live delivery remains unverified.
