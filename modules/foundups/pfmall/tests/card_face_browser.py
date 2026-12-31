@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from modules.foundups.pfmall.card_projection import project
+from modules.foundups.pfmall.card_projection import project, public_cards
 
 root = Path(__file__).resolve().parents[4]
 web = root / "public"
@@ -24,7 +24,7 @@ def load(path):
 registry = load(root / "modules/foundups/foundup_registry.json")
 public = load(directory / "public_catalog.json")
 scores = load(web / "member/discovery/foundup-scores.json")
-details = project(registry, public, scores)
+details = public_cards(root)
 assert details == load(directory / "card-details.json")
 ids = list(details)
 assert len(ids) == len(public["entities"]) == 6
@@ -60,6 +60,8 @@ def intercept(route):
         return route.fulfill(path=directory / "index.html")
     if path == "/f/card-details.json":
         return route.fulfill(json=details if mode == "real" else example)
+    if mode == "real" and path in assets:
+        return route.fulfill(path=assets[path], content_type="image/webp")
     if path == "/f/art/" + digest + ".webp":
         return route.fulfill(body=data if mode == "valid" else b"bad", content_type="image/webp")
     if path in ["/f/card-face.js", "/f/card-face.css", "/f/public_catalog.json",
@@ -68,10 +70,15 @@ def intercept(route):
     route.abort()
 
 
+assets = {"/f/art/" + item["art"]["sha256"] + ".webp":
+          directory / "art" / (item["art"]["sha256"] + ".webp") for item in details.values()}
+assert len(assets) == 6 and set(assets.values()) == set((directory / "art").iterdir())
+
 with sync_playwright() as p:
     for engine in (p.chromium, p.webkit):
         browser = engine.launch()
-        for width, mode in [(320, "real"), (390, "valid"), (1440, "corrupt")]:
+        for width, mode in [(320, "real"), (390, "real"), (1440, "real"),
+                            (390, "valid"), (1440, "corrupt")]:
             page = browser.new_page(viewport=dict(width=width, height=820), service_workers="block")
             page.set_default_timeout(4000)
             page.route("**/*", intercept)
@@ -100,7 +107,14 @@ with sync_playwright() as p:
             else:
                 assert any("0 · Stale" in s for s in page.locator(".fu-stats").all_inner_texts())
                 assert not any("0.8" in s for s in page.locator(".fu-stats").all_inner_texts())
-            if mode == "valid":
+            if mode == "real":
+                page.wait_for_function("document.querySelectorAll('.fu-face img').length === 6")
+                for key in ids:
+                    image = page.locator(f'.portfolio-card:has([data-foundup-id="{key}"]) .fu-face img')
+                    assert image.get_attribute("alt") == details[key]["art"]["alt"]
+                    assert image.evaluate("""img => img.naturalWidth === 627 && img.naturalHeight === 627
+                        && getComputedStyle(img).objectFit === 'contain'""")
+            elif mode == "valid":
                 page.get_by_alt_text("Synthetic test").wait_for()
             else:
                 page.wait_for_load_state("networkidle")
@@ -110,7 +124,7 @@ with sync_playwright() as p:
             assert link.evaluate("a=>a===document.activeElement && a.getBoundingClientRect().height>=44")
             page.keyboard.press("Tab")
             assert not link.evaluate("a=>a===document.activeElement")
-            if os.environ.get("CARD_SCREENSHOTS"):
+            if mode == "real" and os.environ.get("CARD_SCREENSHOTS"):
                 page.locator(".portfolio-card").first.screenshot(
                     path=Path(os.environ["CARD_SCREENSHOTS"]) / f"{engine.name}-{width}.png")
             search = page.locator("#showcaseSearch")

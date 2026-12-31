@@ -1,5 +1,9 @@
 {
   "esingularity_001": {
+    "art": {
+      "alt": "Glowing paths connect nodes across terraced rice fields.",
+      "sha256": "afb58c8fea82c0c6a31019f2c17eee522cc978c0bee78bd371b6608fd4a67d4b"
+    },
     "as_of": null,
     "cabr_score": null,
     "f_stage": "F0_DAE",
@@ -8,6 +12,10 @@
     "wsp15_mps": 13
   },
   "gotjunk_001": {
+    "art": {
+      "alt": "A worn green chair in a cardboard box beside recycling arrows.",
+      "sha256": "970a20db9db09b816abf56c4bb15f97b313401bb1d938eed81a3a0f6979a1f75"
+    },
     "as_of": null,
     "cabr_score": null,
     "f_stage": "F0_DAE",
@@ -16,6 +24,10 @@
     "wsp15_mps": 14
   },
   "holoindex_prod_01": {
+    "art": {
+      "alt": "Open books orbit linked translucent tiles in a library.",
+      "sha256": "96fd1e9bccd8b6a88d570a977485d33f72260cfa2dfee4e2a70944ee3ee76735"
+    },
     "as_of": null,
     "cabr_score": null,
     "f_stage": "F3_INFRA",
@@ -24,6 +36,10 @@
     "wsp15_mps": 16
   },
   "hpc": {
+    "art": {
+      "alt": "A studio microphone surrounded by audio waves, speakers and quotation panels.",
+      "sha256": "d24aa0d52c3d5ff79815a7f2f15cd19201ecbe33764f4a63f6b4baecf83802c0"
+    },
     "as_of": null,
     "cabr_score": null,
     "f_stage": "F0_DAE",
@@ -32,6 +48,10 @@
     "wsp15_mps": 17
   },
   "kosei": {
+    "art": {
+      "alt": "A glowing blue sphere connects a calendar to an illustrated storyboard.",
+      "sha256": "05bdf018106d13a1cea7b1c7599c2088e31693b3880a9f75b32b3e0eebda21ba"
+    },
     "as_of": null,
     "cabr_score": null,
     "f_stage": "F0_DAE",
@@ -40,6 +60,10 @@
     "wsp15_mps": 11
   },
   "move2japan": {
+    "art": {
+      "alt": "A map pin and folded map beside a traditional Japanese house in the hills.",
+      "sha256": "4792eea0e7e73db0c3672c304513ad79e5c6b755284ec4a0761b454d1c673eb8"
+    },
     "as_of": null,
     "cabr_score": null,
     "f_stage": "F0_DAE",

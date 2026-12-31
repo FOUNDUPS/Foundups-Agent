@@ -56,9 +56,13 @@ def project(registry, catalog, scores, approvals=(), read_asset=None):
     return result
 
 
-if __name__ == "__main__":
-    root = Path(__file__).resolve().parents[3]
+def public_cards(root):
     inputs = ("modules/foundups/foundup_registry.json", "public/f/public_catalog.json",
-              "public/member/discovery/foundup-scores.json")
-    rows = project(*(json.loads((root / path).read_text(encoding="utf-8")) for path in inputs))
+              "public/member/discovery/foundup-scores.json", "modules/foundups/pfmall/public_card_art.json")
+    return project(*(json.loads((root / path).read_text(encoding="utf-8")) for path in inputs),
+                   read_asset=lambda digest: (root / "public/f/art" / (digest + ".webp")).read_bytes())
+
+
+if __name__ == "__main__":
+    rows = public_cards(Path(__file__).resolve().parents[3])
     print(json.dumps(rows, indent=2, sort_keys=True, allow_nan=False))
