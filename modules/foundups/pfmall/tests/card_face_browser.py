@@ -82,6 +82,19 @@ with sync_playwright() as p:
                 "(nodes)=>nodes.map(n=>n.dataset.foundupId).sort()") == sorted(ids)
             assert page.locator(".fu-face").evaluate_all(
                 "(nodes)=>nodes.every(n=>n.getBoundingClientRect().right<=innerWidth+1)")
+            page.evaluate("document.fonts.ready")
+            cabr = page.locator(".fu-stats dt").filter(has_text="CABR")
+            assert cabr.count() == len(ids)
+            assert cabr.evaluate_all("""labels => labels.every(label => {
+                const value = label.nextElementSibling;
+                const range = document.createRange();
+                range.selectNodeContents(value);
+                const rects = range.getClientRects();
+                const box = value.getBoundingClientRect();
+                return rects.length === 1 && rects[0].width > 0 &&
+                    rects[0].left >= box.left - 1 && rects[0].right <= box.right + 1 &&
+                    box.right <= innerWidth && value.scrollWidth <= value.clientWidth;
+            })"""), (engine.name, width, "CABR status wrapped or clipped")
             if mode == "real":
                 assert all("Unreviewed" in s for s in page.locator(".fu-stats").all_inner_texts())
             else:

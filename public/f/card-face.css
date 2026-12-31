@@ -39,3 +39,6 @@
 #showcaseGrid a:focus-visible { outline:3px solid #70eddf; outline-offset:3px; }
 #showcaseGrid .portfolio-card-links a { min-height:44px; display:inline-flex; align-items:center; }
 #showcaseGrid .portfolio-card-badges { flex-wrap:wrap; }
+@media (max-width: 360px) {
+  .fu-stats { grid-template-columns: 1fr; }
+}
