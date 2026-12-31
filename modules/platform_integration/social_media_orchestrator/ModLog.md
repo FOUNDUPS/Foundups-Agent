@@ -1381,3 +1381,12 @@ not authorize another upload. Public metadata remains distinct from public-link
 verification. Other platform transports and Video Lab caption/thumbnail delivery
 remain separately qualified scope. See docs/VIDEO_CAMPAIGN.md. Validation is recorded
 in tests/TestModLog.md; no live delivery is established by these source changes.
+
+## 2027-01-01 — Consumer pins for campaign runtime
+
+CI backend binding tests rejected two old manifest pins. Bound extension consumer
+and independent Python assertion to canonical b74794ca787b0f3a4c4ae3f3df49fbb89a64a916a7a000019933fedba66010c5.
+One added leaf requires1569 files: Node boundary accepts1569 and refuses1570.
+Byte/bundle caps, hash verification and scanner rules remain unchanged. Existing
+Node compatibility contract passed. Full CI/main acceptance separate.
+WSP10/22/50/71/84/97.
