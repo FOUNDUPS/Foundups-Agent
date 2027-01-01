@@ -17,6 +17,11 @@ action_ids:
   - video_index.studio_ask_seo.compose_copy
   - video_index.studio_ask_seo.select_related
   - video_index.studio_ask_seo.ask_title_desc_question
+  - video_index.studio_ask_seo.build_channel_public_prompt
+  - video_index.studio_ask_seo.stage_hashtag_append_draft
+  - video_index.studio_ask_seo.normalize_studio_insights
+  - video_index.studio_ask_seo.validate_ask_clip_proposals
+  - video_index.studio_ask_seo.run_uitars_8step_workflow
 ---
 # Studio Ask SEO Audit & Copy Enhancement SKILLz
 

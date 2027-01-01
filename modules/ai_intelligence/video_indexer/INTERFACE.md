@@ -1,5 +1,14 @@
 # Video Indexer Interface
 
+## Reusable 8-Step UI-TARS Studio Ask / SEO / Insights / Clips Workflow (`src/studio_ask_uitars_contract.py`, `src/studio_ask_uitars_workflow.py`) — 2027-01-01
+
+- **`order_channels_by_seo_priority(channels)`**: Orders channel entries by canonical `Move2Japan -> UnDaoDu -> Antifa FM` priority while locking `FoundUps` owner-edited public titles against automatic overwrite.
+- **`validate_public_ask_prompt_and_copy(text)` & `build_channel_studio_ask_prompt(...)`**: Enforces public-source-only Ask Studio prompts and approved `foundups.com` CTA destinations, hard-rejecting `move2japan.com` (`disallowed_domain_move2japan_com`) and internal/email/credential strings (`private_context_rejected`).
+- **`stage_description_hashtag_append(...)`**: Verifies zero concurrent owner edit against Step 2 baseline (`owner_concurrent_edit_detected`), deduplicates 3–5 hashtags across title + description, and stages append-only `\n\n#hashtags` (`stage="draft"`) preserving body prose, chapters, visibility, and alpha/non-investment disclosures.
+- **`normalize_studio_insights_observation(...)` & `compare_matched_channel_cohort(...)`**: Preserves Studio Insights `"Not enough data"` metrics as `None` (`zero_imputed=False`) and compares strictly within matched `(channel_id, content_format, age_window)` cohorts (`causal_claim_permitted=False`).
+- **`parse_vtt_cues(vtt_text)`, `verify_vtt_source_provenance(...)` & `validate_ask_clip_proposals(...)`**: Cryptographically binds approved VTT caption text (`yt_approved_vtt_provenance.v1`: `approved_source=True`, exact `channel_id`, `source_video_id`, `vtt_sha256`), validates Ask Studio clip timecodes against provenance-bound VTT cues (holding 3-line caption truncation and cue gaps), media duration, local audio rights (`narration_only` or `authorized_original_local_music`), and consumed lineages (`publish_authorized=False`). Any unbound VTT (`vtt_provenance_unbound`) or rejected clip (`clip_proposals_rejected`) fails the workflow closed.
+- **`qualify_scoped_metadata_save_policy(...)`, `settle_scoped_metadata_save_policy(...)`, `StudioAskUITarsWorkflowRunner` & `run_studio_ask_uitars_workflow(driver, ...)`**: Executes the bounded 8-step Studio workflow on an attached authenticated browser (`cli --channel <key> --video-id <id> --uitars-8step` and `studio_ask_seo.execute_skill(action="run_uitars_8step_workflow")`), defaulting to `draft_only`. Caller `--authorize-hashtag-save` (`authorized_save=True`) is opt-in intent only—never standalone authority—and fails closed through the existing `automation_gates` (`require_public_gate`) + `OperatorCommandQueue` `video_policy` spine (`EditSession`, `read_policy(..., surface="metadata")` requiring active scoped `matched_command_ids` with `description_mode in {"auto", "replace"}`, `claim_save`, and post-readback `verify_metadata_save`). All baseline fields (`channel_id`, `video_id`/URL, `title`, `description`, `visibility`, `made_for_kids`, `prompt_open`, `save_disabled`) are atomically re-verified inside the same browser JS turn immediately before both DOM textbox staging and Save click, and Step 8 verifies return-to-Details navigation before concluding.
+
 ## `StudioAskIndexer` Modular Decomposition (`src/studio_ask_parsing.py`, `src/studio_ask_reframe_runner.py`, `src/studio_indexing_cycle.py`) — 2026-12-29
 
 - `studio_ask_indexer.py` (`2,487` LOC) re-exports `AskResult`, `StudioAskParsingMixin`, `execute_highlight_metadata_repair`, `execute_no_ad_reframe_and_appeal`, `run_video_indexing_cycle`, and `run_indexing_daemon` across `studio_ask_parsing.py` (`695` LOC), `studio_ask_reframe_runner.py` (`449` LOC), and `studio_indexing_cycle.py` (`586` LOC) with zero breaking changes to callers or `studio_ask_indexer` monkeypatch targets.
@@ -11,7 +20,7 @@
 - `build_seo_ask_prompt(title, video_id, *, content_type="short", channel_entry=None, winning_topics=()) -> str`: single-line, video-pinned Ask Studio JSON prompt enriched with format rules, channel voice (`made_for_kids`), and `_rsi_view_cohort.json` winning themes.
 - `compose_seo_copy(title, description, payload, video_id, *, content_type="short", seo_issues=()) -> tuple[str, str]`: upgrades weak/RSI titles, enriches thin descriptions while preserving authored URLs/hashtags, and appends `0:00`-anchored YouTube `Chapters:` on Long-Form `upload` videos.
 - `select_related_longform_video(channel_key, short_video_id, short_index, *, short_title="") -> dict | None`: selects highest-overlap same-channel Long-Form Video (`upload` / `>= 180s`) for YouTube Studio Short `Related video` linking.
-- `await execute_skill(action="audit" | "build_prompt" | "compose_copy" | "select_related", ...) -> dict`.
+- `await execute_skill(action="audit" | "build_prompt" | "compose_copy" | "select_related" | "ask_title_desc_question" | "build_channel_public_prompt" | "stage_hashtag_append_draft" | "normalize_studio_insights" | "validate_ask_clip_proposals" | "run_uitars_8step_workflow", ...) -> dict`.
 
 ## Studio review and archival evidence — 2026-12-24
 
@@ -60,6 +69,13 @@ python -m modules.ai_intelligence.video_indexer.cli --channel move2japan --reind
 | `--list`, `-l` | flag | - | List indexed videos |
 | `--reindex` | flag | - | Force reindex existing |
 | `--skip-holoindex` | flag | - | Skip ChromaDB (JSON only) |
+| `--uitars-8step` | flag | - | Run bounded 8-step UI-TARS Studio Ask/SEO/Insights/Editor/Clips workflow (`--channel` + `--video-id`) |
+| `--authorize-hashtag-save` | flag | - | Request narrow append-only description hashtag Save (requires verified `--owner-save-approval-file`) |
+| `--owner-save-approval-file` | str | - | Verified `012` owner approval JSON receipt (`yt_studio_hashtag_save_approval.v1`) bound to live baseline digest |
+| `--vtt-file` | str | - | Approved VTT caption file for Step 8 clip timecode validation (requires `--vtt-provenance-file`) |
+| `--vtt-provenance-file` | str | - | Provenance JSON receipt (`yt_approved_vtt_provenance.v1`) binding `--vtt-file` to exact channel/video/SHA-256 |
+| `--media-duration-sec` | float | `0.0` | Source media duration in seconds for Step 8 clip bounds validation |
+| `--receipt-dir` | str | - | Directory for append-only JSONL 8-step workflow receipts |
 | `--verbose` | flag | - | Verbose logging |
 
 ---

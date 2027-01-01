@@ -22,12 +22,6 @@ import logging
 import sys
 from pathlib import Path
 
-# UTF-8 enforcement (WSP 90) - entry point only
-if sys.platform.startswith('win'):
-    import io
-    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace', line_buffering=True)
-    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace', line_buffering=True)
-
 logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')
 logger = logging.getLogger(__name__)
 
@@ -87,6 +81,20 @@ Examples:
                         help='Read-only JSON manifest (<= 10 records) for bounded local archive retrieval pilot')
     parser.add_argument('--local-pilot-query', action='append', default=[],
                         help='Query string(s) for bounded local archive retrieval pilot (repeatable)')
+    parser.add_argument('--uitars-8step', action='store_true',
+                        help='Run bounded 8-step UI-TARS Studio Ask/SEO/Insights/Editor/Clips workflow (requires --channel and --video-id)')
+    parser.add_argument('--authorize-hashtag-save', action='store_true',
+                        help='Opt-in to append-only hashtag Save ONLY when scoped OperatorCommandQueue video_policy + automation_gates authorize (channel_id, video_id)')
+    parser.add_argument('--owner-save-approval-file', type=str,
+                        help='Optional supplementary owner approval JSON receipt (does NOT substitute for scoped OperatorCommandQueue video_policy)')
+    parser.add_argument('--vtt-file', type=str,
+                        help='Approved VTT caption file for Step 8 clip timecode validation')
+    parser.add_argument('--vtt-provenance-file', type=str,
+                        help='Provenance JSON receipt (yt_approved_vtt_provenance.v1) binding --vtt-file to exact channel/video/sha256')
+    parser.add_argument('--media-duration-sec', type=float, default=0.0,
+                        help='Source media duration in seconds for Step 8 clip bounds validation')
+    parser.add_argument('--receipt-dir', type=str,
+                        help='Optional directory for append-only JSONL 8-step workflow receipts')
     parser.add_argument('--verbose', action='store_true',
                         help='Enable verbose logging')
 
@@ -202,6 +210,63 @@ def run_indexing(args):
         browser = str((entry.get("browser") or {}).get("comment_browser") or "chrome")
         logger.info(f"[INDEX] Channel: {args.channel} ({channel_id})")
 
+        if args.uitars_8step:
+            import json
+            if not args.video_id:
+                raise ValueError("--video-id is required with --uitars-8step")
+            from modules.ai_intelligence.video_indexer.src.action_surface import (
+                _connect_attached_driver,
+                parse_video_id,
+            )
+            from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_workflow import (
+                run_studio_ask_uitars_workflow,
+            )
+
+            vid = parse_video_id(args.video_id)
+            driver = _connect_attached_driver(browser)
+            if driver is None:
+                raise RuntimeError(f"Authorized Studio browser unavailable on {browser}")
+            vtt_text = Path(args.vtt_file).read_text(encoding="utf-8") if args.vtt_file else ""
+            vtt_prov = None
+            if args.vtt_file:
+                if not args.vtt_provenance_file or not Path(args.vtt_provenance_file).is_file():
+                    logger.error("vtt_provenance_unbound: --vtt-file requires --vtt-provenance-file")
+                    return 1
+                vtt_prov = json.loads(Path(args.vtt_provenance_file).read_text(encoding="utf-8"))
+            elif args.vtt_provenance_file and Path(args.vtt_provenance_file).is_file():
+                vtt_prov = json.loads(Path(args.vtt_provenance_file).read_text(encoding="utf-8"))
+
+            allowlist = []
+            approval_receipt = None
+            if args.authorize_hashtag_save:
+                # Caller CLI boolean is opt-in intent only; workflow enforces existing OperatorCommandQueue
+                # scoped video_policy + automation_gates and fails closed when unverified.
+                allowlist = [(channel_id, vid)]
+                if args.owner_save_approval_file:
+                    if not Path(args.owner_save_approval_file).is_file():
+                        logger.error("owner_save_authority_unverified: --owner-save-approval-file not found")
+                        return 1
+                    approval_receipt = json.loads(Path(args.owner_save_approval_file).read_text(encoding="utf-8"))
+                    if not isinstance(approval_receipt, dict) or approval_receipt.get("synthesized_from_cli"):
+                        logger.error("owner_save_authority_unverified: invalid approval receipt")
+                        return 1
+
+            wf_res = asyncio.run(run_studio_ask_uitars_workflow(
+                driver,
+                channel_id=channel_id,
+                channel_key=args.channel.strip().lower(),
+                video_id=vid,
+                authorized_save=bool(args.authorize_hashtag_save),
+                save_allowlist=allowlist,
+                save_approval_receipt=approval_receipt,
+                vtt_text=vtt_text,
+                vtt_provenance=vtt_prov,
+                media_duration_sec=float(args.media_duration_sec or 0.0),
+                receipt_dir=Path(args.receipt_dir) if args.receipt_dir else (INDEX_ROOT / "_uitars_studio_receipts"),
+            ))
+            print(json.dumps(wf_res, indent=2, ensure_ascii=False))
+            return 0 if wf_res.get("ok") else 1
+
         if args.video_id:
             logger.info(f"[INDEX] Video ID: {args.video_id}")
 
@@ -262,4 +327,9 @@ def run_indexing(args):
 
 
 if __name__ == "__main__":
+    # UTF-8 enforcement (WSP 90) - entry point only
+    if sys.platform.startswith('win'):
+        import io
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace', line_buffering=True)
+        sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace', line_buffering=True)
     sys.exit(main())
