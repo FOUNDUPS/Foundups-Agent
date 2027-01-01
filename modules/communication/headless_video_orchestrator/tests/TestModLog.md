@@ -1,5 +1,10 @@
 # Headless Video Orchestrator TestModLog
 
+## 2027-01-01 — R11 Short 1-frame ROI black-flash QA, continuous mid-GOP Short assembly, 4-line verbatim Cue-31 fit, source-static slide freeze classification & channel-variant prep (`YT-VIDEO-LAB-20261224#S20`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests -o addopts=""`
+Scope: Added `test_r11_short_qa_and_variant_prep.py` verifying 4-line Clip 2 Cue 31 verbatim caption conservation (`"dollars a"` retained inside `x<=888, y<=1440` and fail-closed `ValueError` on safe-zone overflow), upfront `PermissionError` before FFmpeg on invalid `rights_state`, continuous mid-GOP Short assembly (`allow_source_static_slides=True`, `intermittent_spoken_cta_hold=True`) across static presentation slides and multiple caption transitions with `0` inserted black film-panel frames, 1-frame (`33.3ms`) film-panel black flash injection caught fail-closed (`inserted_black_panel_flashes_detected`), unexplained output-only freeze rejection (`unexplained_frozen_segments_detected`), and `plan_r11_channel_variants_and_shorts` (`Move2Japan -> UnDaoDu -> Antifa FM` priority, `FoundUps` `t75gG4gMgVE` lock, single-writer `SOCIAL-R11` formal release gate, verified local `AntifaFMSongRecord` vs `narration_only` fallback vs unverified music `PermissionError`, and `intermittent_spoken_cta_public_release_hold`).
+
 ## 2026-12-31 — `Blood v0.0.26` Pilot #6 (`012` Digital Twin random cooldown & circadian kernel) + `u32::MAX` RSI parity suite (`YT-BLOOD-S04`)
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py -v` + WSL2 `blood test --engine vm`

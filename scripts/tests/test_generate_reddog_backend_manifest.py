@@ -295,6 +295,7 @@ def _assert_manifest_digest_pin(generated: dict[str, object]) -> None:
     for isolated_owner in ('channel_credentials.py', 'channel_store_guard.py'):
         assert ('modules/platform_integration/youtube_auth/src/' + isolated_owner
                 in generated['required_runtime_files'])
+    assert 'modules/communication/headless_video_orchestrator/src/r11_short_qa_and_variant_prep.py' in generated['required_runtime_files']
     assert 'modules/platform_integration/social_media_orchestrator/src/content/publication_reconciliation.py' in generated['required_runtime_files']
     for resident_member in (
         'modules/communication/moltbot_bridge/src/reddog_resident_foundup_memex_config.py',
@@ -303,7 +304,7 @@ def _assert_manifest_digest_pin(generated: dict[str, object]) -> None:
         'modules/infrastructure/idle_automation/src/resident_reconcile_schedule_adapter.py',
     ):
         assert resident_member in generated['required_runtime_files']
-    assert digest == "780789bbea4ee94e3742bb120f890eecf6d0eb0d57f79b8b8d69afeaefe301a5"
+    assert digest == "d7a1f6faa540d579a42fd33377053a811ce13eacc03a57608af0dda6011cd6cd"
     constants = (
         REPO_ROOT / "extensions/reddog/backend_compatibility_constants.js"
     ).read_text(encoding="utf-8")

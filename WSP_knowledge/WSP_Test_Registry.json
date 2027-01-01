@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 2011,
+  "total_tests": 2012,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -5197,6 +5197,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Offline deterministic tests for livestream_condenser (S06-CONDENSE).\n\nSynthesizes local MP4 + JSON3 fixtures via FFmpeg with speech bursts, long dead-air gaps,\nmusic-tagged stretches, and TTS error messages \u2014 zero network, browser, or paid API calls."
+    },
+    {
+      "id": "test::modules::communication::headless_video_orchestrator::tests::test_r11_short_qa_and_variant_prep",
+      "path": "modules/communication/headless_video_orchestrator/tests/test_r11_short_qa_and_variant_prep.py",
+      "owner": "modules/communication/headless_video_orchestrator",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-headless-video-orchestrator-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline tests for R11 Short black-flash elimination, 4-line Cue-31 fit, source-static slide classification, and channel-variant prep (S20)."
     },
     {
       "id": "test::modules::communication::headless_video_orchestrator::tests::test_video_lab_bridge",

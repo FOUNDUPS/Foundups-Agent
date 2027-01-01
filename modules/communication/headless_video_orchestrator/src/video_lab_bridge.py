@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Video Lab input contract, declarative channel profile resolver, and lease/STOP guards (S02-LAB).
 
-Strictly <320 lines per WSP 62. Zero hardcoded channel IDs, handles, or OAuth set numbers in Python.
-Re-exports editorial short assembler (S03-LAB) and multi-act story stitcher (S04-LAB) from video_lab_assembler.
+Strictly <=500 lines per WSP 62. Declarative channel profile resolution; re-exports R11 S20 QA/variant
+helpers, editorial short assembler (S03-LAB), and multi-act story stitcher (S04-LAB).
 """
 
 from __future__ import annotations
@@ -21,6 +21,13 @@ from .media_signal_audit import (
     probe_media_artifact,
     run_media_cmd,
     sha256_file,
+)
+from .r11_short_qa_and_variant_prep import (
+    R11_NAMED_CHANNEL_PRIORITY,
+    fit_verbatim_caption_lines,
+    inspect_panel_black_flashes_and_source_freezes,
+    plan_r11_channel_variants_and_shorts,
+    resolve_r11_audio_bed_policy,
 )
 from .video_lab_assembler import (
     EditorialSegmentSpec,
@@ -404,12 +411,17 @@ __all__ = [
     "EditorialSegmentSpec",
     "EndCardSpec",
     "FORBIDDEN_CAPTION_SOURCES",
+    "R11_NAMED_CHANNEL_PRIORITY",
     "VerbatimCaptionCue",
     "assemble_editorial_short",
     "build_kitchen_videos_handoff_packet",
     "check_stop_and_lease",
     "extract_verbatim_cues_from_video_index",
+    "fit_verbatim_caption_lines",
+    "inspect_panel_black_flashes_and_source_freezes",
+    "plan_r11_channel_variants_and_shorts",
     "resolve_declarative_channel_profile",
+    "resolve_r11_audio_bed_policy",
     "stage_incoming_job_package",
     "stitch_multi_act_story",
     "validate_video_lab_job_manifest",
