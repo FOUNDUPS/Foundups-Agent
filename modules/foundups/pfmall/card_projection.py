@@ -17,8 +17,8 @@ def unique(rows):
     return result
 
 
-def project(registry, catalog, scores, approvals=(), read_asset=None):
-    """Trusted inputs: committed public catalog, public-safe scores, owner-reviewed
+def project(registry, catalog, scores=None, approvals=(), read_asset=None):
+    """Trusted inputs: committed public catalog,  owner-reviewed
     public subset of artwork. read_asset receives only the approved SHA-256.
     Never pass client-supplied approvals or infer membership from this output.
     """
@@ -33,12 +33,23 @@ def project(registry, catalog, scores, approvals=(), read_asset=None):
     for key in visible:
         if not is_public_catalog_eligible(eligible.get(key, {})):
             raise ValueError("catalog no longer authorized")
-        score = scores["scores"].get(key, {})
-        card = {}
-        if (score.get("foundup_id") == key and score.get("eligibility") == "public_catalog"
-                and score.get("evidence_scope") == "public_safe"):
-            for field in ("wsp15_mps", "status", "cabr_score", "as_of", "ttl_days", "f_stage"):
-                card[field] = score.get(field)
+        # Only reviewed public destinations, bound to the catalog identity.
+        # Ignore the legacy scores argument even for previously assessed rows.
+        card = {"capability": {
+            "gotjunk_001": "Coordinate a pickup",
+            "kosei": "Plan social content",
+            "holoindex_prod_01": "Search code and modules",
+            "esingularity_001": "Explore community reuse",
+            "move2japan": "Compare Fukui homes",
+            "hpc": "Explore satirical commentary",
+        }.get(key, "View details")}
+        entity = visible[key]
+        for fid, field, url, title in (
+            ("hpc", "poc_url", "https://hpc.foundups.com/", "hpc.foundups.com"),
+            ("esingularity_001", "website_url", "https://esingularity.ai/", "esingularity.ai"),
+        ):
+            if key == fid and entity.get(field) == eligible[key].get(field) == url:
+                card["domain"] = title
         if key in art:
             item = art[key]
             digest = item["sha256"]
@@ -57,9 +68,9 @@ def project(registry, catalog, scores, approvals=(), read_asset=None):
 
 
 def public_cards(root):
-    inputs = ("modules/foundups/foundup_registry.json", "public/f/public_catalog.json",
-              "public/member/discovery/foundup-scores.json", "modules/foundups/pfmall/public_card_art.json")
+    inputs = ("modules/foundups/foundup_registry.json", "public/f/public_catalog.json")
     return project(*(json.loads((root / path).read_text(encoding="utf-8")) for path in inputs),
+                   approvals=json.loads((root / "modules/foundups/pfmall/public_card_art.json").read_text(encoding="utf-8")),
                    read_asset=lambda digest: (root / "public/f/art" / (digest + ".webp")).read_bytes())
 
 

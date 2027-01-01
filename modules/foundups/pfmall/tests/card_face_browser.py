@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from PIL import Image
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from modules.foundups.pfmall.card_projection import project, public_cards
 
@@ -23,9 +23,19 @@ def load(path):
 
 registry = load(root / "modules/foundups/foundup_registry.json")
 public = load(directory / "public_catalog.json")
-scores = load(web / "member/discovery/foundup-scores.json")
+scores = {"scores": {}}
 details = public_cards(root)
 assert details == load(directory / "card-details.json")
+assert all(set(v) <= {"art", "domain", "capability"} for v in details.values())
+assert {k: v["domain"] for k, v in details.items() if "domain" in v} == {
+    "hpc": "hpc.foundups.com", "esingularity_001": "esingularity.ai"}
+drift = deepcopy(public)
+next(x for x in drift["entities"] if x["foundup_id"] == "hpc")["poc_url"] = "https://invalid.invalid/"
+assert "domain" not in project(registry, drift)["hpc"]
+for key in details:
+    scores["scores"][key] = dict(foundup_id=key, eligibility="public_catalog",
+        evidence_scope="public_safe", status="assessed", wsp15_mps=12, cabr_score=.8)
+assert all(set(row) <= {"domain", "capability"} for row in project(registry, public, scores).values())
 ids = list(details)
 assert len(ids) == len(public["entities"]) == 6
 stream = BytesIO()
@@ -79,34 +89,37 @@ with sync_playwright() as p:
         browser = engine.launch()
         for width, mode in [(320, "real"), (390, "real"), (1440, "real"),
                             (390, "valid"), (1440, "corrupt")]:
-            page = browser.new_page(viewport=dict(width=width, height=820), service_workers="block")
+            page = browser.new_page(viewport=dict(width=width, height=820), service_workers="block", has_touch=width<500, reduced_motion="reduce")
             page.set_default_timeout(4000)
             page.route("**/*", intercept)
             page.goto("https://mall.invalid/f/")
-            page.wait_for_selector(".fu-stats")
-            assert page.locator(".fu-stats").count() == 6
+            page.wait_for_selector(".fu-face")
+            assert page.locator(".portfolio-card > .fu-gate").count() == 6
             assert page.locator(".portfolio-card-links").evaluate_all(
                 "(nodes)=>nodes.map(n=>n.dataset.foundupId).sort()") == sorted(ids)
             assert page.locator(".fu-face").evaluate_all(
                 "(nodes)=>nodes.every(n=>n.getBoundingClientRect().right<=innerWidth+1)")
             page.evaluate("document.fonts.ready")
-            cabr = page.locator(".fu-stats dt").filter(has_text="CABR")
-            assert cabr.count() == len(ids)
-            assert cabr.evaluate_all("""labels => labels.every(label => {
-                const value = label.nextElementSibling;
-                const range = document.createRange();
-                range.selectNodeContents(value);
-                const rects = range.getClientRects();
-                const box = value.getBoundingClientRect();
-                return rects.length === 1 && rects[0].width > 0 &&
-                    rects[0].left >= box.left - 1 && rects[0].right <= box.right + 1 &&
-                    box.right <= innerWidth && value.scrollWidth <= value.clientWidth;
-            })"""), (engine.name, width, "CABR status wrapped or clipped")
-            if mode == "real":
-                assert all("Unreviewed" in s for s in page.locator(".fu-stats").all_inner_texts())
-            else:
-                assert any("0 · Stale" in s for s in page.locator(".fu-stats").all_inner_texts())
-                assert not any("0.8" in s for s in page.locator(".fu-stats").all_inner_texts())
+            gates = page.locator(".portfolio-card > .fu-gate")
+            assert gates.all_text_contents() == ["Score: Members only"] * 6
+            assert gates.evaluate_all("xs=>xs.every(x=>x.href==='https://play.foundups.com/?signin=required')")
+            face = page.locator(".fu-face").first
+            face.focus()
+            if width == 1440:
+                face.hover()
+                assert face.locator(".fu-tip").is_visible()
+            page.keyboard.press("Enter")
+            dialog = page.locator("dialog[open]")
+            assert dialog.is_visible()
+            assert dialog.locator(".fu-gate").text_content() == "Score: Members only"
+            page.keyboard.press("Escape")
+            expect(dialog).to_have_count(0)
+            expect(face).to_be_focused()
+            face.tap() if width<500 else face.click()
+            dialog.locator(".fu-close").click()
+            assert not dialog.count()
+            assert not any(token in page.locator("#showcaseGrid").text_content()
+                           for token in ("WSP 15", "CABR", "0.8", "Unreviewed"))
             if mode == "real":
                 page.wait_for_function("document.querySelectorAll('.fu-face img').length === 6")
                 for key in ids:
@@ -119,6 +132,11 @@ with sync_playwright() as p:
             else:
                 page.wait_for_load_state("networkidle")
                 assert not page.locator(".fu-face img").count()
+            if mode == "real":
+                assert sorted(page.locator(".fu-domain").all_text_contents()) == [
+                    "", "", "", "", "esingularity.ai", "hpc.foundups.com"]
+                assert page.locator(".fu-face").evaluate_all(
+                    "nodes=>nodes.every(n=>n.getAttribute('aria-label') && n.clientWidth>=44)")
             link = page.locator(".portfolio-card-links a").first
             link.focus()
             assert link.evaluate("a=>a===document.activeElement && a.getBoundingClientRect().height>=44")
