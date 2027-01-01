@@ -20,7 +20,7 @@
 - `build_seo_ask_prompt(title, video_id, *, content_type="short", channel_entry=None, winning_topics=()) -> str`: single-line, video-pinned Ask Studio JSON prompt enriched with format rules, channel voice (`made_for_kids`), and `_rsi_view_cohort.json` winning themes.
 - `compose_seo_copy(title, description, payload, video_id, *, content_type="short", seo_issues=()) -> tuple[str, str]`: upgrades weak/RSI titles, enriches thin descriptions while preserving authored URLs/hashtags, and appends `0:00`-anchored YouTube `Chapters:` on Long-Form `upload` videos.
 - `select_related_longform_video(channel_key, short_video_id, short_index, *, short_title="") -> dict | None`: selects highest-overlap same-channel Long-Form Video (`upload` / `>= 180s`) for YouTube Studio Short `Related video` linking.
-- `await execute_skill(action="audit" | "build_prompt" | "compose_copy" | "select_related", ...) -> dict`.
+- `await execute_skill(action="audit" | "build_prompt" | "compose_copy" | "select_related" | "ask_title_desc_question" | "build_channel_public_prompt" | "stage_hashtag_append_draft" | "normalize_studio_insights" | "validate_ask_clip_proposals" | "run_uitars_8step_workflow", ...) -> dict`.
 
 ## Studio review and archival evidence — 2026-12-24
 
@@ -69,6 +69,11 @@ python -m modules.ai_intelligence.video_indexer.cli --channel move2japan --reind
 | `--list`, `-l` | flag | - | List indexed videos |
 | `--reindex` | flag | - | Force reindex existing |
 | `--skip-holoindex` | flag | - | Skip ChromaDB (JSON only) |
+| `--uitars-8step` | flag | - | Run bounded 8-step UI-TARS Studio Ask/SEO/Insights/Editor/Clips workflow (`--channel` + `--video-id`) |
+| `--authorize-hashtag-save` | flag | - | Explicitly authorize narrow append-only description hashtag Save for `(--channel, --video-id)` |
+| `--vtt-file` | str | - | Approved VTT caption file for Step 8 clip timecode validation |
+| `--media-duration-sec` | float | `0.0` | Source media duration in seconds for Step 8 clip bounds validation |
+| `--receipt-dir` | str | - | Directory for append-only JSONL 8-step workflow receipts |
 | `--verbose` | flag | - | Verbose logging |
 
 ---

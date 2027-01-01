@@ -22,12 +22,6 @@ import logging
 import sys
 from pathlib import Path
 
-# UTF-8 enforcement (WSP 90) - entry point only
-if sys.platform.startswith('win'):
-    import io
-    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace', line_buffering=True)
-    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace', line_buffering=True)
-
 logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')
 logger = logging.getLogger(__name__)
 
@@ -253,38 +247,6 @@ def run_indexing(args):
         if args.skip_holoindex:
             logger.info("[INDEX] Skipping ChromaDB (JSON only)")
 
-        if args.uitars_8step:
-            import json
-            if not args.video_id:
-                raise ValueError("--video-id is required with --uitars-8step")
-            from modules.ai_intelligence.video_indexer.src.action_surface import (
-                _connect_attached_driver,
-                parse_video_id,
-            )
-            from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_workflow import (
-                run_studio_ask_uitars_workflow,
-            )
-
-            vid = parse_video_id(args.video_id)
-            driver = _connect_attached_driver(browser)
-            if driver is None:
-                raise RuntimeError(f"Authorized Studio browser unavailable on {browser}")
-            vtt_text = Path(args.vtt_file).read_text(encoding="utf-8") if args.vtt_file else ""
-            allowlist = [(channel_id, vid)] if args.authorize_hashtag_save else []
-            wf_res = asyncio.run(run_studio_ask_uitars_workflow(
-                driver,
-                channel_id=channel_id,
-                channel_key=args.channel.strip().lower(),
-                video_id=vid,
-                authorized_save=bool(args.authorize_hashtag_save),
-                save_allowlist=allowlist,
-                vtt_text=vtt_text,
-                media_duration_sec=float(args.media_duration_sec or 0.0),
-                receipt_dir=Path(args.receipt_dir) if args.receipt_dir else (INDEX_ROOT / "_uitars_studio_receipts"),
-            ))
-            print(json.dumps(wf_res, indent=2, ensure_ascii=False))
-            return 0 if wf_res.get("ok") else 1
-
         if args.video_id:
             result = asyncio.run(run_action(
                 VideoIndexAction.STUDIO_ASK_SINGLE_VIDEO,
@@ -336,4 +298,9 @@ def run_indexing(args):
 
 
 if __name__ == "__main__":
+    # UTF-8 enforcement (WSP 90) - entry point only
+    if sys.platform.startswith('win'):
+        import io
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace', line_buffering=True)
+        sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace', line_buffering=True)
     sys.exit(main())

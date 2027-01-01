@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import time
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
 from urllib.parse import urlsplit
 
@@ -65,6 +66,59 @@ def _visual_label_via_uitars(driver: Any, *, step_name: str, verifier_fn: Option
         return "unavailable"
 
 
+async def _execute_public_prompt_on_studio_indexer(
+    indexer: Any, *, video_id: str, prompt_text: str, channel_id: str
+) -> str:
+    """Submit the exact validated public prompt via StudioAskIndexer's live-proven Ask Studio panel hooks."""
+    if callable(getattr(indexer, "query_public_prompt", None)):
+        return str(await indexer.query_public_prompt(video_id=video_id, prompt=prompt_text, channel_id=channel_id) or "")
+
+    open_ready = getattr(indexer, "_open_ask_studio_ready", None)
+    first_el = getattr(indexer, "_first_element", None)
+    selectors = getattr(indexer, "ASK_STUDIO_SELECTORS", None)
+    if callable(open_ready) and callable(first_el) and isinstance(selectors, Mapping):
+        start_mono = time.monotonic()
+        _, total_budget = (
+            indexer._effective_timeouts("upload")
+            if callable(getattr(indexer, "_effective_timeouts", None))
+            else (150.0, 240.0)
+        )
+        total_deadline = start_mono + float(total_budget)
+        indexer._created_handles = []
+        try:
+            ready_state = await open_ready(video_id, start_monotonic=start_mono, total_deadline=total_deadline)
+            if ready_state != "ready" or time.monotonic() >= total_deadline:
+                return ""
+            prompt_box = first_el(selectors["prompt_box"])
+            stream = first_el(selectors["response_stream"])
+            if prompt_box is None or stream is None:
+                return ""
+            baseline_ans = (
+                indexer._current_extracted_answer(prompt_text)
+                if callable(getattr(indexer, "_current_extracted_answer", None))
+                else ""
+            )
+            indexer._type_prompt_human(prompt_box, prompt_text)
+            if callable(getattr(indexer, "_human_delay", None)):
+                await indexer._human_delay(0.5, 0.1)
+            indexer._submit_ask_prompt(prompt_box)
+            ans = await indexer._scrape_ask_response(
+                prompt=prompt_text,
+                start_monotonic=start_mono,
+                total_deadline=total_deadline,
+                baseline_answer=baseline_ans,
+            )
+            if callable(getattr(indexer, "_is_refusal", None)) and indexer._is_refusal(ans):
+                return ""
+            return str(ans or "")
+        finally:
+            if callable(getattr(indexer, "_cleanup_created_tabs", None)):
+                indexer._cleanup_created_tabs()
+
+    ask_res = await indexer.ask_about_video(video_id, prompt=prompt_text, channel_id=channel_id)
+    return str(getattr(ask_res, "response_text", None) or getattr(ask_res, "raw_response", "") or "")
+
+
 class StudioAskUITarsWorkflowRunner:
     """Executes the bounded 8-step Studio Ask / SEO / Insights / Editor / Clips workflow on an attached driver."""
 
@@ -76,12 +130,14 @@ class StudioAskUITarsWorkflowRunner:
         visual_verifier: Optional[Callable[[str], str]] = None,
         receipt_dir: Optional[Path] = None,
         sleep_sec: float = 0.25,
+        max_save_confirm_polls: int = 12,
     ) -> None:
         self.driver = driver
         self._indexer = indexer
         self._visual_verifier = visual_verifier
         self._receipt_dir = Path(receipt_dir) if receipt_dir is not None else None
         self._sleep_sec = max(0.0, float(sleep_sec))
+        self._max_save_confirm_polls = max(1, int(max_save_confirm_polls))
 
     def _ask_indexer(self) -> Any:
         if self._indexer is not None:
@@ -206,11 +262,9 @@ class StudioAskUITarsWorkflowRunner:
             return _finish(False, code)
 
         indexer = self._ask_indexer()
-        if callable(getattr(indexer, "query_public_prompt", None)):
-            raw_answer = await indexer.query_public_prompt(video_id=video_id, prompt=prompt_text, channel_id=channel_id)
-        else:
-            ask_res = await indexer.ask_about_video(video_id, channel_id=channel_id)
-            raw_answer = str(getattr(ask_res, "raw_response", "") or "")
+        raw_answer = await _execute_public_prompt_on_studio_indexer(
+            indexer, video_id=video_id, prompt_text=prompt_text, channel_id=channel_id
+        )
         try:
             if callable(getattr(indexer, "_close_ask_studio_panel", None)):
                 indexer._close_ask_studio_panel()
@@ -243,13 +297,14 @@ class StudioAskUITarsWorkflowRunner:
 
         staged = stage_description_hashtag_append(
             channel_id=channel_id,
+            channel_key=channel_key,
             video_id=video_id,
             baseline_snapshot=baseline_raw,
             current_snapshot={
                 "channel_id": snap4_pre.get("channel_id"), "video_id": video_id,
-                "title": str(snap4_pre.get("title") or ""),
-                "description": str(snap4_pre.get("description") or ""),
-                "visibility": str(auth4.get("visibility") or baseline_raw["visibility"]),
+                "title": snap4_pre.get("title"),
+                "description": snap4_pre.get("description"),
+                "visibility": auth4.get("visibility"),
             },
             recommended_hashtags=parsed_ask["hashtags"],
             proposed_title=proposed_title,
@@ -278,7 +333,7 @@ class StudioAskUITarsWorkflowRunner:
             ),
         })
 
-        # STEP 5: Single Save & fresh return Details readback (or explicit draft_only hold).
+        # STEP 5: Single Save & bounded read-only confirmation + fresh return Details readback.
         after_metadata_digest = baseline_summary["metadata_digest"]
         provider_readback_verified = False
         if not staged.get("changed"):
@@ -290,7 +345,11 @@ class StudioAskUITarsWorkflowRunner:
             })
         else:
             snap5_pre = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
-            detail_identity(snap5_pre, channel_id, video_id)
+            try:
+                detail_identity(snap5_pre, channel_id, video_id)
+            except VideoPolicyBlocked:
+                steps.append({"step": 5, "ok": False, "status": "wrong_channel_or_video_before_save"})
+                return _finish(False, "wrong_channel_or_video_before_save")
             if snap5_pre.get("title") != baseline_raw["title"]:
                 steps.append({"step": 5, "ok": False, "status": "title_changed_unexpectedly_before_save"})
                 return _finish(False, "title_changed_unexpectedly_before_save")
@@ -299,10 +358,14 @@ class StudioAskUITarsWorkflowRunner:
             if not click_res.get("clicked"):
                 steps.append({"step": 5, "ok": False, "status": f"save_not_clicked:{click_res.get('reason')}"})
                 return _finish(False, "save_click_failed")
-            if self._sleep_sec:
-                await asyncio.sleep(self._sleep_sec)
 
-            confirm_res = self.driver.execute_script(SAVE_CONFIRMATION_SCRIPT) or {}
+            confirm_res: Dict[str, Any] = {}
+            for _ in range(self._max_save_confirm_polls):
+                if self._sleep_sec:
+                    await asyncio.sleep(self._sleep_sec)
+                confirm_res = self.driver.execute_script(SAVE_CONFIRMATION_SCRIPT) or {}
+                if confirm_res.get("save_disabled"):
+                    break
             if not confirm_res.get("save_disabled"):
                 steps.append({"step": 5, "ok": False, "status": "save_not_confirmed_no_blind_retry", "confirm": confirm_res})
                 return _finish(False, "save_not_confirmed_no_blind_retry")
@@ -318,7 +381,12 @@ class StudioAskUITarsWorkflowRunner:
 
             fresh_snap = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
             fresh_auth = self.driver.execute_script(STEP1_AUTH_STATE_SCRIPT) or {}
-            detail_identity(fresh_snap, channel_id, video_id)
+            try:
+                detail_identity(fresh_snap, channel_id, video_id)
+            except VideoPolicyBlocked:
+                steps.append({"step": 5, "ok": False, "status": "wrong_channel_or_video_after_return"})
+                return _finish(False, "wrong_channel_or_video_after_return")
+
             persisted_desc = str(fresh_snap.get("description") or "")
             persisted_title = str(fresh_snap.get("title") or "")
             persisted_vis = str(fresh_auth.get("visibility") or "")
@@ -345,7 +413,7 @@ class StudioAskUITarsWorkflowRunner:
                 "uitars_visual": _visual_label_via_uitars(self.driver, step_name="step5", verifier_fn=self._visual_verifier),
             })
 
-        # STEP 6: Read-only Insights inspection (missing values preserved as None, never 0).
+        # STEP 6: Read-only Insights inspection.
         self.driver.execute_script(LEFT_NAV_CLICK_SCRIPT, "insights")
         if self._sleep_sec:
             await asyncio.sleep(self._sleep_sec)
@@ -362,7 +430,7 @@ class StudioAskUITarsWorkflowRunner:
             "insights": normalized_insights,
         })
 
-        # STEP 7: Read-only Editor inspection (hard-blocks Add/Save mutations).
+        # STEP 7: Read-only Editor inspection.
         self.driver.execute_script(LEFT_NAV_CLICK_SCRIPT, "editor")
         if self._sleep_sec:
             await asyncio.sleep(self._sleep_sec)
@@ -415,5 +483,6 @@ async def run_studio_ask_uitars_workflow(driver: Any, **kwargs: Any) -> Dict[str
         visual_verifier=kwargs.pop("visual_verifier", None),
         receipt_dir=kwargs.pop("receipt_dir", None),
         sleep_sec=kwargs.pop("sleep_sec", 0.25),
+        max_save_confirm_polls=kwargs.pop("max_save_confirm_polls", 12),
     )
     return await runner.run_workflow(**kwargs)

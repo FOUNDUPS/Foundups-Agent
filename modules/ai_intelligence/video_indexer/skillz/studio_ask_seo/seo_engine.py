@@ -146,6 +146,7 @@ async def execute_skill(
             "needs_description_upgrade": bool(desc_issues),
             "issues": issues,
             "ask_prompt": prompt,
+            "prompt": prompt,
         }
 
     if act == "build_channel_public_prompt":
@@ -177,6 +178,7 @@ async def execute_skill(
         current = kwargs.get("current_snapshot") or baseline
         return stage_description_hashtag_append(
             channel_id=resolved_ch_id,
+            channel_key=channel_key,
             video_id=video_id,
             baseline_snapshot=baseline,
             current_snapshot=current,

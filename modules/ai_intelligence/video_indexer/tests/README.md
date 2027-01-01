@@ -2,7 +2,7 @@
 
 ## 8-Step UI-TARS Studio Ask / SEO / Insights / Clips Workflow Regressions — 2027-01-01
 
-`test_studio_ask_uitars_8step_workflow.py` (10 offline cases) validates the recorded 8-step `t75gG4gMgVE` replay fixture (`1,544`-char fresh-return Details readback, 9 chapters and alpha/non-investment caveats preserved, Step 6 `"Not enough data"` preserved as `None`, Step 7 read-only Editor guard, Step 8 read-only Clips menu + VTT 3-line caption truncation hold), default `draft_only` non-save behavior, signed-out / Google push sign-in / wrong-channel / absent-Ask fail-closed gates, concurrent owner edit & FoundUps owner-title lock, `Move2Japan -> UnDaoDu -> Antifa FM` channel priority, `move2japan.com` & private-context rejection, hashtag deduplication idempotency, matched-cohort analytics rules, clip VTT/rights/duplicate gates, and `studio_ask_seo` skill actions.
+`test_studio_ask_uitars_8step_workflow.py` (13 offline cases) validates the recorded 8-step `t75gG4gMgVE` replay fixture (`1,544`-char fresh-return Details readback, 9 chapters and alpha/non-investment caveats preserved, Step 6 `"Not enough data"` preserved as `None`, Step 7 read-only Editor guard, Step 8 read-only Clips menu + VTT 3-line caption truncation hold), default `draft_only` non-save behavior, signed-out / Google push sign-in / wrong-channel / absent-Ask fail-closed gates, concurrent owner edit & FoundUps owner-title lock, `Move2Japan -> UnDaoDu -> Antifa FM` channel priority, `move2japan.com` & private-context rejection, hashtag deduplication idempotency, matched-cohort analytics rules, clip VTT/rights/duplicate gates, and `studio_ask_seo` skill actions.
 
 ## Bounded local archive retrieval pilot & DatasetBuilder regressions — 2026-11-16
 

@@ -79,10 +79,10 @@ def is_owner_title_locked(
     *, channel_id: str, video_id: str, channel_key: str = "", explicit_lock: Optional[bool] = None
 ) -> bool:
     """Return True when public title/authored copy is locked against automatic overwrite (e.g. FoundUps R11)."""
-    if explicit_lock is not None:
-        return bool(explicit_lock)
     norm_key = str(channel_key or CHANNEL_ID_TO_CANONICAL_KEY.get(channel_id, "")).strip().lower()
-    return bool(channel_id == FOUNDUPS_CHANNEL_ID or norm_key == "foundups" or video_id in FOUNDUPS_LOCKED_VIDEO_IDS)
+    if channel_id == FOUNDUPS_CHANNEL_ID or norm_key == "foundups" or video_id in FOUNDUPS_LOCKED_VIDEO_IDS:
+        return True
+    return bool(explicit_lock) if explicit_lock is not None else False
 
 
 def validate_public_ask_prompt_and_copy(text: str, *, allow_foundups_cta: bool = True) -> Tuple[bool, List[str]]:
@@ -228,11 +228,15 @@ def detect_concurrent_owner_edit(
     baseline_snapshot: Mapping[str, Any], current_snapshot: Mapping[str, Any]
 ) -> Tuple[bool, List[str]]:
     """Return (changed, changed_fields) comparing live Details snapshot to Step 2 baseline."""
-    changed = [
-        k for k in ("channel_id", "video_id", "title", "description", "visibility")
-        if baseline_snapshot.get(k) is not None and current_snapshot.get(k) is not None
-        and str(baseline_snapshot.get(k)) != str(current_snapshot.get(k))
-    ]
+    changed: List[str] = []
+    for k in ("channel_id", "video_id", "title", "description", "visibility"):
+        if k not in baseline_snapshot and k not in current_snapshot:
+            continue
+        b_val, c_val = baseline_snapshot.get(k), current_snapshot.get(k)
+        if b_val is None and c_val is None:
+            continue
+        if (b_val is None) != (c_val is None) or str(b_val) != str(c_val):
+            changed.append(k)
     return (len(changed) > 0, changed)
 
 
@@ -304,6 +308,7 @@ def stage_description_hashtag_append(
     baseline_snapshot: Mapping[str, Any],
     current_snapshot: Mapping[str, Any],
     recommended_hashtags: Sequence[str],
+    channel_key: str = "",
     proposed_title: Optional[str] = None,
     owner_title_locked: Optional[bool] = None,
     max_hashtags_to_append: int = 5,
@@ -316,7 +321,9 @@ def stage_description_hashtag_append(
     base_title = str(baseline_snapshot.get("title") or "")
     base_desc = str(baseline_snapshot.get("description") or "")
     if proposed_title is not None and proposed_title != base_title:
-        if is_owner_title_locked(channel_id=channel_id, video_id=video_id, explicit_lock=owner_title_locked):
+        if is_owner_title_locked(
+            channel_id=channel_id, video_id=video_id, channel_key=channel_key, explicit_lock=owner_title_locked
+        ):
             return {"ok": False, "status": "owner_title_locked_no_overwrite", "stage": "blocked", "title": base_title}
 
     existing_folded = {t.casefold() for t in (*extract_hashtags(base_title), *extract_hashtags(base_desc))}

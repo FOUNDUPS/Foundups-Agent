@@ -19,15 +19,21 @@ const signedOut = (
     || oopsSwitch
     || bodyText.includes('sign in to continue to youtube studio')
 );
-const nativeIds = [
+const nativeIds = Array.from(new Set([
     window.ytcfg && typeof window.ytcfg.get === 'function' ? window.ytcfg.get('CHANNEL_ID') : null,
     window.yt && window.yt.config_ ? window.yt.config_.CHANNEL_ID : null,
-].filter(x => typeof x === 'string' && x.length > 0);
+].filter(x => typeof x === 'string' && x.length > 0)));
 const visEl = document.querySelector('#visibility-status-span, ytcp-video-metadata-visibility #visibility-text');
-const askButtons = [...document.querySelectorAll(
+const lightAskButtons = [...document.querySelectorAll(
     'button[aria-label*="Ask Studio"], ytcp-button[aria-label*="Ask Studio"], ' +
     'ytcp-icon-button[aria-label*="Ask"], button[aria-label*="Ask"]'
 )].filter(el => el.isConnected && el.getClientRects().length > 0);
+const shadowTriggers = [...document.querySelectorAll('ytcp-creator-chat-trigger, ytcp-header ytcp-creator-chat-trigger')]
+    .filter(host => {
+        if (!host.isConnected) return false;
+        const inner = (host.shadowRoot && host.shadowRoot.querySelector('ytcp-icon-button, button')) || host;
+        return inner.getClientRects().length > 0;
+    });
 return {
     url: href,
     host: host,
@@ -35,7 +41,7 @@ return {
     google_push_signin_required: pushPrompt,
     channel_id: nativeIds.length === 1 ? nativeIds[0] : null,
     visibility: visEl ? String(visEl.innerText || visEl.textContent || '').trim() : 'Unknown',
-    ask_studio_visible: askButtons.length > 0,
+    ask_studio_visible: lightAskButtons.length > 0 || shadowTriggers.length > 0,
 };
 """
 
@@ -90,8 +96,11 @@ return {clicked: true};
 """
 
 SAVE_CONFIRMATION_SCRIPT = r"""
-const saveHost = document.querySelector('ytcp-button#save-button, button#save-button');
-const inner = saveHost ? (saveHost.querySelector('button') || saveHost) : null;
+const saveHost = document.querySelector('ytcp-video-details-section ytcp-entity-page-header ytcp-button#save-button')
+    || document.querySelector('ytcp-button#save-button, button#save-button');
+const inner = saveHost
+    ? ((saveHost.shadowRoot && saveHost.shadowRoot.querySelector('button')) || saveHost.querySelector('button') || saveHost)
+    : null;
 const saveDisabled = !!(
     saveHost && (
         saveHost.hasAttribute('disabled')

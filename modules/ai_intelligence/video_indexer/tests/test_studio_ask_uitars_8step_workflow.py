@@ -5,27 +5,21 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 
 import pytest
 
 from modules.ai_intelligence.video_indexer.skillz.studio_ask_seo.seo_engine import execute_skill
 from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_contract import (
-    FOUNDUPS_CHANNEL_ID,
-    NAMED_CHANNEL_SEO_PRIORITY,
-    build_channel_studio_ask_prompt,
-    compare_matched_channel_cohort,
-    normalize_studio_insights_observation,
-    order_channels_by_seo_priority,
-    parse_vtt_cues,
-    stage_description_hashtag_append,
-    validate_ask_clip_proposals,
-    validate_public_ask_prompt_and_copy,
+    FOUNDUPS_CHANNEL_ID, NAMED_CHANNEL_SEO_PRIORITY, build_channel_studio_ask_prompt,
+    compare_matched_channel_cohort, normalize_studio_insights_observation,
+    order_channels_by_seo_priority, parse_vtt_cues, stage_description_hashtag_append,
+    validate_ask_clip_proposals, validate_public_ask_prompt_and_copy,
 )
-from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_workflow import (
-    run_studio_ask_uitars_workflow,
-)
+from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_workflow import run_studio_ask_uitars_workflow
 
 
 def _recorded_t75g_baseline_description() -> str:
@@ -92,17 +86,11 @@ class FakeAskIndexer:
 
 class FakeStudioDriver:
     def __init__(
-        self,
-        *,
-        channel_id: str = FOUNDUPS_CHANNEL_ID,
-        video_id: str = "t75gG4gMgVE",
+        self, *, channel_id: str = FOUNDUPS_CHANNEL_ID, video_id: str = "t75gG4gMgVE",
         title: str = "Replacing Corporations 2027 AI driven Open-Source Startups... They #EATtheCORP #EATtheBillionaire",
-        description: Optional[str] = None,
-        visibility: str = "Public",
-        signed_out: bool = False,
-        push_signin: bool = False,
-        ask_studio_visible: bool = True,
-        concurrent_edit_before_step4: Optional[str] = None,
+        description: Optional[str] = None, visibility: str = "Public",
+        signed_out: bool = False, push_signin: bool = False,
+        ask_studio_visible: bool = True, concurrent_edit_before_step4: Optional[str] = None,
     ) -> None:
         self.channel_id = channel_id
         self.video_id = video_id
@@ -130,13 +118,10 @@ class FakeStudioDriver:
     def execute_script(self, script: str, *args: Any) -> Any:
         if "google_push_signin_required" in script:
             return {
-                "url": self.current_url,
-                "host": "accounts.google.com" if self.signed_out else "studio.youtube.com",
-                "signed_out": self.signed_out,
-                "google_push_signin_required": self.push_signin,
+                "url": self.current_url, "host": "accounts.google.com" if self.signed_out else "studio.youtube.com",
+                "signed_out": self.signed_out, "google_push_signin_required": self.push_signin,
                 "channel_id": None if self.signed_out else self.channel_id,
-                "visibility": self.visibility,
-                "ask_studio_visible": self.ask_studio_visible,
+                "visibility": self.visibility, "ask_studio_visible": self.ask_studio_visible,
             }
         if "studioDetailAction" in script and "audience_ready" in script:
             self._detail_reads += 1
@@ -183,10 +168,8 @@ class FakeStudioDriver:
             return {"ok": True, "href": route, "url_after": route}
         if "advanced_mode_visible" in script:
             return {
-                "url": self.current_url,
-                "visible_tabs": ["Overview", "Reach", "Engagement", "Audience"],
-                "advanced_mode_visible": True,
-                "not_enough_data_banner": True,
+                "url": self.current_url, "visible_tabs": ["Overview", "Reach", "Engagement", "Audience"],
+                "advanced_mode_visible": True, "not_enough_data_banner": True,
                 "raw_metrics": {
                     "views": "42", "watch_time_hours": "1.8", "subscribers_net": "+3",
                     "realtime_views": "19", "impressions": "310", "impressions_ctr_pct": "6.4%",
@@ -196,8 +179,7 @@ class FakeStudioDriver:
             }
         if "timeline_present" in script:
             return {
-                "url": self.current_url,
-                "observed_controls": ["Trim & cut", "Blur", "Audio", "End screen", "Info cards"],
+                "url": self.current_url, "observed_controls": ["Trim & cut", "Blur", "Audio", "End screen", "Info cards"],
                 "timeline_present": True, "save_disabled": True, "mutations_clicked": 0,
             }
         if "create_menu_found" in script:
@@ -264,40 +246,29 @@ def test_default_draft_only_holds_without_provider_save() -> None:
         ({"ask_studio_visible": False}, "ask_studio_unavailable"),
     ],
 )
-def test_fail_closed_session_identity_and_ask_availability_gates(
-    driver_kwargs: Dict[str, Any], expected_status: str
-) -> None:
+def test_fail_closed_session_identity_and_ask_availability_gates(driver_kwargs: Dict[str, Any], expected_status: str) -> None:
     driver = FakeStudioDriver(**driver_kwargs)
-    res = asyncio.run(
-        run_studio_ask_uitars_workflow(
-            driver, indexer=FakeAskIndexer(),
-            channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups", video_id="t75gG4gMgVE",
-            authorized_save=True, save_allowlist=[(FOUNDUPS_CHANNEL_ID, "t75gG4gMgVE")], sleep_sec=0.0,
-        )
-    )
+    res = asyncio.run(run_studio_ask_uitars_workflow(
+        driver, indexer=FakeAskIndexer(), channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups",
+        video_id="t75gG4gMgVE", authorized_save=True, save_allowlist=[(FOUNDUPS_CHANNEL_ID, "t75gG4gMgVE")], sleep_sec=0.0,
+    ))
     assert res["ok"] is False and res["status"] == expected_status and driver.save_clicks == 0
 
 
 def test_concurrent_owner_edit_and_foundups_title_lock_fail_closed() -> None:
     driver = FakeStudioDriver(concurrent_edit_before_step4="Owner edited live description mid-run.")
-    res = asyncio.run(
-        run_studio_ask_uitars_workflow(
-            driver, indexer=FakeAskIndexer(),
-            channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups", video_id="t75gG4gMgVE",
-            authorized_save=True, save_allowlist=[(FOUNDUPS_CHANNEL_ID, "t75gG4gMgVE")], sleep_sec=0.0,
-        )
-    )
+    res = asyncio.run(run_studio_ask_uitars_workflow(
+        driver, indexer=FakeAskIndexer(), channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups",
+        video_id="t75gG4gMgVE", authorized_save=True, save_allowlist=[(FOUNDUPS_CHANNEL_ID, "t75gG4gMgVE")], sleep_sec=0.0,
+    ))
     assert res["ok"] is False and res["status"] == "owner_concurrent_edit_detected" and driver.save_clicks == 0
 
     driver_title = FakeStudioDriver()
-    res_title = asyncio.run(
-        run_studio_ask_uitars_workflow(
-            driver_title, indexer=FakeAskIndexer(),
-            channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups", video_id="t75gG4gMgVE",
-            proposed_title="Unauthorized Replacement Title",
-            authorized_save=True, save_allowlist=[(FOUNDUPS_CHANNEL_ID, "t75gG4gMgVE")], sleep_sec=0.0,
-        )
-    )
+    res_title = asyncio.run(run_studio_ask_uitars_workflow(
+        driver_title, indexer=FakeAskIndexer(), channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups",
+        video_id="t75gG4gMgVE", proposed_title="Unauthorized Replacement Title",
+        authorized_save=True, save_allowlist=[(FOUNDUPS_CHANNEL_ID, "t75gG4gMgVE")], sleep_sec=0.0,
+    ))
     assert res_title["ok"] is False and res_title["status"] == "owner_title_locked_no_overwrite"
 
 
@@ -315,13 +286,16 @@ def test_channel_priority_domain_ban_and_private_context_rejection() -> None:
         video_id="GzYcbrJ9q7w", title="Akiya Workshop Build in Rural Japan",
         mode="channel_variant_draft", has_local_japan_example=True,
     )
-    assert "https://foundups.com" in m2j_prompt and "move2japan.com" not in m2j_prompt.lower()
+    prompt_hosts = {urlparse(u).hostname for u in re.findall(r"https?://[^\s,)\"']+", m2j_prompt)}
+    assert prompt_hosts == {"foundups.com"}
+    ok_prompt, prompt_reasons = validate_public_ask_prompt_and_copy(m2j_prompt)
+    assert ok_prompt is True and prompt_reasons == []
 
     for bad_text, expected_code in (
         ("Visit https://www.move2japan.com/contact/ for housing", "disallowed_domain_move2japan_com"),
         ("Check move2japan.com for Kobe apartments", "disallowed_domain_move2japan_com"),
-        ("See https://docs.google.com/document/d/1OHRJjrZm4G4TGMEi9SdhcYeZUknQRzXDdSW4Ha4WtU0/edit", "private_context_rejected"),
-        ("Contact private@mtrout.com or Sentinel_abc123", "private_context_rejected"),
+        ("See https://docs.google.com/document/d/SYNTHETIC_DOC_ID_0001/edit", "private_context_rejected"),
+        ("Contact redacted@example.com or Sentinel_abc123", "private_context_rejected"),
     ):
         ok, reasons = validate_public_ask_prompt_and_copy(bad_text)
         assert ok is False and any(expected_code in r for r in reasons)
@@ -397,3 +371,126 @@ def test_clip_rights_timecode_and_duplicate_gates_and_skill_dispatch() -> None:
         )
     )
     assert skill_res["ok"] is True and "separating alpha proposals from measured results" in skill_res["prompt"]
+
+
+def test_real_studio_ask_indexer_step3_wiring_and_unoverridable_locks(monkeypatch: pytest.MonkeyPatch) -> None:
+    from modules.ai_intelligence.video_indexer.src.studio_ask_indexer import StudioAskIndexer
+    from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_contract import (
+        detect_concurrent_owner_edit,
+        is_owner_title_locked,
+    )
+
+    assert is_owner_title_locked(channel_id=FOUNDUPS_CHANNEL_ID, video_id="abc12345678", explicit_lock=False) is True
+    assert is_owner_title_locked(channel_id="UC-LSSlOZwpGIRIYihaz8zCw", video_id="t75gG4gMgVE", explicit_lock=False) is True
+    changed, fields = detect_concurrent_owner_edit({"description": "body"}, {"description": None})
+    assert changed is True and fields == ["description"]
+
+    driver = FakeStudioDriver()
+    real_indexer = StudioAskIndexer(driver=driver)
+    typed_prompts: List[str] = []
+
+    async def _fake_open_ready(video_id: str, **_: Any) -> str:
+        return "ready"
+
+    async def _fake_scrape(prompt: str = "", **_: Any) -> str:
+        assert "t75gG4gMgVE" in prompt
+        return RECORDED_ASK_ANSWER
+
+    async def _no_delay(*_: Any, **__: Any) -> None:
+        return None
+
+    monkeypatch.setattr(real_indexer, "_open_ask_studio_ready", _fake_open_ready)
+    monkeypatch.setattr(real_indexer, "_first_element", lambda _sels: object())
+    monkeypatch.setattr(real_indexer, "_current_extracted_answer", lambda _p: "")
+    monkeypatch.setattr(real_indexer, "_type_prompt_human", lambda _box, txt: typed_prompts.append(txt))
+    monkeypatch.setattr(real_indexer, "_submit_ask_prompt", lambda _box: "button")
+    monkeypatch.setattr(real_indexer, "_scrape_ask_response", _fake_scrape)
+    monkeypatch.setattr(real_indexer, "_human_delay", _no_delay)
+    monkeypatch.setattr(real_indexer, "_close_ask_studio_panel", lambda: None)
+
+    res = asyncio.run(
+        run_studio_ask_uitars_workflow(
+            driver, indexer=real_indexer,
+            channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups", video_id="t75gG4gMgVE",
+            authorized_save=False, sleep_sec=0.0,
+        )
+    )
+    assert res["ok"] is True and len(typed_prompts) == 1
+    assert res["suggestion"]["prompt"] == typed_prompts[0]
+
+
+def test_step5_no_blind_retry_readback_mismatch_and_editor_violation() -> None:
+    class UnconfirmedSaveDriver(FakeStudioDriver):
+        def execute_script(self, script: str, *args: Any) -> Any:
+            if "all_changes_saved_visible" in script:
+                return {"save_disabled": False, "all_changes_saved_visible": False, "status_text": "Saving..."}
+            return super().execute_script(script, *args)
+
+    d1 = UnconfirmedSaveDriver()
+    r1 = asyncio.run(
+        run_studio_ask_uitars_workflow(
+            d1, indexer=FakeAskIndexer(),
+            channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups", video_id="t75gG4gMgVE",
+            authorized_save=True, save_allowlist=[(FOUNDUPS_CHANNEL_ID, "t75gG4gMgVE")],
+            sleep_sec=0.0, max_save_confirm_polls=4,
+        )
+    )
+    assert r1["ok"] is False and r1["status"] == "save_not_confirmed_no_blind_retry" and d1.save_clicks == 1
+
+    class CorruptReturnDriver(FakeStudioDriver):
+        def execute_script(self, script: str, *args: Any) -> Any:
+            out = super().execute_script(script, *args)
+            if "unknown_nav_section" in script and str(args[0]) == "details":
+                self.staged_description = "server dropped hashtags"
+            return out
+
+    r2 = asyncio.run(
+        run_studio_ask_uitars_workflow(
+            CorruptReturnDriver(), indexer=FakeAskIndexer(),
+            channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups", video_id="t75gG4gMgVE",
+            authorized_save=True, save_allowlist=[(FOUNDUPS_CHANNEL_ID, "t75gG4gMgVE")], sleep_sec=0.0,
+        )
+    )
+    assert r2["ok"] is False and r2["status"] == "fresh_details_readback_mismatch"
+
+    class DirtyEditorDriver(FakeStudioDriver):
+        def execute_script(self, script: str, *args: Any) -> Any:
+            if "timeline_present" in script:
+                return {"url": self.current_url, "observed_controls": [], "timeline_present": True, "save_disabled": False, "mutations_clicked": 1}
+            return super().execute_script(script, *args)
+
+    r3 = asyncio.run(
+        run_studio_ask_uitars_workflow(
+            DirtyEditorDriver(), indexer=FakeAskIndexer(),
+            channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups", video_id="t75gG4gMgVE",
+            authorized_save=False, sleep_sec=0.0,
+        )
+    )
+    assert r3["ok"] is False and r3["status"] == "editor_readonly_violation"
+
+
+def test_all_new_seo_skill_actions_and_cli_uitars_8step_flag(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from modules.ai_intelligence.video_indexer import cli as indexer_cli
+    from modules.ai_intelligence.video_indexer.src import action_surface
+
+    q_res = asyncio.run(execute_skill(action="ask_title_desc_question", title="VID_001", description="short", video_id="GzYcbrJ9q7w", channel_key="move2japan"))
+    assert q_res["ok"] is True and q_res["ask_prompt"] == q_res["prompt"]
+
+    st_res = asyncio.run(execute_skill(action="stage_hashtag_append_draft", channel_key="move2japan", video_id="GzYcbrJ9q7w", title="Rural Akiya", description="Base body", recommended_hashtags=["#Japan", "#Akiya"]))
+    assert st_res["ok"] is True and st_res["appended_hashtags"] == ["#Japan", "#Akiya"]
+
+    in_res = asyncio.run(execute_skill(action="normalize_studio_insights", channel_key="move2japan", video_id="GzYcbrJ9q7w", content_type="upload", raw_metrics={"views": "88", "likes": "Not enough data"}))
+    assert in_res["ok"] is True and in_res["observation"]["metrics"]["views"] == 88 and in_res["observation"]["metrics"]["likes"] is None
+
+    cl_res = asyncio.run(execute_skill(action="validate_ask_clip_proposals", channel_key="foundups", video_id="t75gG4gMgVE", proposals=[{"start_timecode": "00:00", "end_timecode": "00:31"}], vtt_text=RECORDED_T75G_VTT, media_duration_sec=447.9))
+    assert cl_res["ok"] is True and len(cl_res["admitted"]) == 1
+
+    wf_res = asyncio.run(execute_skill(action="run_uitars_8step_workflow", driver=FakeStudioDriver(), indexer=FakeAskIndexer(), channel_key="foundups", video_id="t75gG4gMgVE", content_type="upload", sleep_sec=0.0))
+    assert wf_res["ok"] is True
+
+    fake_drv = FakeStudioDriver(channel_id="UC-LSSlOZwpGIRIYihaz8zCw", video_id="GzYcbrJ9q7w")
+    monkeypatch.setattr(action_surface, "_connect_attached_driver", lambda _b: fake_drv)
+    monkeypatch.setattr("modules.ai_intelligence.video_indexer.src.studio_ask_uitars_workflow.StudioAskUITarsWorkflowRunner._ask_indexer", lambda _self: FakeAskIndexer())
+    monkeypatch.setattr("sys.argv", ["cli.py", "--channel", "move2japan", "--video-id", "GzYcbrJ9q7w", "--uitars-8step", "--receipt-dir", str(tmp_path)])
+    assert indexer_cli.main() == 0
+    assert (tmp_path / "uitars_8step_GzYcbrJ9q7w.jsonl").is_file()
