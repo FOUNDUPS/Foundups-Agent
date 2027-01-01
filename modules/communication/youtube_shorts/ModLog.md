@@ -1,5 +1,14 @@
 # YouTube Shorts AI Generator - ModLog
 
+## 2027-01-01 — Private captions and thumbnail transport
+
+WSP 00, 10, 11, 15, 22, 50, 71, 84, 91 and 97. Added guarded caption
+insert and thumbnail set to the existing channel-pinned uploader. Underlying
+HTTP clients can repeat failed POSTs even when SDK retries are disabled.
+The attachment call therefore uses an isolated single-send transport with the
+verified service credential. Other routes and credential bindings are unchanged.
+Readback distinguishes serving captions from a thumbnail metadata receipt.
+
 ## 2027-01-01 — Capture the disclosure returned by YouTube
 
 WSP 00, 10, 11, 15, 22, 50, 71, 84, 91 and 97. The publisher exposes

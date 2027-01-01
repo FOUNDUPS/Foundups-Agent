@@ -18,6 +18,10 @@ and separately approved `confirm_disclosure`. `PublicationStore.campaign_lookup`
 `campaign_begin_disclosure` and `campaign_record_disclosure` admit one
 status-only confirmation and retain its response on the same row.
 `campaign_observe` can record readback but cannot assign an ID or a write echo.
+`attach_captions`, `attach_thumbnail` and `reconcile_assets` keep the original
+manifest. `campaign_asset_lookup`, `campaign_begin_asset` and
+`campaign_asset_observe` bind separate action attempts and acknowledgments to
+the verified private upload in the same database.
 No new daemon or provider credential interface is introduced.
 
 ### `012` Digital Twin Video Social Announcer & Unified Facebook Interface (`S11`, 2026-12-26)

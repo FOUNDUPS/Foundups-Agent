@@ -1,5 +1,17 @@
 # YouTube Shorts TestModLog
 
+## 2027-01-01 — Single-send attachment tests
+
+TESTED_LOCAL. The adjacent SOCIAL test_video_campaign.py now exercises this
+uploader through the installed Google client and isolated HTTP fixtures.
+The combined campaign, uploader boundary and SOCIAL adapter run passed 227
+tests and 17 subtests, with two disabled-plugin asyncio configuration warnings.
+Assertions cover exact multipart captions, binary JPEG, owner identity,
+duplicate holds, one POST under transport failure and independent readback.
+The transport enforces a connected TLS session before final authorization.
+Tests cover connection-time revocation and bounded provider error diagnostics.
+No live delivery or visual verification is established. WSP 10, 22, 50, 71, 91 and 97.
+
 ## 2027-01-01 — Conditional private disclosure transport
 
 TESTED_LOCAL. The installed Google client with mock HTTP serialized one

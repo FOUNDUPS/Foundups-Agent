@@ -147,6 +147,16 @@ unscheduled video. The [campaign contract](../../platform_integration/social_med
 defines required host approval, immutable binding, preservation and holds.
 Callers never receive OAuth tokens or local credential paths.
 
+#### `attach_campaign_asset(*, campaign_guard)`
+
+Requires the exact campaign-owned guard and a verified private upload.
+The uploader serializes either a non-draft English caption insert or a binary
+JPEG thumbnail set. It verifies the transmitted bytes and target, then uses
+the existing service credential for a single HTTPS POST. This path cannot
+change visibility, title, schedule or the source upload. The [campaign
+contract](../../platform_integration/social_media_orchestrator/docs/VIDEO_CAMPAIGN.md)
+defines host approval, deduplication, acknowledgment and readback limits.
+
 #### `publish_foundups_media(...) -> YouTubePublishResult`
 
 Forces `unlisted` and appends a compact `foundups.media.v1` author/manifest reference. This is an uploader boundary, not a public gateway: the future caller must authenticate the AutoPost operator and verify the signed manifest before invoking it.
