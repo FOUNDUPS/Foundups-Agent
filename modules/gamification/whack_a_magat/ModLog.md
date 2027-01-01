@@ -1,5 +1,19 @@
 # ModLog — MAGADOOM Whack-a-Magat Autonomous DAE
 
+## Quake III Arena / Hell PC Speaker Sound Announcer (2027-01-02)
+
+**WSP References**: WSP 00, WSP 3, WSP 11, WSP 15, WSP 22, WSP 34, WSP 49, WSP 50, WSP 62, WSP 71, WSP 90, WSP 91, WSP 97
+
+- **New Sound Engine (`src/quake_sound_announcer.py`, <430 LOC)**:
+  - Synthesizes dynamic Quake-style arena voice callouts for MAGADOOM rank-ups (e.g., `"Un Dao Du, ranked up to HUNTER! Now, Shadow Warrior!"`), 24-hour banishments (`"APOCALYPSE! Banish <target> for 24 hours! See you in hell!"`), permanent `BFG 9000` bans, `DOUBLE WHACK`..`GODLIKE` multi-whacks, and killing sprees.
+  - Multi-tier voice synthesis (`provider="auto"`): Gemini 3.8 Flash TTS (`gemini-3.8-flash-tts`, gravelly `Algenib` voice via `v1beta/interactions`) -> OpenAI TTS (`gpt-4o-mini-tts` / `tts-1`, deep male `onyx` voice) -> offline Windows SAPI5 Male Desktop voice (`shell=False`, env-var text passing with zero command-injection surface) -> pure-Python procedural 16-bit PCM Quake/Hell arena pre-stinger fallback.
+  - FFmpeg 1999 Quake Arena DSP rack (`asetrate` pitch/formant drop, `90Hz` sub-chest & `2.8kHz` presence EQ, `4.5:1` broadcast compression, gothic slapback `aecho`, brickwall `alimiter`) outputting `44.1 kHz` 16-bit PCM `.wav` cached atomically by SHA-256 under git-ignored `memory/quake_sound_cache/` (bounded to 128 files).
+  - Non-blocking `winsound.PlaySound` Windows PC speaker worker (`WSP 91`) with bounded priority queue, raid cooldown (`MAGADOOM_SOUND_COOLDOWN_SEC=1.5` bypassed by priority-3 Rank-Ups and Apocalypse banishments), `PYTEST_CURRENT_TEST` mute guard, observable `get_health_status()`, and deterministic `shutdown()`.
+- **Unified LiveChat Wiring (`src/timeout_announcer.py`, `__init__.py`)**:
+  - Wired `announce_whack_on_pc_speakers(...)` into `TimeoutManager.record_timeout(...)` with zero net line growth (`871 <= 872` LOC), covering both legacy `EventHandler` and `MCPYouTubeIntegration` moderation paths and attaching `result["sound_event"]`.
+
+---
+
 ## `!trump` & `/trump` Source-Backed Educational Public-Record Fact Quiz Expansion (2026-12-26)
 
 **WSP References**: WSP 15, WSP 22, WSP 50, WSP 84, WSP 97 (`MAGADOOM-TRUMP-QUIZ-20261226`)

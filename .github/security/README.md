@@ -1,3 +1,7 @@
+## 2027-01-02 — RedDog backend manifest digest renewal (MAGADOOM Quake PC Speaker Sound Announcer)
+
+Adds `modules/gamification/whack_a_magat/src/quake_sound_announcer.py` and wires `TimeoutManager.record_timeout` (`1571 -> 1572` runtime files), advancing `scripts/reddog_backend_manifest.json` from `origin/main` (`0c9eceacbc87e6ec99a2c09d93d027be03c69786`) to LF SHA-256 `ee0a37b71d20704f5f707d30eae1d62370670717ff8e22d09fc3c7f15f656589` (canonical digest `fe139236ac4ee305f85f387c20aa6171b4d3d4cdf5c86c49336d7377e997ac51`). Qualified Gitleaks `8.30.1` reported `40` findings (`38` `generic-api-key` + `2` `discord-api-token`), all verified against Git-tracked public normalized source-file SHA-256 checksums (`0` findings across all non-manifest changed files). Appended only those `40` exact whole-file/rule/line bindings to `reviewed-findings.json`, preserving all `7,270` prior records (`7,310` total; sorted compact append-list SHA-256 `f2e860b750a94a200817115a73987975b1cc5707d5ed1ae836ac72def8f44476`). No scanner rules, exclusions, fingerprint logic, or workflow gates changed.
+
 ## 2027-01-01 - Isolated channel credential manifest bindings (PR #2670)
 
 Qualified Gitleaks 8.30.1 reported 40 findings in the generated runtime manifest

@@ -41,7 +41,8 @@ pytest modules/gamification/tests/test_whack.py -q
 ## Core Components
 - `src/whack.py` - Core gamification engine (simplified from RPG to pure fragging)
 - `src/quiz_engine.py` - Educational anti-fascism quiz with MAGADOOM XP integration
-- `src/timeout_announcer.py` - Quake/Duke Nukem style announcements with priorities
+- `src/timeout_announcer.py` - Quake/Duke Nukem style announcements with priorities and PC speaker audio hook
+- `src/quake_sound_announcer.py` - Quake III Arena / Hell PC speaker voice & DSP sound engine (OpenAI `onyx` TTS + Windows SAPI5 offline fallback + FFmpeg arena pitch/compression/reverb + SHA-256 WAV cache + bounded `winsound` playback worker)
 - `src/timeout_tracker.py` - Tracks timeouts and multi-kill windows
 - `src/enhanced_commands.py` - Command handling and troll mockery system
 - `src/simple_fact_checker.py` - Fact-check functionality without LLM dependencies
