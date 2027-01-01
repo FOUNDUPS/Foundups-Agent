@@ -1,5 +1,29 @@
 # Testing Evolution Log - YouTube Auth
 
+## 2027-01-01 - Isolated channel binding (TESTED_LOCAL)
+
+Windows sealed five-file profile: 162 passed, 2 explicit POSIX-only skips.
+Root replay using `-I -B` and the existing native bounded child runner passed
+162/2 in 5.50s, exit 0, without output overflow/read failure.
+Includes real private ACL positive controls, broad pending-file ACL refusal
+before writing, permission drift before rename, competing create-only writers,
+wrong/ambiguous channel and invalid grant holds, unchanged shared synthetic
+credentials, memory-only refresh, explicit CLI modes and complete host config
+projection. Independent precommit replay reproduced the same 162/2 result
+and 35 additional inert source/native checks. No real provider, browser,
+credential or callback was used. Exact-commit/hosted checks and real-channel
+qualification remain separate gates.
+
+Command profile: vetted Python -I -B; pytest -q -c os.devnull --noconftest
+--import-mode=importlib -p no:cacheprovider -p pytest_asyncio.plugin; selected
+test_channel_credentials.py, test_channel_reconnect.py,
+test_channel_store_guard.py, test_authorize_channel_cli.py and uploader
+test_isolated_channel_policy.py. Source imports were leaf-loaded and sealed
+against actual credentials, environment reads, network, process and browser IO.
+Only pytest-owned synthetic files and their ACLs were admitted.
+
+WSP 00, 6, 11, 22, 34, 50, 71, 91 and 97.
+
 ## LATEST UPDATE - 2026-04-18 OAuth Credential Health Tests (Worker YT1) [OK]
 
 ### Test Run
@@ -54,4 +78,4 @@ Following WSP guidance for module compliance:
 ## [TOOL] WSP Test Audit (WSP 34/49/50/64)
 - Fixed README commands to platform_integration path
 - Confirmed tests scoped to module `tests/`; no cross-module duplicates
-- Coverage target (WSP 5) reaffirmed 
+- Coverage target (WSP 5) reaffirmed

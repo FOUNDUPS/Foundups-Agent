@@ -12,6 +12,21 @@ This log tracks changes specific to the **youtube_auth** module in the **platfor
 
 ## MODLOG ENTRIES
 
+### 2027-01-01 - Channel-pinned isolated reconnect
+
+WSP 00, 10, 11, 15, 22, 50, 71, 77, 84, 91 and 97. The legacy set-level
+consent path saves before channel qualification and cannot represent separate
+channel bindings safely. Added an opt-in per-channel loader and bounded
+repository reconnect command. Existing installed clients/scopes and browser
+resolution are reused; shared token files and legacy selection are unchanged.
+Exact same-service identity precedes create-only publication. Private pending
+and final file permissions, held descriptors, no-replace rename, source/context
+checks, finite native child ownership and STOP checks guard the new path.
+Refresh remains in memory and never opens consent implicitly. Independent
+precommit review found and corrected mutable uploader pins and the pending-file
+permission check; final exact-head acceptance and provider operation are separate.
+See tests/TestModLog.md for actual local validation.
+
 ### 2026-06-15 - YT-OAUTH-INVALID-GRANT-NO-SILENT-FALLBACK-PHASE1: No silent Set-10 fallback for a pinned set
 
 **By:** 0102 (Worker P3)

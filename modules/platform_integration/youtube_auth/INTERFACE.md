@@ -12,6 +12,37 @@ This module exports:
 
 ## Functions
 
+### Isolated channel credentials
+
+`src/channel_reconnect.py::authorize_isolated_channel(channel_key,
+expected_channel_id, token_path, *, env, check_admission, timeout_seconds=180)`
+returns a nonsecret `bound` receipt only after one ordinary consent attempt,
+an exact `channels.list(mine=True)` check and create-only credential publication.
+Supported keys are `move2japan`, `undaodu` and `antifafm`. The supplied admission
+callback must return exactly `True`; it owns private storage, STOP and deadline
+checks. The bounded repository CLI supplies these checks and the native process
+lease. This function grants no publishing authority.
+
+`src/channel_credentials.py::get_isolated_authenticated_service(channel_key,
+expected_channel_id, token_path, *, env=None, check_admission=None)` loads only
+the exact saved channel binding. It checks the existing client, scopes and
+channel identity on the service it returns. Invalid grants and ambiguous
+identities fail closed; refresh is memory-only, without fallback or consent.
+`ChannelReconnectBlocked.reason` is a fixed diagnostic code without SDK details.
+
+`src/channel_store_guard.py::make_store_admission(token_path, *,
+timeout_seconds=60, stop_path=None)` returns the finite private-store guard.
+`require_private_store_path(path)` checks actual file/parent permissions without
+reading contents, including a pending file before its first credential byte.
+`absolute_auth_environment(env=None, *, host_root=None)` copies configuration
+and makes existing host-owned source paths explicit; it never edits the host.
+
+The repository CLI has mutually exclusive `--check`, `--execute` and `--verify`
+modes. Its success statuses distinguish `configuration_ready_provider_unverified`,
+`bound` and `provider_identity_verified`. Errors are `held_or_unknown`; they are
+not permission to retry consent, replace a binding or upload. A failed check
+after a possible commit requires reconciliation of the retained exact file.
+
 ### `get_authenticated_service() -> googleapiclient.discovery.Resource`
 Authenticates the user with YouTube API using OAuth 2.0 and returns a YouTube API service object.
 
@@ -179,4 +210,4 @@ Emits CRITICAL log with exact reauth command.
 When Set 1 is dead and Set 10 is healthy:
 - Artifact: `dead=[1]`, `operational=[10]`, `effective_daily_quota_estimate=10000`
 - Log: `"1/2 sets operational; dead=[1]; action_required=python .../authorize_set1.py"`
-- CRITICAL: `"operator must run: python modules/.../authorize_set1.py (use Chrome)"` 
+- CRITICAL: `"operator must run: python modules/.../authorize_set1.py (use Chrome)"`

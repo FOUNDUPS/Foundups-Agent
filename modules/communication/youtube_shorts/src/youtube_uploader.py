@@ -74,14 +74,21 @@ class ChannelPolicy:
     require_expected_channel: bool = False
     credential_set_env: Optional[str] = None
     canonical_channel_id: Optional[str] = None
+    isolated_token_env: Optional[str] = None
 
 
 ANTIFAFM_CANONICAL_CHANNEL_ID = "UCVSmg5aOhP4tnQ9KFUg97qA"
 
 
 CHANNEL_POLICIES = {
-    "move2japan": ChannelPolicy(1, "YT_UPLOAD_CHANNEL_ID_MOVE2JAPAN", ("Shorts", "Japan", "Move2Japan")),
-    "undaodu": ChannelPolicy(1, "YT_UPLOAD_CHANNEL_ID_UNDAODU", ("Shorts", "UnDaoDu")),
+    "move2japan": ChannelPolicy(
+        1, "YT_UPLOAD_CHANNEL_ID_MOVE2JAPAN", ("Shorts", "Japan", "Move2Japan"),
+        isolated_token_env="YT_UPLOAD_ISOLATED_TOKEN_FILE_MOVE2JAPAN",
+    ),
+    "undaodu": ChannelPolicy(
+        1, "YT_UPLOAD_CHANNEL_ID_UNDAODU", ("Shorts", "UnDaoDu"),
+        isolated_token_env="YT_UPLOAD_ISOLATED_TOKEN_FILE_UNDAODU",
+    ),
     "foundups": ChannelPolicy(10, "YT_UPLOAD_CHANNEL_ID_FOUNDUPS", ("Shorts", "FoundUps")),
     "antifafm": ChannelPolicy(
         10,
@@ -90,6 +97,7 @@ CHANNEL_POLICIES = {
         require_expected_channel=True,
         credential_set_env="YT_UPLOAD_CREDENTIAL_SET_ANTIFAFM",
         canonical_channel_id=ANTIFAFM_CANONICAL_CHANNEL_ID,
+        isolated_token_env="YT_UPLOAD_ISOLATED_TOKEN_FILE_ANTIFAFM",
     ),
     "us_story_time": ChannelPolicy(
         10,
@@ -198,7 +206,36 @@ class YouTubeShortsUploader:
 
         self.channel = channel
         self.policy = CHANNEL_POLICIES[channel]
-        if youtube_service is not None:
+        isolated = (self.policy.isolated_token_env is not None
+                    and self.policy.isolated_token_env in os.environ)
+        self.isolated_binding = isolated
+        self._isolated_context = None
+        if isolated:
+            token_path = os.environ[self.policy.isolated_token_env]
+            expected = os.getenv(self.policy.expected_channel_env, "")
+            if (not token_path or token_path != token_path.strip()
+                    or not re.fullmatch(r"UC[A-Za-z0-9_-]{22}", expected)
+                    or youtube_service is not None or service_factory is not None
+                    or (self.policy.credential_set_env
+                        and self.policy.credential_set_env in os.environ)):
+                raise YouTubeUploadError("Isolated channel binding configuration is ambiguous")
+            self._isolated_context = (expected, token_path)
+            from modules.platform_integration.youtube_auth.src.channel_credentials import (
+                get_isolated_authenticated_service,
+            )
+            from modules.platform_integration.youtube_auth.src.channel_store_guard import (
+                absolute_auth_environment, make_store_admission,
+            )
+            try:
+                self.youtube = get_isolated_authenticated_service(
+                    channel, expected, token_path, env=absolute_auth_environment(),
+                    check_admission=make_store_admission(token_path, timeout_seconds=60),
+                )
+            except Exception as exc:
+                raise YouTubeUploadError(
+                    f"Isolated channel authentication held: {type(exc).__name__}"
+                ) from None
+        elif youtube_service is not None:
             self.youtube = youtube_service
         else:
             if service_factory is None:
@@ -226,17 +263,59 @@ class YouTubeShortsUploader:
         if self.youtube is None:
             raise YouTubeUploadError(f"No authenticated YouTube service returned for {channel}")
 
-        self.channel_info = self._verify_authorized_channel()
+        if isolated:
+            try:
+                self.channel_info = self._verify_authorized_channel()
+            except Exception as exc:
+                raise YouTubeUploadError(
+                    f"Isolated channel verification held: {type(exc).__name__}"
+                ) from None
+        else:
+            self.channel_info = self._verify_authorized_channel()
         logger.info(
             "[UPLOAD-INIT] YouTube service initialized for %s (%s)",
             channel,
             self.channel_info["id"],
         )
 
+    def _isolated_expected(self):
+        context = getattr(self, "_isolated_context", None)
+        if context is not None:
+            expected, token_path = context
+            if (os.environ.get(self.policy.expected_channel_env) != expected
+                    or os.environ.get(self.policy.isolated_token_env) != token_path
+                    or (self.policy.credential_set_env and self.policy.credential_set_env in os.environ)):
+                raise YouTubeUploadError("Isolated channel binding configuration changed")
+            return expected
+        return None
+
+    def _dispose_isolated_service(self):
+        if getattr(self, "_isolated_context", None) is not None:
+            try:
+                self.youtube.close()
+            except Exception:
+                pass
+
     def _verify_authorized_channel(self) -> dict[str, str]:
         try:
+            pinned = self._isolated_expected()
             response = self.youtube.channels().list(part="id,snippet", mine=True).execute()
+            if pinned is not None:
+                self._isolated_expected()
+                if type(response) is not dict or "error" in response:
+                    raise YouTubeUploadError("Isolated channel identity is ambiguous")
+                page = response.get("pageInfo", {})
+                if ("nextPageToken" in response or "prevPageToken" in response
+                        or not isinstance(page, dict) or type(page.get("totalResults", 1)) is not int
+                        or page.get("totalResults", 1) != 1
+                        or type(page.get("resultsPerPage", 1)) is not int
+                        or page.get("resultsPerPage", 1) < 1):
+                    raise YouTubeUploadError("Isolated channel identity is ambiguous")
             items = response.get("items", [])
+            if pinned is not None and (type(items) is not list or len(items) != 1
+                    or type(items[0]) is not dict or type(items[0].get("id")) is not str
+                    or items[0]["id"] != pinned):
+                raise YouTubeUploadError("Isolated channel identity is ambiguous")
             if len(items) != 1:
                 raise YouTubeUploadError(
                     f"Expected one authorized YouTube channel for {self.channel}; found {len(items)}"
@@ -247,7 +326,7 @@ class YouTubeShortsUploader:
             if not channel_id:
                 raise YouTubeUploadError("Authorized YouTube channel did not return an ID")
 
-            expected = os.getenv(self.policy.expected_channel_env, "").strip()
+            expected = pinned if pinned is not None else os.getenv(self.policy.expected_channel_env, "").strip()
             if self.policy.require_expected_channel and not expected:
                 raise YouTubeUploadError(
                     f"{self.policy.expected_channel_env} must pin the {self.channel} channel before publishing"
@@ -272,8 +351,14 @@ class YouTubeShortsUploader:
                 )
             return {"id": channel_id, "title": title}
         except YouTubeUploadError:
+            if getattr(self, "_isolated_context", None) is not None:
+                self._dispose_isolated_service()
+                raise YouTubeUploadError("Isolated channel identity validation held") from None
             raise
         except Exception as exc:
+            if getattr(self, "_isolated_context", None) is not None:
+                self._dispose_isolated_service()
+                raise YouTubeUploadError("Isolated channel identity readback failed") from None
             raise YouTubeUploadError(f"Unable to verify authorized YouTube channel: {exc}") from exc
 
     @staticmethod
