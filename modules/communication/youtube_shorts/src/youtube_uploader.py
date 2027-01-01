@@ -52,6 +52,14 @@ class YouTubePublishResult:
     playlist_item_id: Optional[str] = None
     requested_publish_at: Optional[str] = None
     schedule_readback_verified: bool = False
+    contains_synthetic_media_echo: Optional[bool] = None
+
+
+def _synthetic_echo(response: dict) -> Optional[bool]:
+    """YouTube returns this only on writes. Never substitute a request value."""
+    status = response.get("status")
+    echo = status.get("containsSyntheticMedia") if isinstance(status, dict) else None
+    return echo if type(echo) is bool else None
 
 
 @dataclass(frozen=True)
@@ -380,12 +388,27 @@ class YouTubeShortsUploader:
                 playlist_item_id=playlist_item_id,
                 requested_publish_at=normalized_publish_at,
                 schedule_readback_verified=False,
+                contains_synthetic_media_echo=_synthetic_echo(response),
             )
         except Exception as exc:
             logger.error("[UPLOAD-ERROR] Upload outcome unknown (%s)", type(exc).__name__)
             if started:
                 raise YouTubeUploadOutcomeUnknown("Upload started; independent readback required") from exc
             raise
+
+    def confirm_campaign_disclosure(self, *, campaign_guard) -> tuple[str, Optional[bool]]:
+        """Make one status-only request for an existing, admitted private upload."""
+        from modules.platform_integration.social_media_orchestrator.src.content.video_campaign import (
+            CampaignDisclosureGuard,
+        )
+        if type(campaign_guard) is not CampaignDisclosureGuard:
+            raise YouTubeUploadPolicyBlocked("Campaign disclosure requires its admitted guard")
+        body, etag = CampaignDisclosureGuard.prepare(campaign_guard, self)
+        request = self.youtube.videos().update(part="status", body=body)
+        request.headers["If-Match"] = etag
+        CampaignDisclosureGuard.authorize(campaign_guard, self, request)
+        response = request.execute(num_retries=0)
+        return response.get("id"), _synthetic_echo(response)
 
     def get_shorts_policy(self):
         """Read only the authenticated uploader's actual receiving-channel scope."""

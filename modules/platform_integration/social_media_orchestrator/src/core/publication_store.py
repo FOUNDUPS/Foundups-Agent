@@ -2,7 +2,7 @@
 
 This table shares the stream registry's database, without changing stream rows.
 A claimed write never expires into permission to send again. An unresolved write
-must be reconciled; a known provider ID permits readback only.
+must be reconciled. A known provider ID never permits another upload.
 """
 
 from contextlib import closing, contextmanager
@@ -17,6 +17,8 @@ DEFAULT_DB_PATH = (
 )
 _DAY_SECONDS = 24 * 60 * 60
 _KEY = "account = ? AND campaign_id = ? AND job_id = ?"
+_CAMPAIGN_KEY = """platform=? AND account_id=? AND asset_sha256=?
+                   AND payload_hash=? AND claim_token=?"""
 
 
 class PublicationStore:
@@ -155,14 +157,33 @@ class PublicationStore:
             asset_sha256 TEXT NOT NULL, payload_hash TEXT NOT NULL,
             claim_token TEXT NOT NULL, status TEXT NOT NULL,
             provider_id TEXT, receipt_json TEXT,
+            disclosure_echo INTEGER, disclosure_attempt TEXT, disclosure_ack_at REAL,
+            disclosure_status_digest TEXT,
             created_at REAL NOT NULL, updated_at REAL NOT NULL,
             PRIMARY KEY (platform, account_id, asset_sha256))""")
+        # Migrate under BEGIN IMMEDIATE. Old uploads have no inferred acknowledgement.
+        columns = {r["name"] for r in conn.execute("PRAGMA table_info(video_campaign_publications)")}
+        if "disclosure_echo" not in columns:
+            conn.execute("ALTER TABLE video_campaign_publications ADD COLUMN disclosure_echo INTEGER")
+        if "disclosure_attempt" not in columns:
+            conn.execute("ALTER TABLE video_campaign_publications ADD COLUMN disclosure_attempt TEXT")
+        if "disclosure_ack_at" not in columns:
+            conn.execute("ALTER TABLE video_campaign_publications ADD COLUMN disclosure_ack_at REAL")
+        if "disclosure_status_digest" not in columns:
+            conn.execute("ALTER TABLE video_campaign_publications ADD COLUMN disclosure_status_digest TEXT")
 
     @staticmethod
     def _campaign_existing(row, payload_hash):
         if row is None:
             return None
         result = dict(row)
+        echo = result.get("disclosure_echo")
+        if echo is not None and (type(echo) is not int or echo not in (0, 1)
+                                 or not result.get("disclosure_ack_at") or not result["provider_id"]
+                                 or (result.get("disclosure_attempt") and not result.get("disclosure_status_digest"))):
+            raise RuntimeError("Invalid disclosure acknowledgement")
+        result["disclosure_echo"] = None if echo is None else bool(echo)
+        result.setdefault("disclosure_attempt", None)
         result["decision"] = ("content_conflict" if row["payload_hash"] != payload_hash
                               else "readback" if row["provider_id"] else "outcome_unknown")
         return result
@@ -196,34 +217,87 @@ class PublicationStore:
             return dict(platform=platform, account_id=account_id, asset_sha256=asset_sha256,
                         payload_hash=payload_hash, claim_token=token, decision="claimed")
 
+    @staticmethod
+    def _campaign_binding(claim):
+        return tuple(claim[k] for k in ("platform", "account_id", "asset_sha256",
+                                        "payload_hash", "claim_token"))
+
     def campaign_begin(self, claim):
         """Consume this grant once immediately before the provider write."""
-        key = tuple(claim[k] for k in ("platform", "account_id", "asset_sha256",
-                                      "payload_hash", "claim_token"))
         with self._transaction() as conn:
-            cursor = conn.execute("""UPDATE video_campaign_publications
+            cursor = conn.execute(f"""UPDATE video_campaign_publications
                 SET status='in_flight',updated_at=?
-                WHERE platform=? AND account_id=? AND asset_sha256=?
-                    AND payload_hash=? AND claim_token=?
-                    AND status='publishing' AND provider_id IS NULL""", (time.time(), *key))
+                WHERE {_CAMPAIGN_KEY} AND status='publishing' AND provider_id IS NULL""",
+                (time.time(), *self._campaign_binding(claim)))
             if cursor.rowcount != 1:
                 raise RuntimeError("Campaign grant already consumed or changed")
 
-    def campaign_observe(self, claim, *, provider_id=None, receipt=None, verified=False):
-        """Persist returned ID before readback, retaining uncertainty after interruption."""
-        import json
-        key = tuple(claim[k] for k in ("platform", "account_id", "asset_sha256",
-                                      "payload_hash", "claim_token"))
+    def campaign_record_upload(self, claim, provider_id, disclosure_echo):
+        """Atomically bind a returned ID and its actual write echo before readback."""
+        if not provider_id or (disclosure_echo is not None and type(disclosure_echo) is not bool):
+            raise ValueError("Invalid campaign upload result")
+        now = time.time()
         with self._transaction() as conn:
-            cursor = conn.execute("""UPDATE video_campaign_publications SET
-                provider_id=COALESCE(provider_id,?),
+            cursor = conn.execute(f"""UPDATE video_campaign_publications
+                SET provider_id=?, disclosure_echo=?, disclosure_ack_at=?, status='outcome_unknown', updated_at=?
+                WHERE {_CAMPAIGN_KEY} AND status='in_flight' AND provider_id IS NULL""",
+                (provider_id, disclosure_echo, None if disclosure_echo is None else now,
+                 now, *self._campaign_binding(claim)))
+            if cursor.rowcount != 1:
+                raise RuntimeError("Campaign upload binding changed")
+
+    def campaign_begin_disclosure(self, claim, status_digest):
+        """Consume a separate one-shot operation without changing the upload claim."""
+        attempt = uuid.uuid4().hex
+        with self._transaction() as conn:
+            self._campaign_table(conn)
+            cursor = conn.execute(f"""UPDATE video_campaign_publications
+                SET disclosure_attempt=?, disclosure_status_digest=?, updated_at=?
+                WHERE {_CAMPAIGN_KEY} AND provider_id=? AND status='outcome_unknown'
+                    AND disclosure_echo IS NULL AND disclosure_attempt IS NULL AND receipt_json IS NULL
+                    AND (SELECT COUNT(*) FROM video_campaign_publications
+                         WHERE platform=? AND provider_id=?)=1""",
+                (attempt, status_digest, time.time(), *self._campaign_binding(claim), claim["provider_id"],
+                 claim["platform"], claim["provider_id"]))
+            if cursor.rowcount != 1:
+                raise RuntimeError("Campaign disclosure already attempted or binding changed")
+        return attempt
+
+    def campaign_record_disclosure(self, claim, attempt, provider_id, echo):
+        """A failed, missing or wrong-ID response leaves the attempt consumed."""
+        if provider_id != claim["provider_id"] or type(echo) is not bool:
+            raise ValueError("Disclosure acknowledgement unavailable")
+        now = time.time()
+        with self._transaction() as conn:
+            cursor = conn.execute(f"""UPDATE video_campaign_publications
+                SET disclosure_echo=?, disclosure_ack_at=?, updated_at=?
+                WHERE {_CAMPAIGN_KEY} AND provider_id=? AND disclosure_attempt=?
+                    AND disclosure_echo IS NULL""",
+                (echo, now, now, *self._campaign_binding(claim), provider_id, attempt))
+            if cursor.rowcount != 1:
+                raise RuntimeError("Campaign disclosure binding changed")
+
+    def campaign_observe(self, claim, *, provider_id=None, receipt=None, verified=False):
+        """Readback can neither supply a provider ID nor change a write echo."""
+        import json
+        with self._transaction() as conn:
+            if verified:
+                current = conn.execute(f"""SELECT * FROM video_campaign_publications
+                    WHERE {_CAMPAIGN_KEY} AND provider_id=?""",
+                    (*self._campaign_binding(claim), provider_id)).fetchone()
+                row = self._campaign_existing(current, claim["payload_hash"])
+                if (not row or row["disclosure_echo"] is None or not receipt
+                        or receipt.get("provider_id") != provider_id
+                        or receipt.get("account_id") != claim["account_id"]
+                        or receipt.get("contains_synthetic_media_echo") is not row["disclosure_echo"]):
+                    raise RuntimeError("Campaign verification evidence missing")
+            cursor = conn.execute(f"""UPDATE video_campaign_publications SET
                 receipt_json=COALESCE(?,receipt_json),
                 status=CASE WHEN status='verified' THEN status ELSE ? END,
                 updated_at=?
-                WHERE platform=? AND account_id=? AND asset_sha256=?
-                    AND payload_hash=? AND claim_token=?
-                    AND (provider_id IS NULL OR provider_id=?)""",
-                (provider_id, json.dumps(receipt) if receipt is not None else None,
-                 "verified" if verified else "outcome_unknown", time.time(), *key, provider_id))
+                WHERE {_CAMPAIGN_KEY} AND provider_id IS ?""",
+                (json.dumps(receipt) if receipt is not None else None,
+                 "verified" if verified else "outcome_unknown", time.time(),
+                 *self._campaign_binding(claim), provider_id))
             if cursor.rowcount != 1:
                 raise RuntimeError("Campaign receipt binding changed")
