@@ -140,6 +140,56 @@ line wrapping, entity encoding, NFC and whitespace differences. Thumbnail
 metadata cannot establish visual identity after recompression. The separate
 served-image review and any future public release remain outstanding.
 
+### Attach assets after an owner has already made the video public
+
+Use `attach_public_captions` or `attach_public_thumbnail` with the original
+private, unscheduled manifest and source. Each requires its own exact
+`allowed_action`, existing destination ID, reviewed rights and host-only
+`attachment` as above. Neither action uploads the film, changes its metadata
+or visibility, schedules it or authorizes any other publication.
+
+The private approval must also contain a `public_asset` object with exactly
+these fields. Use the campaign's `digest` function for the JSON hashes
+(SHA-256 of compact sorted-key JSON with ASCII escaping).
+
+| Field | Approved value |
+| --- | --- |
+| `authority_ref` | Evidence of explicit authorization for this asset on the current public video |
+| `asset_sha256` | SHA-256 of the original film |
+| `payload_hash` | Digest of the original manifest destination |
+| `parent_receipt_sha256` | Digest of the parsed original verified private upload receipt |
+| `snapshot_sha256` | Digest of the following projection of the approved owner API video |
+
+```python
+snippet = video["snippet"]
+snapshot_sha256 = digest({
+    "provider_id": video["id"],
+    "account_id": snippet["channelId"],
+    "title": snippet["title"],
+    "description": snippet["description"],
+    "tags": sorted(snippet.get("tags", [])),
+    "status": video["status"],
+})
+```
+
+The host can approve owner edits to the title, description and tags while
+retaining the original upload receipt. Fresh checks require an exact match
+to that snapshot on the same processed, public, unscheduled video. Tag order
+can vary and duplicates count. The guard checks the full status including
+audience, license, embedding and stats. It checks caption or image state
+separately because those change during attachment.
+
+Both visibility contexts share one attempt per provider account, video and
+asset operation. `reconcile_assets` uses the stored context under the original
+`attach_captions` and `attach_thumbnail` keys. `expected_visibility` identifies
+the intended public target. A verified receipt adds observed `visibility`.
+`public_captions_verified` requires the same serving and cue checks as private
+captions. For `attach_public_thumbnail`, `success=true` on a single destination
+means `thumbnail_acknowledged_metadata_verified`. The operator must still
+compare the served image against the approved frame as indicated by
+`visual_verification_required=true`. These outcomes establish neither
+signed-out playback nor website click-through.
+
 `existing_url` is a no-repeat hold pending actual existing receipt readback;
 it is never counted as delivery. Shares, Facebook groups, X, LinkedIn and other
 transports remain held/unavailable until separately qualified official routing

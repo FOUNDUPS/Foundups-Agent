@@ -1,3 +1,19 @@
+## 2027-01-01 — Existing public video attachments
+
+The existing campaign-operator skill now requires source-bound owner SEO
+feedback and an actual Gemini result when requested, with Ask Studio evidence
+kept distinct. It links the existing SEO/indexing owner and covers audience
+intent, relevant hashtags, current-cut chapters and noncausal performance
+comparisons. This is prototype prompt guidance, not new runtime enforcement.
+
+WSP 00, 10, 11, 15, 22, 50, 71, 84, 91 and 97. The owner can edit a
+verified upload and make it public before captions and a thumbnail are
+attached. Added distinct host approvals for the exact current public copy
+and status while retaining the original private manifest, source binding,
+receipt and disclosure history. A single durable attempt per asset operation
+covers both visibility contexts. Readback distinguishes intended visibility
+from verified state and keeps served-image review separate.
+
 ## 2027-01-01 — Private video attachment receipts
 
 WSP 00, 10, 11, 15, 22, 50, 71, 84, 91 and 97. Extend the existing

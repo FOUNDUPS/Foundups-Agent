@@ -16,7 +16,8 @@ import stat
 import unicodedata
 
 _ATTACH = ("attach_captions", "attach_thumbnail")
-_ACTIONS = {"execute", "reconcile", "confirm_disclosure", *_ATTACH, "reconcile_assets"}
+_PUBLIC_ATTACH = {"attach_public_captions": "attach_captions", "attach_public_thumbnail": "attach_thumbnail"}
+_ACTIONS = {"execute", "reconcile", "confirm_disclosure", *_ATTACH, *_PUBLIC_ATTACH, "reconcile_assets"}
 
 
 def digest(value):
@@ -147,7 +148,7 @@ def _host_approval(package, item, source_path, store_path, *, action="execute", 
     if len(matches) != 1 or not all(isinstance(matches[0].get(k), str) and matches[0][k].strip()
             for k in ("permission_ref", "ownership_ref", "relevance_ref", "prior_receipts_checked_ref")):
         raise ValueError("destination_permission_evidence_missing")
-    if (action == "confirm_disclosure" or action in _ATTACH) and (
+    if action in ("confirm_disclosure", *_ATTACH, *_PUBLIC_ATTACH) and (
             len(approval["destinations"]) != 1 or not provider_id
             or matches[0].get("provider_id") != provider_id):
         raise ValueError("existing_upload_target_not_admitted")
@@ -167,7 +168,7 @@ def _uploader(item):
     return YouTubeShortsUploader(channel=item["account_key"])
 
 
-def _matching_video(uploader, item, provider_id, *, parts="snippet,status"):
+def _matching_video(uploader, item, provider_id, *, parts="snippet,status", public_snapshot=None):
     """Validate the independent API fields available from videos.list."""
     data = uploader.youtube.videos().list(part=parts, id=provider_id).execute()
     rows = data.get("items", [])
@@ -178,16 +179,28 @@ def _matching_video(uploader, item, provider_id, *, parts="snippet,status"):
     if status.get("uploadStatus") != "processed" or status.get("failureReason") or status.get("rejectionReason"):
         return None
     if (video.get("id") != provider_id or snippet.get("channelId") != item["account_id"]
-            or snippet.get("title") != item["title"]
-            or snippet.get("description") != item["description"]
-            or sorted(snippet.get("tags", [])) != sorted(item["tags"])
+            or (public_snapshot is None and (
+                snippet.get("title") != item["title"] or snippet.get("description") != item["description"]
+                or sorted(snippet.get("tags", [])) != sorted(item["tags"])))
             or ("containsSyntheticMedia" in status
                 and status["containsSyntheticMedia"] is not item["contains_synthetic_media"])
             or status.get("madeForKids", False) is not False
             or status.get("selfDeclaredMadeForKids") is not False):
         return None
     requested = item["publish_at"]
-    if requested:
+    if public_snapshot is not None:
+        # Public attachment authority binds the owner's current edit separately
+        # from the immutable copy and private visibility of the original upload.
+        if (requested is not None or status.get("privacyStatus") != "public" or "publishAt" in status
+                or not isinstance(snippet.get("title"), str) or not snippet["title"].strip()
+                or not isinstance(snippet.get("description"), str)
+                or not isinstance(snippet.get("tags", []), list)
+                or not all(isinstance(tag, str) and tag.strip() for tag in snippet.get("tags", []))
+                or digest({"provider_id": provider_id, "account_id": snippet["channelId"],
+                           "title": snippet["title"], "description": snippet["description"],
+                           "tags": sorted(snippet.get("tags", [])), "status": status}) != public_snapshot):
+            return None
+    elif requested:
         scheduled = _timestamp(requested)
         if status.get("privacyStatus") == "private":
             if scheduled <= datetime.now(timezone.utc) or _timestamp(status.get("publishAt")) != scheduled:
@@ -437,14 +450,37 @@ def _asset_spec(attachment, action):
     return asset, data, identity
 
 
-def _private_video(uploader, item, claim):
+def _attachment_context(approval, action, claim):
+    if action not in _PUBLIC_ATTACH:
+        if "public_asset" in approval:
+            raise ValueError("unexpected_public_asset_grant")
+        return {}
+    proof = approval["public_asset"]
+    if (not isinstance(proof, dict) or set(proof) != {
+            "authority_ref", "asset_sha256", "payload_hash", "parent_receipt_sha256", "snapshot_sha256"}
+            or not isinstance(proof["authority_ref"], str) or not proof["authority_ref"].strip()
+            or proof["asset_sha256"] != claim["asset_sha256"] or proof["payload_hash"] != claim["payload_hash"]
+            or proof["parent_receipt_sha256"] != digest(json.loads(claim["receipt_json"]))
+            or not re.fullmatch("[a-f0-9]{64}", proof["snapshot_sha256"])):
+        raise ValueError("public_asset_grant_mismatch")
+    return {"public_asset": {"snapshot_sha256": proof["snapshot_sha256"],
+                             "parent_receipt_sha256": proof["parent_receipt_sha256"],
+                             "approval_sha256": digest(approval), "action": action}}
+
+
+def _asset_video(uploader, item, claim, asset):
     if uploader._verify_authorized_channel()["id"] != item["account_id"]:
         raise ValueError("asset_channel_mismatch")
-    video = _matching_video(uploader, item, claim["provider_id"], parts="snippet,status,contentDetails")
+    public = "public_asset" in asset
+    snapshot = asset["public_asset"]["snapshot_sha256"] if public else None
+    if public and (not snapshot or asset["public_asset"]["parent_receipt_sha256"] != digest(json.loads(claim["receipt_json"]))):
+        raise ValueError("public_asset_parent_changed")
+    video = _matching_video(uploader, item, claim["provider_id"], parts="snippet,status,contentDetails",
+                            public_snapshot=snapshot)
     body = _disclosure_body(video, item) if video else None
-    if (not body or video["status"]["privacyStatus"] != "private" or "publishAt" in video["status"]
-            or (claim["disclosure_attempt"] and digest(body) != claim["disclosure_status_digest"])):
-        raise ValueError("private_upload_changed")
+    if (not body or "publishAt" in video["status"]
+            or (not public and claim["disclosure_attempt"] and digest(body) != claim["disclosure_status_digest"])):
+        raise ValueError("public_upload_changed" if public else "private_upload_changed")
     return video
 
 
@@ -453,17 +489,24 @@ class CampaignAssetGuard:
 
     def __init__(self, package, item, claim, store, source_path, action):
         self.package, self.item, self.claim = package, item, claim
-        self.store, self.source_path, self.action = store, source_path, action
+        self.store, self.source_path, self.requested_action = store, source_path, action
+        self.action = _PUBLIC_ATTACH.get(action, action)
         self.attempt = self.row = None
         approval = self._approval()
         self.approval_digest = digest(approval)
-        self.asset, self.data, self.file_identity = _asset_spec(approval["attachment"], action)
+        self.asset, self.data, self.file_identity = self._spec(approval)
         self.source_identity = self._source()
         self.db_identity = os.stat(store.path)
 
+    def _spec(self, approval):
+        context = _attachment_context(approval, self.requested_action, self.claim)
+        asset, data, identity = _asset_spec(approval["attachment"], self.action)
+        return {**asset, **context}, data, identity
+
     def _approval(self):
         manifest, item, claim = self.package["manifest"], self.item, self.claim
-        if (self.action not in _ATTACH or item not in manifest["destinations"]
+        if (self.action not in _ATTACH or self.action != _PUBLIC_ATTACH.get(self.requested_action, self.requested_action)
+                or item not in manifest["destinations"]
                 or item["platform"] != "youtube" or item["mode"] != "upload" or item["existing_url"]
                 or item["privacy"] != "private" or item["publish_at"] is not None
                 or not re.fullmatch(r"[\w-]{11}", claim["provider_id"], re.ASCII)
@@ -472,7 +515,7 @@ class CampaignAssetGuard:
                 or claim["disclosure_echo"] is not item["contains_synthetic_media"]):
             raise ValueError("asset_target_not_admitted")
         return _host_approval(self.package, self.item, self.source_path, self.store.path,
-                              action=self.action, provider_id=self.claim["provider_id"])
+                              action=self.requested_action, provider_id=self.claim["provider_id"])
 
     def _source(self):
         manifest = self.package["manifest"]
@@ -482,7 +525,7 @@ class CampaignAssetGuard:
         approval = self._approval()
         if digest(approval) != self.approval_digest:
             raise ValueError("asset_approval_changed")
-        asset, data, identity = _asset_spec(approval["attachment"], self.action)
+        asset, data, identity = self._spec(approval)
         if (asset != self.asset or data != self.data or identity != self.file_identity
                 or self._source() != self.source_identity or not os.path.samestat(self.db_identity, os.stat(self.store.path))):
             raise ValueError("attachment_identity_changed")
@@ -495,8 +538,11 @@ class CampaignAssetGuard:
             raise ValueError("asset_approval_changed")
 
     def _absent(self, uploader):
-        video = _private_video(uploader, self.item, self.claim)
+        video = _asset_video(uploader, self.item, self.claim, self.asset)
         uploader.campaign_asset_state(self.action, video)
+        if "public_asset" in self.asset and self.action == "attach_captions":
+            # A title or visibility edit may occur during the separate track listing.
+            _asset_video(uploader, self.item, self.claim, self.asset)
         return digest(video["status"])
 
     def prepare(self, uploader):
@@ -559,24 +605,33 @@ def _asset_readback(uploader, item, claim, store, row):
     action, asset = row["action"], json.loads(row["asset_json"])
     result = {"status": "attachment_outcome_unknown", "action": action, "provider_id": claim["provider_id"],
               "attachment_sha256": asset["sha256"]}
+    if "public_asset" in asset:
+        public = asset["public_asset"]
+        if _PUBLIC_ATTACH.get(public["action"]) != action:
+            raise ValueError("public_asset_action_mismatch")
+        result.update(action=public["action"], expected_visibility="public", snapshot_sha256=public["snapshot_sha256"])
     if not row["ack_json"]:
         return result
     result.update(status="readback_required", acknowledged_at=row["ack_at"])
     try:
-        video = _private_video(uploader, item, claim)
+        video = _asset_video(uploader, item, claim, asset)
         if digest(video["status"]) != asset["status_digest"]:
             return result
         observed = uploader.campaign_asset_state(action, video, json.loads(row["ack_json"]))
         if action == "attach_captions":
             if not observed or _cue_digest(observed) != asset["cue_digest"]:
                 return result
-            status = "private_captions_verified"
+            status = "public_captions_verified" if "public_asset" in asset else "private_captions_verified"
         elif observed is True:
             status = "thumbnail_acknowledged_metadata_verified"
             result["visual_verification_required"] = True
         else:
             return result
+        if "public_asset" in asset and action == "attach_captions":
+            _asset_video(uploader, item, claim, asset)
         receipt = dict(result, status=status, observed_at=datetime.now(timezone.utc).isoformat())
+        if "public_asset" in asset:
+            receipt["visibility"] = video["status"]["privacyStatus"]
         store.campaign_asset_observe(claim, row, receipt=receipt)
         return receipt
     except Exception as exc:
@@ -594,24 +649,29 @@ def _assets(package, item, claim, store, source_path, action, uploader_factory):
         uploader = uploader_factory(item) if any(row and row["ack_json"] for row in rows.values()) else None
         return {"status": "asset_readback", "assets": {
             name: _asset_readback(uploader, item, claim, store, row) for name, row in rows.items()}}
-    row = store.campaign_asset_lookup(*key, action)
+    operation = _PUBLIC_ATTACH.get(action, action)
+    row = store.campaign_asset_lookup(*key, operation)
     if row:
+        previous = json.loads(row["asset_json"])
+        if row["ack_json"] and ("public_asset" in previous) != (action in _PUBLIC_ATTACH):
+            return {"status": "attachment_context_conflict", "action": action}
         if row["ack_json"] and source_path and os.environ.get("SOCIAL_VIDEO_CAMPAIGN_LIVE_ENABLED") == "true":
             grant = _host_approval(package, item, source_path, store.path, action=action, provider_id=claim["provider_id"])
-            previous = json.loads(row["asset_json"])
-            if any(grant["attachment"].get(k) != previous.get(k) for k in ("sha256", "bytes", "language", "name")):
+            context = _attachment_context(grant, action, claim)
+            if (context.get("public_asset", {}).get("snapshot_sha256") != previous.get("public_asset", {}).get("snapshot_sha256")
+                    or any(grant["attachment"].get(k) != previous.get(k) for k in ("sha256", "bytes", "language", "name"))):
                 return {"status": "attachment_conflict", "action": action}
         return _asset_readback(uploader_factory(item) if row["ack_json"] else None, item, claim, store, row)
     guard = CampaignAssetGuard(package, item, claim, store, source_path, action)
     uploader = uploader_factory(item)
     try:
         response = uploader.attach_campaign_asset(campaign_guard=guard)
-        ack = uploader.campaign_asset_ack(action, claim["provider_id"], response)
+        ack = uploader.campaign_asset_ack(operation, claim["provider_id"], response)
         store.campaign_asset_observe(claim, guard.row, ack=ack)
     except Exception as exc:
         status = "attachment_outcome_unknown" if guard.attempt else "held_or_unknown"
         return {"status": status, "action": action, **_asset_failure(exc)}
-    row = store.campaign_asset_lookup(*key, action)
+    row = store.campaign_asset_lookup(*key, operation)
     return _asset_readback(uploader, item, claim, store, row)
 
 
@@ -639,7 +699,7 @@ def run_campaign(package, source_path, store, *, action="execute", uploader_fact
             if not claim and action != "execute":
                 outcome["status"] = "no_existing_receipt"
                 continue
-            if action in _ATTACH or action == "reconcile_assets":
+            if action in (*_ATTACH, *_PUBLIC_ATTACH, "reconcile_assets"):
                 outcome.update(_assets(package, item, claim, store, source_path, action, uploader_factory))
                 continue
             confirm = (action == "confirm_disclosure" and claim["disclosure_echo"] is None
@@ -698,7 +758,9 @@ def run_campaign(package, source_path, store, *, action="execute", uploader_fact
     return {"campaign_id": manifest["campaign_id"], "manifest_revision": package["revision"],
             "outcomes": outcomes, "success": bool(outcomes) and all(
                 o["status"] in {"scheduled_verified", "private_upload_verified", "public_metadata_verified",
-                                "private_captions_verified"} for o in outcomes)}
+                                "private_captions_verified", "public_captions_verified"}
+                or (o["status"] == "thumbnail_acknowledged_metadata_verified"
+                    and o.get("action") == "attach_public_thumbnail") for o in outcomes)}
 
 
 async def execute_video_campaign(params):

@@ -311,7 +311,7 @@ class PublicationStore:
             (*cls._campaign_binding(claim), claim["provider_id"], claim["platform"], claim["provider_id"])).fetchone()
         current = cls._campaign_existing(row, claim["payload_hash"])
         if not current or any(current[key] != claim[key] for key in (
-                "disclosure_echo", "disclosure_ack_at", "disclosure_attempt", "disclosure_status_digest")):
+                "disclosure_echo", "disclosure_ack_at", "disclosure_attempt", "disclosure_status_digest", "receipt_json")):
             raise RuntimeError("Campaign asset parent changed")
         receipt = json.loads(current["receipt_json"])
         if (receipt.get("visibility") != "private" or receipt.get("publish_at") is not None
