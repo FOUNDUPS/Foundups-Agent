@@ -1,0 +1,19 @@
+# ModLog — `modules/ai_intelligence/o2ing_evidence_monitor`
+
+## 2027-01-01 — `O2ING-SIGNAL-ARTIFACT-20261227#S06-ALWAYS-ON-DUAL-BUS-AND-AUTO-RESEARCHER`
+- Added `src/o2ing_dual_wasapi.py` (`capture_wasapi_endpoint_sync`, `capture_synchronized_dual_wasapi_pair`) and upgraded `o2ing_audio_bus.py` + `o2ing_sidecar.py` (`drain_live_audio_ring_once`) so the sidecar captures synchronized dual-bus audio simultaneously (`wasapi_speaker_loopback` for Red Dog Alpha Dog / ChatGPT `tts_output` and `dedicated_microphone` for `012` `spoken_input`), filtering `<= -72 dBFS` idle silence while keeping every file `<= 492` lines (`WSP_62`).
+- Added `src/dae_auto_researcher.py` (`collect_channel_pipeline_vitals`, `run_dae_auto_research_cycle`) integrating 4-channel Scheduling/Indexing/WSP-15-Spool/Video-Lab vitals, `WRESkillsLoader`, `SelfResearchRefresher`, and `PatternMemory` to emit ranked `WSP 15` (`MPS P0..P3`) `"How could we improve?"` module and skill proposals into `logs/dae_auto_researcher_status.json`.
+- Expanded `o2ing_stream_watcher.py` broadcast title triggers (`red dog`, `reddog`, `alpha dog`, `alphadog`, `chatgpt`) and added `tests/test_o2ing_dual_bus_and_auto_researcher.py`.
+
+## 2026-12-31 — `O2ING-SIGNAL-ARTIFACT-20261227#S05-BLOOD-CLAIM-RECEIPT-KERNEL`
+- Added `src/o2ing_claim_receipt.py` (`O2ingClaimLedger`, `O2ingClaimRecord`, `o2ing_verified_receipt.v1`) pairing Python SQLite/JSONL store inspection and host OpenSSL SHA-256 hashing with `Blood v0.0.26` Pilot #9 (`yt_dae_o2ing_claim_transition_packed`), enforcing fail-closed evidence binding, hash-chain integrity, non-causal-overclaim checks, non-author independent review (`reviewer != author`), review TTL, and terminal revocation.
+- Benchmarked Blood v0.0.26 vs. Python across scalar claim-receipt state transitions (`1.758 us/op` native `cdylib` `ctypes`, `3.550 us/op` pure Python in-process, `11.786 us/op` WASM batch, `354.822 us/op` WASM JSONL stream IPC) and bulk 10s 16 kHz PCM16 audio scans (`0.169 ms` native `cdylib` `ctypes` = `119.6x` faster than `20.208 ms` Python; `5.809 ms` WASM stream = `3.48x` faster).
+
+## 2026-12-31 — `O2ING-SIGNAL-ARTIFACT-20261227#S04-LOCAL-EVIDENCE-SIDECAR`
+- Upgraded module into a dormant-until-triggered 7-layer defensive evidence sidecar (`o2ing_sidecar.py`, `o2ing_sidecar_layers.py`, `o2ing_sidecar_storage.py`, `o2ing_audio_bus.py`, `o2ing_local_stt.py`, `o2ing_correlator_reports.py`, `o2ing_replay_fixture.py`, `o2ing_cli_dispatch.py`, `o2ing_summary_builder.py`, `o2ing_transport_probes.py`) with every file strictly `<= 500` lines (`WSP_62`) and zero net line growth on `main.py` (`4,261` lines).
+- Implemented tamper-evident dual UTF-8 JSONL + SQLite WAL (`BEFORE UPDATE`/`DELETE` immutability triggers) SHA-256 hash-chained persistence under `.data/o2ing_sidecar/<session_id>/` with automatic PII/token/cookie/MAC/email redaction and crash/restart tail recovery.
+- Implemented native Windows Core Audio `WASAPI` speaker loopback (`IAudioClient` `AUDCLNT_STREAMFLAGS_LOOPBACK`) -> virtual monitor -> explicit endpoint -> degraded microphone fallback (`degraded_acoustic_fallback: true`) ring-buffer capture and zero-primed (`initial_prompt=None`, `itn_enabled=False`) CPU local STT (`whisper` `base.en`) with 6 GiB GPU VRAM protection.
+- Integrated `Blood v0.0.26` Pilot #8 (`o2ing_sidecar_verifier.blood`) Z3-verified `100ms/500ms/1s/5s` causal assessment (`OBSERVED | CORRELATED | UNRESOLVED | NOT_OBSERVED`), deterministic 7-scenario replay (`--o2ing-replay`), attachable After-Live Event Audit Bundle (`after_live_audit.{json,md}`), and Stage-2 internal chat-log alignment (`--o2ing-reconcile-chat`).
+
+## 2026-12-31 — `YT-BLOOD-S05`
+- Created `o2ing_evidence_monitor` WSP 49 module (`o2ing_probes.py`, `o2ing_stream_watcher.py`, `o2ing_evidence_monitor.py`) integrated non-blockingly into `main.py` and `AutoModeratorDAE`.

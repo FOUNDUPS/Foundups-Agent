@@ -427,6 +427,7 @@ WSP_agentic/tests/pqn_detection/dae_logs/
 
 # Data directories (runtime scraped/generated data)
 data/
+.data/
 !modules/platform_integration/linkedin_agent/data/
 modules/platform_integration/linkedin_agent/data/*
 !modules/platform_integration/linkedin_agent/data/linkedin_publishing_map.json

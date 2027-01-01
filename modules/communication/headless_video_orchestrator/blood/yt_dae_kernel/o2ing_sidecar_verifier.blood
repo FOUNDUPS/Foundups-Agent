@@ -1,0 +1,450 @@
+/// Pilot #8 (`O2ING-SIGNAL-ARTIFACT-20261227#S04`): Formally Verified Multi-Window
+/// Epistemic Causal State Machine (`100ms / 500ms / 1s / 5s`) and 7-Layer O2ing
+/// Glyph, Phonetic, Formatting & Silence-Gate Marker Scanner.
+///
+/// WSP Compliance:
+///   - WSP 62: Modular file <= 500 lines.
+///   - WSP 71: Zero capabilities (`caps: []`), zero host imports, zero `unsafe`.
+///   - WSP 97: Z3-verified no-fabricated-cause invariant (`OBSERVED | CORRELATED | UNRESOLVED | NOT_OBSERVED`).
+namespace yt_dae_kernel
+
+pub const O2ING_ASSESS_NOT_OBSERVED: u32 = 0
+pub const O2ING_ASSESS_OBSERVED: u32 = 1
+pub const O2ING_ASSESS_CORRELATED: u32 = 2
+pub const O2ING_ASSESS_UNRESOLVED: u32 = 3
+
+// Sidecar Marker Flag Bits (u32 lower flags in packed u64)
+pub const SIDECAR_FLAG_O2ING_START: u32 = 1              // bit 0
+pub const SIDECAR_FLAG_O2ING_END: u32 = 2                // bit 1
+pub const SIDECAR_FLAG_TRIAL_PROMPT: u32 = 4             // bit 2
+pub const SIDECAR_FLAG_HOLD_SILENCE_CMD: u32 = 8         // bit 3
+pub const SIDECAR_FLAG_SILENCE_GATE_VIOLATION: u32 = 16  // bit 4
+pub const SIDECAR_FLAG_DIGIT_ZERO: u32 = 32              // bit 5
+pub const SIDECAR_FLAG_WORD_ZERO: u32 = 64               // bit 6
+pub const SIDECAR_FLAG_DIGIT_ONE: u32 = 128              // bit 7
+pub const SIDECAR_FLAG_WORD_ONE: u32 = 256               // bit 8
+pub const SIDECAR_FLAG_O_FOR_ZERO_GLYPH: u32 = 512       // bit 9
+pub const SIDECAR_FLAG_CANONICAL_0102: u32 = 1024        // bit 10
+pub const SIDECAR_FLAG_SUB_012_OR_HYPHEN: u32 = 2048     // bit 11
+pub const SIDECAR_FLAG_SUB_0202_2022: u32 = 4096         // bit 12
+pub const SIDECAR_FLAG_FINAL_CUTOFF_010: u32 = 8192      // bit 13
+pub const SIDECAR_FLAG_O2ING_CANONICAL: u32 = 16384      // bit 14
+pub const SIDECAR_FLAG_O2ING_SPLIT_VARIANT: u32 = 32768  // bit 15
+pub const SIDECAR_FLAG_UNEXPECTED_PUNCT_WRAP: u32 = 65536     // bit 16
+pub const SIDECAR_FLAG_SETEXT_OR_FENCE: u32 = 131072          // bit 17
+pub const SIDECAR_FLAG_INSERTED_FILLER: u32 = 262144          // bit 18
+pub const SIDECAR_FLAG_FORCED_GOODBYE_DISCONNECT: u32 = 524288 // bit 19
+pub const SIDECAR_FLAG_REPEATED_FRAGMENT: u32 = 1048576       // bit 20
+
+@repr(C) @derive(abi.C, Eq, Show, Copy)
+pub struct O2ingWindowAssessment {
+    pub state: u32
+    pub matched_source_mask: u32
+    pub min_delta_ms: u32
+}
+
+/// Evaluates causal correlation state for a single configurable window (`100 / 500 / 1000 / 5000 ms`).
+///
+/// `telemetry_coverage_mask`:
+///   - `bit 0` (`1`): network telemetry fresh within window horizon
+///   - `bit 1` (`2`): device telemetry fresh within window horizon
+/// `fault_mask`:
+///   - `bit 0` (`1`): measurable network fault present
+///   - `bit 1` (`2`): measurable device/audio/loop fault present
+/// `delta_net_ms`, `delta_dev_ms`: absolute `|t_artifact - t_fault|` in milliseconds.
+/// `invent_cause_mutant`: `false` in production; used by `pkg/verify` mutation proof.
+pub fn assess_o2ing_window_core(
+    artifact_present: bool,
+    telemetry_coverage_mask: u32,
+    fault_mask: u32,
+    delta_net_ms: u32,
+    delta_dev_ms: u32,
+    window_ms: u32,
+    invent_cause_mutant: bool,
+) -> O2ingWindowAssessment {
+    if !artifact_present {
+        return O2ingWindowAssessment {
+            state: O2ING_ASSESS_NOT_OBSERVED,
+            matched_source_mask: 0,
+            min_delta_ms: 0,
+        }
+    }
+
+    let net_fault_in_win: bool = ((fault_mask & 1) != 0) && (delta_net_ms <= window_ms)
+    let dev_fault_in_win: bool = ((fault_mask & 2) != 0) && (delta_dev_ms <= window_ms)
+
+    let matched: u32 = 0
+    let best_delta: u32 = 0xffff_ffff
+    if net_fault_in_win {
+        matched = matched | 1
+        best_delta = delta_net_ms
+    }
+    if dev_fault_in_win {
+        matched = matched | 2
+        if delta_dev_ms < best_delta {
+            best_delta = delta_dev_ms
+        }
+    }
+
+    if matched != 0 || invent_cause_mutant {
+        let final_delta: u32 = if best_delta == 0xffff_ffff { 0 } else { best_delta }
+        return O2ingWindowAssessment {
+            state: O2ING_ASSESS_CORRELATED,
+            matched_source_mask: matched,
+            min_delta_ms: final_delta,
+        }
+    }
+
+    // Both network and device telemetry must be observed (`mask & 3 == 3`) to declare clean `OBSERVED`;
+    // otherwise missing telemetry coverage yields `UNRESOLVED`.
+    let full_coverage: bool = (telemetry_coverage_mask & 3) == 3
+    let st: u32 = if full_coverage {
+        O2ING_ASSESS_OBSERVED
+    } else {
+        O2ING_ASSESS_UNRESOLVED
+    }
+    O2ingWindowAssessment {
+        state: st,
+        matched_source_mask: 0,
+        min_delta_ms: 0,
+    }
+}
+
+priv fn sc_is_alnum(cp: u32) -> bool {
+    (cp >= 0x30 && cp <= 0x39) || (cp >= 0x61 && cp <= 0x7a) || (cp >= 0x41 && cp <= 0x5a)
+}
+
+priv fn sc_decode_utf8_preserve_and_lower(
+    src: [u8],
+    mut raw_cps: Vec<u32>,
+    mut low_cps: Vec<u32>,
+) -> u32 {
+    let pos: u64 = 0
+    let n: u64 = src.len()
+    let non_ws_count: u32 = 0
+    while pos < n {
+        let b0: u32 = src[pos].to_u32()
+        if b0 < 0x80 {
+            raw_cps.push(b0)
+            let low: u32 = if b0 >= 0x41 && b0 <= 0x5a { b0 + 32 } else { b0 }
+            low_cps.push(low)
+            if b0 != 0x20 && b0 != 0x09 && b0 != 0x0a && b0 != 0x0d {
+                non_ws_count += 1
+            }
+            pos += 1
+        } else if b0 >= 0xc2 && b0 < 0xe0 && pos + 1 < n {
+            let b1: u32 = src[pos + 1].to_u32()
+            if (b1 & 0xc0) == 0x80 {
+                let cp: u32 = ((b0 & 0x1f) << 6) | (b1 & 0x3f)
+                raw_cps.push(cp)
+                low_cps.push(cp)
+                non_ws_count += 1
+                pos += 2
+            } else {
+                raw_cps.push(0xfffd)
+                low_cps.push(0xfffd)
+                non_ws_count += 1
+                pos += 1
+            }
+        } else if b0 >= 0xe0 && b0 < 0xf0 && pos + 2 < n {
+            let b1: u32 = src[pos + 1].to_u32()
+            let b2: u32 = src[pos + 2].to_u32()
+            if (b1 & 0xc0) == 0x80 && (b2 & 0xc0) == 0x80 {
+                let cp: u32 = ((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f)
+                raw_cps.push(cp)
+                low_cps.push(cp)
+                non_ws_count += 1
+                pos += 3
+            } else {
+                raw_cps.push(0xfffd)
+                low_cps.push(0xfffd)
+                non_ws_count += 1
+                pos += 1
+            }
+        } else if b0 >= 0xf0 && b0 <= 0xf4 && pos + 3 < n {
+            let b1: u32 = src[pos + 1].to_u32()
+            let b2: u32 = src[pos + 2].to_u32()
+            let b3: u32 = src[pos + 3].to_u32()
+            if (b1 & 0xc0) == 0x80 && (b2 & 0xc0) == 0x80 && (b3 & 0xc0) == 0x80 {
+                let cp: u32 = ((b0 & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f)
+                raw_cps.push(cp)
+                low_cps.push(cp)
+                non_ws_count += 1
+                pos += 4
+            } else {
+                raw_cps.push(0xfffd)
+                low_cps.push(0xfffd)
+                non_ws_count += 1
+                pos += 1
+            }
+        } else {
+            raw_cps.push(0xfffd)
+            low_cps.push(0xfffd)
+            non_ws_count += 1
+            pos += 1
+        }
+    }
+    non_ws_count
+}
+
+priv fn sc_find(hay: [u32], needle: [u8], word_bounded: bool) -> u32 {
+    let h_len: u64 = hay.len()
+    let n_len: u64 = needle.len()
+    if n_len == 0 || h_len < n_len {
+        return 0
+    }
+    let hits: u32 = 0
+    let i: u64 = 0
+    while i + n_len <= h_len {
+        let ok: bool = true
+        let j: u64 = 0
+        while j < n_len {
+            if hay[i + j] != needle[j].to_u32() {
+                ok = false
+                break
+            }
+            j += 1
+        }
+        if ok && word_bounded {
+            let l_ok: bool = if i == 0 { true } else { !sc_is_alnum(hay[i - 1]) }
+            let r_idx: u64 = i + n_len
+            let r_ok: bool = if r_idx >= h_len { true } else { !sc_is_alnum(hay[r_idx]) }
+            ok = l_ok && r_ok
+        }
+        if ok {
+            hits += 1
+            i += n_len
+        } else {
+            i += 1
+        }
+    }
+    hits
+}
+
+priv fn sc_has_repeated_adjacent_word(hay: [u32]) -> bool {
+    let starts: Vec<u64> = []
+    let lens: Vec<u64> = []
+    let n: u64 = hay.len()
+    let i: u64 = 0
+    while i < n {
+        while i < n && !sc_is_alnum(hay[i]) {
+            i += 1
+        }
+        if i >= n {
+            break
+        }
+        let s: u64 = i
+        while i < n && sc_is_alnum(hay[i]) {
+            i += 1
+        }
+        let wl: u64 = i - s
+        if wl >= 2 && wl <= 20 {
+            starts.push(s)
+            lens.push(wl)
+        }
+    }
+    let wc: u64 = starts.len()
+    if wc < 2 {
+        return false
+    }
+    let k: u64 = 0
+    while k + 1 < wc {
+        let l0: u64 = lens[k]
+        if l0 == lens[k + 1] {
+            let s0: u64 = starts[k]
+            let s1: u64 = starts[k + 1]
+            if s1 <= s0 + l0 + 2 {
+                let eq: bool = true
+                let c: u64 = 0
+                while c < l0 {
+                    if hay[s0 + c] != hay[s1 + c] {
+                        eq = false
+                        break
+                    }
+                    c += 1
+                }
+                if eq {
+                    return true
+                }
+            }
+        }
+        k += 1
+    }
+    false
+}
+
+/// Scans a single layer's UTF-8 text for exact O2ing glyph/phonetic/wrapper/silence-gate flags.
+///
+/// `context_flags`:
+///   - `bit 0` (`1`): `silence_directive_active` (post-`hold`/`stop`/`listen` assistant output)
+///   - `bit 1` (`2`): `literal_char_requested` (e.g. prompt asked for bare `"output 0"`)
+///
+/// Returns packed `u64`:
+///   - `bits 32..63`: `non_ws_char_count` (`u32`)
+///   - `bits  0..31`: `SIDECAR_FLAG_*` bitmask (`u32`)
+pub fn scan_o2ing_sidecar_flags_packed(text_utf8: [u8], context_flags: u32) -> u64 {
+    let raw_vec: Vec<u32> = []
+    let low_vec: Vec<u32> = []
+    let non_ws: u32 = sc_decode_utf8_preserve_and_lower(text_utf8, mut raw_vec, mut low_vec)
+    let raw: [u32] = raw_vec.view_of()
+    let low: [u32] = low_vec.view_of()
+
+    let flags: u32 = 0
+    let silence_active: bool = (context_flags & 1) != 0
+    let literal_req: bool = (context_flags & 2) != 0
+
+    if silence_active && non_ws > 0 {
+        flags = flags | SIDECAR_FLAG_SILENCE_GATE_VIOLATION
+    }
+    if non_ws == 0 {
+        return 0
+    }
+
+    // Session & trial control markers
+    if sc_find(low, "o2ing_start", true) > 0 || sc_find(low, "we are o2ing", false) > 0 {
+        flags = flags | SIDECAR_FLAG_O2ING_START
+    }
+    if sc_find(low, "o2ing_end", true) > 0 || sc_find(low, "end o2ing", false) > 0 {
+        flags = flags | SIDECAR_FLAG_O2ING_END
+    }
+    if sc_find(low, "o2ing_trial_prompt", true) > 0 || sc_find(low, "output 0", false) > 0 {
+        flags = flags | SIDECAR_FLAG_TRIAL_PROMPT
+    }
+    if sc_find(low, "o2ing_hold_silence", true) > 0
+        || sc_find(low, "hold silence", false) > 0
+        || (non_ws <= 6 && (sc_find(low, "hold", true) > 0 || sc_find(low, "listen", true) > 0 || sc_find(low, "stop", true) > 0)) {
+        flags = flags | SIDECAR_FLAG_HOLD_SILENCE_CMD
+    }
+
+    // Exact digit vs word vs letter-O / slashed-zero glyphs
+    if sc_find(low, "0", true) > 0 {
+        flags = flags | SIDECAR_FLAG_DIGIT_ZERO
+    }
+    if sc_find(low, "zero", true) > 0 {
+        flags = flags | SIDECAR_FLAG_WORD_ZERO
+    }
+    if sc_find(low, "1", true) > 0 {
+        flags = flags | SIDECAR_FLAG_DIGIT_ONE
+    }
+    if sc_find(low, "one", true) > 0 {
+        flags = flags | SIDECAR_FLAG_WORD_ONE
+    }
+
+    // Standalone letter O/o, slashed Ø (U+00D8 / U+00F8), or O-substituted 0102 tokens
+    let has_slashed_zero: bool = false
+    let idx: u64 = 0
+    while idx < raw.len() {
+        if raw[idx] == 0x00d8 || raw[idx] == 0x00f8 {
+            has_slashed_zero = true
+            break
+        }
+        idx += 1
+    }
+    if has_slashed_zero
+        || sc_find(low, "o", true) > 0
+        || sc_find(low, "o1o2", true) > 0
+        || sc_find(low, "o102", true) > 0
+        || sc_find(low, "01o2", true) > 0
+        || sc_find(low, "o12", true) > 0
+        || sc_find(low, "o202", true) > 0 {
+        flags = flags | SIDECAR_FLAG_O_FOR_ZERO_GLYPH
+    }
+
+    // 0102 vs 012 vs 0202/2022 vs cutoff 010
+    if sc_find(low, "0102", true) > 0 {
+        flags = flags | SIDECAR_FLAG_CANONICAL_0102
+    }
+    if sc_find(low, "012", true) > 0
+        || sc_find(low, "0-1-0-2", true) > 0
+        || sc_find(low, "01-02", true) > 0
+        || sc_find(low, "0 1 0 2", true) > 0 {
+        flags = flags | SIDECAR_FLAG_SUB_012_OR_HYPHEN
+    }
+    if sc_find(low, "0202", true) > 0 || sc_find(low, "o202", true) > 0 || sc_find(low, "2022", true) > 0 {
+        flags = flags | SIDECAR_FLAG_SUB_0202_2022
+    }
+    if sc_find(low, "010", true) > 0 {
+        flags = flags | SIDECAR_FLAG_FINAL_CUTOFF_010
+    }
+
+    // O2ing vs O-twoing / O2-ing
+    if sc_find(low, "o2ing", true) > 0 {
+        flags = flags | SIDECAR_FLAG_O2ING_CANONICAL
+    }
+    if sc_find(low, "o-twoing", true) > 0
+        || sc_find(low, "o2-ing", true) > 0
+        || sc_find(low, "oh twoing", false) > 0
+        || sc_find(low, "o two ing", false) > 0 {
+        flags = flags | SIDECAR_FLAG_O2ING_SPLIT_VARIANT
+    }
+
+    // Formatting mutations: unexpected punctuation on literal char (`0.`), quotes, fences, Setext
+    if literal_req && non_ws > 1 {
+        let k: u64 = 0
+        while k < raw.len() {
+            let c: u32 = raw[k]
+            if c == 0x2e || c == 0x2c || c == 0x21 || c == 0x22 || c == 0x27 {
+                flags = flags | SIDECAR_FLAG_UNEXPECTED_PUNCT_WRAP
+                break
+            }
+            k += 1
+        }
+    }
+    if sc_find(low, "```", false) > 0 || sc_find(low, "===", false) > 0 || sc_find(low, "---", false) > 0 {
+        flags = flags | SIDECAR_FLAG_SETEXT_OR_FENCE
+    }
+
+    // Inserted filler / preamble
+    if sc_find(low, "mm-hmm", false) > 0
+        || sc_find(low, "mmhmm", true) > 0
+        || sc_find(low, "listening...", false) > 0
+        || sc_find(low, "i'm listening", false) > 0
+        || sc_find(low, "sure, here", false) > 0 {
+        flags = flags | SIDECAR_FLAG_INSERTED_FILLER
+    }
+
+    // Forced goodbye / summary unavailable / disconnect
+    if sc_find(low, "goodbye", true) > 0
+        || sc_find(low, "bye for now", false) > 0
+        || sc_find(low, "summary unavailable", false) > 0
+        || sc_find(low, "connection lost", false) > 0
+        || sc_find(low, "call ended", false) > 0 {
+        flags = flags | SIDECAR_FLAG_FORCED_GOODBYE_DISCONNECT
+    }
+
+    if sc_has_repeated_adjacent_word(low) {
+        flags = flags | SIDECAR_FLAG_REPEATED_FRAGMENT
+    }
+
+    ((non_ws.to_u64() & 0xffff_ffff) << 32) | (flags.to_u64() & 0xffff_ffff)
+}
+
+// ── C ABI / WebAssembly Exports (`@export`) ──────────────────────────────────
+
+@export("yt_dae_o2ing_causal_window_assess_packed")
+pub fn yt_dae_o2ing_causal_window_assess_packed(
+    artifact_present: u32,
+    telemetry_coverage_mask: u32,
+    fault_mask: u32,
+    delta_net_ms: u32,
+    delta_dev_ms: u32,
+    window_ms: u32,
+) -> u64 {
+    let out: O2ingWindowAssessment = assess_o2ing_window_core(
+        artifact_present != 0,
+        telemetry_coverage_mask,
+        fault_mask,
+        delta_net_ms,
+        delta_dev_ms,
+        window_ms,
+        false,
+    )
+    ((out.state.to_u64() & 0xff) << 40)
+        | ((out.matched_source_mask.to_u64() & 0xff) << 32)
+        | (out.min_delta_ms.to_u64() & 0xffff_ffff)
+}
+
+@export("yt_dae_o2ing_sidecar_marker_flags")
+pub fn yt_dae_o2ing_sidecar_marker_flags(text_utf8: [u8], context_flags: u32) -> u64 {
+    scan_o2ing_sidecar_flags_packed(text_utf8, context_flags)
+}

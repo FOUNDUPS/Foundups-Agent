@@ -1,0 +1,198 @@
+/// Formal `pkg/verify` State-Space Exploration, Mutation Gate & Glyph Disambiguation
+/// Tests for Pilot #8 (`O2ING-SIGNAL-ARTIFACT-20261227#S04` — `o2ing_sidecar_verifier.blood`).
+namespace yt_dae_kernel
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub struct O2ingWindowSimState {
+    pub scenario: u8
+    pub state_code: u8
+    pub matched_mask: u8
+    pub min_delta_ms: u16
+}
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub enum O2ingWindowSimAct {
+    NoArtifactPresent,
+    ArtifactCleanFullCoverage,
+    ArtifactFaultOutsideWindow,
+    ArtifactNetworkFaultInWindow,
+    ArtifactDeviceFaultInWindow,
+    ArtifactIncompleteCoverageNoFault,
+}
+
+pub fn o2ing_win_act_name(a: O2ingWindowSimAct) -> str {
+    match (a) {
+        .NoArtifactPresent => "no_artifact_present",
+        .ArtifactCleanFullCoverage => "artifact_clean_full_coverage",
+        .ArtifactFaultOutsideWindow => "artifact_fault_outside_window",
+        .ArtifactNetworkFaultInWindow => "artifact_network_fault_in_window",
+        .ArtifactDeviceFaultInWindow => "artifact_device_fault_in_window",
+        .ArtifactIncompleteCoverageNoFault => "artifact_incomplete_coverage_no_fault",
+    }
+}
+
+@derive(Copy)
+pub struct O2ingCausalWindowModel {
+    pub invent_cause_mutant: bool
+}
+
+impl verify.Named<O2ingWindowSimAct> for O2ingCausalWindowModel {
+    fn action_name(_m: Self, a: O2ingWindowSimAct) -> str { o2ing_win_act_name(a) }
+}
+
+impl verify.Model<O2ingWindowSimState, O2ingWindowSimAct> for O2ingCausalWindowModel {
+    fn init(_m: Self, mut out: Vec<O2ingWindowSimState>) {
+        out.push(O2ingWindowSimState {
+            scenario: 0,
+            state_code: 0,
+            matched_mask: 0,
+            min_delta_ms: 0,
+        })
+    }
+
+    fn actions(_m: Self, _s: O2ingWindowSimState, mut out: Vec<O2ingWindowSimAct>) {
+        out.push(.NoArtifactPresent)
+        out.push(.ArtifactCleanFullCoverage)
+        out.push(.ArtifactFaultOutsideWindow)
+        out.push(.ArtifactNetworkFaultInWindow)
+        out.push(.ArtifactDeviceFaultInWindow)
+        out.push(.ArtifactIncompleteCoverageNoFault)
+    }
+
+    fn step(m: Self, _s: O2ingWindowSimState, a: O2ingWindowSimAct) -> Option<O2ingWindowSimState> {
+        match (a) {
+            .NoArtifactPresent => {
+                let r: O2ingWindowAssessment = assess_o2ing_window_core(false, 3, 3, 50, 50, 500, m.invent_cause_mutant)
+                return .Some(O2ingWindowSimState {
+                    scenario: 1,
+                    state_code: r.state.to_u8(),
+                    matched_mask: r.matched_source_mask.to_u8(),
+                    min_delta_ms: r.min_delta_ms.to_u16(),
+                })
+            }
+            .ArtifactCleanFullCoverage => {
+                let r: O2ingWindowAssessment = assess_o2ing_window_core(true, 3, 0, 9000, 9000, 500, m.invent_cause_mutant)
+                return .Some(O2ingWindowSimState {
+                    scenario: 2,
+                    state_code: r.state.to_u8(),
+                    matched_mask: r.matched_source_mask.to_u8(),
+                    min_delta_ms: r.min_delta_ms.to_u16(),
+                })
+            }
+            .ArtifactFaultOutsideWindow => {
+                // Fault occurred 1800ms away outside the 500ms window -> MUST be OBSERVED, never CORRELATED!
+                let r: O2ingWindowAssessment = assess_o2ing_window_core(true, 3, 3, 1800, 2200, 500, m.invent_cause_mutant)
+                return .Some(O2ingWindowSimState {
+                    scenario: 3,
+                    state_code: r.state.to_u8(),
+                    matched_mask: r.matched_source_mask.to_u8(),
+                    min_delta_ms: r.min_delta_ms.to_u16(),
+                })
+            }
+            .ArtifactNetworkFaultInWindow => {
+                let r: O2ingWindowAssessment = assess_o2ing_window_core(true, 3, 1, 95, 4000, 500, m.invent_cause_mutant)
+                return .Some(O2ingWindowSimState {
+                    scenario: 4,
+                    state_code: r.state.to_u8(),
+                    matched_mask: r.matched_source_mask.to_u8(),
+                    min_delta_ms: r.min_delta_ms.to_u16(),
+                })
+            }
+            .ArtifactDeviceFaultInWindow => {
+                let r: O2ingWindowAssessment = assess_o2ing_window_core(true, 3, 2, 4000, 40, 100, m.invent_cause_mutant)
+                return .Some(O2ingWindowSimState {
+                    scenario: 5,
+                    state_code: r.state.to_u8(),
+                    matched_mask: r.matched_source_mask.to_u8(),
+                    min_delta_ms: r.min_delta_ms.to_u16(),
+                })
+            }
+            .ArtifactIncompleteCoverageNoFault => {
+                let r: O2ingWindowAssessment = assess_o2ing_window_core(true, 1, 0, 9000, 9000, 500, m.invent_cause_mutant)
+                return .Some(O2ingWindowSimState {
+                    scenario: 6,
+                    state_code: r.state.to_u8(),
+                    matched_mask: r.matched_source_mask.to_u8(),
+                    min_delta_ms: r.min_delta_ms.to_u16(),
+                })
+            }
+        }
+    }
+
+    fn check(_m: Self, s: O2ingWindowSimState, mut broken: Vec<verify.FailureId>) {
+        if s.scenario == 1 && s.state_code.to_u32() != O2ING_ASSESS_NOT_OBSERVED {
+            broken.push(verify.FailureId.invariant(
+                "no_artifact_yields_NOT_OBSERVED",
+                verify.FailureKind.Custom("false_observation_when_no_artifact"),
+            ))
+        }
+        if (s.scenario == 2 || s.scenario == 3) && s.state_code.to_u32() != O2ING_ASSESS_OBSERVED {
+            broken.push(verify.FailureId.invariant(
+                "never_fabricate_correlation_without_in_window_fault",
+                verify.FailureKind.Custom("fabricated_causal_correlation_on_clean_window"),
+            ))
+        }
+        if (s.scenario == 4 || s.scenario == 5) && s.state_code.to_u32() != O2ING_ASSESS_CORRELATED {
+            broken.push(verify.FailureId.invariant(
+                "in_window_fault_yields_CORRELATED",
+                verify.FailureKind.Custom("missed_in_window_telemetry_correlation"),
+            ))
+        }
+        if s.scenario == 6 && s.state_code.to_u32() != O2ING_ASSESS_UNRESOLVED {
+            broken.push(verify.FailureId.invariant(
+                "incomplete_telemetry_yields_UNRESOLVED",
+                verify.FailureKind.Custom("claimed_clean_without_full_telemetry_coverage"),
+            ))
+        }
+    }
+}
+
+test "exhaustive_o2ing_causal_window_model_proves_epistemic_no_fabricated_cause" {
+    let sp = verify.spec<O2ingCausalWindowModel, O2ingWindowSimState, O2ingWindowSimAct>(
+        O2ingCausalWindowModel { invent_cause_mutant: false }
+    )
+    let explored = sp.try_explore(.{ name: "yt_dae_o2ing_causal_window_model", deadlock: true })
+    explored.verdict.assert_proved()
+    assert explored.space.states_len() >= 6
+}
+
+test "o2ing_causal_window_mutation_gate_catches_invented_correlation" {
+    let mutant_verdict = verify.spec<O2ingCausalWindowModel, O2ingWindowSimState, O2ingWindowSimAct>(
+        O2ingCausalWindowModel { invent_cause_mutant: true }
+    ).try_explore(.{ name: "yt_dae_o2ing_invent_cause_mutant", deadlock: true }).verdict
+
+    verify.assert_all_break([
+        verify.breaks(
+            "invent_cause_mutant",
+            mutant_verdict,
+            .{
+                op: .Some("never_fabricate_correlation_without_in_window_fault"),
+                kind: .Some(.Custom("fabricated_causal_correlation_on_clean_window")),
+            },
+        ),
+    ])
+}
+
+test "sidecar_glyph_silence_and_formatting_disambiguation" {
+    let b1: Vec<u8> = std.bytes.of_str("O2ING_START 0102 O2ing")
+    let p1: u64 = yt_dae_o2ing_sidecar_marker_flags(b1.view_of(), 0)
+    let f1: u32 = (p1 & 0xffff_ffff).to_u32()
+    assert (f1 & SIDECAR_FLAG_O2ING_START) != 0
+    assert (f1 & SIDECAR_FLAG_CANONICAL_0102) != 0
+    assert (f1 & SIDECAR_FLAG_O2ING_CANONICAL) != 0
+    assert (f1 & SIDECAR_FLAG_O_FOR_ZERO_GLYPH) == 0
+    assert (f1 & SIDECAR_FLAG_O2ING_SPLIT_VARIANT) == 0
+
+    let b2: Vec<u8> = std.bytes.of_str("0. zero O1O2 012 O-twoing === Goodbye")
+    let p2: u64 = yt_dae_o2ing_sidecar_marker_flags(b2.view_of(), 3)
+    let f2: u32 = (p2 & 0xffff_ffff).to_u32()
+    assert (f2 & SIDECAR_FLAG_SILENCE_GATE_VIOLATION) != 0
+    assert (f2 & SIDECAR_FLAG_DIGIT_ZERO) != 0
+    assert (f2 & SIDECAR_FLAG_WORD_ZERO) != 0
+    assert (f2 & SIDECAR_FLAG_O_FOR_ZERO_GLYPH) != 0
+    assert (f2 & SIDECAR_FLAG_SUB_012_OR_HYPHEN) != 0
+    assert (f2 & SIDECAR_FLAG_O2ING_SPLIT_VARIANT) != 0
+    assert (f2 & SIDECAR_FLAG_UNEXPECTED_PUNCT_WRAP) != 0
+    assert (f2 & SIDECAR_FLAG_SETEXT_OR_FENCE) != 0
+    assert (f2 & SIDECAR_FLAG_FORCED_GOODBYE_DISCONNECT) != 0
+}

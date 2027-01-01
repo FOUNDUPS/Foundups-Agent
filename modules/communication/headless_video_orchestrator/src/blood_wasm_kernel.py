@@ -1,30 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Verified Python <-> Blood v0.0.26 WebAssembly / C-ABI Kernel Adapter (`YT-BLOOD-S01`..`S04`).
+"""Verified Python <-> Blood v0.0.26 WebAssembly / C-ABI Kernel Adapter (`YT-BLOOD-S01`..`S06`).
 
-Enforces WSP 71 supply-chain and capability boundaries, WSP 62 (<1,000 LOC), and WSP 91 §3.0 cleanup:
-  1. Verifies exact SHA-256 (`EXPECTED_WASM_SHA256`) and binary WASM section structure (`0` host imports).
-  2. Executes YouTube DAE policy state machines (Pilots #1, #3, #4, #5, #6) and 16kHz PCM16 DSP scans (Pilot #2)
-     inside a hermetically empty `WebAssembly.Instance(mod, {})` sandbox via an EOF-bound persistent JSONL worker.
-  3. Automatically uses 100% bit-identical pure-Python parity oracles inside offline unit suites
-     (`PYTEST_CURRENT_TEST`) and `EffectGuard` (`PYTHON_DOTENV_DISABLED=1`) unless `backend="wasm"`.
+Enforces WSP 71 zero-import SHA-256 verification, WSP 62 (<1,000 LOC), and WSP 91 §3.0 bounded pipe cleanup
+with 100% bit-identical pure-Python parity fallbacks for offline pytest and EffectGuard suites.
 """
 
 from __future__ import annotations
-
-import atexit
-import base64
-import ctypes
-import hashlib
-import json
-import os
+import atexit, base64, ctypes, hashlib, json, os, queue, re, shutil, struct, subprocess, threading, time
 from pathlib import Path
-import queue
-import re
-import shutil
-import struct
-import subprocess
-import threading
-import time
 from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
 _SUBPROCESS_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -64,67 +47,33 @@ def _bounded_stream_io(action, *, timeout: float, cancel: Optional[threading.Eve
         return result
 
 
-EXPECTED_WASM_SHA256 = "fbd3f1a722d24b9a6200646f7f2e29b18ae283cff9b64fc593ddfd9533bab3bc"
-EXPECTED_WASM_BYTES = 22386
+EXPECTED_WASM_SHA256 = "9255feb8f5e2925b381e13263434177eda8e1e5679bc97de985b6a4d4157af77"
+EXPECTED_WASM_BYTES = 37314
 REQUIRED_WASM_EXPORTS = frozenset({
     "memory", "blood_alloc", "blood_free", "yt_dae_root",
     "yt_dae_rectify_packed", "yt_dae_scrape_gate_packed", "yt_dae_spool_packed",
     "yt_dae_pcm16_scan", "yt_dae_slot_solver", "yt_dae_presave_policy_gate",
     "yt_dae_reply_publishable", "yt_dae_quote_grounded", "yt_dae_review_gate",
     "yt_dae_view_cohort", "yt_dae_rsi_lift_window", "yt_dae_012_cooldown_packed",
+    "yt_dae_o2ing_layer_localize_packed", "yt_dae_o2ing_artifact_scan",
+    "yt_dae_o2ing_causal_window_assess_packed", "yt_dae_o2ing_sidecar_marker_flags",
+    "yt_dae_o2ing_claim_transition_packed",
 })
 
 MODULE_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_WASM_PATH = MODULE_ROOT / "wasm" / "yt_dae_kernel.wasm"
 RUNNER_MJS_PATH = Path(__file__).resolve().parent / "blood_wasm_runner.mjs"
 
-RECTIFY_DEFER_LIVE = 0
-RECTIFY_COOLDOWN_ACTIVE = 1
-RECTIFY_HOLD_012_OR_UNVERIFIED = 2
-RECTIFY_CIRCUIT_TRIPPED = 3
-RECTIFY_AUTO_RESTART = 4
-
-SCRAPE_ALLOW = 0
-SCRAPE_BLOCK_HUMAN_BREAK = 1
-SCRAPE_BLOCK_CAPTCHA = 2
-SCRAPE_BLOCK_RATELIMIT = 3
-SCRAPE_BLOCK_FALSE_LIVE = 4
-SCRAPE_BLOCK_CHANNEL_FLOOR = 5
-
-STAGE_COMPLETE_TIMEOUT = 0
-STAGE_CATALOG_ARCHIVE_INDEX = 1
-STAGE_UNLISTED_PRE_OPTIMIZE = 2
-STAGE_ASK_STUDIO_SEO = 3
-STAGE_COMMENT_REACTIONS_ONLY = 4
-STAGE_SCHEDULED_INDEX_AUDIT = 5
-STAGE_SCHEDULE_REFILL = 6
-STAGE_COMMENT_ENGAGEMENT = 7
-
-POLICY_PASS = 0
-POLICY_PUBLIC_GATE_CLOSED = 1
-POLICY_EARNINGS_NOTICE_BLOCKED = 2
-POLICY_METADATA_INCOMPLETE = 3
-POLICY_AUDIENCE_UNCONFIGURED = 4
-POLICY_COPPA_AUDIENCE_MISMATCH = 5
-POLICY_SCHEDULE_INVALID_OR_PAST = 6
-
-REVIEW_PASSED = 0
-REVIEW_REJECTED = 1
-REVIEW_UNAVAILABLE_OR_INVALID = 2
-
-RSI_WINDOW_IMMATURE = 0
-RSI_WINDOW_24H = 1
-RSI_WINDOW_7D = 2
-RSI_POSITIVE_LIFT = 4
-
-O12_CD_WORK = 0
-O12_CD_HOLD_EXISTING = 1
-O12_CD_MICRO_PAUSE = 2
-O12_CD_SHORT_TEA = 3
-O12_CD_MEDIUM_ERRAND = 4
-O12_CD_LONG_AWAY = 5
-O12_CD_CIRCADIAN_REST = 6
-O12_CD_OFF_DAY = 7
+RECTIFY_DEFER_LIVE, RECTIFY_COOLDOWN_ACTIVE, RECTIFY_HOLD_012_OR_UNVERIFIED, RECTIFY_CIRCUIT_TRIPPED, RECTIFY_AUTO_RESTART = 0, 1, 2, 3, 4
+SCRAPE_ALLOW, SCRAPE_BLOCK_HUMAN_BREAK, SCRAPE_BLOCK_CAPTCHA, SCRAPE_BLOCK_RATELIMIT, SCRAPE_BLOCK_FALSE_LIVE, SCRAPE_BLOCK_CHANNEL_FLOOR = 0, 1, 2, 3, 4, 5
+STAGE_COMPLETE_TIMEOUT, STAGE_CATALOG_ARCHIVE_INDEX, STAGE_UNLISTED_PRE_OPTIMIZE, STAGE_ASK_STUDIO_SEO = 0, 1, 2, 3
+STAGE_COMMENT_REACTIONS_ONLY, STAGE_SCHEDULED_INDEX_AUDIT, STAGE_SCHEDULE_REFILL, STAGE_COMMENT_ENGAGEMENT = 4, 5, 6, 7
+POLICY_PASS, POLICY_PUBLIC_GATE_CLOSED, POLICY_EARNINGS_NOTICE_BLOCKED, POLICY_METADATA_INCOMPLETE = 0, 1, 2, 3
+POLICY_AUDIENCE_UNCONFIGURED, POLICY_COPPA_AUDIENCE_MISMATCH, POLICY_SCHEDULE_INVALID_OR_PAST = 4, 5, 6
+REVIEW_PASSED, REVIEW_REJECTED, REVIEW_UNAVAILABLE_OR_INVALID = 0, 1, 2
+RSI_WINDOW_IMMATURE, RSI_WINDOW_24H, RSI_WINDOW_7D, RSI_POSITIVE_LIFT = 0, 1, 2, 4
+O12_CD_WORK, O12_CD_HOLD_EXISTING, O12_CD_MICRO_PAUSE, O12_CD_SHORT_TEA = 0, 1, 2, 3
+O12_CD_MEDIUM_ERRAND, O12_CD_LONG_AWAY, O12_CD_CIRCADIAN_REST, O12_CD_OFF_DAY = 4, 5, 6, 7
 
 _PROMPT_LEAK_TOKENS = (
     "<|", "|>", "<think", "</think", "[inst]", "[/inst]", "```",
@@ -140,6 +89,9 @@ def _validated_kernel_result(item: Mapping[str, Any], result: Any, pcm_payload: 
     bit_widths = {
         "rectify": (8, 8, 48), "scrape_gate": (16, 48), "spool": (8, 8, 8, 8, 32),
         "pcm16_scan": (32, 32), "slot_solver": (31, 16, 16), "o12_cooldown": (8, 8, 48),
+        "o2ing_localize": (8, 8, 8, 16, 24), "o2ing_artifact_scan": (16, 16, 16, 16),
+        "o2ing_causal_window": (8, 8, 32), "o2ing_sidecar_flags": (32, 32),
+        "o2ing_claim_transition": (8, 8, 16, 32),
     }
     if op == "slot_solver" and result is None:
         return result
@@ -165,6 +117,13 @@ def _validated_kernel_result(item: Mapping[str, Any], result: Any, pcm_payload: 
         )
         if valid and op == "o12_cooldown":
             valid = result[0] <= O12_CD_OFF_DAY and result[1] <= 250
+        elif valid and op == "o2ing_localize":
+            valid = result[0] <= 6 and result[1] <= 63 and result[2] <= 3
+        elif valid and op == "o2ing_causal_window":
+            valid = result[0] <= 3 and result[1] <= 3
+        elif valid and op == "o2ing_claim_transition":
+            in_st = (int(item.get("ctrl_packed", 0)) >> 24) & 0xFF
+            valid = (result[0] <= 5 or (result[1] == 9 and result[0] == in_st and result[2] == 0)) and result[1] <= 9 and result[2] <= 1
         elif valid and op == "pcm16_scan":
             encoded = item.get("pcm_b64")
             frame = base64.b64decode(encoded, validate=True) if encoded else pcm_payload
@@ -528,6 +487,153 @@ def py_evaluate_012_cooldown(
     return (O12_CD_WORK, nxt, 0)
 
 
+def py_evaluate_o2ing_localize(
+    *, metric_flags: int, cpu_pct: int, mem_pct: int, loop_lag_ms: int, wifi_signal_pct: int,
+    gw_loss_bp: int, gw_rtt_ms: int, ep1_loss_bp: int, ep2_loss_bp: int, min_corroborated_rtt_ms: int,
+    max_jitter_ms: int, dns_ms: int, tcp_ms: int, https_tls_ms: int, onsets_ms: Sequence[int] = (0, 0, 0, 0, 0, 0),
+) -> Tuple[int, int, int, int, int]:
+    fl = max(0, int(metric_flags)) & 0xFFFF_FFFF
+    on = [max(0, min(0xFFFF, int(x))) for x in (list(onsets_ms) + [0] * 6)[:6]]
+    cpu_v, mem_v, lag_v = max(0, int(cpu_pct)) & 0xFFFF, max(0, int(mem_pct)) & 0xFFFF, max(0, int(loop_lag_ms)) & 0xFFFF_FFFF
+    wsig, gwl, gwr = max(0, int(wifi_signal_pct)) & 0xFFFF, max(0, int(gw_loss_bp)) & 0xFFFF, max(0, int(gw_rtt_ms)) & 0xFFFF_FFFF
+    e1, e2, wrtt, wjit = max(0, int(ep1_loss_bp)) & 0xFFFF, max(0, int(ep2_loss_bp)) & 0xFFFF, max(0, int(min_corroborated_rtt_ms)) & 0xFFFF, max(0, int(max_jitter_ms)) & 0xFFFF
+    dns_v, tcp_v, tls_v = max(0, int(dns_ms)) & 0xFFFF, max(0, int(tcp_ms)) & 0xFFFF, max(0, int(https_tls_ms)) & 0xFFFF_FFFF
+    ev = (64 if (fl & 2) else 0) | (4096 if (fl & 4) else 0) | (8192 if (fl & 8) else 0)
+    cm_bad, loop_bad, derr, aud = (cpu_v >= 90 or mem_v >= 92), (lag_v >= 150), bool(fl & 16), bool(fl & 32)
+    w_bad, gw_bad = (bool(fl & 64) or (bool(fl & 1) and wsig <= 45)), (gwl >= 500 or gwr >= 30)
+    d_loss, w_lat = ((e1 > 0 and e2 > 0) or e1 >= 5000 or e2 >= 5000), (wrtt >= 120 or wjit >= 45)
+    dns_b, tcp_b, tls_b = (dns_v >= 150), (tcp_v >= 180), (tls_v >= 500 or bool(fl & 128))
+    for cond, bit in ((cm_bad, 1), (loop_bad, 2), (derr, 4), (aud, 8), (w_bad, 16), (gw_bad, 32), (d_loss, 128), (w_lat, 256), (dns_b, 512), (tcp_b, 1024), (tls_b, 2048)):
+        if cond:
+            ev |= bit
+    fails = [cm_bad or loop_bad or derr, aud, w_bad or gw_bad, d_loss or w_lat, dns_b or tcp_b or tls_b]
+    mask, fcnt, first, best = 0, 0, 0, 0xFFFF
+    for idx, failed in enumerate(fails):
+        if failed:
+            mask |= (1 << idx)
+            fcnt += 1
+            if first == 0 or on[idx] < best:
+                first, best = idx + 1, on[idx]
+    if mask == 0 and (fl & 12) != 0:
+        mask, first, best = 32, 6, on[5]
+    hard = loop_bad or aud or bool(fl & 64) or bool(fl & 128) or gwl >= 2000 or (e1 >= 1000 and e2 >= 1000)
+    sev = 0 if mask == 0 else (1 if mask == 32 else (3 if (fcnt >= 2 or hard) else 2))
+    return (first, mask, sev, (0 if first == 0 else best), ev & 0x00FF_FFFF)
+
+
+def _count_phrase_low(hay: str, needle: str, bounded: bool) -> int:
+    hits, i, n, h = 0, 0, len(needle), len(hay)
+    while i + n <= h:
+        if hay[i : i + n] == needle and (
+            not bounded
+            or ((i == 0 or not hay[i - 1].isascii() or not hay[i - 1].isalnum())
+                and (i + n >= h or not hay[i + n].isascii() or not hay[i + n].isalnum()))
+        ):
+            hits += 1
+            i += n
+        else:
+            i += 1
+    return hits
+
+
+def py_evaluate_o2ing_artifact_scan(text: str | bytes) -> Tuple[int, int, int, int]:
+    raw = text if isinstance(text, bytes) else str(text or "").encode("utf-8")
+    if not raw:
+        return (0, 0, 0, 0)
+    dec = raw.decode("utf-8", errors="replace")
+    low = "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in dec)
+    o_sub = sum(_count_phrase_low(low, p, True) for p in ("o1o2", "o102", "01o2", "o201", "02o1", "o12", "o-1-o-2", "0-1-0-2", "oh one oh two", "oh-one-oh-two"))
+    o_sub += _count_phrase_low(low, "o instead of zero", False) + _count_phrase_low(low, "o instead of 0", False)
+    garble = dec.count("\ufffd") + sum(_count_phrase_low(low, p, False) for p in ("[inaudible]", "[unintelligible]", "[garbled]"))
+    toks = [(m.start(), m.group(0)) for m in re.finditer(r"[a-z]{1,16}", low)]
+    k = 0
+    while k + 2 < len(toks):
+        (s0, w0), (s1, w1), (s2, w2) = toks[k], toks[k + 1], toks[k + 2]
+        if w0 == w1 == w2 and s1 <= s0 + len(w0) + 2 and s2 <= s1 + len(w1) + 2:
+            garble += 1
+            k += 3
+        else:
+            k += 1
+    drops = _count_phrase_low(low, "goodbye", True) + _count_phrase_low(low, "reconnecting", True)
+    drops += sum(_count_phrase_low(low, p, False) for p in ("bye for now", "talk to you later", "connection lost", "having trouble connecting", "sorry, i didn't catch"))
+    flags = (1 if (_count_phrase_low(low, "we are o2ing", False) or _count_phrase_low(low, "start o2ing", False)) else 0)
+    flags |= (2 if (_count_phrase_low(low, "end o2ing", False) or _count_phrase_low(low, "stop o2ing", False)) else 0)
+    if _count_phrase_low(low, "choppy", True) or _count_phrase_low(low, "garbled", True) or any(_count_phrase_low(low, p, False) for p in ("cutting out", "packet loss", "packet latency")):
+        flags |= 4
+    if _count_phrase_low(low, "normal period", False) or _count_phrase_low(low, "audio clear", False):
+        flags |= 8
+    return (min(0xFFFF, o_sub), min(0xFFFF, garble), min(0xFFFF, drops), flags & 0xFFFF)
+
+
+def py_evaluate_o2ing_causal_window(
+    *, artifact_present: bool, telemetry_coverage_mask: int, fault_mask: int,
+    delta_net_ms: int, delta_dev_ms: int, window_ms: int,
+) -> Tuple[int, int, int]:
+    if not artifact_present:
+        return (0, 0, 0)
+    w, fm, dn, dd = max(1, int(window_ms)), int(fault_mask), max(0, int(delta_net_ms)), max(0, int(delta_dev_ms))
+    matched, best = (1 if ((fm & 1) and dn <= w) else 0) | (2 if ((fm & 2) and dd <= w) else 0), 0xFFFF_FFFF
+    if matched & 1:
+        best = dn
+    if (matched & 2) and dd < best:
+        best = dd
+    if matched:
+        return (2, matched, best if best != 0xFFFF_FFFF else 0)
+    return (1 if (int(telemetry_coverage_mask) & 3) == 3 else 3, 0, 0)
+
+
+def py_evaluate_o2ing_sidecar_flags(text: str | bytes, *, context_flags: int = 0) -> Tuple[int, int]:
+    s = text.decode("utf-8", "replace") if isinstance(text, bytes) else str(text or "")
+    non_ws = sum(1 for c in s if c not in " \t\r\n")
+    if non_ws == 0:
+        return (0, 0)
+    low, fl = s.lower(), (16 if (int(context_flags) & 1) else 0)
+    checks = [
+        (1, _count_phrase_low(low, "o2ing_start", True) or _count_phrase_low(low, "we are o2ing", False)),
+        (2, _count_phrase_low(low, "o2ing_end", True) or _count_phrase_low(low, "end o2ing", False)),
+        (4, _count_phrase_low(low, "o2ing_trial_prompt", True) or _count_phrase_low(low, "output 0", False)),
+        (8, _count_phrase_low(low, "o2ing_hold_silence", True) or _count_phrase_low(low, "hold silence", False) or (non_ws <= 6 and any(_count_phrase_low(low, w, True) for w in ("hold", "listen", "stop")))),
+        (32, _count_phrase_low(low, "0", True)), (64, _count_phrase_low(low, "zero", True)),
+        (128, _count_phrase_low(low, "1", True)), (256, _count_phrase_low(low, "one", True)),
+        (512, "\u00d8" in s or "\u00f8" in s or any(_count_phrase_low(low, w, True) for w in ("o", "o1o2", "o102", "01o2", "o12", "o202"))),
+        (1024, _count_phrase_low(low, "0102", True)),
+        (2048, any(_count_phrase_low(low, w, True) for w in ("012", "0-1-0-2", "01-02", "0 1 0 2"))),
+        (4096, any(_count_phrase_low(low, w, True) for w in ("0202", "o202", "2022"))),
+        (8192, _count_phrase_low(low, "010", True)), (16384, _count_phrase_low(low, "o2ing", True)),
+        (32768, _count_phrase_low(low, "o-twoing", True) or _count_phrase_low(low, "o2-ing", True) or _count_phrase_low(low, "oh twoing", False) or _count_phrase_low(low, "o two ing", False)),
+        (65536, bool((int(context_flags) & 2) and non_ws > 1 and any(c in s for c in ".,!\"'"))),
+        (131072, any(_count_phrase_low(low, w, False) for w in ("```", "===", "---"))),
+        (262144, _count_phrase_low(low, "mmhmm", True) or any(_count_phrase_low(low, w, False) for w in ("mm-hmm", "listening...", "i'm listening", "sure, here"))),
+        (524288, _count_phrase_low(low, "goodbye", True) or any(_count_phrase_low(low, w, False) for w in ("bye for now", "summary unavailable", "connection lost", "call ended"))),
+        (1048576, bool(re.search(r"\b([a-z0-9]{2,20})[^a-z0-9]{1,2}\1\b", low))),
+    ]
+    for bit, cond in checks:
+        if cond:
+            fl |= bit
+    return (non_ws & 0xFFFF_FFFF, fl & 0xFFFF_FFFF)
+
+
+def py_evaluate_o2ing_claim_transition(*, current_state: int, action: int, author_id: int, reviewer_id: int, evidence_count: int, evidence_digest_tag: int, flags: int, review_decision: int, claim_ts_ms: int, review_ts_ms: int, now_ts_ms: int, max_review_ttl_ms: int = 86_400_000) -> Tuple[int, int, int, int]:
+    cur, act, fl, dec = max(0, int(current_state)) & 0xFF, max(0, int(action)) & 0xFF, max(0, int(flags)) & 0xFF, max(0, int(review_decision)) & 0xFF
+    auth, rev, ev_cnt, ev_tag = max(0, int(author_id)) & 0xFFFF_FFFF, max(0, int(reviewer_id)) & 0xFFFF_FFFF, max(0, int(evidence_count)) & 0xFFFF_FFFF, max(0, int(evidence_digest_tag)) & 0xFFFF_FFFF
+    c_ts, r_ts, n_ts, ttl_raw = max(0, int(claim_ts_ms)) & 0xFFFF_FFFF_FFFF_FFFF, max(0, int(review_ts_ms)) & 0xFFFF_FFFF_FFFF_FFFF, max(0, int(now_ts_ms)) & 0xFFFF_FFFF_FFFF_FFFF, max(0, int(max_review_ttl_ms)) & 0xFFFF_FFFF_FFFF_FFFF
+    if cur == 5: return (5, 8, 0, 0)
+    if act == 4: return (5, 0, 0, 0)
+    ev_err = 1 if (ev_cnt == 0 or ev_tag == 0) else (2 if (fl & 1) == 0 else (3 if (fl & 2) != 0 else 0))
+    if act == 1: return (cur, 9, 0, 0) if cur not in (0, 4) else ((4, ev_err, 0, 0) if ev_err else (1, 0, 0, 0))
+    if act == 2: return (cur, 9, 0, 0) if cur != 1 else ((4, ev_err, 0, 0) if ev_err else (2, 0, 0, 0))
+    if act != 3 or cur not in (1, 2): return (cur, 9, 0, 0)
+    if ev_err: return (4, ev_err, 0, 0)
+    if rev == 0 or dec == 0: return (4, 4, 0, 0)
+    if auth == 0 or rev == auth: return (4, 5, 0, 0)
+    if dec != 1: return (4, 6, 0, 0)
+    ttl = 86_400_000 if ttl_raw == 0 else ttl_raw
+    if not (r_ts >= c_ts and n_ts >= r_ts and (n_ts - r_ts) <= ttl): return (4, 7, 0, 0)
+    mix = ((ev_tag * 0x9E37_79B9_7F4A_7C15) & 0xFFFF_FFFF_FFFF_FFFF) ^ ((auth << 32) | rev) ^ r_ts ^ ((ev_cnt * 0x517C_C1B7_2722_0A95) & 0xFFFF_FFFF_FFFF_FFFF)
+    folded = ((mix >> 32) ^ (mix & 0xFFFF_FFFF)) & 0xFFFF_FFFF
+    return (3, 0, 1, 1 if folded == 0 else folded)
+
+
 # ── Batch & Persistent `--stream` Live DAEmon WASM Execution Engine ───────────
 
 
@@ -725,89 +831,23 @@ def close_blood_live_engine() -> None:
 # ── Live DAEmon Kernel Entrypoints ────────────────────────────────────────────
 
 
-def evaluate_rectify_stall_live(
-    *, live_defer: bool, is_safe_stall: bool, now_ms: int, last_rectified_ms: int,
-    cooldown_until_ms: int, prev_strikes: int, relapse_window_ms: int = 900_000,
-    max_strikes: int = 3, jitter_bp: int = 10_000, backend: str = "auto",
-) -> Tuple[int, int, int]:
-    used_wasm, res = _LIVE_ENGINE.call_op(
-        {
-            "op": "rectify", "flags": (1 if live_defer else 0) | (2 if is_safe_stall else 0),
-            "now_ms": int(now_ms), "last_rectified_ms": int(last_rectified_ms),
-            "cooldown_until_ms": int(cooldown_until_ms), "prev_strikes": int(prev_strikes),
-            "relapse_window_ms": int(relapse_window_ms), "max_strikes": int(max_strikes), "jitter_bp": int(jitter_bp),
-        },
-        backend=backend,
-    )
-    if used_wasm and isinstance(res, list) and len(res) == 3:
-        return (int(res[0]), int(res[1]), int(res[2]))
-    return py_evaluate_rectify_stall(
-        live_defer=live_defer, is_safe_stall=is_safe_stall, now_ms=now_ms,
-        last_rectified_ms=last_rectified_ms, cooldown_until_ms=cooldown_until_ms,
-        prev_strikes=prev_strikes, relapse_window_ms=relapse_window_ms,
-        max_strikes=max_strikes, jitter_bp=jitter_bp,
-    )
+def evaluate_rectify_stall_live(*, live_defer: bool, is_safe_stall: bool, now_ms: int, last_rectified_ms: int, cooldown_until_ms: int, prev_strikes: int, relapse_window_ms: int = 900_000, max_strikes: int = 3, jitter_bp: int = 10_000, backend: str = "auto") -> Tuple[int, int, int]:
+    req = {"op": "rectify", "flags": (1 if live_defer else 0) | (2 if is_safe_stall else 0), "now_ms": int(now_ms), "last_rectified_ms": int(last_rectified_ms), "cooldown_until_ms": int(cooldown_until_ms), "prev_strikes": int(prev_strikes), "relapse_window_ms": int(relapse_window_ms), "max_strikes": int(max_strikes), "jitter_bp": int(jitter_bp)}
+    used_wasm, res = _LIVE_ENGINE.call_op(req, backend=backend)
+    return (int(res[0]), int(res[1]), int(res[2])) if (used_wasm and isinstance(res, list) and len(res) == 3) else py_evaluate_rectify_stall(live_defer=live_defer, is_safe_stall=is_safe_stall, now_ms=now_ms, last_rectified_ms=last_rectified_ms, cooldown_until_ms=cooldown_until_ms, prev_strikes=prev_strikes, relapse_window_ms=relapse_window_ms, max_strikes=max_strikes, jitter_bp=jitter_bp)
 
 
-def evaluate_scrape_gate_live(
-    *, in_012_human_break: bool, human_break_until_ms: int, now_ms: int,
-    captcha_cooldown_until_ms: int, channel_ratelimit_until_ms: int, false_live_until_ms: int,
-    last_channel_scrape_ms: int, min_channel_interval_ms: int = 180_000, jitter_bp: int = 10_000, backend: str = "auto",
-) -> Tuple[int, int]:
-    used_wasm, res = _LIVE_ENGINE.call_op(
-        {
-            "op": "scrape_gate", "in_break": bool(in_012_human_break),
-            "human_break_until_ms": int(human_break_until_ms), "now_ms": int(now_ms),
-            "captcha_cooldown_until_ms": int(captcha_cooldown_until_ms),
-            "channel_ratelimit_until_ms": int(channel_ratelimit_until_ms),
-            "false_live_until_ms": int(false_live_until_ms),
-            "last_channel_scrape_ms": int(last_channel_scrape_ms),
-            "min_channel_interval_ms": int(min_channel_interval_ms), "jitter_bp": int(jitter_bp),
-        },
-        backend=backend,
-    )
-    if used_wasm and isinstance(res, list) and len(res) == 2:
-        return (int(res[0]), int(res[1]))
-    return py_evaluate_scrape_gate(
-        in_012_human_break=in_012_human_break, human_break_until_ms=human_break_until_ms,
-        now_ms=now_ms, captcha_cooldown_until_ms=captcha_cooldown_until_ms,
-        channel_ratelimit_until_ms=channel_ratelimit_until_ms, false_live_until_ms=false_live_until_ms,
-        last_channel_scrape_ms=last_channel_scrape_ms, min_channel_interval_ms=min_channel_interval_ms, jitter_bp=jitter_bp,
-    )
+def evaluate_scrape_gate_live(*, in_012_human_break: bool, human_break_until_ms: int, now_ms: int, captcha_cooldown_until_ms: int, channel_ratelimit_until_ms: int, false_live_until_ms: int, last_channel_scrape_ms: int, min_channel_interval_ms: int = 180_000, jitter_bp: int = 10_000, backend: str = "auto") -> Tuple[int, int]:
+    req = {"op": "scrape_gate", "in_break": bool(in_012_human_break), "human_break_until_ms": int(human_break_until_ms), "now_ms": int(now_ms), "captcha_cooldown_until_ms": int(captcha_cooldown_until_ms), "channel_ratelimit_until_ms": int(channel_ratelimit_until_ms), "false_live_until_ms": int(false_live_until_ms), "last_channel_scrape_ms": int(last_channel_scrape_ms), "min_channel_interval_ms": int(min_channel_interval_ms), "jitter_bp": int(jitter_bp)}
+    used_wasm, res = _LIVE_ENGINE.call_op(req, backend=backend)
+    return (int(res[0]), int(res[1])) if (used_wasm and isinstance(res, list) and len(res) == 2) else py_evaluate_scrape_gate(in_012_human_break=in_012_human_break, human_break_until_ms=human_break_until_ms, now_ms=now_ms, captcha_cooldown_until_ms=captcha_cooldown_until_ms, channel_ratelimit_until_ms=channel_ratelimit_until_ms, false_live_until_ms=false_live_until_ms, last_channel_scrape_ms=last_channel_scrape_ms, min_channel_interval_ms=min_channel_interval_ms, jitter_bp=jitter_bp)
 
 
-def evaluate_channel_spool_live(
-    *, unlisted_known: bool, unlisted_count: int, total_pipe_deficit: int,
-    scheduled_unindexed_count: int, scheduled_unoptimized_count: int, unlisted_preoptimized_count: int,
-    non_ask_backlog: int, index_settled_empty: bool, comments_supported: bool,
-    comments_stop_active: bool, comment_engagement_gate: bool, reactions_enabled: bool,
-    consecutive_complete: int = 1, backend: str = "auto",
-) -> Tuple[int, int, int, int, int]:
-    b_flags = (
-        (1 if unlisted_known else 0) | (2 if index_settled_empty else 0) | (4 if comments_supported else 0)
-        | (8 if comments_stop_active else 0) | (16 if comment_engagement_gate else 0) | (32 if reactions_enabled else 0)
-    )
-    used_wasm, res = _LIVE_ENGINE.call_op(
-        {
-            "op": "spool", "bool_flags": b_flags, "unlisted_count": max(0, int(unlisted_count)),
-            "total_pipe_deficit": max(0, int(total_pipe_deficit)),
-            "scheduled_unindexed_count": max(0, int(scheduled_unindexed_count)),
-            "scheduled_unoptimized_count": max(0, int(scheduled_unoptimized_count)),
-            "unlisted_preoptimized_count": max(0, int(unlisted_preoptimized_count)),
-            "non_ask_backlog": max(0, int(non_ask_backlog)), "consecutive_complete": max(1, int(consecutive_complete)),
-        },
-        backend=backend,
-    )
-    if used_wasm and isinstance(res, list) and len(res) == 5:
-        return (int(res[0]), int(res[1]), int(res[2]), int(res[3]), int(res[4]))
-    return py_evaluate_channel_spool(
-        unlisted_known=unlisted_known, unlisted_count=max(0, int(unlisted_count)),
-        total_pipe_deficit=total_pipe_deficit, scheduled_unindexed_count=scheduled_unindexed_count,
-        scheduled_unoptimized_count=scheduled_unoptimized_count, unlisted_preoptimized_count=unlisted_preoptimized_count,
-        non_ask_backlog=non_ask_backlog, index_settled_empty=index_settled_empty, comments_supported=comments_supported,
-        comments_stop_active=comments_stop_active, comment_engagement_gate=comment_engagement_gate,
-        reactions_enabled=reactions_enabled, consecutive_complete=consecutive_complete,
-    )
+def evaluate_channel_spool_live(*, unlisted_known: bool, unlisted_count: int, total_pipe_deficit: int, scheduled_unindexed_count: int, scheduled_unoptimized_count: int, unlisted_preoptimized_count: int, non_ask_backlog: int, index_settled_empty: bool, comments_supported: bool, comments_stop_active: bool, comment_engagement_gate: bool, reactions_enabled: bool, consecutive_complete: int = 1, backend: str = "auto") -> Tuple[int, int, int, int, int]:
+    b_flags = (1 if unlisted_known else 0) | (2 if index_settled_empty else 0) | (4 if comments_supported else 0) | (8 if comments_stop_active else 0) | (16 if comment_engagement_gate else 0) | (32 if reactions_enabled else 0)
+    req = {"op": "spool", "bool_flags": b_flags, "unlisted_count": max(0, int(unlisted_count)), "total_pipe_deficit": max(0, int(total_pipe_deficit)), "scheduled_unindexed_count": max(0, int(scheduled_unindexed_count)), "scheduled_unoptimized_count": max(0, int(scheduled_unoptimized_count)), "unlisted_preoptimized_count": max(0, int(unlisted_preoptimized_count)), "non_ask_backlog": max(0, int(non_ask_backlog)), "consecutive_complete": max(1, int(consecutive_complete))}
+    used_wasm, res = _LIVE_ENGINE.call_op(req, backend=backend)
+    return (int(res[0]), int(res[1]), int(res[2]), int(res[3]), int(res[4])) if (used_wasm and isinstance(res, list) and len(res) == 5) else py_evaluate_channel_spool(unlisted_known=unlisted_known, unlisted_count=max(0, int(unlisted_count)), total_pipe_deficit=total_pipe_deficit, scheduled_unindexed_count=scheduled_unindexed_count, scheduled_unoptimized_count=scheduled_unoptimized_count, unlisted_preoptimized_count=unlisted_preoptimized_count, non_ask_backlog=non_ask_backlog, index_settled_empty=index_settled_empty, comments_supported=comments_supported, comments_stop_active=comments_stop_active, comment_engagement_gate=comment_engagement_gate, reactions_enabled=reactions_enabled, consecutive_complete=consecutive_complete)
 
 
 def is_reply_publishable_live(text: Any, *, backend: str = "auto") -> bool:
@@ -860,29 +900,59 @@ def evaluate_rsi_lift_window_live(
     return py_evaluate_rsi_lift_window(elapsed_seconds=elapsed_seconds, baseline_views=clamped_base, current_views=clamped_curr)
 
 
-def evaluate_012_cooldown_live(
-    *, flags: int, now_sec: int, break_until_sec: int, sessions_since_long_break: int,
-    units_in_session: int, tokyo_hour: int, trigger_roll_bp: int, tier_roll_bp: int,
-    dur_roll_bp: int, backend: str = "auto",
+def evaluate_012_cooldown_live(*, flags: int, now_sec: int, break_until_sec: int, sessions_since_long_break: int, units_in_session: int, tokyo_hour: int, trigger_roll_bp: int, tier_roll_bp: int, dur_roll_bp: int, backend: str = "auto") -> Tuple[int, int, int]:
+    used_wasm, res = _LIVE_ENGINE.call_op({"op": "o12_cooldown", "flags": max(0, int(flags)) & 0xFFFF_FFFF, "now_sec": max(0, int(now_sec)), "break_until_sec": max(0, int(break_until_sec)), "sessions_since_long_break": max(0, min(250, int(sessions_since_long_break))), "units_in_session": max(0, int(units_in_session)), "tokyo_hour": max(0, int(tokyo_hour)) % 24, "trigger_roll_bp": max(0, min(9999, int(trigger_roll_bp))), "tier_roll_bp": max(0, min(9999, int(tier_roll_bp))), "dur_roll_bp": max(0, min(10000, int(dur_roll_bp)))}, backend=backend)
+    return (int(res[0]), int(res[1]), int(res[2])) if (used_wasm and isinstance(res, list) and len(res) == 3) else py_evaluate_012_cooldown(flags=flags, now_sec=now_sec, break_until_sec=break_until_sec, sessions_since_long_break=sessions_since_long_break, units_in_session=units_in_session, tokyo_hour=tokyo_hour, trigger_roll_bp=trigger_roll_bp, tier_roll_bp=tier_roll_bp, dur_roll_bp=dur_roll_bp)
+
+
+def evaluate_o2ing_localize_live(*, metric_flags: int, cpu_pct: int, mem_pct: int, loop_lag_ms: int, wifi_signal_pct: int, gw_loss_bp: int, gw_rtt_ms: int, ep1_loss_bp: int, ep2_loss_bp: int, min_corroborated_rtt_ms: int, max_jitter_ms: int, dns_ms: int, tcp_ms: int, https_tls_ms: int, onsets_ms: Sequence[int] = (0, 0, 0, 0, 0, 0), backend: str = "auto") -> Tuple[int, int, int, int, int]:
+    on = [max(0, min(0xFFFF, int(x))) for x in (list(onsets_ms) + [0] * 6)[:6]]
+    host_p, loc_p = ((max(0, int(cpu_pct)) & 0xFFFF) << 48) | ((max(0, int(mem_pct)) & 0xFFFF) << 32) | (max(0, int(loop_lag_ms)) & 0xFFFF_FFFF), ((max(0, int(wifi_signal_pct)) & 0xFFFF) << 48) | ((max(0, int(gw_loss_bp)) & 0xFFFF) << 32) | (max(0, int(gw_rtt_ms)) & 0xFFFF_FFFF)
+    wan_p, tr_p = ((max(0, int(ep1_loss_bp)) & 0xFFFF) << 48) | ((max(0, int(ep2_loss_bp)) & 0xFFFF) << 32) | ((max(0, int(min_corroborated_rtt_ms)) & 0xFFFF) << 16) | (max(0, int(max_jitter_ms)) & 0xFFFF), ((max(0, int(dns_ms)) & 0xFFFF) << 48) | ((max(0, int(tcp_ms)) & 0xFFFF) << 32) | (max(0, int(https_tls_ms)) & 0xFFFF_FFFF)
+    used_wasm, res = _LIVE_ENGINE.call_op({"op": "o2ing_localize", "metric_flags": max(0, int(metric_flags)) & 0xFFFF_FFFF, "host_packed": str(host_p), "local_packed": str(loc_p), "wan_packed": str(wan_p), "transport_packed": str(tr_p), "onset_packed_a": str((on[0] << 48) | (on[1] << 32) | (on[2] << 16) | on[3]), "onset_packed_b": (on[4] << 16) | on[5]}, backend=backend)
+    return (int(res[0]), int(res[1]), int(res[2]), int(res[3]), int(res[4])) if (used_wasm and isinstance(res, list) and len(res) == 5) else py_evaluate_o2ing_localize(metric_flags=metric_flags, cpu_pct=cpu_pct, mem_pct=mem_pct, loop_lag_ms=loop_lag_ms, wifi_signal_pct=wifi_signal_pct, gw_loss_bp=gw_loss_bp, gw_rtt_ms=gw_rtt_ms, ep1_loss_bp=ep1_loss_bp, ep2_loss_bp=ep2_loss_bp, min_corroborated_rtt_ms=min_corroborated_rtt_ms, max_jitter_ms=max_jitter_ms, dns_ms=dns_ms, tcp_ms=tcp_ms, https_tls_ms=https_tls_ms, onsets_ms=on)
+
+
+def evaluate_o2ing_artifact_scan_live(text: str | bytes, *, backend: str = "auto") -> Tuple[int, int, int, int]:
+    raw = text if isinstance(text, bytes) else str(text or "").encode("utf-8")
+    if not raw:
+        return (0, 0, 0, 0)
+    used_wasm, res = _LIVE_ENGINE.call_op(
+        {"op": "o2ing_artifact_scan", "text_b64": base64.b64encode(raw).decode("ascii")}, backend=backend
+    )
+    if used_wasm and isinstance(res, list) and len(res) == 4:
+        return (int(res[0]), int(res[1]), int(res[2]), int(res[3]))
+    return py_evaluate_o2ing_artifact_scan(raw)
+
+
+def evaluate_o2ing_causal_window_live(
+    *, artifact_present: bool, telemetry_coverage_mask: int, fault_mask: int,
+    delta_net_ms: int, delta_dev_ms: int, window_ms: int, backend: str = "auto",
 ) -> Tuple[int, int, int]:
     used_wasm, res = _LIVE_ENGINE.call_op(
-        {
-            "op": "o12_cooldown", "flags": max(0, int(flags)) & 0xFFFF_FFFF, "now_sec": max(0, int(now_sec)),
-            "break_until_sec": max(0, int(break_until_sec)),
-            "sessions_since_long_break": max(0, min(250, int(sessions_since_long_break))),
-            "units_in_session": max(0, int(units_in_session)), "tokyo_hour": max(0, int(tokyo_hour)) % 24,
-            "trigger_roll_bp": max(0, min(9999, int(trigger_roll_bp))),
-            "tier_roll_bp": max(0, min(9999, int(tier_roll_bp))), "dur_roll_bp": max(0, min(10000, int(dur_roll_bp))),
-        },
+        {"op": "o2ing_causal_window", "artifact_present": bool(artifact_present), "telemetry_coverage_mask": int(telemetry_coverage_mask), "fault_mask": int(fault_mask), "delta_net_ms": min(0xFFFF_FFFF, max(0, int(delta_net_ms))), "delta_dev_ms": min(0xFFFF_FFFF, max(0, int(delta_dev_ms))), "window_ms": max(1, int(window_ms))},
         backend=backend,
     )
-    if used_wasm and isinstance(res, list) and len(res) == 3:
-        return (int(res[0]), int(res[1]), int(res[2]))
-    return py_evaluate_012_cooldown(
-        flags=flags, now_sec=now_sec, break_until_sec=break_until_sec,
-        sessions_since_long_break=sessions_since_long_break, units_in_session=units_in_session,
-        tokyo_hour=tokyo_hour, trigger_roll_bp=trigger_roll_bp, tier_roll_bp=tier_roll_bp, dur_roll_bp=dur_roll_bp,
+    return (int(res[0]), int(res[1]), int(res[2])) if (used_wasm and isinstance(res, list) and len(res) == 3) else py_evaluate_o2ing_causal_window(artifact_present=artifact_present, telemetry_coverage_mask=telemetry_coverage_mask, fault_mask=fault_mask, delta_net_ms=delta_net_ms, delta_dev_ms=delta_dev_ms, window_ms=window_ms)
+
+
+def evaluate_o2ing_sidecar_flags_live(text: str | bytes, *, context_flags: int = 0, backend: str = "auto") -> Tuple[int, int]:
+    raw = text if isinstance(text, bytes) else str(text or "").encode("utf-8")
+    if not raw:
+        return (0, 0)
+    used_wasm, res = _LIVE_ENGINE.call_op(
+        {"op": "o2ing_sidecar_flags", "text_b64": base64.b64encode(raw).decode("ascii"), "context_flags": int(context_flags)},
+        backend=backend,
     )
+    return (int(res[0]), int(res[1])) if (used_wasm and isinstance(res, list) and len(res) == 2) else py_evaluate_o2ing_sidecar_flags(raw, context_flags=context_flags)
+
+
+def evaluate_o2ing_claim_transition_live(*, current_state: int, action: int, author_id: int, reviewer_id: int, evidence_count: int, evidence_digest_tag: int, flags: int, review_decision: int, claim_ts_ms: int, review_ts_ms: int, now_ts_ms: int, max_review_ttl_ms: int = 86_400_000, backend: str = "auto") -> Tuple[int, int, int, int]:
+    ctrl_p = ((max(0, int(current_state)) & 0xFF) << 24) | ((max(0, int(action)) & 0xFF) << 16) | ((max(0, int(flags)) & 0xFF) << 8) | (max(0, int(review_decision)) & 0xFF)
+    act_p, ev_p = ((max(0, int(author_id)) & 0xFFFF_FFFF) << 32) | (max(0, int(reviewer_id)) & 0xFFFF_FFFF), ((max(0, int(evidence_count)) & 0xFFFF_FFFF) << 32) | (max(0, int(evidence_digest_tag)) & 0xFFFF_FFFF)
+    req = {"op": "o2ing_claim_transition", "ctrl_packed": ctrl_p, "actors_packed": str(act_p), "ev_packed": str(ev_p), "claim_ts_ms": str(max(0, int(claim_ts_ms)) & 0xFFFF_FFFF_FFFF_FFFF), "review_ts_ms": str(max(0, int(review_ts_ms)) & 0xFFFF_FFFF_FFFF_FFFF), "now_ts_ms": str(max(0, int(now_ts_ms)) & 0xFFFF_FFFF_FFFF_FFFF), "max_review_ttl_ms": str(max(0, int(max_review_ttl_ms)) & 0xFFFF_FFFF_FFFF_FFFF)}
+    used_wasm, res = _LIVE_ENGINE.call_op(req, backend=backend)
+    return (int(res[0]), int(res[1]), int(res[2]), int(res[3])) if (used_wasm and isinstance(res, list) and len(res) == 4) else py_evaluate_o2ing_claim_transition(current_state=current_state, action=action, author_id=author_id, reviewer_id=reviewer_id, evidence_count=evidence_count, evidence_digest_tag=evidence_digest_tag, flags=flags, review_decision=review_decision, claim_ts_ms=claim_ts_ms, review_ts_ms=review_ts_ms, now_ts_ms=now_ts_ms, max_review_ttl_ms=max_review_ttl_ms)
 
 
 def scan_pcm16_speech_windows(

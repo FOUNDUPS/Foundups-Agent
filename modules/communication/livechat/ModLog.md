@@ -1,3 +1,7 @@
+## 2026-12-31 — Non-Blocking `O2ing` Evidence Monitor Hooks in `AutoModeratorDAE`, `LiveChatCore` & `YouTubeDAEHeartbeat` (`YT-BLOOD-S05`)
+
+- **`src/auto_moderator_dae.py`, `src/livechat_core.py`, `src/youtube_dae_heartbeat.py` & `main.py`**: Added optional `o2ing_monitor` injection (`modules/ai_intelligence/o2ing_evidence_monitor`) from `main.py:monitor_youtube` without adding transitive static imports to `livechat`; forwarded real-time non-`_capture_only` livechat messages to `o2ing_monitor.observe_live_text` for `"We are O2ing"` / `"End O2ing"` session control and `0 -> O` / `0-1-0-2` artifact counting; and attached `"o2ing_evidence_monitor"` status snapshots to `logs/youtube_dae_heartbeat.jsonl`. WSP 22, 24, 71, 91, 97.
+
 ## 2026-12-31 — Unified `012` Digital Twin Random Cooldowns, Single-Pass Empty-Cache Discovery & Non-Metronome Poll Jitter (`YT-BLOOD-S04`)
 
 - **`src/stream_discovery_service.py` & `src/stream_trigger.py`**: Fixed `_check_cached_stream` so an empty `SessionUtils.load_cache()` proceeds directly to the QWEN channel scan instead of invoking `resolve_stream(channel_id=None)` (cutting offline 4-channel No-Quota HTTP scrapes and WASM gate calls per sweep in half from `8 -> 4` channels / `16 -> 8` endpoints), and added OS-entropy right-skewed `0.86x..1.24x` `012` jitter to `create_intelligent_delay`.

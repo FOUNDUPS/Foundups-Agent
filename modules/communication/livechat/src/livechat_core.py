@@ -255,6 +255,7 @@ class LiveChatCore:
             self.breadcrumb_telemetry = None
         self._force_credential_logged = False
         self._force_credential_mismatch_logged = False
+        self.o2ing_monitor = None
 
         logger.info(f"LiveChatCore initialized for video: {video_id}")
 
@@ -550,6 +551,17 @@ class LiveChatCore:
                 self._log_to_user_file(message)
             if message.get("_capture_only") is True:
                 return
+
+            o2ing_mon = getattr(self, "o2ing_monitor", None)
+            if o2ing_mon is not None and display_message:
+                try:
+                    o2ing_mon.observe_live_text(
+                        display_message,
+                        source="livechat",
+                        is_operator_or_mod=bool(is_moderator or is_owner),
+                    )
+                except Exception as _o2_msg_exc:
+                    logger.debug(f"[O2ING] Livechat artifact observation skipped: {_o2_msg_exc}")
             
             # Log the message
             logger.debug(f"[{author_name}]: {display_message}")

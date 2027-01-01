@@ -1,3 +1,7 @@
+## 2026-12-31 — Non-blocking `O2ing` livechat & heartbeat integration (`YT-BLOOD-S05`)
+
+Covered `LiveChatCore.process_message` real-time vs. `_capture_only` O2ing command/artifact forwarding and `YouTubeDAEHeartbeat._write_telemetry` `"o2ing_evidence_monitor"` snapshot emission in `modules/ai_intelligence/o2ing_evidence_monitor/tests/test_o2ing_daemon_integration.py`, plus full livechat regression verification. WSP 5, 22, 91, 97.
+
 ## 2026-12-28 — Idle `/post/<id>/comments/inbox` subpage stall rectification vs. active draft retention (`YT-DAE-S19`)
 
 Covered `rectify_safe_studio_stall` Case D (`returned_from_idle_studio_subpage` vs. `studio_subpage_dialog_or_draft_active`) in `modules/communication/video_comments/tests/test_s19_comment_engagement_and_memory.py` and verified zero regression across `test_s13_comments_memex_trump_quiz.py` and `test_engagement_runner_lifecycle.py`. WSP 5, 15, 22, 97.

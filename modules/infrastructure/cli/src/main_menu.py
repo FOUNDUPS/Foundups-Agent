@@ -123,6 +123,7 @@ def run_main_menu(
     parser.add_argument('--git', action='store_true', help='Run GitPushDAE once (autonomous git push + social posting)')
     parser.add_argument('--git-daemon', action='store_true', help='Run GitPushDAE continuously (daemon mode)')
     parser.add_argument('--youtube', action='store_true', help='Monitor YouTube only')
+    parser.add_argument('--o2ing', action='store_true', help='Start YouTube DAE in explicit synchronized O2ing evidence mode')
     parser.add_argument('--holodae', '--holo', action='store_true', help='Run HoloDAE (Code Intelligence & Monitoring)')
     parser.add_argument('--amo', action='store_true', help='Run AMO DAE (Autonomous Moderation Operations)')
     parser.add_argument('--smd', action='store_true', help='Run Social Media DAE (0102 Autonomous)')
@@ -328,7 +329,7 @@ def run_main_menu(
         if skip:
             print(f"[SKIP] Known false positive: youtube_dae :: {skip.get('reason','')}")
             return
-        asyncio.run(monitor_youtube(disable_lock=args.no_lock))
+        asyncio.run(monitor_youtube(disable_lock=args.no_lock, enable_o2ing=bool(getattr(args, 'o2ing', False))))
     elif args.holodae:
         skip = should_skip("holodae")
         if skip:

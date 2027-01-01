@@ -1,5 +1,15 @@
 # Headless Video Orchestrator TestModLog
 
+## 2026-12-31 — `Blood v0.0.26` Pilot #8 (`O2ing` multi-window causal verifier & 7-layer glyph/silence-gate scanner — `O2ING-SIGNAL-ARTIFACT-20261227#S04`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py modules/ai_intelligence/o2ing_evidence_monitor/tests -v` + WSL2 `blood test --engine vm`
+Scope: `23/23` `blood test --engine vm` proofs/suites (`O2ingCausalWindowModel` `Verdict.Proved` + `invent_cause_mutant` mutation break gate + glyph/silence disambiguation) and 80-trial randomized WASM <-> Python differential parity across `wasm/yt_dae_kernel.wasm` (`36,065` bytes, SHA-256 `23297ba85e23...`, `0` host imports).
+
+## 2026-12-31 — `Blood v0.0.26` Pilot #7 (`O2ing` causal layer localizer & `rESP` UTF-8 artifact scanner — `YT-BLOOD-S05`)
+
+Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py modules/ai_intelligence/o2ing_evidence_monitor/tests -v` + WSL2 `blood test --engine vm`
+Scope: `20/20` `blood test --engine vm` proofs/suites (`O2ingLocalizeModel` `Verdict.Proved` + `misattribute_clean_network_mutant` mutation gate + `yt_dae_o2ing_artifact_scan` checks) and 90-trial randomized WASM <-> Python differential parity across `wasm/yt_dae_kernel.wasm` (`30,013` bytes, SHA-256 `b6947c46eeff...`, `0` host imports).
+
 ## 2026-12-31 — `Blood v0.0.26` Pilot #6 (`012` Digital Twin random cooldown & circadian kernel) + `u32::MAX` RSI parity suite (`YT-BLOOD-S04`)
 
 Command: `python -B -m pytest modules/communication/headless_video_orchestrator/tests/test_blood_wasm_kernel.py -v` + WSL2 `blood test --engine vm`
