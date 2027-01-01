@@ -14,6 +14,20 @@ and 35 additional inert source/native checks. No real provider, browser,
 credential or callback was used. Exact-commit/hosted checks and real-channel
 qualification remain separate gates.
 
+Existing regression suites `test_oauth_no_silent_fallback.py`,
+`test_operator_upload_policy.py` and `test_youtube_publisher_boundary.py`:
+118 passed in 9.89s, exit 0, under a separate sealed `-I -B` native child
+with a 180-second deadline. Real environment reads and external effects were
+denied. No source/test bytes changed. The CI job includes these suites.
+
+Initial hosted runs exposed floating-point cancellation at the callback budget
+boundary and a Linux test fixture missing the simulated Windows creation flag.
+The callback now caps its SDK timeout to the validated original budget; four
+deterministic budget/expiry cases cover the defect. The Windows-only runtime
+requirement is preserved; the portable fixture explicitly supplies the flag.
+Independent replay of the revised eight-suite CI step: 284 passed, 2 platform
+skips, 21.52s. Hosted revalidation on the corrected commit remains required.
+
 Command profile: vetted Python -I -B; pytest -q -c os.devnull --noconftest
 --import-mode=importlib -p no:cacheprovider -p pytest_asyncio.plugin; selected
 test_channel_credentials.py, test_channel_reconnect.py,

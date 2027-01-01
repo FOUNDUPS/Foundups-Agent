@@ -37,7 +37,7 @@ def _prompt_lease(key, env):
         guard.release()
 
 
-def _consent(index, client, scopes, env, deadline, admit):
+def _consent(index, client, scopes, env, deadline, admit, *, timeout_seconds):
     # Resolve through the existing Chrome / Edge owner. The installed SDK calls
     # webbrowser.get(browser).open; pass a quoted argv template, never a shell.
     role, executable = resolve_browser_for_set(index)
@@ -53,7 +53,9 @@ def _consent(index, client, scopes, env, deadline, admit):
     # fallback diagnostics and callback query parameters out of its pipes.
     with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
         admit()
-        remaining = math.ceil(deadline - time.monotonic())
+        # Floating-point cancellation can make the first interval slightly
+        # larger than the approved budget. Keep the original hard deadline.
+        remaining = min(timeout_seconds, math.ceil(deadline - time.monotonic()))
         _require(remaining > 0, "deadline_elapsed")
         return flow.run_local_server(
             host="localhost", bind_addr="127.0.0.1", port=port,
@@ -92,7 +94,8 @@ def authorize_isolated_channel(channel_key, expected_channel_id, token_path, *,
                 admit()
                 _require(not os.path.lexists(target), "target_exists")
 
-            creds = _consent(index, client, scopes, env, deadline, before_browser)
+            creds = _consent(index, client, scopes, env, deadline, before_browser,
+                             timeout_seconds=timeout_seconds)
             admit()
             service = _checked_service(creds, client, scopes, expected_channel_id, admit, new=True)
             service.close()

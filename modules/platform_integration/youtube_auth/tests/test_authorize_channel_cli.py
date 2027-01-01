@@ -83,6 +83,8 @@ def test_parent_projects_only_pinned_configuration_and_existing_broker(cli, tmp_
         "--stop-file", args.stop_file]
     monkeypatch.setattr(cli.sys, "argv", ["authorize_channel.py", *original])
     monkeypatch.setattr(cli, "qualified_runtime", lambda *a: Path(sys.executable))
+    # This fixture simulates a qualified Windows runtime on either CI host.
+    monkeypatch.setattr(cli.subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
     (tmp_path / ".env").write_text("YOUTUBE_SCOPES=existing\n", encoding="utf-8")
     monkeypatch.setenv("CHROME_PATH", "AMBIENT_NOT_APPROVED")
     monkeypatch.setenv("UNRELATED_PRIVATE_VALUE", "not-exported")
@@ -116,6 +118,7 @@ def test_parent_projects_only_pinned_configuration_and_existing_broker(cli, tmp_
     argv, options = calls[0]
     assert argv[1:3] == ["-I", "-B"] and argv[-1] == "--child"
     assert options["timeout"] == 185 and options["shell"] is False
+    assert options["creationflags"] == 0x08000000
     projected = options["env"]
     assert "CHROME_PATH" not in projected and "UNRELATED_PRIVATE_VALUE" not in projected
     assert projected["PYTHON_DOTENV_DISABLED"] == "1"

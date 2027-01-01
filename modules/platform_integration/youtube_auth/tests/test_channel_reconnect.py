@@ -161,6 +161,29 @@ def test_timeout_after_callback_prevents_identity_or_persistence(kit, monkeypatc
     assert not kit.target.exists() and kit.calls.build == []
 
 
+@pytest.mark.parametrize("budget,now", [(180, 76.013), (23, 9.072), (1, 1.003)])
+def test_callback_rounding_never_exceeds_the_approved_budget(kit, monkeypatch, budget, now):
+    # Subtracting these floating-point timestamps can round just above an integer.
+    monkeypatch.setattr(kit.reconnect.time, "monotonic", lambda: now)
+    assert authorize(kit, timeout_seconds=budget)["status"] == "bound"
+    assert len(kit.flow_calls) == 1
+    assert 0 < kit.flow_calls[0]["timeout_seconds"] <= budget
+
+
+def test_deadline_expiring_before_browser_does_not_start_callback(kit, monkeypatch):
+    now = [76.013]
+    factory = kit.reconnect.InstalledAppFlow.from_client_config
+    monkeypatch.setattr(kit.reconnect.time, "monotonic", lambda: now[0])
+    def elapsed(*args, **kwargs):
+        flow = factory(*args, **kwargs)
+        now[0] += 1.000001
+        return flow
+    monkeypatch.setattr(kit.reconnect.InstalledAppFlow, "from_client_config", elapsed)
+    with pytest.raises(kit.cc.ChannelReconnectBlocked, match="deadline_elapsed"):
+        authorize(kit, timeout_seconds=1)
+    assert kit.flow_calls == [] and kit.calls.build == [] and not kit.target.exists()
+
+
 def test_serialized_credentials_cannot_change_verified_identity_binding(kit, monkeypatch):
     info = json.loads(kit.creds.to_json())
     info["token"] = "DIFFERENT_SERIALIZED"

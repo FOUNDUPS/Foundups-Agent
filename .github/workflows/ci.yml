@@ -261,9 +261,34 @@ jobs:
         run: |
           import os
           import sys
+          import tempfile
+          import types
           from pathlib import Path
+          from unittest.mock import MagicMock
+          import dotenv
           import pytest
-          sys.path.insert(0, str(Path.cwd()))
+          root = Path.cwd()
+          sys.path.insert(0, str(root))
+          package = types.ModuleType('modules.platform_integration.youtube_auth')
+          package.__path__ = [str(root / 'modules/platform_integration/youtube_auth')]
+          sys.modules[package.__name__] = package
+          dotenv.load_dotenv = lambda *a, **k: False
+          quota = types.ModuleType('modules.platform_integration.youtube_auth.src.quota_monitor')
+          quota.QuotaMonitor = MagicMock
+          quota.get_available_credential_sets = lambda: [1, 10]
+          sys.modules[quota.__name__] = quota
+          temporary = Path(tempfile.gettempdir())
+          def audit(event, args):
+              if event == 'open' and isinstance(args[0], (str, bytes)):
+                  path = Path(os.fsdecode(args[0])).absolute()
+                  if path.name == '.env':
+                      parts = path.relative_to(temporary).parts
+                      if not any(part.startswith('pytest-') for part in parts):
+                          raise AssertionError('real environment read forbidden')
+              if event in ('socket.__new__', 'socket.connect', 'socket.getaddrinfo',
+                           'subprocess.Popen', 'os.system'):
+                  raise AssertionError('external effect forbidden')
+          sys.addaudithook(audit)
           raise SystemExit(pytest.main([
               '-q', '-c', os.devnull, '--noconftest', '--import-mode=importlib',
               '-p', 'no:cacheprovider', '-p', 'pytest_asyncio.plugin',
@@ -271,7 +296,10 @@ jobs:
               'modules/platform_integration/youtube_auth/tests/test_channel_reconnect.py',
               'modules/platform_integration/youtube_auth/tests/test_channel_store_guard.py',
               'modules/platform_integration/youtube_auth/tests/test_authorize_channel_cli.py',
-              'modules/communication/youtube_shorts/tests/test_isolated_channel_policy.py']))
+              'modules/communication/youtube_shorts/tests/test_isolated_channel_policy.py',
+              'modules/platform_integration/youtube_auth/tests/test_oauth_no_silent_fallback.py',
+              'modules/communication/youtube_shorts/tests/test_operator_upload_policy.py',
+              'modules/communication/youtube_shorts/tests/test_youtube_publisher_boundary.py']))
 
   youtube-operator-command:
     needs: merge-scope-pilot
