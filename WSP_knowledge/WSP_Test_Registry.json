@@ -120,7 +120,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": ""
+      "description": "Check the public manifest and the complete numbered catalog."
     },
     {
       "id": "test::WSP_knowledge::modules_archive::_archived_vibecode_2025_09_19::ai_intelligence::pqn_alignment::tests::test_analysis_ab",
@@ -190,14 +190,12 @@
       "owner": "WSP_knowledge",
       "suite_class": "unit",
       "shard_id": "wsp-knowledge-unit",
-      "capabilities": [
-        "import_path_mutation"
-      ],
+      "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": ""
+      "description": "WSP 81 \u00a72.3 backup checks against the canonical Framework inventory."
     },
     {
       "id": "test::foundups-mcp-p1::servers::holo_index::tests::test_canonical_holo_search",
