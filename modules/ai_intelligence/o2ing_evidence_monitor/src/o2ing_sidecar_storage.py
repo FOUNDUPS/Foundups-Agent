@@ -363,9 +363,19 @@ class O2ingSidecarStore:
             prev_ts: Optional[int] = None
 
             for idx, ev in enumerate(sql_events):
-                if parity_ok and jsonl_events[idx].get("event_sha256") != ev.get("event_sha256"):
-                    parity_ok = False
                 recomputed = compute_event_sha256(ev)
+                if idx < len(jsonl_events):
+                    j_ev = jsonl_events[idx]
+                    j_recomputed = compute_event_sha256(j_ev)
+                    if (
+                        j_ev.get("event_sha256") != ev.get("event_sha256")
+                        or j_ev.get("prev_event_sha256") != expected_prev
+                        or j_recomputed != recomputed
+                    ):
+                        parity_ok = False
+                        chain_ok = False
+                        broken_at = str(ev.get("event_id"))
+                        break
                 if ev.get("prev_event_sha256") != expected_prev or ev.get("event_sha256") != recomputed:
                     chain_ok = False
                     broken_at = str(ev.get("event_id"))

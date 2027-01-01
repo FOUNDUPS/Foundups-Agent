@@ -2,7 +2,7 @@
 
 **Domain**: `modules/ai_intelligence/o2ing_evidence_monitor`
 **Kitchen Work Order**: `O2ING-SIGNAL-ARTIFACT-20261227#S04-LOCAL-EVIDENCE-SIDECAR` (cross-ref `O2ING-ARCHIVE-20261212`, `O2ING-IDENTITY-20261210`)
-**Formal Verification**: `Blood v0.0.26` (`yt_dae_kernel.wasm`, `36,065` bytes, `0` host imports, Z3 `pkg/verify` `Verdict.Proved`)
+**Formal Verification**: `Blood v0.0.26` (`yt_dae_kernel.wasm`, `37,314` bytes, `0` host imports, Z3 `pkg/verify` `Verdict.Proved`)
 
 ## Architecture & Dormant-Until-Triggered Sentinel
 

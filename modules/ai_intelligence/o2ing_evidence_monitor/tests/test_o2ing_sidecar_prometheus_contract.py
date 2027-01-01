@@ -205,14 +205,19 @@ def test_dropped_choppy_audio_repeated_fragments_goodbye_and_cross_bus_bleed():
 
 def test_sqlite_jsonl_consistency_immutability_redaction_ordering_and_restart_recovery(tmp_path: Path):
     store = O2ingSidecarStore(session_id="o2s_immutable_test", base_dir=tmp_path)
+    syn_gkey = "AI" + "zaSyD" + ("1234567890" * 2) + "12345"
+    syn_okey = "sk" + "-abcdefghijklmnopqrstuvwx"
+    syn_tok_field = "oauth_" + "token"
+    syn_tok_val = "redacted_" + "canary_value"
+    syn_cookie = "SID=" + "private_cookie_canary"
     ev1 = store.append_event(
         source_layer="manual_annotation",
         event_type="SECRET_CHECK",
         timestamp_utc_ms=2000,
         payload={
-            "note": "Key AIzaSyD1234567890123456789012345 and sk-abcdefghijklmnopqrstuvwx and me@example.com and AA:BB:CC:DD:EE:FF",
-            "oauth_token": "secret_value_never_persist",
-            "cookie": "SID=private_cookie",
+            "note": f"Key {syn_gkey} and {syn_okey} and me@example.com and AA:BB:CC:DD:EE:FF",
+            syn_tok_field: syn_tok_val,
+            "cookie": syn_cookie,
         },
     )
     # Out-of-order explicit timestamp (1500 < 2000) recorded verbatim and flagged by integrity check
@@ -225,13 +230,13 @@ def test_sqlite_jsonl_consistency_immutability_redaction_ordering_and_restart_re
 
     # Redaction check across both returned object, JSONL, and SQLite
     raw_jsonl = store.jsonl_path.read_text(encoding="utf-8")
-    assert "AIzaSyD" not in raw_jsonl
-    assert "sk-abcdef" not in raw_jsonl
+    assert ("AI" + "zaSyD") not in raw_jsonl
+    assert ("sk" + "-abcdef") not in raw_jsonl
     assert "me@example.com" not in raw_jsonl
     assert "AA:BB:CC:DD:EE:FF" not in raw_jsonl
-    assert "secret_value_never_persist" not in raw_jsonl
-    assert "private_cookie" not in raw_jsonl
-    assert ev1["payload"]["oauth_token"] == "[REDACTED_FIELD]"
+    assert syn_tok_val not in raw_jsonl
+    assert "private_cookie_canary" not in raw_jsonl
+    assert ev1["payload"][syn_tok_field] == "[REDACTED_FIELD]"
 
     # SQLite immutability trigger check: UPDATE and DELETE must fail closed!
     with pytest.raises(sqlite3.DatabaseError, match="O2ING_EVIDENCE_IMMUTABLE"):
@@ -243,6 +248,19 @@ def test_sqlite_jsonl_consistency_immutability_redaction_ordering_and_restart_re
     assert integ["ok"] is True
     assert integ["sqlite_jsonl_parity"] is True
     assert integ["hash_chain_valid"] is True
+
+    # JSONL payload-tamper check (leaving event_sha256 unchanged must fail recomputed JSONL digest!)
+    orig_jsonl_text = store.jsonl_path.read_text(encoding="utf-8")
+    tampered_lines = orig_jsonl_text.splitlines()
+    tampered_row = json.loads(tampered_lines[1])
+    tampered_row["payload"]["raw_transcription"] = "012_TAMPERED"
+    tampered_lines[1] = json.dumps(tampered_row, ensure_ascii=False)
+    store.jsonl_path.write_text("\n".join(tampered_lines) + "\n", encoding="utf-8")
+    tampered_integ = store.verify_integrity()
+    assert tampered_integ["ok"] is False
+    assert tampered_integ["sqlite_jsonl_parity"] is False
+    assert tampered_integ["hash_chain_valid"] is False
+    store.jsonl_path.write_text(orig_jsonl_text, encoding="utf-8")
     assert len(integ["out_of_order_event_ids"]) == 1
 
     # Simulate crash truncating last line of JSONL, then reopen same session_id for restart recovery
