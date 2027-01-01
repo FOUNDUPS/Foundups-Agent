@@ -1,5 +1,10 @@
 # Digital Twin Tests - TestModLog
 
+## 2027-01-01 — RedDog voice response policy
+
+Six synthetic cases extend the shared JavaScript/Python fixture to cover floor controls, missing transcripts, ordinary questions, exact case and stale turns. WSP 22, 73, 97.
+
+
 ## 2026-11-16 — Offline VoiceLoRATrainer security, direct-loader admission, masking, and split suite
 
 - Command (focused): `PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -B -m pytest -q -p no:cacheprovider modules/ai_intelligence/digital_twin/tests/test_lora_trainer.py`

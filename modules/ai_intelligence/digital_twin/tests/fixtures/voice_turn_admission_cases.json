@@ -1,5 +1,86 @@
 [
   {
+    "name": "hold_before_adapter_latches",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 8,
+      "activeEpoch": 8,
+      "lastAdmittedEpoch": 7,
+      "text": "Hold.",
+      "explicitTask": false
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "listen_without_acknowledgment",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 8,
+      "activeEpoch": 8,
+      "lastAdmittedEpoch": 7,
+      "text": "listen",
+      "explicitTask": false
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "missing_transcript_with_identity_label",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 8,
+      "activeEpoch": 8,
+      "lastAdmittedEpoch": 7,
+      "speakerLabel": "Synthetic Guide",
+      "explicitTask": false
+    },
+    "action": "SILENT"
+  },
+  {
+    "name": "hold_inside_a_question",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 8,
+      "activeEpoch": 8,
+      "lastAdmittedEpoch": 7,
+      "text": "What does hold mean?",
+      "explicitTask": false
+    },
+    "action": "CONVERSATION",
+    "effect_ceiling": "NONE"
+  },
+  {
+    "name": "new_exact_request_after_interruption",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 8,
+      "activeEpoch": 8,
+      "lastAdmittedEpoch": 7,
+      "text": "Say AfFiRmAtIvE.",
+      "explicitTask": false
+    },
+    "action": "LITERAL",
+    "text": "AfFiRmAtIvE"
+  },
+  {
+    "name": "identity_label_cannot_revive_stale_exact_request",
+    "snapshot": {
+      "phase": "final",
+      "held": false,
+      "epoch": 8,
+      "activeEpoch": 9,
+      "lastAdmittedEpoch": 7,
+      "text": "Output 0",
+      "speakerLabel": "Synthetic Guide",
+      "explicitTask": false
+    },
+    "action": "SILENT"
+  },
+  {
     "name": "speech_active_never_dispatches",
     "snapshot": {
       "phase": "speaking",

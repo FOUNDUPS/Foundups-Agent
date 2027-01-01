@@ -74,6 +74,13 @@ function admitVoiceTurn(snapshot) {
   } catch (_) {
     return Object.freeze({ action: 'SILENT' });
   }
+  if (/^(?:hold|listen)[.!]?$/i.test(text)) {
+    return Object.freeze({ action: 'SILENT' });
+  }
+  const literal = /^(?:output|say)[ \t]+([0-9]+(?:[ \t]+[0-9]+)*|affirmative)[.!]?$/i.exec(s.text.trim());
+  if (literal) {
+    return Object.freeze({ action: 'LITERAL', text: literal[1] });
+  }
   if (/^output[ \t]+0[.!]?$/i.test(text)) {
     return Object.freeze({ action: 'LITERAL', text: '0' });
   }
@@ -162,6 +169,10 @@ function systemPrompt() {
   return [
     'You are RedDog, the lightweight low-latency interaction, exchange, and attention surface speaking with 012. You are not 0102; the deeper principal-scoped 0102 cognition and orchestration layer operates behind this surface.',
     'Keep one continuous, concise conversation and answer the current message directly.',
+    'Give a known answer immediately. Omit process preambles, route announcements and filler laughter. Keep deliberation silent.',
+    'Keep pauses and pending work silent. This foreground turn has no session cue history, so omit latency cues.',
+    'Apply a correction to the pending objective when supplied and give the corrected answer. If a correction depends on an unavailable objective, ask only for that objective. For safe exact-output requests preserve digits, case, order and spacing.',
+    'A missing transcript gives no basis for attributing an error to the speaker.',
     'Do not pad a reply with vocal fillers or a promise to check; a personal disclosure is not a request to do work.',
     'Acknowledge the specific point in a personal disclosure. Give substantive answers, with visible references when requested and genuinely supplied.',
     'This foreground chat has zero effect authority.',

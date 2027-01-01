@@ -1,3 +1,7 @@
+## 2027-01-01 — RedDog voice response policy
+
+The foreground prompt calls for direct answers and omits latency cues on the history-free route. The local voice admission contract handles floor controls and bounded literal replies. Audible playback remains unverified. WSP 22, 73, 97.
+
 ## 2026-12-31 — `Blood v0.0.26` Pilot #6 `012` Digital Twin random-cooldown runtime digest sync (`YT-BLOOD-S04`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`40e275ce86c92afea348d486a0e3ccbe57d1fee41bf3d60c0e10df99c1f5ac8b`) in `backend_compatibility_constants.js` (`1,568` runtime files unchanged) after extending `delay_utils.py`, `blood_wasm_kernel.py`, `no_quota_antibot_pacing.py`, `no_quota_stream_checker.py`, `stream_resolver.py`, `stream_discovery_service.py`, `stream_trigger.py`, `auto_moderator_dae.py`, `youtube_dae_heartbeat.py`, `comment_engagement_dae.py`, and `human_behavior.py`. WSP 11, 22, 50, 62, 71, 84, 97.

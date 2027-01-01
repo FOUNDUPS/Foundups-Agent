@@ -1,5 +1,10 @@
 # Digital Twin Module - Modification Log
 
+## 2027-01-01 — RedDog voice response policy
+
+The Python voice admission contract suppresses standalone hold/listen transcripts and preserves digit groups or the requested case of “affirmative” for literal replies. The existing floor and replay checks run first. WSP 22, 73, 97.
+
+
 ## YouTube evidence boundary — 2026-12-24
 
 Updated the roadmap for cross-channel source lookup and timed retrieval. No Digital Twin ingestion, training or publication is asserted by a clip review.

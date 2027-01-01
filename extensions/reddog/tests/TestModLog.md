@@ -1,3 +1,7 @@
+## 2027-01-01 — RedDog voice response policy
+
+The conversation policy suite checks foreground prompt selection and synthetic turn order. A stable speaker label cannot revive stale output. The current input carries a supplied correction through prompt selection. WSP 22, 73, 97.
+
 ## 2026-12-29 — `studio_ask_indexer.py` WSP 62 decomposition `1568`-member backend closure boundary (`YT-BLOOD-S03`)
 
 Updated `test_backend_compatibility_contract.js` runtime-count boundary fixture (`1568` admitted / `1569` rejected) and verified `node extensions/reddog/tests/run_reddog_test_tier.js fast` passes. WSP 5, 22, 50, 62, 97.

@@ -129,6 +129,14 @@ def admit_voice_turn(snapshot: object) -> dict[str, object]:
         text = _normalized_operator_text(snapshot.get("text"))
     except ValueError:
         return {"action": "SILENT"}
+    if re.fullmatch(r"(?:hold|listen)[.!]?", text, re.I):
+        return {"action": "SILENT"}
+    literal = re.fullmatch(
+        r"(?:output|say)[ \t]+([0-9]+(?:[ \t]+[0-9]+)*|affirmative)[.!]?",
+        snapshot["text"].strip(), re.I | re.ASCII,
+    )
+    if literal:
+        return {"action": "LITERAL", "text": literal.group(1)}
     if re.fullmatch(r"output[ \t]+0[.!]?", text, re.I):
         return {"action": "LITERAL", "text": "0"}
     if snapshot.get("explicitTask") is not True:

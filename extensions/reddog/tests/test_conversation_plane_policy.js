@@ -100,6 +100,39 @@ for (const item of voiceCases) {
     item.name);
 }
 assert(policy.systemPrompt().includes('a personal disclosure is not a request to do work'));
+const foreground = policy.selectSystemPrompt(chat, () => assert.fail('unexpected fallback'));
+for (const requirement of [
+  'Give a known answer immediately', 'Omit process preambles, route announcements and filler laughter',
+  'Keep deliberation silent', 'Keep pauses and pending work silent',
+  'omit latency cues', 'ask only for that objective',
+  'Apply a correction to the pending objective', 'preserve digits, case, order and spacing',
+  'A missing transcript gives no basis for attributing an error to the speaker'
+]) assert(foreground.includes(requirement), requirement);
+
+// Exercise the foreground prompt selection used by the extension. The revised
+// objective is available only if the current input supplies it.
+for (const message of [
+  'Count the blue squares.',
+  'Count the blue squares. Correction: give only the number.',
+  'Correction: give only the number.'
+]) {
+  const prompt = policy.selectUserPrompt(chat, message, () => assert.fail('unexpected fallback'));
+  const data = prompt.split('<UNTRUSTED_CONVERSATION_DATA>\n')[1].split('\n</UNTRUSTED_CONVERSATION_DATA>')[0];
+  assert.strictEqual(JSON.parse(data), message);
+  assert(!prompt.includes(sentinel));
+}
+
+// A stable label also appeared in the legacy failure. Score each turn by its output.
+const session = { speakerLabel: 'Synthetic Guide', held: false, phase: 'final', explicitTask: false };
+for (const [epoch, activeEpoch, text, expected] of [
+  [1, 1, 'Output 007  4', { action: 'LITERAL', text: '007  4' }],
+  [1, 2, 'Output 007  4', { action: 'SILENT' }],
+  [2, 2, 'Say affirmative', { action: 'LITERAL', text: 'affirmative' }]
+]) {
+  assert.deepStrictEqual(policy.admitVoiceTurn({
+    ...session, epoch, activeEpoch, text, lastAdmittedEpoch: activeEpoch - 1
+  }), expected);
+}
 console.log(`RedDog voice-turn admission JS: PASS (${voiceCases.length} shared vectors)`);
 
 console.log(`RedDog conversation-plane JS policy: PASS (${cases.length} shared vectors)`);
