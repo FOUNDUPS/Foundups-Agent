@@ -1,3 +1,38 @@
+## 2027-01-01 — Approved public attachment context
+
+TESTED_LOCAL. Campaign, uploader boundary and SOCIAL adapter suites passed
+281 tests and 17 subtests. Temporary SQLite, Google SDK requests and mock
+transports covered an edited title, hashtagged description, reordered duplicate
+tags, 146 synthetic timed cues, an existing automatic track, thumbnail metadata,
+grant and source changes, drift after TLS connection and during inventory,
+and lost responses replayed across private and public actions. The verified
+parent remained unchanged. No live requests or hosted database writes.
+
+## 2027-01-01 — Private video asset contract
+
+TESTED_LOCAL. Campaign, uploader boundary and SOCIAL adapter suites passed
+227 tests and 17 subtests with two disabled-plugin asyncio configuration
+warnings. Temporary SQLite and the installed Google SDK with mock GET and
+POST transports covered one winner, a preserved automatic track, changed
+grants, identity and source checks, request mutation, missing or contradictory
+echoes, canonical VTT equivalence, pending readback and no retry on 401,
+403, redirect, server error or lost connection. Connection-time changes to
+STOP, expiry, privacy, account and inventory produced zero POSTs. Error cases
+retain only bounded provider status and recognized reasons. No live provider access.
+WSP 10, 22, 50, 71, 91 and 97.
+
+## 2027-01-01 — Disclosure evidence and private recovery
+
+TESTED_LOCAL. The campaign, uploader boundary and SOCIAL adapter suites passed
+169 tests and 17 subtests with plugin autoload disabled, --noconftest,
+--import-mode=importlib and -p no:cacheprovider. Two asyncio configuration
+warnings remained. Real temporary SQLite covers pre-migration data, binding
+conflicts, one concurrent winner and immutable true, false or missing evidence.
+Mock providers cover revocation, post-claim mutation, conditional failure,
+interrupted readback, distinct ETags, changed status between reads and
+status preservation. No live calls or publication.
+WSP 10, 22, 50, 71, 91 and 97.
+
 ## 2026-12-26 — `012` Digital Twin Facebook, X & LinkedIn video social announcer (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
 
 - Added `test_video_social_announcer_and_facebook.py` (4 offline cases): `compose_012_digital_twin_announcement` channel-authentic `012` Digital Twin voice, `0:00` chapters, and `<= 280`-char X truncation; `channels_config.json` / `channel_routing.json` `UnDaoDu` LinkedIn `68706058` & `enable_facebook: true` verification; `UnifiedFacebookInterface` Meta Graph Page API + tab-isolated `HumanBehavior` Selenium fallback + duplicate prevention; and `TabIsolatedLinkedInPoster` + `TabIsolatedXPoster` + `VideoSocialAnnouncementQueue` release-time hold & due-time dispatch preserving YouTube Studio's active tab handle untouched.
@@ -290,3 +325,28 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirna
   - Confirms `SocialMediaDAE.stop()` interrupts the cadence wait instead of waiting out the full sleep.
   - Confirms the launch wrapper exposes a live Social Media DAE instance that can be stopped through the broker hook.
   - Confirms `main.bootstrap_runtime_dae_launches()` registers `social_media` with a real `stop_callable`.
+
+## 2027-01-01 — Video launch offline acceptance
+
+TESTED_LOCAL on base444bfa2 plus campaign overlay: focused campaign, uploader
+boundary and SOCIAL adapter selection returned80passed plus17subtests, with two
+existing async-plugin configuration warnings. Temporary SQLite/descriptor hashing
+and fake providers cover unknown/no-retry, concurrent claims, account/source
+binding, final approval/STOP revocation, processed metadata/disclosure,
+continuation, and past-schedule/missing-source recovery. No live delivery proved.
+
+The broader Windows verified-X selection returned59passed,2failed: temporary
+SQLite cleanup WinError32 and existing network-denial interception of Windows
+asyncio socketpair. This is not a passing regression result; Linux CI is required.
+WSP00/10/11/15/22/50/71/84/91/97.
+
+Final independent focused acceptance after one-use guards, host path/store pins and per-chunk gates:94passed plus17subtests. No live provider actions by these tests.
+
+## 2027-01-01 — Consumer pins for campaign runtime
+
+CI backend binding tests rejected two old manifest pins. Bound extension consumer
+and independent Python assertion to canonical b74794ca787b0f3a4c4ae3f3df49fbb89a64a916a7a000019933fedba66010c5.
+One added leaf requires1569 files: Node boundary accepts1569 and refuses1570.
+Byte/bundle caps, hash verification and scanner rules remain unchanged. Existing
+Node compatibility contract passed. Full CI/main acceptance separate.
+WSP10/22/50/71/84/97.

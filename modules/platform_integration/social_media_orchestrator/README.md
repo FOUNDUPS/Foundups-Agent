@@ -1,5 +1,17 @@
 # Social Media Orchestrator
 
+The [one-shot video campaign route](docs/VIDEO_CAMPAIGN.md) extends the existing
+SOCIAL dispatcher with inert preview, exact host admission, official YouTube
+long-form upload and durable source/account deduplication. A separately
+approved `confirm_disclosure` operation can recover missing write evidence
+for one existing private, unscheduled video without uploading again. Separate
+approvals can attach English WebVTT and a JPEG thumbnail to that verified
+video. If the owner has already made it public, use `attach_public_captions`
+or `attach_public_thumbnail` with a separately approved current snapshot.
+Keep the original private upload manifest. Use `reconcile_assets` to check
+receipts without another write. Verify the served image separately. Other destinations
+remain individually held until their transport and permissions are qualified.
+
 ## `012` Digital Twin Video Release Announcer (`LinkedIn`, `X`, `Facebook`) — 2026-12-26
 
 `src.facebook_anti_detection_poster`, `src.unified_facebook_interface`, `src.social_tab_adapters`, and `src.video_social_announcer` (wired into `scripts.launch.SocialMediaDAE.run`) announce new YouTube DAE / Video Lab releases across `LinkedIn`, `X` (`Twitter`), and `Facebook` using `012` Digital Twin voice (`WSP 73`) and `HumanBehavior` (`Bezier` curves + `012` burst-cadence typing):

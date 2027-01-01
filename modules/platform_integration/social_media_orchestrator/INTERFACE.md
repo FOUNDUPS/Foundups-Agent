@@ -7,6 +7,29 @@
 
 ## Public API
 
+### Source-bound video campaigns
+
+`src.content.video_campaign.execute_video_campaign(params)` is routed by existing
+`social campaign video_launch`. [VIDEO_CAMPAIGN.md](docs/VIDEO_CAMPAIGN.md)
+defines the manifest, admissions and receipts for preview, execute, reconcile
+and separately approved `confirm_disclosure`. `PublicationStore.campaign_lookup`,
+`campaign_claim` and `campaign_begin` own the durable asset/account binding.
+`campaign_record_upload` binds the returned ID and disclosure echo.
+`campaign_begin_disclosure` and `campaign_record_disclosure` admit one
+status-only confirmation and retain its response on the same row.
+`campaign_observe` can record readback but cannot assign an ID or a write echo.
+`attach_captions`, `attach_thumbnail` and `reconcile_assets` keep the original
+manifest. `campaign_asset_lookup`, `campaign_begin_asset` and
+`campaign_asset_observe` bind separate action attempts and acknowledgments to
+the verified private upload in the same database.
+`attach_public_captions` and `attach_public_thumbnail` require distinct
+host-only approval of the already-public video's current copy and status.
+They share the private operations' single-attempt keys and preserve the
+original upload receipt. `reconcile_assets` uses the recorded context.
+Public thumbnail acknowledgment verifies metadata and still requires a
+separate served-image check.
+No new daemon or provider credential interface is introduced.
+
 ### `012` Digital Twin Video Social Announcer & Unified Facebook Interface (`S11`, 2026-12-26)
 
 - **`UnifiedFacebookInterface` (`src/unified_facebook_interface.py`) & `AntiDetectionFacebook` (`src/facebook_anti_detection_poster.py`)**:
