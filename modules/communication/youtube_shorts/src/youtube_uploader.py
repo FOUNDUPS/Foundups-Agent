@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 from urllib.parse import parse_qs, urlsplit
 
-from googleapiclient.http import MediaFileUpload, MediaIoBaseUpload
+from googleapiclient.http import MediaFileUpload
 
 logger = logging.getLogger(__name__)
 
@@ -487,6 +487,8 @@ class YouTubeShortsUploader:
         )
         if type(campaign_guard) is not CampaignAssetGuard:
             raise YouTubeUploadPolicyBlocked("Private attachment requires the admitted guard")
+        from googleapiclient.http import MediaIoBaseUpload
+
         guard = campaign_guard
         video_id, data, snippet = CampaignAssetGuard.prepare(guard, self)
         mime = "image/jpeg" if snippet is None else "application/octet-stream"
