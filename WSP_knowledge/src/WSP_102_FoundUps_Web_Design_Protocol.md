@@ -122,13 +122,14 @@ left. Treat the starting point as position zero, never as an activation.
 
 Worked comparison for the [desktop pad](#8b-fractal-mall-template-checklist):
 1440 × 900 CSS px, pointer at Home center, pad already placed, straight
-segments and no scrolling. Each destination is distinct from the start,
-so the single permitted Jump reaches the one-action lower bound.
+segments between rounded target centers, excluding scroll distance.
+Each destination differs from the start, so each single permitted shortcut
+reaches the one-action lower bound.
 
-| Same destination | Existing path | Jump + | Minimum actions |
+| Same destination | Existing path | Controller shortcut | Minimum actions |
 |---|---:|---:|---:|
-| Equivalent reading in the next lesson | 4 actions · 2,659 px | 1 action · 68 px | 1 |
-| Equivalent objective in the adjacent lesson | 2 actions · 2,402 px | 1 action · 48 px | 1 |
+| Reading in lesson 1 to its counterpart in lesson 2 | Back, Back, lesson 2, reading (4 actions) · 2,659 px | Jump + (1 action) · 68 px | 1 |
+| Oral objective 1 to 2 within lesson 2 | Back, objective 2 (2 actions) · 2,402 px | Right (1 action) · 48 px | 1 |
 
 These are modeled prototype estimates. Recompute from the target layout
 before comparing another template. No human study or runtime acceptance
