@@ -1,3 +1,22 @@
+## 2027-01-01 - Isolated channel credential manifest bindings (PR #2670)
+
+Qualified Gitleaks 8.30.1 reported 40 findings in the generated runtime manifest
+at source head 83cddb5fff7753b2f73d1a9b6cc45e163747f925. The hosted blocking
+scan independently reported the same 40 rule/line pairs. Independent nonauthor
+review verified 39 existing source-checksum renewals (37 generic and two Discord
+rule matches) and one new generic-rule match for the normalized public source
+checksum of channel_credentials.py. All 40 values match Git-tracked normalized
+source bytes. Manifest LF SHA256:
+2dffd852255b0569df18c89773fcb01d6fadea17ac59817a03aa761ee9398b86.
+
+Append only these 40 exact file/rule/line fingerprints, retaining all 7,230 prior
+entries in order, for 7,270 total. Sorted compact append-list SHA256:
+631d6421949f46de2630cf05ad32966f96162889dc7a1c74d0a1ccebc6ece039.
+Scanner rules, exclusions, fingerprint logic and workflow gates are unchanged.
+The introduced-history match at this head is the same new source checksum and
+uses the same exact fingerprint. A fresh hosted tree/history scan remains
+required on the resulting head.
+
 ## 2026-12-31 — RedDog backend manifest digest renewal (`YT-BLOOD-S04` Blood Pilot #6 `012` random cooldowns & anti-bot fixes)
 
 Updates existing runtime owners across `shared_utilities/delay_utils.py`, `headless_video_orchestrator/src/blood_wasm_kernel.py`, `stream_resolver`, `livechat`, `video_comments`, `foundups_selenium`, and `main.py` (`1,568` runtime files unchanged), advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `4d5b091c44a38e16382a7567016f26f71660e11e92298c46fad7ff438da775dc` (`origin/main` `b198c35a15`) to `f92262a8acfea697bd11626058bb44909b4fff516128510a39dfbc6501d7b5b0` (canonical digest `40e275ce86c92afea348d486a0e3ccbe57d1fee41bf3d60c0e10df99c1f5ac8b`). All 39 flagged public source-path/checksum lines (37 generic-rule and two Discord-rule findings) are byte-identical to `origin/main` at the exact same line numbers; introduced commit history has zero findings. Appended only those 39 exact whole-file/rule/line renewals to `reviewed-findings.json` (`6995` -> `7034` total; sorted compact JSON SHA-256 `9c15cbae7a0a67067dc3a11ed0ad1255110338b9662a543c8e71cecd0ef00a01`). No scanner rules, exclusions, or workflow gates changed.

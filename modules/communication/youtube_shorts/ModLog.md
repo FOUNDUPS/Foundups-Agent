@@ -1,5 +1,14 @@
 # YouTube Shorts AI Generator - ModLog
 
+## 2027-01-01 — Opt-in isolated receiving-channel binding
+
+WSP 11, 22, 50, 71, 84 and 97. The existing uploader accepts a separate
+channel-specific token selector for Move2Japan, UnDaoDu and Antifa FM. An exact
+channel pin and immutable selector context are required on both service load
+and uploader readback. Invalid or changed selectors fail without shared-set
+fallback; acquired failed services close. Unset selectors preserve legacy policy
+and the existing Foundups path. Synthetic routing tests cover both branches.
+
 ## 2027-01-01 — Public video attachment guard
 
 WSP 11, 22, 50, 71, 84 and 97. The existing one-send uploader accepts the

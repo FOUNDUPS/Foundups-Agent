@@ -124,6 +124,15 @@ uploader = YouTubeShortsUploader(channel="foundups-mall")
 
 Construction pins a channel role to one credential set and verifies the authorized YouTube channel before any upload. `foundups-mall`, `us_story_time`, and `antifafm` require exact channel-ID environment pins (`YT_UPLOAD_CHANNEL_ID_*`); `antifafm` additionally enforces canonical channel `UCVSmg5aOhP4tnQ9KFUg97qA` so neither a missing pin nor relabeling `YT_UPLOAD_CHANNEL_ID_ANTIFAFM` to FoundUps `UCSNTUXjAgpd4sgWYP0xoJgw` can pass. `YT_UPLOAD_CREDENTIAL_SET_ANTIFAFM` selects a dedicated positive OAuth set for `antifafm`.
 
+Opt-in `YT_UPLOAD_ISOLATED_TOKEN_FILE_MOVE2JAPAN`, `_UNDAODU` and `_ANTIFAFM`
+select the auth owner's isolated channel binding instead. An exact corresponding
+`YT_UPLOAD_CHANNEL_ID_*` pin is required. The path and ID remain fixed across
+service load and uploader readback. Empty selectors, injected service factories,
+mixed legacy set selectors and changed context fail closed. The uploader never
+starts consent or falls back to shared sets when this selector is present.
+Unset selectors retain the legacy behavior. Reconnect is a separate bounded
+auth-owner command; it does not authorize or perform publication.
+
 #### `publish_video(...) -> YouTubePublishResult` & `schedule_short(...)`
 
 `YouTubePublishResult.contains_synthetic_media_echo` is the Boolean returned
