@@ -421,6 +421,241 @@ def assets(campaign, monkeypatch, tmp_path):
     return d
 
 
+def _approve_public_asset(d, operation="attach_captions"):
+    d.approve(operation)
+    d.video["status"]["privacyStatus"] = "public"
+    d.video["snippet"]["title"] = "Owner's current title"
+    snippet = d.video["snippet"]
+    snapshot = {"provider_id": _VIDEO, "account_id": _CHANNEL, "title": snippet["title"],
+                "description": snippet["description"], "tags": sorted(snippet["tags"]), "status": d.video["status"]}
+    grant = d.grant
+    grant.pop("website_readback_ref")
+    grant.pop("spoken_hostname_readback_ref")
+    grant["allowed_action"] = operation.replace("attach_", "attach_public_")
+    grant["public_asset"] = {
+        "authority_ref": "operator-approved-public-accessibility-and-image",
+        "asset_sha256": d.parent["asset_sha256"], "payload_hash": d.parent["payload_hash"],
+        "parent_receipt_sha256": d.c.owner.digest(json.loads(d.parent["receipt_json"])),
+        "snapshot_sha256": d.c.owner.digest(snapshot)}
+    d.c.approval_path.write_text(json.dumps(grant), encoding="utf-8")
+    return grant["allowed_action"]
+
+
+def test_public_assets_preserve_owner_edit_and_private_history(assets, monkeypatch):
+    d = assets
+    immutable = deepcopy(d.pkg)
+    d.video["snippet"]["description"] += "\n\n#Foundups #AIAgents #OpenSource #Bitcoin #DistributedCompute"
+    d.video["snippet"]["tags"] = ["Edited", "Tag", "Edited"]
+    action = _approve_public_asset(d)
+    d.video["snippet"]["tags"] = ["Tag", "Edited", "Edited"]
+    monkeypatch.delenv("YT_ALLOW_SCHEDULED_PUBLISH_AT")
+    original = deepcopy(d.video)
+    automatic = deepcopy(d.tracks)
+    def timestamp(ms):
+        return f"00:{ms // 60000:02d}:{ms // 1000 % 60:02d}.{ms % 1000:03d}"
+    cues = [f"{i + 1}\n{timestamp(i * 3000)} --> {timestamp((i + 1) * 3000 if i < 145 else 447943)}\nLine {i}"
+            for i in range(146)]
+    d.received = ("WEBVTT\n\n" + "\n\n".join(cues) + "\n").encode()
+    d.path.write_bytes(d.received)
+    d.grant["attachment"].update(sha256=hashlib.sha256(d.received).hexdigest(), bytes=len(d.received))
+    d.c.approval_path.write_text(json.dumps(d.grant), encoding="utf-8")
+    caption = d.run(action)
+    assert caption["status"] == "public_captions_verified", caption
+    assert caption["visibility"] == "public" and caption["action"] == action
+    assert d.tracks == automatic + [d.manual]
+    assert d.video == original and d.received in d.writes[0][1]
+    assert d.lookup()["ack_at"] <= d.lookup()["verified_at"]
+    assert d.lookup(action) is None  # no second provider key
+    assert d.run(action)["status"] == "public_captions_verified"
+    assert d.run("attach_captions")["status"] == "attachment_context_conflict"
+    action = _approve_public_asset(d, "attach_thumbnail")
+    result = d.c.owner.run_campaign(d.pkg, d.c.source, d.c.store, action=action, uploader_factory=lambda _: d.uploader)
+    thumb = result["outcomes"][0]
+    assert result["success"] and thumb["status"] == "thumbnail_acknowledged_metadata_verified"
+    assert thumb["visibility"] == "public" and thumb["visual_verification_required"]
+    original["contentDetails"]["hasCustomThumbnail"] = True
+    assert d.video == original and d.jpg == d.writes[1][1]
+    d.c.approval_path.unlink()
+    d.c.source.unlink()
+    d.path.unlink()
+    readback = d.run("reconcile_assets")["assets"]
+    assert readback["attach_captions"]["status"] == caption["status"]
+    assert readback["attach_thumbnail"]["status"] == thumb["status"]
+    assert all(row["visibility"] == "public" for row in readback.values())
+    assert d.pkg == immutable and d.c.store.campaign_lookup(*binding(d.c)) == d.parent
+    assert len(d.writes) == 2
+
+
+@pytest.mark.parametrize("change", [
+    "private_grant", "private_action", "no_context", "authority", "rights", "wrong_grant", "snapshot",
+    "source_hash", "payload", "receipt", "other_video", "other_owner", "other_channel", "private", "unlisted",
+    "scheduled", "processing", "title", "description", "duplicate_tag", "license", "stats", "embed", "disclosure",
+    "audience", "no_audience", "unknown_status", "manual", "thumbnail", "thumbnail_unknown",
+])
+def test_public_attachment_requires_exact_authority_and_current_fields(assets, change):
+    d = assets
+    operation = "attach_thumbnail" if change.startswith("thumbnail") else "attach_captions"
+    action = _approve_public_asset(d, operation)
+    proof, status, snippet = d.grant["public_asset"], d.video["status"], d.video["snippet"]
+    if change == "private_action":
+        action = operation
+    else:
+        {
+            "private_grant": lambda: d.grant.update(allowed_action=operation),
+            "no_context": lambda: d.grant.pop("public_asset"),
+            "authority": lambda: proof.update(authority_ref=" "),
+            "rights": lambda: d.grant.update(rights_ref=""),
+            "wrong_grant": lambda: d.grant.update(allowed_action="attach_public_thumbnail"),
+            "snapshot": lambda: proof.update(snapshot_sha256="e" * 64),
+            "source_hash": lambda: proof.update(asset_sha256="a" * 64),
+            "payload": lambda: proof.update(payload_hash="b" * 64),
+            "receipt": lambda: proof.update(parent_receipt_sha256="c" * 64),
+            "other_video": lambda: d.grant["destinations"][0].update(provider_id="b" * 11),
+            "other_owner": lambda: snippet.update(channelId="other"),
+            "other_channel": lambda: setattr(d, "channel", "other"),
+            "private": lambda: status.update(privacyStatus="private"),
+            "unlisted": lambda: status.update(privacyStatus="unlisted"),
+            "scheduled": lambda: status.update(publishAt="2099-01-01T00:00:00Z"),
+            "processing": lambda: status.update(uploadStatus="uploaded"),
+            "title": lambda: snippet.update(title="Another edit"),
+            "description": lambda: snippet.update(description="changed"),
+            "duplicate_tag": lambda: snippet.update(tags=["Foundups", "Foundups"]),
+            "license": lambda: status.update(license="creativeCommon"),
+            "stats": lambda: status.update(publicStatsViewable=False),
+            "embed": lambda: status.update(embeddable=False),
+            "disclosure": lambda: status.update(containsSyntheticMedia=False),
+            "audience": lambda: status.update(selfDeclaredMadeForKids=True),
+            "no_audience": lambda: status.pop("madeForKids"),
+            "unknown_status": lambda: status.update(unrecognized=True),
+            "manual": lambda: d.tracks.append(d.manual),
+            "thumbnail": lambda: d.video["contentDetails"].update(hasCustomThumbnail=True),
+            "thumbnail_unknown": lambda: d.video["contentDetails"].pop("hasCustomThumbnail"),
+        }[change]()
+    d.c.approval_path.write_text(json.dumps(d.grant), encoding="utf-8")
+    assert d.run(action)["status"] == "held_or_unknown"
+    assert not d.writes and d.lookup(operation) is None
+    assert d.c.store.campaign_lookup(*binding(d.c)) == d.parent
+
+
+@pytest.mark.parametrize("change", [
+    "title", "visibility", "audience", "stats", "description", "tags", "channel", "manual", "thumbnail",
+    "source", "source_at_wait", "grant", "db_receipt", "during_list",
+])
+def test_public_attachment_final_checks_after_wait_and_tls(assets, change, monkeypatch):
+    d = assets
+    operation = "attach_thumbnail" if change == "thumbnail" else "attach_captions"
+    action = _approve_public_asset(d, operation)
+    status, snippet = d.video["status"], d.video["snippet"]
+
+    def during_connection():
+        if change == "during_list":
+            state = d.uploader.campaign_asset_state
+            def inventory(*args):
+                result = state(*args)
+                snippet["title"] = "Changed during inventory"
+                return result
+            monkeypatch.setattr(d.uploader, "campaign_asset_state", inventory)
+            return
+        {
+            "title": lambda: snippet.update(title="Another edit"),
+            "visibility": lambda: status.update(privacyStatus="private"),
+            "audience": lambda: status.update(madeForKids=True),
+            "stats": lambda: status.update(publicStatsViewable=False),
+            "description": lambda: snippet.update(description="different"),
+            "tags": lambda: snippet.update(tags=[]),
+            "channel": lambda: setattr(d, "channel", "other"),
+            "manual": lambda: d.tracks.append(d.manual),
+            "thumbnail": lambda: d.video["contentDetails"].update(hasCustomThumbnail=True),
+            "source": lambda: d.c.source.write_bytes(b"modified"),
+            "grant": lambda: d.c.approval_path.unlink(),
+        }[change]()
+
+    if change in {"source_at_wait", "db_receipt"}:
+        begin = d.c.store.campaign_begin_asset
+        def after_reservation(*args):
+            attempt = begin(*args)
+            if change == "db_receipt":
+                receipt = json.loads(d.parent["receipt_json"])
+                receipt["observed_at"] = "changed"
+                d.c.store.campaign_observe(d.parent, provider_id=_VIDEO, receipt=receipt, verified=True)
+            else:
+                d.c.source.write_bytes(b"changed")
+            return attempt
+        monkeypatch.setattr(d.c.store, "campaign_begin_asset", after_reservation)
+    else:
+        d.during_connect = during_connection
+    assert d.run(action)["status"] == "attachment_outcome_unknown"
+    assert not d.writes
+    assert d.run(action)["status"] == "attachment_outcome_unknown"
+    assert not d.writes
+
+
+@pytest.mark.parametrize("public_first", [True, False])
+@pytest.mark.parametrize("operation", ["attach_captions", "attach_thumbnail"])
+def test_lost_reply_never_admits_a_new_visibility_or_file(assets, operation, public_first):
+    import http.client
+    d = assets
+    d.code = http.client.RemoteDisconnected()
+    if public_first:
+        action = _approve_public_asset(d, operation)
+    else:
+        action = operation
+        d.approve(action)
+    assert d.run(action)["status"] == "attachment_outcome_unknown"
+    original = d.lookup(operation)
+    d.code = 200
+    if public_first:
+        action = operation
+        d.approve(action)
+        d.video["status"]["privacyStatus"] = "private"
+        d.video["snippet"]["title"] = d.c.manifest["destinations"][0]["title"]
+    else:
+        action = _approve_public_asset(d, operation)
+    d.path.write_bytes(b"changed")
+    d.grant["attachment"].update(sha256=hashlib.sha256(b"changed").hexdigest(), bytes=7)
+    d.c.approval_path.write_text(json.dumps(d.grant), encoding="utf-8")
+    assert d.run(action)["status"] == "attachment_outcome_unknown"
+    pending = d.run("reconcile_assets")["assets"][operation]
+    assert pending["status"] == "attachment_outcome_unknown" and "visibility" not in pending
+    if public_first:
+        assert pending["expected_visibility"] == "public"
+    assert d.lookup(operation) == original and len(d.writes) == 1
+    assert d.c.store.campaign_lookup(*binding(d.c)) == d.parent
+
+
+@pytest.mark.parametrize("change", ["timestamp", "text", "new_title", "private", "thumbnail"])
+def test_public_asset_ack_persists_before_readback_and_drift_holds(assets, change, monkeypatch):
+    d = assets
+    operation = "attach_thumbnail" if change == "thumbnail" else "attach_captions"
+    action = _approve_public_asset(d, operation)
+    observe = d.c.store.campaign_asset_observe
+
+    def after_write(*args, **kwargs):
+        result = observe(*args, **kwargs)
+        if "ack" in kwargs:
+            assert json.loads(d.lookup(operation)["ack_json"]) == kwargs["ack"]
+            if change == "thumbnail":
+                d.video["contentDetails"]["hasCustomThumbnail"] = False
+            elif change == "timestamp":
+                d.received = d.received.replace(b"01.100", b"01.101")
+            elif change == "text":
+                d.received = d.received.replace(b"Hello", b"hello")
+            elif change == "private":
+                d.video["status"]["privacyStatus"] = "private"
+            else:
+                d.video["snippet"]["title"] = "New edit"
+        return result
+
+    monkeypatch.setattr(d.c.store, "campaign_asset_observe", after_write)
+    assert d.run(action)["status"] == "readback_required"
+    assert d.lookup(operation)["ack_json"] and not d.lookup(operation)["receipt_json"]
+    d.c.approval_path.unlink()
+    pending = d.run("reconcile_assets")["assets"][operation]
+    assert pending["status"] == "readback_required"
+    assert pending["expected_visibility"] == "public" and "visibility" not in pending
+    assert len(d.writes) == 1
+
+
 def test_private_assets_manual_track_alongside_asr_and_metadata_only_thumbnail(assets):
     d = assets
     caption = d.run()

@@ -6,7 +6,10 @@ long-form upload and durable source/account deduplication. A separately
 approved `confirm_disclosure` operation can recover missing write evidence
 for one existing private, unscheduled video without uploading again. Separate
 approvals can attach English WebVTT and a JPEG thumbnail to that verified
-video. Use `reconcile_assets` to check receipts without another write. Other destinations
+video. If the owner has already made it public, use `attach_public_captions`
+or `attach_public_thumbnail` with a separately approved current snapshot.
+Keep the original private upload manifest. Use `reconcile_assets` to check
+receipts without another write. Verify the served image separately. Other destinations
 remain individually held until their transport and permissions are qualified.
 
 ## `012` Digital Twin Video Release Announcer (`LinkedIn`, `X`, `Facebook`) — 2026-12-26

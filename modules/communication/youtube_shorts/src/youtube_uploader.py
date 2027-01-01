@@ -481,12 +481,12 @@ class YouTubeShortsUploader:
         return response.get("id"), _synthetic_echo(response)
 
     def attach_campaign_asset(self, *, campaign_guard):
-        """Only the existing campaign guard can attach one private video asset."""
+        """Attach one asset under an explicit, visibility-bound campaign guard."""
         from modules.platform_integration.social_media_orchestrator.src.content.video_campaign import (
             CampaignAssetGuard,
         )
         if type(campaign_guard) is not CampaignAssetGuard:
-            raise YouTubeUploadPolicyBlocked("Private attachment requires the admitted guard")
+            raise YouTubeUploadPolicyBlocked("Attachment requires the admitted guard")
         from googleapiclient.http import MediaIoBaseUpload
 
         guard = campaign_guard

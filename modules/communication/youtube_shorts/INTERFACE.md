@@ -149,7 +149,10 @@ Callers never receive OAuth tokens or local credential paths.
 
 #### `attach_campaign_asset(*, campaign_guard)`
 
-Requires the exact campaign-owned guard and a verified private upload.
+Requires the exact campaign-owned guard and a verified private upload receipt.
+For an already-public video the guard also requires a separately approved
+snapshot of the owner's current copy and status. Both contexts consume the
+same attempt for each attachment type on that video.
 The uploader serializes either a non-draft English caption insert or a binary
 JPEG thumbnail set. It verifies the transmitted bytes and target, then uses
 the existing service credential for a single HTTPS POST. This path cannot

@@ -1,5 +1,12 @@
 # YouTube Shorts AI Generator - ModLog
 
+## 2027-01-01 — Public video attachment guard
+
+WSP 11, 22, 50, 71, 84 and 97. The existing one-send uploader accepts the
+campaign guard for an expressly approved already-public video. Updated its
+description and rejection message to cover both visibility contexts.
+Campaign admission and readback stay with the Social Media Orchestrator.
+
 ## 2027-01-01 — Private captions and thumbnail transport
 
 WSP 00, 10, 11, 15, 22, 50, 71, 84, 91 and 97. Added guarded caption

@@ -22,6 +22,12 @@ status-only confirmation and retain its response on the same row.
 manifest. `campaign_asset_lookup`, `campaign_begin_asset` and
 `campaign_asset_observe` bind separate action attempts and acknowledgments to
 the verified private upload in the same database.
+`attach_public_captions` and `attach_public_thumbnail` require distinct
+host-only approval of the already-public video's current copy and status.
+They share the private operations' single-attempt keys and preserve the
+original upload receipt. `reconcile_assets` uses the recorded context.
+Public thumbnail acknowledgment verifies metadata and still requires a
+separate served-image check.
 No new daemon or provider credential interface is introduced.
 
 ### `012` Digital Twin Video Social Announcer & Unified Facebook Interface (`S11`, 2026-12-26)

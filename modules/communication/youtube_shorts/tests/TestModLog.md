@@ -1,5 +1,12 @@
 # YouTube Shorts TestModLog
 
+## 2027-01-01 — Existing public video attachment transport
+
+TESTED_LOCAL. Campaign, uploader boundary and SOCIAL adapter suites passed
+281 tests and 17 subtests, including the public caption and thumbnail actions
+using SDK serialization and intercepted HTTPS. The minimal-child `directives`
+profile passed all 124 cases with zero issues. No live provider activity.
+
 ## 2027-01-01 — Offline upload policy import regression
 
 TESTED_LOCAL. On Python 3.12.10 the minimal-child `directives` suite at

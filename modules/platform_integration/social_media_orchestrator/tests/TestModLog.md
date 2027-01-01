@@ -1,3 +1,13 @@
+## 2027-01-01 — Approved public attachment context
+
+TESTED_LOCAL. Campaign, uploader boundary and SOCIAL adapter suites passed
+281 tests and 17 subtests. Temporary SQLite, Google SDK requests and mock
+transports covered an edited title, hashtagged description, reordered duplicate
+tags, 146 synthetic timed cues, an existing automatic track, thumbnail metadata,
+grant and source changes, drift after TLS connection and during inventory,
+and lost responses replayed across private and public actions. The verified
+parent remained unchanged. No live requests or hosted database writes.
+
 ## 2027-01-01 — Private video asset contract
 
 TESTED_LOCAL. Campaign, uploader boundary and SOCIAL adapter suites passed
