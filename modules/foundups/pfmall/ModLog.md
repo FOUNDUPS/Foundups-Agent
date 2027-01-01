@@ -1,3 +1,14 @@
+## 2026-12-30 - Read-only roster guard
+
+Reject malformed fields and stale pins. Disable executable CLI batches.
+
+## 2026-12-30 — Private Kitchen roster refresh
+
+- Reuse the literal worksheet reader, explicit score aliases, WSP 15 bands and
+  portfolio eligibility. Include text orders in the active queue.
+- Plan bounded private sheet updates with drift detection. Preserve source
+  workbooks, claims, member eligibility and public projections. See INTERFACE.md.
+
 ## 2026-12-16 — Default-closed WAVE attachment admission and engine packaging
 
 - Removed the unconditional CLEAN scanner. The default factory returns 503 for

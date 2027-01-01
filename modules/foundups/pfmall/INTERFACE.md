@@ -579,3 +579,63 @@ publisher, or deploy. A trusted server bootstrap with explicit matching
 project and IAM must inject the client and activate the provider after
 security and deployment gates; otherwise HTTP search remains 503. Firebase
 Admin client libraries and deployment configuration remain external.
+
+## Private Kitchen roster refresh
+
+Use `python -m modules.foundups.pfmall.kitchen_roster_sync INPUT_DIR [current.json]`
+from an approved checkout. Keep all inputs and stdout outside version control.
+With no second argument this produces a private projection. With current.json it
+returns [] for an unchanged local comparison and raises ValueError on drift.
+Neither mode authorizes a write. The internal batch builder is for offline tests. The module has no credentials, remote calls or publication authority.
+
+- Copy the original Menu and reviewed workbook into a private temporary directory
+  as menu.xlsx and review.xlsx. Read the complete active queue into orders.txt.
+- At one main commit, copy modules/foundups/foundup_registry.json to registry.json,
+  public/member/mall-catalog.json to member.json and public/f/public_catalog.json
+  to public.json. Record that commit in the run receipt.
+- Read plain unformatted values from Roster A:U, Priorities A:F, Text orders A:D
+  and Read me A:C including any lower source links for the destination digest. Key current.json by those exact tab names. Each value has
+  integer id (sheetId) and values (row arrays). Use an existing initialized
+  owner-only projection. The summary stores the digest of its three tables.
+- For offline verification call guarded_replay(expected, observed, current, files).
+  Supply an independently approved pin map and a fresh trusted observation.
+  Each of the six input filenames and destination needs id, revision and sha256.
+  Hash raw input bytes and json.dumps(current, sort_keys=True).encode() respectively.
+  Destination also requires owner_only true and tabs mapping names to numeric IDs.
+  Only the change count is returned. Local inputs cannot authenticate a provider.
+- Live writes remain disabled. Sheets batch atomicity alone cannot condition an
+  update on a prior read. Require a governed exclusive writer and an atomic
+  revision check covering every editor before enabling writes. The test lock only
+  models a private in-memory transaction. Reject stale captures and manual edits,
+  preserve links after row 12 and recheck fresh pins on zero-change replay.
+- Only explicit aliases merge. Review and Menu orders remain visible on conflict.
+  A calculated WSP 15 band never changes a ticket, claim, score or release gate.
+  The existing score_roster_check remains the authority for score diagnostics.
+
+### Private roster publication candidate (offline, disabled)
+
+The source workbooks remain authoritative. The existing Sheet is read-only.
+One owner-private Kitchen order can select a derived as-of edition using a
+single compact roster_publication field. The operator reserves a unique
+generation by guarded claim. Retirement changes that generation under the
+same document CAS. There is no client-clock lease expiry.
+
+1. Capture all six approved input versions and destination state. Use
+   roster_version for canonical ASCII JSON including the lower link rows.
+   Compare the current verified edition before staging. Reuse an identical
+   edition. If creation is uncertain, reconcile by digest before retry.
+2. Stage once privately. Read the exact body excluding only the native
+   terminal paragraph delimiter. Preserve all previous editions. A snapshot
+   is content-addressed, not provider-enforced write-once storage.
+3. publish_version requires trusted capture(), private_snapshot(id) returning
+   (owner_verified, revision, bytes), and private_pointer(id) returning
+   (document, revision, generation, prior_snapshot). The host must check the
+   same exclusive owner, exact order identity and active writer on each read.
+   Reject ambiguous fields or foreign artifacts. replace_pointer must use
+   pointer_request on that exact paragraph with requiredRevisionId.
+4. After uncertainty read back before any new reservation. Never silently
+   rebase a conflict. Readers recheck ACL, ID, revision and digest and reject
+   drift. A new source capture needs separate approval. Pointer CAS cannot
+   guarantee cross-file atomicity or permanent validity of Docs revisions.
+   Keep scheduler writes disabled until the native adapter and reader pass
+   independent review. Never put snapshot values or file IDs in Git.

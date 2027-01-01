@@ -1,3 +1,50 @@
+## 2027-01-01 — Existing public video attachments
+
+The existing campaign-operator skill now requires source-bound owner SEO
+feedback and an actual Gemini result when requested, with Ask Studio evidence
+kept distinct. It links the existing SEO/indexing owner and covers audience
+intent, relevant hashtags, current-cut chapters and noncausal performance
+comparisons. This is prototype prompt guidance, not new runtime enforcement.
+
+WSP 00, 10, 11, 15, 22, 50, 71, 84, 91 and 97. The owner can edit a
+verified upload and make it public before captions and a thumbnail are
+attached. Added distinct host approvals for the exact current public copy
+and status while retaining the original private manifest, source binding,
+receipt and disclosure history. A single durable attempt per asset operation
+covers both visibility contexts. Readback distinguishes intended visibility
+from verified state and keeps served-image review separate.
+
+## 2027-01-01 — Private video attachment receipts
+
+WSP 00, 10, 11, 15, 22, 50, 71, 84, 91 and 97. Extend the existing
+video_launch owner with action-bound caption and thumbnail admission for an
+already verified private video. A separate table in PublicationStore retains
+each attempt, provider acknowledgment and independent readback. The upload
+binding stays immutable. Reconciliation requires no local asset or new grant.
+
+Source-bound lexical retrieval on both owners returned workspace HEAD with
+unknown freshness and an index gap. Navigation favored local generation and
+transcript parsers. Their contracts omit provider delivery. Direct uploader,
+store and dispatcher checks resolved the ordering and duplication risk.
+Neither memory README nor an uploader roadmap was present. See tests/TestModLog.md.
+
+## 2027-01-01 — YouTube disclosure acknowledgments
+
+WSP 00, 10, 11, 15, 22, 50, 71, 84, 91 and 97. The campaign previously
+required a disclosure field omitted by videos.list. The publication row now
+retains the actual write echo with its ID and timestamp. Verification combines
+that evidence with fresh provider metadata. A separately approved private
+confirmation can recover missing evidence once, with no reupload. The stored
+status digest also detects changed license, embedding or statistics settings.
+The guard compares both metadata and status-only reads, then uses the
+status-only ETag for the matching conditional update.
+
+Source-bound lexical retrieval on both owners returned workspace HEAD with
+unknown freshness and an index gap. Older announcer and Shorts results were
+noisy. Direct campaign, store, uploader and test sources resolved ordering
+and duplication. Neither module had a memory README and the uploader had no
+roadmap. Focused offline evidence is in tests/TestModLog.md.
+
 ## 2026-12-26 — `012` Digital Twin Video Release Social Announcer (`LinkedIn`, `X`, `Facebook`) (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
 
 - Added `src/facebook_anti_detection_poster.py`, `src/unified_facebook_interface.py`, `src/social_tab_adapters.py`, and `src/video_social_announcer.py` (all `< 390` lines per WSP 62), wired `dispatch_due_video_announcements` into `scripts/launch.py` (`SocialMediaDAE.run`), and updated `config/channels_config.json`, `config/channel_routing.json`, and `config/social_accounts.yaml`, keeping `scripts/reddog_backend_manifest.json` untouched (`1fe23e8c53bb4a5f6aa7cc9d28df7fe34b26237d59d2c644eda6e728b465a57b`):
@@ -1369,3 +1416,24 @@ schedule_id = await orchestrator.schedule_content(
 - Replaced the launch wrapper with an ASCII-clean version that exposes broker-visible runtime state.
 - Added `stop_social_media_dae()` so the runtime broker can stop the social cadence loop instead of returning `stop_unsupported`.
 - SocialMediaDAE now uses an interruptible wait so stop requests do not sit behind the full cadence sleep.
+
+## 2027-01-01 — One-shot source-bound video campaign
+
+WSP00/10/11/15/22/50/71/84/91/97. Added existing SOCIAL `video_launch` routing,
+inert exact-manifest preview, host-only destination admission, official long-form
+YouTube upload with final descriptor hash/approval/STOP checks, atomic asset/account
+claims and provider-ID-first receipts in the existing PublicationStore database.
+Read-only reconcile survives expired schedules and missing source media; it does
+not authorize another upload. Public metadata remains distinct from public-link
+verification. Other platform transports and Video Lab caption/thumbnail delivery
+remain separately qualified scope. See docs/VIDEO_CAMPAIGN.md. Validation is recorded
+in tests/TestModLog.md; no live delivery is established by these source changes.
+
+## 2027-01-01 — Consumer pins for campaign runtime
+
+CI backend binding tests rejected two old manifest pins. Bound extension consumer
+and independent Python assertion to canonical b74794ca787b0f3a4c4ae3f3df49fbb89a64a916a7a000019933fedba66010c5.
+One added leaf requires1569 files: Node boundary accepts1569 and refuses1570.
+Byte/bundle caps, hash verification and scanner rules remain unchanged. Existing
+Node compatibility contract passed. Full CI/main acceptance separate.
+WSP10/22/50/71/84/97.

@@ -775,7 +775,13 @@ class StreamResolver:
                         return video_id, chat_id
 
                 if channels_queue:
-                    delay = 2.0
+                    try:
+                        from modules.infrastructure.shared_utilities.delay_utils import (
+                            sample_012_inter_channel_delay,
+                        )
+                        delay = sample_012_inter_channel_delay(2.0, 7.5)
+                    except Exception:
+                        delay = 2.0
                     next_channel = self._get_channel_display_name(channels_queue[0]) if channels_queue else channel_name
                     logger.info(f"[IDLE] No stream on {channel_name}, checking {next_channel} in {delay:.1f}s...")
                     time.sleep(delay)

@@ -581,6 +581,11 @@ class AutoModeratorDAE:
             # Check for manual trigger
             if trigger.check_trigger():
                 logger.info("[ALERT] Manual trigger detected! Checking for stream immediately...")
+                try:
+                    from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
+                    get_012_pacer().clear_active_cooldown(reason="stream_trigger", surface="all")
+                except Exception:
+                    pass
                 consecutive_failures = 0  # Reset failures on manual trigger
                 previous_delay = None
                 trigger.reset()
@@ -640,6 +645,33 @@ class AutoModeratorDAE:
                     delay = min(delay, 90.0)
                     if self.priority_reason and consecutive_failures == 0:
                         logger.info(f"[BOT][AI] [QWEN-WATCH] {self.priority_reason}; tightening delay to {delay:.0f}s")
+                else:
+                    try:
+                        from modules.infrastructure.shared_utilities.delay_utils import (
+                            get_012_pacer,
+                        )
+                        sweep_cd = get_012_pacer().record_discovery_sweep(
+                            found_live=False,
+                            live_override=False,
+                        )
+                        cd_wait = float(sweep_cd.get("wait_sec") or 0.0)
+                        if sweep_cd.get("on_break") and cd_wait > 0:
+                            delay = max(delay, cd_wait)
+                            logger.info(
+                                "[012-COOLDOWN] 012 Digital Twin on %s break (%.1fm remaining, JST=%02d:00) — wakes immediately on StreamTrigger",
+                                sweep_cd.get("reason") or "short",
+                                delay / 60.0,
+                                int(sweep_cd.get("tokyo_hour") or 0),
+                            )
+                        elif cd_wait > 0:
+                            delay = delay + cd_wait
+                            logger.info(
+                                "[012-COOLDOWN] Added %.0fs 012 micro-pause jitter (next check in %.0fs)",
+                                cd_wait,
+                                delay,
+                            )
+                    except Exception as cd_exc:
+                        logger.debug(f"[012-COOLDOWN] Sweep pacing fallback: {cd_exc}")
 
                 # Show different messages based on delay length
                 if delay < 60:
@@ -663,6 +695,11 @@ class AutoModeratorDAE:
                 # Check for trigger during wait
                 if trigger.check_trigger():
                     logger.info("[ALERT] Trigger activated! Checking for stream now...")
+                    try:
+                        from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
+                        get_012_pacer().clear_active_cooldown(reason="stream_trigger", surface="all")
+                    except Exception:
+                        pass
                     consecutive_failures = 0  # Reset on trigger
                     previous_delay = None
                     trigger.reset()
@@ -1679,10 +1716,29 @@ class AutoModeratorDAE:
 
                     use_rot_sup = _env_truthy("YT_USE_ROTATION_SUPERVISOR", "false")
                     rot_result = None
+                    _on_comment_brk = False
+                    _comment_brk_rem = 0.0
+                    _comment_brk_reason = None
+                    try:
+                        from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
+                        _live_ov = bool(
+                            getattr(self, "_live_stream_pending", False)
+                            or getattr(self, "_live_chat_active", False)
+                        )
+                        _on_comment_brk, _comment_brk_rem, _comment_brk_reason = (
+                            get_012_pacer().get_active_cooldown(live_override=_live_ov, surface="comments")
+                        )
+                    except Exception:
+                        pass
                     if self._comments_halted():
                         logger.warning(f"[{tag}-LOOP] {p1_hdr} HALTED: comments require explicit recovery")
                     elif not c_enabled:
                         logger.info(f"[{tag}-LOOP] {p1_hdr} SKIPPED: comments disabled via YT_COMMENTS_ENABLED=false")
+                    elif _on_comment_brk and _comment_brk_rem > 0:
+                        logger.info(
+                            f"[{tag}-LOOP] {p1_hdr} SKIPPED: 012 Digital Twin on {_comment_brk_reason} comment cooldown "
+                            f"({_comment_brk_rem/60:.1f}m remaining; Scheduling/Indexing/Video Lab remain open)"
+                        )
                     elif use_rot_sup:
                         logger.info(f"[{tag}-LOOP] {p1_hdr}: Using RotationSupervisor (stall detection ENABLED)")
                         try:
@@ -2123,7 +2179,14 @@ class AutoModeratorDAE:
                         _idle_max = max(float(interval_seconds), float(os.getenv("YT_IDLE_MAX_SLEEP_SEC", "2700")))
                     except ValueError:
                         _idle_max = max(float(interval_seconds), 2700.0)
-                    idle_sleep = min(float(interval_seconds) * _idle_mult, _idle_max) * random.uniform(0.8, 1.2)
+                    try:
+                        from modules.infrastructure.shared_utilities.delay_utils import (
+                            sample_012_bounded_delay,
+                        )
+                        _idle_jitter = sample_012_bounded_delay(0.82, 1.28, skew_alpha=2.1, skew_beta=3.0)
+                    except Exception:
+                        _idle_jitter = random.uniform(0.8, 1.2)
+                    idle_sleep = min(float(interval_seconds) * _idle_mult, _idle_max) * _idle_jitter
                     logger.info(f"[{tag}-LOOP] [IDLE-DETECT] Escalating human sleep: {idle_sleep:.0f}s (streak={_idle_streak})")
                     logger.info("-" * 50)
                     await asyncio.sleep(idle_sleep)
@@ -2147,8 +2210,31 @@ class AutoModeratorDAE:
                         except Exception as skill_exc:
                             logger.debug(f"[{tag}-LOOP] [WRE-TRIGGER] Skill fire error: {skill_exc}")
 
-                    _active_sleep = float(interval_seconds) * random.uniform(0.85, 1.25)
-                    logger.info(f"[{tag}-LOOP] Sleeping {_active_sleep/60:.1f} minutes (jittered) before next cycle...")
+                    try:
+                        from modules.infrastructure.shared_utilities.delay_utils import (
+                            evaluate_012_cooldown_decision,
+                            current_tokyo_hour,
+                            sample_012_bounded_delay,
+                        )
+                        _active_jitter = sample_012_bounded_delay(0.85, 1.35, skew_alpha=2.2, skew_beta=3.1)
+                        _active_sleep = float(interval_seconds) * _active_jitter
+                        _m_rng = random.SystemRandom()
+                        _m_act, _, _m_wait = evaluate_012_cooldown_decision(
+                            flags=1 | 4 | 16,
+                            now_sec=int(time.time()),
+                            break_until_sec=0,
+                            sessions_since_long_break=0,
+                            units_in_session=0,
+                            tokyo_hour=current_tokyo_hour(),
+                            trigger_roll_bp=9500,
+                            tier_roll_bp=_m_rng.randint(0, 9999),
+                            dur_roll_bp=int(round(_m_rng.betavariate(2.0, 2.6) * 10000)),
+                        )
+                        if _m_act == 2 and _m_wait > 0:
+                            _active_sleep += float(_m_wait)
+                    except Exception:
+                        _active_sleep = float(interval_seconds) * random.uniform(0.85, 1.25)
+                    logger.info(f"[{tag}-LOOP] Sleeping {_active_sleep/60:.1f} minutes (012 jittered) before next cycle...")
                     logger.info("-" * 50)
                     # Wait before next cycle
                     await asyncio.sleep(_active_sleep)

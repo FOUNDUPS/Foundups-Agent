@@ -1,5 +1,9 @@
 # ModLog — FoundUps Selenium
 
+## 2026-12-31 — Right-Skewed `012` Reaction Cadence & Micro-Cooldown Thinking Pauses (`YT-BLOOD-S04`)
+
+- Updated `HumanBehavior.human_delay`, added `HumanBehavior.human_cooldown_delay`, and enriched `HumanBehavior.random_pause_thinking` (`src/human_behavior.py`) to draw OS-entropy right-skewed Beta reaction latencies via `o12_digital_twin_pacing` instead of flat rectangular `random.uniform` intervals while preserving exact `[base*(1-variance), base*(1+variance)]` bounds. WSP 22, 50, 77, 84, 97.
+
 ## 2026-12-25 — Dual-Browser `012` `HumanBehavior` Rebinding & Contenteditable Polymer Cadence (`YT-DAE-S12`)
 
 - Updated `get_human_behavior` / `get_012_behavior` (`src/human_behavior.py`) to rebind cleanly per WebDriver instance so dual-browser sessions (Chrome `:9222` + Edge `:9223`) never share a stale driver reference.

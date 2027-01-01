@@ -126,7 +126,39 @@ Construction pins a channel role to one credential set and verifies the authoriz
 
 #### `publish_video(...) -> YouTubePublishResult` & `schedule_short(...)`
 
-Uploads MP4, WebM, or QuickTime through an 8 MB resumable transport. The default privacy is `unlisted`; optional playlist insertion returns the authoritative playlist-item ID. Optional `publish_at` is accepted **only** when `privacy="private"`, `policy_surface="shorts"` (preserving descriptor SHA256 deduplication and durable unknown-outcome claims), and `YT_ALLOW_SCHEDULED_PUBLISH_AT="true"` is explicitly enabled, normalizing to UTC `status.publishAt` (`>=5` minutes in the future). `YouTubePublishResult.requested_publish_at` echoes the normalized request parameter while `schedule_readback_verified` stays `False` until independent `videos.list(part="status")` readback confirms persisted schedule state. Callers never receive OAuth tokens or local credential paths.
+`YouTubePublishResult.contains_synthetic_media_echo` is the Boolean returned
+by YouTube on the write. Missing or malformed values produce `None`.
+The campaign owner persists this evidence before independent metadata readback.
+
+`publish_video` uploads MP4, WebM or QuickTime through an 8 MB resumable
+transport. Privacy defaults to `unlisted` and optional playlist insertion returns
+the playlist-item ID. A future `publish_at` requires `privacy="private"`,
+`YT_ALLOW_SCHEDULED_PUBLISH_AT="true"` and either the Shorts policy or an
+admitted `video_campaign` guard. Schedules must be more than five minutes away.
+`requested_publish_at` echoes the normalized UTC timestamp.
+`schedule_readback_verified` remains false pending independent readback.
+
+#### `confirm_campaign_disclosure(*, campaign_guard)`
+
+This operation requires the exact SOCIAL
+guard and returns the provider response ID and its actual disclosure echo.
+It admits one conditional status update on an existing processed, private,
+unscheduled video. The [campaign contract](../../platform_integration/social_media_orchestrator/docs/VIDEO_CAMPAIGN.md)
+defines required host approval, immutable binding, preservation and holds.
+Callers never receive OAuth tokens or local credential paths.
+
+#### `attach_campaign_asset(*, campaign_guard)`
+
+Requires the exact campaign-owned guard and a verified private upload receipt.
+For an already-public video the guard also requires a separately approved
+snapshot of the owner's current copy and status. Both contexts consume the
+same attempt for each attachment type on that video.
+The uploader serializes either a non-draft English caption insert or a binary
+JPEG thumbnail set. It verifies the transmitted bytes and target, then uses
+the existing service credential for a single HTTPS POST. This path cannot
+change visibility, title, schedule or the source upload. The [campaign
+contract](../../platform_integration/social_media_orchestrator/docs/VIDEO_CAMPAIGN.md)
+defines host approval, deduplication, acknowledgment and readback limits.
 
 #### `publish_foundups_media(...) -> YouTubePublishResult`
 
@@ -365,3 +397,5 @@ Optional Boolean `captions_in_scene` defaults to false. When true, input clips
 already contain the visible words; renderer skips subtitle burn-in but still
 validates cues and writes the SRT sidecar. This prevents duplicate text for
 EDUIT's shared scene; callers must verify visible text against that sidecar.
+
+For the existing SOCIAL long-form campaign owner, publish_video accepts policy_surface=video_campaign with the exact campaign-owned CampaignUploadGuard, which binds host approval, source/store paths, durable one-use claim, actual receiving channel and upload body before insert. Future private scheduling retains the existing release environment gate. This guard is an internal owner callback, not command-provided permission.

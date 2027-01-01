@@ -314,86 +314,105 @@ class CommentEngagementDAE:
 
     def _should_take_break(self, comments_processed: int) -> bool:
         """
-        Decide if 0102 should take a human-like break after engagement session.
+        Decide if 0102 should take a 012 Digital Twin break after an engagement session.
 
-        ANTI-DETECTION: Humans don't process comments 24/7 without breaks.
-        This creates natural variation in engagement patterns.
-
-        Decision factors:
-        - Probabilistic (not deterministic)
-        - More comments processed = higher break chance
-        - Force break after 6+ sessions without one
-        - 5% chance of "off day" (24-hour break)
-
-        Args:
-            comments_processed: Number of comments engaged in this session
-
-        Returns:
-            True if should take break, False to continue
+        Evaluated via the verified Blood v0.0.26 `yt_dae_012_cooldown_packed` kernel
+        with OS-entropy rolls and Tokyo circadian weighting.
         """
-        # YT-DAE-S22: Restore 012 human-like breaks by default (explicit "false" opts out).
-        if os.getenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", "true").strip().lower() not in {"1", "true", "yes", "on"}:
+        from modules.infrastructure.shared_utilities.delay_utils import (
+            ACTION_TO_REASON,
+            O12_CD_SHORT_TEA,
+            O12DigitalTwinPacer,
+            current_tokyo_hour,
+            evaluate_012_cooldown_decision,
+        )
+
+        if not O12DigitalTwinPacer.cooldowns_enabled():
+            self._pending_012_break = None
             return False
 
-        # Force break after 6 sessions (safety valve - humans can't work forever)
-        if self._sessions_since_long_break >= 6:
-            logger.info(f"[ANTI-DETECTION] 🛑 Force break (6 sessions without long break)")
+        rng = random.SystemRandom()
+        allow_off_day = os.getenv("YT_COMMENT_ALLOW_OFF_DAY_BREAK", "false").strip().lower() in {
+            "1", "true", "yes", "on"
+        }
+        streak = int(getattr(self, "_sessions_since_long_break", 0) or 0)
+        jst_hr = current_tokyo_hour()
+        trig_bp = rng.randint(0, 9999)
+        tier_bp = rng.randint(0, 9999)
+        dur_bp = int(round(rng.betavariate(2.0, 2.6) * 10000))
+        flags = 1 | 4 | (8 if allow_off_day else 0)
+
+        act, _, wait_sec = evaluate_012_cooldown_decision(
+            flags=flags,
+            now_sec=int(time.time()),
+            break_until_sec=0,
+            sessions_since_long_break=streak,
+            units_in_session=max(0, int(comments_processed)),
+            tokyo_hour=jst_hr,
+            trigger_roll_bp=trig_bp,
+            tier_roll_bp=tier_bp,
+            dur_roll_bp=dur_bp,
+        )
+        if act >= O12_CD_SHORT_TEA and wait_sec > 0:
+            reason = ACTION_TO_REASON.get(act, "short")
+            self._pending_012_break = (int(wait_sec), reason)
+            logger.info(
+                "[ANTI-DETECTION] 💤 012 Digital Twin %s cooldown selected (%dm, streak=%d, JST=%02d:00)",
+                reason,
+                int(wait_sec) // 60,
+                streak,
+                jst_hr,
+            )
             return True
 
-        # Off day (5% chance) - only when explicitly opted in via YT_COMMENT_ALLOW_OFF_DAY_BREAK
-        allow_off_day = os.getenv("YT_COMMENT_ALLOW_OFF_DAY_BREAK", "false").strip().lower() in {"1", "true", "yes", "on"}
-        if allow_off_day and random.random() < 0.05:
-            logger.info(f"[ANTI-DETECTION] 🌙 Random off day triggered (5% probability)")
-            return True
-
-        # Probabilistic break (scaled by activity)
-        base_probability = 0.30  # 30% chance after any session
-        activity_bonus = min(comments_processed * 0.05, 0.20)  # +5% per comment, max +20%
-        total_probability = base_probability + activity_bonus
-
-        will_break = random.random() < total_probability
-
-        if will_break:
-            logger.info(f"[ANTI-DETECTION] 💤 Probabilistic break triggered (chance: {total_probability:.1%}, comments: {comments_processed})")
-        else:
-            logger.debug(f"[ANTI-DETECTION] ⚡ No break this time (chance was: {total_probability:.1%})")
-
-        return will_break
+        self._pending_012_break = None
+        logger.debug(
+            "[ANTI-DETECTION] ⚡ No break this session (streak=%d, comments=%d, JST=%02d:00)",
+            streak,
+            comments_processed,
+            jst_hr,
+        )
+        return False
 
     def _calculate_break_duration(self) -> tuple:
         """
-        Calculate break duration with human-like distribution.
-
-        Break types (matching human behavior patterns):
-        - Short (35%): 15-45 min - "Quick coffee break"
-        - Medium (30%): 30-90 min - "Lunch, errands"
-        - Long (20%): 2-4 hours - "Work meeting, afternoon off"
-        - Very Long (10%): 4-8 hours - "Evening off, sleep"
-        - Off Day (5%): 18-30 hours - "Weekend, sick day"
+        Calculate 012 Digital Twin break duration via Blood v0.0.26 `yt_dae_012_cooldown_packed`.
 
         Returns:
             Tuple of (duration_seconds, reason_string)
         """
-        roll = random.random()
-        allow_off_day = os.getenv("YT_COMMENT_ALLOW_OFF_DAY_BREAK", "false").strip().lower() in {"1", "true", "yes", "on"}
+        pending = getattr(self, "_pending_012_break", None)
+        if isinstance(pending, tuple) and len(pending) == 2:
+            self._pending_012_break = None
+            return pending
 
-        if allow_off_day and roll < 0.05:  # 5% - Off day (opt-in only)
-            duration = random.randint(18 * 3600, 30 * 3600)  # 18-30 hours
-            reason = "off_day"
-        elif roll < 0.15:  # 10% - Evening rest / very long break (capped at 6h)
-            duration = random.randint(4 * 3600, 6 * 3600)  # 4-6 hours
-            reason = "very_long"
-        elif roll < 0.35:  # 20% - Long break
-            duration = random.randint(2 * 3600, 4 * 3600)  # 2-4 hours
-            reason = "long"
-        elif roll < 0.65:  # 30% - Medium break
-            duration = random.randint(30 * 60, 90 * 60)  # 30-90 min
-            reason = "medium"
-        else:  # 35% - Short break
-            duration = random.randint(15 * 60, 45 * 60)  # 15-45 min
-            reason = "short"
+        from modules.infrastructure.shared_utilities.delay_utils import (
+            ACTION_TO_REASON,
+            current_tokyo_hour,
+            evaluate_012_cooldown_decision,
+        )
 
-        return duration, reason
+        rng = random.SystemRandom()
+        allow_off_day = os.getenv("YT_COMMENT_ALLOW_OFF_DAY_BREAK", "false").strip().lower() in {
+            "1", "true", "yes", "on"
+        }
+        streak = int(getattr(self, "_sessions_since_long_break", 0) or 0)
+        use_off_day = bool(allow_off_day and rng.randint(0, 9999) < 500)
+        trig_bp = 200 if use_off_day else 0
+        tier_bp = rng.randint(0, 9999)
+        dur_bp = int(round(rng.betavariate(2.0, 2.6) * 10000))
+        act, _, wait_sec = evaluate_012_cooldown_decision(
+            flags=1 | 4 | (8 if use_off_day else 0),
+            now_sec=int(time.time()),
+            break_until_sec=0,
+            sessions_since_long_break=streak,
+            units_in_session=1,
+            tokyo_hour=current_tokyo_hour(),
+            trigger_roll_bp=trig_bp,
+            tier_roll_bp=tier_bp,
+            dur_roll_bp=dur_bp,
+        )
+        return int(wait_sec), ACTION_TO_REASON.get(act, "short")
 
     def is_on_break(self) -> bool:
         """
@@ -402,11 +421,13 @@ class CommentEngagementDAE:
         Returns:
             True if on break, False if ready to work
         """
-        if os.getenv("YT_COMMENT_RANDOM_BREAKS_ENABLED", "true").strip().lower() not in {"1", "true", "yes", "on"}:
-            if self._on_break_until:
+        from modules.infrastructure.shared_utilities.delay_utils import O12DigitalTwinPacer
+
+        if not O12DigitalTwinPacer.cooldowns_enabled():
+            if getattr(self, "_on_break_until", 0):
                 self._on_break_until = 0
             return False
-        if time.time() < self._on_break_until:
+        if time.time() < getattr(self, "_on_break_until", 0):
             remaining = self._on_break_until - time.time()
             logger.debug(f"[ANTI-DETECTION] On {self._last_break_reason} break (remaining: {remaining/60:.0f} min)")
             return True
@@ -414,33 +435,23 @@ class CommentEngagementDAE:
 
     def _load_break_state(self) -> None:
         """
-        Load break state from persistent file (survives subprocess restarts).
-
-        Pattern: File-based state persistence (learned from telemetry storage)
+        Load break state via shared `O12DigitalTwinPacer` (isolated in offline unit suites).
         """
         try:
-            if BREAK_STATE_FILE.exists():
-                with open(BREAK_STATE_FILE, 'r') as f:
-                    state = json.load(f)
-                    self._on_break_until = state.get('on_break_until', 0)
-                    self._sessions_since_long_break = state.get('sessions_since_long_break', 0)
-                    self._last_break_reason = state.get('last_break_reason', None)
-                    self._total_breaks_taken = state.get('total_breaks_taken', 0)
+            from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
 
-                    # Log if currently on break
-                    if time.time() < self._on_break_until:
-                        remaining = self._on_break_until - time.time()
-                        logger.info(f"[ANTI-DETECTION] 🔄 Resuming {self._last_break_reason} break ({remaining/60:.0f} min remaining)")
-            else:
-                # Initialize fresh state
-                self._on_break_until = 0
-                self._sessions_since_long_break = 0
-                self._last_break_reason = None
-                self._total_breaks_taken = 0
-                logger.debug(f"[ANTI-DETECTION] No existing break state - starting fresh")
+            state = get_012_pacer().load_comment_break_fields()
+            self._on_break_until = float(state.get("on_break_until") or 0.0)
+            self._sessions_since_long_break = int(state.get("sessions_since_long_break") or 0)
+            self._last_break_reason = state.get("last_break_reason")
+            self._total_breaks_taken = int(state.get("total_breaks_taken") or 0)
+            if time.time() < self._on_break_until:
+                remaining = self._on_break_until - time.time()
+                logger.info(
+                    f"[ANTI-DETECTION] 🔄 Resuming {self._last_break_reason} break ({remaining/60:.0f} min remaining)"
+                )
         except Exception as e:
             logger.warning(f"[ANTI-DETECTION] Failed to load break state: {e}")
-            # Initialize defaults on error
             self._on_break_until = 0
             self._sessions_since_long_break = 0
             self._last_break_reason = None
@@ -448,20 +459,17 @@ class CommentEngagementDAE:
 
     def _save_break_state(self) -> None:
         """
-        Save break state to persistent file (survives subprocess restarts).
-
-        Pattern: Atomic file write (learned from telemetry storage)
+        Save break state atomically via shared `O12DigitalTwinPacer` without clobbering discovery fields.
         """
         try:
-            state = {
-                'on_break_until': self._on_break_until,
-                'sessions_since_long_break': self._sessions_since_long_break,
-                'last_break_reason': self._last_break_reason,
-                'total_breaks_taken': self._total_breaks_taken,
-                'last_updated': time.time(),
-            }
-            with open(BREAK_STATE_FILE, 'w') as f:
-                json.dump(state, f, indent=2)
+            from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
+
+            get_012_pacer().save_comment_break_fields(
+                on_break_until=float(getattr(self, "_on_break_until", 0.0) or 0.0),
+                sessions_since_long_break=int(getattr(self, "_sessions_since_long_break", 0) or 0),
+                last_break_reason=getattr(self, "_last_break_reason", None),
+                total_breaks_taken=int(getattr(self, "_total_breaks_taken", 0) or 0),
+            )
             logger.debug(f"[ANTI-DETECTION] Break state saved (break_until={self._on_break_until})")
         except Exception as e:
             logger.warning(f"[ANTI-DETECTION] Failed to save break state: {e}")

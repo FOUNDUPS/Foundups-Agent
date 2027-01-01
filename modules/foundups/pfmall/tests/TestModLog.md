@@ -1,5 +1,15 @@
 # p.fMALL Test ModLog
 
+## 2026-12-30 - Read-only roster guard
+
+Test malformed fields, identity and revision drift, competing fixture writers, lower links and zero-change replay.
+
+## 2026-12-30 — Kitchen projection
+
+- test_kitchen_roster_sync.py covers mixed orders, incomplete queues, explicit aliases,
+  new identities, mismatched references, priority drift, literal cells and replay.
+- Run alongside test_score_roster_check.py to cover the shared worksheet reader.
+
 ## 2026-12-16 — WAVE attachment scanner admission regression
 
 - Test-first reproduction: an authenticated structurally valid upload returned

@@ -1,5 +1,47 @@
 # YouTube Shorts TestModLog
 
+## 2027-01-01 — Existing public video attachment transport
+
+TESTED_LOCAL. Campaign, uploader boundary and SOCIAL adapter suites passed
+281 tests and 17 subtests, including the public caption and thumbnail actions
+using SDK serialization and intercepted HTTPS. The minimal-child `directives`
+profile passed all 124 cases with zero issues. No live provider activity.
+
+## 2027-01-01 — Offline upload policy import regression
+
+TESTED_LOCAL. On Python 3.12.10 the minimal-child `directives` suite at
+`94104097f` selected 124 cases and reproduced 17 setup errors in
+`test_operator_upload_policy.py`. The uploader imported the attachment-only
+`MediaIoBaseUpload` while loading the file-upload policy fixture. Moving that
+import into `attach_campaign_asset` restored 124 passes with the identical
+case-name digest and unchanged fixtures. The campaign, uploader boundary and
+SOCIAL adapter suites passed 227 tests and 17 subtests with two disabled-plugin
+asyncio configuration warnings. No live provider calls. WSP 10, 22, 50 and 97.
+
+## 2027-01-01 — Single-send attachment tests
+
+TESTED_LOCAL. The adjacent SOCIAL test_video_campaign.py now exercises this
+uploader through the installed Google client and isolated HTTP fixtures.
+The combined campaign, uploader boundary and SOCIAL adapter run passed 227
+tests and 17 subtests, with two disabled-plugin asyncio configuration warnings.
+Assertions cover exact multipart captions, binary JPEG, owner identity,
+duplicate holds, one POST under transport failure and independent readback.
+The transport enforces a connected TLS session before final authorization.
+Tests cover connection-time revocation and bounded provider error diagnostics.
+No live delivery or visual verification is established. WSP 10, 22, 50, 71, 91 and 97.
+
+## 2027-01-01 — Conditional private disclosure transport
+
+TESTED_LOCAL. The installed Google client with mock HTTP serialized one
+status-only conditional PUT for both 200 and 412 cases. The mock supplied
+different metadata and status ETags and verified that the PUT used the
+status ETag. A changed status between reads produced zero writes. The boundary tests
+reject changed bodies, approvals, channels and status fields. Agreement on a
+false Boolean is distinct from a missing echo. The uploader boundary,
+video campaign and SOCIAL adapter suites passed 169 tests and 17 subtests
+with two disabled-plugin asyncio configuration warnings. No live provider
+access or deployment. WSP 10, 22, 50, 71, 91 and 97.
+
 ## 2026-11-16 — Antifa FM canonical channel lock, shorts-policy publishAt gate, and isolated queue state
 
 Extended `test_youtube_publisher_boundary.py` (with `tmp_path` isolation of `YT_012_MANIFEST_*` state files) and `test_operator_upload_policy.py`: covers missing `YT_UPLOAD_CHANNEL_ID_ANTIFAFM`, relabeled FoundUps env pin with matching FoundUps service, canonical pin with FoundUps service mismatch, `YT_UPLOAD_CREDENTIAL_SET_ANTIFAFM` override, refusal of `publish_at` when `policy_surface!="shorts"` or `YT_ALLOW_SCHEDULED_PUBLISH_AT!="true"`, durable SHA256 `unknown` claim retention on `schedule_short` (`requested_publish_at`, `schedule_readback_verified=False`), and rejection of non-private/naive/empty/past timestamps. 44/44 combined publisher/policy/headless-staging offline cases pass repeatably. No live OAuth or YouTube write claimed.

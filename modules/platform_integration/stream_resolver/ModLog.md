@@ -12,6 +12,10 @@ This log tracks changes specific to the **stream_resolver** module in the **plat
 
 ## MODLOG ENTRIES
 
+### 2026-12-31 — Full 5-Way `Blood v0.0.26` Scrape Gate Wiring, `/streams` `302 sorry` CAPTCHA Guard & `012` Inter-Channel Cadence (`YT-BLOOD-S04`)
+
+- **`src/no_quota_antibot_pacing.py`, `src/no_quota_stream_checker.py` & `src/stream_resolver.py`**: Wired `_evaluate_channel_scrape_gate` to pass live `012` Digital Twin break state (`O12DigitalTwinPacer.get_active_cooldown()`), CAPTCHA cooldowns, per-channel rate limits, and false-live suppression directly into `evaluate_antibot_scrape_gate` (`yt_dae_scrape_gate_packed` WASM kernel); moved `/streams` `Location` + body `_looks_like_captcha` detection ahead of `status_code == 200` so `302 google.com/sorry` redirects and `429` hits trigger escalating CAPTCHA defense immediately; replaced flat `random.uniform(10, 18)` scrape backoff and fixed `2.0s` inter-channel rotation delays with right-skewed `012` heavy-tail cadence. WSP 15, 22, 50, 62, 71, 91, 97.
+
 ### 2026-12-29 — Scoped Multi-Channel `clear_live_signal(channel_id=...)` Preservation (`YT-BLOOD-S03`)
 
 - **`src/stream_resolver.py` & `src/live_stream_signal.py`**: Fixed a multi-channel discovery overwrite observed during `012`'s live `Move2Japan` broadcast (`oM7RYwN8HS0`), where polling offline sibling channels (`UnDaoDu`, `FoundUps`, `antifaFM`) invoked `clear_live_signal()` without `channel_id` and erased `Move2Japan`'s active `live_stream_signal.json`. Passed `channel_id=channel_id` in `StreamResolver.resolve_stream` and made `clear_live_signal` idempotent when `live is False`. WSP 15, 22, 50, 91, 97.

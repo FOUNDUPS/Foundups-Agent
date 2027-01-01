@@ -3,7 +3,7 @@
 ====================================================
 
 Simulates 012-like browser interaction patterns to evade automation detection.
-012 = User's natural interaction cadence (randomized timing, realistic movements).
+012 = Principal 012's natural interaction cadence (randomized timing, realistic movements).
 
 This is a reusable "lego block" for any Social Media DAE.
 
@@ -70,18 +70,19 @@ class HumanBehavior:
 
     def human_delay(self, base: float, variance: float = 0.5) -> float:
         """
-        Generate random delay simulating human reaction time.
-
-        Args:
-            base: Base delay in seconds (e.g., 1.0)
-            variance: Variance percentage (0.5 = 50% variation)
-
-        Returns:
-            Random delay between base*(1-variance) and base*(1+variance)
+        Generate right-skewed delay simulating 012 reaction time within [base*(1-variance), base*(1+variance)].
         """
-        min_delay = base * (1 - variance)
-        max_delay = base * (1 + variance)
-        return random.uniform(min_delay, max_delay)
+        from modules.infrastructure.shared_utilities.delay_utils import (
+            sample_012_reaction_delay,
+        )
+        return sample_012_reaction_delay(base, variance)
+
+    def human_cooldown_delay(self, min_sec: float = 12.0, max_sec: float = 65.0) -> float:
+        """Sample a natural 012 micro-cooldown pause (reading, sipping tea, glancing across tabs)."""
+        from modules.infrastructure.shared_utilities.delay_utils import (
+            sample_012_bounded_delay,
+        )
+        return sample_012_bounded_delay(min_sec, max_sec, skew_alpha=1.9, skew_beta=3.3)
 
     def bezier_curve(self, start: Tuple[int, int], end: Tuple[int, int],
                      control_points: int = 2) -> List[Tuple[int, int]]:
@@ -339,8 +340,11 @@ class HumanBehavior:
         return rng.random() < max(0.0, min(1.0, drawn))
 
     def random_pause_thinking(self):
-        """Random pause simulating reading/thinking time."""
-        time.sleep(self.human_delay(1.5, 0.6))
+        """Random pause simulating 012 reading/thinking cadence with occasional heavier reflection."""
+        if "PYTEST_CURRENT_TEST" not in os.environ and random.SystemRandom().random() < 0.14:
+            time.sleep(self.human_cooldown_delay(3.5, 11.5))
+            return
+        time.sleep(self.human_delay(1.6, 0.6))
 
 
 # Per-driver active instance (rebinds cleanly across dual-browser Chrome :9222 + Edge :9223)

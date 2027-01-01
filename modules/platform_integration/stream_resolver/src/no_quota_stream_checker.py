@@ -764,25 +764,44 @@ class NoQuotaStreamChecker(NoQuotaAntiBotPacerMixin):
         saw_strong_live_indicator = False
         live_page_succeeded_quiet = False
 
-        # Check global CAPTCHA cooldown first — return immediately without sleeping or scraping (YT-DAE-S22).
-        in_captcha_cooldown, captcha_remaining = self._is_in_captcha_cooldown()
-        if in_captcha_cooldown:
-            logger.warning(f"[CAPTCHA] Global cooldown active - {captcha_remaining:.0f}s remaining; skipping scrape")
-            return {"rate_limited": True, "captcha": True, "cooldown": captcha_remaining}
-
-        in_cooldown, remaining = self._is_channel_rate_limited(channel_id)
-        if in_cooldown:
+        # Evaluate unified Blood v0.0.26 anti-bot scrape gate (012 break -> CAPTCHA -> ratelimit -> false-live -> floor)
+        from .no_quota_antibot_pacing import (
+            SCRAPE_BLOCK_CAPTCHA,
+            SCRAPE_BLOCK_CHANNEL_FLOOR,
+            SCRAPE_BLOCK_FALSE_LIVE,
+            SCRAPE_BLOCK_HUMAN_BREAK,
+            SCRAPE_BLOCK_RATELIMIT,
+        )
+        gate_dec, gate_wait, gate_reason = self._evaluate_channel_scrape_gate(channel_id)
+        if gate_dec == SCRAPE_BLOCK_HUMAN_BREAK:
             display_name = channel_name or channel_id
-            logger.warning(f"[RATE-LIMIT] Skipping {display_name} - {remaining:.0f}s cooldown remaining")
-            return {"rate_limited": True, "cooldown": remaining}
-
-        in_floor, floor_remaining = self._check_channel_scrape_floor(channel_id)
-        if in_floor:
+            logger.info(
+                "[012-COOLDOWN] 012 Digital Twin on %s cooldown (%.1fm remaining) - skipping No-Quota scrape for %s",
+                gate_reason or "human",
+                gate_wait / 60.0,
+                display_name,
+            )
+            return {
+                "live": False,
+                "skipped": True,
+                "reason": "012_human_break",
+                "break_reason": gate_reason or "short",
+                "cooldown": gate_wait,
+            }
+        if gate_dec == SCRAPE_BLOCK_CAPTCHA:
+            logger.warning(f"[CAPTCHA] Global cooldown active - {gate_wait:.0f}s remaining; skipping scrape")
+            return {"rate_limited": True, "captcha": True, "cooldown": gate_wait}
+        if gate_dec == SCRAPE_BLOCK_RATELIMIT:
+            display_name = channel_name or channel_id
+            logger.warning(f"[RATE-LIMIT] Skipping {display_name} - {gate_wait:.0f}s cooldown remaining")
+            return {"rate_limited": True, "cooldown": gate_wait}
+        if gate_dec in (SCRAPE_BLOCK_FALSE_LIVE, SCRAPE_BLOCK_CHANNEL_FLOOR):
             display_name = channel_name or channel_id
             logger.debug(
-                "[NO-QUOTA] Skipping %s - per-channel scrape floor active (%.0fs remaining)",
+                "[NO-QUOTA] Skipping %s - Blood scrape gate=%d active (%.0fs remaining)",
                 display_name,
-                floor_remaining,
+                gate_dec,
+                gate_wait,
             )
             return None
 
@@ -1123,20 +1142,24 @@ class NoQuotaStreamChecker(NoQuotaAntiBotPacerMixin):
 
                 if response.status_code == 429:
                     cooldown = self._register_rate_limit(channel_id, channel_name)
+                    self._register_captcha_hit()
                     return {"rate_limited": True, "status": 429, "cooldown": cooldown}
+
+                redirect_location = response.headers.get("Location", "")
+                _streams_text = getattr(response, "text", "")
+                _streams_head = _streams_text[:65536] if isinstance(_streams_text, str) else ""
+                if (
+                    self._looks_like_captcha(response.url)
+                    or self._looks_like_captcha(redirect_location)
+                    or self._looks_like_captcha(_streams_head)
+                ):
+                    logger.warning("[CAPTCHA] Streams tab blocked (bot challenge / sorry redirect)")
+                    cooldown = self._register_captcha_hit()
+                    return {"rate_limited": True, "captcha": True, "cooldown": cooldown}
 
                 if response.status_code == 200:
                     # Look for live streams in the page
                     html = response.text
-                    redirect_location = response.headers.get("Location", "")
-                    _html_head = html[:65536] if isinstance(html, str) else ""
-                    if (
-                        self._looks_like_captcha(response.url)
-                        or self._looks_like_captcha(redirect_location)
-                        or self._looks_like_captcha(_html_head)
-                    ):
-                        cooldown = self._register_captcha_hit()
-                        return {"rate_limited": True, "captcha": True, "cooldown": cooldown}
 
                     # Strict live indicators only (YT-DAE-S22 / S23)
                     has_is_live_now = '"isLiveNow":true' in html

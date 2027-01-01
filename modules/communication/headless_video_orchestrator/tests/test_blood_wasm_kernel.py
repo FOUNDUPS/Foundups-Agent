@@ -43,6 +43,8 @@ def test_blood_wasm_artifact_sha256_and_wsp71_zero_imports(tmp_path):
     tampered.write_bytes(bytes(raw))
     with pytest.raises(ValueError, match="SHA-256 mismatch"):
         verify_blood_wasm_artifact(tampered)
+    with pytest.raises(ValueError, match="64-char lowercase hex SHA-256"):
+        verify_blood_wasm_artifact(expected_sha256="")
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for live WASM execution")
@@ -918,6 +920,8 @@ def test_forced_stream_cancel_does_not_reclassify_after_live_flag_change(monkeyp
      [None, [None, 1], [True, 1], [3, 2], [2, None], [1, 0xFFFFFFFF]]),
     ("rsi_lift_window", [[0, 0], [3, 0], [5, 2], [7, 1]],
      [None, [1], [True, 0], [2, 0], [1, 1], [5, 0], [7, -1], [7, 1 << 32]]),
+    ("o12_cooldown", [[0, 0, 0], [2, 3, 60], [5, 0, 10800], [6, 0, 18000], [7, 0, 64800]],
+     [None, [0, 0], [True, 0, 0], [8, 0, 100], [3, 251, 900], [3, 1, -1]]),
 ])
 def test_pilot5_result_contract(op, good, bad):
     from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
@@ -929,3 +933,104 @@ def test_pilot5_result_contract(op, good, bad):
     for value in bad:
         with pytest.raises(RuntimeError, match=op):
             _validated_kernel_result({"op": op}, value)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for live WASM execution")
+def test_pilot6_012_cooldown_and_u32_max_rsi_wasm_differential_parity():
+    from modules.communication.headless_video_orchestrator.src.blood_wasm_kernel import (
+        evaluate_012_cooldown_live,
+        evaluate_rsi_lift_window_live,
+        py_evaluate_012_cooldown,
+        py_evaluate_rsi_lift_window,
+    )
+
+    # Full u32::MAX (0xFFFF_FFFF) parity for Pilot #5 RSI lift window
+    assert evaluate_rsi_lift_window_live(
+        elapsed_seconds=90_000,
+        baseline_views=0,
+        current_views=0xFFFF_FFFF,
+        backend="wasm",
+    ) == py_evaluate_rsi_lift_window(
+        elapsed_seconds=90_000,
+        baseline_views=0,
+        current_views=0xFFFF_FFFF,
+    ) == (5, 0xFFFF_FFFF)
+
+    rng = random.Random(20261231)
+    batch_items = []
+    expected = []
+    for _ in range(80):
+        flags = (
+            (1 if rng.choice([True, True, False]) else 0)
+            | (2 if rng.choice([False, False, False, True]) else 0)
+            | (4 if rng.choice([False, True, True]) else 0)
+            | (8 if rng.choice([False, False, True]) else 0)
+            | (16 if rng.choice([False, True]) else 0)
+        )
+        now_sec = rng.randint(100_000, 9_000_000)
+        brk_sec = rng.choice([0, 0, now_sec + rng.randint(1, 7_200)])
+        streak = rng.randint(0, 9)
+        units = rng.randint(0, 8)
+        jst_hr = rng.randint(0, 23)
+        trig_bp = rng.randint(0, 9999)
+        tier_bp = rng.randint(0, 9999)
+        dur_bp = rng.randint(0, 10000)
+        batch_items.append({
+            "op": "o12_cooldown",
+            "flags": flags,
+            "now_sec": now_sec,
+            "break_until_sec": brk_sec,
+            "sessions_since_long_break": streak,
+            "units_in_session": units,
+            "tokyo_hour": jst_hr,
+            "trigger_roll_bp": trig_bp,
+            "tier_roll_bp": tier_bp,
+            "dur_roll_bp": dur_bp,
+        })
+        expected.append(list(py_evaluate_012_cooldown(
+            flags=flags,
+            now_sec=now_sec,
+            break_until_sec=brk_sec,
+            sessions_since_long_break=streak,
+            units_in_session=units,
+            tokyo_hour=jst_hr,
+            trigger_roll_bp=trig_bp,
+            tier_roll_bp=tier_bp,
+            dur_roll_bp=dur_bp,
+        )))
+
+    assert run_blood_wasm_batch(batch_items) == expected
+    live_sample = evaluate_012_cooldown_live(
+        flags=1 | 4,
+        now_sec=500_000,
+        break_until_sec=0,
+        sessions_since_long_break=6,
+        units_in_session=2,
+        tokyo_hour=3,
+        trigger_roll_bp=9000,
+        tier_roll_bp=8000,
+        dur_roll_bp=5000,
+        backend="wasm",
+    )
+    assert live_sample == (6, 0, 18000)
+
+    # Boundary parity: negative flags clamp to 0 and wait_sec saturates to u48::MAX (0xFFFF_FFFF_FFFF)
+    from modules.infrastructure.shared_utilities.delay_utils import _py_fallback_012_cooldown
+
+    for neg_flags, now_s, brk_s in [(-3, 100, 0), (1, 0, (1 << 49) + 77)]:
+        kw = dict(
+            flags=neg_flags,
+            now_sec=now_s,
+            break_until_sec=brk_s,
+            sessions_since_long_break=2,
+            units_in_session=1,
+            tokyo_hour=12,
+            trigger_roll_bp=100,
+            tier_roll_bp=100,
+            dur_roll_bp=5000,
+        )
+        w_live = evaluate_012_cooldown_live(**kw, backend="wasm")
+        w_batch = tuple(run_blood_wasm_batch([{"op": "o12_cooldown", **kw}])[0])
+        py_ref = py_evaluate_012_cooldown(**kw)
+        py_fb = _py_fallback_012_cooldown(**kw)
+        assert w_live == w_batch == py_ref == py_fb

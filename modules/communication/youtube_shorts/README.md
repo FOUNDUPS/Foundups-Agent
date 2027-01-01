@@ -9,6 +9,11 @@ cadence across DAE restart. A returned URL means upload accepted, with independe
 saved-state verification pending. No live generation/upload was used to qualify
 this change. See INTERFACE for scope and restart limits.
 
+The [campaign attachment route](../../platform_integration/social_media_orchestrator/docs/VIDEO_CAMPAIGN.md)
+can add approved English captions and a thumbnail to an existing verified
+upload. An already-public video requires explicit approval of its current
+state. The uploader preserves the owner's metadata and visibility.
+
 **Domain**: `communication/`
 **Status**: POC (Proof of Concept)
 **WSP Compliance**: WSP 3, 49, 80, 54

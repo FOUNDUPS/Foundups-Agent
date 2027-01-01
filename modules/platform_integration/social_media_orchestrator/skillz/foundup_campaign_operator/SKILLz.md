@@ -1,7 +1,7 @@
 ---
 name: foundup_campaign_operator
 description: Coordinate reusable community/newsletter preparation, reconcile multi-publication receipt handoffs in dry-run mode, prepare evidence-backed petitions, or operate the bounded AntifaFM campaign through existing social interfaces.
-version: 0.5.0
+version: 0.5.1
 author: 0102
 agents: [qwen]
 primary_agent: qwen
@@ -12,6 +12,39 @@ category: workflow
 evals: []
 ---
 # FoundUp Campaign Operator
+
+## Video SEO review and owner feedback
+
+Reuse [Studio Ask SEO](../../../../ai_intelligence/video_indexer/skillz/studio_ask_seo/SKILLz.md)
+and the existing YouTube Video Lab/indexing and outcome owners. Before preparing
+video copy, read the exact current film/transcript, format, channel identity,
+public channel context and owner-edited metadata. Keep observed audience signals
+separate from inferred search intent. Preserve approved owner edits; another
+writer's pending metadata change requires a new snapshot before asset delivery.
+
+When Gemini review is requested, obtain an actual result through an authorized
+existing Gemini session. Share only approved public material, record the session,
+observed model or UNKNOWN, source revision, returned copy and access limits, and
+retain the exact owner feedback. An Ask Studio answer is a distinct source, not
+proof that a separate Gemini review ran. Missing access or a model suggestion is
+not a publication receipt. Do not add keys, paid routes or a substitute model
+represented as Gemini.
+
+Review a concrete audience hook and natural search terms in the title and opening
+lines, the website CTA, a compact accurate tag set and a small relevant hashtag
+set (normally 3–5). Verify every claim and chapter against this cut; old streams
+and suggested highlight timestamps are not source verification. Preserve candid
+alpha/proposed-model, rights and synthetic-media disclosures. Avoid keyword
+stuffing, ranking guarantees and unsupported operating or financial claims.
+
+Freeze the channel-specific package and actual review evidence before the
+existing identity, duplicate, permission and publication gates. Record later
+owner corrections with their source and disposition for the next preparation.
+Use the existing RSI/outcome records for observed performance; compare audience,
+publication age and format before interpretation. Cross-channel view differences
+alone cannot establish that a title or hashtag caused a result. This is prompt
+guidance; it does not enable an optimizer, daemon, new publisher or automatic
+future campaign, or promote this prototype.
 
 For reusable article/illustrated-series auditing, follow the
 [editorial review cycle](../../docs/EDITORIAL_REVIEW.md). Generate, obtain

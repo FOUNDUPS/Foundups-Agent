@@ -529,6 +529,9 @@ pub fn root(flag: u32) -> u32 {
         let _ = yt_dae_reply_publishable("0102")
         let _ = yt_dae_quote_grounded("0102", "0102 entangled")
         let _ = yt_dae_review_gate(16 | 15, 9000, 9000)
+        let _ = yt_dae_view_cohort(sample)
+        let _ = yt_dae_rsi_lift_window(90000, 10, 25)
+        let _ = yt_dae_012_cooldown_packed(1 | 4 | 16, 1000, 0, 0, 1, 14, 5000, 5000, 5000)
     }
     0x3031_3032
 }
