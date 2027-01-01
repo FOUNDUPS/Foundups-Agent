@@ -1,3 +1,15 @@
+## 2027-01-01 — Disclosure evidence and private recovery
+
+TESTED_LOCAL. The campaign, uploader boundary and SOCIAL adapter suites passed
+169 tests and 17 subtests with plugin autoload disabled, --noconftest,
+--import-mode=importlib and -p no:cacheprovider. Two asyncio configuration
+warnings remained. Real temporary SQLite covers pre-migration data, binding
+conflicts, one concurrent winner and immutable true, false or missing evidence.
+Mock providers cover revocation, post-claim mutation, conditional failure,
+interrupted readback, distinct ETags, changed status between reads and
+status preservation. No live calls or publication.
+WSP 10, 22, 50, 71, 91 and 97.
+
 ## 2026-12-26 — `012` Digital Twin Facebook, X & LinkedIn video social announcer (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
 
 - Added `test_video_social_announcer_and_facebook.py` (4 offline cases): `compose_012_digital_twin_announcement` channel-authentic `012` Digital Twin voice, `0:00` chapters, and `<= 280`-char X truncation; `channels_config.json` / `channel_routing.json` `UnDaoDu` LinkedIn `68706058` & `enable_facebook: true` verification; `UnifiedFacebookInterface` Meta Graph Page API + tab-isolated `HumanBehavior` Selenium fallback + duplicate prevention; and `TabIsolatedLinkedInPoster` + `TabIsolatedXPoster` + `VideoSocialAnnouncementQueue` release-time hold & due-time dispatch preserving YouTube Studio's active tab handle untouched.

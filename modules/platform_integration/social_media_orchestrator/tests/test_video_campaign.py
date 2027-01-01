@@ -88,8 +88,8 @@ class FakeUploader:
     def __init__(self, item, *, events=None, on_auth=None, fail_create=False):
         self.item, self.events = item, events if events is not None else []
         self.on_auth, self.fail_create = on_auth, fail_create
-        status = {"privacyStatus": "private", "containsSyntheticMedia": item["contains_synthetic_media"],
-                  "selfDeclaredMadeForKids": False, "uploadStatus": "processed"}
+        self.echo = item["contains_synthetic_media"]
+        status = {"privacyStatus": "private", "selfDeclaredMadeForKids": False, "uploadStatus": "processed"}
         if item["publish_at"]:
             status["publishAt"] = item["publish_at"]
         self.response = {"id": _VIDEO, "snippet": {
@@ -111,7 +111,7 @@ class FakeUploader:
             self.events.append(("create", self.item["account_id"]))
             if self.fail_create:
                 raise RuntimeError("provider outcome unknown")
-        return types.SimpleNamespace(video_id=_VIDEO)
+        return types.SimpleNamespace(video_id=_VIDEO, contains_synthetic_media_echo=self.echo)
 
     def list(self, **kwargs):
         assert kwargs == {"part": "snippet,status", "id": _VIDEO}
@@ -166,6 +166,10 @@ def test_duplicate_json_keys_and_request_approval_are_rejected(campaign):
     for params in (
         {"manifest": '{"schema":"bad","schema":"social_video_campaign.v1"}'},
         {"manifest": json.dumps(campaign.manifest), "approved": "true"},
+        {"manifest": json.dumps(campaign.manifest), "action": "confirm_disclosure", "dry_run": "false",
+         "provider_id": _VIDEO},
+        {"manifest": json.dumps(campaign.manifest), "action": "confirm_disclosure", "dry_run": "false",
+         "allowed_action": "confirm_disclosure"},
     ):
         result = asyncio.run(campaign.owner.execute_video_campaign(params))
         assert result == {"success": False, "status": "launch_input_rejected", "no_publication_performed": True}
@@ -221,7 +225,8 @@ def test_returned_id_is_durable_before_failed_readback(campaign):
     uploader = FakeUploader(campaign.manifest["destinations"][0])
     original = uploader.list
     def fail_read(**kwargs):
-        assert campaign.store.campaign_lookup(*binding(campaign))["provider_id"] == _VIDEO
+        row = campaign.store.campaign_lookup(*binding(campaign))
+        assert row["provider_id"] == _VIDEO and row["disclosure_echo"] is True
         raise RuntimeError("readback unavailable")
     uploader.list = fail_read
     first = campaign.owner.run_campaign(package, campaign.source, campaign.store, uploader_factory=lambda _: uploader)
@@ -276,6 +281,68 @@ def test_final_guard_rechecks_source_and_host_admission_after_auth(campaign, mon
     assert campaign.store.campaign_lookup(*binding(campaign))["decision"] == "outcome_unknown"
 
 
+@pytest.mark.parametrize("requested,echo,success", [
+    (True, True, True), (False, False, True), (True, None, False), (False, None, False),
+    (True, False, False), (False, True, False),
+])
+def test_disclosure_requires_matching_write_boolean_across_reconcile(campaign, requested, echo, success):
+    item = campaign.manifest["destinations"][0]
+    item["contains_synthetic_media"] = requested
+    package = prepare(campaign)
+    uploader = FakeUploader(item)
+    uploader.echo = echo
+    first = campaign.owner.run_campaign(package, campaign.source, campaign.store, uploader_factory=lambda _: uploader)
+    assert first["success"] is success
+    row = campaign.store.campaign_lookup(*binding(campaign))
+    assert row["disclosure_echo"] is echo and row["provider_id"] == _VIDEO
+    campaign.source.unlink()
+    campaign.approval_path.unlink()
+    # Even an unexpected matching list field is not a write acknowledgement.
+    uploader.response["status"]["containsSyntheticMedia"] = requested
+    again = campaign.owner.run_campaign(package, None, campaign.store, action="reconcile", uploader_factory=lambda _: uploader)
+    assert again["success"] is success
+    if success:
+        receipt = again["outcomes"][0]["receipt"]
+        assert receipt["disclosure_source"] == "videos.insert"
+        assert receipt["contains_synthetic_media_echo"] is requested
+        assert receipt["disclosure_ack_at"] == first["outcomes"][0]["receipt"]["disclosure_ack_at"]
+    else:
+        assert again["outcomes"][0]["reason"] == (
+            "disclosure_ack_required" if echo is None else "disclosure_ack_mismatch")
+    assert [event for event, _ in uploader.events].count("create") == 1
+
+
+@pytest.mark.parametrize("field", ["account_id", "asset_sha256", "payload_hash", "claim_token", "provider_id"])
+def test_disclosure_store_rejects_changed_binding_and_replayed_attempt(campaign, field):
+    key = binding(campaign)
+    claim = campaign.store.campaign_claim(*key)
+    campaign.store.campaign_begin(claim)
+    campaign.store.campaign_record_upload(claim, _VIDEO, None)
+    row = campaign.store.campaign_lookup(*key)
+    changed = {**row, field: "different"}
+    with pytest.raises(RuntimeError):
+        campaign.store.campaign_begin_disclosure(changed, campaign.owner.digest({}))
+    attempt = campaign.store.campaign_begin_disclosure(row, campaign.owner.digest({}))
+    with pytest.raises(RuntimeError):
+        campaign.store.campaign_record_disclosure(changed, attempt, changed["provider_id"], True)
+    with pytest.raises(RuntimeError):
+        campaign.store.campaign_record_disclosure(row, "wrong", _VIDEO, True)
+    campaign.store.campaign_record_disclosure(row, attempt, _VIDEO, True)
+    with pytest.raises(RuntimeError):
+        campaign.store.campaign_record_disclosure(row, attempt, _VIDEO, False)
+    assert campaign.store.campaign_lookup(*key)["disclosure_echo"] is True
+
+
+def test_disclosure_without_an_upload_does_not_claim_or_create(campaign):
+    package = prepare(campaign)
+    campaign.approve(package, allowed_action="confirm_disclosure")
+    result = campaign.owner.run_campaign(package, campaign.source, campaign.store, action="confirm_disclosure")
+    assert result["outcomes"][0]["status"] == "no_existing_receipt"
+    result = campaign.owner.run_campaign(package, campaign.source, campaign.store)
+    assert result["outcomes"][0]["status"] == "held_or_unknown"
+    assert not campaign.store.path.exists()
+
+
 @pytest.mark.parametrize("field", ["tags", "synthetic", "kids", "failed", "rejected", "uploaded", "failureReason", "rejectionReason"])
 def test_provider_metadata_disagreement_stays_unverified(campaign, field):
     package = prepare(campaign)
@@ -298,7 +365,8 @@ def test_past_schedule_known_id_reconciles_without_source_or_write_approval(camp
     campaign.manifest["destinations"][0]["publish_at"] = "2020-01-01T00:00:00Z"
     package = prepare(campaign)
     claim = campaign.store.campaign_claim(*binding(campaign))
-    campaign.store.campaign_observe(claim, provider_id=_VIDEO)
+    campaign.store.campaign_begin(claim)
+    campaign.store.campaign_record_upload(claim, _VIDEO, True)
     campaign.source.unlink()
     campaign.approve(package, expires_at="2020-01-01T00:00:00Z")
     monkeypatch.setenv("SOCIAL_VIDEO_CAMPAIGN_LIVE_ENABLED", "false")
@@ -376,7 +444,8 @@ def test_unexpected_or_overdue_private_schedule_is_unverified(campaign, schedule
         item["publish_at"] = "2020-01-01T00:00:00Z"
     package = prepare(campaign)
     claim = campaign.store.campaign_claim(*binding(campaign))
-    campaign.store.campaign_observe(claim, provider_id=_VIDEO)
+    campaign.store.campaign_begin(claim)
+    campaign.store.campaign_record_upload(claim, _VIDEO, True)
     uploader = FakeUploader(item)
     uploader.response["status"]["publishAt"] = "2020-01-01T00:00:00Z"
     result = campaign.owner.run_campaign(package, None, campaign.store, action="reconcile", uploader_factory=lambda _: uploader)

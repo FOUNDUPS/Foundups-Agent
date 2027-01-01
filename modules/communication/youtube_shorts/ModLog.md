@@ -1,5 +1,14 @@
 # YouTube Shorts AI Generator - ModLog
 
+## 2027-01-01 — Capture the disclosure returned by YouTube
+
+WSP 00, 10, 11, 15, 22, 50, 71, 84, 91 and 97. The publisher exposes
+the actual Boolean insert response or None. The existing SOCIAL guard owner
+can admit one conditional status update for an existing private upload with
+missing evidence. The uploader refreshes the same channel identity and uses
+the video ETag with zero client retries. Basic Shorts and playlist behavior
+is unchanged. See tests/TestModLog.md for local evidence.
+
 ## 2026-11-16 — Antifa FM canonical channel lock, shorts-policy scheduled gate, and unverified readback boundary
 
 WSP00/10/11/15/22/50/71/84/97; 16/P1. Enforced canonical Antifa FM channel `UCVSmg5aOhP4tnQ9KFUg97qA` on `CHANNEL_POLICIES["antifafm"]` (`require_expected_channel=True`, `canonical_channel_id="UCVSmg5aOhP4tnQ9KFUg97qA"`, `credential_set_env="YT_UPLOAD_CREDENTIAL_SET_ANTIFAFM"`) so missing pins, FoundUps set-10 mismatches (`UCSNTUXjAgpd4sgWYP0xoJgw`), and relabeled env pins all fail closed. Added `schedule_short(...)` and gated `publish_video(..., publish_at=...)` to require `privacy="private"`, `policy_surface="shorts"` (preserving descriptor SHA256 claims and durable `unknown` observations), and explicit `YT_ALLOW_SCHEDULED_PUBLISH_AT="true"`. Renamed result field to `requested_publish_at` with `schedule_readback_verified=False`. Isolated `YT_012_MANIFEST_*` paths in `test_youtube_publisher_boundary.py`. No live YouTube upload or resident activation executed.

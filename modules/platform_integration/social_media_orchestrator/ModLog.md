@@ -1,3 +1,20 @@
+## 2027-01-01 — YouTube disclosure acknowledgments
+
+WSP 00, 10, 11, 15, 22, 50, 71, 84, 91 and 97. The campaign previously
+required a disclosure field omitted by videos.list. The publication row now
+retains the actual write echo with its ID and timestamp. Verification combines
+that evidence with fresh provider metadata. A separately approved private
+confirmation can recover missing evidence once, with no reupload. The stored
+status digest also detects changed license, embedding or statistics settings.
+The guard compares both metadata and status-only reads, then uses the
+status-only ETag for the matching conditional update.
+
+Source-bound lexical retrieval on both owners returned workspace HEAD with
+unknown freshness and an index gap. Older announcer and Shorts results were
+noisy. Direct campaign, store, uploader and test sources resolved ordering
+and duplication. Neither module had a memory README and the uploader had no
+roadmap. Focused offline evidence is in tests/TestModLog.md.
+
 ## 2026-12-26 — `012` Digital Twin Video Release Social Announcer (`LinkedIn`, `X`, `Facebook`) (`S11-DAE-VIDEO-SCHEDULE-SOCIAL-ANNOUNCE`)
 
 - Added `src/facebook_anti_detection_poster.py`, `src/unified_facebook_interface.py`, `src/social_tab_adapters.py`, and `src/video_social_announcer.py` (all `< 390` lines per WSP 62), wired `dispatch_due_video_announcements` into `scripts/launch.py` (`SocialMediaDAE.run`), and updated `config/channels_config.json`, `config/channel_routing.json`, and `config/social_accounts.yaml`, keeping `scripts/reddog_backend_manifest.json` untouched (`1fe23e8c53bb4a5f6aa7cc9d28df7fe34b26237d59d2c644eda6e728b465a57b`):

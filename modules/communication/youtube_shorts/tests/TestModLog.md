@@ -1,5 +1,17 @@
 # YouTube Shorts TestModLog
 
+## 2027-01-01 — Conditional private disclosure transport
+
+TESTED_LOCAL. The installed Google client with mock HTTP serialized one
+status-only conditional PUT for both 200 and 412 cases. The mock supplied
+different metadata and status ETags and verified that the PUT used the
+status ETag. A changed status between reads produced zero writes. The boundary tests
+reject changed bodies, approvals, channels and status fields. Agreement on a
+false Boolean is distinct from a missing echo. The uploader boundary,
+video campaign and SOCIAL adapter suites passed 169 tests and 17 subtests
+with two disabled-plugin asyncio configuration warnings. No live provider
+access or deployment. WSP 10, 22, 50, 71, 91 and 97.
+
 ## 2026-11-16 — Antifa FM canonical channel lock, shorts-policy publishAt gate, and isolated queue state
 
 Extended `test_youtube_publisher_boundary.py` (with `tmp_path` isolation of `YT_012_MANIFEST_*` state files) and `test_operator_upload_policy.py`: covers missing `YT_UPLOAD_CHANNEL_ID_ANTIFAFM`, relabeled FoundUps env pin with matching FoundUps service, canonical pin with FoundUps service mismatch, `YT_UPLOAD_CREDENTIAL_SET_ANTIFAFM` override, refusal of `publish_at` when `policy_surface!="shorts"` or `YT_ALLOW_SCHEDULED_PUBLISH_AT!="true"`, durable SHA256 `unknown` claim retention on `schedule_short` (`requested_publish_at`, `schedule_readback_verified=False`), and rejection of non-private/naive/empty/past timestamps. 44/44 combined publisher/policy/headless-staging offline cases pass repeatably. No live OAuth or YouTube write claimed.

@@ -12,6 +12,8 @@ from pathlib import Path
 import re
 import stat
 
+_ACTIONS = {"execute", "reconcile", "confirm_disclosure"}
+
 
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=True,
@@ -109,7 +111,7 @@ def _provider_gate():
         raise ValueError("youtube_automation_gate_closed")
 
 
-def _host_approval(package, item, source_path, store_path):
+def _host_approval(package, item, source_path, store_path, *, action="execute", provider_id=None):
     """Read a private, operator-provisioned approval; command JSON grants no authority."""
     if os.environ.get("SOCIAL_VIDEO_CAMPAIGN_LIVE_ENABLED") != "true":
         raise ValueError("video_campaign_host_gate_closed")
@@ -120,6 +122,9 @@ def _host_approval(package, item, source_path, store_path):
     if path.stat().st_size > 65536:
         raise ValueError("approval_too_large")
     approval = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique)
+    # Pre-existing grants admit only the original upload operation.
+    if approval.get("allowed_action", "execute") != action:
+        raise ValueError("approval_action_mismatch")
     if approval.get("manifest_revision") != package["revision"]:
         raise ValueError("approval_revision_mismatch")
     for key, actual in (("source_path", source_path), ("publication_store", store_path)):
@@ -138,6 +143,10 @@ def _host_approval(package, item, source_path, store_path):
     if len(matches) != 1 or not all(isinstance(matches[0].get(k), str) and matches[0][k].strip()
             for k in ("permission_ref", "ownership_ref", "relevance_ref", "prior_receipts_checked_ref")):
         raise ValueError("destination_permission_evidence_missing")
+    if action == "confirm_disclosure" and (
+            len(approval["destinations"]) != 1 or not provider_id
+            or matches[0].get("provider_id") != provider_id):
+        raise ValueError("disclosure_target_not_admitted")
     if item["publish_at"]:
         _future(item["publish_at"])
         if (os.environ.get("YT_ALLOW_SCHEDULED_PUBLISH_AT") != "true" or
@@ -154,7 +163,8 @@ def _uploader(item):
     return YouTubeShortsUploader(channel=item["account_key"])
 
 
-def _readback(uploader, item, provider_id):
+def _matching_video(uploader, item, provider_id):
+    """Validate the independent API fields available from videos.list."""
     data = uploader.youtube.videos().list(part="snippet,status", id=provider_id).execute()
     rows = data.get("items", [])
     if len(rows) != 1:
@@ -167,7 +177,9 @@ def _readback(uploader, item, provider_id):
             or snippet.get("title") != item["title"]
             or snippet.get("description") != item["description"]
             or sorted(snippet.get("tags", [])) != sorted(item["tags"])
-            or status.get("containsSyntheticMedia") is not item["contains_synthetic_media"]
+            or ("containsSyntheticMedia" in status
+                and status["containsSyntheticMedia"] is not item["contains_synthetic_media"])
+            or status.get("madeForKids", False) is not False
             or status.get("selfDeclaredMadeForKids") is not False):
         return None
     requested = item["publish_at"]
@@ -176,11 +188,42 @@ def _readback(uploader, item, provider_id):
         if status.get("privacyStatus") == "private":
             if scheduled <= datetime.now(timezone.utc) or _timestamp(status.get("publishAt")) != scheduled:
                 return None
-        elif status.get("privacyStatus") != "public" or scheduled > datetime.now(timezone.utc):
+        elif (status.get("privacyStatus") != "public" or scheduled > datetime.now(timezone.utc)
+              or "publishAt" in status):
             return None
-    elif status.get("privacyStatus") != "private" or status.get("publishAt"):
+    elif status.get("privacyStatus") != "private" or "publishAt" in status:
         return None
+    return video
+
+
+def _disclosure_body(video, item):
+    """All writable status properties must survive both the update and reconciliation."""
+    status = video["status"]
+    writable = {"privacyStatus", "license", "embeddable", "publicStatsViewable", "selfDeclaredMadeForKids"}
+    required = writable | {"uploadStatus", "madeForKids"}
+    if (not required <= status.keys() or status.keys() - required - {"containsSyntheticMedia"}
+            or status["license"] not in {"youtube", "creativeCommon"}
+            or type(status["embeddable"]) is not bool or type(status["publicStatsViewable"]) is not bool):
+        return None
+    update = {key: status[key] for key in writable}
+    update["containsSyntheticMedia"] = item["contains_synthetic_media"]
+    return {"id": video["id"], "status": update}
+
+
+def _readback(uploader, item, claim):
+    provider_id = claim["provider_id"]
+    video = _matching_video(uploader, item, provider_id)
+    if not video or claim["disclosure_echo"] is not item["contains_synthetic_media"]:
+        return None
+    if claim["disclosure_attempt"]:
+        body = _disclosure_body(video, item)
+        if not body or digest(body) != claim["disclosure_status_digest"]:
+            return None
+    status = video["status"]
     return {"provider_id": provider_id, "account_id": item["account_id"],
+            "contains_synthetic_media_echo": claim["disclosure_echo"],
+            "disclosure_source": "videos.update" if claim["disclosure_attempt"] else "videos.insert",
+            "disclosure_ack_at": datetime.fromtimestamp(claim["disclosure_ack_at"], timezone.utc).isoformat(),
             "visibility": status["privacyStatus"], "publish_at": status.get("publishAt"),
             "provider_url": "https://www.youtube.com/watch?v=" + provider_id,
             "live_permalink_verified": False,
@@ -244,10 +287,81 @@ class CampaignUploadGuard:
         _host_approval(self.package, item, self.source_path, self.store.path)
 
 
+class CampaignDisclosureGuard:
+    """One separately admitted status correction on an already stored private ID."""
+
+    def __init__(self, package, item, claim, store, source_path):
+        self.package, self.item, self.claim = package, item, claim
+        self.store, self.source_path = store, source_path
+
+    def _check(self, channel_id, attempt):
+        manifest, item = self.package["manifest"], self.item
+        provider_id = self.claim["provider_id"]
+        if (item not in manifest["destinations"] or item["platform"] != "youtube"
+                or item["mode"] != "upload" or item["existing_url"]
+                or item["privacy"] != "private" or item["publish_at"] is not None
+                or channel_id != item["account_id"] or not re.fullmatch(r"[\w-]{11}", provider_id, re.ASCII)):
+            raise ValueError("disclosure_binding_changed")
+        current = self.store.campaign_lookup("youtube", channel_id, manifest["asset_sha256"], digest(item))
+        if (not current or current["decision"] != "readback" or current["status"] != "outcome_unknown"
+                or current["provider_id"] != provider_id or current["claim_token"] != self.claim["claim_token"]
+                or current["disclosure_echo"] is not None or current["disclosure_attempt"] != attempt
+                or (attempt and current["disclosure_status_digest"] != self.body_hash)):
+            raise ValueError("disclosure_claim_not_admitted")
+        _host_approval(self.package, item, self.source_path, self.store.path,
+                       action="confirm_disclosure", provider_id=provider_id)
+
+    @staticmethod
+    def _strong_etag(video):
+        etag = video.get("etag")
+        if not isinstance(etag, str) or not re.fullmatch(r'([A-Za-z0-9_.+-]+|"[A-Za-z0-9_.+-]+")', etag):
+            raise ValueError("strong_video_etag_required")
+        return etag if etag.startswith('"') else f'"{etag}"'
+
+    def prepare(self, uploader):
+        """Construct the entire writable status from a fresh matching video."""
+        self._check(uploader.get_channel_info()["id"], None)
+        provider_id = self.claim["provider_id"]
+        video = _matching_video(uploader, self.item, provider_id)
+        if not video:
+            raise ValueError("disclosure_video_mismatch")
+        body = _disclosure_body(video, self.item)
+        if not body:
+            raise ValueError("disclosure_status_ambiguous")
+        # YouTube ETags vary by part. Match the update's status-only representation
+        # and require its complete typed snapshot to agree with the metadata check.
+        self._strong_etag(video)
+        snapshot = digest(video["status"])
+        data = uploader.youtube.videos().list(part="status", id=provider_id).execute()
+        rows = data.get("items", [])
+        if (len(rows) != 1 or rows[0].get("id") != provider_id
+                or digest(rows[0].get("status")) != snapshot):
+            raise ValueError("disclosure_status_changed")
+        self.etag = self._strong_etag(rows[0])
+        self.body_hash = digest(body)
+        return body, self.etag
+
+    def _check_request(self, request):
+        if (request.headers.get("If-Match") != self.etag
+                or digest(json.loads(request.body, object_pairs_hook=_unique)) != self.body_hash):
+            raise ValueError("disclosure_request_changed")
+
+    def authorize(self, uploader, request):
+        """Check the actual serialized request and recheck revocation after the DB wait."""
+        self._check(uploader.get_channel_info()["id"], None)
+        self._check_request(request)
+        self.attempt = self.store.campaign_begin_disclosure(self.claim, self.body_hash)
+        channel_id = uploader._verify_authorized_channel()["id"]
+        with Path(self.source_path).open("rb") as stream:
+            _check_stream(stream, self.package["manifest"])
+        self._check(channel_id, self.attempt)
+        self._check_request(request)
+
+
 def run_campaign(package, source_path, store, *, action="execute", uploader_factory=_uploader):
-    """Execute each eligible destination independently; retained claims allow readback only."""
+    """Execute each eligible destination independently, never reupload a known video."""
     manifest = package["manifest"]
-    if action not in {"execute", "reconcile"} or compile_campaign(manifest)["revision"] != package["revision"]:
+    if action not in _ACTIONS or compile_campaign(manifest)["revision"] != package["revision"]:
         raise ValueError("launch_action_or_revision_invalid")
     outcomes = []
     items = sorted(manifest["destinations"], key=lambda d: not (
@@ -265,11 +379,14 @@ def run_campaign(package, source_path, store, *, action="execute", uploader_fact
             if claim and claim["decision"] != "readback":
                 outcome["status"] = claim["decision"]
                 continue
-            if not claim:
-                if action == "reconcile":
-                    outcome["status"] = "no_existing_receipt"
-                    continue
-                _host_approval(package, item, source_path, store.path)
+            if not claim and action != "execute":
+                outcome["status"] = "no_existing_receipt"
+                continue
+            confirm = (action == "confirm_disclosure" and claim["disclosure_echo"] is None
+                       and claim["disclosure_attempt"] is None)
+            if not claim or confirm:
+                _host_approval(package, item, source_path, store.path, action=action,
+                               provider_id=claim["provider_id"] if confirm else None)
                 with Path(source_path).open("rb") as stream:
                     _check_stream(stream, manifest)
             uploader = uploader_factory(item)
@@ -289,11 +406,29 @@ def run_campaign(package, source_path, store, *, action="execute", uploader_fact
                         contains_synthetic_media=item["contains_synthetic_media"],
                         publish_at=item["publish_at"], policy_surface="video_campaign", campaign_guard=guard)
                     provider_id = result.video_id
-                    store.campaign_observe(claim, provider_id=provider_id)
+                    store.campaign_record_upload(claim, provider_id, getattr(result, "contains_synthetic_media_echo", None))
                 except BaseException:
                     store.campaign_observe(claim)
                     raise
-            receipt = _readback(uploader, item, provider_id)
+            elif confirm:
+                guard = CampaignDisclosureGuard(package, item, claim, store, source_path)
+                try:
+                    returned_id, echo = uploader.confirm_campaign_disclosure(campaign_guard=guard)
+                    store.campaign_record_disclosure(claim, guard.attempt, returned_id, echo)
+                except Exception:
+                    if getattr(guard, "attempt", None):
+                        outcome["reason"] = "disclosure_outcome_unknown"
+                    raise
+            stored = store.campaign_lookup(*binding)
+            if (not stored or stored["decision"] != "readback" or stored["provider_id"] != provider_id
+                    or stored["claim_token"] != claim["claim_token"]):
+                raise ValueError("campaign_receipt_binding_changed")
+            receipt = _readback(uploader, item, stored)
+            if stored["disclosure_echo"] is None:
+                outcome["reason"] = ("disclosure_outcome_unknown" if stored["disclosure_attempt"]
+                                     else "disclosure_ack_required")
+            elif stored["disclosure_echo"] is not item["contains_synthetic_media"]:
+                outcome["reason"] = "disclosure_ack_mismatch"
             store.campaign_observe(claim, provider_id=provider_id, receipt=receipt, verified=bool(receipt))
             outcome.update(status="public_metadata_verified" if receipt and receipt["visibility"] == "public" else
                            "scheduled_verified" if receipt and item["publish_at"] else
@@ -315,7 +450,7 @@ async def execute_video_campaign(params):
         package = compile_campaign(json.loads(raw, object_pairs_hook=_unique))
         if params.get("dry_run", "true") == "true" and params.get("action", "preview") == "preview":
             return package
-        if params.get("action") not in {"execute", "reconcile"} or params.get("dry_run") != "false":
+        if params.get("action") not in _ACTIONS or params.get("dry_run") != "false":
             raise ValueError("launch_action_invalid")
     except (ValueError, KeyError, TypeError):
         return {"success": False, "status": "launch_input_rejected", "no_publication_performed": True}

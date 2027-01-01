@@ -126,7 +126,26 @@ Construction pins a channel role to one credential set and verifies the authoriz
 
 #### `publish_video(...) -> YouTubePublishResult` & `schedule_short(...)`
 
-Uploads MP4, WebM, or QuickTime through an 8 MB resumable transport. The default privacy is `unlisted`; optional playlist insertion returns the authoritative playlist-item ID. Optional `publish_at` is accepted **only** when `privacy="private"`, `policy_surface="shorts"` (preserving descriptor SHA256 deduplication and durable unknown-outcome claims), and `YT_ALLOW_SCHEDULED_PUBLISH_AT="true"` is explicitly enabled, normalizing to UTC `status.publishAt` (`>=5` minutes in the future). `YouTubePublishResult.requested_publish_at` echoes the normalized request parameter while `schedule_readback_verified` stays `False` until independent `videos.list(part="status")` readback confirms persisted schedule state. Callers never receive OAuth tokens or local credential paths.
+`YouTubePublishResult.contains_synthetic_media_echo` is the Boolean returned
+by YouTube on the write. Missing or malformed values produce `None`.
+The campaign owner persists this evidence before independent metadata readback.
+
+`publish_video` uploads MP4, WebM or QuickTime through an 8 MB resumable
+transport. Privacy defaults to `unlisted` and optional playlist insertion returns
+the playlist-item ID. A future `publish_at` requires `privacy="private"`,
+`YT_ALLOW_SCHEDULED_PUBLISH_AT="true"` and either the Shorts policy or an
+admitted `video_campaign` guard. Schedules must be more than five minutes away.
+`requested_publish_at` echoes the normalized UTC timestamp.
+`schedule_readback_verified` remains false pending independent readback.
+
+#### `confirm_campaign_disclosure(*, campaign_guard)`
+
+This operation requires the exact SOCIAL
+guard and returns the provider response ID and its actual disclosure echo.
+It admits one conditional status update on an existing processed, private,
+unscheduled video. The [campaign contract](../../platform_integration/social_media_orchestrator/docs/VIDEO_CAMPAIGN.md)
+defines required host approval, immutable binding, preservation and holds.
+Callers never receive OAuth tokens or local credential paths.
 
 #### `publish_foundups_media(...) -> YouTubePublishResult`
 

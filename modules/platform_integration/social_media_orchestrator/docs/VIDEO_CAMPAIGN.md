@@ -53,11 +53,45 @@ path; never use another store to evade a retained claim. If unset, the existing
 checkout-local default applies. The database atomically reserves one
 `(platform, account_id, asset_sha256)` across campaign names. A changed payload
 conflicts; an interrupted write without an ID remains unknown indefinitely.
-Returned IDs are persisted before readback. Known IDs permit readback only,
-never another upload. The store retains observed metadata and timestamps.
+The uploader persists each returned ID and the actual Boolean disclosure echo
+before readback. A known ID can never receive a second upload. The store keeps
+write evidence separate from subsequent observations.
 
-Readback requires exact ID/channel/copy/tags/disclosure/audience and processed
+Readback requires exact ID/channel/copy/tags/audience and processed
 upload status, plus persisted private schedule or later public visibility.
+YouTube documents [containsSyntheticMedia](https://developers.google.com/youtube/data/reference/rest/v3/videos#status.containsSyntheticMedia)
+as a write-response field. The receipt reports the historical
+`contains_synthetic_media_echo`, `disclosure_source` and `disclosure_ack_at`
+alongside fresh metadata at `observed_at`. Verification requires an actual
+Boolean echo matching this video's approved disclosure. An omitted value
+cannot establish false. An unexpected conflicting list value blocks verification.
+
+### Recover an absent disclosure acknowledgment
+
+`action=confirm_disclosure dry_run=false source_path=<host-local-media>`
+accepts the unchanged manifest. It requires a new host approval with
+`allowed_action=confirm_disclosure` and exactly one admitted destination whose
+`provider_id` matches the durable record. An omitted `allowed_action` admits
+only the original `execute` route. Neither the ID nor approval belongs in the
+command. A missing ID, known echo, previous attempt, conflicting upload
+receipt or changed payload cannot admit this write.
+
+The existing uploader rechecks the receiving account and accepts only processed,
+private, unscheduled video with matching metadata. It compares the full status
+from `part=snippet,status` with a fresh `part=status` response for the same ID.
+The strong ETag for the status-only response supplies `If-Match` because the
+write updates only that part. A difference in status stops the operation. Its
+[conditional update](https://developers.google.com/youtube/data/getting-started#etags)
+sets the approved disclosure and [preserves writable status fields](https://developers.google.com/youtube/data/reference/rest/v3/videos/update)
+including license, embedding, audience, visibility and statistics. A new
+SQLite claim on the same publication row binds the status digest before the
+request. The guard checks the serialized request, approval, source and STOP
+after the database wait. Readback and reconcile check the preserved fields.
+An interrupted request, 412 response or missing write echo leaves the attempt
+consumed. Replays can read the known ID but cannot issue another update.
+
+### Verification limits
+
 `private_upload_verified`, `scheduled_verified` and `public_metadata_verified`
 are distinct. Authenticated metadata never establishes independent public
 permalink evidence (`live_permalink_verified=false`). An operator must verify
