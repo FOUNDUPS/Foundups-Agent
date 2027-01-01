@@ -507,3 +507,428 @@ def test_verify_recipe_draft_binding_and_claim_mirror_recovery():
     )
     assert mirror_forged_rel["accepted"] is False
     assert mirror_forged_rel["reasons"] == ("forged_owner_release",)
+
+
+def test_actionable_audit_without_executable_handoff_rsi_regression():
+    """CAN-YT-MODULARITY-DEBT-20261227 regression: actionable audits must map to tracked Kitchen tickets."""
+    from modules.infrastructure.wre_core.recursive_improvement.src.kitchen_audit import (
+        verify_actionable_audit_handoff,
+    )
+
+    audit_ref = "CAN-YT-MODULARITY-DEBT-20261227"
+    unlinked_receipt = {
+        "audit_id": audit_ref,
+        "actionable": True,
+        "roadmap_recorded": True,
+        "ticket_id": "",
+        "disposition": "ACTIONABLE",
+    }
+
+    # 1. Actionable receipt without ticket is detected; repeated ingestion does NOT duplicate counts; no raw ID leak.
+    patterns = audit({
+        "work": [],
+        "claims": [],
+        "menu": [],
+        "prs": [],
+        "actionable_audits": [unlinked_receipt, dict(unlinked_receipt)],
+    })
+    by_code = {p.error_message: p for p in patterns}
+    assert "actionable_audit_without_executable_handoff" in by_code
+    assert by_code["actionable_audit_without_executable_handoff"].frequency == 1
+    assert audit_ref not in str(by_code["actionable_audit_without_executable_handoff"])
+
+    # Feed into Trash Can RSI learning record builder: strictly learning-only, zero dispatch/deletion authority.
+    records = build_trash_can_learning_records(
+        [by_code["actionable_audit_without_executable_handoff"]],
+        can_id=audit_ref,
+        root_cause="actionable_audit_without_executable_handoff",
+        repair_ticket="YT-DAE-MODULARITY-20261228",
+        regression_ref="test_actionable_audit_without_executable_handoff_rsi_regression",
+        evidence_refs=("3aec49c83436315f4b9561ebeea0c83bb344cbe7",),
+    )
+    assert records
+    assert records[0]["schema"] == "trash_can_learning_v1"
+    assert records[0]["dispatch_authority"] is False
+    assert records[0]["deletion_action"] is False
+    assert records[0]["learning_only"] is True
+
+    # 2. Existing equivalent ticket is reused and existing CLAIMED row remains untouched.
+    claimed_row = {
+        "Ticket": "YT-DAE-MODULARITY-20261228",
+        "Status": "CLAIMED",
+        "Owner": "0102-ANTIGRAVITY-PC",
+        "Location": "active_queue",
+    }
+    claimed_snapshot = dict(claimed_row)
+    linked_receipt = {
+        "audit_id": audit_ref,
+        "actionable": True,
+        "ticket_id": "YT-DAE-MODULARITY-20261228",
+    }
+    reused = verify_actionable_audit_handoff([linked_receipt, dict(linked_receipt)], [claimed_row])
+    assert reused == {
+        "status": "PASS",
+        "ok": True,
+        "missing_handoff_count": 0,
+        "self_certified_count": 0,
+        "independent_acceptance_missing_count": 0,
+        "codes": (),
+        "work_authority": False,
+    }
+    assert claimed_row == claimed_snapshot
+
+    # 3. Unavailable work authority produces UNKNOWN.
+    unknown = verify_actionable_audit_handoff([linked_receipt], None)
+    assert unknown["status"] == "UNKNOWN"
+    assert unknown["ok"] is False
+    assert "actionable_audit_authority_unknown" in unknown["codes"]
+    assert unknown["work_authority"] is False
+
+    # 4. Audit evidence cannot self-certify completion without independent acceptance.
+    self_cert = verify_actionable_audit_handoff(
+        [{
+            "audit_id": "AUDIT-SELF-1",
+            "actionable": True,
+            "ticket_id": "T-1",
+            "self_certified": True,
+            "status": "DONE",
+        }],
+        [{"Ticket": "T-1", "Status": "DONE", "independent_acceptance": False}],
+    )
+    assert self_cert["ok"] is False
+    assert "actionable_audit_self_certified" in self_cert["codes"]
+    assert "actionable_audit_independent_acceptance_missing" in self_cert["codes"]
+    assert self_cert["work_authority"] is False
+
+    # 5. Reviewer independence & exact work/revision acceptance through kitchen_audit.audit:
+    #    (a) boolean flag alone, (b) blank reviewer identity, (c) author as reviewer,
+    #    (d) wrong revision, and (e) valid distinct non-author acceptance on matching revision.
+    done_receipt = {
+        "audit_id": "AUDIT-DONE-GATE-1",
+        "actionable": True,
+        "ticket_id": "T-DONE",
+    }
+
+    def _audit_done_row(extra: dict) -> set[str]:
+        row = {
+            "Ticket": "T-DONE",
+            "Status": "DONE",
+            "section": "archive_history",
+            **extra,
+        }
+        snap = {
+            "work": [row],
+            "claims": [],
+            "menu": [{"Key": "held", "scope": "hold", "Ready?": "N/A"}],
+            "pr_review": [],
+            "prs": [],
+            "actionable_audits": [done_receipt],
+        }
+        return {p.error_message for p in audit(snap)}
+
+    # (a) Flag alone -> lacks reviewer/revision proof
+    assert "actionable_audit_independent_acceptance_missing" in _audit_done_row({
+        "independent_acceptance": True,
+    })
+
+    # (b) Blank reviewer identity -> rejected
+    assert "actionable_audit_independent_acceptance_missing" in _audit_done_row({
+        "Owner": "0102-ANTIGRAVITY-PC",
+        "review_state": "PASS",
+        "independent_reviewer": "   ",
+        "candidate_sha": "fb4740e93993177172f6b0589c6090b8b31cdb7f",
+        "reviewed_sha": "fb4740e93993177172f6b0589c6090b8b31cdb7f",
+    })
+
+    # (c) Author as reviewer (case-insensitive) -> self-review rejected
+    self_review_codes = _audit_done_row({
+        "Owner": "0102-ANTIGRAVITY-PC",
+        "review_state": "PASS",
+        "independent_reviewer": "0102-antigravity-pc",
+        "candidate_sha": "fb4740e93993177172f6b0589c6090b8b31cdb7f",
+        "reviewed_sha": "fb4740e93993177172f6b0589c6090b8b31cdb7f",
+    })
+    assert "actionable_audit_independent_acceptance_missing" in self_review_codes
+    assert "actionable_audit_self_certified" in self_review_codes
+
+    # (d) Wrong revision (stale review SHA != candidate SHA) -> rejected
+    assert "actionable_audit_independent_acceptance_missing" in _audit_done_row({
+        "Owner": "0102-ANTIGRAVITY-PC",
+        "review_state": "PASS",
+        "independent_reviewer": "0102-CODEX-PC",
+        "candidate_sha": "fb4740e93993177172f6b0589c6090b8b31cdb7f",
+        "reviewed_sha": "3aec49c83436315f4b9561ebeea0c83bb344cbe7",
+    })
+
+    # (e) Valid distinct non-author reviewer on matching ticket and exact revision -> PASS (0 violations)
+    valid_done_row = {
+        "Ticket": "T-DONE",
+        "Status": "DONE",
+        "section": "archive_history",
+        "Owner": "0102-ANTIGRAVITY-PC",
+        "review_state": "PASS",
+        "independent_reviewer": "0102-CODEX-PC",
+        "reviewed_ticket": "T-DONE",
+        "candidate_sha": "fb4740e93993177172f6b0589c6090b8b31cdb7f",
+        "reviewed_sha": "fb4740e93993177172f6b0589c6090b8b31cdb7f",
+    }
+    assert _audit_done_row(valid_done_row) == set()
+    valid_direct = verify_actionable_audit_handoff([done_receipt], [valid_done_row])
+    assert valid_direct["status"] == "PASS" and valid_direct["ok"] is True
+
+
+def test_actionable_audit_handoff_16_synthetic_counterexamples():
+    """Adversarial 16-case matrix verifying strict alias, ticket, reviewer, and 40-hex SHA consistency."""
+    from modules.infrastructure.wre_core.recursive_improvement.src.kitchen_audit import (
+        verify_actionable_audit_handoff,
+    )
+
+    sha_a = "a" * 40
+    sha_b = "b" * 40
+
+    ref_receipt = {
+        "audit_id": "CAN-SYNTH-MATRIX-1",
+        "actionable": True,
+        "disposition": "ACTIONABLE",
+        "resolved": True,
+        "ticket_id": "T",
+        "head_sha": sha_a,
+    }
+    ref_row = {
+        "Ticket": "T",
+        "Status": "DONE",
+        "owner": "writer",
+        "independent_reviewer": "auditor",
+        "review_state": "PASS",
+        "reviewed_ticket": "T",
+        "head_sha": sha_a,
+        "reviewed_sha": sha_a,
+    }
+
+    def _assert_rejected(res: dict, *, expect_unknown: bool = False) -> None:
+        assert res["work_authority"] is False
+        assert res["ok"] is False
+        assert sha_a not in str(res) and sha_b not in str(res)
+        assert res["status"] == ("UNKNOWN" if expect_unknown else "FAIL")
+
+    # 1. Positive reference -> PASS
+    pos = verify_actionable_audit_handoff([ref_receipt], [ref_row])
+    assert pos["status"] == "PASS" and pos["ok"] is True and pos["work_authority"] is False
+    assert sha_a not in str(pos)
+
+    # 2. Absent work -> UNKNOWN
+    _assert_rejected(verify_actionable_audit_handoff([ref_receipt], None), expect_unknown=True)
+
+    # 3. Duplicate rows -> FAIL
+    _assert_rejected(verify_actionable_audit_handoff([ref_receipt], [ref_row, dict(ref_row)]))
+
+    # 4. Bare boolean independent_acceptance=True -> FAIL
+    _assert_rejected(
+        verify_actionable_audit_handoff(
+            [ref_receipt],
+            [{"Ticket": "T", "Status": "DONE", "owner": "writer", "independent_acceptance": True}],
+        )
+    )
+
+    # 5. TBD reviewer -> FAIL
+    _assert_rejected(verify_actionable_audit_handoff([ref_receipt], [{**ref_row, "independent_reviewer": "TBD"}]))
+
+    # 6. Wrong revision -> FAIL
+    _assert_rejected(verify_actionable_audit_handoff([ref_receipt], [{**ref_row, "reviewed_sha": sha_b}]))
+
+    # 7. Author == reviewer collision -> FAIL + self_certified
+    author_coll = verify_actionable_audit_handoff([ref_receipt], [{**ref_row, "independent_reviewer": "writer"}])
+    _assert_rejected(author_coll)
+    assert author_coll["self_certified_count"] == 1
+
+    # 8. Claimant / Owner alias collision with reviewer -> FAIL + self_certified
+    claimant_coll = verify_actionable_audit_handoff([ref_receipt], [{**ref_row, "claimant": "auditor"}])
+    _assert_rejected(claimant_coll)
+    assert claimant_coll["self_certified_count"] == 1
+
+    # 9. No acceptance fields -> FAIL
+    _assert_rejected(
+        verify_actionable_audit_handoff(
+            [ref_receipt],
+            [{"Ticket": "T", "Status": "DONE", "owner": "writer", "head_sha": sha_a}],
+        )
+    )
+
+    # 10. [False approval #1 fixed] Missing explicit reviewed_ticket -> FAIL
+    row_no_rev_ticket = {k: v for k, v in ref_row.items() if k != "reviewed_ticket"}
+    _assert_rejected(verify_actionable_audit_handoff([ref_receipt], [row_no_rev_ticket]))
+
+    # 11. [False approval #2 fixed] Nested reviewer writer + FAIL conflicting with top-level acceptance -> FAIL
+    nested_conflict = verify_actionable_audit_handoff(
+        [ref_receipt],
+        [{**ref_row, "independent_review": {"reviewer": "writer", "verdict": "FAIL"}}],
+    )
+    _assert_rejected(nested_conflict)
+    assert nested_conflict["self_certified_count"] == 1
+
+    # 12. [False approval #3 fixed] Conflicting row ticket_id -> FAIL
+    _assert_rejected(verify_actionable_audit_handoff([ref_receipt], [{**ref_row, "ticket_id": "OTHER"}]))
+
+    # 13. [False approval #4 fixed] Reviewer unassigned ("unassigned" or explicit None masking nested) -> FAIL
+    _assert_rejected(verify_actionable_audit_handoff([ref_receipt], [{**ref_row, "independent_reviewer": "unassigned"}]))
+    _assert_rejected(
+        verify_actionable_audit_handoff(
+            [ref_receipt],
+            [{**ref_row, "independent_reviewer": None, "independent_review": {"reviewer": "auditor"}}],
+        )
+    )
+
+    # 14. [False approval #5 fixed] Receipt head_sha (or source_sha) differs from row -> FAIL
+    _assert_rejected(verify_actionable_audit_handoff([{**ref_receipt, "head_sha": sha_b}], [ref_row]))
+    _assert_rejected(
+        verify_actionable_audit_handoff(
+            [{**ref_receipt, "source_sha": sha_b}],
+            [{**ref_row, "source_sha": sha_a}],
+        )
+    )
+    _assert_rejected(verify_actionable_audit_handoff([{**ref_receipt, "source_sha": sha_b}], [ref_row]))
+
+    # 15. [False approval #6 fixed] Index key T points to row B reviewed as B -> FAIL
+    row_b = {**ref_row, "Ticket": "B", "reviewed_ticket": "B"}
+    _assert_rejected(verify_actionable_audit_handoff([ref_receipt], {"T": [row_b]}))
+
+    # 16. [False approval #7 fixed] Arbitrary non-40-hex revision "X" on both -> FAIL
+    _assert_rejected(
+        verify_actionable_audit_handoff(
+            [{**ref_receipt, "head_sha": "X"}],
+            [{**ref_row, "head_sha": "X", "reviewed_sha": "X"}],
+        )
+    )
+    _assert_rejected(
+        verify_actionable_audit_handoff(
+            [{k: v for k, v in ref_receipt.items() if k != "head_sha"}],
+            [{**ref_row, "head_sha": "X", "reviewed_sha": "X"}],
+        )
+    )
+
+
+def test_actionable_audit_handoff_conflicting_duplicate_receipts_both_orders():
+    """S01 follow-up regression 1: reject conflicting duplicate receipts in BOTH arrival orders before dedupe."""
+    from modules.infrastructure.wre_core.recursive_improvement.src.kitchen_audit import (
+        verify_actionable_audit_handoff,
+    )
+
+    sha_a = "a" * 40
+    sha_b = "b" * 40
+
+    ref_receipt = {
+        "audit_id": "CAN-SYNTH-DUP-1",
+        "actionable": True,
+        "disposition": "ACTIONABLE",
+        "resolved": True,
+        "ticket_id": "T",
+        "head_sha": sha_a,
+    }
+    ref_row = {
+        "Ticket": "T",
+        "Status": "DONE",
+        "owner": "writer",
+        "independent_reviewer": "auditor",
+        "review_state": "PASS",
+        "reviewed_ticket": "T",
+        "head_sha": sha_a,
+        "reviewed_sha": sha_a,
+    }
+
+    def _assert_fail(res: dict) -> None:
+        assert res["work_authority"] is False
+        assert res["ok"] is False
+        assert res["status"] == "FAIL"
+        assert sha_a not in str(res) and sha_b not in str(res)
+        assert "CAN-SYNTH-DUP-1" not in str(res)
+
+    # Controls: [R] and identical duplicate [R, dict(R)] -> PASS; missing authority -> UNKNOWN
+    single_ok = verify_actionable_audit_handoff([ref_receipt], [ref_row])
+    dup_identical_ok = verify_actionable_audit_handoff([ref_receipt, dict(ref_receipt)], [ref_row])
+    assert single_ok["status"] == "PASS" and single_ok["ok"] is True and single_ok["work_authority"] is False
+    assert dup_identical_ok == single_ok
+    unknown_res = verify_actionable_audit_handoff([ref_receipt], None)
+    assert unknown_res["status"] == "UNKNOWN" and unknown_res["ok"] is False and unknown_res["work_authority"] is False
+
+    conflicting_variants = [
+        {**ref_receipt, "head_sha": sha_b},
+        {**ref_receipt, "independent_reviewer": "writer"},
+        {**ref_receipt, "review_state": "FAIL"},
+        {**ref_receipt, "ticket_id": "OTHER"},
+        {**ref_receipt, "actionable": False, "disposition": "INFO"},
+    ]
+    for conflict in conflicting_variants:
+        if conflict.get("actionable"):
+            _assert_fail(verify_actionable_audit_handoff([conflict], [ref_row]))
+        res_cr = verify_actionable_audit_handoff([conflict, ref_receipt], [ref_row])
+        res_rc = verify_actionable_audit_handoff([ref_receipt, conflict], [ref_row])
+        _assert_fail(res_cr)
+        _assert_fail(res_rc)
+        assert res_cr == res_rc
+
+
+def test_actionable_audit_handoff_nested_receipt_self_and_failed_reviews():
+    """S01 follow-up regression 2: reject nested self-review and nested FAIL/unsupported structures on receipt and row."""
+    from modules.infrastructure.wre_core.recursive_improvement.src.kitchen_audit import (
+        verify_actionable_audit_handoff,
+    )
+
+    sha_a = "a" * 40
+    ref_receipt = {
+        "audit_id": "CAN-SYNTH-NEST-1",
+        "actionable": True,
+        "disposition": "ACTIONABLE",
+        "resolved": True,
+        "ticket_id": "T",
+        "head_sha": sha_a,
+    }
+    ref_row = {
+        "Ticket": "T",
+        "Status": "DONE",
+        "owner": "writer",
+        "independent_reviewer": "auditor",
+        "review_state": "PASS",
+        "reviewed_ticket": "T",
+        "head_sha": sha_a,
+        "reviewed_sha": sha_a,
+    }
+
+    def _assert_fail(res: dict) -> None:
+        assert res["work_authority"] is False
+        assert res["ok"] is False
+        assert res["status"] == "FAIL"
+        assert sha_a not in str(res)
+        assert "CAN-SYNTH-NEST-1" not in str(res)
+
+    nested_self_fail = verify_actionable_audit_handoff(
+        [{**ref_receipt, "independent_review": {"reviewer": "writer", "verdict": "FAIL"}}],
+        [ref_row],
+    )
+    _assert_fail(nested_self_fail)
+    assert nested_self_fail["self_certified_count"] == 1
+
+    nested_fail_only = verify_actionable_audit_handoff(
+        [{**ref_receipt, "independent_review": {"reviewer": "auditor", "verdict": "FAIL"}}],
+        [ref_row],
+    )
+    _assert_fail(nested_fail_only)
+
+    nested_self_pass = verify_actionable_audit_handoff(
+        [{**ref_receipt, "independent_review": {"reviewer": "writer", "verdict": "PASS"}}],
+        [ref_row],
+    )
+    _assert_fail(nested_self_pass)
+    assert nested_self_pass["self_certified_count"] == 1
+
+    nested_unsupported = verify_actionable_audit_handoff(
+        [{**ref_receipt, "independent_review": {"unsupported_override": True}}],
+        [ref_row],
+    )
+    _assert_fail(nested_unsupported)
+
+    nested_review_alias = verify_actionable_audit_handoff(
+        [{**ref_receipt, "review": {"reviewer": "writer", "verdict": "FAIL"}}],
+        [ref_row],
+    )
+    _assert_fail(nested_review_alias)
+    assert nested_review_alias["self_certified_count"] == 1

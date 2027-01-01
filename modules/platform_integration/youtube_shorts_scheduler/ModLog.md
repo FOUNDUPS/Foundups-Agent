@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2026-12-29 — `WSP_62` Extraction of `StudioEarningsAppealMixin` (`dom_earnings_appeal.py`) (`YT-DAE-MODULARITY-20261228` S01)
+
+- **`src/dom_automation.py` & `src/dom_earnings_appeal.py`**: Extracted `inspect_earnings_notice_state`, `submit_no_ad_earnings_appeal`, `save_verified_metadata`, and `save_reframed_metadata_and_appeal` into `StudioEarningsAppealMixin` (`dom_earnings_appeal.py`, `350` LOC), reducing `dom_automation.py` by `333` LOC (`4,761 -> 4,428` LOC) with 100% method-signature and behavioral parity. WSP 3, 11, 22, 50, 62, 84, 97.
+
 ## 2026-12-29 — Live `Blood v0.0.26` WASM Channel-Relative View Cohort & 24h/7d RSI Lift Wiring (`YT-BLOOD-S03`)
 
 - **`src/low_view_recovery.py`**: Wired `compute_relative_view_cohort` and `evaluate_rsi_lift` directly to `compute_view_cohort_bounds_live` (`yt_dae_view_cohort`) and `evaluate_rsi_lift_window_live` (`yt_dae_rsi_lift_window`) in `wasm/yt_dae_kernel.wasm` (`21,485` bytes, `pkg/verify`-proved zero hardcoded `< 100` lock-in) with automatic zero-subprocess pure-Python parity fallback under `PYTEST_CURRENT_TEST` / `EffectGuard`. WSP 15, 22, 48, 62, 71, 84, 91, 97.
