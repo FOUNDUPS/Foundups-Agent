@@ -37,6 +37,9 @@
 .fu-art { align-self:center; }
 .fu-domain, .fu-tip { position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap; }
 .fu-domain { top:2%; }
+.fu-mark { position:absolute; bottom:4%; right:4%; display:flex; align-items:center; background:#10111b; color:white; border-radius:16px; padding:4px 7px; font:600 13px system-ui; }
+.fu-mark svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; }
+.fu-face:is(:hover,:focus-visible) .fu-mark { bottom:20%; }
 .fu-domain:empty { display:none; }
 .fu-tip { bottom:4%; padding:6px 10px; background:white; color:#171729; border-radius:6px; font:600 13px/1.4 system-ui; }
 .fu-face:not(:focus-visible):not(:hover) .fu-tip { display:none; }
@@ -46,7 +49,7 @@
 .fu-capability { color:#70eddf; }
 .fu-close,.fu-gate { display:inline-flex; align-items:center; min-height:44px; font:600 15px system-ui; }
 .fu-close { border-radius:8px; padding:8px 14px; cursor:pointer; }
-.fu-gate { color:#93f3e7; text-decoration:underline; }
+.fu-gate { display:flex; width:fit-content; max-width:100%; color:#93f3e7; text-decoration:underline; }
 #showcaseGrid :focus-visible { outline:3px solid #70eddf; outline-offset:3px; }
 #showcaseGrid .portfolio-card-links a { min-height:44px; display:inline-flex; align-items:center; }
 #showcaseGrid .portfolio-card-badges { flex-wrap:wrap; }

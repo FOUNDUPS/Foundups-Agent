@@ -61,6 +61,7 @@ for state in ["hidden", "member", None]:
     raise AssertionError("stale projection accepted")
 example[ids[0]].update(wsp15_mps=0, status="stale", cabr_score=.8)
 example[ids[1]].update(wsp15_mps=None, status="unknown")
+example[ids[1]].update(level=7, pepper_score=99, rating="RED_HOT")
 print("catalog parity + 7 denial cases PASS")
 
 
@@ -94,14 +95,22 @@ with sync_playwright() as p:
             page.route("**/*", intercept)
             page.goto("https://mall.invalid/f/")
             page.wait_for_selector(".fu-face")
-            assert page.locator(".portfolio-card > .fu-gate").count() == 6
+            assert page.locator(".portfolio-card > .fu-gate").count() == 12
             assert page.locator(".portfolio-card-links").evaluate_all(
                 "(nodes)=>nodes.map(n=>n.dataset.foundupId).sort()") == sorted(ids)
             assert page.locator(".fu-face").evaluate_all(
                 "(nodes)=>nodes.every(n=>n.getBoundingClientRect().right<=innerWidth+1)")
             page.evaluate("document.fonts.ready")
             gates = page.locator(".portfolio-card > .fu-gate")
-            assert gates.all_text_contents() == ["Score: Members only"] * 6
+            labels = ["Level: Members only", "Rating: Members only"]
+            assert gates.all_text_contents() == labels * 6
+            assert gates.evaluate_all("xs=>xs.every(x=>x.clientHeight>=44 && x.getBoundingClientRect().right<=innerWidth+1)")
+            gates.first.focus()
+            page.keyboard.press("Tab")
+            assert page.locator(".fu-mark svg[aria-hidden=true]").count() == 6
+            for forbidden in ("Level 7", "RED_HOT", "Score:", "Benefit:", "WSP 15", "CABR"):
+                assert not page.locator(".portfolio-card").filter(has_text=forbidden).count()
+            expect(gates.nth(1)).to_be_focused()
             assert gates.evaluate_all("xs=>xs.every(x=>x.href==='https://play.foundups.com/?signin=required')")
             face = page.locator(".fu-face").first
             face.focus()
@@ -111,7 +120,11 @@ with sync_playwright() as p:
             page.keyboard.press("Enter")
             dialog = page.locator("dialog[open]")
             assert dialog.is_visible()
-            assert dialog.locator(".fu-gate").text_content() == "Score: Members only"
+            assert dialog.locator(".fu-gate").all_text_contents() == labels
+            for label in labels:
+                anchor = dialog.get_by_role("link", name=label, exact=True)
+                expect(anchor).to_have_attribute("href", "https://play.foundups.com/?signin=required")
+                expect(anchor).to_be_visible()
             page.keyboard.press("Escape")
             expect(dialog).to_have_count(0)
             expect(face).to_be_focused()

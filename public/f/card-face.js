@@ -1,4 +1,4 @@
-// Decorate existing authorized tiles only. Use the existing member portal for score access.
+// Decorate existing authorized tiles only. Use the existing member portal for gated detail.
 (() => {
   let pending;
   function field(tag, name, value) {
@@ -45,15 +45,27 @@
       const title = field('span', 'fu-domain', '');
       const tip = field('span', 'fu-tip', 'View details');
       tip.setAttribute('aria-hidden', 'true');
-      frame.append(art, title, tip);
+      const mark = field('span', 'fu-mark', '');
+      const pepper = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      pepper.setAttribute('viewBox', '0 0 24 24');
+      pepper.setAttribute('aria-hidden', 'true');
+      const line = document.createElementNS(pepper.namespaceURI, 'path');
+      line.setAttribute('d', 'M17 6Q16 2 20 2M13 7Q18 4 21 10Q18 22 2 21Q12 16 13 7ZM13 9L16 11L18 9L21 10');
+      pepper.append(line);
+      mark.append(pepper);
+      frame.append(art, title, mark, tip);
       frame.style.setProperty('--tone', Array.from(id).reduce((n,c) =>
         (n * 31 + c.charCodeAt(0)) % 360, 0));
       card.prepend(frame);
       const summary = card.querySelector('.portfolio-card-summary');
       const description = summary.textContent;
-      const gate = field('a', 'fu-gate', 'Score: Members only');
-      gate.href = window.mallVideoProjection.memberPortalUrl();
-      links.before(gate);
+      const gates = ['Level', 'Rating'].map(label => {
+        const link = field('a', 'fu-gate', label + ': Members only');
+        link.tabIndex = 0;
+        link.href = window.mallVideoProjection.memberPortalUrl();
+        return link;
+      });
+      links.before(...gates);
       const panel = document.createElement('dialog');
       panel.className = 'fu-detail';
       panel.setAttribute('aria-label', name);
@@ -62,7 +74,7 @@
       close.onclick = () => panel.close();
       const capability = field('p', 'fu-capability', '');
       panel.append(close, field('h2', '', name), capability,
-        field('p', '', description), gate.cloneNode(true));
+        field('p', '', description), ...gates.map(link => link.cloneNode(true)));
       card.append(panel);
       frame.onclick = () => panel.showModal();
       panel.onclose = () => frame.focus({preventScroll:true});

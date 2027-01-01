@@ -29,10 +29,25 @@ Public faces use only approved illustrations and reviewed public metadata.
 Render verified domains and editable captions separately from the image.
 Hover or focus gives a short hint. Tap, click or Enter opens accessible
 details with capabilities and description. Escape restores focus. Guest
-score links use the existing member portal. Never send internal priorities
-or scores to guests. A separately authorized member response can show a
-current measured CABR, including zero, otherwise show Unmeasured. Recheck
-the current grant at detail time and clear on session change or withdrawal.
+faces and details link both `Level: Members only` and `Rating: Members only`
+to the existing member portal. Public payloads omit both values. Render
+text, URLs, logos and taglines from editable metadata outside the artwork.
+
+* **Level** requires verified progression. Historical sources place idea at
+  L1, crowdfunding at L3, team formation at L5 and OPO (Open Public Offering)
+  at L7. The proposed revision moves idea to L0 and requires first independent
+  validation at L1. Keep Level unknown until owners reconcile the gates and
+  evidence. Never infer it from tiers or maturity.
+* **Rating** uses a neutral pepper while unrated. Economics R03 venture
+  potential is the model to review. Require model version, eligibility,
+  validated inputs and simulator acceptance before assigning any rating.
+  Exclude non-ventures. No browser calculation, temperature bands or
+  disclosure of institutional signals.
+* WSP 15 prioritization and CABR benefit remain separate internal evidence.
+  Neither appears as a card field or substitutes for Rating. Preserve zero
+  separately from unknown. A protected host must recheck source and session
+  grants before display and discard results on withdrawal or account change.
+  The guest renderer never fetches protected metrics.
 
 The owner Canvas uses one ungrouped image grid. Keep names accessible and
 show metadata on selection. Require a current owner grant per source
