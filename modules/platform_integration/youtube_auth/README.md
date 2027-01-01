@@ -76,6 +76,33 @@ chat = LiveChatProcessor()              # Communication processing
 oauth = OAuthManager()                  # Infrastructure credential management
 ```
 
+## Isolated channel reconnect
+
+The official uploader can opt into a channel-specific credential file through
+`YT_UPLOAD_ISOLATED_TOKEN_FILE_MOVE2JAPAN`, `_UNDAODU`, or `_ANTIFAFM`.
+This does not change shared credential sets. An explicit exact channel-ID pin
+is mandatory; a missing, changed or mismatched binding fails without fallback.
+
+`scripts/authorize_channel.py` extends the existing installed-client flow.
+It requires the vetted Windows interpreter with `-I -B`, a clean independently
+qualified source commit, the authorized host root, a new private local token
+path, a task STOP path and an explicit mode. `--check` validates configuration
+without contacting Google; `--execute` permits one ordinary consent attempt;
+`--verify` reads back an existing binding without opening consent or saving.
+Use `--help` for the required arguments. No upload occurs in any mode.
+
+The callback runs in the existing bounded native child runner, with a finite
+deadline, status heartbeat, parent/context checks and STOP enforcement.
+Only the existing configured client and scopes are accepted. The same service
+must return exactly the expected channel before any credential bytes are saved.
+The new binding is created once under checked private Windows permissions,
+with no replacement of an existing file. An ambiguous commit is preserved and
+held for reconciliation. Existing shared tokens are read only. Loading the
+binding may refresh in memory, but never rewrites it or starts consent.
+
+Source tests use synthetic accounts and files. Passing them does not prove
+that any real channel has reconnected or that publication is authorized.
+
 ## [U+1F9EA] Testing & Quality Assurance
 
 ### Running Tests (WSP 6)
