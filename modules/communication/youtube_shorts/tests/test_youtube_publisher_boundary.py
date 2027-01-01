@@ -1,6 +1,13 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from copy import deepcopy
+import json
 from pathlib import Path
+import sqlite3
+import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -335,13 +342,19 @@ def campaign_future_slot():
 
 
 @pytest.fixture
-def campaign_admission(monkeypatch, tmp_path):
+def campaign_support(monkeypatch, tmp_path):
     # Reuse the SOCIAL owner's inert host/source/store fixture without app imports.
     path = Path(__file__).parents[4] / "modules/platform_integration/social_media_orchestrator/tests/test_video_campaign.py"
     spec = importlib.util.spec_from_file_location("campaign_contract_support", path)
     support = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(support)
     context = support.build_campaign_context(monkeypatch, tmp_path)
+    return support, context
+
+
+@pytest.fixture
+def campaign_admission(campaign_support):
+    support, context = campaign_support
     item = context.manifest["destinations"][0]
     item["publish_at"] = campaign_future_slot()
     package = support.prepare(context)
@@ -470,3 +483,305 @@ def test_video_campaign_rechecks_admission_before_every_upload_chunk(monkeypatch
         "youtube", item["account_id"], context.manifest["asset_sha256"], context.owner.digest(item))
     assert current["decision"] == "outcome_unknown" and current["provider_id"] is None
     media[0].stream().close()
+
+
+@pytest.mark.parametrize("status,expected", [
+    ({"containsSyntheticMedia": True}, True), ({"containsSyntheticMedia": False}, False),
+    ({}, None), ({"containsSyntheticMedia": 0}, None), ({"containsSyntheticMedia": "true"}, None),
+])
+def test_disclosure_echo_is_only_the_actual_server_boolean(monkeypatch, tmp_path, status, expected):
+    uploader, service = campaign_uploader(monkeypatch)
+    monkeypatch.setattr(UploadCall, "next_chunk", lambda _: (None, {"id": "aaaaaaaaaaa", "status": status}))
+    result = uploader.publish_video(video_file(tmp_path), "A video", "Description",
+                                    contains_synthetic_media=not expected)
+    assert result.contains_synthetic_media_echo is expected
+    service._videos.insert_args["media_body"].stream().close()
+
+
+class PrivateVideoAPI(Videos):
+    """An existing upload. videos.list never reports containsSyntheticMedia."""
+
+    def __init__(self, video):
+        super().__init__()
+        self.video = video
+        self.status_view = {"id": video["id"], "status": deepcopy(video["status"]), "etag": "status-2"}
+        self.reads, self.writes = 0, []
+        self.reply = {"id": video["id"], "status": {"containsSyntheticMedia": True}}
+        self.constructed = lambda request: None
+        self.on_list = lambda: None
+
+    def list(self, **kwargs):
+        assert kwargs["part"] in {"snippet,status", "status"} and kwargs["id"] == "aaaaaaaaaaa"
+        self.reads += 1
+        self.on_list()
+        return ExecuteCall({"items": [deepcopy(self.status_view if kwargs["part"] == "status" else self.video)]})
+
+    def update(self, *, part, body):
+        def execute(*, num_retries):
+            assert num_retries == 0 and part == "status"
+            self.writes.append((json.loads(request.body), request.headers))
+            if isinstance(self.reply, Exception):
+                raise self.reply
+            return self.reply
+        request = SimpleNamespace(headers={}, body=json.dumps(body), execute=execute)
+        self.constructed(request)
+        return request
+
+
+@pytest.fixture
+def disclosure(campaign_support, monkeypatch):
+    support, context = campaign_support
+    item = context.manifest["destinations"][0]
+    package = support.prepare(context)
+    key = support.binding(context)
+    # Real pre-migration schema and a known ID with no independent readback.
+    with closing(sqlite3.connect(context.store.path)) as conn:
+        conn.execute("""CREATE TABLE video_campaign_publications (
+            platform TEXT NOT NULL, account_id TEXT NOT NULL, asset_sha256 TEXT NOT NULL,
+            payload_hash TEXT NOT NULL, claim_token TEXT NOT NULL, status TEXT NOT NULL,
+            provider_id TEXT, receipt_json TEXT, created_at REAL NOT NULL, updated_at REAL NOT NULL,
+            PRIMARY KEY (platform, account_id, asset_sha256))""")
+        conn.execute("""INSERT INTO video_campaign_publications VALUES
+            (?,?,?,?,'test-claim','outcome_unknown',?,NULL,1,2)""", (*key, support._VIDEO))
+        conn.commit()
+    approval = context.approve(package, allowed_action="confirm_disclosure")
+    approval["destinations"][0]["provider_id"] = support._VIDEO
+    context.approve(package, **approval)
+    uploader, service = campaign_uploader(monkeypatch)
+    video = support.FakeUploader(item).response
+    video["etag"] = "revision-1"
+    video["status"].update(license="creativeCommon", madeForKids=False, embeddable=False, publicStatsViewable=True)
+    api = service._videos = PrivateVideoAPI(video)
+
+    def run(action="confirm_disclosure"):
+        result = context.owner.run_campaign(package, context.source, context.store, action=action,
+                                            uploader_factory=lambda _: uploader)
+        assert api.insert_args is None
+        return result["outcomes"][0]
+
+    return SimpleNamespace(context=context, package=package, item=item, approval=approval, service=service,
+                           uploader=uploader, api=api, video=video, run=run,
+                           lookup=lambda: context.store.campaign_lookup(*key))
+
+
+def test_only_admitted_private_disclosure_preserves_status_and_reconciles(disclosure):
+    d = disclosure
+    assert d.run("execute")["reason"] == "disclosure_ack_required"
+    assert d.run("reconcile")["reason"] == "disclosure_ack_required"
+    assert d.api.writes == [] and d.lookup()["disclosure_attempt"] is None
+    outcome = d.run()
+    assert outcome["status"] == "private_upload_verified"
+    assert outcome["receipt"]["disclosure_source"] == "videos.update"
+    expected = {"id": "aaaaaaaaaaa", "status": {
+        "privacyStatus": "private", "license": "creativeCommon", "embeddable": False,
+        "publicStatsViewable": True, "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True,
+    }}
+    assert d.api.writes == [(expected, {"If-Match": '"status-2"'})]
+    stored = d.lookup()
+    assert stored["disclosure_echo"] is True and stored["claim_token"] == "test-claim"
+    d.context.source.unlink()
+    d.context.approval_path.unlink()
+    assert d.run()["status"] == d.run("reconcile")["status"] == "private_upload_verified"
+    assert d.lookup()["disclosure_ack_at"] == stored["disclosure_ack_at"]
+    d.video["status"]["containsSyntheticMedia"] = False
+    assert d.run("reconcile")["status"] == "readback_required"
+    assert d.lookup()["status"] == "verified" and len(d.api.writes) == 1
+    with closing(sqlite3.connect(d.context.store.path)) as conn:
+        assert conn.execute("SELECT count(*) FROM video_campaign_publications").fetchone()[0] == 1
+
+
+@pytest.mark.parametrize("section,field,value", [
+    ("status", "privacyStatus", "public"), ("status", "privacyStatus", "unlisted"),
+    ("status", "publishAt", "2099-01-01T00:00:00Z"), ("status", "publishAt", ""),
+    ("status", "madeForKids", True), ("status", "selfDeclaredMadeForKids", True),
+    ("status", "containsSyntheticMedia", False), ("status", "uploadStatus", "uploaded"),
+    ("status", "newField", True), ("status", "embeddable", 0), ("status", "license", "other"),
+    ("status", "publicStatsViewable", None), ("snippet", "channelId", "unexpected"),
+    ("snippet", "title", "changed"), ("snippet", "description", "changed"), ("snippet", "tags", []),
+    ("", "id", "bbbbbbbbbbb"), ("", "etag", None), ("", "etag", 'W/"weak"'), ("", "etag", "*"),
+])
+def test_disclosure_refuses_ambiguous_or_changed_target(disclosure, section, field, value):
+    target = disclosure.video[section] if section else disclosure.video
+    if value is None:
+        target.pop(field)
+    else:
+        target[field] = value
+    assert disclosure.run()["status"] == "held_or_unknown"
+    assert disclosure.api.writes == [] and disclosure.lookup()["disclosure_attempt"] is None
+
+
+@pytest.mark.parametrize("change", ["grant", "provider_id", "store", "source", "manifest", "prior_upload_grant"])
+def test_disclosure_requires_separate_exact_action_and_host_binding(disclosure, change):
+    d = disclosure
+    if change == "grant":
+        d.approval["allowed_action"] = "execute"
+    elif change == "prior_upload_grant":
+        d.approval.pop("allowed_action")
+    elif change == "provider_id":
+        d.approval["destinations"][0]["provider_id"] = "bbbbbbbbbbb"
+    elif change == "store":
+        d.approval["publication_store"] = "other.sqlite3"
+    elif change == "source":
+        d.context.source.write_bytes(b"changed media")
+    else:
+        d.approval["manifest_revision"] = "changed"
+    d.context.approve(d.package, **d.approval)
+    assert d.run()["status"] == "held_or_unknown"
+    assert not d.api.reads and not d.api.writes and d.lookup()["disclosure_attempt"] is None
+
+
+@pytest.mark.parametrize("change", ["channel", "body", "stop", "approval", "wait", "source", "claim", "late_body"])
+def test_disclosure_revalidates_after_construction_and_claim_wait(disclosure, monkeypatch, change):
+    d = disclosure
+    if change in {"wait", "source", "claim", "late_body"}:
+        original = d.context.store.campaign_begin_disclosure
+        captured = []
+        d.api.constructed = captured.append
+        def delayed(claim, status_digest):
+            attempt = original(claim, status_digest)
+            if change == "wait":
+                monkeypatch.setenv("SOCIAL_VIDEO_CAMPAIGN_LIVE_ENABLED", "false")
+            elif change == "source":
+                d.context.source.write_bytes(b"changed")
+            elif change == "late_body":
+                body = json.loads(captured[0].body)
+                body["status"]["embeddable"] = True
+                captured[0].body = json.dumps(body)
+            else:
+                with closing(sqlite3.connect(d.context.store.path)) as conn:
+                    conn.execute("UPDATE video_campaign_publications SET claim_token='changed'")
+                    conn.commit()
+            return attempt
+        monkeypatch.setattr(d.context.store, "campaign_begin_disclosure", delayed)
+    else:
+        def mutate(request):
+            if change == "channel":
+                d.service._channels.channel_id = "wrong-channel"
+            elif change == "body":
+                data = json.loads(request.body)
+                data["status"]["privacyStatus"] = "public"
+                request.body = json.dumps(data)
+            elif change == "approval":
+                d.context.approval_path.unlink()
+            else:
+                def stop():
+                    raise ValueError("stopped")
+                monkeypatch.setattr(d.context.owner, "_provider_gate", stop)
+        d.api.constructed = mutate
+    assert d.run()["status"] == "held_or_unknown"
+    assert d.api.writes == []
+    assert bool(d.lookup()["disclosure_attempt"]) is (change in {"wait", "source", "claim", "channel", "late_body"})
+
+
+@pytest.mark.parametrize("response", [
+    RuntimeError("transport unknown"), RuntimeError("precondition failed"),
+    {"id": "bbbbbbbbbbb", "status": {"containsSyntheticMedia": True}},
+    {"id": "aaaaaaaaaaa", "status": {}}, {"id": "aaaaaaaaaaa", "status": {"containsSyntheticMedia": 1}},
+    {"id": "aaaaaaaaaaa", "status": {"containsSyntheticMedia": False}},
+])
+def test_disclosure_failed_or_wrong_response_never_retries(disclosure, response):
+    d = disclosure
+    d.api.reply = response
+    assert d.run()["status"] in {"held_or_unknown", "readback_required"}
+    assert d.lookup()["disclosure_attempt"] and d.lookup()["status"] != "verified"
+    for action in ("confirm_disclosure", "execute", "reconcile"):
+        outcome = d.run(action)
+        assert outcome["status"] == "readback_required"
+        assert outcome["reason"] in {"disclosure_outcome_unknown", "disclosure_ack_mismatch"}
+    assert len(d.api.writes) == 1
+
+
+def test_disclosure_ack_durable_before_independent_readback(disclosure):
+    d = disclosure
+    def interrupt():
+        if d.api.writes:
+            raise RuntimeError("readback interrupted")
+    d.api.on_list = interrupt
+    assert d.run()["status"] == "held_or_unknown"
+    assert d.lookup()["disclosure_echo"] is True and d.lookup()["status"] != "verified"
+    d.api.on_list = lambda: None
+    assert d.run("reconcile")["status"] == "private_upload_verified"
+    assert len(d.api.writes) == 1
+
+
+def test_disclosure_same_private_id_has_one_atomic_winner(disclosure, monkeypatch):
+    d = disclosure
+    barrier = threading.Barrier(4)
+    original = d.context.store.campaign_begin_disclosure
+    def race(claim, status_digest):
+        barrier.wait(timeout=5)
+        return original(claim, status_digest)
+    monkeypatch.setattr(d.context.store, "campaign_begin_disclosure", race)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        outcomes = list(pool.map(lambda _: d.run()["status"], range(4)))
+    assert outcomes.count("private_upload_verified") == 1
+    assert outcomes.count("held_or_unknown") == 3 and len(d.api.writes) == 1
+    assert d.lookup()["status"] == "verified"
+
+
+def test_arbitrary_disclosure_guard_rejected(disclosure):
+    with pytest.raises(YouTubeUploadPolicyBlocked):
+        disclosure.uploader.confirm_campaign_disclosure(campaign_guard=lambda: True)
+    assert disclosure.api.writes == [] and not disclosure.api.reads
+
+
+@pytest.mark.parametrize("field,value", [
+    ("id", "bbbbbbbbbbb"), ("etag", None), ("etag", 'W/"changed"'),
+    ("license", "youtube"), ("privacyStatus", "public"), ("uploadStatus", "uploaded"),
+    ("embeddable", 0), ("publishAt", "2099-01-01T00:00:00Z"),
+])
+def test_disclosure_requires_unchanged_status_projection(disclosure, field, value):
+    view = disclosure.api.status_view
+    if value is None:
+        view.pop(field)
+    else:
+        (view if field in view else view["status"])[field] = value
+    assert disclosure.run()["status"] == "held_or_unknown"
+    assert disclosure.api.reads == 2 and not disclosure.api.writes
+    assert disclosure.lookup()["disclosure_attempt"] is None
+
+
+@pytest.mark.parametrize("code", ["200", "412"])
+def test_disclosure_google_client_serialization_and_no_retry(disclosure, code):
+    # Use the installed client schema and a local mock transport. No discovery or auth network.
+    from googleapiclient.discovery import build_from_document
+    from googleapiclient.discovery_cache import get_static_doc
+    from googleapiclient.http import HttpMockSequence
+    d = disclosure
+    channel = {"items": [{"id": d.item["account_id"]}]}
+    video = {"items": [d.video]}
+    http = HttpMockSequence([
+        ({"status": "200"}, json.dumps(video)),
+        ({"status": "200"}, json.dumps({"items": [d.api.status_view]})),
+        ({"status": "200"}, json.dumps(channel)),
+        ({"status": code}, json.dumps(d.api.reply if code == "200" else {})),
+        ({"status": "200"}, json.dumps(video)),
+    ])
+    d.uploader.youtube = build_from_document(get_static_doc("youtube", "v3"), http=http)
+    result = d.run()
+    assert result["status"] == ("private_upload_verified" if code == "200" else "held_or_unknown")
+    writes = [(uri, body, headers) for uri, method, body, headers in http.request_sequence if method != "GET"]
+    assert len(writes) == 1 and http.request_sequence[3][1] == "PUT"
+    assert "snippet" in http.request_sequence[0][0] and "part=status" in http.request_sequence[1][0]
+    uri, body, headers = writes[0]
+    assert "part=status" in uri and "snippet" not in uri and set(json.loads(body)) == {"id", "status"}
+    assert headers["If-Match"] == '"status-2"' and d.video["etag"] == "revision-1"
+    assert json.loads(body)["status"]["containsSyntheticMedia"] is True
+    if code == "412":
+        assert result["reason"] == "disclosure_outcome_unknown"
+        assert d.lookup()["disclosure_attempt"] and d.lookup()["disclosure_echo"] is None
+
+
+@pytest.mark.parametrize("field,value", [
+    ("embeddable", True), ("publicStatsViewable", False), ("license", "youtube"), ("unrecognized", True),
+])
+def test_disclosure_readback_and_reconcile_require_preserved_status(disclosure, field, value):
+    d = disclosure
+    def changed_status():
+        if d.api.writes:
+            d.video["status"][field] = value
+    d.api.on_list = changed_status
+    assert d.run()["status"] == "readback_required"
+    assert d.lookup()["disclosure_echo"] is True and d.lookup()["status"] != "verified"
+    assert d.run("reconcile")["status"] == d.run()["status"] == "readback_required"
+    assert len(d.api.writes) == 1
