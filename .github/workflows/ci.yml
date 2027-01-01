@@ -277,10 +277,10 @@ jobs:
           quota.QuotaMonitor = MagicMock
           quota.get_available_credential_sets = lambda: [1, 10]
           sys.modules[quota.__name__] = quota
-          temporary = Path(tempfile.gettempdir())
+          temporary = Path(tempfile.gettempdir()).resolve()
           def audit(event, args):
               if event == 'open' and isinstance(args[0], (str, bytes)):
-                  path = Path(os.fsdecode(args[0])).absolute()
+                  path = Path(os.fsdecode(args[0])).resolve()
                   if path.name == '.env':
                       parts = path.relative_to(temporary).parts
                       if not any(part.startswith('pytest-') for part in parts):

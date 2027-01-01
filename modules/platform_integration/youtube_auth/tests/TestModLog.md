@@ -28,6 +28,12 @@ requirement is preserved; the portable fixture explicitly supplies the flag.
 Independent replay of the revised eight-suite CI step: 284 passed, 2 platform
 skips, 21.52s. Hosted revalidation on the corrected commit remains required.
 
+The hosted Windows guard then refused synthetic fixture files because the
+runner's TEMP used an 8.3 path while pytest used its long path. The CI-only
+audit now resolves both paths before the containment check. Real environment
+reads outside the pytest temporary tree remain denied; production path and
+permission guards are unchanged.
+
 Command profile: vetted Python -I -B; pytest -q -c os.devnull --noconftest
 --import-mode=importlib -p no:cacheprovider -p pytest_asyncio.plugin; selected
 test_channel_credentials.py, test_channel_reconnect.py,
