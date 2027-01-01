@@ -14,6 +14,9 @@ FRAMEWORK = Path("WSP_framework/src")
 KNOWLEDGE = Path("WSP_knowledge/src")
 INDEX = FRAMEWORK / "WSP_MASTER_INDEX.md"
 PROTOCOL = re.compile(r"WSP_(\d{1,3})_.+\.md")
+# The paired WSP 29 clarification shares its parent's number. Keep checking
+# both mirrors and require the engine itself whenever either file changes.
+CABR_ADDENDUM = "WSP_29_CABR_MEMEX_AUTHORITY_ADDENDUM.md"
 CATALOG_ROW = re.compile(r"^\|\s*WSP\s+(\d{1,3})\s*\|", re.MULTILINE)
 NEXT_NUMBER = re.compile(r"\*\*Next Available Number\*\*:\s*WSP\s+(\d+)")
 SKILL_REGISTRY = Path("modules/infrastructure/wre_core/skillz/skills_registry_v2.json")
@@ -54,7 +57,7 @@ def policy_issues(base, paths):
     indexed = set(rows)
     counts = Counter(
         int(match[1]) for path in FRAMEWORK.glob("WSP_*.md")
-        if (match := PROTOCOL.fullmatch(path.name))
+        if path.name != CABR_ADDENDUM and (match := PROTOCOL.fullmatch(path.name))
     )
     changed = {int(match[1]) for name in names if (match := PROTOCOL.fullmatch(name))}
     if INDEX.name in names:
@@ -73,7 +76,9 @@ def policy_issues(base, paths):
             if next_number != [str(max(indexed | counts.keys()) + 1)]:
                 issues.append("WSP master index has an incorrect next available number")
     for number in sorted(changed):
-        if counts[number] != 1:
+        if counts[number] != 1 or (
+            number == 29 and not (FRAMEWORK / "WSP_29_CABR_Engine.md").is_file()
+        ):
             issues.append(f"WSP {number:02d} must have exactly one canonical protocol file")
         if number not in indexed and (number != 0 or "WSP_00_Zen_State_Attainment_Protocol.md" not in index_text):
             issues.append(f"WSP {number:02d} is missing from the master index")

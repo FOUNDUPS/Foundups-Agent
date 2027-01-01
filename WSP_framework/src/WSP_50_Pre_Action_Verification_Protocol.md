@@ -29,9 +29,11 @@ Agents MUST verify file existence, paths, and content before taking actions or m
 
 ## 3. Required Sequence
 
+Use the [WSP 00 source-bound retrieval procedure](WSP_00_Zen_State_Attainment_Protocol.md#04-holoindex-retrieval-loop-memory---speed---noise-control) for all HoloIndex queries below. Preserve failures and distinguish lexical context from current semantic evidence.
+
 ```
 1. HoloIndex semantic search (primary):
-   python holo_index.py --search "[task or pattern]"
+   Submit the task or pattern to the WSP 00 §0.4 owner query.
    
 2. Pattern search (secondary):
    grep -r "pattern" modules/
@@ -176,7 +178,7 @@ Agents MUST verify file existence, paths, and content before taking actions or m
 2. **Search for Existing Functionality**:
    ```bash
    # HoloIndex semantic search (primary - finds architecturally similar code)
-   python holo_index.py --search "similar functionality or purpose"
+   # Query via WSP 00 §0.4 for similar functionality or purpose.
    
    # Pattern search (secondary)
    grep -r "existing implementations" modules/
@@ -817,9 +819,7 @@ Before adopting ANY external agent tool, verify ALL of the following:
 
 **REQUIRED FIRST**: Run HoloIndex search before external adoption.
 
-```bash
-python holo_index.py --search "[tool purpose] existing implementation" --limit 10
-```
+Use the WSP 00 §0.4 owner query for "[tool purpose] existing implementation".
 
 | Finding | Action |
 |---------|--------|
@@ -881,9 +881,7 @@ python holo_index.py --search "[tool purpose] existing implementation" --limit 1
 
 **MANDATORY**: Before ANY external tool adoption:
 
-```bash
-python holo_index.py --search "[capability] existing implementation" --limit 10
-```
+Use the WSP 00 §0.4 owner query for "[capability] existing implementation".
 
 **Violation**: Adopting external tools without HoloIndex search violates WSP 50 and WSP 87.
 

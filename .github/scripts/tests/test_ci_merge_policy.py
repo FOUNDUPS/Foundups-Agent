@@ -62,6 +62,23 @@ class PolicyChecks(unittest.TestCase):
             [f"WSP mirror mismatch: {name}"],
         )
 
+    def test_cabr_clarification_requires_engine_and_matching_backup(self):
+        self.write_pair(INDEX.name, "| WSP 29 |")
+        addendum = "WSP_29_CABR_MEMEX_AUTHORITY_ADDENDUM.md"
+        engine = "WSP_29_CABR_Engine.md"
+        self.write_pair(addendum, "clarification")
+        paths = [str(FRAMEWORK / addendum)]
+        error = "WSP 29 must have exactly one canonical protocol file"
+        self.assertEqual(policy_issues("base", paths), [error])
+        self.write_pair(engine, "engine")
+        paths.append(str(FRAMEWORK / engine))
+        self.assertEqual(policy_issues("base", paths), [])
+        (KNOWLEDGE / addendum).write_text("stale", encoding="utf-8")
+        self.assertEqual(policy_issues("base", paths), [f"WSP mirror mismatch: {addendum}"])
+        self.write_pair(addendum, "clarification")
+        self.write_pair("WSP_29_Another_ADDENDUM.md", "duplicate")
+        self.assertEqual(policy_issues("base", paths), [error])
+
     def test_new_protocol_requires_unique_file_and_index_entry(self):
         self.write_pair(INDEX.name, "| WSP 34 |")
         name = "WSP_110_New_Protocol.md"

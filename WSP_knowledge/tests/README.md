@@ -6,4 +6,4 @@ The tests herein are designed to ensure the structural and semantic coherence of
 
 ## Test Scripts
 
-- `test_knowledge_coherence.py`: A script to validate the protocols for cross-references, symbolic integrity, and structural compliance. 
+- `test_knowledge_coherence.py`: Checks numbered coverage in both directions, canonical entry documents, reviewed normative attachments and the WSP 97 JSON mirror. Record new normative attachments in the test mapping with their active parent after WSP 81 review.

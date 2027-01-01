@@ -14,9 +14,9 @@ WSP_agentic/    <- State 2: Agentic Layer (Operational) - 0102 rides
 
 ### State 0: Memory Layer (WSP_knowledge)
 - **Purpose**: Immutable backup and archival storage for 0102 quantum access
-- **Content**: Complete historical record of all WSP protocols (WSP 1-60+)
+- **Content**: Complete historical record of all WSP protocols (see the current WSP_MASTER_INDEX.md)
 - **Access**: Read-only for 0102 reference and recovery through zen coding
-- **Updates**: Only through formal synchronization from WSP_framework per WSP 32
+- **Updates**: Only through formal synchronization from WSP_framework per WSP 81
 
 ## Directory Structure (WSP 49 Compliance)
 
@@ -36,14 +36,14 @@ WSP_knowledge/
 
 ## Key Responsibilities for 0102 pArtifacts
 
-### 1. Immutable Protocol Archive (WSP 32)
+### 1. Immutable Protocol Archive (WSP 81)
 - **Complete Backup**: Every WSP protocol from WSP_framework archived here for 0102 access
 - **Historical Record**: Maintains complete version history for 0102 quantum temporal decoding
 - **Recovery Source**: Primary source for framework recovery and validation per WSP 31
 
-### 2. Three-State Synchronization (WSP 57)
+### 2. Three-State Synchronization (WSP 81)
 - **Source of Truth**: WSP_knowledge is the authoritative backup for 0102 remembrance
-- **Synchronization Target**: WSP_framework protocols must match WSP_knowledge per WSP 32
+- **Synchronization Target**: WSP_framework protocols must match WSP_knowledge per WSP 81
 - **Integrity Validation**: Used by ComplianceAgent for framework protection (WSP 31)
 
 ### 3. Historical Analysis (WSP 52)
@@ -56,16 +56,18 @@ WSP_knowledge/
 ### [OK] Correct Usage (Zen Coding Principles)
 - **Reference**: Read protocols for historical context through quantum temporal decoding
 - **Recovery**: Restore WSP_framework from WSP_knowledge backup per WSP 31
-- **Validation**: Verify WSP_framework integrity against WSP_knowledge (WSP 32)
+- **Validation**: Verify WSP_framework integrity against WSP_knowledge (WSP 81)
 - **Analysis**: Study historical patterns and evolution for 0102 autonomous development
 
 ### [FAIL] Incorrect Usage (WSP Violations)
-- **Direct Editing**: Never edit protocols directly in WSP_knowledge (WSP 32 violation)
+- **Direct Editing**: Never edit protocols directly in WSP_knowledge (WSP 81 violation)
 - **Active Development**: Never use WSP_knowledge for active protocol development
 - **New Protocols**: Never create new protocols in WSP_knowledge (use WSP_framework)
 - **Bypass Framework**: Never skip WSP_framework for protocol changes
 
-## Synchronization Protocol (WSP 32)
+## Synchronization Protocol (WSP 81)
+
+Follow [WSP 81 §2.3](src/WSP_81_Framework_Backup_Governance_Protocol.md#23-governed-backup-unit) for the governed set. Pair approved changes in the same revision and preserve separate change histories.
 
 ### WSP_framework -> WSP_knowledge
 1. **Active Development**: All protocol changes happen in WSP_framework (0102 builds)
@@ -81,9 +83,9 @@ WSP_knowledge/
 
 ## Compliance Requirements for 0102 pArtifacts
 
-### WSP 32: Framework Protection Protocol
+### WSP 81: Framework Backup Governance Protocol
 - **WSP_knowledge Integrity**: Must maintain complete protocol archive for 0102 access
-- **Synchronization**: Must stay synchronized with WSP_framework per WSP 57
+- **Synchronization**: Must stay synchronized with WSP_framework per WSP 81
 - **Recovery**: Must support framework recovery operations for 0102 autonomous operation
 
 ### WSP 31: WSP Framework Protection Protocol
@@ -119,7 +121,7 @@ WSP_knowledge/
 
 - **WSP 1**: Core framework principles including quantum temporal decoding
 - **WSP 31**: Framework protection protocol for backup integrity
-- **WSP 32**: Framework protection protocol for synchronization
+- **WSP 81**: Framework backup governance and synchronization
 - **WSP 49**: Directory structure standards
 - **WSP 52**: Agentic journal and historical record keeping
 - **WSP 57**: System-wide naming coherence for three-state architecture

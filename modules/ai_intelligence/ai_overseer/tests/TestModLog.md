@@ -1,3 +1,9 @@
+## 2027-01-01 - WSP sentinel test isolation
+
+Reproduced WSP 97 Git evidence failures after the sentinel suite on Windows.
+Scoped environment restoration to each test setting. Verified the sentinel and
+receipt tests together in the original order (WSP 6, 50, 97).
+
 ## 2026-12-09: Defensive publication contract
 
 Allowlisted offline packet, relative link, synthetic chart, quarantine,

@@ -1,40 +1,42 @@
-# test_framework_coherence.py
+"""Check the public manifest and the complete numbered catalog."""
 
-import unittest
-import os
+import re
 import sys
+import unittest
+from pathlib import Path
 
-# Add the root directory to the Python path
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
-
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from WSP_framework import PROTOCOLS
 
+
+FRAMEWORK = Path(__file__).resolve().parents[1]
+SOURCE = FRAMEWORK / "src"
+
+
 class TestFrameworkCoherence(unittest.TestCase):
-
-    def setUp(self):
-        """Set up test fixtures, if any."""
-        self.protocol_dir = os.path.join(os.path.dirname(__file__), '..', 'src')
-
     def test_protocol_files_exist(self):
-        """
-        Test that all protocol files listed in the manifest actually exist.
-        """
         for name, path in PROTOCOLS.items():
-            full_path = os.path.join(os.path.dirname(__file__), '..', path)
-            self.assertTrue(os.path.exists(full_path), f"Protocol file for '{name}' not found at '{full_path}'")
+            with self.subTest(protocol=name):
+                self.assertTrue((FRAMEWORK / path).is_file(), path)
 
     def test_structural_compliance(self):
-        """
-        Placeholder for testing that each protocol document has the required WSP metadata headers.
-        """
-        self.assertTrue(True, "Structural compliance test not yet implemented.")
+        index = (SOURCE / "WSP_MASTER_INDEX.md").read_text(encoding="utf-8")
+        numbers = {int(path.name.split("_")[1]) for path in SOURCE.glob("WSP_[0-9]*.md")}
+        entry = "WSP_00_Zen_State_Attainment_Protocol.md"
+        self.assertTrue((SOURCE / entry).is_file())
+        self.assertIn(entry, index)
+        rows = re.findall(r"^\|\s*WSP\s+(\d+)\s*\|", index, re.MULTILINE)
+        self.assertCountEqual(map(int, rows), numbers - {0})
 
     def test_cross_reference_validation(self):
-        """
-        Placeholder for testing that all cross-references within and between protocol documents are valid.
-        """
-        self.assertTrue(True, "Cross-reference validation test not yet implemented.")
+        index = (SOURCE / "WSP_MASTER_INDEX.md").read_text(encoding="utf-8")
+        rows = dict(re.findall(r"^\| WSP (\d+) \| [^|]+ \| ([^|]+) \|", index, re.MULTILINE))
+        for number in ("9", "35", "55", "59"):
+            with self.subTest(number=number):
+                path, = SOURCE.glob(f"WSP_{number}_*.md")
+                header = path.read_text(encoding="utf-8").splitlines()[1]
+                self.assertEqual(header, f"- **Status:** {rows[number]}")
 
 
-if __name__ == '__main__':
-    unittest.main() 
+if __name__ == "__main__":
+    unittest.main()

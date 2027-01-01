@@ -20,7 +20,7 @@ WSP 88 ensures vibecoded artifacts are removed or harmonised without breaking li
 2. **Runtime cluster audit** (e.g. YT DAE)
    - `python tools/audits/yt_dae_vibecoding_audit.py` (or domain equivalent).
    - Captures LOC, navigation compliance, and duplication heuristics.
-3. **HoloIndex semantic cross-reference** `python holo_index.py --search "<module or domain>"`
+3. **HoloIndex semantic cross-reference** via the WSP 00 §0.4 owner query for the module or domain
    - Use targeted searches to pull canonical parents and near-duplicate modules (supports WSP 84/87).
    - Capture relevant hits in the remediation notes before review sessions.
 4. **LLME action brief** `python holo_index.py --guide "<module intent>" --guide-module <path>`
@@ -57,7 +57,7 @@ WSP 88 ensures vibecoded artifacts are removed or harmonised without breaking li
    - Move file to `_archive/<YYYYMMDD>/` or delete if documented in ModLog.
    - Update `module_usage_audit.md` and `WSP_framework/reports/NAVIGATION/NAVIGATION_COVERAGE.md` accordingly.
 4. **Verification:**
-   - Rebuild HoloIndex (`python holo_index.py --index-all`) and attach the console summary to the WSP 50 log.
+   - Check source and freshness through WSP 00 §0.4. Route stale or missing generations to the governed maintenance owner. The query worker records the error and handoff in the WSP 50 log. Only the maintenance owner may rebuild. Require its source-bound receipt before marking the refresh complete.
    - Re-run audits; ensure module no longer appears in archive list.
    - Confirm tests pass (`python -m pytest` or relevant suite).
 
@@ -67,7 +67,7 @@ WSP 88 ensures vibecoded artifacts are removed or harmonised without breaking li
 - Domain-specific audit reports (e.g. `yt_dae_audit.md`).
 - `WSP_framework/reports/WSP_88/REMEDIATION_RECORD_FOR_WSP_88.md` capturing Un->Dao->Du decision details.
 - ModLog entries referencing WSP 88 and relevant WSP 84/87 citations.
-- HoloIndex re-index summary (diff or log snippet) linked to the remediation record.
+- Source-bound retrieval result and any open maintenance request or verified receipt linked to the remediation record.
 - NAVIGATION coverage updates for modules retained/enhanced.
 
 ## 6. Compliance Checklist
@@ -76,7 +76,7 @@ WSP 88 ensures vibecoded artifacts are removed or harmonised without breaking li
 - [ ] Decisions recorded with WSP 50 journal entry.
 - [ ] Archive/migration performed with ModLog update.
 - [ ] NAVIGATION coverage reflects module status.
-- [ ] HoloIndex re-index executed and summary captured.
+- [ ] HoloIndex source and freshness recorded. For a requested refresh, retain the maintenance owner’s receipt or leave the refresh open.
 - [ ] Tests executed for impacted modules.
 - [ ] Audit re-run confirmed removal or consolidation.
 

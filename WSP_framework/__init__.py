@@ -8,7 +8,7 @@ It programmatically lists the core protocol documents that comprise this module.
 PROTOCOLS = {
     "WSP_framework": "src/WSP_framework.md",
     "WSP_CORE": "src/WSP_CORE.md",
-    # WSP_18 removed - slot available for future use
+    # WSP 18 is reserved for the historical enforcement artifact.
     "WSP_19_Canonical_Symbols": "src/WSP_19_Canonical_Symbols.md",
     "WSP_34_Git_Operations_Protocol": "src/WSP_34_Git_Operations_Protocol.md",
     "WSP_35_HoloIndex_Qwen_Advisor_Plan": "src/WSP_35_HoloIndex_Qwen_Advisor_Plan.md",

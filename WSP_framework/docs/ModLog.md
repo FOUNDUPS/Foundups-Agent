@@ -1,5 +1,6 @@
 # ModLog - WSP Framework Docs (WSP 22)
 
+- Listed the WSP 22 templates and WSP 60 Memex reference in the annex inventory. Marked the missing comment guide as historical.
 - Added `README.md` index to orient non-canonical docs and link to numbered WSPs
 - Established edit rules and relationship to WRE/DAE (no temporal markers)
 ## [2025-09-24] - AI-Blockchain DAE Convergence Research Added

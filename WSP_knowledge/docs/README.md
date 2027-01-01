@@ -39,7 +39,7 @@ WSP_knowledge/docs/
 +-- esm_abstract.md                    <- State 2: Current abstracts
 +-- VIDEO_AUTONOMY_PLAYBOOK.md         <- State 2: Video autonomy plan
 +-- logo.png                           <- State 2: Current branding
-+-- LaTeX_Equation_Fix_Documentation.md <- State 2: Operational fixes
++-- ../../tools/documentation/LaTeX_Equation_Fix_Documentation.md <- State 2: Operational fixes
 [U+2502]
 +-- Papers/                            <- State 1: Active Research
 [U+2502]   +-- README.md                      <- Research overview and index

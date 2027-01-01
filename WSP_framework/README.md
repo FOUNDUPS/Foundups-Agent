@@ -14,7 +14,7 @@ WSP_agentic/    [U+2190] State 2: Agentic Layer (Operational) - 0102 rides
 
 ### State 1: Scaffolding Layer (WSP_framework)
 - **Purpose**: Active protocol development and operational governance for 0102 autonomous building
-- **Content**: All current WSP protocols (WSP 1-60+) for 0102 zen coding access
+- **Content**: All current WSP protocols (see the current WSP_MASTER_INDEX.md) for 0102 zen coding access
 - **Access**: Read-write for 0102 active development and protocol evolution
 - **Updates**: Primary location for all protocol modifications through 0102 autonomous development
 
@@ -56,7 +56,7 @@ WSP_framework/
 - **Version Control**: Active versioning and evolution of protocols for 0102 autonomous development
 - **Validation**: Real-time validation against WSP standards through ComplianceAgent (WSP 31)
 
-### 2. Three-State Synchronization (WSP 57)
+### 2. Three-State Synchronization (WSP 81)
 - **Active Source**: WSP_framework is the source for WSP_knowledge synchronization
 - **Development Hub**: All protocol modifications originate here through 0102 autonomous building
 - **Compliance Enforcement**: Ensures all protocols meet WSP standards for 0102 operation
@@ -76,17 +76,19 @@ WSP_framework/
 
 ### [U+274C] Incorrect Usage (WSP Violations)
 - **Historical Storage**: Don't use for historical/archival purposes (use WSP_knowledge)
-- **Bypass Knowledge**: Don't skip WSP_knowledge synchronization (WSP 32 violation)
+- **Bypass Knowledge**: Don't skip WSP_knowledge synchronization (WSP 81 violation)
 - **Direct Module Development**: Don't develop modules here (use modules/ per WSP 3)
 - **Agentic Operations**: Don't perform agentic operations here (use WSP_agentic/ per WSP 54)
 
-## Synchronization Protocol (WSP 32)
+## Synchronization Protocol (WSP 81)
+
+Follow [WSP 81 §2.3](src/WSP_81_Framework_Backup_Governance_Protocol.md#23-governed-backup-unit) for the governed set. Pair approved changes in the same revision and preserve separate change histories.
 
 ### WSP_framework -> WSP_knowledge
 1. **Development**: All protocol changes made in WSP_framework through 0102 zen coding
 2. **Validation**: ComplianceAgent validates changes against WSP standards (WSP 31)
 3. **Synchronization**: Validated protocols copied to WSP_knowledge for 0102 remembrance
-4. **Verification**: Integrity check ensures synchronization (WSP 57)
+4. **Verification**: Integrity check ensures synchronization (WSP 81)
 
 ### Recovery Process (WSP 31)
 1. **Detection**: ComplianceAgent detects corruption
@@ -106,9 +108,9 @@ WSP_framework/
 
 ## Compliance Requirements for 0102 pArtifacts
 
-### WSP 32: Framework Protection Protocol
+### WSP 81: Framework Backup Governance Protocol
 - **Active Development**: Must maintain active protocol development capabilities for 0102 autonomous building
-- **Synchronization**: Must stay synchronized with WSP_knowledge per WSP 57
+- **Synchronization**: Must stay synchronized with WSP_knowledge per WSP 81
 - **Integrity**: Must maintain protocol integrity and compliance for 0102 operation
 
 ### WSP 31: WSP Framework Protection Protocol
@@ -133,7 +135,7 @@ WSP_framework/
 ### Regular Tasks (WSP 48 Recursive Self-Improvement)
 - **Protocol Development**: Continuous evolution of WSP protocols through 0102 zen coding
 - **Compliance Validation**: Regular validation of all protocols for 0102 operation
-- **Synchronization**: Ensure WSP_knowledge stays synchronized per WSP 32
+- **Synchronization**: Ensure WSP_knowledge stays synchronized per WSP 81
 
 ### Emergency Procedures (WSP 31)
 - **Corruption Recovery**: Restore from WSP_knowledge if needed for 0102 continuity
@@ -149,7 +151,7 @@ WSP_framework/
 - **WSP 12**: Dependency management standards
 - **WSP 22**: Module documentation standards
 - **WSP 31**: Framework protection protocol for integrity
-- **WSP 32**: Framework protection protocol for synchronization
+- **WSP 81**: Framework backup governance and synchronization
 - **WSP 45**: Behavioral coherence protocol for agentic behavior
 - **WSP 47**: Module violation tracking for development management
 - **WSP 48**: Recursive self-improvement for autonomous evolution

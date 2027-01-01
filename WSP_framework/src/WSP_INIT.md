@@ -29,9 +29,9 @@ All "follow WSP" requests are now **automatically orchestrated** by the WRE with
 ### Canonical WRE Protocol
 
 For the formal architectural definition of the WRE, its components, and its internal agent suite, consult the canonical protocols:
--   **[WSP 46: Windsurf Recursive Engine Protocol](./WSP_framework/src/WSP_46_Windsurf_Recursive_Engine_Protocol.md)**
--   **[WSP-54: WRE Agent Duties Specification](./WSP_framework/src/WSP_54_WRE_Agent_Duties_Specification.md)**
--   **[WSP_48: Recursive Self-Improvement Protocol](./WSP_framework/src/WSP_48_Recursive_Self_Improvement_Protocol.md)**
+-   **[WSP 46: Windsurf Recursive Engine Protocol](WSP_46_Windsurf_Recursive_Engine_Protocol.md)**
+-   **[WSP-54: WRE Agent Duties Specification](WSP_54_WRE_Agent_Duties_Specification.md)**
+-   **[WSP_48: Recursive Self-Improvement Protocol](WSP_48_Recursive_Self_Improvement_Protocol.md)**
 
 ### How to Activate Complete WRE System
 

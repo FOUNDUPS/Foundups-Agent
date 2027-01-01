@@ -6,4 +6,4 @@ The tests herein are designed to ensure the structural and semantic coherence of
 
 ## Test Scripts
 
-- `test_framework_coherence.py`: A script to validate the protocols for cross-references, symbolic integrity, and structural compliance. 
+- `test_framework_coherence.py`: Checks the public manifest, numbered catalog and protocol status rows.
