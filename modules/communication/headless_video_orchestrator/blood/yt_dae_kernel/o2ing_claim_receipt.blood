@@ -1,0 +1,310 @@
+/// Pilot #9 (`O2ing` Narrow Claim -> Evidence -> Independent Review -> Verified Receipt Kernel).
+///
+/// Guarantees fail-closed epistemic promotion: an O2ing claim CANNOT become `VERIFIED_RECEIPT`
+/// without bound tamper-evident evidence (`evidence_count >= 1`, `evidence_digest_tag != 0`,
+/// `hash_chain_ok`), absence of ungrounded causal claims, and a fresh, non-expired `APPROVE`
+/// review from an independent non-author reviewer (`reviewer_id != 0 && reviewer_id != author_id`).
+///
+/// WSP Compliance:
+///   - WSP 62: Modular file <= 500 lines.
+///   - WSP 71: Zero capabilities (`caps: []`), zero host imports, zero `unsafe`.
+///   - WSP 97: Non-self-certification & evidence-before-verification enforced by state machine.
+namespace yt_dae_kernel
+
+// Claim Lifecycle States
+pub const O2ING_CLAIM_DRAFT: u32 = 0
+pub const O2ING_CLAIM_EVIDENCE_BOUND: u32 = 1
+pub const O2ING_CLAIM_UNDER_REVIEW: u32 = 2
+pub const O2ING_CLAIM_VERIFIED_RECEIPT: u32 = 3
+pub const O2ING_CLAIM_REJECTED: u32 = 4
+pub const O2ING_CLAIM_REVOKED: u32 = 5
+
+// Transition Actions
+pub const O2ING_ACT_BIND_EVIDENCE: u32 = 1
+pub const O2ING_ACT_SUBMIT_REVIEW: u32 = 2
+pub const O2ING_ACT_RECORD_REVIEW: u32 = 3
+pub const O2ING_ACT_REVOKE: u32 = 4
+
+// Review Decisions
+pub const O2ING_REVIEW_NONE: u32 = 0
+pub const O2ING_REVIEW_APPROVE: u32 = 1
+pub const O2ING_REVIEW_REJECT: u32 = 2
+
+// Rejection / Status Reason Codes
+pub const O2ING_REASON_OK: u32 = 0
+pub const O2ING_REASON_MISSING_EVIDENCE: u32 = 1
+pub const O2ING_REASON_BROKEN_HASH_CHAIN: u32 = 2
+pub const O2ING_REASON_UNGROUNDED_CAUSAL_CLAIM: u32 = 3
+pub const O2ING_REASON_MISSING_REVIEW: u32 = 4
+pub const O2ING_REASON_SELF_REVIEW_FORBIDDEN: u32 = 5
+pub const O2ING_REASON_REVIEW_REJECTED: u32 = 6
+pub const O2ING_REASON_STALE_OR_EXPIRED_REVIEW: u32 = 7
+pub const O2ING_REASON_TERMINAL_REVOKED: u32 = 8
+pub const O2ING_REASON_ILLEGAL_TRANSITION: u32 = 9
+
+@repr(C) @derive(abi.C, Eq, Show, Copy)
+pub struct O2ingClaimInput {
+    pub current_state: u32
+    pub action: u32
+    pub author_id: u32
+    pub reviewer_id: u32
+    pub evidence_count: u32
+    pub evidence_digest_tag: u32
+    pub flags: u32          // bit 0: hash_chain_ok, bit 1: ungrounded_causal_claim
+    pub review_decision: u32
+    pub claim_ts_ms: u64
+    pub review_ts_ms: u64
+    pub now_ts_ms: u64
+    pub max_review_ttl_ms: u64
+}
+
+@repr(C) @derive(abi.C, Eq, Show, Copy)
+pub struct O2ingClaimMutants {
+    pub allow_unbacked_mutant: bool
+    pub allow_self_review_mutant: bool
+    pub allow_revoked_resurrect_mutant: bool
+}
+
+@repr(C) @derive(abi.C, Eq, Show, Copy)
+pub struct O2ingClaimOutcome {
+    pub next_state: u32
+    pub reason_code: u32
+    pub receipt_issued: u32
+    pub receipt_commitment_tag: u32
+}
+
+priv fn compute_receipt_tag(inp: O2ingClaimInput) -> u32 {
+    // Deterministic non-cryptographic commitment tag mixing evidence tag, author, reviewer, and review timestamp
+    // (Host computes cryptographic SHA-256 / HMAC over canonical receipt JSON; Blood binds exact state fields).
+    let mix: u64 = inp.evidence_digest_tag.to_u64().wrapping_mul(0x9e37_79b9_7f4a_7c15)
+        ^ ((inp.author_id.to_u64() << 32) | inp.reviewer_id.to_u64())
+        ^ inp.review_ts_ms
+        ^ inp.evidence_count.to_u64().wrapping_mul(0x517c_c1b7_2722_0a95)
+    let folded: u32 = ((mix >> 32) ^ (mix & 0xffff_ffff)).to_u32()
+    if folded == 0 { 1 } else { folded }
+}
+
+priv fn has_valid_evidence(inp: O2ingClaimInput, muts: O2ingClaimMutants) -> (bool, u32) {
+    if muts.allow_unbacked_mutant {
+        return (true, O2ING_REASON_OK)
+    }
+    let chain_ok: bool = (inp.flags & 1) != 0
+    let ungrounded_causal: bool = (inp.flags & 2) != 0
+    if inp.evidence_count == 0 || inp.evidence_digest_tag == 0 {
+        return (false, O2ING_REASON_MISSING_EVIDENCE)
+    }
+    if !chain_ok {
+        return (false, O2ING_REASON_BROKEN_HASH_CHAIN)
+    }
+    if ungrounded_causal {
+        return (false, O2ING_REASON_UNGROUNDED_CAUSAL_CLAIM)
+    }
+    (true, O2ING_REASON_OK)
+}
+
+pub fn evaluate_o2ing_claim_transition(
+    inp: O2ingClaimInput,
+    muts: O2ingClaimMutants,
+) -> O2ingClaimOutcome {
+    // 1. Terminal Revocation Invariant: REVOKED is an absorbing sink unless mutant breaks it
+    if inp.current_state == O2ING_CLAIM_REVOKED && !muts.allow_revoked_resurrect_mutant {
+        return O2ingClaimOutcome {
+            next_state: O2ING_CLAIM_REVOKED,
+            reason_code: O2ING_REASON_TERMINAL_REVOKED,
+            receipt_issued: 0,
+            receipt_commitment_tag: 0,
+        }
+    }
+
+    if inp.action == O2ING_ACT_REVOKE {
+        return O2ingClaimOutcome {
+            next_state: O2ING_CLAIM_REVOKED,
+            reason_code: O2ING_REASON_OK,
+            receipt_issued: 0,
+            receipt_commitment_tag: 0,
+        }
+    }
+
+    if inp.action == O2ING_ACT_BIND_EVIDENCE {
+        if inp.current_state != O2ING_CLAIM_DRAFT && inp.current_state != O2ING_CLAIM_REJECTED {
+            if !(muts.allow_revoked_resurrect_mutant && inp.current_state == O2ING_CLAIM_REVOKED) {
+                return O2ingClaimOutcome {
+                    next_state: inp.current_state,
+                    reason_code: O2ING_REASON_ILLEGAL_TRANSITION,
+                    receipt_issued: 0,
+                    receipt_commitment_tag: 0,
+                }
+            }
+        }
+        let (ev_ok, ev_reason) = has_valid_evidence(inp, muts)
+        if !ev_ok {
+            return O2ingClaimOutcome {
+                next_state: O2ING_CLAIM_REJECTED,
+                reason_code: ev_reason,
+                receipt_issued: 0,
+                receipt_commitment_tag: 0,
+            }
+        }
+        return O2ingClaimOutcome {
+            next_state: O2ING_CLAIM_EVIDENCE_BOUND,
+            reason_code: O2ING_REASON_OK,
+            receipt_issued: 0,
+            receipt_commitment_tag: 0,
+        }
+    }
+
+    if inp.action == O2ING_ACT_SUBMIT_REVIEW {
+        if inp.current_state != O2ING_CLAIM_EVIDENCE_BOUND {
+            return O2ingClaimOutcome {
+                next_state: inp.current_state,
+                reason_code: O2ING_REASON_ILLEGAL_TRANSITION,
+                receipt_issued: 0,
+                receipt_commitment_tag: 0,
+            }
+        }
+        let (ev_ok, ev_reason) = has_valid_evidence(inp, muts)
+        if !ev_ok {
+            return O2ingClaimOutcome {
+                next_state: O2ING_CLAIM_REJECTED,
+                reason_code: ev_reason,
+                receipt_issued: 0,
+                receipt_commitment_tag: 0,
+            }
+        }
+        return O2ingClaimOutcome {
+            next_state: O2ING_CLAIM_UNDER_REVIEW,
+            reason_code: O2ING_REASON_OK,
+            receipt_issued: 0,
+            receipt_commitment_tag: 0,
+        }
+    }
+
+    if inp.action == O2ING_ACT_RECORD_REVIEW {
+        // Must have traversed EVIDENCE_BOUND -> UNDER_REVIEW (or direct review on EVIDENCE_BOUND), never from DRAFT!
+        let from_valid_stage: bool = inp.current_state == O2ING_CLAIM_UNDER_REVIEW
+            || inp.current_state == O2ING_CLAIM_EVIDENCE_BOUND
+            || (muts.allow_unbacked_mutant && inp.current_state == O2ING_CLAIM_DRAFT)
+            || (muts.allow_revoked_resurrect_mutant && inp.current_state == O2ING_CLAIM_REVOKED)
+        if !from_valid_stage {
+            return O2ingClaimOutcome {
+                next_state: inp.current_state,
+                reason_code: O2ING_REASON_ILLEGAL_TRANSITION,
+                receipt_issued: 0,
+                receipt_commitment_tag: 0,
+            }
+        }
+
+        // Re-verify evidence integrity at receipt issuance time
+        let (ev_ok, ev_reason) = has_valid_evidence(inp, muts)
+        if !ev_ok {
+            return O2ingClaimOutcome {
+                next_state: O2ING_CLAIM_REJECTED,
+                reason_code: ev_reason,
+                receipt_issued: 0,
+                receipt_commitment_tag: 0,
+            }
+        }
+
+        if inp.reviewer_id == 0 || inp.review_decision == O2ING_REVIEW_NONE {
+            return O2ingClaimOutcome {
+                next_state: O2ING_CLAIM_REJECTED,
+                reason_code: O2ING_REASON_MISSING_REVIEW,
+                receipt_issued: 0,
+                receipt_commitment_tag: 0,
+            }
+        }
+
+        // Non-self-certification gate: author may NEVER verify their own claim
+        if !muts.allow_self_review_mutant && (inp.author_id == 0 || inp.reviewer_id == inp.author_id) {
+            return O2ingClaimOutcome {
+                next_state: O2ING_CLAIM_REJECTED,
+                reason_code: O2ING_REASON_SELF_REVIEW_FORBIDDEN,
+                receipt_issued: 0,
+                receipt_commitment_tag: 0,
+            }
+        }
+
+        if inp.review_decision != O2ING_REVIEW_APPROVE {
+            return O2ingClaimOutcome {
+                next_state: O2ING_CLAIM_REJECTED,
+                reason_code: O2ING_REASON_REVIEW_REJECTED,
+                receipt_issued: 0,
+                receipt_commitment_tag: 0,
+            }
+        }
+
+        let ttl: u64 = if inp.max_review_ttl_ms == 0 { 86_400_000 } else { inp.max_review_ttl_ms }
+        let timing_ok: bool = inp.review_ts_ms >= inp.claim_ts_ms
+            && inp.now_ts_ms >= inp.review_ts_ms
+            && (inp.now_ts_ms - inp.review_ts_ms) <= ttl
+        if !timing_ok {
+            return O2ingClaimOutcome {
+                next_state: O2ING_CLAIM_REJECTED,
+                reason_code: O2ING_REASON_STALE_OR_EXPIRED_REVIEW,
+                receipt_issued: 0,
+                receipt_commitment_tag: 0,
+            }
+        }
+
+        return O2ingClaimOutcome {
+            next_state: O2ING_CLAIM_VERIFIED_RECEIPT,
+            reason_code: O2ING_REASON_OK,
+            receipt_issued: 1,
+            receipt_commitment_tag: compute_receipt_tag(inp),
+        }
+    }
+
+    O2ingClaimOutcome {
+        next_state: inp.current_state,
+        reason_code: O2ING_REASON_ILLEGAL_TRANSITION,
+        receipt_issued: 0,
+        receipt_commitment_tag: 0,
+    }
+}
+
+/// Packed C-ABI / WebAssembly export (`0` host imports):
+/// `actors_packed`: `(author_id << 32) | reviewer_id`
+/// `ev_packed`:     `(evidence_count << 32) | evidence_digest_tag`
+/// `ctrl_packed`:   `((current_state & 0xff) << 24) | ((action & 0xff) << 16) | ((flags & 0xff) << 8) | (review_decision & 0xff)`
+/// Returns packed `u64`:
+///   `bits 56..63`: `next_state` (`u8`)
+///   `bits 48..55`: `reason_code` (`u8`)
+///   `bits 32..47`: `receipt_issued` (`u16`)
+///   `bits  0..31`: `receipt_commitment_tag` (`u32`)
+@export("yt_dae_o2ing_claim_transition_packed")
+pub fn yt_dae_o2ing_claim_transition_packed(
+    ctrl_packed: u32,
+    actors_packed: u64,
+    ev_packed: u64,
+    claim_ts_ms: u64,
+    review_ts_ms: u64,
+    now_ts_ms: u64,
+    max_review_ttl_ms: u64,
+) -> u64 {
+    let inp: O2ingClaimInput = O2ingClaimInput {
+        current_state: (ctrl_packed >> 24) & 0xff,
+        action: (ctrl_packed >> 16) & 0xff,
+        flags: (ctrl_packed >> 8) & 0xff,
+        review_decision: ctrl_packed & 0xff,
+        author_id: ((actors_packed >> 32) & 0xffff_ffff).to_u32(),
+        reviewer_id: (actors_packed & 0xffff_ffff).to_u32(),
+        evidence_count: ((ev_packed >> 32) & 0xffff_ffff).to_u32(),
+        evidence_digest_tag: (ev_packed & 0xffff_ffff).to_u32(),
+        claim_ts_ms: claim_ts_ms,
+        review_ts_ms: review_ts_ms,
+        now_ts_ms: now_ts_ms,
+        max_review_ttl_ms: max_review_ttl_ms,
+    }
+    let out: O2ingClaimOutcome = evaluate_o2ing_claim_transition(
+        inp,
+        O2ingClaimMutants {
+            allow_unbacked_mutant: false,
+            allow_self_review_mutant: false,
+            allow_revoked_resurrect_mutant: false,
+        },
+    )
+    ((out.next_state.to_u64() & 0xff) << 56)
+        | ((out.reason_code.to_u64() & 0xff) << 48)
+        | ((out.receipt_issued.to_u64() & 0xffff) << 32)
+        | (out.receipt_commitment_tag.to_u64() & 0xffff_ffff)
+}

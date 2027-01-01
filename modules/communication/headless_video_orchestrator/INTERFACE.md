@@ -2,6 +2,15 @@
 
 ## Public API
 
+### `Blood v0.0.26` Freestanding WebAssembly Kernel (`src/blood_wasm_kernel.py` — `YT-BLOOD-S01`..`S06`)
+
+- `verify_blood_wasm_artifact(wasm_path=None, *, expected_sha256=EXPECTED_WASM_SHA256) -> dict`: Fail-closed SHA-256 (`9255feb8...`, `37,314` bytes), zero-host-import (`WSP_71`), and export verification of `wasm/yt_dae_kernel.wasm`.
+- `evaluate_o2ing_localize_live(..., backend="auto") -> tuple[int, int, int, int, int]` & `py_evaluate_o2ing_localize(...)`: Pilot #7 (`YT-BLOOD-S05`) timing-ordered first-failing-layer causal localizer (`(first_layer_id, layer_mask, severity_code, earliest_onset_ms, evidence_code)`).
+- `evaluate_o2ing_artifact_scan_live(text, *, backend="auto") -> tuple[int, int, int, int]` & `py_evaluate_o2ing_artifact_scan(text)`: Pilot #7 (`YT-BLOOD-S05`) UTF-8 scanner returning `(o_for_zero_count, garble_stutter_count, disconnect_goodbye_count, session_signal_flags)`.
+- `evaluate_o2ing_causal_window_live(..., backend="auto") -> tuple[int, int, int]` & `py_evaluate_o2ing_causal_window(...)`: Pilot #8 (`O2ING-SIGNAL-ARTIFACT-20261227#S04`) Z3-verified `100ms/500ms/1s/5s` causal window classifier (`NOT_OBSERVED | OBSERVED | CORRELATED | UNRESOLVED`).
+- `evaluate_o2ing_sidecar_flags_live(text, *, context_flags=0, backend="auto") -> tuple[int, int]` & `py_evaluate_o2ing_sidecar_flags(...)`: Pilot #8 (`O2ING-SIGNAL-ARTIFACT-20261227#S04`) 7-layer glyph, phonetic, wrapper, and silence-gate scanner.
+- `evaluate_o2ing_claim_transition_live(..., backend="auto") -> tuple[int, int, int, int]` & `py_evaluate_o2ing_claim_transition(...)`: Pilot #9 (`O2ING-SIGNAL-ARTIFACT-20261227#S05`) `pkg/verify`-proved claim -> evidence -> independent review -> verified receipt transition verifier (`(next_state, reason_code, receipt_issued, commitment_tag)`).
+
 ### Completed LIVE Harvester & Studio Own-Video Exporter (`src/live_stream_harvester.py` — `YT-DAE-S18`)
 
 - `parse_iso8601_duration(raw: str) -> float`: Converts YouTube Data API ISO-8601 durations (`PT2H41M50S`) into seconds.

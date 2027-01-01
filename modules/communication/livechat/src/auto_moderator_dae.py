@@ -107,6 +107,7 @@ class AutoModeratorDAE:
         self.enable_ai_monitoring = enable_ai_monitoring
         self.heartbeat_service = None
         self.operator_manifest_task = None
+        self.o2ing_monitor = None
 
         # Comment engagement subprocess tracking (prevent dual-process race condition)
         self._comment_engagement_task = None  # Active async task reference
@@ -988,6 +989,7 @@ class AutoModeratorDAE:
             channel_name=channel_name,
             channel_id=channel_id
         )
+        self.livechat.o2ing_monitor = getattr(self, "o2ing_monitor", None)
 
         # Initialize LiveChatCore (THIS TRIGGERS SOCIAL MEDIA POSTS!)
         logger.info("[ROCKET] Initializing LiveChatCore (includes social media posting)...")

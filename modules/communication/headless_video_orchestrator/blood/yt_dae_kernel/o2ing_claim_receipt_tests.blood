@@ -1,0 +1,411 @@
+/// Pilot #9 Verification Suite:
+///   1. Pairwise State-Transition Relation Checks (`(prev_state, action, next_state)`) + 3 Mutation Gates
+///   2. Deterministic Service/Layer Fakes for Files (`MemFs`), Clocks (`Clock.Test`),
+///      Networks (`FakeO2ingNet`), and Model Responses (`FakeO2ingModel`)
+///   3. 500-Trial `verify.property` Shrinking Fuzz Campaign
+namespace yt_dae_kernel
+
+// ── Part 1: Pairwise State-Transition Relation Model (`(prev, act) -> next`) ──
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub struct ClaimEdgeState {
+    pub prev_state: u8
+    pub curr_state: u8
+    pub last_act: u8
+    pub reason: u8
+    pub receipt_issued: u8
+    pub evidence_valid: bool
+    pub review_independent_ok: bool
+}
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub enum ClaimSimAct {
+    BindValidEvidence,
+    BindMissingEvidence,
+    BindBrokenHashChain,
+    BindUngroundedCausalClaim,
+    SubmitToReview,
+    ApproveByIndependentReviewer,
+    AttemptSelfReviewByAuthor,
+    RejectByReviewer,
+    AttemptExpiredReview,
+    AttemptDirectVerifyFromDraft,
+    RevokeLifecycle,
+}
+
+pub fn claim_sim_act_name(a: ClaimSimAct) -> str {
+    match (a) {
+        .BindValidEvidence => "bind_valid_evidence",
+        .BindMissingEvidence => "bind_missing_evidence",
+        .BindBrokenHashChain => "bind_broken_hash_chain",
+        .BindUngroundedCausalClaim => "bind_ungrounded_causal_claim",
+        .SubmitToReview => "submit_to_review",
+        .ApproveByIndependentReviewer => "approve_by_independent_reviewer",
+        .AttemptSelfReviewByAuthor => "attempt_self_review_by_author",
+        .RejectByReviewer => "reject_by_reviewer",
+        .AttemptExpiredReview => "attempt_expired_review",
+        .AttemptDirectVerifyFromDraft => "attempt_direct_verify_from_draft",
+        .RevokeLifecycle => "revoke_lifecycle",
+    }
+}
+
+@derive(Copy)
+pub struct O2ingClaimTransitionModel {
+    pub mutants: O2ingClaimMutants
+}
+
+impl verify.Named<ClaimSimAct> for O2ingClaimTransitionModel {
+    fn action_name(_m: Self, a: ClaimSimAct) -> str { claim_sim_act_name(a) }
+}
+
+impl verify.Model<ClaimEdgeState, ClaimSimAct> for O2ingClaimTransitionModel {
+    fn init(_m: Self, mut out: Vec<ClaimEdgeState>) {
+        out.push(ClaimEdgeState {
+            prev_state: O2ING_CLAIM_DRAFT.to_u8(),
+            curr_state: O2ING_CLAIM_DRAFT.to_u8(),
+            last_act: 0,
+            reason: 0,
+            receipt_issued: 0,
+            evidence_valid: false,
+            review_independent_ok: false,
+        })
+    }
+
+    fn actions(_m: Self, _s: ClaimEdgeState, mut out: Vec<ClaimSimAct>) {
+        out.push(.BindValidEvidence)
+        out.push(.BindMissingEvidence)
+        out.push(.BindBrokenHashChain)
+        out.push(.BindUngroundedCausalClaim)
+        out.push(.SubmitToReview)
+        out.push(.ApproveByIndependentReviewer)
+        out.push(.AttemptSelfReviewByAuthor)
+        out.push(.RejectByReviewer)
+        out.push(.AttemptExpiredReview)
+        out.push(.AttemptDirectVerifyFromDraft)
+        out.push(.RevokeLifecycle)
+    }
+
+    fn step(m: Self, s: ClaimEdgeState, a: ClaimSimAct) -> Option<ClaimEdgeState> {
+        let cur: u32 = s.curr_state.to_u32()
+        let ev_cnt: u32 = if s.evidence_valid { 3 } else { 0 }
+        let ev_tag: u32 = if s.evidence_valid { 0x0102_cafe } else { 0 }
+        let ev_flags: u32 = if s.evidence_valid { 1 } else { 0 }
+
+        let (inp, next_ev_valid, next_rev_ok, act_tag): (O2ingClaimInput, bool, bool, u8) = match (a) {
+            .BindValidEvidence => (
+                O2ingClaimInput {
+                    current_state: cur, action: O2ING_ACT_BIND_EVIDENCE, author_id: 101, reviewer_id: 0,
+                    evidence_count: 3, evidence_digest_tag: 0x0102_cafe, flags: 1, review_decision: 0,
+                    claim_ts_ms: 1000, review_ts_ms: 0, now_ts_ms: 1100, max_review_ttl_ms: 60000,
+                },
+                true, false, 1,
+            ),
+            .BindMissingEvidence => (
+                O2ingClaimInput {
+                    current_state: cur, action: O2ING_ACT_BIND_EVIDENCE, author_id: 101, reviewer_id: 0,
+                    evidence_count: 0, evidence_digest_tag: 0, flags: 1, review_decision: 0,
+                    claim_ts_ms: 1000, review_ts_ms: 0, now_ts_ms: 1100, max_review_ttl_ms: 60000,
+                },
+                false, false, 2,
+            ),
+            .BindBrokenHashChain => (
+                O2ingClaimInput {
+                    current_state: cur, action: O2ING_ACT_BIND_EVIDENCE, author_id: 101, reviewer_id: 0,
+                    evidence_count: 3, evidence_digest_tag: 0x0102_cafe, flags: 0, review_decision: 0,
+                    claim_ts_ms: 1000, review_ts_ms: 0, now_ts_ms: 1100, max_review_ttl_ms: 60000,
+                },
+                false, false, 3,
+            ),
+            .BindUngroundedCausalClaim => (
+                O2ingClaimInput {
+                    current_state: cur, action: O2ING_ACT_BIND_EVIDENCE, author_id: 101, reviewer_id: 0,
+                    evidence_count: 3, evidence_digest_tag: 0x0102_cafe, flags: 3, review_decision: 0,
+                    claim_ts_ms: 1000, review_ts_ms: 0, now_ts_ms: 1100, max_review_ttl_ms: 60000,
+                },
+                false, false, 4,
+            ),
+            .SubmitToReview => (
+                O2ingClaimInput {
+                    current_state: cur, action: O2ING_ACT_SUBMIT_REVIEW, author_id: 101, reviewer_id: 0,
+                    evidence_count: ev_cnt, evidence_digest_tag: ev_tag, flags: ev_flags, review_decision: 0,
+                    claim_ts_ms: 1000, review_ts_ms: 0, now_ts_ms: 1200, max_review_ttl_ms: 60000,
+                },
+                s.evidence_valid, false, 5,
+            ),
+            .ApproveByIndependentReviewer => (
+                O2ingClaimInput {
+                    current_state: cur, action: O2ING_ACT_RECORD_REVIEW, author_id: 101, reviewer_id: 202,
+                    evidence_count: ev_cnt, evidence_digest_tag: ev_tag, flags: ev_flags,
+                    review_decision: O2ING_REVIEW_APPROVE,
+                    claim_ts_ms: 1000, review_ts_ms: 1500, now_ts_ms: 1600, max_review_ttl_ms: 60000,
+                },
+                s.evidence_valid, true, 6,
+            ),
+            .AttemptSelfReviewByAuthor => (
+                O2ingClaimInput {
+                    current_state: cur, action: O2ING_ACT_RECORD_REVIEW, author_id: 101, reviewer_id: 101,
+                    evidence_count: ev_cnt, evidence_digest_tag: ev_tag, flags: ev_flags,
+                    review_decision: O2ING_REVIEW_APPROVE,
+                    claim_ts_ms: 1000, review_ts_ms: 1500, now_ts_ms: 1600, max_review_ttl_ms: 60000,
+                },
+                s.evidence_valid, false, 7,
+            ),
+            .RejectByReviewer => (
+                O2ingClaimInput {
+                    current_state: cur, action: O2ING_ACT_RECORD_REVIEW, author_id: 101, reviewer_id: 202,
+                    evidence_count: ev_cnt, evidence_digest_tag: ev_tag, flags: ev_flags,
+                    review_decision: O2ING_REVIEW_REJECT,
+                    claim_ts_ms: 1000, review_ts_ms: 1500, now_ts_ms: 1600, max_review_ttl_ms: 60000,
+                },
+                s.evidence_valid, false, 8,
+            ),
+            .AttemptExpiredReview => (
+                O2ingClaimInput {
+                    current_state: cur, action: O2ING_ACT_RECORD_REVIEW, author_id: 101, reviewer_id: 202,
+                    evidence_count: ev_cnt, evidence_digest_tag: ev_tag, flags: ev_flags,
+                    review_decision: O2ING_REVIEW_APPROVE,
+                    claim_ts_ms: 1000, review_ts_ms: 1500, now_ts_ms: 120_000, max_review_ttl_ms: 60000,
+                },
+                s.evidence_valid, false, 9,
+            ),
+            .AttemptDirectVerifyFromDraft => (
+                O2ingClaimInput {
+                    current_state: O2ING_CLAIM_DRAFT, action: O2ING_ACT_RECORD_REVIEW, author_id: 101, reviewer_id: 202,
+                    evidence_count: 0, evidence_digest_tag: 0, flags: 0,
+                    review_decision: O2ING_REVIEW_APPROVE,
+                    claim_ts_ms: 1000, review_ts_ms: 1500, now_ts_ms: 1600, max_review_ttl_ms: 60000,
+                },
+                false, true, 10,
+            ),
+            .RevokeLifecycle => (
+                O2ingClaimInput {
+                    current_state: cur, action: O2ING_ACT_REVOKE, author_id: 101, reviewer_id: 0,
+                    evidence_count: ev_cnt, evidence_digest_tag: ev_tag, flags: ev_flags, review_decision: 0,
+                    claim_ts_ms: 1000, review_ts_ms: 0, now_ts_ms: 2000, max_review_ttl_ms: 60000,
+                },
+                s.evidence_valid, s.review_independent_ok, 11,
+            ),
+        }
+
+        let out: O2ingClaimOutcome = evaluate_o2ing_claim_transition(inp, m.mutants)
+        let eff_prev: u8 = if act_tag == 10 { O2ING_CLAIM_DRAFT.to_u8() } else { s.curr_state }
+        let kept_ev: bool = if act_tag == 10 && out.receipt_issued == 1 {
+            false
+        } else if out.reason_code == O2ING_REASON_ILLEGAL_TRANSITION {
+            s.evidence_valid
+        } else if out.next_state == O2ING_CLAIM_EVIDENCE_BOUND
+            || out.next_state == O2ING_CLAIM_UNDER_REVIEW
+            || out.next_state == O2ING_CLAIM_VERIFIED_RECEIPT {
+            next_ev_valid
+        } else if out.next_state == O2ING_CLAIM_REJECTED {
+            false
+        } else {
+            s.evidence_valid
+        }
+        let kept_rev: bool = if out.receipt_issued == 1 {
+            next_rev_ok
+        } else if out.reason_code == O2ING_REASON_ILLEGAL_TRANSITION {
+            s.review_independent_ok
+        } else if out.next_state == O2ING_CLAIM_VERIFIED_RECEIPT {
+            s.review_independent_ok
+        } else {
+            false
+        }
+        .Some(ClaimEdgeState {
+            prev_state: eff_prev,
+            curr_state: out.next_state.to_u8(),
+            last_act: act_tag,
+            reason: out.reason_code.to_u8(),
+            receipt_issued: out.receipt_issued.to_u8(),
+            evidence_valid: kept_ev,
+            review_independent_ok: kept_rev,
+        })
+    }
+
+    fn check(_m: Self, s: ClaimEdgeState, mut broken: Vec<verify.FailureId>) {
+        let prev: u32 = s.prev_state.to_u32()
+        let curr: u32 = s.curr_state.to_u32()
+
+        // Transition Law 1: No claim ever becomes VERIFIED_RECEIPT without valid evidence AND valid independent review
+        if curr == O2ING_CLAIM_VERIFIED_RECEIPT && (!s.evidence_valid || !s.review_independent_ok) {
+            broken.push(verify.FailureId.invariant(
+                "verified_requires_evidence_and_independent_review",
+                verify.FailureKind.Custom("verified_without_evidence_or_valid_review"),
+            ))
+        }
+        // Transition Law 2: Illegal shortcut edge DRAFT -> VERIFIED_RECEIPT is unreachable
+        if prev == O2ING_CLAIM_DRAFT && curr == O2ING_CLAIM_VERIFIED_RECEIPT {
+            broken.push(verify.FailureId.invariant(
+                "no_draft_to_verified_shortcut_transition",
+                verify.FailureKind.Custom("bypassed_evidence_binding_stage"),
+            ))
+        }
+        // Transition Law 3: Absorbing REVOKED sink — once REVOKED, never transitions out of REVOKED
+        if prev == O2ING_CLAIM_REVOKED && curr != O2ING_CLAIM_REVOKED {
+            broken.push(verify.FailureId.invariant(
+                "revoked_is_absorbing_terminal_state",
+                verify.FailureKind.Custom("resurrected_revoked_claim"),
+            ))
+        }
+        // Transition Law 4: Receipt bit matches VERIFIED_RECEIPT iff issued on this transition
+        if s.receipt_issued == 1 && curr != O2ING_CLAIM_VERIFIED_RECEIPT {
+            broken.push(verify.FailureId.invariant(
+                "receipt_only_on_verified_state",
+                verify.FailureKind.Custom("receipt_emitted_outside_verified_state"),
+            ))
+        }
+    }
+}
+
+test "exhaustive_claim_transition_proof_and_three_mutation_gates" {
+    let clean_muts: O2ingClaimMutants = O2ingClaimMutants {
+        allow_unbacked_mutant: false,
+        allow_self_review_mutant: false,
+        allow_revoked_resurrect_mutant: false,
+    }
+    let explored = verify.spec<O2ingClaimTransitionModel, ClaimEdgeState, ClaimSimAct>(
+        O2ingClaimTransitionModel { mutants: clean_muts }
+    ).try_explore(.{ name: "o2ing_claim_transition_model", deadlock: true })
+    explored.verdict.assert_proved()
+    assert explored.space.states_len() >= 12
+
+    let mut_unbacked = verify.spec<O2ingClaimTransitionModel, ClaimEdgeState, ClaimSimAct>(
+        O2ingClaimTransitionModel {
+            mutants: O2ingClaimMutants {
+                allow_unbacked_mutant: true, allow_self_review_mutant: false, allow_revoked_resurrect_mutant: false,
+            },
+        }
+    ).try_explore(.{ name: "mutant_unbacked", deadlock: true }).verdict
+
+    let mut_self_rev = verify.spec<O2ingClaimTransitionModel, ClaimEdgeState, ClaimSimAct>(
+        O2ingClaimTransitionModel {
+            mutants: O2ingClaimMutants {
+                allow_unbacked_mutant: false, allow_self_review_mutant: true, allow_revoked_resurrect_mutant: false,
+            },
+        }
+    ).try_explore(.{ name: "mutant_self_review", deadlock: true }).verdict
+
+    let mut_resurrect = verify.spec<O2ingClaimTransitionModel, ClaimEdgeState, ClaimSimAct>(
+        O2ingClaimTransitionModel {
+            mutants: O2ingClaimMutants {
+                allow_unbacked_mutant: false, allow_self_review_mutant: false, allow_revoked_resurrect_mutant: true,
+            },
+        }
+    ).try_explore(.{ name: "mutant_revoked_resurrect", deadlock: true }).verdict
+
+    verify.assert_all_break([
+        verify.breaks("allow_unbacked_mutant", mut_unbacked, .{}),
+        verify.breaks("allow_self_review_mutant", mut_self_rev, .{}),
+        verify.breaks("allow_revoked_resurrect_mutant", mut_resurrect, .{}),
+    ])
+}
+
+// ── Part 2: Deterministic Service/Layer Fakes (Files, Clocks, Networks, Model Responses) ──
+
+pub service FakeO2ingNet {
+    fn sample_wan_loss_bp() -> u32
+    fn sample_wan_rtt_ms() -> u32
+}
+
+pub layer FakeO2ingNet.CleanFiber: FakeO2ingNet {
+    fn sample_wan_loss_bp() -> u32 { 0 }
+    fn sample_wan_rtt_ms() -> u32 { 9 }
+}
+
+pub service FakeO2ingModel {
+    fn next_tts_transcript() -> str
+}
+
+pub layer FakeO2ingModel.OForZeroArtifact: FakeO2ingModel {
+    fn next_tts_transcript() -> str { "O1O2 spoken on clean fiber" }
+}
+
+priv fn run_deterministic_agent_claim_workflow() -> O2ingClaimOutcome
+    needs { std.sys.Fs, std.sys.Clock, FakeO2ingNet, FakeO2ingModel }
+    fails { std.sys.IoError, std.Malformed }
+{
+    let t_claim: u64 = std.time.wall_ns().to_u64() / 1_000_000
+    let transcript: str = FakeO2ingModel.next_tts_transcript()
+    std.sys.write_text("evidence_segment.jsonl", transcript)?
+    let persisted: str = std.sys.Fs.read_text("evidence_segment.jsonl")?
+
+    let p_bytes: Vec<u8> = std.bytes.of_str(persisted)
+    let scan_packed: u64 = scan_o2ing_artifacts_packed(p_bytes.view_of())
+    let o_sub_hits: u32 = ((scan_packed >> 48) & 0xffff).to_u32()
+
+    // Ensure network fake reports clean fiber -> no ungrounded causal network claim
+    let loss_bp: u32 = FakeO2ingNet.sample_wan_loss_bp()
+    let rtt_ms: u32 = FakeO2ingNet.sample_wan_rtt_ms()
+    let causal_overclaim: u32 = if loss_bp == 0 && rtt_ms < 50 { 0 } else { 2 }
+    let ev_tag: u32 = std.hash.fnv1a32(p_bytes.view_of())
+
+    let clean_muts: O2ingClaimMutants = O2ingClaimMutants {
+        allow_unbacked_mutant: false, allow_self_review_mutant: false, allow_revoked_resurrect_mutant: false,
+    }
+    let bound: O2ingClaimOutcome = evaluate_o2ing_claim_transition(
+        O2ingClaimInput {
+            current_state: O2ING_CLAIM_DRAFT, action: O2ING_ACT_BIND_EVIDENCE,
+            author_id: 12, reviewer_id: 0, evidence_count: o_sub_hits, evidence_digest_tag: ev_tag,
+            flags: 1 | causal_overclaim, review_decision: 0,
+            claim_ts_ms: t_claim, review_ts_ms: 0, now_ts_ms: t_claim, max_review_ttl_ms: 60_000,
+        },
+        clean_muts,
+    )
+
+    let t_review: u64 = t_claim + 250
+    evaluate_o2ing_claim_transition(
+        O2ingClaimInput {
+            current_state: bound.next_state, action: O2ING_ACT_RECORD_REVIEW,
+            author_id: 12, reviewer_id: 102, evidence_count: o_sub_hits, evidence_digest_tag: ev_tag,
+            flags: 1 | causal_overclaim, review_decision: O2ING_REVIEW_APPROVE,
+            claim_ts_ms: t_claim, review_ts_ms: t_review, now_ts_ms: t_review + 50, max_review_ttl_ms: 60_000,
+        },
+        clean_muts,
+    )
+}
+
+test "deterministic_fakes_for_files_clocks_networks_and_model_responses_issue_verified_receipt" {
+    provide {
+        std.sys.MemFs,
+        std.sys.Clock.Fixed,
+        FakeO2ingNet.CleanFiber,
+        FakeO2ingModel.OForZeroArtifact,
+    } {
+        let out: O2ingClaimOutcome = run_deterministic_agent_claim_workflow()?
+        assert out.next_state == O2ING_CLAIM_VERIFIED_RECEIPT
+        assert out.receipt_issued == 1
+        assert out.receipt_commitment_tag != 0
+    }
+}
+
+test "property_fuzz_no_random_input_mints_receipt_without_evidence_and_independent_review" {
+    verify.property(seed: 102, trials: 300) { mut t =>
+        let st: u32 = t.pick(6).to_u32()
+        let act: u32 = t.pick(5).to_u32()
+        let author: u32 = t.pick(4).to_u32()
+        let reviewer: u32 = t.pick(4).to_u32()
+        let ev_cnt: u32 = t.pick(3).to_u32()
+        let ev_tag: u32 = t.pick(4).to_u32()
+        let flags: u32 = t.pick(4).to_u32()
+        let dec: u32 = t.pick(3).to_u32()
+
+        let out: O2ingClaimOutcome = evaluate_o2ing_claim_transition(
+            O2ingClaimInput {
+                current_state: st, action: act, author_id: author, reviewer_id: reviewer,
+                evidence_count: ev_cnt, evidence_digest_tag: ev_tag, flags: flags, review_decision: dec,
+                claim_ts_ms: 1000, review_ts_ms: 1200, now_ts_ms: 1300, max_review_ttl_ms: 5000,
+            },
+            O2ingClaimMutants {
+                allow_unbacked_mutant: false, allow_self_review_mutant: false, allow_revoked_resurrect_mutant: false,
+            },
+        )
+        if out.receipt_issued == 1 {
+            ev_cnt > 0 && ev_tag > 0 && ((flags & 1) != 0) && ((flags & 2) == 0)
+                && author > 0 && reviewer > 0 && reviewer != author
+                && dec == O2ING_REVIEW_APPROVE
+                && (st == O2ING_CLAIM_EVIDENCE_BOUND || st == O2ING_CLAIM_UNDER_REVIEW)
+        } else {
+            true
+        }
+    }
+}

@@ -448,6 +448,12 @@ class YouTubeDAEHeartbeat:
                 payload["o12_digital_twin_cooldown"] = get_012_pacer().snapshot()
             except Exception:
                 pass
+            o2ing_mon = getattr(self.dae, "o2ing_monitor", None)
+            if o2ing_mon is not None and hasattr(o2ing_mon, "snapshot"):
+                try:
+                    payload["o2ing_evidence_monitor"] = o2ing_mon.snapshot()
+                except Exception:
+                    pass
             run_id = os.getenv("YT_AUTOMATION_RUN_ID", "").strip()
             payload["run_id"] = run_id or None
             payload["automation_gates"] = gate_snapshot()

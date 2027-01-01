@@ -1,0 +1,498 @@
+/// Pilot #7 (`YT-BLOOD-S05`): Deterministic O2ing Multi-Layer Network/Audio Causal Localizer
+/// and `rESP / o1o2` (`0 -> O` / `0-1-0-2` / Garble / Unexpected-Goodbye) UTF-8 Artifact Scanner.
+///
+/// WSP Compliance:
+///   - WSP 71: Zero capabilities (`caps: []`), zero host imports, zero `unsafe`.
+///   - WSP 91: Deterministic first-failing-layer localization across L0..L5 evidence planes.
+///   - WSP 97: Formally verified via `pkg/verify` state-space exploration & mutation gates;
+///             strictly localizes measurable evidence without claiming unobserved server causes.
+namespace yt_dae_kernel
+
+pub const O2ING_LAYER_NONE: u32 = 0
+pub const O2ING_LAYER_L0_HOST_DAEMON: u32 = 1
+pub const O2ING_LAYER_L1_AUDIO_ENDPOINT: u32 = 2
+pub const O2ING_LAYER_L2_LOCAL_LINK_WIFI_VPN_GW: u32 = 3
+pub const O2ING_LAYER_L3_WAN_LOSS_LATENCY: u32 = 4
+pub const O2ING_LAYER_L4_DNS_TCP_HTTPS: u32 = 5
+pub const O2ING_LAYER_L5_UNOBSERVED_APP_OR_REMOTE: u32 = 6
+
+pub const O2ING_SEV_NORMAL: u32 = 0
+pub const O2ING_SEV_ARTIFACT_ONLY_CLEAN_PATH: u32 = 1
+pub const O2ING_SEV_DEGRADED: u32 = 2
+pub const O2ING_SEV_CRITICAL: u32 = 3
+
+@repr(C) @derive(abi.C, Eq, Show, Copy)
+pub struct O2ingLocalizeOutcome {
+    pub first_layer: u32
+    pub layer_mask: u32
+    pub severity: u32
+    pub earliest_onset_ms: u32
+    pub evidence_code: u32
+}
+
+/// Pure deterministic evaluation of multi-layer O2ing measurement & marker windows.
+///
+/// `metric_flags`:
+///   - `1`: `wifi_present`
+///   - `2`: `vpn_overlay_active`
+///   - `4`: `disruption_marker_present`
+///   - `8`: `resp_artifact_present`
+///   - `16`: `daemon_or_stt_error_present`
+///   - `32`: `audio_endpoint_interrupt`
+///   - `64`: `local_link_flap_or_nic_drops`
+///   - `128`: `transport_stage_failed`
+///
+/// `blame_network_when_clean_mutant` is `false` in production; exposed to `pkg/verify`
+/// mutation tests to prove that falsely blaming WAN/Wi-Fi during clean measurements is caught.
+pub fn evaluate_o2ing_localize_core(
+    metric_flags: u32,
+    host_packed: u64,
+    local_packed: u64,
+    wan_packed: u64,
+    transport_packed: u64,
+    onset_packed_a: u64,
+    onset_packed_b: u32,
+    blame_network_when_clean_mutant: bool,
+) -> O2ingLocalizeOutcome {
+    let wifi_present: bool = (metric_flags & 1) != 0
+    let vpn_active: bool = (metric_flags & 2) != 0
+    let marker_present: bool = (metric_flags & 4) != 0
+    let artifact_present: bool = (metric_flags & 8) != 0
+    let daemon_err: bool = (metric_flags & 16) != 0
+    let audio_interrupt: bool = (metric_flags & 32) != 0
+    let link_flap_drops: bool = (metric_flags & 64) != 0
+    let stage_failed: bool = (metric_flags & 128) != 0
+
+    let cpu_pct: u32 = ((host_packed >> 48) & 0xffff).to_u32()
+    let mem_pct: u32 = ((host_packed >> 32) & 0xffff).to_u32()
+    let loop_lag_ms: u32 = (host_packed & 0xffff_ffff).to_u32()
+
+    let wifi_sig_pct: u32 = ((local_packed >> 48) & 0xffff).to_u32()
+    let gw_loss_bp: u32 = ((local_packed >> 32) & 0xffff).to_u32()
+    let gw_rtt_ms: u32 = (local_packed & 0xffff_ffff).to_u32()
+
+    let ep1_loss_bp: u32 = ((wan_packed >> 48) & 0xffff).to_u32()
+    let ep2_loss_bp: u32 = ((wan_packed >> 32) & 0xffff).to_u32()
+    let min_both_rtt_ms: u32 = ((wan_packed >> 16) & 0xffff).to_u32()
+    let max_jitter_ms: u32 = (wan_packed & 0xffff).to_u32()
+
+    let dns_ms: u32 = ((transport_packed >> 48) & 0xffff).to_u32()
+    let tcp_ms: u32 = ((transport_packed >> 32) & 0xffff).to_u32()
+    let https_tls_ms: u32 = (transport_packed & 0xffff_ffff).to_u32()
+
+    let onset_l0: u32 = ((onset_packed_a >> 48) & 0xffff).to_u32()
+    let onset_l1: u32 = ((onset_packed_a >> 32) & 0xffff).to_u32()
+    let onset_l2: u32 = ((onset_packed_a >> 16) & 0xffff).to_u32()
+    let onset_l3: u32 = (onset_packed_a & 0xffff).to_u32()
+    let onset_l4: u32 = (onset_packed_b >> 16) & 0xffff
+    let onset_l5: u32 = onset_packed_b & 0xffff
+
+    let ev: u32 = 0
+    if vpn_active {
+        ev = ev | 64
+    }
+    if marker_present {
+        ev = ev | 4096
+    }
+    if artifact_present {
+        ev = ev | 8192
+    }
+
+    // L0: Host CPU/RAM saturation, asyncio event-loop lag >= 150ms, or daemon/STT error
+    let cpu_mem_bad: bool = cpu_pct >= 90 || mem_pct >= 92
+    let loop_bad: bool = loop_lag_ms >= 150
+    if cpu_mem_bad {
+        ev = ev | 1
+    }
+    if loop_bad {
+        ev = ev | 2
+    }
+    if daemon_err {
+        ev = ev | 4
+    }
+    let l0_fail: bool = cpu_mem_bad || loop_bad || daemon_err
+
+    // L1: Microphone / audio capture or render endpoint interruption
+    if audio_interrupt {
+        ev = ev | 8
+    }
+    let l1_fail: bool = audio_interrupt
+
+    // L2: Wi-Fi weak/roam/flap, NIC drop burst, or local gateway loss >= 5% / RTT >= 30ms
+    let wifi_bad: bool = link_flap_drops || (wifi_present && wifi_sig_pct <= 45)
+    let gw_bad: bool = gw_loss_bp >= 500 || gw_rtt_ms >= 30
+    if wifi_bad {
+        ev = ev | 16
+    }
+    if gw_bad {
+        ev = ev | 32
+    }
+    let l2_fail: bool = wifi_bad || gw_bad
+
+    // L3: Corroborated multi-endpoint WAN loss/latency/jitter (or >= 50% hard loss)
+    let dual_loss: bool = (ep1_loss_bp > 0 && ep2_loss_bp > 0) || ep1_loss_bp >= 5000 || ep2_loss_bp >= 5000
+    let wan_lat_jit: bool = min_both_rtt_ms >= 120 || max_jitter_ms >= 45
+    if dual_loss {
+        ev = ev | 128
+    }
+    if wan_lat_jit {
+        ev = ev | 256
+    }
+    let l3_fail: bool = dual_loss || wan_lat_jit || (blame_network_when_clean_mutant && (marker_present || artifact_present))
+
+    // L4: DNS >= 150ms, TCP handshake >= 180ms, TLS/HTTPS >= 500ms, or stage failure
+    let dns_bad: bool = dns_ms >= 150
+    let tcp_bad: bool = tcp_ms >= 180
+    let tls_bad: bool = https_tls_ms >= 500 || stage_failed
+    if dns_bad {
+        ev = ev | 512
+    }
+    if tcp_bad {
+        ev = ev | 1024
+    }
+    if tls_bad {
+        ev = ev | 2048
+    }
+    let l4_fail: bool = dns_bad || tcp_bad || tls_bad
+
+    let mask: u32 = 0
+    let fail_count: u32 = 0
+    let first_layer: u32 = O2ING_LAYER_NONE
+    let best_onset: u32 = 0xffff
+
+    if l0_fail {
+        mask = mask | 1
+        fail_count += 1
+        first_layer = O2ING_LAYER_L0_HOST_DAEMON
+        best_onset = onset_l0
+    }
+    if l1_fail {
+        mask = mask | 2
+        fail_count += 1
+        if first_layer == O2ING_LAYER_NONE || onset_l1 < best_onset {
+            first_layer = O2ING_LAYER_L1_AUDIO_ENDPOINT
+            best_onset = onset_l1
+        }
+    }
+    if l2_fail {
+        mask = mask | 4
+        fail_count += 1
+        if first_layer == O2ING_LAYER_NONE || onset_l2 < best_onset {
+            first_layer = O2ING_LAYER_L2_LOCAL_LINK_WIFI_VPN_GW
+            best_onset = onset_l2
+        }
+    }
+    if l3_fail {
+        mask = mask | 8
+        fail_count += 1
+        if first_layer == O2ING_LAYER_NONE || onset_l3 < best_onset {
+            first_layer = O2ING_LAYER_L3_WAN_LOSS_LATENCY
+            best_onset = onset_l3
+        }
+    }
+    if l4_fail {
+        mask = mask | 16
+        fail_count += 1
+        if first_layer == O2ING_LAYER_NONE || onset_l4 < best_onset {
+            first_layer = O2ING_LAYER_L4_DNS_TCP_HTTPS
+            best_onset = onset_l4
+        }
+    }
+
+    // L5: Marker or artifact occurred while every measurable local/network layer L0..L4 is clean
+    if mask == 0 && (marker_present || artifact_present) {
+        mask = 32
+        first_layer = O2ING_LAYER_L5_UNOBSERVED_APP_OR_REMOTE
+        best_onset = onset_l5
+    }
+
+    let final_onset: u32 = if first_layer == O2ING_LAYER_NONE { 0 } else { best_onset }
+
+    let hard_crit: bool = loop_bad || audio_interrupt || link_flap_drops || stage_failed
+        || gw_loss_bp >= 2000 || (ep1_loss_bp >= 1000 && ep2_loss_bp >= 1000)
+    let sev: u32 = if mask == 0 {
+        O2ING_SEV_NORMAL
+    } else if mask == 32 {
+        O2ING_SEV_ARTIFACT_ONLY_CLEAN_PATH
+    } else if fail_count >= 2 || hard_crit {
+        O2ING_SEV_CRITICAL
+    } else {
+        O2ING_SEV_DEGRADED
+    }
+
+    O2ingLocalizeOutcome {
+        first_layer: first_layer,
+        layer_mask: mask,
+        severity: sev,
+        earliest_onset_ms: final_onset,
+        evidence_code: ev & 0x00ff_ffff,
+    }
+}
+
+// ── 2. `rESP / O2ing` UTF-8 Artifact & Session Command Scanner ───────────────
+
+priv fn is_ascii_alnum_cp(cp: u32) -> bool {
+    (cp >= 0x30 && cp <= 0x39) || (cp >= 0x61 && cp <= 0x7a) || (cp >= 0x41 && cp <= 0x5a)
+}
+
+priv fn o2ing_decode_lower_utf8(src: [u8], mut out: Vec<u32>, mut fffd_hits: Vec<u32>) -> bool {
+    let pos: u64 = 0
+    let n: u64 = src.len()
+    while pos < n {
+        let b0: u32 = src[pos].to_u32()
+        if b0 < 0x80 {
+            let low: u32 = if b0 >= 0x41 && b0 <= 0x5a { b0 + 32 } else { b0 }
+            out.push(low)
+            pos += 1
+        } else if b0 >= 0xc2 && b0 < 0xe0 && pos + 1 < n {
+            let b1: u32 = src[pos + 1].to_u32()
+            if (b1 & 0xc0) == 0x80 {
+                let cp: u32 = ((b0 & 0x1f) << 6) | (b1 & 0x3f)
+                out.push(cp)
+                pos += 2
+            } else {
+                fffd_hits.push(1)
+                out.push(0xfffd)
+                pos += 1
+            }
+        } else if b0 >= 0xe0 && b0 < 0xf0 && pos + 2 < n {
+            let b1: u32 = src[pos + 1].to_u32()
+            let b2: u32 = src[pos + 2].to_u32()
+            if (b1 & 0xc0) == 0x80 && (b2 & 0xc0) == 0x80 {
+                let cp: u32 = ((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f)
+                if cp == 0xfffd {
+                    fffd_hits.push(1)
+                }
+                out.push(cp)
+                pos += 3
+            } else {
+                fffd_hits.push(1)
+                out.push(0xfffd)
+                pos += 1
+            }
+        } else if b0 >= 0xf0 && b0 <= 0xf4 && pos + 3 < n {
+            let b1: u32 = src[pos + 1].to_u32()
+            let b2: u32 = src[pos + 2].to_u32()
+            let b3: u32 = src[pos + 3].to_u32()
+            if (b1 & 0xc0) == 0x80 && (b2 & 0xc0) == 0x80 && (b3 & 0xc0) == 0x80 {
+                let cp: u32 = ((b0 & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f)
+                out.push(cp)
+                pos += 4
+            } else {
+                fffd_hits.push(1)
+                out.push(0xfffd)
+                pos += 1
+            }
+        } else {
+            fffd_hits.push(1)
+            out.push(0xfffd)
+            pos += 1
+        }
+    }
+    true
+}
+
+priv fn count_ascii_phrase(hay: [u32], needle: [u8], word_bounded: bool) -> u32 {
+    let h_len: u64 = hay.len()
+    let n_len: u64 = needle.len()
+    if n_len == 0 || h_len < n_len {
+        return 0
+    }
+    let hits: u32 = 0
+    let i: u64 = 0
+    while i + n_len <= h_len {
+        let ok: bool = true
+        let j: u64 = 0
+        while j < n_len {
+            if hay[i + j] != needle[j].to_u32() {
+                ok = false
+                break
+            }
+            j += 1
+        }
+        if ok && word_bounded {
+            let left_ok: bool = if i == 0 { true } else { !is_ascii_alnum_cp(hay[i - 1]) }
+            let right_idx: u64 = i + n_len
+            let right_ok: bool = if right_idx >= h_len { true } else { !is_ascii_alnum_cp(hay[right_idx]) }
+            ok = left_ok && right_ok
+        }
+        if ok {
+            hits += 1
+            i += n_len
+        } else {
+            i += 1
+        }
+    }
+    hits
+}
+
+priv fn count_triple_word_stutters(hay: [u32]) -> u32 {
+    // Detects 3x consecutive identical ASCII alphabetic tokens (e.g. "the the the")
+    let starts: Vec<u64> = []
+    let lens: Vec<u64> = []
+    let n: u64 = hay.len()
+    let i: u64 = 0
+    while i < n {
+        while i < n && !(hay[i] >= 0x61 && hay[i] <= 0x7a) {
+            i += 1
+        }
+        if i >= n {
+            break
+        }
+        let s: u64 = i
+        while i < n && (hay[i] >= 0x61 && hay[i] <= 0x7a) {
+            i += 1
+        }
+        let wlen: u64 = i - s
+        if wlen >= 1 && wlen <= 16 {
+            starts.push(s)
+            lens.push(wlen)
+        }
+    }
+    let wcount: u64 = starts.len()
+    if wcount < 3 {
+        return 0
+    }
+    let stutters: u32 = 0
+    let k: u64 = 0
+    while k + 2 < wcount {
+        let l0: u64 = lens[k]
+        if l0 == lens[k + 1] && l0 == lens[k + 2] {
+            let s0: u64 = starts[k]
+            let s1: u64 = starts[k + 1]
+            let s2: u64 = starts[k + 2]
+            // Require single-whitespace adjacency (<= 2 chars gap) so separate sentences don't match
+            if s1 <= s0 + l0 + 2 && s2 <= s1 + l0 + 2 {
+                let same: bool = true
+                let c: u64 = 0
+                while c < l0 {
+                    if hay[s0 + c] != hay[s1 + c] || hay[s0 + c] != hay[s2 + c] {
+                        same = false
+                        break
+                    }
+                    c += 1
+                }
+                if same {
+                    stutters += 1
+                    k += 3
+                    continue
+                }
+            }
+        }
+        k += 1
+    }
+    stutters
+}
+
+priv fn sat_u16(val: u32) -> u64 {
+    if val > 0xffff { 0xffff } else { val.to_u64() }
+}
+
+/// Scans UTF-8 transcript/chat/marker bytes for `rESP / O2ing` artifacts and session signals.
+/// Packed `u64` return:
+///   `bits 48..63`: `o_for_zero_count` (`u16`)
+///   `bits 32..47`: `garble_stutter_count` (`u16`)
+///   `bits 16..31`: `disconnect_goodbye_count` (`u16`)
+///   `bits  0..15`: `session_signal_flags` (`1=start_o2ing`, `2=end_o2ing`, `4=disruption_report`, `8=normal_period`)
+pub fn scan_o2ing_artifacts_packed(text_utf8: [u8]) -> u64 {
+    if text_utf8.len() == 0 {
+        return 0
+    }
+    let cps: Vec<u32> = []
+    let fffd_vec: Vec<u32> = []
+    let _ = o2ing_decode_lower_utf8(text_utf8, mut cps, mut fffd_vec)
+    let hay: [u32] = cps.view_of()
+
+    // 1. O-for-0 / MS-STT 0-1-0-2 symbolic substitution artifacts (word-bounded; excludes intentional "o2ing")
+    let o_sub: u32 = 0
+    o_sub += count_ascii_phrase(hay, "o1o2", true)
+    o_sub += count_ascii_phrase(hay, "o102", true)
+    o_sub += count_ascii_phrase(hay, "01o2", true)
+    o_sub += count_ascii_phrase(hay, "o201", true)
+    o_sub += count_ascii_phrase(hay, "02o1", true)
+    o_sub += count_ascii_phrase(hay, "o12", true)
+    o_sub += count_ascii_phrase(hay, "o-1-o-2", true)
+    o_sub += count_ascii_phrase(hay, "0-1-0-2", true)
+    o_sub += count_ascii_phrase(hay, "oh one oh two", true)
+    o_sub += count_ascii_phrase(hay, "oh-one-oh-two", true)
+    o_sub += count_ascii_phrase(hay, "o instead of zero", false)
+    o_sub += count_ascii_phrase(hay, "o instead of 0", false)
+
+    // 2. Garbled audio / replacement characters / ASR stutters
+    let garble: u32 = fffd_vec.len().to_u32()
+    garble += count_ascii_phrase(hay, "[inaudible]", false)
+    garble += count_ascii_phrase(hay, "[unintelligible]", false)
+    garble += count_ascii_phrase(hay, "[garbled]", false)
+    garble += count_triple_word_stutters(hay)
+
+    // 3. Forced disconnect / unexpected goodbye voice-session terminations
+    let drops: u32 = 0
+    drops += count_ascii_phrase(hay, "goodbye", true)
+    drops += count_ascii_phrase(hay, "bye for now", false)
+    drops += count_ascii_phrase(hay, "talk to you later", false)
+    drops += count_ascii_phrase(hay, "connection lost", false)
+    drops += count_ascii_phrase(hay, "reconnecting", true)
+    drops += count_ascii_phrase(hay, "having trouble connecting", false)
+    drops += count_ascii_phrase(hay, "sorry, i didn't catch", false)
+
+    // 4. Explicit O2ing session mode & operator observation flags
+    let sig_flags: u32 = 0
+    if count_ascii_phrase(hay, "we are o2ing", false) > 0
+        || count_ascii_phrase(hay, "start o2ing", false) > 0 {
+        sig_flags = sig_flags | 1
+    }
+    if count_ascii_phrase(hay, "end o2ing", false) > 0
+        || count_ascii_phrase(hay, "stop o2ing", false) > 0 {
+        sig_flags = sig_flags | 2
+    }
+    if count_ascii_phrase(hay, "choppy", true) > 0
+        || count_ascii_phrase(hay, "garbled", true) > 0
+        || count_ascii_phrase(hay, "cutting out", false) > 0
+        || count_ascii_phrase(hay, "packet loss", false) > 0
+        || count_ascii_phrase(hay, "packet latency", false) > 0 {
+        sig_flags = sig_flags | 4
+    }
+    if count_ascii_phrase(hay, "normal period", false) > 0
+        || count_ascii_phrase(hay, "audio clear", false) > 0 {
+        sig_flags = sig_flags | 8
+    }
+
+    (sat_u16(o_sub) << 48)
+        | (sat_u16(garble) << 32)
+        | (sat_u16(drops) << 16)
+        | (sig_flags.to_u64() & 0xffff)
+}
+
+// ── C ABI / WebAssembly Exports (`@export`) ──────────────────────────────────
+
+@export("yt_dae_o2ing_layer_localize_packed")
+pub fn yt_dae_o2ing_layer_localize_packed(
+    metric_flags: u32,
+    host_packed: u64,
+    local_packed: u64,
+    wan_packed: u64,
+    transport_packed: u64,
+    onset_packed_a: u64,
+    onset_packed_b: u32,
+) -> u64 {
+    let out: O2ingLocalizeOutcome = evaluate_o2ing_localize_core(
+        metric_flags,
+        host_packed,
+        local_packed,
+        wan_packed,
+        transport_packed,
+        onset_packed_a,
+        onset_packed_b,
+        false,
+    )
+    ((out.first_layer.to_u64() & 0xff) << 56)
+        | ((out.layer_mask.to_u64() & 0xff) << 48)
+        | ((out.severity.to_u64() & 0xff) << 40)
+        | ((out.earliest_onset_ms.to_u64() & 0xffff) << 24)
+        | (out.evidence_code.to_u64() & 0x00ff_ffff)
+}
+
+@export("yt_dae_o2ing_artifact_scan")
+pub fn yt_dae_o2ing_artifact_scan(text_utf8: [u8]) -> u64 {
+    scan_o2ing_artifacts_packed(text_utf8)
+}

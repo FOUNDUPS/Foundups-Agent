@@ -195,7 +195,7 @@
   "health_check_interval": 30,
   "announcement_channel": "undaodu_livechat",
   "learning_stats": {
-    "total_bugs_detected": 5005,
+    "total_bugs_detected": 5082,
     "total_bugs_fixed": 2,
     "total_reports_generated": 2706,
     "last_detection": null,
@@ -216,5 +216,5 @@
       "changes": "Initial skill creation with 6 error patterns"
     }
   ],
-  "last_monitoring_run": 1772086821.7083256
+  "last_monitoring_run": 1798714576.5677836
 }

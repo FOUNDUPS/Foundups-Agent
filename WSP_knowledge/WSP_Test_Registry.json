@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 2006,
+  "total_tests": 2011,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -4002,6 +4002,73 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Test script for Social Media Orchestrator\nTests semantic consciousness interpretation and LLM integration"
+    },
+    {
+      "id": "test::modules::ai_intelligence::o2ing_evidence_monitor::tests::test_o2ing_claim_receipt_and_benchmark",
+      "path": "modules/ai_intelligence/o2ing_evidence_monitor/tests/test_o2ing_claim_receipt_and_benchmark.py",
+      "owner": "modules/ai_intelligence/o2ing_evidence_monitor",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-o2ing-evidence-monitor-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Tests for Blood v0.0.26 Pilot #9 (`O2ing` Claim-Review-Receipt Kernel) and `O2ingClaimLedger`."
+    },
+    {
+      "id": "test::modules::ai_intelligence::o2ing_evidence_monitor::tests::test_o2ing_daemon_integration",
+      "path": "modules/ai_intelligence/o2ing_evidence_monitor/tests/test_o2ing_daemon_integration.py",
+      "owner": "modules/ai_intelligence/o2ing_evidence_monitor",
+      "suite_class": "integration",
+      "shard_id": "modules-ai-intelligence-o2ing-evidence-monitor-integration",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "integration",
+      "collectable": true,
+      "timeout_s": 600,
+      "quarantine_reasons": [],
+      "description": "Integration tests for `main.py` `--o2ing-*` CLI hooks, `LiveChatCore`, and `YouTubeDAEHeartbeat`."
+    },
+    {
+      "id": "test::modules::ai_intelligence::o2ing_evidence_monitor::tests::test_o2ing_dual_bus_and_auto_researcher",
+      "path": "modules/ai_intelligence/o2ing_evidence_monitor/tests/test_o2ing_dual_bus_and_auto_researcher.py",
+      "owner": "modules/ai_intelligence/o2ing_evidence_monitor",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-o2ing-evidence-monitor-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Unit tests for Dual-Bus WASAPI routing and Built-In DAE Auto-Researcher (`S06`)."
+    },
+    {
+      "id": "test::modules::ai_intelligence::o2ing_evidence_monitor::tests::test_o2ing_evidence_monitor",
+      "path": "modules/ai_intelligence/o2ing_evidence_monitor/tests/test_o2ing_evidence_monitor.py",
+      "owner": "modules/ai_intelligence/o2ing_evidence_monitor",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-o2ing-evidence-monitor-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Unit and Blood v0.0.26 WASM differential parity tests for `o2ing_evidence_monitor` (`YT-BLOOD-S05`)."
+    },
+    {
+      "id": "test::modules::ai_intelligence::o2ing_evidence_monitor::tests::test_o2ing_sidecar_prometheus_contract",
+      "path": "modules/ai_intelligence/o2ing_evidence_monitor/tests/test_o2ing_sidecar_prometheus_contract.py",
+      "owner": "modules/ai_intelligence/o2ing_evidence_monitor",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-o2ing-evidence-monitor-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Automated Contract & Replay Test Suite for `O2ING-SIGNAL-ARTIFACT-20261227#S04-LOCAL-EVIDENCE-SIDECAR`.\n\nVerifies all 17 required behavioral, security, immutability, multi-window correlation, and\ndeterministic 7-scenario replay invariants, plus `Blood v0.0.26` Pilot #8 WASM differential parity."
     },
     {
       "id": "test::modules::ai_intelligence::pfmall_discovery::tests::test_discovery",

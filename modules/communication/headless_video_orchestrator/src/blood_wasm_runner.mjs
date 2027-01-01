@@ -268,6 +268,112 @@ function evalOp(exp, item, pcmPayload) {
       Number(packed & 0xffffffffffffn),
     ];
   }
+  if (op === "o2ing_localize") {
+    const packed = BigInt.asUintN(
+      64,
+      exp.yt_dae_o2ing_layer_localize_packed(
+        Math.max(0, Math.trunc(Number(item.metric_flags ?? 0))) >>> 0,
+        BigInt.asUintN(64, BigInt(item.host_packed ?? 0)),
+        BigInt.asUintN(64, BigInt(item.local_packed ?? 0)),
+        BigInt.asUintN(64, BigInt(item.wan_packed ?? 0)),
+        BigInt.asUintN(64, BigInt(item.transport_packed ?? 0)),
+        BigInt.asUintN(64, BigInt(item.onset_packed_a ?? 0)),
+        Math.max(0, Math.trunc(Number(item.onset_packed_b ?? 0))) >>> 0
+      )
+    );
+    return [
+      Number((packed >> 56n) & 0xffn),
+      Number((packed >> 48n) & 0xffn),
+      Number((packed >> 40n) & 0xffn),
+      Number((packed >> 24n) & 0xffffn),
+      Number(packed & 0xffffffn),
+    ];
+  }
+  if (op === "o2ing_artifact_scan") {
+    const rawBuf = item.text_b64 !== undefined
+      ? Buffer.from(item.text_b64, "base64")
+      : Buffer.from(String(item.text ?? ""), "utf8");
+    const ptr = rawBuf.length > 0 ? exp.blood_alloc(rawBuf.length, 4) >>> 0 : 0;
+    if (rawBuf.length > 0 && ptr === 0) {
+      throw new Error("blood_alloc failed for o2ing_artifact_scan");
+    }
+    try {
+      if (rawBuf.length > 0) new Uint8Array(exp.memory.buffer, ptr, rawBuf.length).set(rawBuf);
+      const packed = BigInt.asUintN(64, exp.yt_dae_o2ing_artifact_scan(ptr, rawBuf.length));
+      return [
+        Number((packed >> 48n) & 0xffffn),
+        Number((packed >> 32n) & 0xffffn),
+        Number((packed >> 16n) & 0xffffn),
+        Number(packed & 0xffffn),
+      ];
+    } finally {
+      if (ptr) exp.blood_free(ptr, rawBuf.length);
+    }
+  }
+  if (op === "o2ing_causal_window") {
+    const packed = BigInt.asUintN(
+      64,
+      exp.yt_dae_o2ing_causal_window_assess_packed(
+        item.artifact_present ? 1 : 0,
+        Math.max(0, Math.trunc(Number(item.telemetry_coverage_mask ?? 0))) >>> 0,
+        Math.max(0, Math.trunc(Number(item.fault_mask ?? 0))) >>> 0,
+        Math.max(0, Math.min(0xffffffff, Math.trunc(Number(item.delta_net_ms ?? 0xffffffff)))) >>> 0,
+        Math.max(0, Math.min(0xffffffff, Math.trunc(Number(item.delta_dev_ms ?? 0xffffffff)))) >>> 0,
+        Math.max(1, Math.min(0xffffffff, Math.trunc(Number(item.window_ms ?? 1000)))) >>> 0
+      )
+    );
+    return [
+      Number((packed >> 40n) & 0xffn),
+      Number((packed >> 32n) & 0xffn),
+      Number(packed & 0xffffffffn) >>> 0,
+    ];
+  }
+  if (op === "o2ing_sidecar_flags") {
+    const rawBuf = item.text_b64 !== undefined
+      ? Buffer.from(item.text_b64, "base64")
+      : Buffer.from(String(item.text ?? ""), "utf8");
+    const ptr = rawBuf.length > 0 ? exp.blood_alloc(rawBuf.length, 4) >>> 0 : 0;
+    if (rawBuf.length > 0 && ptr === 0) {
+      throw new Error("blood_alloc failed for o2ing_sidecar_flags");
+    }
+    try {
+      if (rawBuf.length > 0) new Uint8Array(exp.memory.buffer, ptr, rawBuf.length).set(rawBuf);
+      const packed = BigInt.asUintN(
+        64,
+        exp.yt_dae_o2ing_sidecar_marker_flags(
+          ptr,
+          rawBuf.length,
+          Math.max(0, Math.trunc(Number(item.context_flags ?? 0))) >>> 0
+        )
+      );
+      return [
+        Number((packed >> 32n) & 0xffffffffn) >>> 0,
+        Number(packed & 0xffffffffn) >>> 0,
+      ];
+    } finally {
+      if (ptr) exp.blood_free(ptr, rawBuf.length);
+    }
+  }
+  if (op === "o2ing_claim_transition") {
+    const packed = BigInt.asUintN(
+      64,
+      exp.yt_dae_o2ing_claim_transition_packed(
+        Math.max(0, Math.trunc(Number(item.ctrl_packed ?? 0))) >>> 0,
+        BigInt.asUintN(64, BigInt(item.actors_packed ?? 0)),
+        BigInt.asUintN(64, BigInt(item.ev_packed ?? 0)),
+        BigInt.asUintN(64, BigInt(item.claim_ts_ms ?? 0)),
+        BigInt.asUintN(64, BigInt(item.review_ts_ms ?? 0)),
+        BigInt.asUintN(64, BigInt(item.now_ts_ms ?? 0)),
+        BigInt.asUintN(64, BigInt(item.max_review_ttl_ms ?? 0))
+      )
+    );
+    return [
+      Number((packed >> 56n) & 0xffn),
+      Number((packed >> 48n) & 0xffn),
+      Number((packed >> 32n) & 0xffffn),
+      Number(packed & 0xffffffffn) >>> 0,
+    ];
+  }
   throw new Error(`Unsupported op: ${op}`);
 }
 
