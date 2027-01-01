@@ -189,5 +189,25 @@ COMMUNITY_PRESENTERS = [
 
 ---
 
+## Quake Arena PC Speaker Sound API (`src/quake_sound_announcer.py`)
+
+### `announce_whack_on_pc_speakers(**kwargs) -> Dict[str, Any]`
+- **Purpose**: Non-blocking entrypoint invoked by `TimeoutManager.record_timeout(...)` to synthesize and play dynamic Quake III Arena / Hell voice callouts through Windows PC speakers (`winsound.PlaySound`).
+- **Environment Controls**:
+  - `MAGADOOM_PC_SOUND_ENABLED` (`"1"` default; `"0"` disables PC speaker output; automatically muted during `PYTEST_CURRENT_TEST` unless `MAGADOOM_PC_SOUND_FORCE_IN_PYTEST="1"`).
+  - `MAGADOOM_TTS_PROVIDER` (`"auto"` default -> Gemini 3.8 Flash TTS `Algenib` gravelly voice via `v1beta/interactions` -> OpenAI TTS `onyx` -> Windows SAPI5 Male Desktop offline fallback -> procedural 16-bit PCM arena stinger fallback).
+  - `MAGADOOM_GEMINI_TTS_MODEL` (`"gemini-3.8-flash-tts"` default) and `MAGADOOM_GEMINI_TTS_VOICE` (`"Algenib"` default).
+  - `MAGADOOM_OPENAI_TTS_MODEL` (`"gpt-4o-mini-tts"` default with `"tts-1"` automatic fallback) and `MAGADOOM_OPENAI_TTS_VOICE` (`"onyx"` default).
+  - `MAGADOOM_SOUND_COOLDOWN_SEC` (`"1.5"` default anti-spam cooldown for priority-1 slaps; priority-3 rank-ups and 24h `APOCALYPSE` banishments always bypass cooldown).
+- **Cache Location**: Git-ignored `modules/gamification/whack_a_magat/memory/quake_sound_cache/` (SHA-256 keyed, bounded to 128 WAV files).
+
+### `build_quake_callout(*, mod_name, target_name, duration_sec, multi_count=1, streak=1, new_rank=None, new_title=None) -> QuakeCalloutSpec`
+- **Purpose**: Produces sanitized, prompt-injection-safe Quake arena scripts (e.g., `"Un Dao Du, ranked up to HUNTER! Now, Seasoned Warrior! APOCALYPSE! Banish Intruder for 24 hours! See you in hell!"`).
+
+### `QuakeSoundAnnouncer.get_health_status() -> Dict[str, Any]` & `shutdown(timeout=3.0) -> None`
+- **Purpose**: WSP 91 observable worker telemetry (`worker_alive`, `queued_count`, `played_count`, `dropped_count`, `cache_hits`, `last_backend`) and deterministic stop.
+
+---
+
 **WSP 11 Compliance:** Complete
-**Last Updated:** 2026-02-12
+**Last Updated:** 2027-01-02

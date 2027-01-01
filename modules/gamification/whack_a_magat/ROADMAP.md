@@ -1,7 +1,8 @@
 # ROADMAP — MAGADOOM Whack-a-Magat DAE
 
-## Current Status: Production Ready (v2.0)
+## Current Status: Production Ready (v2.1)
 - [OK] Transformed from RPG to pure Quake/Duke Nukem fragging system
+- [OK] Quake III Arena / Hell PC Speaker Sound Announcer (`src/quake_sound_announcer.py`) for dynamic rank-ups, 24h Apocalypse banishments, multi-whacks, and sprees
 - [OK] 0102 consciousness integration with [U+270A][U+270B][U+1F590]️ triggers
 - [OK] Daily cap increased to 1000 points for active streams
 - [OK] 5-second multi-whack windows for skilled mods

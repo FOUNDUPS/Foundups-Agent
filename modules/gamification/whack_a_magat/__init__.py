@@ -14,6 +14,14 @@ from .src.whack import (
 # Timeout tracking and announcing
 from .src.timeout_tracker import TimeoutTracker
 from .src.timeout_announcer import TimeoutManager as TimeoutAnnouncer
+from .src.quake_sound_announcer import (
+    QuakeCalloutSpec,
+    QuakeSoundAnnouncer,
+    announce_whack_on_pc_speakers,
+    build_quake_callout,
+    get_quake_sound_announcer,
+    sanitize_handle_for_speech,
+)
 
 # Educational quiz system
 from .src.quiz_engine import (
@@ -47,6 +55,12 @@ __all__ = [
     # Timeout system
     "TimeoutTracker",
     "TimeoutAnnouncer",
+    "QuakeCalloutSpec",
+    "QuakeSoundAnnouncer",
+    "announce_whack_on_pc_speakers",
+    "build_quake_callout",
+    "get_quake_sound_announcer",
+    "sanitize_handle_for_speech",
     # Quiz modules
     "QuizEngine",
     "QuizQuestion",

@@ -31,10 +31,8 @@ from modules.gamification.whack_a_magat.src.spree_tracker import track_frag, get
 from modules.gamification.whack_a_magat.src.self_improvement import (
     observe_timeout, observe_spree, get_optimized_thresholds
 )
-# Import terminology enforcer to ensure consistent MAGADOOM theme
 from modules.gamification.whack_a_magat.src.terminology_enforcer import enforce_terminology
-# Removed ChatDatabase import to avoid circular dependency
-# Will initialize lazily if needed
+from modules.gamification.whack_a_magat.src.quake_sound_announcer import announce_whack_on_pc_speakers
 
 logger = logging.getLogger(__name__)
 
@@ -76,19 +74,15 @@ class TimeoutManager:
         
         # Moderator name tracking (for displaying leaderboard)
         self.mod_names = {}  # mod_id -> display name
-        
         # Multi-whack tracking for Quake-style announcements
         self.multi_whack_count = {}  # mod_id -> count of rapid whacks
         self.multi_whack_time = {}  # mod_id -> last whack time for multi tracking
-        
         # Stream session tracking for join announcements (once per stream)
         self.announced_joins = set()  # Set of user_ids who have been announced this stream
         self.stream_start_time = time.time()  # Reset when stream restarts
-        
         # NBA JAM session-wide milestone tracking (total timeouts in stream)
         self.session_total_whacks = 0  # Total whacks this stream session
         self.session_milestones_announced = set()  # Which milestones we've announced
-        
         # Quake-style multi-kill windows (increased for YouTube chat timing)
         self.multi_whack_window = 10  # 10 seconds for DOUBLE WHACK (as requested)
         self.min_time_between_whacks = 1.0  # Minimum time between whacks to count
@@ -392,10 +386,13 @@ class TimeoutManager:
                 # Observe for self-improvement
                 observe_spree(mod_id, spree_result["spree_level"], spree_result["frag_count"])
         
-        # Check for rank/level up
-        if new_profile.rank != old_rank or new_profile.level != old_level:
+        # Check for rank/level up (case-insensitive guard for initial Grunt -> GRUNT)
+        ranked_up_rank, ranked_up_title = None, None
+        rank_changed = new_profile.rank.upper() != (old_rank or "").upper()
+        if rank_changed or new_profile.level != old_level:
             new_title = self.get_title_for_profile(new_profile)
-            if new_profile.rank != old_rank:
+            if rank_changed:
+                ranked_up_rank, ranked_up_title = new_profile.rank, new_title
                 result["level_up"] = f"🏆 {mod_name} RANKED UP to {new_profile.rank}! Now: {new_title}!"
             else:
                 result["level_up"] = f"🎉 {mod_name} LEVELED UP to {new_title}! (Level {new_profile.level})"
@@ -411,11 +408,9 @@ class TimeoutManager:
         # Store duration for HUMILIATION detection
         self._last_duration = duration
         
-        # Get current streak for anti-spam logic
-        streak = self.kill_streaks.get(mod_id, 0)
-        
-        # Generate Quake/Duke Nukem announcement (pass the event timestamp for accurate multi-whack detection)
+        # Generate Quake/Duke Nukem announcement (updates self.kill_streaks[mod_id])
         duke_announcement = self._get_timeout_announcement(mod_id, mod_name, target_name, current_time)
+        streak = self.kill_streaks.get(mod_id, 1)
         
         # Get multi-count for anti-spam logic
         multi_count = self.multi_whack_count.get(mod_id, 1)
@@ -517,10 +512,12 @@ class TimeoutManager:
             "level": new_profile.level,
             "title": self.get_title_for_profile(new_profile)
         }
-        
-        # Save announcer stats
+        result["sound_event"] = announce_whack_on_pc_speakers(
+            mod_name=mod_name, target_name=target_name, duration_sec=int(duration),
+            multi_count=multi_count, streak=streak,
+            new_rank=ranked_up_rank, new_title=ranked_up_title,
+        )
         self.save_stats()
-        
         return result
     
     def _detect_multi_whack(self, mod_id: str, mod_name: str, target_name: str, current_time: float):
