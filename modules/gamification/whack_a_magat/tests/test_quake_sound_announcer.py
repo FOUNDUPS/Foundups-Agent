@@ -22,7 +22,13 @@ from modules.gamification.whack_a_magat.src.quake_sound_announcer import (
     sanitize_handle_for_speech,
 )
 from modules.gamification.whack_a_magat.src.timeout_announcer import TimeoutManager
-from modules.gamification.whack_a_magat.src.whack import _update_rank_and_level, get_profile
+from modules.gamification.whack_a_magat.src import whack as whack_mod
+from modules.gamification.whack_a_magat.src.whack import (
+    ActionsRepo,
+    ProfilesRepo,
+    _update_rank_and_level,
+    get_profile,
+)
 
 
 def test_sanitize_handle_for_speech_handles_ecosystem_names_and_attacks() -> None:
@@ -168,6 +174,37 @@ def test_synthesize_callout_wav_dsp_and_sha256_cache(tmp_path: Path) -> None:
     assert len(synth_calls) == 1
 
 
+def test_cooldown_env_fallback_and_queue_full_priority_eviction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MAGADOOM_SOUND_COOLDOWN_SEC", "invalid_number")
+    a_env = QuakeSoundAnnouncer(cache_dir=tmp_path / "env_cache", enabled=False)
+    assert a_env.cooldown_sec == 1.5
+
+    # Test bounded queue_full eviction without starting worker thread
+    a_q = QuakeSoundAnnouncer(cache_dir=tmp_path / "q_cache", enabled=True, cooldown_sec=0.0, max_queue_size=1)
+    low_spec = build_quake_callout(mod_name="Mod", target_name="T1", duration_sec=60, streak=2)
+    high_spec = build_quake_callout(mod_name="Mod", target_name="T2", duration_sec=86400, streak=3)
+    a_q._queue.put_nowait(low_spec)
+
+    # Low-priority item on full queue is rejected cleanly
+    ok_low, reason_low = a_q._try_enqueue(low_spec)
+    assert (ok_low, reason_low) == (False, "queue_full")
+
+    # High-priority Apocalypse evicts low-priority item and enqueues cleanly
+    ok_high, reason_high = a_q._try_enqueue(high_spec)
+    assert (ok_high, reason_high) == (True, "evicted_older")
+    assert a_q.get_health_status()["dropped_count"] == 2
+    popped = a_q._queue.get_nowait()
+    a_q._queue.task_done()
+    assert popped == high_spec
+
+    # Shutdown sentinel None in full queue is preserved and never crashes
+    a_q._queue.put_nowait(None)
+    ok_shut, reason_shut = a_q._try_enqueue(high_spec)
+    assert (ok_shut, reason_shut) == (False, "shutting_down")
+
+
 def test_cooldown_priority_worker_playback_and_shutdown(tmp_path: Path) -> None:
     played_files: List[Path] = []
 
@@ -216,6 +253,14 @@ def test_pytest_isolation_guard_and_timeout_manager_integration(
     monkeypatch.setenv("MAGADOOM_PC_SOUND_ENABLED", "1")
     assert is_pc_sound_enabled() is False
 
+    # Isolate in-memory profile/action stores so live data/magadoom_scores.db is never touched
+    isolated_profiles = ProfilesRepo(persist=False)
+    isolated_actions = ActionsRepo()
+    monkeypatch.setattr(whack_mod, "_profiles_repo", isolated_profiles)
+    monkeypatch.setattr(whack_mod, "_actions_repo", isolated_actions)
+    monkeypatch.setattr("modules.gamification.whack_a_magat.src.timeout_announcer.observe_timeout", lambda *a, **kw: None)
+    monkeypatch.setattr("modules.gamification.whack_a_magat.src.timeout_announcer.observe_spree", lambda *a, **kw: None)
+
     def mock_synth(_s: str, out: Path) -> Tuple[bool, str]:
         out.write_bytes(_build_arena_stinger_wav_bytes("apocalypse"))
         return True, "mock"
@@ -248,18 +293,60 @@ def test_pytest_isolation_guard_and_timeout_manager_integration(
         spy_announce,
     )
 
-    mod_id = "mod_quake_test_undaodu"
+    manager = TimeoutManager(memory_dir=str(tmp_path / "mem"))
+
+    # 1) Brand-new moderator's first 10s slap: no false Grunt->GRUNT rank-up, MUST emit FIRST BLOOD!
+    first_res = manager.record_timeout(
+        mod_id="test_user_new_mod",
+        mod_name="Move2Japan",
+        target_id="test_user_t1",
+        target_name="RookieBot",
+        duration=10,
+        timestamp="2027-01-02T00:00:00Z",
+    )
+    assert first_res["level_up"] is None
+    assert "FIRST BLOOD!" in captured[-1].script
+    assert "ranked up" not in captured[-1].script
+
+    # 2) Build up to 5th whack within 15s streak window (>10s apart so single whacks): 5th emits KILLING SPREE!
+    for idx, ts in enumerate(
+        ("2027-01-02T00:00:12Z", "2027-01-02T00:00:24Z", "2027-01-02T00:00:36Z", "2027-01-02T00:00:48Z"),
+        start=2,
+    ):
+        manager.record_timeout(
+            mod_id="test_user_new_mod",
+            mod_name="Move2Japan",
+            target_id=f"test_user_t{idx}",
+            target_name=f"TrollBot{idx}",
+            duration=60,
+            timestamp=ts,
+        )
+    assert "KILLING SPREE!" in captured[-1].script
+
+    # 3) Whack 10 minutes later (>15s streak_window): streak resets to 1, must NOT replay KILLING SPREE!
+    manager.record_timeout(
+        mod_id="test_user_new_mod",
+        mod_name="Move2Japan",
+        target_id="test_user_t6",
+        target_name="LateBot",
+        duration=60,
+        timestamp="2027-01-02T00:10:48Z",
+    )
+    assert "KILLING SPREE!" not in captured[-1].script
+    assert "FIRST BLOOD!" in captured[-1].script
+
+    # 4) Rank-up from SLAYER -> HUNTER + 24h Apocalypse banishment
+    mod_id = "test_user_quake_undaodu"
     profile = get_profile(mod_id, "UnDaoDu")
     profile.score = 950
     profile.monthly_score = 950
     _update_rank_and_level(profile)
     assert profile.rank == "SLAYER"
 
-    manager = TimeoutManager(memory_dir=str(tmp_path / "mem"))
     res = manager.record_timeout(
         mod_id=mod_id,
         mod_name="UnDaoDu",
-        target_id="troll_chan_99",
+        target_id="test_user_troll_99",
         target_name="HellSpawn99",
         duration=86400,
         reason="24h Banish Test",
@@ -267,6 +354,5 @@ def test_pytest_isolation_guard_and_timeout_manager_integration(
     assert res["level_up"] is not None
     assert "RANKED UP to HUNTER" in res["level_up"]
     assert res["sound_event"]["played"] is True
-    assert len(captured) == 1
-    assert "Un Dao Du ranked up to HUNTER! Now Shadow Warrior!" in captured[0].script
-    assert "APOCALYPSE! Banish Hell Spawn99 for 24 hours! See you in hell!" in captured[0].script
+    assert "Un Dao Du ranked up to HUNTER! Now Shadow Warrior!" in captured[-1].script
+    assert "APOCALYPSE! Banish Hell Spawn99 for 24 hours! See you in hell!" in captured[-1].script

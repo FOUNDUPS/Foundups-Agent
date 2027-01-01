@@ -1,6 +1,6 @@
 ## 2027-01-02 — MAGADOOM Quake III Arena PC Speaker Sound Announcer runtime digest sync
 
-Synchronized `EXPECTED_MANIFEST_SHA256` (`fe139236ac4ee305f85f387c20aa6171b4d3d4cdf5c86c49336d7377e997ac51`) and `MAX_RUNTIME_FILES` (`1571 -> 1572`) in `backend_compatibility_constants.js` after adding `modules/gamification/whack_a_magat/src/quake_sound_announcer.py` and wiring `TimeoutManager.record_timeout` (`timeout_announcer.py`). WSP 11, 22, 50, 62, 71, 91, 97.
+Synchronized `EXPECTED_MANIFEST_SHA256` (`dc2753def4337dc76d17389b3c140ad513430e74b0bf31cde6a507f6fd7b638c`) and `MAX_RUNTIME_FILES` (`1571 -> 1572`) in `backend_compatibility_constants.js` after adding `modules/gamification/whack_a_magat/src/quake_sound_announcer.py` and wiring `TimeoutManager.record_timeout` (`timeout_announcer.py`). WSP 11, 22, 50, 62, 71, 91, 97.
 
 ## 2026-12-31 — `Blood v0.0.26` Pilot #6 `012` Digital Twin random-cooldown runtime digest sync (`YT-BLOOD-S04`)
 

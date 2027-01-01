@@ -386,14 +386,13 @@ class TimeoutManager:
                 # Observe for self-improvement
                 observe_spree(mod_id, spree_result["spree_level"], spree_result["frag_count"])
         
-        # Check for rank/level up
-        ranked_up_rank = None
-        ranked_up_title = None
-        if new_profile.rank != old_rank or new_profile.level != old_level:
+        # Check for rank/level up (case-insensitive guard for initial Grunt -> GRUNT)
+        ranked_up_rank, ranked_up_title = None, None
+        rank_changed = new_profile.rank.upper() != (old_rank or "").upper()
+        if rank_changed or new_profile.level != old_level:
             new_title = self.get_title_for_profile(new_profile)
-            if new_profile.rank != old_rank:
-                ranked_up_rank = new_profile.rank
-                ranked_up_title = new_title
+            if rank_changed:
+                ranked_up_rank, ranked_up_title = new_profile.rank, new_title
                 result["level_up"] = f"🏆 {mod_name} RANKED UP to {new_profile.rank}! Now: {new_title}!"
             else:
                 result["level_up"] = f"🎉 {mod_name} LEVELED UP to {new_title}! (Level {new_profile.level})"
@@ -409,11 +408,9 @@ class TimeoutManager:
         # Store duration for HUMILIATION detection
         self._last_duration = duration
         
-        # Get current streak for anti-spam logic
-        streak = self.kill_streaks.get(mod_id, 0)
-        
-        # Generate Quake/Duke Nukem announcement (pass the event timestamp for accurate multi-whack detection)
+        # Generate Quake/Duke Nukem announcement (updates self.kill_streaks[mod_id])
         duke_announcement = self._get_timeout_announcement(mod_id, mod_name, target_name, current_time)
+        streak = self.kill_streaks.get(mod_id, 1)
         
         # Get multi-count for anti-spam logic
         multi_count = self.multi_whack_count.get(mod_id, 1)

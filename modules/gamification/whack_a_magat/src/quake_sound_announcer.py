@@ -13,39 +13,24 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
 logger = logging.getLogger(__name__)
-CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-SAMPLE_RATE = 44100
-MAX_CACHED_WAVS = 128
-DSP_CACHE_VER = "v2"
-
+CREATE_NO_WINDOW, SAMPLE_RATE, MAX_CACHED_WAVS, DSP_CACHE_VER = getattr(subprocess, "CREATE_NO_WINDOW", 0), 44100, 128, "v2"
 QUAKE_VOICE_INSTRUCTIONS = (
     "Speak like the booming, deep-voiced 1999 Quake III Arena and DOOM multiplayer "
     "announcer. Commanding, ominous gothic arena cadence, fast punchy delivery."
 )
 GEMINI_SPEECH_STYLE = "intense, commanding, booming, fast-paced punchy"
-
 _CANONICAL_SPOKEN_HANDLES = {
     "undaodu": "Un Dao Du", "move2japan": "Move 2 Japan",
     "antifafm": "Antifa F M", "foundups": "Found Ups", "reddog": "Red Dog",
 }
 _BLOCKED_SPEECH_SUBSTRINGS = ("nigger", "nigga", "faggot", "kike", "chink", "wetback")
-_MULTI_WHACK_CALLOUTS = {
-    2: "DOUBLE WHACK!", 3: "MULTI WHACK!", 4: "MEGA WHACK!",
-    5: "ULTRA WHACK!", 6: "MONSTER WHACK!", 7: "LUDICROUS WHACK!",
-}
-_SPREE_MILESTONE_CALLOUTS = {
-    5: "KILLING SPREE!", 10: "RAMPAGE!", 15: "DOMINATING!", 20: "UNSTOPPABLE!",
-    25: "GODLIKE!", 30: "WICKED SICK!", 50: "IMMORTAL!", 100: "CENTURY OF PAIN!",
-}
+_MULTI_WHACK_CALLOUTS = {2: "DOUBLE WHACK!", 3: "MULTI WHACK!", 4: "MEGA WHACK!", 5: "ULTRA WHACK!", 6: "MONSTER WHACK!", 7: "LUDICROUS WHACK!"}
+_SPREE_MILESTONE_CALLOUTS = {5: "KILLING SPREE!", 10: "RAMPAGE!", 15: "DOMINATING!", 20: "UNSTOPPABLE!", 25: "GODLIKE!", 30: "WICKED SICK!", 50: "IMMORTAL!", 100: "CENTURY OF PAIN!"}
 
 
 @dataclass(frozen=True)
 class QuakeCalloutSpec:
-    script: str
-    event_kind: str
-    priority: int
-    mod_spoken: str
-    target_spoken: str
+    script: str; event_kind: str; priority: int; mod_spoken: str; target_spoken: str
 
 
 def is_pc_sound_enabled() -> bool:
@@ -81,12 +66,9 @@ def build_quake_callout(
     segments, priority, event_kind = [], 1, "frag"
 
     if new_rank:
-        rank_clean = sanitize_handle_for_speech(new_rank, fallback="Hunter").upper()
-        if new_title:
-            title_clean = sanitize_handle_for_speech(new_title, fallback="Warrior")
-            segments.append(f"{mod_spoken} ranked up to {rank_clean}! Now {title_clean}!")
-        else:
-            segments.append(f"{mod_spoken} ranked up to {rank_clean}!")
+        rc = sanitize_handle_for_speech(new_rank, fallback="Hunter").upper()
+        tc = sanitize_handle_for_speech(new_title, fallback="Warrior") if new_title else None
+        segments.append(f"{mod_spoken} ranked up to {rc}! Now {tc}!" if tc else f"{mod_spoken} ranked up to {rc}!")
         priority, event_kind = 3, "rank_up"
 
     if multi_count >= 2:
@@ -279,6 +261,14 @@ def _default_windows_speaker_player(wav_path: Path) -> bool:
     return True
 
 
+def _safe_cooldown_sec(cooldown_sec: Optional[float]) -> float:
+    raw = cooldown_sec if cooldown_sec is not None else (os.getenv("MAGADOOM_SOUND_COOLDOWN_SEC") or "1.5")
+    try:
+        return max(0.0, float(raw))
+    except (TypeError, ValueError):
+        return 1.5
+
+
 class QuakeSoundAnnouncer:
     """Bounded, non-blocking PC speaker Quake sound engine for MAGADOOM."""
 
@@ -292,21 +282,16 @@ class QuakeSoundAnnouncer:
         self.cache_dir = Path(cache_dir) if cache_dir else default_cache
         self.provider = (provider or os.getenv("MAGADOOM_TTS_PROVIDER", "auto")).strip().lower()
         self._explicit_enabled = enabled
-        self.cooldown_sec = float(cooldown_sec) if cooldown_sec is not None else float(
-            os.getenv("MAGADOOM_SOUND_COOLDOWN_SEC", "1.5")
-        )
+        self.cooldown_sec = _safe_cooldown_sec(cooldown_sec)
         self._player_fn = player_fn or _default_windows_speaker_player
         self._voice_synth_fn = voice_synth_fn
         self._queue: "queue.Queue[Optional[QuakeCalloutSpec]]" = queue.Queue(maxsize=max_queue_size)
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
         self._worker: Optional[threading.Thread] = None
-        self._last_standard_enqueue_ts = 0.0
-        self._played_count = 0
-        self._dropped_count = 0
-        self._cache_hits = 0
+        self._last_standard_enqueue_ts, self._last_event_ts = 0.0, 0.0
+        self._played_count, self._dropped_count, self._cache_hits = 0, 0, 0
         self._last_backend = "none"
-        self._last_event_ts = 0.0
 
     def is_enabled(self) -> bool:
         return self._explicit_enabled if self._explicit_enabled is not None else is_pc_sound_enabled()
@@ -381,6 +366,36 @@ class QuakeSoundAnnouncer:
             finally:
                 self._queue.task_done()
 
+    def _try_enqueue(self, spec: QuakeCalloutSpec) -> Tuple[bool, str]:
+        try:
+            self._queue.put_nowait(spec)
+            return True, "ok"
+        except queue.Full:
+            if spec.priority < 2:
+                with self._lock:
+                    self._dropped_count += 1
+                return False, "queue_full"
+            try:
+                evicted = self._queue.get_nowait()
+                self._queue.task_done()
+                if evicted is None:
+                    try:
+                        self._queue.put_nowait(None)
+                    except queue.Full:
+                        pass
+                    return False, "shutting_down"
+                with self._lock:
+                    self._dropped_count += 1
+            except queue.Empty:
+                pass
+            try:
+                self._queue.put_nowait(spec)
+                return True, "evicted_older"
+            except queue.Full:
+                with self._lock:
+                    self._dropped_count += 1
+                return False, "queue_full"
+
     def announce_whack(
         self, *, mod_name: str, target_name: str, duration_sec: int, multi_count: int = 1,
         streak: int = 1, new_rank: Optional[str] = None, new_title: Optional[str] = None,
@@ -393,13 +408,13 @@ class QuakeSoundAnnouncer:
         if not self.is_enabled():
             return {"queued": False, "reason": "disabled", "script": spec.script, "kind": spec.event_kind}
 
-        now = time.monotonic()
-        if spec.priority == 1 and (now - self._last_standard_enqueue_ts) < self.cooldown_sec:
-            with self._lock:
-                self._dropped_count += 1
-            return {"queued": False, "reason": "cooldown", "script": spec.script, "kind": spec.event_kind}
         if spec.priority == 1:
-            self._last_standard_enqueue_ts = now
+            now = time.monotonic()
+            with self._lock:
+                if (now - self._last_standard_enqueue_ts) < self.cooldown_sec:
+                    self._dropped_count += 1
+                    return {"queued": False, "reason": "cooldown", "script": spec.script, "kind": spec.event_kind}
+                self._last_standard_enqueue_ts = now
 
         if blocking:
             wav_path, backend, cached = self.synthesize_callout_wav(spec)
@@ -414,21 +429,9 @@ class QuakeSoundAnnouncer:
             }
 
         self._ensure_worker()
-        try:
-            self._queue.put_nowait(spec)
-        except queue.Full:
-            if spec.priority >= 2:
-                try:
-                    self._queue.get_nowait()
-                    self._queue.task_done()
-                    self._queue.put_nowait(spec)
-                except queue.Empty:
-                    pass
-            else:
-                with self._lock:
-                    self._dropped_count += 1
-                return {"queued": False, "reason": "queue_full", "script": spec.script, "kind": spec.event_kind}
-
+        ok, reason = self._try_enqueue(spec)
+        if not ok:
+            return {"queued": False, "reason": reason, "script": spec.script, "kind": spec.event_kind}
         return {"queued": True, "script": spec.script, "kind": spec.event_kind, "priority": spec.priority}
 
     def get_health_status(self) -> Dict[str, Any]:
@@ -471,23 +474,18 @@ def announce_whack_on_pc_speakers(**kwargs: Any) -> Dict[str, Any]:
 
 def main() -> int:
     try:
-        from dotenv import load_dotenv
-        load_dotenv()
+        from dotenv import load_dotenv; load_dotenv()
     except Exception:
         pass
     p = argparse.ArgumentParser(description="MAGADOOM Quake PC Speaker Sound Demo")
-    p.add_argument("--mod", default="UnDaoDu")
-    p.add_argument("--target", default="Troll")
-    p.add_argument("--duration", type=int, default=86400)
-    p.add_argument("--rank", default="HUNTER")
-    p.add_argument("--title", default="Seasoned Warrior")
-    p.add_argument("--provider", default=None)
+    p.add_argument("--mod", default="UnDaoDu"); p.add_argument("--target", default="Troll")
+    p.add_argument("--duration", type=int, default=86400); p.add_argument("--rank", default="HUNTER")
+    p.add_argument("--title", default="Seasoned Warrior"); p.add_argument("--provider", default=None)
     args = p.parse_args()
-    res = QuakeSoundAnnouncer(provider=args.provider, enabled=True).announce_whack(
+    print(QuakeSoundAnnouncer(provider=args.provider, enabled=True).announce_whack(
         mod_name=args.mod, target_name=args.target, duration_sec=args.duration,
         new_rank=args.rank or None, new_title=args.title or None, blocking=True,
-    )
-    print(res)
+    ))
     return 0
 
 

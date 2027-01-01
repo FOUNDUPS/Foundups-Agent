@@ -304,7 +304,7 @@ def _assert_manifest_digest_pin(generated: dict[str, object]) -> None:
         'modules/gamification/whack_a_magat/src/quake_sound_announcer.py',
     ):
         assert resident_member in generated['required_runtime_files']
-    assert digest == "fe139236ac4ee305f85f387c20aa6171b4d3d4cdf5c86c49336d7377e997ac51"
+    assert digest == "dc2753def4337dc76d17389b3c140ad513430e74b0bf31cde6a507f6fd7b638c"
     constants = (
         REPO_ROOT / "extensions/reddog/backend_compatibility_constants.js"
     ).read_text(encoding="utf-8")
