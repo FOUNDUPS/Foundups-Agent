@@ -1,5 +1,14 @@
 # Video Indexer Interface
 
+## Reusable 8-Step UI-TARS Studio Ask / SEO / Insights / Clips Workflow (`src/studio_ask_uitars_contract.py`, `src/studio_ask_uitars_workflow.py`) — 2027-01-01
+
+- **`order_channels_by_seo_priority(channels)`**: Orders channel entries by canonical `Move2Japan -> UnDaoDu -> Antifa FM` priority while locking `FoundUps` owner-edited public titles against automatic overwrite.
+- **`validate_public_ask_prompt_and_copy(text)` & `build_channel_studio_ask_prompt(...)`**: Enforces public-source-only Ask Studio prompts and approved `foundups.com` CTA destinations, hard-rejecting `move2japan.com` (`disallowed_domain_move2japan_com`) and internal/email/credential strings (`private_context_rejected`).
+- **`stage_description_hashtag_append(...)`**: Verifies zero concurrent owner edit against Step 2 baseline (`owner_concurrent_edit_detected`), deduplicates 3–5 hashtags across title + description, and stages append-only `\n\n#hashtags` (`stage="draft"`) preserving body prose, chapters, visibility, and alpha/non-investment disclosures.
+- **`normalize_studio_insights_observation(...)` & `compare_matched_channel_cohort(...)`**: Preserves Studio Insights `"Not enough data"` metrics as `None` (`zero_imputed=False`) and compares strictly within matched `(channel_id, content_format, age_window)` cohorts (`causal_claim_permitted=False`).
+- **`parse_vtt_cues(vtt_text)` & `validate_ask_clip_proposals(...)`**: Validates Ask Studio clip timecodes against approved VTT cues (holding 3-line caption truncation and cue gaps), media duration, local audio rights (`narration_only` or `authorized_original_local_music`), and consumed lineages (`publish_authorized=False`).
+- **`StudioAskUITarsWorkflowRunner` & `run_studio_ask_uitars_workflow(driver, ...)`**: Executes the bounded 8-step Studio workflow on an attached authenticated browser (`cli --channel <key> --video-id <id> --uitars-8step` and `studio_ask_seo.execute_skill(action="run_uitars_8step_workflow")`), defaulting to `draft_only` unless `authorized_save=True` and `(channel_id, video_id)` is in `save_allowlist`.
+
 ## `StudioAskIndexer` Modular Decomposition (`src/studio_ask_parsing.py`, `src/studio_ask_reframe_runner.py`, `src/studio_indexing_cycle.py`) — 2026-12-29
 
 - `studio_ask_indexer.py` (`2,487` LOC) re-exports `AskResult`, `StudioAskParsingMixin`, `execute_highlight_metadata_repair`, `execute_no_ad_reframe_and_appeal`, `run_video_indexing_cycle`, and `run_indexing_daemon` across `studio_ask_parsing.py` (`695` LOC), `studio_ask_reframe_runner.py` (`449` LOC), and `studio_indexing_cycle.py` (`586` LOC) with zero breaking changes to callers or `studio_ask_indexer` monkeypatch targets.

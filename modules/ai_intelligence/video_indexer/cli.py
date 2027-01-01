@@ -87,6 +87,16 @@ Examples:
                         help='Read-only JSON manifest (<= 10 records) for bounded local archive retrieval pilot')
     parser.add_argument('--local-pilot-query', action='append', default=[],
                         help='Query string(s) for bounded local archive retrieval pilot (repeatable)')
+    parser.add_argument('--uitars-8step', action='store_true',
+                        help='Run bounded 8-step UI-TARS Studio Ask/SEO/Insights/Editor/Clips workflow (requires --channel and --video-id)')
+    parser.add_argument('--authorize-hashtag-save', action='store_true',
+                        help='Explicitly authorize narrow append-only description hashtag Save for the specified (--channel, --video-id)')
+    parser.add_argument('--vtt-file', type=str,
+                        help='Approved VTT caption file for Step 8 clip timecode validation')
+    parser.add_argument('--media-duration-sec', type=float, default=0.0,
+                        help='Source media duration in seconds for Step 8 clip bounds validation')
+    parser.add_argument('--receipt-dir', type=str,
+                        help='Optional directory for append-only JSONL 8-step workflow receipts')
     parser.add_argument('--verbose', action='store_true',
                         help='Enable verbose logging')
 
@@ -202,6 +212,38 @@ def run_indexing(args):
         browser = str((entry.get("browser") or {}).get("comment_browser") or "chrome")
         logger.info(f"[INDEX] Channel: {args.channel} ({channel_id})")
 
+        if args.uitars_8step:
+            import json
+            if not args.video_id:
+                raise ValueError("--video-id is required with --uitars-8step")
+            from modules.ai_intelligence.video_indexer.src.action_surface import (
+                _connect_attached_driver,
+                parse_video_id,
+            )
+            from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_workflow import (
+                run_studio_ask_uitars_workflow,
+            )
+
+            vid = parse_video_id(args.video_id)
+            driver = _connect_attached_driver(browser)
+            if driver is None:
+                raise RuntimeError(f"Authorized Studio browser unavailable on {browser}")
+            vtt_text = Path(args.vtt_file).read_text(encoding="utf-8") if args.vtt_file else ""
+            allowlist = [(channel_id, vid)] if args.authorize_hashtag_save else []
+            wf_res = asyncio.run(run_studio_ask_uitars_workflow(
+                driver,
+                channel_id=channel_id,
+                channel_key=args.channel.strip().lower(),
+                video_id=vid,
+                authorized_save=bool(args.authorize_hashtag_save),
+                save_allowlist=allowlist,
+                vtt_text=vtt_text,
+                media_duration_sec=float(args.media_duration_sec or 0.0),
+                receipt_dir=Path(args.receipt_dir) if args.receipt_dir else (INDEX_ROOT / "_uitars_studio_receipts"),
+            ))
+            print(json.dumps(wf_res, indent=2, ensure_ascii=False))
+            return 0 if wf_res.get("ok") else 1
+
         if args.video_id:
             logger.info(f"[INDEX] Video ID: {args.video_id}")
 
@@ -210,6 +252,38 @@ def run_indexing(args):
 
         if args.skip_holoindex:
             logger.info("[INDEX] Skipping ChromaDB (JSON only)")
+
+        if args.uitars_8step:
+            import json
+            if not args.video_id:
+                raise ValueError("--video-id is required with --uitars-8step")
+            from modules.ai_intelligence.video_indexer.src.action_surface import (
+                _connect_attached_driver,
+                parse_video_id,
+            )
+            from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_workflow import (
+                run_studio_ask_uitars_workflow,
+            )
+
+            vid = parse_video_id(args.video_id)
+            driver = _connect_attached_driver(browser)
+            if driver is None:
+                raise RuntimeError(f"Authorized Studio browser unavailable on {browser}")
+            vtt_text = Path(args.vtt_file).read_text(encoding="utf-8") if args.vtt_file else ""
+            allowlist = [(channel_id, vid)] if args.authorize_hashtag_save else []
+            wf_res = asyncio.run(run_studio_ask_uitars_workflow(
+                driver,
+                channel_id=channel_id,
+                channel_key=args.channel.strip().lower(),
+                video_id=vid,
+                authorized_save=bool(args.authorize_hashtag_save),
+                save_allowlist=allowlist,
+                vtt_text=vtt_text,
+                media_duration_sec=float(args.media_duration_sec or 0.0),
+                receipt_dir=Path(args.receipt_dir) if args.receipt_dir else (INDEX_ROOT / "_uitars_studio_receipts"),
+            ))
+            print(json.dumps(wf_res, indent=2, ensure_ascii=False))
+            return 0 if wf_res.get("ok") else 1
 
         if args.video_id:
             result = asyncio.run(run_action(

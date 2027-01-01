@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2027-01-01 — 8-Step UI-TARS Studio Ask / SEO / Insights / Clips Workflow & Safety Fixtures (`YT-VIDEO-LAB-20261224#S19`)
+
+- Added `test_studio_ask_uitars_8step_workflow.py` (10 offline cases) covering exact `t75gG4gMgVE` 8-step replay (`1,544`-char persisted readback, single Save, VTT cue & 3-line truncation gating), default `draft_only` hold, `session_unauthenticated` / `google_push_signin_unavailable` / `wrong_channel_or_video` / `ask_studio_unavailable` fail-closed rejections, `owner_concurrent_edit_detected` & `owner_title_locked_no_overwrite`, `Move2Japan -> UnDaoDu -> Antifa FM` priority ordering, `move2japan.com` & private-context prompt/copy rejection, duplicate hashtag idempotency, `"Not enough data"` non-imputation & matched-cohort (`long_form` vs `short`, `24h`/`7d`) comparison guards, audio/music rights & duplicate lineage clip gates, and `studio_ask_seo.execute_skill` integration. WSP 5, 6, 22, 62, 84, 97.
+
 ## 2026-12-29 — `studio_ask_indexer.py` Tier-5 Mega-Monolith `WSP_62` decomposition parity verification (`YT-BLOOD-S03`)
 
 - Verified `test_action_surface.py`, `test_audio_label_observe.py`, `test_clean_editor_and_upload_ask_layer8.py`, `test_s14_no_ad_reframe_and_appeal.py`, `test_s16_highlight_ask_seo.py`, `test_studio_ask_seo_skill.py`, and `youtube_shorts_scheduler/tests/test_workload_priority_layer7.py` pass unchanged against `StudioAskParsingMixin`, `studio_ask_reframe_runner.py`, and `studio_indexing_cycle.py`. WSP 5, 22, 62, 97.
