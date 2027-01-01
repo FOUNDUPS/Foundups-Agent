@@ -25,6 +25,8 @@ from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_contract import
     stage_description_hashtag_append,
     validate_ask_clip_proposals,
     validate_public_ask_prompt_and_copy,
+    verify_owner_hashtag_save_approval,
+    verify_vtt_source_provenance,
 )
 from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_workflow import (
     StudioAskUITarsWorkflowRunner,
@@ -51,6 +53,8 @@ __all__ = [
     "stage_description_hashtag_append",
     "validate_ask_clip_proposals",
     "validate_public_ask_prompt_and_copy",
+    "verify_owner_hashtag_save_approval",
+    "verify_vtt_source_provenance",
 ]
 
 
@@ -203,14 +207,17 @@ async def execute_skill(
     if act == "validate_ask_clip_proposals":
         entry = get_channel_by_key(channel_key) if channel_key else None
         resolved_ch_id = channel_id or str((entry or {}).get("id") or "")
+        vtt_text = str(kwargs.get("vtt_text") or "")
         vtt_cues = kwargs.get("vtt_cues")
-        if vtt_cues is None:
-            vtt_cues = parse_vtt_cues(str(kwargs.get("vtt_text") or ""))
+        if vtt_cues is None and vtt_text:
+            vtt_cues = parse_vtt_cues(vtt_text)
         return validate_ask_clip_proposals(
             channel_id=resolved_ch_id,
             source_video_id=video_id,
             proposals=kwargs.get("proposals") or (),
             vtt_cues=vtt_cues,
+            vtt_text=vtt_text,
+            vtt_provenance=kwargs.get("vtt_provenance"),
             media_duration_sec=float(kwargs.get("media_duration_sec") or 0.0),
             audio_mode=str(kwargs.get("audio_mode") or "narration_only"),
             authorized_music_asset_id=kwargs.get("authorized_music_asset_id"),

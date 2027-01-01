@@ -84,9 +84,13 @@ Examples:
     parser.add_argument('--uitars-8step', action='store_true',
                         help='Run bounded 8-step UI-TARS Studio Ask/SEO/Insights/Editor/Clips workflow (requires --channel and --video-id)')
     parser.add_argument('--authorize-hashtag-save', action='store_true',
-                        help='Explicitly authorize narrow append-only description hashtag Save for the specified (--channel, --video-id)')
+                        help='Request narrow append-only description hashtag Save (requires verified --owner-save-approval-file)')
+    parser.add_argument('--owner-save-approval-file', type=str,
+                        help='Verified 012 owner approval JSON receipt (yt_studio_hashtag_save_approval.v1) bound to baseline digest')
     parser.add_argument('--vtt-file', type=str,
                         help='Approved VTT caption file for Step 8 clip timecode validation')
+    parser.add_argument('--vtt-provenance-file', type=str,
+                        help='Provenance JSON receipt (yt_approved_vtt_provenance.v1) binding --vtt-file to exact channel/video/sha256')
     parser.add_argument('--media-duration-sec', type=float, default=0.0,
                         help='Source media duration in seconds for Step 8 clip bounds validation')
     parser.add_argument('--receipt-dir', type=str,
@@ -223,7 +227,30 @@ def run_indexing(args):
             if driver is None:
                 raise RuntimeError(f"Authorized Studio browser unavailable on {browser}")
             vtt_text = Path(args.vtt_file).read_text(encoding="utf-8") if args.vtt_file else ""
-            allowlist = [(channel_id, vid)] if args.authorize_hashtag_save else []
+            vtt_prov = None
+            if args.vtt_file:
+                if not args.vtt_provenance_file or not Path(args.vtt_provenance_file).is_file():
+                    logger.error("vtt_provenance_unbound: --vtt-file requires --vtt-provenance-file")
+                    return 1
+                vtt_prov = json.loads(Path(args.vtt_provenance_file).read_text(encoding="utf-8"))
+            elif args.vtt_provenance_file and Path(args.vtt_provenance_file).is_file():
+                vtt_prov = json.loads(Path(args.vtt_provenance_file).read_text(encoding="utf-8"))
+
+            allowlist = []
+            approval_receipt = None
+            if args.authorize_hashtag_save:
+                if not args.owner_save_approval_file or not Path(args.owner_save_approval_file).is_file():
+                    logger.error("owner_save_authority_unverified: --authorize-hashtag-save requires verified --owner-save-approval-file")
+                    return 1
+                approval_receipt = json.loads(Path(args.owner_save_approval_file).read_text(encoding="utf-8"))
+                if not isinstance(approval_receipt, dict) or approval_receipt.get("synthesized_from_cli"):
+                    logger.error("owner_save_authority_unverified: invalid approval receipt")
+                    return 1
+                ap_ch = str(approval_receipt.get("channel_id") or "").strip()
+                ap_vid = str(approval_receipt.get("video_id") or "").strip()
+                if ap_ch and ap_vid:
+                    allowlist = [(ap_ch, ap_vid)]
+
             wf_res = asyncio.run(run_studio_ask_uitars_workflow(
                 driver,
                 channel_id=channel_id,
@@ -231,7 +258,9 @@ def run_indexing(args):
                 video_id=vid,
                 authorized_save=bool(args.authorize_hashtag_save),
                 save_allowlist=allowlist,
+                save_approval_receipt=approval_receipt,
                 vtt_text=vtt_text,
+                vtt_provenance=vtt_prov,
                 media_duration_sec=float(args.media_duration_sec or 0.0),
                 receipt_dir=Path(args.receipt_dir) if args.receipt_dir else (INDEX_ROOT / "_uitars_studio_receipts"),
             ))

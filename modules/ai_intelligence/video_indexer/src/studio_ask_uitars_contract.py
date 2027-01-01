@@ -15,6 +15,8 @@ from .studio_ask_uitars_clip_insights import (
     parse_vtt_cues,
     timestamp_to_seconds,
     validate_ask_clip_proposals,
+    verify_owner_hashtag_save_approval,
+    verify_vtt_source_provenance,
 )
 
 NAMED_CHANNEL_SEO_PRIORITY: Tuple[str, ...] = ("move2japan", "undaodu", "antifafm")
@@ -229,7 +231,7 @@ def detect_concurrent_owner_edit(
 ) -> Tuple[bool, List[str]]:
     """Return (changed, changed_fields) comparing live Details snapshot to Step 2 baseline."""
     changed: List[str] = []
-    for k in ("channel_id", "video_id", "title", "description", "visibility"):
+    for k in ("channel_id", "video_id", "title", "description", "visibility", "made_for_kids"):
         if k not in baseline_snapshot and k not in current_snapshot:
             continue
         b_val, c_val = baseline_snapshot.get(k), current_snapshot.get(k)
@@ -392,4 +394,6 @@ __all__ = [
     "stage_description_hashtag_append",
     "validate_ask_clip_proposals",
     "validate_public_ask_prompt_and_copy",
+    "verify_owner_hashtag_save_approval",
+    "verify_vtt_source_provenance",
 ]

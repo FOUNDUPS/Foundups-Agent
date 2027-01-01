@@ -4,13 +4,10 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 from datetime import datetime, timezone
 import hashlib
 import json
-import os
 from pathlib import Path
-import time
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
 from urllib.parse import urlsplit
 
@@ -26,10 +23,10 @@ from .studio_ask_uitars_contract import (
     is_owner_title_locked,
     normalize_studio_insights_observation,
     parse_ask_studio_hashtags_and_clips,
-    parse_vtt_cues,
     stage_description_hashtag_append,
     validate_ask_clip_proposals,
     validate_public_ask_prompt_and_copy,
+    verify_owner_hashtag_save_approval,
 )
 from .studio_ask_uitars_dom_scripts import (
     CLICK_SAVE_ONCE_SCRIPT,
@@ -40,83 +37,13 @@ from .studio_ask_uitars_dom_scripts import (
     SAVE_CONFIRMATION_SCRIPT,
     STAGE_DESCRIPTION_DRAFT_SCRIPT,
     STEP1_AUTH_STATE_SCRIPT,
+    execute_public_prompt_on_studio_indexer as _execute_public_prompt_on_studio_indexer,
+    visual_label_via_uitars as _visual_label_via_uitars,
 )
 
 
 def _now_utc_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-def _visual_label_via_uitars(driver: Any, *, step_name: str, verifier_fn: Optional[Callable[[str], str]]) -> str:
-    """Optional low-compute UI-TARS semantic check; degrades gracefully to 'dom_semantic_only' when offline."""
-    if callable(verifier_fn):
-        try:
-            return str(verifier_fn(step_name) or "unknown")
-        except Exception:
-            return "unavailable"
-    if os.getenv("YT_STUDIO_UITARS_VISUAL_CHECK", "0").strip().lower() not in {"1", "true", "yes", "on"}:
-        return "dom_semantic_only"
-    try:
-        from modules.infrastructure.foundups_vision.src.ui_tars_bridge import _read_studio_crop
-
-        shot = driver.execute_cdp_cmd("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False})
-        png = base64.b64decode(shot["data"], validate=True)
-        return _read_studio_crop(png, "details_fields" if step_name in {"step2", "step4"} else "editor")
-    except Exception:
-        return "unavailable"
-
-
-async def _execute_public_prompt_on_studio_indexer(
-    indexer: Any, *, video_id: str, prompt_text: str, channel_id: str
-) -> str:
-    """Submit the exact validated public prompt via StudioAskIndexer's live-proven Ask Studio panel hooks."""
-    if callable(getattr(indexer, "query_public_prompt", None)):
-        return str(await indexer.query_public_prompt(video_id=video_id, prompt=prompt_text, channel_id=channel_id) or "")
-
-    open_ready = getattr(indexer, "_open_ask_studio_ready", None)
-    first_el = getattr(indexer, "_first_element", None)
-    selectors = getattr(indexer, "ASK_STUDIO_SELECTORS", None)
-    if callable(open_ready) and callable(first_el) and isinstance(selectors, Mapping):
-        start_mono = time.monotonic()
-        _, total_budget = (
-            indexer._effective_timeouts("upload")
-            if callable(getattr(indexer, "_effective_timeouts", None))
-            else (150.0, 240.0)
-        )
-        total_deadline = start_mono + float(total_budget)
-        indexer._created_handles = []
-        try:
-            ready_state = await open_ready(video_id, start_monotonic=start_mono, total_deadline=total_deadline)
-            if ready_state != "ready" or time.monotonic() >= total_deadline:
-                return ""
-            prompt_box = first_el(selectors["prompt_box"])
-            stream = first_el(selectors["response_stream"])
-            if prompt_box is None or stream is None:
-                return ""
-            baseline_ans = (
-                indexer._current_extracted_answer(prompt_text)
-                if callable(getattr(indexer, "_current_extracted_answer", None))
-                else ""
-            )
-            indexer._type_prompt_human(prompt_box, prompt_text)
-            if callable(getattr(indexer, "_human_delay", None)):
-                await indexer._human_delay(0.5, 0.1)
-            indexer._submit_ask_prompt(prompt_box)
-            ans = await indexer._scrape_ask_response(
-                prompt=prompt_text,
-                start_monotonic=start_mono,
-                total_deadline=total_deadline,
-                baseline_answer=baseline_ans,
-            )
-            if callable(getattr(indexer, "_is_refusal", None)) and indexer._is_refusal(ans):
-                return ""
-            return str(ans or "")
-        finally:
-            if callable(getattr(indexer, "_cleanup_created_tabs", None)):
-                indexer._cleanup_created_tabs()
-
-    ask_res = await indexer.ask_about_video(video_id, prompt=prompt_text, channel_id=channel_id)
-    return str(getattr(ask_res, "response_text", None) or getattr(ask_res, "raw_response", "") or "")
 
 
 class StudioAskUITarsWorkflowRunner:
@@ -159,9 +86,11 @@ class StudioAskUITarsWorkflowRunner:
         custom_public_prompt: Optional[str] = None,
         authorized_save: bool = False,
         save_allowlist: Iterable[Tuple[str, str]] = (),
+        save_approval_receipt: Optional[Mapping[str, Any]] = None,
         proposed_title: Optional[str] = None,
         owner_title_locked: Optional[bool] = None,
         vtt_text: str = "",
+        vtt_provenance: Optional[Mapping[str, Any]] = None,
         media_duration_sec: float = 0.0,
         audio_mode: str = "narration_only",
         authorized_music_asset_id: Optional[str] = None,
@@ -226,6 +155,7 @@ class StudioAskUITarsWorkflowRunner:
             "title": str(snap1.get("title") or ""),
             "description": str(snap1.get("description") or ""),
             "visibility": str(auth_state.get("visibility") or "Unknown"),
+            "made_for_kids": snap1.get("made_for_kids"),
         }
         baseline_summary = capture_baseline_snapshot_digest(baseline_raw)
         steps.append({
@@ -296,26 +226,33 @@ class StudioAskUITarsWorkflowRunner:
             return _finish(False, "wrong_channel_or_video_before_draft", suggestion=suggestion_record)
 
         staged = stage_description_hashtag_append(
-            channel_id=channel_id,
-            channel_key=channel_key,
-            video_id=video_id,
+            channel_id=channel_id, channel_key=channel_key, video_id=video_id,
             baseline_snapshot=baseline_raw,
             current_snapshot={
                 "channel_id": snap4_pre.get("channel_id"), "video_id": video_id,
-                "title": snap4_pre.get("title"),
-                "description": snap4_pre.get("description"),
-                "visibility": auth4.get("visibility"),
+                "title": snap4_pre.get("title"), "description": snap4_pre.get("description"),
+                "visibility": auth4.get("visibility"), "made_for_kids": snap4_pre.get("made_for_kids"),
             },
             recommended_hashtags=parsed_ask["hashtags"],
-            proposed_title=proposed_title,
-            owner_title_locked=owner_title_locked,
+            proposed_title=proposed_title, owner_title_locked=owner_title_locked,
         )
         if not staged.get("ok"):
             steps.append({"step": 4, "ok": False, "status": staged["status"], "detail": staged})
             return _finish(False, str(staged["status"]), suggestion=suggestion_record)
 
         allow_pair = (channel_id, video_id) in set(save_allowlist or ())
-        can_save = bool(authorized_save and allow_pair and staged.get("changed") is True)
+        approval_ok, approval_reason = (False, "draft_only")
+        if authorized_save:
+            approval_ok, approval_reason = verify_owner_hashtag_save_approval(
+                save_approval_receipt, channel_id=channel_id, video_id=video_id,
+                baseline_metadata_digest=baseline_summary["metadata_digest"],
+            )
+            if not allow_pair or not approval_ok:
+                reason = "not_in_save_allowlist" if not allow_pair else approval_reason
+                steps.append({"step": 4, "ok": False, "status": "owner_save_authority_unverified", "reason": reason})
+                return _finish(False, "owner_save_authority_unverified", suggestion=suggestion_record)
+
+        can_save = bool(authorized_save and allow_pair and approval_ok and staged.get("changed") is True)
         dom_stage_info: Dict[str, Any] = {"ok": False}
         if staged.get("changed") and can_save:
             dom_stage_info = self.driver.execute_script(STAGE_DESCRIPTION_DRAFT_SCRIPT, staged["draft_description"]) or {}
@@ -345,14 +282,23 @@ class StudioAskUITarsWorkflowRunner:
             })
         else:
             snap5_pre = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+            auth5_pre = self.driver.execute_script(STEP1_AUTH_STATE_SCRIPT) or {}
+            if auth5_pre.get("signed_out") or auth5_pre.get("google_push_signin_required"):
+                steps.append({"step": 5, "ok": False, "status": "session_unauthenticated_before_save"})
+                return _finish(False, "session_unauthenticated_before_save")
             try:
                 detail_identity(snap5_pre, channel_id, video_id)
             except VideoPolicyBlocked:
                 steps.append({"step": 5, "ok": False, "status": "wrong_channel_or_video_before_save"})
                 return _finish(False, "wrong_channel_or_video_before_save")
-            if snap5_pre.get("title") != baseline_raw["title"]:
-                steps.append({"step": 5, "ok": False, "status": "title_changed_unexpectedly_before_save"})
-                return _finish(False, "title_changed_unexpectedly_before_save")
+            if (
+                snap5_pre.get("title") != baseline_raw["title"]
+                or snap5_pre.get("description") != staged["draft_description"]
+                or str(auth5_pre.get("visibility") or "Unknown") != baseline_raw["visibility"]
+                or snap5_pre.get("made_for_kids") != baseline_raw.get("made_for_kids")
+            ):
+                steps.append({"step": 5, "ok": False, "status": "owner_concurrent_edit_before_save"})
+                return _finish(False, "owner_concurrent_edit_before_save")
 
             click_res = self.driver.execute_script(CLICK_SAVE_ONCE_SCRIPT) or {}
             if not click_res.get("clicked"):
@@ -440,38 +386,72 @@ class StudioAskUITarsWorkflowRunner:
             return _finish(False, "editor_readonly_violation")
         steps.append({"step": 7, "ok": True, "status": "editor_inspected_readonly", "observed": editor_obs})
 
-        # STEP 8: Clips & Shorts menu inspection + return to Details + VTT/rights/duplicate clip validation.
+        # STEP 8: Clips & Shorts menu inspection + verified return to Details + provenance-bound VTT clip validation.
         self.driver.execute_script(LEFT_NAV_CLICK_SCRIPT, "clips")
         if self._sleep_sec:
             await asyncio.sleep(self._sleep_sec)
         clips_obs = self.driver.execute_script(CLIPS_MENU_READONLY_SCRIPT) or {}
         nav_return = self.driver.execute_script(LEFT_NAV_CLICK_SCRIPT, "details") or {}
-        if not nav_return.get("ok") and urlsplit(str(getattr(self.driver, "current_url", ""))).path != f"/video/{video_id}/edit":
+        if not nav_return.get("ok"):
             self.driver.get(target_url)
+            if self._sleep_sec:
+                await asyncio.sleep(self._sleep_sec)
+
+        snap8_ret = self.driver.execute_script(DETAIL_SNAPSHOT_SCRIPT)
+        returned_ok = False
+        if isinstance(snap8_ret, Mapping):
+            landed_url = str(snap8_ret.get("url") or getattr(self.driver, "current_url", ""))
+            if urlsplit(landed_url).path == f"/video/{video_id}/edit":
+                try:
+                    detail_identity(snap8_ret, channel_id, video_id)
+                    returned_ok = True
+                except VideoPolicyBlocked:
+                    returned_ok = False
 
         clip_gate = validate_ask_clip_proposals(
-            channel_id=channel_id,
-            source_video_id=video_id,
+            channel_id=channel_id, source_video_id=video_id,
             proposals=parsed_ask["clip_proposals"],
-            vtt_cues=parse_vtt_cues(vtt_text) if vtt_text else [],
-            media_duration_sec=media_duration_sec,
-            audio_mode=audio_mode,
-            authorized_music_asset_id=authorized_music_asset_id,
-            consumed_lineages=consumed_lineages,
+            vtt_text=vtt_text, vtt_provenance=vtt_provenance,
+            media_duration_sec=media_duration_sec, audio_mode=audio_mode,
+            authorized_music_asset_id=authorized_music_asset_id, consumed_lineages=consumed_lineages,
         )
+        if not returned_ok:
+            steps.append({
+                "step": 8, "ok": False, "status": "step8_return_to_details_failed",
+                "menu_observed": clips_obs, "clip_validation": clip_gate, "returned_to_details": False,
+            })
+            return _finish(
+                False, "step8_return_to_details_failed",
+                before_metadata_digest=baseline_summary["metadata_digest"],
+                after_metadata_digest=after_metadata_digest,
+                provider_readback_verified=provider_readback_verified,
+                suggestion=suggestion_record, insights=normalized_insights, clip_validation=clip_gate,
+            )
+
+        if not clip_gate.get("ok"):
+            fail_code = str(clip_gate.get("status") or "clip_proposals_rejected")
+            steps.append({
+                "step": 8, "ok": False, "status": fail_code,
+                "menu_observed": clips_obs, "clip_validation": clip_gate, "returned_to_details": True,
+            })
+            return _finish(
+                False, fail_code,
+                before_metadata_digest=baseline_summary["metadata_digest"],
+                after_metadata_digest=after_metadata_digest,
+                provider_readback_verified=provider_readback_verified,
+                suggestion=suggestion_record, insights=normalized_insights, clip_validation=clip_gate,
+            )
+
         steps.append({
             "step": 8, "ok": True, "status": "clips_inspected_and_proposals_gated",
             "menu_observed": clips_obs, "clip_validation": clip_gate, "returned_to_details": True,
         })
-
         return _finish(
             True, "workflow_completed",
             before_metadata_digest=baseline_summary["metadata_digest"],
             after_metadata_digest=after_metadata_digest,
             provider_readback_verified=provider_readback_verified,
-            suggestion=suggestion_record,
-            insights=normalized_insights,
-            clip_validation=clip_gate,
+            suggestion=suggestion_record, insights=normalized_insights, clip_validation=clip_gate,
         )
 
 

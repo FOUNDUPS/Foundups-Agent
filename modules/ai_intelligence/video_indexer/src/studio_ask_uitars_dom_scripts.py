@@ -1,7 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Semantic DOM inspection and guarded single-Save scripts for the 8-step Studio workflow (S19)."""
+"""Semantic DOM inspection, Step 3 Ask bridge, and guarded single-Save scripts for S19."""
 
 from __future__ import annotations
+
+import base64
+import os
+import time
+from typing import Any, Callable, Mapping, Optional
 
 STEP1_AUTH_STATE_SCRIPT = r"""
 const href = String(window.location.href || '');
@@ -198,3 +203,75 @@ return {
     clip_published: false,
 };
 """
+
+
+def visual_label_via_uitars(driver: Any, *, step_name: str, verifier_fn: Optional[Callable[[str], str]]) -> str:
+    """Optional low-compute UI-TARS semantic check; degrades gracefully to 'dom_semantic_only' when offline."""
+    if callable(verifier_fn):
+        try:
+            return str(verifier_fn(step_name) or "unknown")
+        except Exception:
+            return "unavailable"
+    if os.getenv("YT_STUDIO_UITARS_VISUAL_CHECK", "0").strip().lower() not in {"1", "true", "yes", "on"}:
+        return "dom_semantic_only"
+    try:
+        from modules.infrastructure.foundups_vision.src.ui_tars_bridge import _read_studio_crop
+
+        shot = driver.execute_cdp_cmd("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False})
+        png = base64.b64decode(shot["data"], validate=True)
+        return _read_studio_crop(png, "details_fields" if step_name in {"step2", "step4"} else "editor")
+    except Exception:
+        return "unavailable"
+
+
+async def execute_public_prompt_on_studio_indexer(
+    indexer: Any, *, video_id: str, prompt_text: str, channel_id: str
+) -> str:
+    """Submit the exact validated public prompt via StudioAskIndexer's live-proven Ask Studio panel hooks."""
+    if callable(getattr(indexer, "query_public_prompt", None)):
+        return str(await indexer.query_public_prompt(video_id=video_id, prompt=prompt_text, channel_id=channel_id) or "")
+
+    open_ready = getattr(indexer, "_open_ask_studio_ready", None)
+    first_el = getattr(indexer, "_first_element", None)
+    selectors = getattr(indexer, "ASK_STUDIO_SELECTORS", None)
+    if callable(open_ready) and callable(first_el) and isinstance(selectors, Mapping):
+        start_mono = time.monotonic()
+        _, total_budget = (
+            indexer._effective_timeouts("upload")
+            if callable(getattr(indexer, "_effective_timeouts", None))
+            else (150.0, 240.0)
+        )
+        total_deadline = start_mono + float(total_budget)
+        indexer._created_handles = []
+        try:
+            ready_state = await open_ready(video_id, start_monotonic=start_mono, total_deadline=total_deadline)
+            if ready_state != "ready" or time.monotonic() >= total_deadline:
+                return ""
+            prompt_box = first_el(selectors["prompt_box"])
+            stream = first_el(selectors["response_stream"])
+            if prompt_box is None or stream is None:
+                return ""
+            baseline_ans = (
+                indexer._current_extracted_answer(prompt_text)
+                if callable(getattr(indexer, "_current_extracted_answer", None))
+                else ""
+            )
+            indexer._type_prompt_human(prompt_box, prompt_text)
+            if callable(getattr(indexer, "_human_delay", None)):
+                await indexer._human_delay(0.5, 0.1)
+            indexer._submit_ask_prompt(prompt_box)
+            ans = await indexer._scrape_ask_response(
+                prompt=prompt_text,
+                start_monotonic=start_mono,
+                total_deadline=total_deadline,
+                baseline_answer=baseline_ans,
+            )
+            if callable(getattr(indexer, "_is_refusal", None)) and indexer._is_refusal(ans):
+                return ""
+            return str(ans or "")
+        finally:
+            if callable(getattr(indexer, "_cleanup_created_tabs", None)):
+                indexer._cleanup_created_tabs()
+
+    ask_res = await indexer.ask_about_video(video_id, prompt=prompt_text, channel_id=channel_id)
+    return str(getattr(ask_res, "response_text", None) or getattr(ask_res, "raw_response", "") or "")

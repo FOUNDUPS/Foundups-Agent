@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+import hashlib
 import re
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 _VTT_CUE_HEADER_RE = re.compile(
     r"^\s*(?P<start>(?:\d{1,2}:)?\d{2}:\d{2}(?:[.,]\d{1,3})?)\s*-->\s*"
@@ -147,19 +149,105 @@ def parse_vtt_cues(vtt_text: str) -> List[Dict[str, Any]]:
     return cues
 
 
+def verify_owner_hashtag_save_approval(
+    approval_receipt: Optional[Mapping[str, Any]],
+    *,
+    channel_id: str,
+    video_id: str,
+    baseline_metadata_digest: str,
+    now_utc: Optional[datetime] = None,
+) -> Tuple[bool, str]:
+    """Verify explicit 012 owner save approval bound to exact channel, video, baseline digest, and expiry."""
+    if not isinstance(approval_receipt, Mapping):
+        return (False, "missing_owner_save_approval_receipt")
+    if approval_receipt.get("synthesized_from_cli") is True:
+        return (False, "cli_synthesized_authority_rejected")
+    if approval_receipt.get("schema") != "yt_studio_hashtag_save_approval.v1":
+        return (False, "invalid_approval_schema")
+    if approval_receipt.get("principal") != "012" or approval_receipt.get("approved_by_owner") is not True:
+        return (False, "unauthenticated_principal_or_owner_flag")
+    if approval_receipt.get("action") != "append_description_hashtags":
+        return (False, "invalid_approved_action")
+    if not str(approval_receipt.get("approval_id") or "").strip():
+        return (False, "missing_approval_id")
+    if approval_receipt.get("channel_id") != channel_id or approval_receipt.get("video_id") != video_id:
+        return (False, "approval_target_mismatch")
+    if approval_receipt.get("expected_baseline_digest") != baseline_metadata_digest:
+        return (False, "approval_baseline_digest_mismatch")
+    exp_raw = str(approval_receipt.get("expires_at_utc") or "").strip()
+    if not exp_raw:
+        return (False, "missing_approval_expiry")
+    try:
+        exp_dt = datetime.fromisoformat(exp_raw.replace("Z", "+00:00"))
+    except ValueError:
+        return (False, "malformed_approval_expiry")
+    if exp_dt.tzinfo is None:
+        return (False, "naive_approval_expiry_rejected")
+    ref_now = now_utc if now_utc is not None else datetime.now(timezone.utc)
+    if exp_dt <= ref_now:
+        return (False, "approval_expired")
+    return (True, "verified")
+
+
+def verify_vtt_source_provenance(
+    vtt_text: str,
+    vtt_provenance: Optional[Mapping[str, Any]],
+    *,
+    channel_id: str,
+    source_video_id: str,
+) -> Tuple[bool, str]:
+    """Verify VTT caption text is cryptographically bound to the exact approved channel and source video."""
+    if not isinstance(vtt_text, str) or not vtt_text.strip():
+        return (False, "missing_vtt_text")
+    if not isinstance(vtt_provenance, Mapping):
+        return (False, "missing_vtt_provenance")
+    if vtt_provenance.get("schema") != "yt_approved_vtt_provenance.v1":
+        return (False, "invalid_vtt_provenance_schema")
+    if vtt_provenance.get("approved_source") is not True:
+        return (False, "vtt_source_not_approved")
+    if vtt_provenance.get("channel_id") != channel_id or vtt_provenance.get("source_video_id") != source_video_id:
+        return (False, "vtt_target_mismatch")
+    actual_sha = hashlib.sha256(vtt_text.encode("utf-8")).hexdigest()
+    if vtt_provenance.get("vtt_sha256") != actual_sha:
+        return (False, "vtt_sha256_mismatch")
+    return (True, "verified")
+
+
 def validate_ask_clip_proposals(
     *,
     channel_id: str,
     source_video_id: str,
     proposals: Sequence[Mapping[str, Any]],
-    vtt_cues: Sequence[Mapping[str, Any]],
+    vtt_cues: Optional[Sequence[Mapping[str, Any]]] = None,
     media_duration_sec: float,
+    vtt_text: str = "",
+    vtt_provenance: Optional[Mapping[str, Any]] = None,
     audio_mode: str = "narration_only",
     authorized_music_asset_id: Optional[str] = None,
     consumed_lineages: Iterable[str] = (),
     reject_three_line_truncation: bool = True,
 ) -> Dict[str, Any]:
-    """Gate Ask Studio clip timestamps against approved VTT cues, duration, audio rights, and duplicates."""
+    """Gate Ask Studio clip timestamps against provenance-bound VTT cues, duration, audio rights, and duplicates."""
+    prop_list = list(proposals or ())
+    if not prop_list:
+        if vtt_text or vtt_provenance is not None:
+            prov_ok, prov_reason = verify_vtt_source_provenance(
+                vtt_text, vtt_provenance, channel_id=channel_id, source_video_id=source_video_id
+            )
+            if not prov_ok:
+                return {
+                    "ok": False, "status": "vtt_provenance_unbound", "provenance_reason": prov_reason,
+                    "admitted": [], "rejected": [], "native_studio_clip_published": False,
+                }
+        return {
+            "ok": True, "status": "no_clip_proposals",
+            "admitted": [], "rejected": [], "native_studio_clip_published": False,
+        }
+
+    prov_ok, prov_reason = verify_vtt_source_provenance(
+        vtt_text, vtt_provenance, channel_id=channel_id, source_video_id=source_video_id
+    )
+    resolved_cues = list(vtt_cues) if (prov_ok and vtt_cues is not None) else (parse_vtt_cues(vtt_text) if prov_ok else [])
     consumed = set(consumed_lineages or ())
     rights_ok = (
         audio_mode == "narration_only"
@@ -168,7 +256,7 @@ def validate_ask_clip_proposals(
     admitted: List[Dict[str, Any]] = []
     rejected: List[Dict[str, Any]] = []
 
-    for raw in proposals or ():
+    for raw in prop_list:
         st = raw.get("start_sec")
         en = raw.get("end_sec")
         if not isinstance(st, (int, float)):
@@ -178,6 +266,8 @@ def validate_ask_clip_proposals(
         label = str(raw.get("label") or "").strip()
         reasons: List[str] = []
 
+        if not prov_ok:
+            reasons.append(f"vtt_provenance_unbound:{prov_reason}")
         if not rights_ok:
             reasons.append("unverified_music_rights")
         if st is None or en is None or st < 0 or en <= st or en > float(media_duration_sec or 0.0):
@@ -191,7 +281,7 @@ def validate_ask_clip_proposals(
                 reasons.append("duplicate_clip_lineage")
 
             overlapping = [
-                c for c in (vtt_cues or ())
+                c for c in resolved_cues
                 if float(c.get("end_sec", 0.0)) > float(st) and float(c.get("start_sec", 0.0)) < float(en)
             ]
             if not overlapping:
@@ -224,13 +314,21 @@ def validate_ask_clip_proposals(
                 "status": "admitted_private_preview_candidate",
                 "lineage_key": lineage_key,
                 "cue_count": len([
-                    c for c in (vtt_cues or ())
+                    c for c in resolved_cues
                     if float(c.get("end_sec", 0.0)) > float(st) and float(c.get("start_sec", 0.0)) < float(en)
                 ]),
             })
 
+    all_ok = prov_ok and len(rejected) == 0 and len(admitted) > 0
+    gate_status = (
+        "all_clip_proposals_admitted" if all_ok
+        else ("vtt_provenance_unbound" if not prov_ok else "clip_proposals_rejected")
+    )
     return {
-        "ok": len(rejected) == 0 and len(admitted) > 0,
+        "ok": all_ok,
+        "status": gate_status,
+        "provenance_verified": prov_ok,
+        "provenance_reason": prov_reason,
         "admitted": admitted,
         "rejected": rejected,
         "native_studio_clip_published": False,
