@@ -30,7 +30,9 @@
   }
 
   window.decorateFoundupCards = function (grid) {
-    pending ||= fetch('/f/card-details.json', {credentials:'omit', redirect:'error'})
+    pending ||= fetch('/f/card-details.json?v=member-gate-2', {
+      cache:'no-store', credentials:'omit', redirect:'error'
+    })
       .then(r => r.ok ? r.json() : {}).catch(() => ({}));
     for (const links of grid.querySelectorAll('.portfolio-card-links')) {
       const card = links.closest('.portfolio-card');
