@@ -293,6 +293,9 @@ def verify_rendered_output(
     expected_height: int = 1280,
     expected_fps: float = 24.0,
     max_freeze_sec: float = 2.5,
+    min_black_duration_sec: float = 0.1,
+    panel_roi: Optional[tuple[int, int, int, int]] = None,
+    ignore_freeze_checks: bool = False,
     extract_frames_dir: Optional[str | Path] = None,
 ) -> dict[str, Any]:
     """Perform full FFmpeg decode, black/freeze/frame-count/per-channel-sample checks, and frame extraction."""
@@ -301,11 +304,18 @@ def verify_rendered_output(
     video = probe.get("video") or {}
     audio = probe.get("audio") or {}
 
+    vf_chain = []
+    if panel_roi is not None:
+        rx, ry, rw, rh = (int(v) for v in panel_roi)
+        vf_chain.append(f"crop={rw}:{rh}:{rx}:{ry}")
+    vf_chain.append(f"blackdetect=d={max(0.015, float(min_black_duration_sec)):.3f}:pix_th=0.05:pic_th=0.92")
+    vf_chain.append(f"freezedetect=n=0.001:d={max_freeze_sec:.2f}")
+
     decode_proc = subprocess.run(
         [
             "ffmpeg", "-nostdin", "-hide_banner", "-v", "info", "-protocol_whitelist", "file,pipe",
             "-i", str(target),
-            "-vf", f"blackdetect=d=0.1:pix_th=0.05,freezedetect=n=0.001:d={max_freeze_sec:.2f}",
+            "-vf", ",".join(vf_chain),
             "-f", "null", "-",
         ],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, creationflags=_SUBPROCESS_FLAGS,
@@ -348,7 +358,7 @@ def verify_rendered_output(
         failure_reasons.append("audio_missing_silent_clipped_or_non_aac")
     if black_segments:
         failure_reasons.append("black_segments_detected")
-    if freeze_segments:
+    if freeze_segments and not ignore_freeze_checks:
         failure_reasons.append("frozen_segments_detected")
 
     passed = len(failure_reasons) == 0

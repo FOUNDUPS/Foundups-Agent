@@ -1,3 +1,7 @@
+## 2027-01-01 — RedDog backend manifest digest renewal (`YT-VIDEO-LAB-20261224#S20` R11 Short 1-frame ROI black-flash QA & verbatim 4-5 line caption fit)
+
+Adds `modules/communication/headless_video_orchestrator/src/r11_short_qa_and_variant_prep.py` (`1,571 -> 1,572` runtime files) and updates `video_lab_assembler.py`, `antifafm_staging.py`, `video_lab_bridge.py`, and `__init__.py`, advancing `scripts/reddog_backend_manifest.json` from LF SHA-256 `2dffd852255b0569df18c89773fcb01d6fadea17ac59817a03aa761ee9398b86` (`origin/main` `7108b4e87c`) to `71560a56c4e03dbff82434d33ef7d0f9bca770eb4f1130f433467d7b083ce0e1` (canonical digest `d7a1f6faa540d579a42fd33377053a811ce13eacc03a57608af0dda6011cd6cd`). All 40 flagged public source-path/checksum lines (`38` `generic-api-key` + `2` `discord-api-token`) are byte-identical in content to `origin/main` `7108b4e87c` at their deterministic shifted line numbers (`r11_short_qa_and_variant_prep.py` itself triggered zero scanner matches); introduced commit history has zero findings. Appended only those 40 exact whole-file/rule/line renewals to `reviewed-findings.json` (`7,270` -> `7,310` total; sorted compact append-list SHA-256 `693a2c5f337287f65de3c334b8e235552ddf36f704e2d67bd058e91c341a0b38`). No scanner rules, exclusions, or workflow gates changed.
+
 ## 2027-01-01 - Isolated channel credential manifest bindings (PR #2670)
 
 Qualified Gitleaks 8.30.1 reported 40 findings in the generated runtime manifest
