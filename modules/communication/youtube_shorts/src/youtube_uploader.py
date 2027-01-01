@@ -9,12 +9,16 @@ from __future__ import annotations
 
 import logging
 import hashlib
+import io
+import json
 import mimetypes
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
+from urllib.parse import parse_qs, urlsplit
 
 from googleapiclient.http import MediaFileUpload
 
@@ -104,6 +108,72 @@ CHANNEL_POLICIES = {
 
 ALLOWED_PRIVACY = {"private", "unlisted", "public"}
 ALLOWED_VIDEO_MIME = {"video/mp4", "video/webm", "video/quicktime"}
+
+
+def _execute_asset_once(request, check_request, final_check):
+    """Isolate a single POST. The default HTTP connection can resend a lost status line."""
+    from contextlib import closing
+    from http.client import HTTPSConnection
+    import httplib2
+    from google_auth_httplib2 import AuthorizedHttp
+
+    if not isinstance(request.http, AuthorizedHttp) or not request.http.credentials.valid:
+        raise YouTubeUploadPolicyBlocked("Authenticated service unavailable")
+    credentials = request.http.credentials
+
+    class SinglePostHttp:
+        sent = False
+
+        def request(self, uri, method, body, headers):
+            if (self.sent or method != "POST" or uri != request.uri or body != request.body
+                    or headers != request.headers or not credentials.valid):
+                raise YouTubeUploadPolicyBlocked("Unexpected asset dispatch")
+            self.sent = True
+            destination = urlsplit(uri)
+            check_request()
+            with closing(HTTPSConnection(destination.netloc, timeout=60)) as conn:
+                conn.auto_open = False
+                conn.connect()
+                final_check()
+                if request.http.credentials is not credentials or not credentials.valid:
+                    raise YouTubeUploadPolicyBlocked("Service credential changed or expired")
+                outgoing = dict(headers)
+                credentials.apply(outgoing)
+                conn.request(method, destination.path + "?" + destination.query, body, outgoing)
+                response = conn.getresponse()
+                return httplib2.Response(response), response.read(1024 * 1024)
+
+    return request.execute(http=SinglePostHttp(), num_retries=0)
+
+
+def _check_asset_request(request, video_id, media, snippet):
+    """Verify the serialized SDK request, including the bytes inside multipart."""
+    from email import policy
+    from email.parser import BytesParser
+    uri = urlsplit(request.uri)
+    query = parse_qs(uri.query, strict_parsing=True, keep_blank_values=True)
+    if (request.method != "POST" or uri.scheme != "https" or uri.fragment
+            or uri.netloc not in {"youtube.googleapis.com", "www.googleapis.com"}
+            or query.pop("alt", ["json"]) != ["json"]):
+        raise YouTubeUploadPolicyBlocked("Unexpected asset endpoint")
+    mime = request.headers.get("content-type", "")
+    if snippet is None:
+        if (uri.path != "/upload/youtube/v3/thumbnails/set" or mime != "image/jpeg"
+                or query != {"uploadType": ["media"], "videoId": [video_id]} or request.body != media):
+            raise YouTubeUploadPolicyBlocked("Thumbnail request changed")
+        return
+    if (uri.path != "/upload/youtube/v3/captions"
+            or query != {"uploadType": ["multipart"], "part": ["snippet"]}):
+        raise YouTubeUploadPolicyBlocked("Caption target changed")
+    envelope = BytesParser(policy=policy.default).parsebytes(
+        b"Content-Type: " + mime.encode("ascii") + b"\r\n\r\n" + request.body)
+    parts = list(envelope.iter_parts())
+    if (envelope.get_content_type() != "multipart/related" or envelope.defects or len(parts) != 2
+            or parts[0].get_content_type() != "application/json"
+            or json.loads(parts[0].get_payload(decode=True)) != {"snippet": snippet}
+            or parts[1].get_content_type() != "application/octet-stream"
+            or parts[1].get_payload(decode=True) != media):
+        raise YouTubeUploadPolicyBlocked("Caption request changed")
 
 
 class YouTubeShortsUploader:
@@ -409,6 +479,127 @@ class YouTubeShortsUploader:
         CampaignDisclosureGuard.authorize(campaign_guard, self, request)
         response = request.execute(num_retries=0)
         return response.get("id"), _synthetic_echo(response)
+
+    def attach_campaign_asset(self, *, campaign_guard):
+        """Only the existing campaign guard can attach one private video asset."""
+        from modules.platform_integration.social_media_orchestrator.src.content.video_campaign import (
+            CampaignAssetGuard,
+        )
+        if type(campaign_guard) is not CampaignAssetGuard:
+            raise YouTubeUploadPolicyBlocked("Private attachment requires the admitted guard")
+        from googleapiclient.http import MediaIoBaseUpload
+
+        guard = campaign_guard
+        video_id, data, snippet = CampaignAssetGuard.prepare(guard, self)
+        mime = "image/jpeg" if snippet is None else "application/octet-stream"
+        upload = MediaIoBaseUpload(io.BytesIO(data), mimetype=mime, resumable=False)
+        if snippet is None:
+            request = self.youtube.thumbnails().set(videoId=video_id, media_body=upload)
+        else:
+            request = self.youtube.captions().insert(
+                part="snippet", body={"snippet": dict(snippet)}, media_body=upload)
+        _check_asset_request(request, video_id, data, snippet)
+        request.headers["content-length"] = str(len(request.body))
+        # The one-use HTTPS connection reads the response directly, without SDK decompression.
+        request.headers["accept-encoding"] = "identity"
+        snapshot = (request.uri, request.method, request.body, dict(request.headers), request.http)
+        CampaignAssetGuard.consume(guard, self)
+
+        def check_request():
+            CampaignAssetGuard.check_admission(guard)
+            if (request.http is not self.youtube._http or
+                    (request.uri, request.method, request.body, dict(request.headers), request.http) != snapshot):
+                raise YouTubeUploadPolicyBlocked("Asset request binding changed")
+
+        def final_check():
+            check_request()
+            if CampaignAssetGuard._absent(guard, self) != guard.status_digest:
+                raise YouTubeUploadPolicyBlocked("Asset target changed during connection")
+            check_request()
+
+        check_request()
+        return _execute_asset_once(request, check_request, final_check)
+
+    @staticmethod
+    def _thumbnail_urls(details, video_id):
+        urls = {}
+        for size in ("default", "medium", "high", "standard", "maxres"):
+            if size not in details:
+                continue
+            url = details[size]["url"]
+            parsed = urlsplit(url)
+            if (parsed.scheme != "https" or parsed.netloc not in {"i.ytimg.com", "i1.ytimg.com",
+                    "i2.ytimg.com", "i3.ytimg.com", "i4.ytimg.com"}
+                    or not parsed.path.startswith((f"/vi/{video_id}/", f"/vi_webp/{video_id}/"))):
+                raise ValueError("thumbnail_identity_mismatch")
+            urls[size] = url
+        if not urls:
+            raise ValueError("thumbnail_urls_missing")
+        return urls
+
+    def campaign_asset_ack(self, action, video_id, response):
+        """Only retain a provider response associated with this exact attachment."""
+        if action == "attach_thumbnail":
+            if response.get("kind") != "youtube#thumbnailSetResponse" or len(response["items"]) != 1:
+                raise ValueError("thumbnail_ack_missing")
+            return {"thumbnail_urls": self._thumbnail_urls(response["items"][0], video_id)}
+        track_id = response.get("id")
+        if (not isinstance(track_id, str) or not 0 < len(track_id) <= 512
+                or not track_id.isascii() or not track_id.isprintable() or track_id.strip() != track_id):
+            raise ValueError("caption_id_missing")
+        # An insert ID is durable even when optional echoed fields are absent.
+        # An explicit contradiction cannot be cured by a later matching title.
+        snippet = response.get("snippet")
+        expected = dict(videoId=video_id, language="en", name="English", isDraft=False)
+        binding = "incomplete"
+        if isinstance(snippet, dict):
+            if any(type(snippet[k]) is not type(v) or snippet[k] != v
+                   for k, v in expected.items() if k in snippet):
+                binding = "conflict"
+            elif expected.keys() <= snippet.keys():
+                binding = "matched"
+        return {"caption_id": track_id, "response_binding": binding}
+
+    def campaign_asset_state(self, action, video, ack=None):
+        """Check absence before writing, or verify a specific acknowledged write."""
+        video_id = video["id"]
+        if action == "attach_thumbnail":
+            custom = video.get("contentDetails", {}).get("hasCustomThumbnail")
+            if ack is None:
+                if custom is not False:
+                    raise ValueError("thumbnail_not_empty")
+                return None
+            urls = self._thumbnail_urls(video["snippet"]["thumbnails"], video_id)
+            return custom is True and any(
+                key in urls and urlsplit(urls[key]).path == urlsplit(url).path
+                for key, url in ack["thumbnail_urls"].items())
+        data = self.youtube.captions().list(part="id,snippet", videoId=video_id).execute()
+        if (not isinstance(data.get("items"), list) or data.get("nextPageToken")
+                or data.get("pageInfo", {}).get("totalResults", len(data["items"])) != len(data["items"])):
+            raise ValueError("caption_inventory_incomplete")
+        english = []
+        for row in data["items"]:
+            info = row["snippet"]
+            kind, language = info.get("trackKind"), info.get("language")
+            if (info.get("videoId") != video_id or not row.get("id")
+                    or kind not in {"standard", "forced", "ASR", "asr"} or not isinstance(language, str)
+                    or not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*", language)
+                    or type(info.get("isDraft")) is not bool or info.get("status") not in {"serving", "syncing", "failed"}):
+                raise ValueError("caption_inventory_ambiguous")
+            if kind.lower() != "asr" and language.lower().split("-")[0] == "en":
+                english.append(row)
+        if ack is None:
+            if english:
+                raise ValueError("english_caption_already_present")
+            return None
+        if (len(english) != 1 or english[0]["id"] != ack["caption_id"]
+                or ack.get("response_binding") not in {"matched", "incomplete"}):
+            return None
+        info = english[0]["snippet"]
+        if (info["trackKind"] != "standard" or info["language"] != "en" or info.get("name") != "English"
+                or info.get("status") != "serving" or info.get("isDraft") is not False or info.get("failureReason")):
+            return None
+        return self.youtube.captions().download(id=ack["caption_id"], tfmt="vtt").execute()
 
     def get_shorts_policy(self):
         """Read only the authenticated uploader's actual receiving-channel scope."""

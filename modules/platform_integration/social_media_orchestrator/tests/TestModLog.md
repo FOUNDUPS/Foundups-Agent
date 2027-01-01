@@ -1,3 +1,16 @@
+## 2027-01-01 — Private video asset contract
+
+TESTED_LOCAL. Campaign, uploader boundary and SOCIAL adapter suites passed
+227 tests and 17 subtests with two disabled-plugin asyncio configuration
+warnings. Temporary SQLite and the installed Google SDK with mock GET and
+POST transports covered one winner, a preserved automatic track, changed
+grants, identity and source checks, request mutation, missing or contradictory
+echoes, canonical VTT equivalence, pending readback and no retry on 401,
+403, redirect, server error or lost connection. Connection-time changes to
+STOP, expiry, privacy, account and inventory produced zero POSTs. Error cases
+retain only bounded provider status and recognized reasons. No live provider access.
+WSP 10, 22, 50, 71, 91 and 97.
+
 ## 2027-01-01 — Disclosure evidence and private recovery
 
 TESTED_LOCAL. The campaign, uploader boundary and SOCIAL adapter suites passed

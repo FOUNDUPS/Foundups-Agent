@@ -6,6 +6,7 @@ must be reconciled. A known provider ID never permits another upload.
 """
 
 from contextlib import closing, contextmanager
+import json
 from pathlib import Path
 import sqlite3
 import time
@@ -279,7 +280,6 @@ class PublicationStore:
 
     def campaign_observe(self, claim, *, provider_id=None, receipt=None, verified=False):
         """Readback can neither supply a provider ID nor change a write echo."""
-        import json
         with self._transaction() as conn:
             if verified:
                 current = conn.execute(f"""SELECT * FROM video_campaign_publications
@@ -301,3 +301,74 @@ class PublicationStore:
                  *self._campaign_binding(claim), provider_id))
             if cursor.rowcount != 1:
                 raise RuntimeError("Campaign receipt binding changed")
+
+    @classmethod
+    def _asset_parent(cls, conn, claim):
+        row = conn.execute(f"""SELECT * FROM video_campaign_publications
+            WHERE {_CAMPAIGN_KEY} AND provider_id=? AND status='verified'
+            AND disclosure_echo IS NOT NULL AND receipt_json IS NOT NULL
+            AND (SELECT COUNT(*) FROM video_campaign_publications WHERE platform=? AND provider_id=?)=1""",
+            (*cls._campaign_binding(claim), claim["provider_id"], claim["platform"], claim["provider_id"])).fetchone()
+        current = cls._campaign_existing(row, claim["payload_hash"])
+        if not current or any(current[key] != claim[key] for key in (
+                "disclosure_echo", "disclosure_ack_at", "disclosure_attempt", "disclosure_status_digest")):
+            raise RuntimeError("Campaign asset parent changed")
+        receipt = json.loads(current["receipt_json"])
+        if (receipt.get("visibility") != "private" or receipt.get("publish_at") is not None
+                or receipt.get("provider_id") != claim["provider_id"] or receipt.get("account_id") != claim["account_id"]
+                or receipt.get("contains_synthetic_media_echo") is not current["disclosure_echo"]):
+            raise RuntimeError("Verified private receipt required")
+
+    def campaign_asset_lookup(self, claim, revision, action):
+        """Find a retained attempt without reserving a write or creating a database."""
+        with closing(sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+            conn.row_factory = sqlite3.Row
+            self._asset_parent(conn, claim)
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='video_campaign_assets'").fetchone():
+                return None
+            row = conn.execute("""SELECT * FROM video_campaign_assets
+                WHERE platform=? AND account_id=? AND provider_id=? AND action=?""",
+                (claim["platform"], claim["account_id"], claim["provider_id"], action)).fetchone()
+            if row and (self._campaign_binding(row) != self._campaign_binding(claim) or row["revision"] != revision):
+                raise RuntimeError("Campaign asset binding changed")
+            return dict(row) if row else None
+
+    def campaign_begin_asset(self, claim, revision, action, asset):
+        """Reserve once per receiving video and operation, even across file changes."""
+        if action not in {"attach_captions", "attach_thumbnail"} or claim["platform"] != "youtube":
+            raise ValueError("Unsupported asset action")
+        attempt = uuid.uuid4().hex
+        with self._transaction() as conn:
+            self._asset_parent(conn, claim)
+            conn.execute("""CREATE TABLE IF NOT EXISTS video_campaign_assets (
+                platform TEXT NOT NULL, account_id TEXT NOT NULL, asset_sha256 TEXT NOT NULL,
+                payload_hash TEXT NOT NULL, claim_token TEXT NOT NULL, provider_id TEXT NOT NULL,
+                revision TEXT NOT NULL, action TEXT NOT NULL, asset_json TEXT NOT NULL,
+                attempt TEXT NOT NULL, created_at REAL NOT NULL, ack_json TEXT, ack_at REAL,
+                receipt_json TEXT, verified_at REAL,
+                PRIMARY KEY (platform, account_id, provider_id, action))""")
+            conn.execute("""INSERT INTO video_campaign_assets
+                (platform, account_id, asset_sha256, payload_hash, claim_token, provider_id,
+                 revision, action, asset_json, attempt, created_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                (*self._campaign_binding(claim), claim["provider_id"], revision, action,
+                 json.dumps(asset, sort_keys=True), attempt, time.time()))
+        return attempt
+
+    def campaign_asset_observe(self, claim, row, *, ack=None, receipt=None):
+        """Persist the first write response before allowing a separate readback receipt."""
+        if (ack is None) == (receipt is None):
+            raise ValueError("Separate asset acknowledgement and readback required")
+        with self._transaction() as conn:
+            self._asset_parent(conn, claim)
+            cursor = conn.execute(f"""UPDATE video_campaign_assets SET
+                ack_json=COALESCE(ack_json,?), ack_at=COALESCE(ack_at,?),
+                receipt_json=COALESCE(?,receipt_json), verified_at=COALESCE(?,verified_at)
+                WHERE {_CAMPAIGN_KEY} AND provider_id=? AND revision=? AND action=?
+                    AND asset_json=? AND attempt=? AND ack_json IS ?""",
+                (json.dumps(ack) if ack is not None else None, time.time(),
+                 json.dumps(receipt) if receipt is not None else None, time.time() if receipt else None,
+                 *self._campaign_binding(claim), claim["provider_id"], row["revision"], row["action"],
+                 row["asset_json"], row["attempt"], None if ack is not None else row["ack_json"]))
+            if cursor.rowcount != 1 or (receipt is not None and not row["ack_json"]):
+                raise RuntimeError("Campaign asset receipt binding changed")

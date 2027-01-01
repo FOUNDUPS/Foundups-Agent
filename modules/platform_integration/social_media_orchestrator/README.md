@@ -4,7 +4,9 @@ The [one-shot video campaign route](docs/VIDEO_CAMPAIGN.md) extends the existing
 SOCIAL dispatcher with inert preview, exact host admission, official YouTube
 long-form upload and durable source/account deduplication. A separately
 approved `confirm_disclosure` operation can recover missing write evidence
-for one existing private, unscheduled video without uploading again. Other destinations
+for one existing private, unscheduled video without uploading again. Separate
+approvals can attach English WebVTT and a JPEG thumbnail to that verified
+video. Use `reconcile_assets` to check receipts without another write. Other destinations
 remain individually held until their transport and permissions are qualified.
 
 ## `012` Digital Twin Video Release Announcer (`LinkedIn`, `X`, `Facebook`) — 2026-12-26

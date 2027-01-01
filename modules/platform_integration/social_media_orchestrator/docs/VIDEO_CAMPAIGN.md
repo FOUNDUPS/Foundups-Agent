@@ -94,9 +94,51 @@ consumed. Replays can read the known ID but cannot issue another update.
 
 `private_upload_verified`, `scheduled_verified` and `public_metadata_verified`
 are distinct. Authenticated metadata never establishes independent public
-permalink evidence (`live_permalink_verified=false`). An operator must verify
-the public link separately. Captions/thumbnail delivery is not implemented here;
-retain their release gate with the owning Video Lab workflow.
+permalink evidence (`live_permalink_verified=false`). Verify the public link separately.
+
+### Attach approved assets to the existing private video
+
+Keep the original v1 manifest and `source_path`. The existing
+`social campaign video_launch` command accepts one operation at a time with
+`dry_run=false`. A fresh private host approval must bind the exact
+`allowed_action`, one admitted destination with its stored `provider_id`,
+the original media, the same store and all prior evidence fields. Review and
+rights references must cover both the original film and this specific asset.
+The operator supplies `attachment` only in the host approval. Command JSON
+cannot change attachment paths, provider IDs or provider metadata.
+
+| Action | Required host attachment | Verified outcome |
+| --- | --- | --- |
+| `attach_captions` | Absolute `path`, lowercase `sha256`, integer `bytes`, `language="en"`, `name="English"`. UTF-8 timed WebVTT up to 1 MiB. | `private_captions_verified` requires the returned track ID on the same video, serving standard non-draft English captions and a matching VTT download. |
+| `attach_thumbnail` | Absolute `path`, lowercase `sha256`, integer `bytes`. JPEG up to 2 MiB and 16 million pixels. | `thumbnail_acknowledged_metadata_verified` requires a thumbnail set acknowledgment, matching thumbnail URL path and fresh `hasCustomThumbnail=true` on that video. |
+| `reconcile_assets` | No write approval, local file or attachment parameters. | Read back both recorded actions independently with the original manifest and host store. |
+
+The guard checks the existing verified private upload, disclosure evidence,
+current receiving channel, processed status, metadata and absence of scheduling.
+It checks the full caption inventory or owner-only thumbnail flag before and
+after reserving the action. An automatic English track can remain alongside
+the manual track. A conflicting English track or ambiguous inventory prevents
+insertion. An existing or unknown custom thumbnail prevents replacement.
+
+The store permits one attempt per platform, account, video ID and action.
+Changing the file or grant never permits a second send. The transport checks
+the exact serialized request. After TLS connects, the guard checks receiving
+identity, video privacy, status and inventory again, then rechecks approval,
+source and STOP before a single POST. Redirects, refresh retries and lost-response retries are disabled
+on that write. The provider offers separate video and attachment operations,
+so external edits could still occur between the final read and the write.
+Unexpected state on readback prevents verification.
+
+The private database retains the actual caption ID or thumbnail URLs before
+independent readback. `attachment_outcome_unknown` retains the consumed
+attempt. Save the immediate private result for diagnostics. It can contain
+`provider_http_status` and a recognized `provider_reason`. These fields
+do not permit a retry. `readback_required` means acknowledgment exists but verification
+is incomplete. Use `reconcile_assets` for subsequent observations. Captions
+compare exact cue order, millisecond boundaries and normalized text, allowing
+line wrapping, entity encoding, NFC and whitespace differences. Thumbnail
+metadata cannot establish visual identity after recompression. The separate
+served-image review and any future public release remain outstanding.
 
 `existing_url` is a no-repeat hold pending actual existing receipt readback;
 it is never counted as delivery. Shares, Facebook groups, X, LinkedIn and other

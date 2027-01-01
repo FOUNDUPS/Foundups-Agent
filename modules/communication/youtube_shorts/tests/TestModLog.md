@@ -1,5 +1,28 @@
 # YouTube Shorts TestModLog
 
+## 2027-01-01 — Offline upload policy import regression
+
+TESTED_LOCAL. On Python 3.12.10 the minimal-child `directives` suite at
+`94104097f` selected 124 cases and reproduced 17 setup errors in
+`test_operator_upload_policy.py`. The uploader imported the attachment-only
+`MediaIoBaseUpload` while loading the file-upload policy fixture. Moving that
+import into `attach_campaign_asset` restored 124 passes with the identical
+case-name digest and unchanged fixtures. The campaign, uploader boundary and
+SOCIAL adapter suites passed 227 tests and 17 subtests with two disabled-plugin
+asyncio configuration warnings. No live provider calls. WSP 10, 22, 50 and 97.
+
+## 2027-01-01 — Single-send attachment tests
+
+TESTED_LOCAL. The adjacent SOCIAL test_video_campaign.py now exercises this
+uploader through the installed Google client and isolated HTTP fixtures.
+The combined campaign, uploader boundary and SOCIAL adapter run passed 227
+tests and 17 subtests, with two disabled-plugin asyncio configuration warnings.
+Assertions cover exact multipart captions, binary JPEG, owner identity,
+duplicate holds, one POST under transport failure and independent readback.
+The transport enforces a connected TLS session before final authorization.
+Tests cover connection-time revocation and bounded provider error diagnostics.
+No live delivery or visual verification is established. WSP 10, 22, 50, 71, 91 and 97.
+
 ## 2027-01-01 — Conditional private disclosure transport
 
 TESTED_LOCAL. The installed Google client with mock HTTP serialized one

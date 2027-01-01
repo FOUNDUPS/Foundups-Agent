@@ -1,3 +1,17 @@
+## 2027-01-01 — Private video attachment receipts
+
+WSP 00, 10, 11, 15, 22, 50, 71, 84, 91 and 97. Extend the existing
+video_launch owner with action-bound caption and thumbnail admission for an
+already verified private video. A separate table in PublicationStore retains
+each attempt, provider acknowledgment and independent readback. The upload
+binding stays immutable. Reconciliation requires no local asset or new grant.
+
+Source-bound lexical retrieval on both owners returned workspace HEAD with
+unknown freshness and an index gap. Navigation favored local generation and
+transcript parsers. Their contracts omit provider delivery. Direct uploader,
+store and dispatcher checks resolved the ordering and duplication risk.
+Neither memory README nor an uploader roadmap was present. See tests/TestModLog.md.
+
 ## 2027-01-01 — YouTube disclosure acknowledgments
 
 WSP 00, 10, 11, 15, 22, 50, 71, 84, 91 and 97. The campaign previously

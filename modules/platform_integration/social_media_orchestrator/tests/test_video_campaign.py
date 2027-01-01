@@ -281,6 +281,309 @@ def test_final_guard_rechecks_source_and_host_admission_after_auth(campaign, mon
     assert campaign.store.campaign_lookup(*binding(campaign))["decision"] == "outcome_unknown"
 
 
+def test_asset_claim_one_winner_and_separate_durable_ack(campaign):
+    package = prepare(campaign)
+    assert campaign.owner.run_campaign(package, campaign.source, campaign.store, uploader_factory=FakeUploader)["success"]
+    claim = campaign.store.campaign_lookup(*binding(campaign))
+    key = (claim, package["revision"], "attach_captions")
+    asset = {"sha256": "1" * 64, "bytes": 30, "language": "en", "name": "English"}
+    barrier = threading.Barrier(4)
+    def claim_once(_):
+        import sqlite3
+        barrier.wait(timeout=5)
+        try:
+            return campaign.store.campaign_begin_asset(*key, asset)
+        except sqlite3.IntegrityError:
+            return None
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        attempts = list(pool.map(claim_once, range(4)))
+    assert attempts.count(None) == 3
+    row = campaign.store.campaign_asset_lookup(*key)
+    assert row["attempt"] in attempts and row["ack_json"] is None
+    with pytest.raises(RuntimeError):
+        campaign.store.campaign_asset_lookup(claim, "another-revision", key[2])
+    with pytest.raises(RuntimeError):
+        campaign.store.campaign_asset_observe(claim, row, receipt={"verified": True})
+    with pytest.raises(RuntimeError):
+        campaign.store.campaign_asset_observe(claim, {**row, "attempt": "other"}, ack={"id": "wrong"})
+    campaign.store.campaign_asset_observe(claim, row, ack={"id": "track"})
+    row = campaign.store.campaign_asset_lookup(*key)
+    assert json.loads(row["ack_json"]) == {"id": "track"} and row["receipt_json"] is None
+    with pytest.raises(RuntimeError):
+        campaign.store.campaign_asset_observe(claim, row, ack={"id": "other"})
+    campaign.store.campaign_asset_observe(claim, row, receipt={"id": "track"})
+    assert campaign.store.campaign_asset_lookup(*key)["verified_at"] >= row["ack_at"]
+
+
+@pytest.fixture
+def assets(campaign, monkeypatch, tmp_path):
+    import io
+    from urllib.parse import parse_qs, urlsplit
+    from google.auth.credentials import AnonymousCredentials
+    from google_auth_httplib2 import AuthorizedHttp
+    from googleapiclient.discovery import build_from_document
+    from googleapiclient.discovery_cache import get_static_doc
+    from googleapiclient.http import HttpMockSequence
+    from PIL import Image
+
+    pkg = prepare(campaign)
+    assert campaign.owner.run_campaign(pkg, campaign.source, campaign.store, uploader_factory=FakeUploader)["success"]
+    parent = campaign.store.campaign_lookup(*binding(campaign))
+    video = FakeUploader(campaign.manifest["destinations"][0]).response
+    video["status"].update(license="youtube", embeddable=True, publicStatsViewable=True, madeForKids=False)
+    video["contentDetails"] = {"hasCustomThumbnail": False, "caption": "false"}
+    video["snippet"]["thumbnails"] = {"default": {"url": f"https://i.ytimg.com/vi/{_VIDEO}/default.jpg"}}
+    track = {"id": "manual", "snippet": dict(videoId=_VIDEO, trackKind="standard", language="en",
+                                            name="English", isDraft=False, status="serving")}
+    auto = {"id": "auto", "snippet": dict(track["snippet"], trackKind="asr", name="")}
+    raw = b"WEBVTT\n\n1\n00:00:00.000 --> 00:00:01.100\nHello &amp; world!\n"
+    jpg = io.BytesIO()
+    Image.new("RGB", (160, 90)).save(jpg, format="JPEG")
+    d = types.SimpleNamespace(video=video, tracks=[auto], manual=track, writes=[], code=200,
+        received=b"WEBVTT\nKind: captions\n\n00:00.000 --> 00:01.100 align:start\nHello &\nworld!\n",
+        channel=_CHANNEL, pkg=pkg, parent=parent, c=campaign, jpg=jpg.getvalue(), raw=raw)
+
+    class Reads(HttpMockSequence):
+        def request(self, uri, method="GET", *args, **kwargs):
+            assert method == "GET"
+            path = urlsplit(uri).path
+            if path.endswith("/channels"):
+                result = {"items": [{"id": d.channel}]}
+            elif path.endswith("/videos"):
+                result = {"items": [video]}
+            elif path.endswith("/captions"):
+                assert parse_qs(urlsplit(uri).query)["part"] == ["id,snippet"]
+                result = {"items": d.tracks}
+            else:
+                assert path.endswith("/captions/manual") and "tfmt=vtt" in uri and "tlang" not in uri
+                result = d.received
+            self._iterable.append(({"status": "200"}, result if isinstance(result, bytes) else json.dumps(result)))
+            return super().request(uri, method, *args, **kwargs)
+
+    class Connection:
+        def __init__(self, host, timeout):
+            assert host == "youtube.googleapis.com" and timeout <= 60
+        def connect(self):
+            assert self.auto_open is False
+            d.connected = True
+            getattr(d, "during_connect", lambda: None)()
+        def request(self, method, path, body, headers):
+            assert method == "POST"
+            assert headers["accept-encoding"] == "identity" and int(headers["content-length"]) == len(body)
+            d.writes.append((path, body))
+        def getresponse(self):
+            if isinstance(d.code, Exception):
+                raise d.code
+            if d.code != 200:
+                reply = getattr(d, "failure_body", {})
+            elif "/thumbnails/set" in d.writes[-1][0]:
+                video["contentDetails"]["hasCustomThumbnail"] = True
+                reply = {"kind": "youtube#thumbnailSetResponse", "items": [video["snippet"]["thumbnails"]]}
+            else:
+                d.tracks.append(d.manual)
+                reply = getattr(d, "caption_reply", d.manual)
+            class Response(dict):
+                def read(self, limit):
+                    return json.dumps(reply).encode()
+            return Response(status=str(d.code), private_header="sensitive-value")
+        def close(self):
+            pass
+
+    monkeypatch.setattr("http.client.HTTPSConnection", Connection)
+    monkeypatch.setenv("YT_UPLOAD_CHANNEL_ID_FOUNDUPS", _CHANNEL)
+    spec = importlib.util.spec_from_file_location("asset_publisher", _ROOT / "modules/communication/youtube_shorts/src/youtube_uploader.py")
+    owner = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, owner)
+    spec.loader.exec_module(owner)
+    http = AuthorizedHttp(AnonymousCredentials(), http=Reads([]))
+    service = build_from_document(get_static_doc("youtube", "v3"), http=http)
+    d.uploader = owner.YouTubeShortsUploader("foundups", youtube_service=service)
+
+    def approve(action="attach_captions"):
+        captions = action == "attach_captions"
+        d.path = tmp_path / ("file.vtt" if captions else "file.jpg")
+        payload = raw if captions else d.jpg
+        d.path.write_bytes(payload)
+        asset = dict(path=str(d.path), bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+        if captions:
+            asset.update(language="en", name="English")
+        grant = campaign.approve(pkg, allowed_action=action, attachment=asset)
+        grant["destinations"][0]["provider_id"] = _VIDEO
+        d.grant = campaign.approve(pkg, **grant)
+
+    def run(action="attach_captions"):
+        result = campaign.owner.run_campaign(pkg, campaign.source, campaign.store, action=action,
+                                             uploader_factory=lambda _: d.uploader)
+        return result["outcomes"][0]
+    d.run, d.approve = run, approve
+    d.lookup = lambda action="attach_captions": campaign.store.campaign_asset_lookup(parent, pkg["revision"], action)
+    approve()
+    return d
+
+
+def test_private_assets_manual_track_alongside_asr_and_metadata_only_thumbnail(assets):
+    d = assets
+    caption = d.run()
+    assert caption["status"] == "private_captions_verified", caption
+    assert d.tracks[0]["snippet"]["trackKind"] == "asr" and len(d.tracks) == 2
+    assert d.lookup()["ack_at"] <= d.lookup()["verified_at"]
+    assert d.run()["status"] == "private_captions_verified" and len(d.writes) == 1
+    d.approve("attach_thumbnail")
+    thumb = d.run("attach_thumbnail")
+    assert thumb["status"] == "thumbnail_acknowledged_metadata_verified" and thumb["visual_verification_required"]
+    assert len(d.writes) == 2 and d.writes[-1][1] == d.jpg
+    assert d.raw in d.writes[0][1] and "sync=" not in d.writes[0][0]
+    d.c.source.unlink()
+    d.path.unlink()
+    d.c.approval_path.unlink()
+    result = d.run("reconcile_assets")["assets"]
+    assert result["attach_captions"]["status"] == caption["status"]
+    assert result["attach_thumbnail"]["status"] == thumb["status"]
+    assert len(d.writes) == 2 and d.c.store.campaign_lookup(*binding(d.c)) == d.parent
+
+
+@pytest.mark.parametrize("failure,reason,expected", [
+    (401, "authError", "authError"), (403, "insufficientPermissions", "insufficientPermissions"),
+    (403, "quotaExceeded", "quotaExceeded"), (403, None, "PERMISSION_DENIED"),
+    (403, "https://sensitive.invalid/private", None), (403, "sensitive_value", None),
+    (307, "x" * 81, None), (503, {}, None), ("lost_response", None, None),
+])
+def test_attachment_failed_once_never_retries_and_other_action_remains_eligible(assets, failure, reason, expected):
+    from http.client import RemoteDisconnected
+    d = assets
+    d.code = RemoteDisconnected() if failure == "lost_response" else failure
+    d.failure_body = {"error": {"message": "sensitive-value", "errors": [{"reason": reason}],
+                                "status": "PERMISSION_DENIED" if reason is None else "invalid value"}}
+    failed = d.run()
+    assert failed["status"] == "attachment_outcome_unknown"
+    assert failed.get("provider_http_status") == (failure if type(failure) is int else None)
+    assert failed.get("provider_reason") == expected and "sensitive" not in json.dumps(failed)
+    assert failed["error"] == ("HttpError" if type(failure) is int else "RemoteDisconnected")
+    assert d.lookup()["ack_json"] is None and len(d.writes) == 1
+    d.code = 200
+    d.path.write_bytes(b"different")
+    assert d.run()["status"] == "attachment_outcome_unknown"
+    assert d.run("reconcile_assets")["assets"]["attach_captions"]["status"] == "attachment_outcome_unknown"
+    d.approve("attach_thumbnail")
+    assert d.run("attach_thumbnail")["status"] == "thumbnail_acknowledged_metadata_verified"
+    assert len(d.writes) == 2
+
+
+@pytest.mark.parametrize("change", [
+    "private", "schedule", "copy", "audience", "channel", "identity", "asset_path", "asset_hash", "provider_id",
+    "action", "source", "store", "grant", "existing_en", "en-US", "unknown_track", "other_video",
+    "thumbnail_unknown", "thumbnail_present",
+])
+def test_attachment_needs_unchanged_private_parent_exact_grant_and_empty_inventory(assets, change):
+    d = assets
+    action = "attach_thumbnail" if change.startswith("thumbnail") else "attach_captions"
+    d.approve(action)
+    def manual(**changes):
+        d.tracks.append(dict(d.manual, snippet=dict(d.manual["snippet"], **changes)))
+    {
+        "private": lambda: d.video["status"].update(privacyStatus="public"),
+        "schedule": lambda: d.video["status"].update(publishAt="2099-01-01T00:00:00Z"),
+        "copy": lambda: d.video["snippet"].update(title="different"),
+        "audience": lambda: d.video["status"].update(madeForKids=True),
+        "channel": lambda: setattr(d, "channel", "other"), "identity": lambda: d.video.update(id="other"),
+        "asset_path": lambda: d.grant["attachment"].update(path=str(d.c.source)),
+        "asset_hash": lambda: d.grant["attachment"].update(sha256="0" * 64),
+        "provider_id": lambda: d.grant["destinations"][0].update(provider_id="other"),
+        "action": lambda: d.grant.update(allowed_action="execute"), "grant": lambda: d.grant.update(rights_ref=""),
+        "store": lambda: d.grant.update(publication_store=str(d.path)),
+        "source": lambda: d.c.source.write_bytes(b"modified video"),
+        "thumbnail_present": lambda: d.video["contentDetails"].update(hasCustomThumbnail=True),
+        "thumbnail_unknown": lambda: d.video["contentDetails"].pop("hasCustomThumbnail"),
+        "existing_en": manual, "en-US": lambda: manual(language="en-US", isDraft=True),
+        "unknown_track": lambda: manual(trackKind=None), "other_video": lambda: manual(videoId="other"),
+    }[change]()
+    d.c.approval_path.write_text(json.dumps(d.grant), encoding="utf-8")
+    assert d.run(action)["status"] == "held_or_unknown"
+    assert not d.writes and d.lookup(action) is None
+
+
+@pytest.mark.parametrize("change", [
+    "stop", "source", "replacement", "approval", "inventory", "channel", "private", "body", "uri", "method",
+    "thumbnail_body", "tls_stop", "tls_expiry", "tls_private", "tls_inventory", "tls_thumbnail", "tls_channel",
+])
+def test_attachment_rechecks_after_database_wait(assets, change, monkeypatch):
+    d = assets
+    action = "attach_thumbnail" if "thumbnail" in change else "attach_captions"
+    d.approve(action)
+    owner = sys.modules["asset_publisher"]
+    original, begin = owner._check_asset_request, d.c.store.campaign_begin_asset
+    captured = []
+    def snapshot(request, *args):
+        captured.append(request)
+        original(request, *args)
+    def delayed(*args):
+        attempt = begin(*args)
+        request = captured[0]
+        if change.startswith("tls_"):
+            d.during_connect = lambda: mutate(change[4:], request)
+        else:
+            mutate(change, request)
+        return attempt
+    def mutate(change, request):
+        if change == "replacement":
+            d.path.unlink()
+            d.path.write_bytes(d.raw)
+            return
+        {
+            "stop": lambda: monkeypatch.setenv("SOCIAL_VIDEO_CAMPAIGN_LIVE_ENABLED", "false"),
+            "expiry": lambda: d.c.approve(d.pkg, **dict(d.grant, expires_at="2020-01-01T00:00:00Z")),
+            "thumbnail": lambda: d.video["contentDetails"].update(hasCustomThumbnail=True),
+            "source": lambda: d.c.source.write_bytes(b"changed"), "approval": d.c.approval_path.unlink,
+            "inventory": lambda: d.tracks.append(d.manual), "channel": lambda: setattr(d, "channel", "wrong"),
+            "private": lambda: d.video["status"].update(privacyStatus="unlisted"),
+            "uri": lambda: setattr(request, "uri", request.uri + "&extra=1"),
+            "method": lambda: setattr(request, "method", "PUT"),
+            "body": lambda: setattr(request, "body", request.body + b"x"),
+        }["body" if change == "thumbnail_body" else change]()
+    monkeypatch.setattr(owner, "_check_asset_request", snapshot)
+    monkeypatch.setattr(d.c.store, "campaign_begin_asset", delayed)
+    assert d.run(action)["status"] == "attachment_outcome_unknown"
+    assert not d.writes and d.lookup(action)["ack_json"] is None
+    assert getattr(d, "connected", False) == change.startswith("tls_")
+
+
+@pytest.mark.parametrize("change", ["text", "time", "processing", "missing", "thumbnail", "status"])
+def test_attachment_accepted_needs_independent_readback(assets, change):
+    d = assets
+    action = "attach_thumbnail" if change == "thumbnail" else "attach_captions"
+    d.approve(action)
+    if change == "text":
+        d.received = d.raw.replace(b"world", b"World")
+    elif change == "time":
+        d.received = d.raw.replace(b"1.100", b"1.101")
+    elif change == "processing":
+        d.manual["snippet"]["status"] = "syncing"
+    else:
+        d.run(action)
+        if change == "missing":
+            d.tracks.pop()
+        elif change == "status":
+            d.video["status"]["embeddable"] = False
+        else:
+            d.video["snippet"]["thumbnails"]["default"]["url"] += ".changed"
+    assert d.run(action)["status"] == "readback_required"
+    assert d.lookup(action)["ack_json"] and len(d.writes) == 1
+
+
+@pytest.mark.parametrize("reply,verified", [
+    ({"id": "manual"}, True), ({"id": "manual", "snippet": "invalid"}, True),
+    ({"id": "wrong"}, False), ({"id": "manual", "snippet": {"videoId": "other"}}, False),
+    ({"id": "manual", "snippet": {"isDraft": 0}}, False),
+])
+def test_attachment_retains_caption_id_before_requiring_independent_proof(assets, reply, verified):
+    assets.caption_reply = reply
+    result = assets.run()
+    assert json.loads(assets.lookup()["ack_json"])["caption_id"] == reply["id"]
+    assert result["status"] == ("private_captions_verified" if verified else "readback_required")
+    assets.tracks.pop()
+    assert assets.run()["status"] == "readback_required" and len(assets.writes) == 1
+
+
 @pytest.mark.parametrize("requested,echo,success", [
     (True, True, True), (False, False, True), (True, None, False), (False, None, False),
     (True, False, False), (False, True, False),
