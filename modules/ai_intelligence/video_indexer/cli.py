@@ -84,9 +84,9 @@ Examples:
     parser.add_argument('--uitars-8step', action='store_true',
                         help='Run bounded 8-step UI-TARS Studio Ask/SEO/Insights/Editor/Clips workflow (requires --channel and --video-id)')
     parser.add_argument('--authorize-hashtag-save', action='store_true',
-                        help='Request narrow append-only description hashtag Save (requires verified --owner-save-approval-file)')
+                        help='Opt-in to append-only hashtag Save ONLY when scoped OperatorCommandQueue video_policy + automation_gates authorize (channel_id, video_id)')
     parser.add_argument('--owner-save-approval-file', type=str,
-                        help='Verified 012 owner approval JSON receipt (yt_studio_hashtag_save_approval.v1) bound to baseline digest')
+                        help='Optional supplementary owner approval JSON receipt (does NOT substitute for scoped OperatorCommandQueue video_policy)')
     parser.add_argument('--vtt-file', type=str,
                         help='Approved VTT caption file for Step 8 clip timecode validation')
     parser.add_argument('--vtt-provenance-file', type=str,
@@ -239,17 +239,17 @@ def run_indexing(args):
             allowlist = []
             approval_receipt = None
             if args.authorize_hashtag_save:
-                if not args.owner_save_approval_file or not Path(args.owner_save_approval_file).is_file():
-                    logger.error("owner_save_authority_unverified: --authorize-hashtag-save requires verified --owner-save-approval-file")
-                    return 1
-                approval_receipt = json.loads(Path(args.owner_save_approval_file).read_text(encoding="utf-8"))
-                if not isinstance(approval_receipt, dict) or approval_receipt.get("synthesized_from_cli"):
-                    logger.error("owner_save_authority_unverified: invalid approval receipt")
-                    return 1
-                ap_ch = str(approval_receipt.get("channel_id") or "").strip()
-                ap_vid = str(approval_receipt.get("video_id") or "").strip()
-                if ap_ch and ap_vid:
-                    allowlist = [(ap_ch, ap_vid)]
+                # Caller CLI boolean is opt-in intent only; workflow enforces existing OperatorCommandQueue
+                # scoped video_policy + automation_gates and fails closed when unverified.
+                allowlist = [(channel_id, vid)]
+                if args.owner_save_approval_file:
+                    if not Path(args.owner_save_approval_file).is_file():
+                        logger.error("owner_save_authority_unverified: --owner-save-approval-file not found")
+                        return 1
+                    approval_receipt = json.loads(Path(args.owner_save_approval_file).read_text(encoding="utf-8"))
+                    if not isinstance(approval_receipt, dict) or approval_receipt.get("synthesized_from_cli"):
+                        logger.error("owner_save_authority_unverified: invalid approval receipt")
+                        return 1
 
             wf_res = asyncio.run(run_studio_ask_uitars_workflow(
                 driver,

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Semantic DOM inspection, Step 3 Ask bridge, and guarded single-Save scripts for S19."""
+"""Semantic DOM inspection, Step 3 Ask bridge, and atomic baseline-guarded stage/Save scripts for S19."""
 
 from __future__ import annotations
 
@@ -7,6 +7,90 @@ import base64
 import os
 import time
 from typing import Any, Callable, Mapping, Optional
+
+from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
+    DETAIL_ACTION_SCRIPT,
+)
+
+_LIVE_EDITOR_GUARD_PREAMBLE = DETAIL_ACTION_SCRIPT + r"""
+function readStudioEditorGuardState() {
+    const href = String(window.location.href || '');
+    const host = String(window.location.hostname || '').toLowerCase();
+    const bodyText = String((document.body && document.body.innerText) || '').toLowerCase();
+    const oopsSwitch = !!document.querySelector('#selectaccount-link, a[href*="ServiceLogin"]');
+    const pushPrompt = (
+        bodyText.includes('check your phone')
+        || bodyText.includes('2-step verification')
+        || bodyText.includes('verify it\u2019s you')
+        || bodyText.includes("verify it's you")
+    );
+    const signedOut = (
+        host.includes('accounts.google.com')
+        || oopsSwitch
+        || bodyText.includes('sign in to continue to youtube studio')
+    );
+    const nativeIds = Array.from(new Set([
+        window.ytcfg && typeof window.ytcfg.get === 'function' ? window.ytcfg.get('CHANNEL_ID') : null,
+        window.yt && window.yt.config_ ? window.yt.config_.CHANNEL_ID : null,
+    ].filter(x => typeof x === 'string' && x.length > 0)));
+    const visEl = document.querySelector('#visibility-status-span, ytcp-video-metadata-visibility #visibility-text');
+    const visibility = visEl ? String(visEl.innerText || visEl.textContent || '').trim() : 'Unknown';
+    const textOf = sel => {
+        const el = document.querySelector(sel);
+        return el ? (typeof el.innerText === 'string' ? el.innerText : el.textContent) : null;
+    };
+    const semanticSave = studioDetailAction('Save');
+    const saveButtons = Array.from(document.querySelectorAll('ytcp-button#save-button, button#save-button'))
+        .filter(el => el.getClientRects().length && !(semanticSave && studioVisibilityDone(el)));
+    const saveDisabled = semanticSave
+        ? studioDetailDisabled(semanticSave) && (!saveButtons.length || (saveButtons.length === 1 && saveButtons[0] === semanticSave))
+        : (semanticSave !== null && saveButtons.length === 1 && studioDetailDisabled(saveButtons[0]));
+    const promptOpen = Array.from(document.querySelectorAll('tp-yt-paper-dialog, [role="dialog"]'))
+        .some(el => el.getClientRects().length);
+    const audience = ['VIDEO_MADE_FOR_KIDS_MFK', 'VIDEO_MADE_FOR_KIDS_NOT_MFK'].map(name =>
+        Array.from(document.querySelectorAll('tp-yt-paper-radio-button[name="' + name + '"]'))
+            .filter(el => el.isConnected && el.getClientRects().length)
+    );
+    const selected = el => el.checked === true || el.getAttribute('aria-checked') === 'true';
+    const audienceReady = audience.every(group => group.length === 1 && !group[0].disabled
+        && !group[0].hasAttribute('disabled') && group[0].getAttribute('aria-disabled') !== 'true');
+    const audienceConsistent = audienceReady && !audience.every(group => selected(group[0]))
+        && audience.every(([el]) => typeof el.checked !== 'boolean' || !el.hasAttribute('aria-checked')
+            || el.checked === (el.getAttribute('aria-checked') === 'true'));
+    const audienceKnown = audienceConsistent && selected(audience[0][0]) !== selected(audience[1][0]);
+    return {
+        url: href,
+        host: host,
+        signed_out: signedOut,
+        google_push_signin_required: pushPrompt,
+        channel_id: nativeIds.length === 1 ? nativeIds[0] : null,
+        visibility: visibility || 'Unknown',
+        title: textOf('ytcp-social-suggestions-textbox#title-textarea #textbox'),
+        description: textOf('ytcp-social-suggestions-textbox#description-textarea #textbox'),
+        made_for_kids: audienceKnown ? selected(audience[0][0]) : null,
+        audience_ready: audienceConsistent,
+        prompt_open: promptOpen,
+        save_disabled: saveDisabled,
+        semantic_save: semanticSave,
+        save_buttons: saveButtons,
+    };
+}
+function diffGuardState(live, guard, requireCleanDisabledSave) {
+    if (!guard || typeof guard !== 'object') return ['missing_guard'];
+    const expectedUrl = 'https://studio.youtube.com/video/' + String(guard.video_id || '') + '/edit';
+    const changed = [];
+    if (live.signed_out || live.google_push_signin_required) changed.push('auth_state');
+    if (live.url !== expectedUrl) changed.push('url');
+    if (live.channel_id !== guard.channel_id) changed.push('channel_id');
+    if (live.prompt_open !== false) changed.push('prompt_open');
+    if (requireCleanDisabledSave && live.save_disabled !== true) changed.push('save_disabled');
+    if (typeof live.title !== 'string' || live.title !== guard.title) changed.push('title');
+    if (typeof live.description !== 'string' || live.description !== guard.description) changed.push('description');
+    if (!live.visibility || live.visibility === 'Unknown' || live.visibility !== guard.visibility) changed.push('visibility');
+    if (guard.made_for_kids !== undefined && live.made_for_kids !== guard.made_for_kids) changed.push('made_for_kids');
+    return changed;
+}
+"""
 
 STEP1_AUTH_STATE_SCRIPT = r"""
 const href = String(window.location.href || '');
@@ -50,8 +134,14 @@ return {
 };
 """
 
-STAGE_DESCRIPTION_DRAFT_SCRIPT = r"""
+STAGE_DESCRIPTION_DRAFT_SCRIPT = _LIVE_EDITOR_GUARD_PREAMBLE + r"""
 const expectedDraft = arguments[0];
+const expectedGuard = arguments[1];
+const live = readStudioEditorGuardState();
+const changed = diffGuardState(live, expectedGuard, true);
+if (changed.length > 0) {
+    return {ok: false, reason: 'owner_concurrent_edit_before_stage', changed_fields: changed};
+}
 const box = document.querySelector(
     'ytcp-social-suggestions-textbox#description-textarea #textbox[contenteditable="true"], ' +
     'div#textbox[aria-label*="Tell viewers about your video"]'
@@ -64,24 +154,25 @@ box.textContent = expectedDraft;
 box.dispatchEvent(new InputEvent('input', {bubbles: true, cancelable: true, inputType: 'insertText'}));
 box.dispatchEvent(new Event('change', {bubbles: true}));
 const readback = typeof box.innerText === 'string' ? box.innerText : String(box.textContent || '');
-const saveBtn = document.querySelector('ytcp-button#save-button, button#save-button');
-const saveDisabled = saveBtn ? (
-    saveBtn.disabled === true
-    || saveBtn.hasAttribute('disabled')
-    || saveBtn.getAttribute('aria-disabled') === 'true'
-) : true;
+const afterLive = readStudioEditorGuardState();
 return {
     ok: true,
     aria_label: String(box.getAttribute('aria-label') || ''),
     readback_text: readback,
     readback_len: readback.length,
-    save_enabled: !saveDisabled,
+    save_enabled: !afterLive.save_disabled,
 };
 """
 
-CLICK_SAVE_ONCE_SCRIPT = r"""
-const saveHost = document.querySelector('ytcp-video-details-section ytcp-entity-page-header ytcp-button#save-button')
-    || document.querySelector('ytcp-button#save-button, button#save-button');
+CLICK_SAVE_ONCE_SCRIPT = _LIVE_EDITOR_GUARD_PREAMBLE + r"""
+const expectedPreSaveGuard = arguments[0];
+const live = readStudioEditorGuardState();
+const changed = diffGuardState(live, expectedPreSaveGuard, false);
+if (changed.length > 0) {
+    return {clicked: false, reason: 'owner_concurrent_edit_before_save', changed_fields: changed};
+}
+const saveHost = live.semantic_save
+    || (live.semantic_save !== null && live.save_buttons.length === 1 ? live.save_buttons[0] : null);
 if (!saveHost || !saveHost.isConnected || !saveHost.getClientRects().length) {
     return {clicked: false, reason: 'save_button_missing'};
 }
@@ -89,7 +180,8 @@ const inner = (saveHost.shadowRoot && saveHost.shadowRoot.querySelector('button'
     || saveHost.querySelector('button')
     || saveHost;
 if (
-    saveHost.hasAttribute('disabled')
+    live.save_disabled
+    || saveHost.hasAttribute('disabled')
     || saveHost.getAttribute('aria-disabled') === 'true'
     || inner.disabled === true
     || inner.getAttribute('aria-disabled') === 'true'

@@ -13,6 +13,8 @@ from .studio_ask_uitars_clip_insights import (
     compare_matched_channel_cohort,
     normalize_studio_insights_observation,
     parse_vtt_cues,
+    qualify_scoped_metadata_save_policy,
+    settle_scoped_metadata_save_policy,
     timestamp_to_seconds,
     validate_ask_clip_proposals,
     verify_owner_hashtag_save_approval,
@@ -258,16 +260,17 @@ def parse_ask_studio_hashtags_and_clips(raw_response: str) -> Dict[str, Any]:
                     hashtags.extend(extract_hashtags(str(item)))
                 for clip in (parsed.get("clips") or parsed.get("clip_ideas") or ()):
                     if isinstance(clip, Mapping):
-                        st = timestamp_to_seconds(str(clip.get("start") or ""))
-                        en = timestamp_to_seconds(str(clip.get("end") or ""))
-                        if st is not None and en is not None and st < en:
-                            clips.append({
-                                "start_timecode": str(clip.get("start")),
-                                "end_timecode": str(clip.get("end")),
-                                "start_sec": round(st, 3),
-                                "end_sec": round(en, 3),
-                                "label": str(clip.get("label") or clip.get("topic") or "").strip(),
-                            })
+                        raw_st = str(clip.get("start") or "").strip()
+                        raw_en = str(clip.get("end") or "").strip()
+                        st = timestamp_to_seconds(raw_st)
+                        en = timestamp_to_seconds(raw_en)
+                        clips.append({
+                            "start_timecode": raw_st,
+                            "end_timecode": raw_en,
+                            "start_sec": round(st, 3) if st is not None else None,
+                            "end_sec": round(en, 3) if en is not None else None,
+                            "label": str(clip.get("label") or clip.get("topic") or "").strip(),
+                        })
         except ValueError:
             pass
 
@@ -283,20 +286,21 @@ def parse_ask_studio_hashtags_and_clips(raw_response: str) -> Dict[str, Any]:
             safe_tags.append(tag)
 
     if not clips:
-        seen_spans: set[Tuple[float, float]] = set()
+        seen_spans: set[Tuple[Any, Any]] = set()
         for match in _CLIP_RANGE_LINE_RE.finditer(text):
             st = timestamp_to_seconds(match.group("start"))
             en = timestamp_to_seconds(match.group("end"))
-            if st is None or en is None or st >= en:
-                continue
-            span_key = (round(st, 3), round(en, 3))
+            span_key = (
+                round(st, 3) if st is not None else match.group("start"),
+                round(en, 3) if en is not None else match.group("end"),
+            )
             if span_key not in seen_spans:
                 seen_spans.add(span_key)
                 clips.append({
                     "start_timecode": match.group("start"),
                     "end_timecode": match.group("end"),
-                    "start_sec": span_key[0],
-                    "end_sec": span_key[1],
+                    "start_sec": round(st, 3) if st is not None else None,
+                    "end_sec": round(en, 3) if en is not None else None,
                     "label": " ".join(str(match.group("label") or "").split()).strip(" .:-–—"),
                 })
 
@@ -391,6 +395,8 @@ __all__ = [
     "order_channels_by_seo_priority",
     "parse_ask_studio_hashtags_and_clips",
     "parse_vtt_cues",
+    "qualify_scoped_metadata_save_policy",
+    "settle_scoped_metadata_save_policy",
     "stage_description_hashtag_append",
     "validate_ask_clip_proposals",
     "validate_public_ask_prompt_and_copy",

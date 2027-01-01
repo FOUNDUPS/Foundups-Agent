@@ -208,14 +208,11 @@ async def execute_skill(
         entry = get_channel_by_key(channel_key) if channel_key else None
         resolved_ch_id = channel_id or str((entry or {}).get("id") or "")
         vtt_text = str(kwargs.get("vtt_text") or "")
-        vtt_cues = kwargs.get("vtt_cues")
-        if vtt_cues is None and vtt_text:
-            vtt_cues = parse_vtt_cues(vtt_text)
         return validate_ask_clip_proposals(
             channel_id=resolved_ch_id,
             source_video_id=video_id,
             proposals=kwargs.get("proposals") or (),
-            vtt_cues=vtt_cues,
+            vtt_cues=kwargs.get("vtt_cues"),
             vtt_text=vtt_text,
             vtt_provenance=kwargs.get("vtt_provenance"),
             media_duration_sec=float(kwargs.get("media_duration_sec") or 0.0),

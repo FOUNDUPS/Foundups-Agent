@@ -8,6 +8,14 @@ import hashlib
 import re
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
+from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import (
+    EditSession,
+    VideoPolicyBlocked,
+    claim_save,
+    require_public_gate,
+    verify_metadata_save,
+)
+
 _VTT_CUE_HEADER_RE = re.compile(
     r"^\s*(?P<start>(?:\d{1,2}:)?\d{2}:\d{2}(?:[.,]\d{1,3})?)\s*-->\s*"
     r"(?P<end>(?:\d{1,2}:)?\d{2}:\d{2}(?:[.,]\d{1,3})?)"
@@ -147,6 +155,57 @@ def parse_vtt_cues(vtt_text: str) -> List[Dict[str, Any]]:
                 "line_count": len([ln for ln in body_lines if ln]),
             })
     return cues
+
+
+def qualify_scoped_metadata_save_policy(
+    edit_session: EditSession,
+    snapshot: Mapping[str, Any],
+    *,
+    draft_description: str,
+) -> Tuple[bool, str]:
+    """Fail-closed check & durable claim through existing automation_gates + OperatorCommandQueue video_policy."""
+    try:
+        require_public_gate()
+        desired = edit_session.desired(
+            dict(snapshot),
+            proposed={"title": edit_session.original["title"], "description": draft_description},
+        )
+    except VideoPolicyBlocked as exc:
+        return (False, str(exc) or "video_policy_blocked")
+    except Exception:
+        return (False, "video_policy_unavailable")
+
+    policy = edit_session.policies.get("metadata")
+    if not isinstance(policy, Mapping) or policy.get("available") is not True or policy.get("blocked"):
+        return (False, "policy_unavailable_or_blocked")
+    matched_ids = policy.get("matched_command_ids")
+    if not isinstance(matched_ids, list) or len(matched_ids) == 0:
+        return (False, "missing_scoped_operator_video_policy")
+    desc_mode = policy.get("description_mode")
+    if desc_mode not in {"auto", "replace"}:
+        return (False, f"policy_description_mode_not_writable:{desc_mode}")
+    if desired.get("title") != edit_session.original["title"] or desired.get("description") != draft_description:
+        return (False, "policy_desired_fields_mismatch")
+
+    edit_session.staged = dict(desired)
+    try:
+        claim_save(edit_session)
+    except VideoPolicyBlocked as exc:
+        return (False, str(exc) or "save_already_claimed_or_unavailable")
+    except Exception:
+        return (False, "save_claim_failed")
+    return (True, "scoped_policy_claimed")
+
+
+def settle_scoped_metadata_save_policy(
+    edit_session: EditSession,
+    fresh_snapshot: Mapping[str, Any],
+) -> bool:
+    """Verify persisted Details readback against the claimed OperatorCommandQueue save digest."""
+    try:
+        return bool(verify_metadata_save(edit_session, dict(fresh_snapshot)))
+    except Exception:
+        return False
 
 
 def verify_owner_hashtag_save_approval(

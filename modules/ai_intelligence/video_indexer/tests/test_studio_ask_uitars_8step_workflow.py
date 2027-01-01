@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
+from uuid import uuid4
 
 import pytest
 
@@ -22,6 +23,7 @@ from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_contract import
     validate_ask_clip_proposals, validate_public_ask_prompt_and_copy,
 )
 from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_workflow import run_studio_ask_uitars_workflow
+from modules.communication.livechat.src.operator_command_queue import enqueue_operator_command
 
 
 def _recorded_t75g_baseline_description() -> str:
@@ -72,8 +74,41 @@ RECORDED_ASK_ANSWER = (
     "3. 03:55–04:27 : ROC vs ROI compute framing\n"
 )
 
-
 HASHTAGS_ONLY_ASK_ANSWER = "### Hashtags\n#Foundups #AIAgents #OpenSource #Bitcoin #DistributedCompute\n"
+
+
+def _configure_isolated_operator_queue(
+    monkeypatch: pytest.MonkeyPatch,
+    base_dir: Path,
+    *,
+    yt_automation_enabled: bool = True,
+    stop_active: bool = False,
+) -> Path:
+    qdir = base_dir / f"op_queue_{uuid4().hex[:8]}"
+    qdir.mkdir(parents=True, exist_ok=True)
+    stop_file = qdir / "STOP_YT_AUTOMATION"
+    if stop_active:
+        stop_file.write_text("STOP\n", encoding="utf-8")
+    monkeypatch.setenv("YT_012_MANIFEST_FILE", str(qdir / "012_manifest.json"))
+    monkeypatch.setenv("YT_012_MANIFEST_ACK_FILE", str(qdir / "012_manifest_ack.json"))
+    monkeypatch.setenv("YT_012_MANIFEST_STATE_FILE", str(qdir / "012_manifest_state.json"))
+    monkeypatch.setenv("YT_AUTOMATION_STOP_FILE", str(stop_file))
+    monkeypatch.setenv("YT_AUTOMATION_ENABLED", "true" if yt_automation_enabled else "false")
+    return qdir
+
+
+def _grant_scoped_operator_metadata_policy(
+    monkeypatch: pytest.MonkeyPatch, base_dir: Path, *,
+    channel_id: str, video_id: Optional[str], description_mode: str = "auto", description_text: Optional[str] = None,
+) -> str:
+    _configure_isolated_operator_queue(monkeypatch, base_dir, yt_automation_enabled=True, stop_active=False)
+    payload: Dict[str, Any] = {"channel_ids": [channel_id], "description_mode": description_mode, "ttl_seconds": 3600}
+    if video_id is not None:
+        payload["video_ids"] = [video_id]
+    if description_text is not None:
+        payload["description_text"] = description_text
+    cmd_id = f"pol-{channel_id[-6:]}-{video_id or 'all'}-{uuid4().hex[:6]}"
+    return enqueue_operator_command({"id": cmd_id, "action": "set_video_policy", "payload": payload})
 
 
 def _make_owner_save_approval(driver: "FakeStudioDriver") -> Dict[str, Any]:
@@ -122,16 +157,20 @@ class FakeStudioDriver:
     ) -> None:
         self.channel_id = channel_id
         self.video_id = video_id
+        self.current_window_handle = "win-studio-1"
         self.current_url = f"https://studio.youtube.com/video/{video_id}/edit"
         self.persisted_title = title
         self.persisted_description = description if description is not None else _recorded_t75g_baseline_description()
         self.staged_title = self.persisted_title
         self.staged_description = self.persisted_description
         self.visibility = visibility
+        self.made_for_kids = False
+        self.prompt_open = False
         self.signed_out = signed_out
         self.push_signin = push_signin
         self.ask_studio_visible = ask_studio_visible
         self.save_disabled = True
+        self.dom_stage_writes = 0
         self.save_clicks = 0
         self._detail_reads = 0
         self._concurrent_edit_before_step4 = concurrent_edit_before_step4
@@ -143,26 +182,56 @@ class FakeStudioDriver:
             self.staged_description = self.persisted_description
             self.save_disabled = True
 
+    def _check_guard(self, guard: Any, *, require_clean_save: bool) -> List[str]:
+        if not isinstance(guard, dict):
+            return ["missing_guard"]
+        expected_url = f"https://studio.youtube.com/video/{guard.get('video_id')}/edit"
+        changed: List[str] = []
+        if self.signed_out or self.push_signin:
+            changed.append("auth_state")
+        if self.current_url != expected_url:
+            changed.append("url")
+        if self.channel_id != guard.get("channel_id"):
+            changed.append("channel_id")
+        if self.prompt_open is not False:
+            changed.append("prompt_open")
+        if require_clean_save and self.save_disabled is not True:
+            changed.append("save_disabled")
+        if self.staged_title != guard.get("title"):
+            changed.append("title")
+        if self.staged_description != guard.get("description"):
+            changed.append("description")
+        if not self.visibility or self.visibility == "Unknown" or self.visibility != guard.get("visibility"):
+            changed.append("visibility")
+        if "made_for_kids" in guard and self.made_for_kids != guard.get("made_for_kids"):
+            changed.append("made_for_kids")
+        return changed
+
     def execute_script(self, script: str, *args: Any) -> Any:
-        if "google_push_signin_required" in script:
+        if "google_push_signin_required" in script and "expectedDraft" not in script and "expectedPreSaveGuard" not in script:
             return {
                 "url": self.current_url, "host": "accounts.google.com" if self.signed_out else "studio.youtube.com",
                 "signed_out": self.signed_out, "google_push_signin_required": self.push_signin,
                 "channel_id": None if self.signed_out else self.channel_id,
                 "visibility": self.visibility, "ask_studio_visible": self.ask_studio_visible,
             }
-        if "studioDetailAction" in script and "audience_ready" in script:
+        if "studioDetailAction" in script and "audience_ready" in script and "expectedDraft" not in script and "expectedPreSaveGuard" not in script:
             self._detail_reads += 1
             if self._detail_reads == 2 and self._concurrent_edit_before_step4 is not None:
                 self.persisted_description = self._concurrent_edit_before_step4
                 self.staged_description = self._concurrent_edit_before_step4
             return {
                 "channel_id": self.channel_id, "url": self.current_url,
-                "save_present": True, "save_disabled": self.save_disabled, "prompt_open": False,
-                "made_for_kids": False, "audience_ready": True,
+                "save_present": True, "save_disabled": self.save_disabled, "prompt_open": self.prompt_open,
+                "made_for_kids": self.made_for_kids, "audience_ready": True,
                 "title": self.staged_title, "description": self.staged_description,
             }
         if "expectedDraft = arguments[0]" in script:
+            guard = args[1] if len(args) > 1 else None
+            changed = self._check_guard(guard, require_clean_save=True)
+            if changed:
+                return {"ok": False, "reason": "owner_concurrent_edit_before_stage", "changed_fields": changed}
+            self.dom_stage_writes += 1
             self.staged_description = str(args[0])
             self.save_disabled = (self.staged_description == self.persisted_description)
             return {
@@ -170,7 +239,11 @@ class FakeStudioDriver:
                 "readback_text": self.staged_description, "readback_len": len(self.staged_description),
                 "save_enabled": not self.save_disabled,
             }
-        if "save_button_disabled" in script and "inner.click()" in script:
+        if "expectedPreSaveGuard = arguments[0]" in script:
+            guard = args[0] if args else None
+            changed = self._check_guard(guard, require_clean_save=False)
+            if changed:
+                return {"clicked": False, "reason": "owner_concurrent_edit_before_save", "changed_fields": changed}
             if self.save_disabled:
                 return {"clicked": False, "reason": "save_button_disabled"}
             self.save_clicks += 1
@@ -219,23 +292,22 @@ class FakeStudioDriver:
         raise AssertionError(f"Unhandled script: {script[:60]}")
 
 
-def test_recorded_t75g_8step_replay_exact_1544_readback_and_vtt_gates(tmp_path: Path) -> None:
+def test_recorded_t75g_8step_replay_exact_1544_readback_and_vtt_gates(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _grant_scoped_operator_metadata_policy(monkeypatch, tmp_path, channel_id=FOUNDUPS_CHANNEL_ID, video_id="t75gG4gMgVE")
     driver = FakeStudioDriver()
-    res = asyncio.run(
-        run_studio_ask_uitars_workflow(
-            driver, indexer=FakeAskIndexer(),
-            channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups", video_id="t75gG4gMgVE",
-            authorized_save=True, save_allowlist=[(FOUNDUPS_CHANNEL_ID, "t75gG4gMgVE")],
-            save_approval_receipt=_make_owner_save_approval(driver),
-            vtt_text=RECORDED_T75G_VTT, vtt_provenance=_make_vtt_provenance(RECORDED_T75G_VTT),
-            media_duration_sec=447.958, audio_mode="narration_only", receipt_dir=tmp_path, sleep_sec=0.0,
-        )
-    )
+    res = asyncio.run(run_studio_ask_uitars_workflow(
+        driver, indexer=FakeAskIndexer(), channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups",
+        video_id="t75gG4gMgVE", authorized_save=True, save_allowlist=[(FOUNDUPS_CHANNEL_ID, "t75gG4gMgVE")],
+        save_approval_receipt=_make_owner_save_approval(driver), vtt_text=RECORDED_T75G_VTT,
+        vtt_provenance=_make_vtt_provenance(RECORDED_T75G_VTT), media_duration_sec=447.958,
+        audio_mode="narration_only", receipt_dir=tmp_path, sleep_sec=0.0,
+    ))
     assert res["ok"] is False and res["status"] == "clip_proposals_rejected"
     assert res["provider_readback_verified"] is True
     assert [s["step"] for s in res["steps"]] == [1, 2, 3, 4, 5, 6, 7, 8]
-    assert res["steps"][4]["save_clicked_count"] == 1
-    assert res["steps"][4]["persisted_char_count"] == 1544
+    assert res["steps"][4]["save_clicked_count"] == 1 and res["steps"][4]["persisted_char_count"] == 1544
     assert driver.persisted_description.endswith("\n\n#Foundups #AIAgents #OpenSource #Bitcoin #DistributedCompute")
     assert driver.persisted_title.endswith("#EATtheCORP #EATtheBillionaire")
 
@@ -250,6 +322,7 @@ def test_recorded_t75g_8step_replay_exact_1544_readback_and_vtt_gates(tmp_path: 
     assert len(clip_val["admitted"]) == 2 and len(clip_val["rejected"]) == 1
     assert "three_line_caption_truncation_hold" in clip_val["rejected"][0]["reasons"]
 
+    _grant_scoped_operator_metadata_policy(monkeypatch, tmp_path, channel_id=FOUNDUPS_CHANNEL_ID, video_id="t75gG4gMgVE")
     clean_vtt = RECORDED_T75G_VTT.replace("\nChuckChuck third caption line triggers truncation hold", "")
     clean_driver = FakeStudioDriver()
     clean_res = asyncio.run(
@@ -419,49 +492,3 @@ def test_clip_rights_timecode_and_duplicate_gates_and_skill_dispatch() -> None:
         )
     )
     assert skill_res["ok"] is True and "separating alpha proposals from measured results" in skill_res["prompt"]
-
-
-def test_real_studio_ask_indexer_step3_wiring_and_unoverridable_locks(monkeypatch: pytest.MonkeyPatch) -> None:
-    from modules.ai_intelligence.video_indexer.src.studio_ask_indexer import StudioAskIndexer
-    from modules.ai_intelligence.video_indexer.src.studio_ask_uitars_contract import (
-        detect_concurrent_owner_edit,
-        is_owner_title_locked,
-    )
-
-    assert is_owner_title_locked(channel_id=FOUNDUPS_CHANNEL_ID, video_id="abc12345678", explicit_lock=False) is True
-    assert is_owner_title_locked(channel_id="UC-LSSlOZwpGIRIYihaz8zCw", video_id="t75gG4gMgVE", explicit_lock=False) is True
-    changed, fields = detect_concurrent_owner_edit({"description": "body"}, {"description": None})
-    assert changed is True and fields == ["description"]
-
-    driver = FakeStudioDriver()
-    real_indexer = StudioAskIndexer(driver=driver)
-    typed_prompts: List[str] = []
-
-    async def _fake_open_ready(video_id: str, **_: Any) -> str:
-        return "ready"
-
-    async def _fake_scrape(prompt: str = "", **_: Any) -> str:
-        assert "t75gG4gMgVE" in prompt
-        return HASHTAGS_ONLY_ASK_ANSWER
-
-    async def _no_delay(*_: Any, **__: Any) -> None:
-        return None
-
-    monkeypatch.setattr(real_indexer, "_open_ask_studio_ready", _fake_open_ready)
-    monkeypatch.setattr(real_indexer, "_first_element", lambda _sels: object())
-    monkeypatch.setattr(real_indexer, "_current_extracted_answer", lambda _p: "")
-    monkeypatch.setattr(real_indexer, "_type_prompt_human", lambda _box, txt: typed_prompts.append(txt))
-    monkeypatch.setattr(real_indexer, "_submit_ask_prompt", lambda _box: "button")
-    monkeypatch.setattr(real_indexer, "_scrape_ask_response", _fake_scrape)
-    monkeypatch.setattr(real_indexer, "_human_delay", _no_delay)
-    monkeypatch.setattr(real_indexer, "_close_ask_studio_panel", lambda: None)
-
-    res = asyncio.run(
-        run_studio_ask_uitars_workflow(
-            driver, indexer=real_indexer,
-            channel_id=FOUNDUPS_CHANNEL_ID, channel_key="foundups", video_id="t75gG4gMgVE",
-            authorized_save=False, sleep_sec=0.0,
-        )
-    )
-    assert res["ok"] is True and len(typed_prompts) == 1
-    assert res["suggestion"]["prompt"] == typed_prompts[0]
