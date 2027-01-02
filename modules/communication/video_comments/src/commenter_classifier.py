@@ -404,49 +404,22 @@ class CommenterClassifier:
         # TIER 3: Default to regular user (PROVISIONAL - may be adjusted by sentiment)
         logger.debug(f"[CLASSIFIER] @{safe_username} → 1✋ (Regular - confidence: 0.5, PROVISIONAL)")
 
-        # TIER 4: SENTIMENT ANALYSIS (2025-12-23 enhancement)
-        # Enhancement: Analyze comment content to detect hostile/troll behavior
-        # even if user not in whacked_users.db yet (e.g., new trolls, one-time hostiles)
-        #
-        # Use Case: "@mermadicamerican7754: 'Don't come back'" should trigger Tier 0
-        # even though user not yet whacked → Sentiment-based provisional classification
-        #
-        # Flow:
-        #   1. Check hostile patterns → Downgrade Tier 1 → Tier 0 (provisional)
-        #   2. Check positive patterns → Upgrade Tier 1 → Tier 1.5 (moderator candidate)
-        #   3. Provisional classifications require Gemma validation (external step)
+        # TIER 4: SENTIMENT ANALYSIS
         if comment_text:
+            from modules.communication.video_comments.src.m2j_comment_triage import HOSTILE_TROLL_PATTERNS
             comment_lower = comment_text.lower()
-
-            # HOSTILE PATTERNS: Sarcastic, dismissive, or aggressive language
-            # Pattern categories:
-            #   - Dismissal: "don't come back", "go away", "leave"
-            #   - Rejection: "nobody asked", "who cares", "shut up"
-            #   - Aggression: "gtfo", "stfu", "good riddance"
-            #   - Content dismissal: "ridiculous", "fake news" (dismisses video's reporting)
-            #   - Condescension: "lost art", "you people", "wake up"
-            #
-            # FIX (2025-12-30): Added patterns for dismissive sarcasm trolling
-            # Example: "If you keep throwing out ridiculous statements you will get a sarcastic response"
-            # This dismisses legitimate genocide reporting as "ridiculous statements"
             HOSTILE_PATTERNS = [
-                # Dismissal patterns
                 "don't come back", "go away", "leave", "get out", "bye bye",
-                # Rejection patterns
                 "nobody asked", "who cares", "shut up", "who asked",
-                # Aggression patterns
                 "gtfo", "stfu", "good riddance", "piss off", "f off",
-                # Sarcasm used to deflect (hard to detect but common trolling)
                 "so glad", "hope you", "enjoy your", "have fun",
-                # Content dismissal (2025-12-30): Dismisses video's reporting as invalid
                 "ridiculous", "fake news", "propaganda", "lies", "nonsense",
                 "exaggerate", "overreact", "drama queen", "hysterical",
                 "get over it", "move on", "cry more", "snowflake",
-                # Condescension (2025-12-30): Talking down to channel/community
                 "lost art", "you people", "wake up", "educate yourself",
                 "do your research", "think for yourself", "sheep", "sheeple",
-                # Accusatory framing (2025-12-30): Accusing channel of bad faith
                 "throwing out", "spreading", "pushing", "agenda",
+                *HOSTILE_TROLL_PATTERNS,
             ]
 
             # Check for hostile patterns

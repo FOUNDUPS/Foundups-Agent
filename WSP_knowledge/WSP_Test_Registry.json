@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 2022,
+  "total_tests": 2023,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -14522,11 +14522,26 @@
       "description": "Legacy public generation API now delegates to the shared reviewed owner.\n\nRetires direct-provider/forced-template expectations. No service constructors,\ncredentials, network, browser or public effects belong in this selection."
     },
     {
+      "id": "test::modules::communication::video_comments::tests::test_m2j_comment_triage_and_cooldown",
+      "path": "modules/communication/video_comments/tests/test_m2j_comment_triage_and_cooldown.py",
+      "owner": "modules/communication/video_comments",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-video-comments-unit-part-01",
+      "capabilities": [
+        "process"
+      ],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Regression tests for Move2Japan comment cooldown guards, Polymer Member UC resolution & troll mockery."
+    },
+    {
       "id": "test::modules::communication::video_comments::tests::test_move2japan_access",
       "path": "modules/communication/video_comments/tests/test_move2japan_access.py",
       "owner": "modules/communication/video_comments",
       "suite_class": "unit",
-      "shard_id": "modules-communication-video-comments-unit-part-01",
+      "shard_id": "modules-communication-video-comments-unit-part-02",
       "capabilities": [
         "import_path_mutation",
         "logging_configuration"

@@ -425,7 +425,8 @@ class O12DigitalTwinPacer:
                 brk_until = c_disc_until
                 brk_reason = st.get("last_break_reason") or "short"
         else:
-            brk_until = c_until
+            from modules.communication.video_comments.src.m2j_comment_triage import apply_comment_break_cap
+            brk_until = apply_comment_break_cap(c_until, st, now_val)
             brk_reason = st.get("last_break_reason") or "short"
         act, _, wait_sec = evaluate_012_cooldown_decision(
             flags=(1 if enabled else 0) | (2 if live_override else 0),
@@ -522,7 +523,6 @@ class O12DigitalTwinPacer:
                     return {"action": O12_CD_MICRO_PAUSE, "reason": "micro_pause", "on_break": False, "wait_sec": micro, "tokyo_hour": jst_hr}
                 return {"action": O12_CD_WORK, "reason": "active", "on_break": False, "wait_sec": 0.0, "tokyo_hour": jst_hr}
 
-            # Roll discovery-scoped cooldown via Blood WASM without mutating Studio/Comment `on_break_until`
             act, _, wait_sec = evaluate_012_cooldown_decision(
                 flags=1 | 4 | 16,
                 now_sec=int(now_val),

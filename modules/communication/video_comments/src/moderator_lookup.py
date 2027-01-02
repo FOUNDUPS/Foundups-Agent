@@ -242,16 +242,18 @@ class ModeratorLookup:
         self, user_id: Optional[str] = None, username: Optional[str] = None,
     ) -> Tuple[bool, Optional[str]]:
         """Check moderator/delegate status via FoundUps Member Dossier, auto_moderator.db, chat_logs.db, and session logs."""
-        if user_id and str(user_id).strip().startswith("UC"):
-            try:
-                from .foundup_member_dossier import classify_foundup_member_or_delegate
-                dossier = classify_foundup_member_or_delegate(user_id)
-                if dossier is not None:
-                    label = str(username or user_id).strip()
-                    logger.info("[MOD-LOOKUP] ✅ %s (%s): %s", dossier["foundups_role"].upper(), dossier["studio_role"], label)
-                    return (True, label)
-            except Exception:
-                pass
+        try:
+            from .foundup_member_dossier import classify_foundup_member_or_delegate, resolve_member_channel_id
+            resolved_cid = resolve_member_channel_id(
+                user_id, author_handle=username, chat_db_paths=self.chat_db_paths
+            )
+            dossier = classify_foundup_member_or_delegate(resolved_cid or user_id)
+            if dossier is not None:
+                label = str(username or dossier["channel_id"]).strip()
+                logger.info("[MOD-LOOKUP] ✅ %s (%s): %s", dossier["foundups_role"].upper(), dossier["studio_role"], label)
+                return (True, label)
+        except Exception:
+            pass
         if not self.db_available:
             return (False, None)
 
@@ -422,30 +424,7 @@ class ModeratorLookup:
         youtube_service,
         live_chat_id: str
     ) -> int:
-        """
-        Pull moderator list from YouTube API and sync to database.
-
-        USER INSIGHT (2025-12-24): Research YouTube API - pull channel mods directly
-        instead of relying on chat activity to populate database.
-
-        API: GET https://www.googleapis.com/youtube/v3/liveChat/moderators
-        Required: liveChatId, part=snippet
-        Quota: Unknown (likely 1-5 units)
-
-        Args:
-            youtube_service: Authenticated YouTube API service
-            live_chat_id: Live chat ID to pull moderators from
-
-        Returns:
-            Number of moderators synced to database
-
-        Example:
-            >>> from modules.platform_integration.youtube_auth import get_youtube_service
-            >>> service = get_youtube_service()
-            >>> lookup = ModeratorLookup()
-            >>> count = lookup.sync_moderators_from_api(service, live_chat_id)
-            >>> print(f"Synced {count} moderators")
-        """
+        """Pull moderator list from YouTube API (`liveChatModerators.list`) and sync to database."""
         if not self.db_available:
             logger.error("[MOD-LOOKUP] Database unavailable - cannot sync")
             return 0

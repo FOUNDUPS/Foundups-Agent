@@ -318,11 +318,12 @@ def _assert_manifest_digest_pin(generated: dict[str, object]) -> None:
         'modules/gamification/games/geoze/src/sfx_router.py',
         'modules/communication/video_comments/skillz/tars_account_swapper/pre_task_page_guard.py',
         'modules/communication/video_comments/src/foundup_member_dossier.py',
+        'modules/communication/video_comments/src/m2j_comment_triage.py',
         'modules/ai_intelligence/seo_optimizer/src/studio_surface_advisor.py',
         'modules/infrastructure/foundups_vision/src/o12_takeover_detector.py',
     ):
         assert resident_member in generated['required_runtime_files']
-    assert digest == "04f5a8a9bdec91bf4fa74976bd6f78797dd7b8479132460af9dde2aa5a99b161"
+    assert digest == "5d1aa9da6f2d1e9e336cc31bf43ec193b894f975b90364322fb45620ef517a04"
     constants = (
         REPO_ROOT / "extensions/reddog/backend_compatibility_constants.js"
     ).read_text(encoding="utf-8")

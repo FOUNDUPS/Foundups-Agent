@@ -108,8 +108,18 @@ def _resolve_member_base_dir(base_dir: Optional[Path] = None) -> Optional[Path]:
             resolved = (_REPO_ROOT / ".data" / "foundup_members").resolve()
     drive = resolved.drive.upper()
     if drive == "C:":
-        logger.warning("[MEMBER-DOSSIER] Refusing C: drive path (%s); C: is strictly blocked", resolved)
-        return None
+        allow_pytest_tmp = False
+        if "PYTEST_CURRENT_TEST" in os.environ and (
+            base_dir is not None or bool(os.getenv("YT_FOUNDUP_MEMBER_LOG_DIR", "").strip())
+        ):
+            import tempfile
+            try:
+                allow_pytest_tmp = resolved.is_relative_to(Path(tempfile.gettempdir()).resolve())
+            except Exception:
+                allow_pytest_tmp = False
+        if not allow_pytest_tmp:
+            logger.warning("[MEMBER-DOSSIER] Refusing C: drive path (%s); C: is strictly blocked", resolved)
+            return None
     return resolved
 
 
@@ -126,14 +136,15 @@ def parse_copied_studio_mod_channels(raw_text: Optional[str]) -> List[str]:
     return ordered
 
 
-def load_member_delegate_roster(base_dir: Optional[Path] = None) -> Dict[str, Set[str]]:
-    """Load `delegates` (Managing Moderators) and `foundups_members` (Standard Moderators)."""
+def load_member_delegate_roster(base_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """Load `delegates` (Managing Moderators), `foundups_members` (Standard Moderators), and `known_handles`."""
     delegates: Set[str] = set(
         parse_copied_studio_mod_channels(os.getenv("YT_MANAGING_MODERATOR_IDS", ""))
     )
     members: Set[str] = set(DEFAULT_FOUNDUPS_MEMBER_MOD_IDS) | set(
         parse_copied_studio_mod_channels(os.getenv("YT_STANDARD_MODERATOR_IDS", ""))
     )
+    known_handles: Dict[str, str] = {}
     root = _resolve_member_base_dir(base_dir)
     roster_file = (root / "roster.json") if root is not None else None
     if roster_file is not None and roster_file.is_file():
@@ -146,15 +157,25 @@ def load_member_delegate_roster(base_dir: Optional[Path] = None) -> Dict[str, Se
                 members.update(
                     parse_copied_studio_mod_channels(" ".join(str(x) for x in (data.get("standard_moderators") or ())))
                 )
+                raw_handles = data.get("known_handles")
+                if isinstance(raw_handles, dict):
+                    for h_key, h_cid in raw_handles.items():
+                        cid_str = str(h_cid or "").strip()
+                        norm_h = str(h_key or "").strip().lstrip("@").strip().lower()
+                        if norm_h and _CHANNEL_ID_RE.fullmatch(cid_str):
+                            known_handles[norm_h] = cid_str
         except (OSError, ValueError) as exc:
             logger.debug("[MEMBER-DOSSIER] Roster load skipped: %s", exc)
-    return {"delegates": delegates, "foundups_members": members | delegates}
+    all_members = members | delegates
+    known_handles = {k: v for k, v in known_handles.items() if v in all_members}
+    return {"delegates": delegates, "foundups_members": all_members, "known_handles": known_handles}
 
 
 def save_member_delegate_roster(
     *,
     managing_moderators: Iterable[str] = (),
     standard_moderators: Iterable[str] = (),
+    known_handles: Optional[Dict[str, str]] = None,
     source: str = "studio_settings_community_moderation",
     base_dir: Optional[Path] = None,
 ) -> Optional[Path]:
@@ -170,6 +191,14 @@ def save_member_delegate_roster(
         current["foundups_members"]
         | set(parse_copied_studio_mod_channels(" ".join(str(x) for x in standard_moderators)))
     )
+    merged_handles = dict(current.get("known_handles") or {})
+    if isinstance(known_handles, dict):
+        allowed = set(std_mods) | set(delegates)
+        for h_key, h_cid in known_handles.items():
+            norm_h = str(h_key or "").strip().lstrip("@").strip().lower()
+            cid_str = str(h_cid or "").strip()
+            if norm_h and cid_str in allowed:
+                merged_handles[norm_h] = cid_str
     root.mkdir(parents=True, exist_ok=True)
     roster_file = root / "roster.json"
     payload = {
@@ -178,9 +207,58 @@ def save_member_delegate_roster(
         "source": source,
         "managing_moderators": delegates,
         "standard_moderators": std_mods,
+        "known_handles": dict(sorted(merged_handles.items())),
     }
     roster_file.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return roster_file
+
+
+def resolve_member_channel_id(
+    channel_id: Optional[str] = None,
+    *,
+    author_handle: Optional[str] = None,
+    chat_db_paths: Iterable[Path] = (),
+    base_dir: Optional[Path] = None,
+) -> Optional[str]:
+    """Resolve a verified Member/Delegate `UC...` ID directly or unambiguously from known livechat handle."""
+    if isinstance(channel_id, str) and _CHANNEL_ID_RE.fullmatch(channel_id.strip()):
+        cid = channel_id.strip()
+        if classify_foundup_member_or_delegate(cid, base_dir=base_dir) is not None:
+            return cid
+    norm = str(author_handle or "").strip().lstrip("@").strip().lower()
+    if len(norm) < 2 or norm in {"unknown", "n/a", "none"}:
+        return None
+    roster = load_member_delegate_roster(base_dir=base_dir)
+    member_ids: Set[str] = roster["foundups_members"]
+    known_cid = (roster.get("known_handles") or {}).get(norm)
+    if known_cid and known_cid in member_ids:
+        return known_cid
+    import sqlite3
+    compact = norm.replace(" ", "")
+    candidates: Set[str] = set()
+    dbs = list(chat_db_paths) or [
+        _REPO_ROOT / "memory" / "chat_logs.db",
+        _REPO_ROOT / "modules" / "communication" / "livechat" / "memory" / "chat_logs.db",
+    ]
+    for db_p in dbs:
+        if not Path(db_p).is_file():
+            continue
+        try:
+            with sqlite3.connect(f"file:{Path(db_p).resolve().as_posix()}?mode=ro", uri=True, timeout=1.0) as conn:
+                rows = conn.execute(
+                    "SELECT DISTINCT user_id FROM chat_messages "
+                    "WHERE user_id LIKE 'UC%' AND ("
+                    "LOWER(TRIM(REPLACE(username, '@', ''))) = ? "
+                    "OR REPLACE(LOWER(TRIM(REPLACE(username, '@', ''))), ' ', '') = ?)",
+                    (norm, compact),
+                ).fetchall()
+                for (uid,) in rows:
+                    uid_s = str(uid or "").strip()
+                    if uid_s in member_ids:
+                        candidates.add(uid_s)
+        except Exception:
+            continue
+    return next(iter(candidates)) if len(candidates) == 1 else None
 
 
 def classify_foundup_member_or_delegate(
@@ -213,6 +291,15 @@ def is_registered_mod_or_delegate(channel_id: Optional[str], *, base_dir: Option
     return classify_foundup_member_or_delegate(channel_id, base_dir=base_dir) is not None
 
 
+def _cache_verified_member_handle(root: Path, cid: str, author_name: Optional[str]) -> None:
+    norm_h = str(author_name or "").strip().lstrip("@").strip().lower()
+    if len(norm_h) < 2 or norm_h in {"unknown", "n/a", "none"}:
+        return
+    roster = load_member_delegate_roster(base_dir=root)
+    if (roster.get("known_handles") or {}).get(norm_h) != cid:
+        save_member_delegate_roster(known_handles={norm_h: cid}, source="observed_verified_event", base_dir=root)
+
+
 def _append_member_dossier_entry(
     *,
     author_channel_id: Optional[str],
@@ -234,11 +321,9 @@ def _append_member_dossier_entry(
     root = _resolve_member_base_dir(base_dir)
     if root is None:
         return {"captured": False, "reason": "persistence_disabled_in_test_or_c_drive", **membership}
-
     cid = membership["channel_id"]
-    logs_dir = root / "logs"
-    logs_dir.mkdir(parents=True, exist_ok=True)
-    log_path = logs_dir / f"{cid}.jsonl"
+    log_path = root / "logs" / f"{cid}.jsonl"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
     record = {
         "schema": "foundup_member_event.v1",
         "timestamp_utc": _utc_now_iso(),
@@ -258,6 +343,7 @@ def _append_member_dossier_entry(
     try:
         with open(log_path, "a", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        _cache_verified_member_handle(root, cid, author_name)
         return {"captured": True, "log_path": str(log_path), **membership}
     except OSError as exc:
         logger.warning("[MEMBER-DOSSIER] Log write failed for %s: %s", cid, exc)
