@@ -1,5 +1,23 @@
 # HoloIndex Development Roadmap
 
+## [2026-12-02] Proposed fractal HoloIndex discovery and federation
+
+**Status: design backlog only; no runtime implementation or acceptance.** Preserve existing P0 exact-source, quality and RSI gates. Extend deferred P1 multi-repository namespaces in coordination with [F_holoindex federation P1](https://github.com/FOUNDUPS/holoindex/blob/main/ROADMAP.md).
+
+### Intent and ownership
+
+One logical HoloIndex interface, recursively discoverable domain indexes and independently governed stores where justified by scale, isolation or lifecycle. Root routes to code, infrastructure, memory, research and FoundUps; domain nodes can reference project or corpus nodes. The same versioned machine-readable discovery metadata drives agent routing and human drill-down in the Fractal Mall. Reuse [fractal_tile_graph.v1](../modules/foundups/pfmall/fractal_tile_graph.py) and [Mall architecture](../WSP_knowledge/docs/Papers/PFMALL_Fractal_Tile_Elements_Architecture.md); do not introduce a competing Mall graph or memory authority. Inspect existing HoloIndex FoundUp adapter, registry, Brain/Memex and federation contracts before selecting the schema owner.
+
+### Proposed bounded work (WSP 15 PoC -> Prototype -> MVP)
+
+- PoC: read-only inventory and ownership audit; map existing collections and namespace contracts; propose a versioned node descriptor (stable ID, parent/child references, typed cross-links, purpose, source/generation receipt, capabilities, visibility and owner). Project a small synthetic hierarchy into the existing Mall graph. Validate cycle rejection, bounded traversal, deterministic output, missing/stale nodes and principal-only filtering.
+- Prototype: route queries to selected namespaces, with bounded cross-domain fan-out, deduplication and provenance-preserving rank fusion. Benchmark against the existing baseline for recall, MRR, nDCG, p95 latency, resource cost and authorization; retain existing quality floors. Compare logical collections versus physical stores before splitting. No query-time indexing or mutation.
+- MVP: integrate authorized Mall drill-down and the federation publish/query protocol once specified and accepted, independent lifecycle and rollback; validate tenant isolation, exact-source freshness, partial failures and cross-FoundUp discovery. Public projections must not reveal private corpus names, paths, counts or contents. Private historical conversation archives are a candidate pilot only after local inventory, consent/access review and source preservation; never publish raw archives or secrets.
+
+### Acceptance and handoff
+
+WSP 97 evidence review and independent verification required. Documentation PR is not implementation acceptance. No production store migration, model training, local PC access, reindex, or deployment authorized by this entry. Once PC returns, fetch the reviewed branch or merged main, reconcile local state without destructive reset, inspect actual storage and run governed tests. Record measured evidence and exact SHA before claiming readiness.
+
 ## Stored-settings delivery gates — 2026-11-01
 
 The [API contract](INTERFACE.md#stored-chroma-settings-admission--2026-11-01) has corrected local, literal scratch-native and package
