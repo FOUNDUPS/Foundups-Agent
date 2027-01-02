@@ -320,7 +320,7 @@ def _assert_manifest_digest_pin(generated: dict[str, object]) -> None:
         'modules/infrastructure/foundups_vision/src/o12_takeover_detector.py',
     ):
         assert resident_member in generated['required_runtime_files']
-    assert digest == "44ddc53deda7db94d28c1188366b08c50cfd82ae8cf3dd5eb21a21900f9da892"
+    assert digest == "481409456a27d7837352f12789ffddfe6c155cc378a11bd316f2c79ddc2b5509"
     constants = (
         REPO_ROOT / "extensions/reddog/backend_compatibility_constants.js"
     ).read_text(encoding="utf-8")

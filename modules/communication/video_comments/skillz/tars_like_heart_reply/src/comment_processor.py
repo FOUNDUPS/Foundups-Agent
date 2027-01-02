@@ -146,7 +146,7 @@ class CommentProcessor:
     CONTEXTUAL_PROVIDERS = frozenset({"lm_studio", "openrouter"})
     CONTEXTUAL_SKILLS = frozenset({"skill_1", "skill_1_sub", "skill_2", "skill_3"})
     CONTEXTUAL_STRATEGIES = frozenset({
-        "skill_0:grok_greeting", "skill_0:contextual_mockery", "skill_0:whack_a_maga_fallback",
+        "skill_0:grok_greeting", "skill_0:contextual_mockery",
         "skill_2:member_delegate_appreciation",
         "gemma_emoji:heuristic_love", "gemma_emoji:heuristic_funny",
         "gemma_emoji:heuristic_positive", "gemma_emoji:gemma_celebration",
