@@ -26,20 +26,10 @@
       transform: translateY(4px);
       transition: opacity 0.22s ease, transform 0.22s ease;
     }
-    #hud.visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    #hud.hidden-hud {
-      display: none !important;
-    }
-    .badge {
-      color: #91f4cb;
-      letter-spacing: 0.4px;
-    }
-    #cue-label {
-      color: #ffffff;
-    }
+    #hud.visible { opacity: 1; transform: translateY(0); }
+    #hud.hidden-hud { display: none !important; }
+    .badge { color: #91f4cb; letter-spacing: 0.4px; }
+    #cue-label { color: #ffffff; }
     #unlock-btn {
       display: none;
       margin-top: 8px;
@@ -51,9 +41,7 @@
       cursor: pointer;
       font: inherit;
     }
-    #unlock-btn.needed {
-      display: inline-block;
-    }
+    #unlock-btn.needed { display: inline-block; }
   </style>
 </head>
 <body>
@@ -74,6 +62,8 @@
       const paramAmbience = params.has('ambience')
         ? (params.get('ambience') === '1' || params.get('ambience') === 'true')
         : null;
+      const defaultAmbTtlMs = Math.max(1000, Number(params.get('ambience_ttl_ms') || 15000));
+      const maxConsecutiveFetchErrors = 3;
 
       const hud = document.getElementById('hud');
       const cueLabel = document.getElementById('cue-label');
@@ -82,9 +72,12 @@
 
       let initialized = false;
       let lastSeq = 0;
+      let lastGoodPollMs = 0;
+      let consecutiveErrors = 0;
       const seenReceipts = new Set();
       const seenOrder = [];
       const activeVoices = [];
+      const scheduledTimers = [];
       const MAX_OVERLAP = 2;
       let hideTimer = null;
 
@@ -107,6 +100,25 @@
         return true;
       }
 
+      function stopAmbience() {
+        if (ambienceAudio) {
+          try { ambienceAudio.pause(); } catch (_) {}
+          ambienceAudio = null;
+        }
+        currentAmbienceId = null;
+      }
+
+      function stopAllAudio() {
+        while (scheduledTimers.length > 0) {
+          clearTimeout(scheduledTimers.shift());
+        }
+        while (activeVoices.length > 0) {
+          const v = activeVoices.shift();
+          try { v.pause(); } catch (_) {}
+        }
+        stopAmbience();
+      }
+
       function flashHud(text) {
         if (!showHud) return;
         cueLabel.textContent = text;
@@ -117,7 +129,13 @@
 
       function playCue(cueId, volume, delayMs) {
         if (!cueId || paramMuted || volume <= 0) return;
-        setTimeout(async () => {
+        let timerId = null;
+        timerId = setTimeout(async () => {
+          if (timerId !== null) {
+            const tIdx = scheduledTimers.indexOf(timerId);
+            if (tIdx >= 0) scheduledTimers.splice(tIdx, 1);
+          }
+          if (paramMuted) return;
           while (activeVoices.length >= MAX_OVERLAP) {
             const oldest = activeVoices.shift();
             try { oldest.pause(); } catch (_) {}
@@ -142,21 +160,18 @@
             }
           }
         }, Math.max(0, delayMs));
+        scheduledTimers.push(timerId);
       }
 
       function syncAmbience(ambId, pauseAmbience, enabled, volume) {
         const allow = (paramAmbience !== null ? paramAmbience : Boolean(enabled)) && !paramMuted && volume > 0;
         if (!allow || !ambId || pauseAmbience) {
-          if (ambienceAudio) {
-            try { ambienceAudio.pause(); } catch (_) {}
-          }
+          stopAmbience();
           return;
         }
         const ambVol = clampVol(volume * 0.38);
         if (!ambienceAudio || currentAmbienceId !== ambId) {
-          if (ambienceAudio) {
-            try { ambienceAudio.pause(); } catch (_) {}
-          }
+          stopAmbience();
           ambienceAudio = new Audio('web/' + encodeURIComponent(ambId) + '.mp3');
           ambienceAudio.loop = true;
           currentAmbienceId = ambId;
@@ -172,10 +187,21 @@
       function processEvent(ev, fallbackVol, ambienceEnabled) {
         if (!ev || !rememberReceipt(ev.receipt_key)) return;
         const vol = clampVol(paramVolume !== null ? paramVolume : Number(ev.volume ?? fallbackVol ?? 0.55));
-        if (ev.muted || paramMuted || vol <= 0) return;
+        if (ev.muted || paramMuted || vol <= 0) {
+          stopAllAudio();
+          return;
+        }
         const cues = Array.isArray(ev.feedback_cues) ? ev.feedback_cues.slice(0, 3) : [];
         cues.forEach((cueId, idx) => playCue(cueId, vol, idx * 240));
         syncAmbience(ev.ambience_cue, Boolean(ev.pause_ambience), ambienceEnabled, vol);
+      }
+
+      function handlePollFailure(nowMs) {
+        consecutiveErrors += 1;
+        if (consecutiveErrors >= maxConsecutiveFetchErrors ||
+            (lastGoodPollMs > 0 && (nowMs - lastGoodPollMs) > defaultAmbTtlMs)) {
+          stopAllAudio();
+        }
       }
 
       unlockBtn.addEventListener('click', () => {
@@ -188,31 +214,74 @@
       });
 
       async function poll() {
+        const nowMs = Date.now();
         try {
           const sep = eventsUrl.includes('?') ? '&' : '?';
-          const resp = await fetch(eventsUrl + sep + 't=' + Date.now(), { cache: 'no-store' });
-          if (!resp.ok) return;
+          const resp = await fetch(eventsUrl + sep + 't=' + nowMs, { cache: 'no-store' });
+          if (!resp.ok) {
+            handlePollFailure(nowMs);
+            return;
+          }
           const pkt = await resp.json();
+          consecutiveErrors = 0;
+          lastGoodPollMs = nowMs;
           const pktSeq = Number(pkt.seq || 0);
-          const nowMs = Date.now();
+          const ttlMs = Math.max(1000, Number(pkt.ambience_ttl_ms || defaultAmbTtlMs));
+          const pktAgeMs = nowMs - Number(pkt.updated_utc_ms || 0);
           const list = Array.isArray(pkt.recent_events) ? pkt.recent_events : [];
+
+          if (paramMuted || pkt.muted === true || pkt.stop_all === true ||
+              (pkt.active_sink && pkt.active_sink !== 'obs')) {
+            stopAllAudio();
+            lastSeq = pktSeq;
+            initialized = true;
+            return;
+          }
+
+          if (!pkt.ambience_enabled || pktAgeMs > ttlMs) {
+            stopAmbience();
+          }
+
+          if (initialized && pktSeq > 0 && pktSeq < lastSeq) {
+            stopAllAudio();
+            lastSeq = 0;
+          }
 
           if (!initialized) {
             initialized = true;
             const fresh = list.filter((e) => Number(e.emitted_utc_ms || 0) >= (nowMs - 2500));
             lastSeq = pktSeq;
-            fresh.slice(-1).forEach((ev) => processEvent(ev, pkt.volume, pkt.ambience_enabled));
+            if (pktAgeMs <= ttlMs) {
+              fresh.slice(-1).forEach((ev) => processEvent(ev, pkt.volume, pkt.ambience_enabled));
+            }
             return;
           }
           if (pktSeq <= lastSeq) return;
           const pending = list.filter((e) => Number(e.seq || 0) > lastSeq).slice(-3);
           lastSeq = pktSeq;
           pending.forEach((ev) => processEvent(ev, pkt.volume, pkt.ambience_enabled));
-        } catch (_) {}
+        } catch (_) {
+          handlePollFailure(nowMs);
+        }
       }
 
-      setInterval(poll, 350);
-      poll();
+      if (typeof window !== 'undefined' && params.get('test_hook') === '1') {
+        window.__geozeObsSoundboardTest = {
+          poll,
+          stopAllAudio,
+          getState: () => ({
+            lastSeq,
+            consecutiveErrors,
+            activeVoicesCount: activeVoices.length,
+            scheduledCount: scheduledTimers.length,
+            currentAmbienceId,
+            ambiencePaused: ambienceAudio ? Boolean(ambienceAudio.paused) : true,
+          }),
+        };
+      } else {
+        setInterval(poll, 350);
+        poll();
+      }
     })();
   </script>
 </body>

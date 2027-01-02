@@ -1,30 +1,33 @@
 # -*- coding: utf-8 -*-
 """Single-Sink OBS vs PC Speaker Audio Router for `GEOZE` (`GEOZE-ONBOARD-20261212#SFX`).
 
-Guarantees:
-  - Opt-in audio (`GEOZE_SFX_ENABLED=true`, default `"false"`), explicit mute (`GEOZE_SFX_MUTED`),
-    and clamped volume (`GEOZE_SFX_VOLUME` `0.0..1.0`, default `0.55`) without changing OS/stream
-    master volume.
-  - Strictly ONE output sink (`"obs"` OR `"pc_speaker"` OR `"none"`) — ZERO double playback:
-    - `"auto"` (default when enabled): routes to `"obs"` ONLY when OBS Studio is running locally
-      AND a `GEOZE` OBS sink is verified (`GEOZE_SFX_OBS_BROWSER_SOURCE_ACTIVE=true`, fresh
-      heartbeat file, or verified existing `GEOZE_SFX_OBS_INPUT_NAME`); otherwise routes cleanly
-      to `"pc_speaker"` (ideal when `012` streams with a phone while PC runs DAEmon).
-  - Non-interfering OBS policy (`WSP 91`): never creates OBS inputs/scenes and never starts/stops
-    OBS streaming.
-  - Bounded non-blocking `pc_speaker` worker queue (`maxsize=6`), committed-receipt LRU dedupe,
-    on-demand cached `ffmpeg` (`CREATE_NO_WINDOW`) MP3->WAV decoding + PCM16 volume scaling,
-    and strict `C:` drive + sealed-CI (`PYTHON_DOTENV_DISABLED=1`) write guards.
+Software guarantee: per-receipt and cross-transition single-sink arbitration (`obs` XOR `pc_speaker`
+XOR `none`) with epoch-checked speaker queue purge, bounded drain-or-defer on `pc_speaker -> obs`,
+and explicit `stop_all` OBS control packets + ambience TTL on `obs -> pc_speaker` / `mute` / `disable`.
+Physical acoustic output latency/tail remains host-OS/hardware governed (never mutates OS master volume).
 """
 
 from __future__ import annotations
 
-import array, collections, io, json, logging, math, os, queue, shutil, struct
-import subprocess, sys, threading, time, wave
+import collections
+import json
+import logging
+import math
+import os
 from pathlib import Path
+import queue
+import threading
+import time
 from typing import Any, Callable, Deque, Dict, Mapping, Optional, Set, Tuple
 
 from modules.gamification.games.src.obs_detector import is_obs_running
+from .sfx_audio_io import (
+    _OBS_PROBE_CACHE,
+    default_windows_wav_canceller,
+    default_windows_wav_player,
+    materialize_scaled_wav,
+    probe_existing_obs_input_readonly as _probe_existing_obs_input_readonly,
+)
 from .sfx_resolver import (
     SFX_ASSETS_DIR,
     GeozeCuePlan,
@@ -33,8 +36,7 @@ from .sfx_resolver import (
 )
 
 logger = logging.getLogger(__name__)
-CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-DEFAULT_SFX_VOLUME, OBS_HEARTBEAT_TTL_SEC = 0.55, 30.0
+DEFAULT_SFX_VOLUME, OBS_HEARTBEAT_TTL_SEC, DEFAULT_AMBIENCE_TTL_SEC = 0.55, 30.0, 15.0
 MAX_SEEN_RECEIPTS, MAX_RECENT_OBS_EVENTS = 512, 16
 
 
@@ -64,120 +66,20 @@ def _resolve_sfx_data_dir(explicit_dir: Optional[Path] = None) -> Tuple[Path, bo
     return Path(__file__).resolve().parents[5] / "data" / "geoze_sfx", False
 
 
-def _default_windows_wav_player(wav_path: Path) -> bool:
-    if sys.platform != "win32":
-        return False
-    import winsound
-
-    winsound.PlaySound(str(wav_path), winsound.SND_FILENAME | winsound.SND_NODEFAULT)
-    return True
-
-
-def _scale_pcm16_wav_bytes(src_wav_bytes: bytes, volume: float) -> bytes:
-    gain = max(0.0, min(1.0, float(volume)))
-    if gain >= 0.995:
-        return src_wav_bytes
-    with wave.open(io.BytesIO(src_wav_bytes), "rb") as rf:
-        nch, sw, fr, raw = rf.getnchannels(), rf.getsampwidth(), rf.getframerate(), rf.readframes(rf.getnframes())
-    if sw != 2:
-        return src_wav_bytes
-    samples = array.array("h")
-    samples.frombytes(raw)
-    if sys.byteorder != "little":
-        samples.byteswap()
-    for i in range(len(samples)):
-        samples[i] = max(-32767, min(32767, int(samples[i] * gain)))
-    if sys.byteorder != "little":
-        samples.byteswap()
-    out = io.BytesIO()
-    with wave.open(out, "wb") as wf:
-        wf.setnchannels(nch)
-        wf.setsampwidth(2)
-        wf.setframerate(fr)
-        wf.writeframes(samples.tobytes())
-    return out.getvalue()
-
-
-def _build_fallback_foley_wav_bytes(cue_id: str, volume: float, sample_rate: int = 24000) -> bytes:
-    gain = max(0.02, min(1.0, float(volume))) * 0.45
-    seed = sum((idx + 1) * ord(ch) for idx, ch in enumerate(cue_id))
-    base_hz, n_samples, frames = 220.0 + float(seed % 440), int(sample_rate * 0.14), bytearray()
-    for i in range(n_samples):
-        prog = i / max(1, n_samples)
-        env = math.exp(-5.0 * prog) * min(1.0, i / (0.005 * sample_rate + 1))
-        val = math.sin(2.0 * math.pi * (base_hz + 60.0 * (1.0 - prog)) * (i / sample_rate)) * env * gain
-        frames.extend(struct.pack("<h", max(-32767, min(32767, int(val * 32767)))))
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sample_rate)
-        wf.writeframes(bytes(frames))
-    return buf.getvalue()
-
-
-_OBS_PROBE_CACHE: Dict[str, Tuple[float, bool]] = {}
-_OBS_PROBE_TTL_SEC = 12.0
-_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
-
-
-def _probe_existing_obs_input_readonly(input_name: str) -> bool:
-    """Read-only local loopback check that an explicit named OBS input exists (NEVER mutates OBS)."""
-    target = (input_name or "").strip()
-    if not target:
-        return False
-    now_mono = time.monotonic()
-    cached = _OBS_PROBE_CACHE.get(target)
-    if cached is not None and (now_mono - cached[0]) < _OBS_PROBE_TTL_SEC:
-        return cached[1]
-    ws = None
-    found = False
-    try:
-        from modules.platform_integration.antifafm_broadcaster.src import obs_controller as obs_mod
-        from modules.platform_integration.antifafm_broadcaster.src.obs_logging_guard import install_obs_logging_guard
-
-        if obs_mod.OBS_CLIENT is None or getattr(obs_mod, "obs", None) is None:
-            return False
-        ctrl = obs_mod.OBSController()
-        host = str(getattr(ctrl, "host", "") or "").strip().lower()
-        if host not in _LOOPBACK_HOSTS:
-            return False
-        install_obs_logging_guard()
-        ws = obs_mod.obs.ReqClient(host=ctrl.host, port=ctrl.port, password=ctrl.password, timeout=1.0)
-        res = ws.get_input_list()
-        found = target in {str(inp.get("inputName", "")).strip() for inp in getattr(res, "inputs", ())}
-        _OBS_PROBE_CACHE[target] = (now_mono, found)
-        return found
-    except Exception:
-        _OBS_PROBE_CACHE[target] = (now_mono, False)
-        return False
-    finally:
-        if ws is not None and hasattr(ws, "disconnect"):
-            try:
-                ws.disconnect()
-            except Exception:
-                pass
-
-
 class GeozeSfxRouter:
-    """Bounded, opt-in, single-sink (`obs` XOR `pc_speaker`) sound router for `GEOZE`."""
+    """Bounded, opt-in, transition-safe single-sink (`obs` XOR `pc_speaker`) sound router."""
 
     def __init__(
-        self,
-        *,
-        data_dir: Optional[Path] = None,
-        sfx_assets_dir: Optional[Path] = None,
-        wav_dir: Optional[Path] = None,
-        enabled: Optional[bool] = None,
-        muted: Optional[bool] = None,
-        volume: Optional[float] = None,
-        sink_mode: Optional[str] = None,
-        ambience_enabled: Optional[bool] = None,
-        allow_in_tests: bool = False,
+        self, *, data_dir: Optional[Path] = None, sfx_assets_dir: Optional[Path] = None,
+        wav_dir: Optional[Path] = None, enabled: Optional[bool] = None, muted: Optional[bool] = None,
+        volume: Optional[float] = None, sink_mode: Optional[str] = None,
+        ambience_enabled: Optional[bool] = None, allow_in_tests: bool = False,
         speaker_player: Optional[Callable[[Path], bool]] = None,
+        speaker_canceller: Optional[Callable[[], None]] = None,
         obs_running_fn: Optional[Callable[[], bool]] = None,
         obs_verified_fn: Optional[Callable[[], bool]] = None,
-        max_queue_size: int = 6,
+        max_queue_size: int = 6, transition_drain_sec: float = 0.35,
+        ambience_ttl_sec: float = DEFAULT_AMBIENCE_TTL_SEC,
     ) -> None:
         self._explicit_data_arg = data_dir is not None
         self._data_dir, self._explicit_data = _resolve_sfx_data_dir(data_dir)
@@ -186,15 +88,21 @@ class GeozeSfxRouter:
         self._enabled_override, self._muted_override = enabled, muted
         self._volume_override, self._sink_override = volume, sink_mode
         self._ambience_override, self._allow_in_tests = ambience_enabled, allow_in_tests
-        self._speaker_player = speaker_player or _default_windows_wav_player
+        self._speaker_player = speaker_player or default_windows_wav_player
+        self._speaker_canceller = speaker_canceller or default_windows_wav_canceller
         self._obs_running_fn, self._obs_verified_fn = obs_running_fn, obs_verified_fn
+        self._transition_drain_sec = max(0.0, float(transition_drain_sec))
+        self._ambience_ttl_sec = max(1.0, float(ambience_ttl_sec))
 
         self._lock = threading.Lock()
         self._seen_order: Deque[str] = collections.deque(maxlen=MAX_SEEN_RECEIPTS)
         self._seen_set: Set[str] = set()
-        self._obs_seq = 0
+        self._obs_seq, self._obs_stream_live = 0, False
         self._recent_obs_events: Deque[Dict[str, Any]] = collections.deque(maxlen=MAX_RECENT_OBS_EVENTS)
-        self._queue: "queue.Queue[Optional[Tuple[Tuple[str, ...], float]]]" = queue.Queue(maxsize=max_queue_size)
+        self._queue: "queue.Queue[Optional[Tuple[Tuple[str, ...], float, int]]]" = queue.Queue(maxsize=max_queue_size)
+        self._speaker_epoch, self._speaker_was_started = 0, False
+        self._speaker_idle_event = threading.Event()
+        self._speaker_idle_event.set()
         self._stop_event = threading.Event()
         self._worker: Optional[threading.Thread] = None
         self._emitted_obs_count = self._emitted_speaker_count = self._dropped_count = 0
@@ -225,6 +133,19 @@ class GeozeSfxRouter:
 
     def is_ambience_enabled(self) -> bool:
         return bool(self._ambience_override) if self._ambience_override is not None else _truthy(os.getenv("GEOZE_SFX_AMBIENCE_ENABLED"), False)
+
+    def set_muted(self, muted: bool) -> Dict[str, Any]:
+        self._muted_override = bool(muted)
+        return self.stop_all_audio(reason="muted") if self._muted_override else {"stopped": False}
+
+    def set_enabled(self, enabled: bool) -> Dict[str, Any]:
+        self._enabled_override = bool(enabled)
+        return self.stop_all_audio(reason="disabled") if not self._enabled_override else {"stopped": False}
+
+    def set_sink_mode(self, sink_mode: Optional[str]) -> None:
+        self._sink_override = sink_mode
+        sink, reason = self.resolve_active_sink()
+        self._reconcile_sink_transition(sink, reason)
 
     def _is_obs_running_now(self) -> bool:
         if self._obs_running_fn is not None:
@@ -272,9 +193,72 @@ class GeozeSfxRouter:
         return ("none", "invalid_sink_mode", obs_up, obs_ok)
 
     def resolve_active_sink(self) -> Tuple[str, str]:
-        """Select strictly ONE output sink: `'obs'`, `'pc_speaker'`, or `'none'`."""
         sink, reason, _, _ = self._evaluate_sink_and_obs()
         return (sink, reason)
+
+    def _stop_speaker_sink(self, drain_timeout: float) -> bool:
+        with self._lock:
+            self._speaker_epoch += 1
+            was_started = self._speaker_was_started
+            self._speaker_was_started = False
+        drained_items = 0
+        while True:
+            try:
+                item = self._queue.get_nowait()
+            except queue.Empty:
+                break
+            self._queue.task_done()
+            if item is None:
+                try:
+                    self._queue.put_nowait(None)
+                except queue.Full:
+                    pass
+                break
+            drained_items += 1
+        if drained_items:
+            with self._lock:
+                self._dropped_count += drained_items
+        if was_started or not self._speaker_idle_event.is_set():
+            try:
+                self._speaker_canceller()
+            except Exception:
+                pass
+        return bool(self._speaker_idle_event.wait(timeout=max(0.0, drain_timeout)))
+
+    def _publish_obs_stop_packet(self, active_sink: str, reason: str) -> bool:
+        with self._lock:
+            if not self._obs_stream_live:
+                return False
+            self._obs_stream_live = False
+            self._obs_seq += 1
+            seq = self._obs_seq
+            self._recent_obs_events.clear()
+        root, now_ms = self._validate_writable_data_dir(), int(time.time() * 1000)
+        packet = {
+            "schema": "geoze_sfx_obs_events.v1", "seq": seq, "active_sink": active_sink,
+            "muted": bool(self.is_muted() or active_sink == "none"), "stop_all": True,
+            "stop_reason": reason, "volume": 0.0, "ambience_enabled": False,
+            "ambience_ttl_ms": int(self._ambience_ttl_sec * 1000), "updated_utc_ms": now_ms,
+            "recent_events": [],
+        }
+        out_path, tmp_path = root / "obs_events.json", root / f".tmp_obs_stop_{threading.get_ident()}.json"
+        tmp_path.write_text(json.dumps(packet, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp_path, out_path)
+        return True
+
+    def _reconcile_sink_transition(self, target_sink: str, reason: str) -> Tuple[bool, str]:
+        if target_sink != "pc_speaker":
+            drained = self._stop_speaker_sink(self._transition_drain_sec if target_sink == "obs" else 0.05)
+            if target_sink == "obs" and not drained:
+                return (False, "deferred_speaker_draining")
+        if target_sink != "obs":
+            self._publish_obs_stop_packet(target_sink, reason)
+        return (True, reason)
+
+    def stop_all_audio(self, *, reason: str = "manual_stop") -> Dict[str, Any]:
+        spk_drained = self._stop_speaker_sink(self._transition_drain_sec)
+        obs_stopped = self._publish_obs_stop_packet("none", reason)
+        return {"stopped": True, "speaker_drained": spk_drained, "obs_stop_published": obs_stopped}
 
     def _claim_receipt_once(self, dedupe_key: str) -> bool:
         with self._lock:
@@ -287,39 +271,9 @@ class GeozeSfxRouter:
             return True
 
     def _materialize_scaled_wav(self, cue_id: str, volume: float) -> Path:
-        cache_dir = self._validate_writable_data_dir() / "wav_cache"
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        vol_bucket = max(1, min(100, int(round(volume * 100))))
-        scaled_path = cache_dir / f"{cue_id}_v{vol_bucket:03d}.wav"
-        if scaled_path.is_file() and scaled_path.stat().st_size > 44:
-            return scaled_path
-
-        base_wav = cache_dir / f"{cue_id}_base.wav"
-        if not (base_wav.is_file() and base_wav.stat().st_size > 44):
-            env_wav = os.getenv("GEOZE_SFX_WAV_DIR", "").strip()
-            wav_src = self._wav_dir_override or (Path(env_wav) if env_wav else None)
-            if wav_src is not None and (wav_src / f"{cue_id}.wav").is_file():
-                shutil.copyfile(wav_src / f"{cue_id}.wav", base_wav)
-            else:
-                mp3_path, ffmpeg_bin, decoded = self._assets_dir / "web" / f"{cue_id}.mp3", shutil.which("ffmpeg"), False
-                if ffmpeg_bin and mp3_path.is_file():
-                    tmp_wav = cache_dir / f".tmp_{cue_id}_{threading.get_ident()}.wav"
-                    proc = subprocess.run(
-                        [ffmpeg_bin, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(mp3_path), "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(tmp_wav)],
-                        capture_output=True, timeout=8, check=False, creationflags=CREATE_NO_WINDOW,
-                    )
-                    if proc.returncode == 0 and tmp_wav.is_file() and tmp_wav.stat().st_size > 44:
-                        os.replace(tmp_wav, base_wav)
-                        decoded = True
-                    else:
-                        tmp_wav.unlink(missing_ok=True)
-                if not decoded:
-                    base_wav.write_bytes(_build_fallback_foley_wav_bytes(cue_id, 1.0))
-
-        tmp_scaled = cache_dir / f".tmp_scaled_{cue_id}_{vol_bucket}_{threading.get_ident()}.wav"
-        tmp_scaled.write_bytes(_scale_pcm16_wav_bytes(base_wav.read_bytes(), volume))
-        os.replace(tmp_scaled, scaled_path)
-        return scaled_path
+        return materialize_scaled_wav(
+            self._validate_writable_data_dir(), self._assets_dir, cue_id, volume, self._wav_dir_override,
+        )
 
     def _ensure_speaker_worker(self) -> None:
         with self._lock:
@@ -328,6 +282,37 @@ class GeozeSfxRouter:
             self._stop_event.clear()
             self._worker = threading.Thread(target=self._speaker_loop, name="geoze-sfx-pc-speaker", daemon=True)
             self._worker.start()
+
+    def _speaker_cue_allowed(self, item_epoch: int) -> bool:
+        if self._stop_event.is_set():
+            return False
+        with self._lock:
+            if item_epoch != self._speaker_epoch:
+                return False
+        return self.resolve_active_sink()[0] == "pc_speaker"
+
+    def _play_single_speaker_cue(self, cue_id: str, vol: float, item_epoch: int) -> bool:
+        if not self._speaker_cue_allowed(item_epoch):
+            with self._lock:
+                self._dropped_count += 1
+            return False
+        eff_vol = min(vol, self.get_volume())
+        if eff_vol <= 0.0:
+            return False
+        wav_p = self._materialize_scaled_wav(cue_id, eff_vol)
+        if not self._speaker_cue_allowed(item_epoch):
+            return False
+        self._speaker_idle_event.clear()
+        try:
+            with self._lock:
+                self._speaker_was_started = True
+            if self._speaker_player(wav_p) and self._speaker_cue_allowed(item_epoch):
+                with self._lock:
+                    self._emitted_speaker_count += 1
+                return True
+        finally:
+            self._speaker_idle_event.set()
+        return False
 
     def _speaker_loop(self) -> None:
         while not self._stop_event.is_set():
@@ -338,14 +323,11 @@ class GeozeSfxRouter:
             if item is None:
                 self._queue.task_done()
                 break
-            cues, vol = item
+            cues, vol, item_epoch = item
             try:
                 for cue_id in cues:
-                    if self._stop_event.is_set():
+                    if not self._play_single_speaker_cue(cue_id, vol, item_epoch):
                         break
-                    if self._speaker_player(self._materialize_scaled_wav(cue_id, vol)):
-                        with self._lock:
-                            self._emitted_speaker_count += 1
             except Exception as exc:
                 logger.debug("[GEOZE-SFX] PC speaker cue skipped (%s)", type(exc).__name__)
             finally:
@@ -355,17 +337,16 @@ class GeozeSfxRouter:
         cues = plan.feedback_cues
         if not cues:
             return {"emitted": False, "sink": "pc_speaker", "reason": "silent_event", "cues": ()}
+        with self._lock:
+            epoch = self._speaker_epoch
         if blocking:
-            played = sum(1 for cid in cues if self._speaker_player(self._materialize_scaled_wav(cid, volume)))
-            with self._lock:
-                self._emitted_speaker_count += played
+            played = sum(1 for cid in cues if self._play_single_speaker_cue(cid, volume, epoch))
             return {"emitted": played > 0, "sink": "pc_speaker", "cues": cues, "played_clips": played}
-
         self._ensure_speaker_worker()
         if self._queue.qsize() >= 2 and len(cues) > 1:
             cues = cues[:1]
         try:
-            self._queue.put_nowait((cues, volume))
+            self._queue.put_nowait((cues, volume, epoch))
         except queue.Full:
             try:
                 evicted = self._queue.get_nowait()
@@ -375,7 +356,7 @@ class GeozeSfxRouter:
                     return {"emitted": False, "sink": "pc_speaker", "reason": "shutting_down", "cues": ()}
                 with self._lock:
                     self._dropped_count += 1
-                self._queue.put_nowait((cues[:1], volume))
+                self._queue.put_nowait((cues[:1], volume, epoch))
             except Exception:
                 with self._lock:
                     self._dropped_count += 1
@@ -389,6 +370,7 @@ class GeozeSfxRouter:
         with self._lock:
             self._obs_seq += 1
             seq = self._obs_seq
+            self._obs_stream_live = True
             self._recent_obs_events.append({
                 "seq": seq, "receipt_key": plan.receipt_key, "turn_version": plan.turn_version,
                 "event_id": plan.event_id, "event_symbol": plan.event_symbol,
@@ -398,41 +380,37 @@ class GeozeSfxRouter:
                 "muted": False, "emitted_utc_ms": now_ms,
             })
             packet = {
-                "schema": "geoze_sfx_obs_events.v1", "seq": seq, "volume": round(volume, 3),
-                "ambience_enabled": self.is_ambience_enabled(), "updated_utc_ms": now_ms,
-                "recent_events": list(self._recent_obs_events),
+                "schema": "geoze_sfx_obs_events.v1", "seq": seq, "active_sink": "obs",
+                "muted": False, "stop_all": False, "volume": round(volume, 3),
+                "ambience_enabled": self.is_ambience_enabled(),
+                "ambience_ttl_ms": int(self._ambience_ttl_sec * 1000),
+                "updated_utc_ms": now_ms, "recent_events": list(self._recent_obs_events),
             }
             self._emitted_obs_count += 1
-
         out_path, tmp_path = root / "obs_events.json", root / f".tmp_obs_events_{threading.get_ident()}.json"
         tmp_path.write_text(json.dumps(packet, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         os.replace(tmp_path, out_path)
         return {"emitted": True, "sink": "obs", "seq": seq, "cues": plan.feedback_cues, "obs_events_path": str(out_path)}
 
     def emit_committed_turn(
-        self,
-        *,
-        receipt_key: str,
-        turn_version: int,
-        prev_state: Optional[Mapping[str, Any]],
-        new_state: Optional[Mapping[str, Any]],
-        meta: Optional[Mapping[str, Any]],
-        blocking: bool = False,
+        self, *, receipt_key: str, turn_version: int, prev_state: Optional[Mapping[str, Any]],
+        new_state: Optional[Mapping[str, Any]], meta: Optional[Mapping[str, Any]], blocking: bool = False,
     ) -> Dict[str, Any]:
-        """Resolve and emit audio for one committed `GEOZE` turn onto at most ONE sink."""
         plan = resolve_committed_turn_cues(
             receipt_key=receipt_key, turn_version=turn_version, prev_state=prev_state,
             new_state=new_state, meta=meta, ambience_enabled=self.is_ambience_enabled(),
             manifest=load_geoze_sfx_manifest(self._assets_dir / "manifest.json"),
         )
         sink, sink_reason = self.resolve_active_sink()
+        ready, trans_reason = self._reconcile_sink_transition(sink, sink_reason)
         if sink == "none":
             return {"emitted": False, "sink": "none", "reason": sink_reason, "cues": plan.feedback_cues}
+        if not ready:
+            return {"emitted": False, "sink": sink, "reason": trans_reason, "cues": ()}
         if not plan.has_audible_feedback and not (sink == "obs" and self.is_ambience_enabled()):
             return {"emitted": False, "sink": sink, "reason": "silent_event", "cues": ()}
         if not self._claim_receipt_once(f"{receipt_key}#v{turn_version}"):
             return {"emitted": False, "sink": sink, "reason": "duplicate_receipt", "cues": ()}
-
         vol = self.get_volume()
         return self._dispatch_obs(plan, vol) if sink == "obs" else self._dispatch_pc_speaker(plan, vol, blocking=blocking)
 
@@ -449,6 +427,7 @@ class GeozeSfxRouter:
 
     def shutdown(self, timeout: float = 2.0) -> None:
         self._stop_event.set()
+        self.stop_all_audio(reason="shutdown")
         with self._lock:
             worker = self._worker
         if worker and worker.is_alive():
