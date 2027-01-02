@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 2013,
+  "total_tests": 2015,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -4556,6 +4556,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "ricDAE Normalization Test Suite\n\nTests for research data normalization including:\n- Metadata schema validation\n- Deduplication logic\n- Data format standardization\n- Error handling for malformed data\n\nWSP 5: [GREATER_EQUAL]90% coverage target\nWSP 6: Auditable test execution"
+    },
+    {
+      "id": "test::modules::ai_intelligence::seo_optimizer::tests::test_seo_optimizer_blood",
+      "path": "modules/ai_intelligence/seo_optimizer/tests/test_seo_optimizer_blood.py",
+      "owner": "modules/ai_intelligence/seo_optimizer",
+      "suite_class": "unit",
+      "shard_id": "modules-ai-intelligence-seo-optimizer-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Unit, Integration & Blood v0.0.26 WASM Differential Parity Tests for `seo_optimizer`."
     },
     {
       "id": "test::modules::ai_intelligence::social_media_dae::tests::test_social_media_dae",
@@ -18731,6 +18744,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Unit tests for confidence scoring hook.\n\nTests WSP 97 compliance: verified_fact, high_confidence_inference,\nlow_confidence_inference, unknown classification."
+    },
+    {
+      "id": "test::modules::gamification::games::tests::test_blood_arcade_games",
+      "path": "modules/gamification/games/tests/test_blood_arcade_games.py",
+      "owner": "modules/gamification/games",
+      "suite_class": "unit",
+      "shard_id": "modules-gamification-games-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Blood v0.0.26 WASM Differential Parity & LiveChat 7-Game Arcade Suite Tests."
     },
     {
       "id": "test::modules::gamification::games::tests::test_checkers_engine",

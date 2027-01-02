@@ -311,35 +311,30 @@ Give a brief category and a few mood/genre topics only.""",
         return cleaned[:120]
 
     @classmethod
-    def _build_video_prompt(cls, title: str, video_id: str) -> str:
-        """
-        Build a SINGLE-LINE creator prompt that NAMES the exact video (title + video id +
-        studio URL) and requests a CLEAN JSON index without trigger imperatives.
-        """
-        safe_title = cls._sanitize_title_for_ask_prompt(title)
-        title_clause = f'titled "{safe_title}" ' if safe_title else ""
+    def _build_video_prompt(cls, title: str, video_id: str, *, on_video_page: bool = True) -> str:
+        """Build a concise single-line JSON indexing prompt (context-implicit when on /video/<id>/edit)."""
+        _ = cls._sanitize_title_for_ask_prompt(title) if on_video_page else None
+        target_clause = (
+            "this open video"
+            if on_video_page
+            else f'my video {(f"titled {chr(34)}{cls._sanitize_title_for_ask_prompt(title)}{chr(34)} " if cls._sanitize_title_for_ask_prompt(title) else "")}(video id {video_id})'
+        )
         return (
-            f"Please help me review my video {title_clause}(video id {video_id}, "
-            f"studio.youtube.com/video/{video_id}) using only this clip. "
-            "Summarize its factual high-intent searchable topic terms grounded in the video's actual content, "
-            "suggest one clear, accurate search-friendly title up to 100 characters "
-            "(replacing any raw date, filename, or 'Highlight' / 'is live' label — never use the word Highlight or Highlights in suggested_title, with no URLs), "
-            "and draft a short 2-sentence viewer description "
-            "hook in the first 160 characters grounded strictly in this video (no URLs), plus real chapter timestamps starting at 0:00. "
-            f'Please format the summary as this JSON index: {{"source_video_id":"{video_id}",'
-            '"content_category":"...","topics":["..."],"suggested_title":"...","viewer_description":"...",'
+            f"SEO-index {target_clause}: list factual searchable topic terms, one search-friendly title <=95 chars "
+            "(no URLs; never use the word Highlight or Highlights), a 2-sentence viewer description hook (no URLs), "
+            f'and 0:00 timestamps in JSON: {{"source_video_id":"{video_id}","content_category":"...",'
+            '"topics":["..."],"suggested_title":"...","viewer_description":"...",'
             '"segments":[{"time":"0:00","topic":"...","summary":"..."}]}'
         )
 
     @staticmethod
     def _build_gentle_video_prompt(video_id: str) -> str:
-        """Title-free creator fallback prompt used once if a raw video title trips Ask Studio's input filter."""
+        """Concise context-implicit fallback prompt if Ask Studio declines the initial query."""
         return (
-            f"Could you summarize the spoken topics and key timestamps starting at 0:00 for my video "
-            f"(video id {video_id}, studio.youtube.com/video/{video_id}), along with a clear search-friendly "
-            "title idea up to 100 characters (never using the word Highlight or Highlights) and a brief 2-sentence viewer description (no URLs)? "
-            f'Please share it in JSON format: {{"source_video_id":"{video_id}",'
-            '"content_category":"...","topics":["..."],"suggested_title":"...","viewer_description":"...",'
+            "Summarize spoken topics, 0:00 timestamps, a search-friendly title <=95 chars "
+            "(never using the word Highlight or Highlights), and a 2-sentence description (no URLs) in JSON: "
+            f'{{"source_video_id":"{video_id}","content_category":"...","topics":["..."],'
+            '"suggested_title":"...","viewer_description":"...",'
             '"segments":[{"time":"0:00","topic":"...","summary":"..."}]}'
         )
 

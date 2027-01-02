@@ -1,0 +1,410 @@
+/// Zero-capability (`caps: []`) Blood LiveChat Arcade Engines:
+///   1. Tic-Tac-Toe (`ttt`): 2-bit-per-cell packed `u32` + unbeatable Minimax AI
+///   2. Connect-4 (`c4`): 7x6 84-bit `(lo_u64, hi_u32)` gravity board + 4-ply Alpha-Beta AI
+///   3. Othello / Reversi (`othello`): 64-bit `(white_u64, black_u64)` bitboard + Corner AI
+///   4. 21-Stones Nim (`nim`): optimal `mod 4` duel engine
+///   5. Rock-Paper-Scissors (`rps`): Markov pattern-counter AI
+namespace games_kernel
+
+// ── 1. Tic-Tac-Toe (9 cells * 2 bits in `u32`: 0=empty, 1=X, 2=O) ─────────────
+
+pub fn ttt_get(board: u32, cell: u32) -> u32 {
+    (board >> (cell * 2)) & 3
+}
+
+pub fn ttt_set(board: u32, cell: u32, player: u32) -> u32 {
+    let shift: u32 = cell * 2
+    let clear_mask: u32 = 0xffff_ffff ^ (3u32 << shift)
+    (board & clear_mask) | ((player & 3) << shift)
+}
+
+pub fn ttt_check_winner(board: u32) -> u32 {
+    let lines: [u32; 24] = [
+        0, 1, 2,  3, 4, 5,  6, 7, 8,
+        0, 3, 6,  1, 4, 7,  2, 5, 8,
+        0, 4, 8,  2, 4, 6,
+    ]
+    let i: u64 = 0
+    while i < 8 {
+        let a: u32 = ttt_get(board, lines[i * 3])
+        if a != 0 && a == ttt_get(board, lines[i * 3 + 1]) && a == ttt_get(board, lines[i * 3 + 2]) {
+            return a
+        }
+        i += 1
+    }
+    let c: u32 = 0
+    while c < 9 {
+        if ttt_get(board, c) == 0 {
+            return 0 // ongoing
+        }
+        c += 1
+    }
+    3 // draw
+}
+
+priv fn ttt_minimax(board: u32, turn: u32, ai: u32, depth: i32) -> i32 {
+    let w: u32 = ttt_check_winner(board)
+    if w == ai {
+        return 100 - depth
+    }
+    if w == 3 {
+        return 0
+    }
+    if w != 0 {
+        return depth - 100
+    }
+    let opp: u32 = if turn == 1 { 2 } else { 1 }
+    let maximizing: bool = turn == ai
+    let best: i32 = if maximizing { -1000 } else { 1000 }
+    let c: u32 = 0
+    while c < 9 {
+        if ttt_get(board, c) == 0 {
+            let nb: u32 = ttt_set(board, c, turn)
+            let sc: i32 = ttt_minimax(nb, opp, ai, depth + 1)
+            if maximizing {
+                if sc > best { best = sc }
+            } else {
+                if sc < best { best = sc }
+            }
+        }
+        c += 1
+    }
+    best
+}
+
+/// Returns `0` if illegal; else `((status & 0xff) << 24) | new_board`
+/// where `status`: `1 = ongoing`, `2 = X wins`, `3 = O wins`, `4 = draw`.
+@export("games_ttt_step")
+pub fn games_ttt_step(board: u32, cell: u32, player: u32) -> u32 {
+    if cell >= 9 || (player != 1 && player != 2) || ttt_get(board, cell) != 0 {
+        return 0
+    }
+    let nb: u32 = ttt_set(board, cell, player)
+    let w: u32 = ttt_check_winner(nb)
+    let status: u32 = if w == 0 { 1 } else if w == 1 { 2 } else if w == 2 { 3 } else { 4 }
+    (status << 24) | (nb & 0x00ff_ffff)
+}
+
+pub fn ttt_best_move(board: u32, ai: u32) -> u32 {
+    if ai != 1 && ai != 2 {
+        return 9
+    }
+    let opp: u32 = if ai == 1 { 2 } else { 1 }
+    let order: [u32; 9] = [4, 0, 2, 6, 8, 1, 3, 5, 7]
+    let best_cell: u32 = 9
+    let best_score: i32 = -10000
+    let idx: u64 = 0
+    while idx < 9 {
+        let c: u32 = order[idx]
+        if ttt_get(board, c) == 0 {
+            let sc: i32 = ttt_minimax(ttt_set(board, c, ai), opp, ai, 0)
+            if sc > best_score {
+                best_score = sc
+                best_cell = c
+            }
+        }
+        idx += 1
+    }
+    best_cell
+}
+
+@export("games_ttt_ai_move")
+pub fn games_ttt_ai_move(board: u32, ai: u32) -> u32 {
+    ttt_best_move(board, ai)
+}
+
+// ── 2. Connect-4 (7 cols x 6 rows = 42 cells * 2 bits -> `lo: u64` cells 0..31, `hi: u32` cells 32..41)
+
+pub fn c4_get(lo: u64, hi: u32, row: u32, col: u32) -> u32 {
+    let idx: u32 = row * 7 + col
+    if idx < 32 {
+        ((lo >> (idx * 2).to_u64()) & 3).to_u32()
+    } else {
+        (hi >> ((idx - 32) * 2)) & 3
+    }
+}
+
+pub fn c4_set_lo(lo: u64, idx: u32, p: u32) -> u64 {
+    if idx >= 32 {
+        lo
+    } else {
+        let sh: u64 = (idx * 2).to_u64()
+        let clear_mask: u64 = 0xffff_ffff_ffff_ffff ^ (3u64 << sh)
+        (lo & clear_mask) | ((p.to_u64() & 3) << sh)
+    }
+}
+
+pub fn c4_set_hi(hi: u32, idx: u32, p: u32) -> u32 {
+    if idx < 32 {
+        hi
+    } else {
+        let sh: u32 = (idx - 32) * 2
+        let clear_mask: u32 = 0xffff_ffff ^ (3u32 << sh)
+        (hi & clear_mask) | ((p & 3) << sh)
+    }
+}
+
+pub fn c4_find_drop_row(lo: u64, hi: u32, col: u32) -> u32 {
+    if col >= 7 {
+        return 6
+    }
+    let r: u32 = 0
+    while r < 6 {
+        if c4_get(lo, hi, r, col) == 0 {
+            return r
+        }
+        r += 1
+    }
+    6
+}
+
+pub fn c4_check_winner(lo: u64, hi: u32) -> u32 {
+    let r: u32 = 0
+    let has_empty: bool = false
+    while r < 6 {
+        let c: u32 = 0
+        while c < 7 {
+            let p: u32 = c4_get(lo, hi, r, c)
+            if p == 0 {
+                has_empty = true
+            } else {
+                if c + 3 < 7
+                    && c4_get(lo, hi, r, c + 1) == p
+                    && c4_get(lo, hi, r, c + 2) == p
+                    && c4_get(lo, hi, r, c + 3) == p {
+                    return p
+                }
+                if r + 3 < 6
+                    && c4_get(lo, hi, r + 1, c) == p
+                    && c4_get(lo, hi, r + 2, c) == p
+                    && c4_get(lo, hi, r + 3, c) == p {
+                    return p
+                }
+                if r + 3 < 6 && c + 3 < 7
+                    && c4_get(lo, hi, r + 1, c + 1) == p
+                    && c4_get(lo, hi, r + 2, c + 2) == p
+                    && c4_get(lo, hi, r + 3, c + 3) == p {
+                    return p
+                }
+                if r + 3 < 6 && c >= 3
+                    && c4_get(lo, hi, r + 1, c - 1) == p
+                    && c4_get(lo, hi, r + 2, c - 2) == p
+                    && c4_get(lo, hi, r + 3, c - 3) == p {
+                    return p
+                }
+            }
+            c += 1
+        }
+        r += 1
+    }
+    if has_empty { 0 } else { 3 }
+}
+
+priv fn c4_eval(lo: u64, hi: u32, ai: u32) -> i32 {
+    let opp: u32 = if ai == 1 { 2 } else { 1 }
+    let score: i32 = 0
+    let r: u32 = 0
+    while r < 6 {
+        if c4_get(lo, hi, r, 3) == ai { score += 6 }
+        if c4_get(lo, hi, r, 3) == opp { score -= 6 }
+        if c4_get(lo, hi, r, 2) == ai || c4_get(lo, hi, r, 4) == ai { score += 3 }
+        r += 1
+    }
+    score
+}
+
+priv fn c4_negamax(lo: u64, hi: u32, turn: u32, depth: i32, alpha_in: i32, beta: i32) -> i32 {
+    let w: u32 = c4_check_winner(lo, hi)
+    let opp: u32 = if turn == 1 { 2 } else { 1 }
+    if w == turn { return 5000 + depth }
+    if w == opp { return -(5000 + depth) }
+    if w == 3 { return 0 }
+    if depth <= 0 { return c4_eval(lo, hi, turn) }
+
+    let alpha: i32 = alpha_in
+    let order: [u32; 7] = [3, 2, 4, 1, 5, 0, 6]
+    let best: i32 = -20000
+    let i: u64 = 0
+    while i < 7 {
+        let col: u32 = order[i]
+        let row: u32 = c4_find_drop_row(lo, hi, col)
+        if row < 6 {
+            let idx: u32 = row * 7 + col
+            let nlo: u64 = c4_set_lo(lo, idx, turn)
+            let nhi: u32 = c4_set_hi(hi, idx, turn)
+            let sc: i32 = -c4_negamax(nlo, nhi, opp, depth - 1, -beta, -alpha)
+            if sc > best { best = sc }
+            if sc > alpha { alpha = sc }
+            if alpha >= beta { return best }
+        }
+        i += 1
+    }
+    best
+}
+
+/// Validates & drops disc in `col` (`0..6`).
+/// Returns `0` if full/invalid, else `((status & 0xff) << 40) | ((row & 0xff) << 32) | (new_hi & 0xffff_ffff)`
+/// (caller updates `lo` cell `row*7+col` deterministically or reads `row` + `status`).
+@export("games_c4_drop")
+pub fn games_c4_drop(lo: u64, hi: u32, col: u32, player: u32) -> u64 {
+    if col >= 7 || (player != 1 && player != 2) {
+        return 0
+    }
+    let row: u32 = c4_find_drop_row(lo, hi, col)
+    if row >= 6 {
+        return 0
+    }
+    let idx: u32 = row * 7 + col
+    let nlo: u64 = c4_set_lo(lo, idx, player)
+    let nhi: u32 = c4_set_hi(hi, idx, player)
+    let w: u32 = c4_check_winner(nlo, nhi)
+    let status: u32 = if w == 0 { 1 } else if w == 1 { 2 } else if w == 2 { 3 } else { 4 }
+    ((status.to_u64() & 0xff) << 40) | ((row.to_u64() & 0xff) << 32) | (nhi.to_u64() & 0xffff_ffff)
+}
+
+@export("games_c4_ai_col")
+pub fn games_c4_ai_col(lo: u64, hi: u32, ai: u32) -> u32 {
+    if ai != 1 && ai != 2 {
+        return 7
+    }
+    let opp: u32 = if ai == 1 { 2 } else { 1 }
+    let order: [u32; 7] = [3, 2, 4, 1, 5, 0, 6]
+    let best_col: u32 = 7
+    let best_sc: i32 = -30000
+    let i: u64 = 0
+    while i < 7 {
+        let col: u32 = order[i]
+        let row: u32 = c4_find_drop_row(lo, hi, col)
+        if row < 6 {
+            let idx: u32 = row * 7 + col
+            let nlo: u64 = c4_set_lo(lo, idx, ai)
+            let nhi: u32 = c4_set_hi(hi, idx, ai)
+            let sc: i32 = -c4_negamax(nlo, nhi, opp, 4, -30000, 30000)
+            if sc > best_sc {
+                best_sc = sc
+                best_col = col
+            }
+        }
+        i += 1
+    }
+    best_col
+}
+
+// ── 3. Othello / Reversi 8x8 Bitboard (`white: u64`, `black: u64`) ───────────
+
+pub fn othello_flips(my_bits: u64, opp_bits: u64, sq: u32) -> u64 {
+    if sq >= 64 {
+        return 0
+    }
+    let sq_bit: u64 = 1u64 << sq.to_u64()
+    if ((my_bits | opp_bits) & sq_bit) != 0 {
+        return 0
+    }
+    let r0: i32 = (sq / 8).to_i32()
+    let c0: i32 = (sq % 8).to_i32()
+    let drs: [i32; 8] = [-1, -1, -1, 0, 0, 1, 1, 1]
+    let dcs: [i32; 8] = [-1, 0, 1, -1, 1, -1, 0, 1]
+    let total_flips: u64 = 0
+    let d: u64 = 0
+    while d < 8 {
+        let r: i32 = r0 + drs[d]
+        let c: i32 = c0 + dcs[d]
+        let ray_mask: u64 = 0
+        while r >= 0 && r < 8 && c >= 0 && c < 8 {
+            let idx: u64 = (r * 8 + c).to_u64()
+            let bit: u64 = 1u64 << idx
+            if (opp_bits & bit) != 0 {
+                ray_mask = ray_mask | bit
+            } else if (my_bits & bit) != 0 {
+                total_flips = total_flips | ray_mask
+                break
+            } else {
+                break
+            }
+            r += drs[d]
+            c += dcs[d]
+        }
+        d += 1
+    }
+    total_flips
+}
+
+@export("games_othello_flips")
+pub fn games_othello_flips(white: u64, black: u64, sq: u32, is_black: u32) -> u64 {
+    if is_black != 0 {
+        othello_flips(black, white, sq)
+    } else {
+        othello_flips(white, black, sq)
+    }
+}
+
+@export("games_othello_ai_sq")
+pub fn games_othello_ai_sq(white: u64, black: u64, is_black: u32) -> u32 {
+    let my_b: u64 = if is_black != 0 { black } else { white }
+    let opp_b: u64 = if is_black != 0 { white } else { black }
+    let best_sq: u32 = 64
+    let best_val: i32 = -10000
+    let sq: u32 = 0
+    while sq < 64 {
+        let flips: u64 = othello_flips(my_b, opp_b, sq)
+        if flips != 0 {
+            let r: u32 = sq / 8
+            let c: u32 = sq % 8
+            let cnt: i32 = 0
+            let tmp: u64 = flips
+            while tmp != 0 {
+                cnt += 1
+                tmp = tmp & (tmp - 1)
+            }
+            let pos_bonus: i32 = if (r == 0 || r == 7) && (c == 0 || c == 7) {
+                120
+            } else if (r == 1 || r == 6) && (c == 1 || c == 6) {
+                -35
+            } else if r == 0 || r == 7 || c == 0 || c == 7 {
+                20
+            } else {
+                2
+            }
+            let val: i32 = cnt * 3 + pos_bonus
+            if val > best_val {
+                best_val = val
+                best_sq = sq
+            }
+        }
+        sq += 1
+    }
+    best_sq
+}
+
+// ── 4. 21-Stones Nim & 5. Rock-Paper-Scissors ─────────────────────────────────
+
+@export("games_nim_step")
+pub fn games_nim_step(stones: u32, take: u32) -> u32 {
+    if stones == 0 || take < 1 || take > 3 || take > stones {
+        return 0xffff_ffff
+    }
+    stones - take
+}
+
+@export("games_nim_ai_take")
+pub fn games_nim_ai_take(stones: u32) -> u32 {
+    if stones == 0 {
+        return 0
+    }
+    let rem: u32 = stones % 4
+    if rem == 0 { 1 } else { rem }
+}
+
+/// `0 = rock, 1 = paper, 2 = scissors`.
+@export("games_rps_ai_pick")
+pub fn games_rps_ai_pick(last_human: u32, prev_human: u32, round_num: u32) -> u32 {
+    if last_human < 3 {
+        if prev_human == last_human {
+            // Human repeated -> counter their sticky move
+            return (last_human + 1) % 3
+        }
+        // Counter human's likely next cycle shift
+        return (last_human + 2 + (round_num % 2)) % 3
+    }
+    (round_num * 5 + 1) % 3
+}

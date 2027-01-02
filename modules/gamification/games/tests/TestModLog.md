@@ -1,5 +1,9 @@
 # Games Module - Test Log
 
+## 2027-01-02 — Zero-Dependency `Blood v0.0.26` WASM Chess & 7-Game LiveChat Arcade (`36/36` Passed)
+
+- Added `test_blood_arcade_games.py` verifying `games_kernel.wasm` (`14,131` bytes, `0` host imports, SHA-256 `f79b1afd7bfa301d770c58f1030c9d51c6c1def6d0b3f99c3d7395c1aec28df4`), WASM-vs-Python differential parity across FIDE Chess, Connect-4, Tic-Tac-Toe, Othello, Nim, and RPS, Fool's Mate / castling / *en passant* / auto-queen promotion, and concurrent 2-player `/chess e2e4` + `/c4 ai` routing via `CommandHandler` (`36/36` pytest cases green with zero `python-chess` dependency).
+
 ## Test Suite
 
 | File | Tests | Description |

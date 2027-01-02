@@ -21,10 +21,9 @@ from typing import Dict, Optional, Tuple, List
 from datetime import datetime, timedelta
 
 # Pure ET-peak -> channel-account-tz conversion (DST-aware). The scheduler types
-# a bare time that Studio interprets in the account's own tz, so an ET target
-# must be converted to the channel-local wall-clock before typing.
+# Bare time typed in Studio is interpreted in the account's own timezone.
 from modules.platform_integration.youtube_shorts_scheduler.src.peak_window import (
-    channel_interval, convert_et_to_channel_tz, get_peak_slots_et, is_move2japan, require_same_date_cadence,
+    channel_interval, convert_et_to_channel_tz, get_peak_slots_et, is_antifafm, is_move2japan, require_same_date_cadence,
     convert_et_to_channel_datetime, PEAK_SLOTS_TZ, _format_bare_time,
 )
 
@@ -92,7 +91,7 @@ HARD_CAP_PER_DAY = 3
 def channel_daily_cap(channel_id: str, requested: Optional[int] = None) -> int:
     """Respect a lower request and apply the legacy caps only without explicit policy."""
     interval = channel_interval(channel_id)
-    limit = interval.cap if interval else (8 if is_move2japan(channel_id) else HARD_CAP_PER_DAY)
+    limit = interval.cap if interval else (8 if (is_move2japan(channel_id) or is_antifafm(channel_id)) else HARD_CAP_PER_DAY)
     return limit if requested is None else max(0, min(requested, limit))
 
 # Time jitter: max number of 15-minute steps to shift from base time
@@ -411,7 +410,7 @@ class ScheduleTracker:
         # Authoritative clamp: never schedule more than HARD_CAP_PER_DAY per day,
         # even if a caller passes a larger max_per_day from a stale registry/config.
         effective_cap = channel_daily_cap(self.channel_id, max_per_day)
-        if is_move2japan(self.channel_id):
+        if is_move2japan(self.channel_id) or is_antifafm(self.channel_id):
             time_slots = get_peak_slots_et(self.channel_id)
 
         current = start_date
@@ -576,7 +575,7 @@ class ScheduleTracker:
         interval = channel_interval(self.channel_id)
         if interval:
             time_slots = interval.slots
-        elif is_move2japan(self.channel_id):
+        elif is_move2japan(self.channel_id) or is_antifafm(self.channel_id):
             time_slots = get_peak_slots_et(self.channel_id)
         if not time_slots:
             raise ValueError("calendar_slots_required")
@@ -637,7 +636,7 @@ class ScheduleTracker:
         interval = channel_interval(self.channel_id)
         if interval:
             time_slots = interval.slots
-        elif is_move2japan(self.channel_id):
+        elif is_move2japan(self.channel_id) or is_antifafm(self.channel_id):
             time_slots = get_peak_slots_et(self.channel_id)
         if not time_slots:
             raise ValueError("calendar_slots_required")

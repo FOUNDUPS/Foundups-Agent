@@ -61,10 +61,15 @@ PEAK_SLOTS_ENV = "SHORTS_PEAK_SLOTS_ET"
 
 
 MOVE2JAPAN_CHANNEL_ID = "UC-LSSlOZwpGIRIYihaz8zCw"
+ANTIFAFM_CHANNEL_ID = "UCVSmg5aOhP4tnQ9KFUg97qA"
 
 
 def is_move2japan(channel_id: str) -> bool:
     return channel_id in (MOVE2JAPAN_CHANNEL_ID, "move2japan")
+
+
+def is_antifafm(channel_id: str) -> bool:
+    return channel_id in (ANTIFAFM_CHANNEL_ID, "antifafm")
 
 
 @dataclass(frozen=True)
@@ -194,7 +199,7 @@ def get_peak_slots_et(channel_id: str = "") -> List[str]:
     interval = channel_interval(channel_id)
     if interval:
         return interval.slots
-    if is_move2japan(channel_id):
+    if is_move2japan(channel_id) or is_antifafm(channel_id):
         return [f"{hour:02d}:00" for hour in range(8, 23, 2)]
     raw = os.getenv(PEAK_SLOTS_ENV, "").strip()
     if not raw:

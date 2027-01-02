@@ -1152,13 +1152,7 @@ class MessageProcessor:
         return has_m2j
 
     def _check_whack_command(self, text: str) -> bool:
-        """
-        Check if message contains whack gamification commands.
-
-        Handles ONLY / commands for MAGADOOM gamification:
-        - /score, /quiz, /stats, etc.
-        - Quiz answers: !1, !2, !3, !4
-        """
+        """Check if message contains whack gamification or Blood arcade commands."""
         commands = [
             '/score', '/rank', '/stats', '/leaderboard', '/frags', '/whacks', '/whacked',
             '/help', '/quizboard', '/quizleader', '/quiz', '/facts', '/sprees', '/toggle', '/session',
@@ -1167,8 +1161,9 @@ class MessageProcessor:
             '/karaoke', '/karaoki', '/karaokie', '/lyrics',
             '/video', '/grid', '/full', '/news',
             '/entangled', '/bell', '/0102', '/wave',
-            # Games commands
-            '/chess', '/checkers', '/move', '/resign', '/board',
+            # Blood WASM Arcade & Board Games commands
+            '/games', '/chess', '/checkers', '/c4', '/connect4', '/ttt', '/tictactoe',
+            '/othello', '/reversi', '/nim', '/rps', '/move', '/resign', '/board',
             # Deprecated but handled with helpful messages:
             '/level', '/answer', '/top', '/fscale', '/rate'
         ]
@@ -1180,8 +1175,9 @@ class MessageProcessor:
             '!karaoke', '!karaoki', '!karaokie', '!lyrics',
             '!video', '!grid', '!full', '!news',
             '!entangled', '!bell', '!0102', '!wave',
-            # Games commands
-            '!chess', '!checkers', '!move', '!resign', '!board'
+            # Blood WASM Arcade & Board Games commands
+            '!games', '!chess', '!checkers', '!c4', '!connect4', '!ttt', '!tictactoe',
+            '!othello', '!reversi', '!nim', '!rps', '!move', '!resign', '!board'
         ]
 
         text_lower = text.lower().strip()

@@ -235,6 +235,9 @@ _CLIP_RANGE_OR_STREAM_DUMP_RE = re.compile(
 )
 
 _CHAPTER_LINE_RE = re.compile(r"(?m)^\s*0:00\b")
+_GENERIC_TEMPLATE_TITLE_RE = re.compile(
+    r"(?i)(?:\banti-?fascist\s+music\s+exposing\b|\bffcpln\b.*\bexposing\b|\bmusic\s+video\s*#?\d*$)"
+)
 
 
 def seo_enhance_enabled() -> bool:
@@ -314,7 +317,8 @@ def audit_video_seo(
             issues.append("seo_title_filename_or_stub")
         elif (
             _CLIP_RANGE_OR_STREAM_DUMP_RE.search((title or "").strip())
-            or len(inline_title_hashtags) >= 3
+            or _GENERIC_TEMPLATE_TITLE_RE.search((title or "").strip())
+            or len(inline_title_hashtags) >= 2
             or (len(title_prose) >= 18 and any(ch.isalpha() for ch in title_prose) and title_prose == title_prose.lower())
         ):
             issues.append("seo_title_ask_upgrade_recommended")
@@ -327,7 +331,8 @@ def audit_video_seo(
     existing_hashtags = re.findall(r"(?<!\w)#\w{2,60}", body)
     answer = _parsed_ask_answer(index, video_id) if video_id and isinstance(index, dict) else None
     if isinstance(index, dict) and video_id and answer is not None:
-        if not usable_creation_fields(answer):
+        has_creation = usable_creation_fields(answer)
+        if not has_creation:
             issues.append("seo_creation_fields_missing")
         raw_vdesc = clean_viewer_description_highlights(str(answer.get("viewer_description") or "").strip())
         if (
@@ -345,21 +350,20 @@ def audit_video_seo(
             issues.append("seo_hashtags_missing")
         category = str(answer.get("content_category") or "").strip().casefold()
         if (
-            category != "ffcpln_music"
-            and (answer.get("title_optimized") is False or answer.get("title_needs_upgrade") is True)
+            (answer.get("title_optimized") is False or answer.get("title_needs_upgrade") is True)
             and "seo_title_filename_or_stub" not in issues
             and "seo_title_ask_upgrade_recommended" not in issues
         ):
             issues.append("seo_title_ask_upgrade_recommended")
         topics = [t for t in (answer.get("topics") or ()) if isinstance(t, str) and t.strip()]
-        if category and category != "ffcpln_music" and topics and "seo_title_filename_or_stub" not in issues:
+        if topics and (category != "ffcpln_music" or has_creation) and "seo_title_filename_or_stub" not in issues:
             topic_tokens = set()
             for t in topics:
                 topic_tokens |= _content_tokens(t)
             suggested_tokens = _content_tokens(str(answer.get("suggested_title") or ""))
             reference_tokens = topic_tokens | suggested_tokens
             title_tokens = _content_tokens(title_prose)
-            if reference_tokens and title_tokens and not (title_tokens & reference_tokens) and len(title_prose) < 42:
+            if reference_tokens and title_tokens and not (title_tokens & reference_tokens) and len(title_prose) < 48:
                 issues.append("seo_title_weak_topic_alignment")
 
         if content_type == "upload":
@@ -412,18 +416,14 @@ def build_seo_ask_prompt(
     content_type: str = "short",
     channel_entry=None,
     winning_topics=(),
+    on_video_page: bool = True,
 ) -> str:
-    """Build a single-line, video-ID-pinned Ask Studio prompt tailored for SEO title & description quality."""
-    from .ask_answer import clean_suggested_title
-    safe_title = clean_suggested_title(title) or " ".join((title or "").split()).replace('"', "'")
-    safe_title = safe_title.replace('"', "'")
+    """Build a concise, context-implicit single-line Ask Studio SEO prompt."""
+    _ = title
     kind_rule = (
-        "Format is Long-Form Video (16:9): craft a compelling 50-85 char search-intent suggested_title, "
-        "a 2-paragraph keyword-rich viewer_description (180-420 chars, strongest search hook in the first 140 chars), "
-        "and accurate 0:00-anchored chapter segments."
+        "Long-Form Video: 50-85 char search suggested_title, 2-paragraph viewer_description, 0:00 chapters."
         if content_type == "upload"
-        else "Format is YouTube Short (9:16): craft a punchy 40-75 char curiosity + search-keyword suggested_title "
-             "and a crisp 2-sentence above-the-fold viewer_description (110-240 chars) grounded strictly in the clip."
+        else "YouTube Short: 40-75 char high-CTR search suggested_title, crisp 2-sentence viewer_description."
     )
     voice_clause = ""
     is_kids_entry = False
@@ -435,34 +435,23 @@ def build_seo_ask_prompt(
         except Exception:
             is_kids_entry = (channel_entry.get("shorts") or {}).get("made_for_kids") is True
         if is_kids_entry:
-            voice_clause = (
-                f" Channel is {ch_name} (COPPA made_for_kids children's channel: family-friendly kids storytime tone; "
-                "do NOT include 'comment below', notification-bell CTAs, external social links, or adult/political framing)."
-            )
+            voice_clause = f" {ch_name} COPPA made_for_kids: family-friendly kids storytime tone; no comment/bell CTAs or links."
         elif ch_name:
-            voice_clause = f" Align tone with channel {ch_name} while staying 100% faithful to this video's actual audio/visuals."
+            voice_clause = f" Channel: {ch_name}."
 
     clean_winners = [
         " ".join(str(t).split()).replace('"', "'")
         for t in (winning_topics or ())
-        if isinstance(t, str)
-        and str(t).strip()
+        if isinstance(t, str) and str(t).strip()
         and (not is_kids_entry or not any(bad in str(t).casefold() for bad in _ADVERTISER_UNSAFE_TAG_TOKENS))
     ][:4]
-    cohort_clause = (
-        f" Where factually relevant to this video, weave natural phrasing related to top channel themes ({', '.join(clean_winners)})."
-        if clean_winners
-        else ""
-    )
-    title_clause = f'titled "{safe_title}" ' if safe_title and "highlight" not in safe_title.casefold() else ""
+    cohort_clause = f" Winning themes if relevant: {', '.join(clean_winners)}." if clean_winners else ""
+    loc = "this open video" if on_video_page else f"video {video_id}"
     return (
-        f"Analyze and SEO-audit the video {title_clause}(video id {video_id}, "
-        f"studio.youtube.com/video/{video_id}). {kind_rule}{voice_clause}{cohort_clause} "
-        "Audit the current title and replace dated, filename, 'Highlight', 'is live!', or generic phrasing with specific searchable terms grounded in the video "
-        "(never include the word Highlight or Highlights or raw timestamp ranges in suggested_title); "
-        "never invent links or URLs. Use real timestamps starting at 0:00 and replace every placeholder. "
-        f'Respond ONLY with a JSON index: {{"source_video_id":"{video_id}",'
-        '"content_category":"...","topics":["..."],"suggested_title":"...","viewer_description":"...",'
+        f"SEO-audit {loc}. {kind_rule}{voice_clause}{cohort_clause} "
+        "Replace generic/date/stub titles (never include the word Highlight or Highlights or URLs). "
+        f'JSON only: {{"source_video_id":"{video_id}","content_category":"...","topics":["..."],'
+        '"suggested_title":"...","viewer_description":"...",'
         '"segments":[{"time":"0:00","topic":"...","summary":"..."}]}'
     )
 

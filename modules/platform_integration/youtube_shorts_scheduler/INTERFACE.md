@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler - Interface Documentation
 
+## Zero-Unlisted SEO Rescheduler & Auto-Research Ledger Adapters (`src.zero_unlisted_seo_rescheduler`, `src.seo_autoresearch_ledger`) — 2027-01-02
+
+- Re-exports canonical `modules.ai_intelligence.seo_optimizer` interfaces (`channel_effective_pipe_target`, `SEOAutoResearchLedger`, `ensure_unlisted_ask_seo_before_schedule`, `run_zero_unlisted_seo_reschedule_pass`, `zero_unlisted_reschedule_enabled`, `is_protected_video`) for Phase 3 scheduler rotation (`scripts/launch.py` & `src/scheduler.py`).
+
 ## Multi-Channel LIVE Mashups & Dynamic Dual-Pipe (`upload` <-> `short`) Pivot (`src.video_lab_live_mashup`, `src.video_lab_feeder_policy`, `src.dae_vitals`) — 2026-12-27
 
 - **`resolve_dynamic_content_type(profile, *, shorts_scheduled=None, uploads_scheduled=None, min_scheduled_per_pipe=20) -> str`**:

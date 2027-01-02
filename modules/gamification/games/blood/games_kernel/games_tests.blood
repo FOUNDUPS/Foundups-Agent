@@ -1,0 +1,189 @@
+/// Formal `pkg/verify` proofs + FIDE chess & arcade test suite for `games_kernel`.
+namespace games_kernel
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub struct NimProofState {
+    pub stones: u32
+    pub human_won: bool
+}
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub enum NimHumanTake {
+    Take1,
+    Take2,
+    Take3,
+}
+
+pub fn nim_take_val(a: NimHumanTake) -> u32 {
+    match (a) {
+        .Take1 => 1,
+        .Take2 => 2,
+        .Take3 => 3,
+    }
+}
+
+pub fn nim_act_name(a: NimHumanTake) -> str {
+    match (a) {
+        .Take1 => "take_1",
+        .Take2 => "take_2",
+        .Take3 => "take_3",
+    }
+}
+
+pub fn nim_optimal_take(stones: u32) -> u32 {
+    if stones == 0 { return 0 }
+    let rem: u32 = stones % 4
+    if rem == 0 { 1 } else { rem }
+}
+
+@derive(Copy)
+pub struct NimOptimalModel {
+    pub use_mod4_ai: bool
+}
+
+impl verify.Named<NimHumanTake> for NimOptimalModel {
+    fn action_name(_m: Self, a: NimHumanTake) -> str { nim_act_name(a) }
+}
+
+impl verify.Model<NimProofState, NimHumanTake> for NimOptimalModel {
+    fn init(_m: Self, mut out: Vec<NimProofState>) {
+        // From any multiple-of-4 pile (e.g., 12 stones after 0102's opening take of 1 from 13/21),
+        // 0102 is mathematically guaranteed to take the final stone against ALL human choices!
+        out.push(NimProofState { stones: 12, human_won: false })
+    }
+
+    fn actions(_m: Self, s: NimProofState, mut out: Vec<NimHumanTake>) {
+        if s.stones >= 1 { out.push(.Take1) }
+        if s.stones >= 2 { out.push(.Take2) }
+        if s.stones >= 3 { out.push(.Take3) }
+    }
+
+    fn step(m: Self, s: NimProofState, a: NimHumanTake) -> Option<NimProofState> {
+        let tk: u32 = nim_take_val(a)
+        if s.stones == 0 || tk > s.stones {
+            return .None
+        }
+        let after_human: u32 = s.stones - tk
+        if after_human == 0 {
+            return .Some(NimProofState { stones: 0, human_won: true })
+        }
+        let ai_tk: u32 = if m.use_mod4_ai {
+            nim_optimal_take(after_human)
+        } else {
+            1
+        }
+        let after_ai: u32 = if ai_tk <= after_human { after_human - ai_tk } else { 0 }
+        .Some(NimProofState { stones: after_ai, human_won: false })
+    }
+
+    fn check(_m: Self, s: NimProofState, mut broken: Vec<verify.FailureId>) {
+        if s.human_won {
+            broken.push(verify.FailureId.invariant(
+                "nim_mod4",
+                verify.FailureKind.Custom("0102_lost_winning_nim_position"),
+            ))
+        }
+    }
+}
+
+test "exhaustive_verify_proves_0102_mod4_nim_strategy_unbeatable" {
+    let sp = verify.spec<NimOptimalModel, NimProofState, NimHumanTake>(
+        NimOptimalModel { use_mod4_ai: true }
+    )
+    let explored = sp.try_explore(.{ name: "blood_nim_mod4_unbeatable", deadlock: false })
+    explored.verdict.assert_proved()
+    assert explored.space.states_len() >= 4
+}
+
+test "mutation_gate_catches_naive_nim_ai_losing" {
+    let mutant = verify.spec<NimOptimalModel, NimProofState, NimHumanTake>(
+        NimOptimalModel { use_mod4_ai: false }
+    ).try_explore(.{ name: "blood_nim_naive_mutant", deadlock: false }).verdict
+
+    verify.assert_all_break([
+        verify.breaks(
+            "naive_nim_loses",
+            mutant,
+            .{
+                op: .Some("nim_mod4"),
+                kind: .Some(.Custom("0102_lost_winning_nim_position")),
+            },
+        ),
+    ])
+}
+
+test "ttt_minimax_takes_center_and_blocks_immediate_threats" {
+    // Human plays corner 0 -> 0102 minimax must respond center 4
+    let b1: u32 = ttt_set(0, 0, 1)
+    assert ttt_best_move(b1, 2) == 4
+    // Human threatens top row (0 and 1, 0102 at 4) -> 0102 blocks at 2
+    let b2: u32 = ttt_set(ttt_set(b1, 4, 2), 1, 1)
+    assert ttt_best_move(b2, 2) == 2
+}
+
+priv fn make_starting_chess_state68() -> [u8; 68] {
+    let s: [u8; 68] = [0; 68]
+    s[0] = 4; s[1] = 2; s[2] = 3; s[3] = 5; s[4] = 6; s[5] = 3; s[6] = 2; s[7] = 4
+    let i: u64 = 0
+    while i < 8 {
+        s[8 + i] = 1
+        s[48 + i] = 9
+        i += 1
+    }
+    s[56] = 12; s[57] = 10; s[58] = 11; s[59] = 13; s[60] = 14; s[61] = 11; s[62] = 10; s[63] = 12
+    s[64] = 0
+    s[65] = 15
+    s[66] = 64
+    s[67] = 0
+    s
+}
+
+test "fide_chess_20_opening_moves_and_fools_mate_detection" {
+    let s: [u8; 68] = make_starting_chess_state68()
+    let b0: [u8; 64] = decode_state68(s)
+    assert count_legal_chess_moves(b0, false, 15, 64) == 20
+
+    let r1: u64 = games_chess_validate_move(s, 12, 28, 0)
+    assert (r1 & 1) == 1
+    assert ((r1 >> 12) & 0x7f) == 20
+
+    let m1: AppliedChessMove = try_apply_chess_move(b0, false, 15, 64, 0, 13, 21, 0)
+    assert m1.valid
+    let m2: AppliedChessMove = try_apply_chess_move(m1.board, true, m1.next_castling, m1.next_ep, 0, 52, 36, 0)
+    assert m2.valid
+    let m3: AppliedChessMove = try_apply_chess_move(m2.board, false, m2.next_castling, m2.next_ep, 0, 14, 30, 0)
+    assert m3.valid
+
+    let s_before_mate: [u8; 68] = [0; 68]
+    let k: u64 = 0
+    while k < 64 {
+        s_before_mate[k] = m3.board[k]
+        k += 1
+    }
+    s_before_mate[64] = 1
+    s_before_mate[65] = m3.next_castling
+    s_before_mate[66] = m3.next_ep
+    s_before_mate[67] = m3.next_halfmove
+
+    let mate_packed: u64 = games_chess_validate_move(s_before_mate, 59, 31, 0)
+    assert (mate_packed & 1) == 1
+    assert ((mate_packed >> 20) & 1) == 1
+    assert ((mate_packed >> 21) & 1) == 1
+}
+
+test "connect4_gravity_othello_flips_and_nim_mod4" {
+    let lo: u64 = 0
+    let hi: u32 = 0
+    lo = c4_set_lo(lo, 0, 1)
+    lo = c4_set_lo(lo, 1, 1)
+    lo = c4_set_lo(lo, 2, 1)
+    let drop_win: u64 = games_c4_drop(lo, hi, 3, 1)
+    assert ((drop_win >> 40) & 0xff) == 2
+
+    let w_init: u64 = (1u64 << 27) | (1u64 << 36)
+    let b_init: u64 = (1u64 << 28) | (1u64 << 35)
+    let flips: u64 = games_othello_flips(w_init, b_init, 19, 1)
+    assert flips == (1u64 << 27)
+
+    assert games_nim_ai_take(21) == 1
+}

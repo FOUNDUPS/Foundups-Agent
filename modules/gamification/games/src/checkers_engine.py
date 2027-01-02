@@ -52,7 +52,7 @@ class CheckersEngine:
 
         return self._board_to_string(board)
 
-    def make_move(self, board_str: str, move_str: str) -> Dict:
+    def make_move(self, board_str: str, move_str: str, expected_color: Optional[str] = None) -> Dict:
         """
         Make a move on the board.
 
@@ -90,13 +90,15 @@ class CheckersEngine:
         # Determine player color from piece
         is_white = piece.lower() == 'w'
         is_king = piece.isupper()
+        if expected_color in ('white', 'black') and ((expected_color == 'white') != is_white):
+            return {'valid': False, 'error': f"That piece belongs to {'white' if is_white else 'black'}!"}
 
         # Check if destination is empty and on dark square
         if board[to_row][to_col] != '.':
             return {'valid': False, 'error': 'Destination not empty'}
 
-        if (to_row + to_col) % 2 == 0:
-            return {'valid': False, 'error': 'Must move to dark square'}
+        if (to_row + to_col) % 2 != (from_row + from_col) % 2:
+            return {'valid': False, 'error': 'Must move diagonally on same square color'}
 
         # Calculate move distance
         row_diff = to_row - from_row

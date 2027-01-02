@@ -881,7 +881,7 @@ class CommandHandler:
 
                 # Category 1: Player Commands (requires SUBSCRIBER or MOD+)
                 help_msgs.append(f"{mention} 🎮 PLAYER (sub/mod):")
-                help_msgs.append("/score /rank /whacks /whacked /leaderboard /sprees /quiz !trump")
+                help_msgs.append("/score /rank /whacks /whacked /leaderboard /sprees /quiz !trump /games /chess /c4 /ttt /othello /nim /rps")
 
                 # Category 2: MOD+ Commands (MOD, Managing Director, OWNER)
                 if role in ['MOD', 'OWNER'] or is_managing_director:
@@ -1045,81 +1045,19 @@ class CommandHandler:
                 except Exception as e:
                     return f"{mention} ⊗ Error: {str(e)[:50]} ✊✋🖐️"
 
-            elif text_lower.startswith('/chess') or text_lower.startswith('!chess'):
-                # Join/start chess game
-                observe_command('!chess', 0.0)
-                try:
-                    from modules.gamification.games.src.game_manager import get_game_manager
-                    gm = get_game_manager()
-                    result = gm.join_chess(username, user_id)
-                    logger.info(f"[CHESS] {username}: {result['status']}")
-                    return f"{mention} ♟️ {result['message']} ✊✋🖐️"
-                except ImportError as e:
-                    logger.error(f"[CHESS] Games module not available: {e}")
-                    return f"{mention} ♟️ Chess not available (install python-chess) ✊✋🖐️"
-                except Exception as e:
-                    logger.error(f"[CHESS] Error: {e}")
-                    return f"{mention} ♟️ Chess error: {str(e)[:50]} ✊✋🖐️"
+            elif any(
+                text_lower.split()[0] == cmd
+                for cmd in (
+                    '/games', '!games', '/chess', '!chess', '/checkers', '!checkers',
+                    '/c4', '!c4', '/connect4', '!connect4', '/ttt', '!ttt', '/tictactoe', '!tictactoe',
+                    '/othello', '!othello', '/reversi', '!reversi', '/nim', '!nim', '/rps', '!rps',
+                    '/move', '!move', '/resign', '!resign', '/board', '!board',
+                )
+            ):
+                observe_command(text_lower.split()[0], 0.0)
+                from modules.gamification.games.src.livechat_game_router import route_livechat_game_command
 
-            elif text_lower.startswith('/checkers') or text_lower.startswith('!checkers'):
-                # Join/start checkers game
-                observe_command('!checkers', 0.0)
-                try:
-                    from modules.gamification.games.src.game_manager import get_game_manager
-                    gm = get_game_manager()
-                    result = gm.join_checkers(username, user_id)
-                    logger.info(f"[CHECKERS] {username}: {result['status']}")
-                    return f"{mention} ⚫ {result['message']} ✊✋🖐️"
-                except ImportError as e:
-                    logger.error(f"[CHECKERS] Games module not available: {e}")
-                    return f"{mention} ⚫ Checkers not available! ✊✋🖐️"
-                except Exception as e:
-                    logger.error(f"[CHECKERS] Error: {e}")
-                    return f"{mention} ⚫ Checkers error: {str(e)[:50]} ✊✋🖐️"
-
-            elif text_lower.startswith('/move') or text_lower.startswith('!move'):
-                # Make a move in active game
-                observe_command('!move', 0.0)
-                parts = text.split()
-                if len(parts) < 2:
-                    return f"{mention} Usage: !move e2e4 ✊✋🖐️"
-                move = parts[1].strip()
-                try:
-                    from modules.gamification.games.src.game_manager import get_game_manager
-                    gm = get_game_manager()
-                    result = gm.make_move(username, user_id, move)
-                    logger.info(f"[MOVE] {username} -> {move}: {result['status']}")
-                    return f"{mention} {result['message']} ✊✋🖐️"
-                except ImportError as e:
-                    return f"{mention} Games module not available! ✊✋🖐️"
-                except Exception as e:
-                    logger.error(f"[MOVE] Error: {e}")
-                    return f"{mention} Move error: {str(e)[:50]} ✊✋🖐️"
-
-            elif text_lower.startswith('/resign') or text_lower.startswith('!resign'):
-                # Resign from current game
-                observe_command('!resign', 0.0)
-                try:
-                    from modules.gamification.games.src.game_manager import get_game_manager
-                    gm = get_game_manager()
-                    result = gm.resign(username, user_id)
-                    logger.info(f"[RESIGN] {username}: {result['status']}")
-                    return f"{mention} {result['message']} ✊✋🖐️"
-                except Exception as e:
-                    return f"{mention} Resign error: {str(e)[:50]} ✊✋🖐️"
-
-            elif text_lower.startswith('/board') or text_lower.startswith('!board'):
-                # Show current board
-                observe_command('!board', 0.0)
-                try:
-                    from modules.gamification.games.src.game_manager import get_game_manager
-                    gm = get_game_manager()
-                    result = gm.get_board(username)
-                    if result['status'] == 'no_game':
-                        return f"{mention} {result['message']} ✊✋🖐️"
-                    return f"{mention} {result['message']} ✊✋🖐️"
-                except Exception as e:
-                    return f"{mention} Board error: {str(e)[:50]} ✊✋🖐️"
+                return route_livechat_game_command(text, username, user_id)
 
             elif text_lower.startswith('/fc'):
                 # Fact-check command (MOD/OWNER only)

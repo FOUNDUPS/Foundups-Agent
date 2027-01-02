@@ -1,2 +1,1 @@
-# Games module dependencies
-python-chess>=1.9.0
+# Zero external pip dependencies (powered by Blood v0.0.26 WASM games_kernel.wasm + Python stdlib)

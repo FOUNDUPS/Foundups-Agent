@@ -1,5 +1,9 @@
 # ModLog — FoundUps Selenium
 
+## 2027-01-02 — Fast Touch-Typist Word-Burst `HumanBehavior.human_type` for Studio Contenteditable Surfaces
+
+- Updated `HumanBehavior.human_type` (`src/human_behavior.py`) to type YouTube Studio Polymer `contenteditable="true"` prompts in `6–14` char touch-typist word bursts (`YT_012_STUDIO_TYPING_SPEED=fast` default, cutting Ask Studio prompt typing from `~42s` / `170+` WebDriver IPC calls down to `~1.0–1.8s` / `~45` bursts while preserving `012` Bezier click travel and zero raw `\n` multi-submits). WSP 22, 50, 77, 84, 97.
+
 ## 2026-12-31 — Right-Skewed `012` Reaction Cadence & Micro-Cooldown Thinking Pauses (`YT-BLOOD-S04`)
 
 - Updated `HumanBehavior.human_delay`, added `HumanBehavior.human_cooldown_delay`, and enriched `HumanBehavior.random_pause_thinking` (`src/human_behavior.py`) to draw OS-entropy right-skewed Beta reaction latencies via `o12_digital_twin_pacing` instead of flat rectangular `random.uniform` intervals while preserving exact `[base*(1-variance), base*(1+variance)]` bounds. WSP 22, 50, 77, 84, 97.

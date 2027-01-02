@@ -1,5 +1,9 @@
 # WSP Module ModLog: Shared Utilities
 
+## 2027-01-02 — `Antifa FM` 8/Day Default Cadence & Per-Channel `shorts.pipe_target` Normalization
+
+- Updated `DEFAULT_CHANNELS` and `_normalize_channel` in `youtube_channel_registry.py` so `antifafm` defaults to `8/day` (`max_per_day: 8`, `pipe_target: 48`, 2h US-ET slots) and registry `shorts.pipe_target` values propagate cleanly to scheduler horizon checks. WSP 15, 22, 50, 84, 97.
+
 ## 2027-01-02 — 3-Minute Daytime Live-Stream Discovery Break Cap (`on_break_started_at`)
 
 - Updated `O12DigitalTwinPacer._discovery_cap_sec` and `get_active_cooldown(..., surface="discovery")` in `delay_utils.py` (`615` LOC, `-9` net lines) to track `on_break_started_at` and cap `surface="discovery"` inheritance from multi-hour Studio comment breaks at `180s` (`3m`) during daytime JST (`600s` `10m` during `01:00–05:59 JST`, configurable via `YT_012_DISCOVERY_MAX_BREAK_SEC`) so new live broadcasts on `Move2Japan` / `UnDaoDu` are detected within `<= 3 minutes` while Studio commenting retains full `15m..4h` human breaks. WSP 15, 22, 50, 62, 91, 97.

@@ -1,5 +1,9 @@
 # Video Indexer Module - Modification Log
 
+## 2027-01-02 — Context-Implicit Concise Ask Studio Prompts, Skip-Channel-Nav Editor Fast-Path & Boilerplate Title SEO Audit
+
+- **`src/studio_ask_parsing.py`, `src/copy_review.py` & `src/studio_ask_indexer.py`**: Shortened `_build_video_prompt(..., on_video_page=True)`, `_build_gentle_video_prompt`, and `build_seo_ask_prompt(..., on_video_page=True)` by ~55% to target `"this open video"` without repeating titles or URLs while preserving `"source_video_id"` provenance; added `skip_channel_nav=True` on `ask_about_video` to eliminate redundant 2-page reloads when already on `/video/<id>/edit`; fixed pre-existing `_cleanup_created_tabs` `except`-indentation tab leak; and updated `audit_video_seo` + `_score_channel_indexing_need` to detect 2-hashtag `#FFCPLN ... #MAGA` boilerplate titles and unlisted YouTube inventory gaps (`<= 0` net line growth across all legacy files). WSP 15, 22, 50, 62, 91, 97.
+
 ## 2026-12-29 — `WSP_62` Tier-5 Mega-Monolith Decomposition of `studio_ask_indexer.py` (`4,229 -> 2,487` LOC — `YT-BLOOD-S03`)
 
 - **`src/studio_ask_indexer.py`, `src/studio_ask_parsing.py`, `src/studio_ask_reframe_runner.py`, `src/studio_indexing_cycle.py`**: Decomposed the `4,229`-line Tier-5 Mega-Monolith `studio_ask_indexer.py` down to `2,487` LOC (`-1,742` lines, eliminating it from the `>= 3,000` LOC Mega-Monolith tier) into three domain-compliant submodules strictly under the `900`-line `ai_intelligence` `WSP_62` limit:

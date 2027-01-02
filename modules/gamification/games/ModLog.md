@@ -1,5 +1,11 @@
 # Games Module - ModLog
 
+## 2027-01-02 — Zero-Dependency `Blood v0.0.26` WASM Chess + 7-Game LiveChat Arcade
+
+- Replaced the missing external `python-chess` dependency with a zero-capability `Blood v0.0.26` WASM FIDE Chess & Arcade kernel (`wasm/games_kernel.wasm`, SHA-256 `f79b1afd7bfa301d770c58f1030c9d51c6c1def6d0b3f99c3d7395c1aec28df4`, `0` host imports, `pkg/verify` `Verdict.Proved`).
+- Added Connect-4 (`/c4`), Tic-Tac-Toe (`/ttt`), Othello/Reversi (`/othello`), 21-Stones Nim (`/nim`), Rock-Paper-Scissors (`/rps`), and `/games` arcade menu.
+- Enabled inline piece-to-piece moves (`/chess e2e4`, `/chess Nf3`) and single-player `vs 0102` Blood WASM AI (`/chess ai`, `/c4 ai`, `/ttt ai`, `/othello ai`, `/nim ai`), fixed multi-game player routing collisions, and moved runtime OBS state JSON out of tracked git paths (`WSP 15`, `WSP 49`, `WSP 62`, `WSP 71`, `WSP 97`).
+
 ## 2026-10-27 — Cross-product review candidate
 
 Linked EDUIT's prototype interactive-experience Skillz for audience, visible UI,

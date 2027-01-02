@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>0102 Blood Arcade - OBS Overlay</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #101218;
+      color: #f3f5f9;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .card {
+      border: 4px solid #ff3344;
+      border-radius: 16px;
+      padding: 28px 36px;
+      background: rgba(20, 24, 34, 0.96);
+      box-shadow: 0 0 36px rgba(255, 51, 68, 0.45);
+      text-align: center;
+      min-width: 680px;
+    }
+    h1 { font-size: 38px; color: #ff3344; letter-spacing: 1px; }
+    .sub { font-size: 24px; margin-top: 10px; color: #ffd166; }
+    .board-pre {
+      margin-top: 22px;
+      font-family: 'Cascadia Mono', Consolas, monospace;
+      font-size: 34px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      background: #181d2a;
+      padding: 20px;
+      border-radius: 12px;
+    }
+    .footer { margin-top: 18px; font-size: 20px; color: #9aa5b8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1 id="title">0102 BLOOD ARCADE</h1>
+    <div class="sub" id="players">Type /games, /chess, /c4, /ttt, /othello, /nim, or /rps in Live Chat!</div>
+    <div class="board-pre" id="board">Waiting for next challenger...</div>
+    <div class="footer" id="status">Powered by Blood v0.0.26 WebAssembly (0 host imports)</div>
+  </div>
+  <script>
+    async function poll() {
+      try {
+        const resp = await fetch('../data/arcade_state.json?t=' + Date.now());
+        if (!resp.ok) return;
+        const s = await resp.json();
+        document.getElementById('title').textContent = (s.game_type || 'ARCADE').toUpperCase() + ' — 0102 BLOOD';
+        document.getElementById('players').textContent = `${s.white_player} vs ${s.black_player} | Turn: ${s.current_turn === 'white' ? s.white_player : s.black_player}`;
+        document.getElementById('board').textContent = s.chat_board || s.board_fen || '';
+        document.getElementById('status').textContent = s.last_move ? `Last move: ${s.last_move} (${s.status})` : `Status: ${s.status}`;
+      } catch (_) {}
+    }
+    setInterval(poll, 1000);
+    poll();
+  </script>
+</body>
+</html>

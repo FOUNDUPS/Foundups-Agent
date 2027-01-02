@@ -306,7 +306,7 @@ def _assert_manifest_digest_pin(generated: dict[str, object]) -> None:
         'modules/communication/video_comments/skillz/tars_account_swapper/pre_task_page_guard.py',
     ):
         assert resident_member in generated['required_runtime_files']
-    assert digest == "bfcb29fc087540b88406334e28f0c792245bca73d996fc8ed40777ec302473f1"
+    assert digest == "3f5111f08951fe0b4b4b0ac0246556e9f600952ac9a805b60caf9e6e32b8e8f6"
     constants = (
         REPO_ROOT / "extensions/reddog/backend_compatibility_constants.js"
     ).read_text(encoding="utf-8")
