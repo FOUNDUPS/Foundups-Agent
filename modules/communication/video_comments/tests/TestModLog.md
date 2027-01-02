@@ -1,5 +1,9 @@
 # video_comments TestModLog
 
+## 2027-01-03 — Receiving-channel Polymer `channelId` isolation, hostile-troll override, worktree `chat_logs.db` & idempotent `lms load --identifier`
+
+Extended `tests/test_m2j_comment_triage_and_cooldown.py` (`7` offline cases) covering Node VM live Studio receiving-channel `channelId` + hidden `ytcp-menu` `"Add user as Moderator"` exclusion, `is_hostile_troll_override` preventing `@DeusVult85` Tier-2 promotion, dual mistaken `Like` + `Heart` un-toggle, dossier log/roster poisoning rejection, worktree `YT_PRIMARY_REPO_ROOT` `chat_logs.db` resolution, and idempotent `lms load --identifier qwen3.5-4b`. WSP 5, 15, 22, 62, 73, 97.
+
 ## 2027-01-03 — Move2Japan zero-work break prevention, Polymer Member/Delegate `UC...` resolution & hostile troll mockery
 
 Extended `tests/test_foundup_member_dossier_and_012_takeover.py` (`7` offline cases) covering zero-comment / unfinished-inbox `CommentEngagementDAE._should_take_break` suppression, `YT_012_COMMENT_MAX_BREAK_SEC` comment-surface cooldown capping, Node VM Polymer `__data` `polymer_author_channel_id` extraction (preserving sealed `channel_id=None` on `@handle` anchors), unambiguous `resolve_member_channel_id` handle-to-`UC` mapping for 012's 54 Members/Delegates, `@DeusVult85` (`"Gay af. White guilt cringe."`) `0✊ MAGA_TROLL` classification, and online/offline Tier-0 mockery + Tier-2 Member appreciation review approval. WSP 5, 15, 22, 62, 73, 97.

@@ -1,3 +1,7 @@
+## 2027-01-03 — Live YouTube Studio Receiving-Channel Polymer `UC...` Isolation & Hostile Troll Override runtime digest sync
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`517f0adf0494b8e81d9283fd0dd1036d4b65e598dbff3a60dc069852e8b05b75`) in `backend_compatibility_constants.js` (`1606` runtime files) after isolating receiving/owned Studio `channelId` and action-menu mod items in `comment_row_context.py`, enforcing hostile-troll override + dual mistaken `Like`/`Heart` un-toggle + idempotent `lms load --identifier` in `m2j_comment_triage.py`, `foundup_member_dossier.py`, `moderator_lookup.py`, and `intelligent_reply_generator.py`. WSP 11, 15, 22, 50, 62, 71, 73, 91, 97.
+
 ## 2027-01-03 — `GEOZE` 70-Cue Micro-Foley Soundboard & Transition-Safe Single-Sink OBS/Speaker Router runtime digest sync (`GEOZE-ONBOARD-20261212#SFX`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`5d1aa9da6f2d1e9e336cc31bf43ec193b894f975b90364322fb45620ef517a04`) and `MAX_RUNTIME_FILES` (`1601 -> 1606`) in `backend_compatibility_constants.js` after adding `modules/gamification/games/geoze/src/{sfx_audio_io,sfx_resolver,sfx_router}.py` and updating `geoze_mud_db.py`, `geoze_mud_formatter.py`, `geoze_mud_kernel.py`, and `world_lore.py`. WSP 3, 11, 15, 22, 49, 50, 62, 71, 84, 91, 97.

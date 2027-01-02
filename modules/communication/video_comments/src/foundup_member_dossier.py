@@ -236,9 +236,10 @@ def resolve_member_channel_id(
     import sqlite3
     compact = norm.replace(" ", "")
     candidates: Set[str] = set()
+    from modules.communication.video_comments.src.m2j_comment_triage import resolve_worktree_memory_roots
+    roots = resolve_worktree_memory_roots(_REPO_ROOT)
     dbs = list(chat_db_paths) or [
-        _REPO_ROOT / "memory" / "chat_logs.db",
-        _REPO_ROOT / "modules" / "communication" / "livechat" / "memory" / "chat_logs.db",
+        r / sub for r in roots for sub in ("memory/chat_logs.db", "modules/communication/livechat/memory/chat_logs.db")
     ]
     for db_p in dbs:
         if not Path(db_p).is_file():
@@ -301,20 +302,16 @@ def _cache_verified_member_handle(root: Path, cid: str, author_name: Optional[st
 
 
 def _append_member_dossier_entry(
-    *,
-    author_channel_id: Optional[str],
-    author_name: Optional[str],
-    surface: str,
-    text: str,
-    target_channel_id: Optional[str] = None,
-    video_id: Optional[str] = None,
-    session_id: Optional[str] = None,
-    dae_reply: Optional[str] = None,
-    liked: Optional[bool] = None,
-    hearted: Optional[bool] = None,
+    *, author_channel_id: Optional[str], author_name: Optional[str], surface: str, text: str,
+    target_channel_id: Optional[str] = None, video_id: Optional[str] = None, session_id: Optional[str] = None,
+    dae_reply: Optional[str] = None, liked: Optional[bool] = None, hearted: Optional[bool] = None,
     base_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Append event to `.data/foundup_members/logs/<channel_id>.jsonl` ONLY for verified Delegates/Members."""
+    from modules.communication.video_comments.src.m2j_comment_triage import allow_comment_dossier_capture
+    reject = allow_comment_dossier_capture(surface, author_channel_id, target_channel_id, author_name, text)
+    if reject:
+        return {"captured": False, "reason": reject}
     membership = classify_foundup_member_or_delegate(author_channel_id, base_dir=base_dir)
     if membership is None:
         return {"captured": False, "reason": "not_delegate_or_foundup_member"}
@@ -325,20 +322,14 @@ def _append_member_dossier_entry(
     log_path = root / "logs" / f"{cid}.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     record = {
-        "schema": "foundup_member_event.v1",
-        "timestamp_utc": _utc_now_iso(),
-        "member_channel_id": cid,
-        "author_name": str(author_name or "").strip()[:120],
-        "foundups_role": membership["foundups_role"],
-        "studio_role": membership["studio_role"],
-        "surface": surface,
+        "schema": "foundup_member_event.v1", "timestamp_utc": _utc_now_iso(), "member_channel_id": cid,
+        "author_name": str(author_name or "").strip()[:120], "foundups_role": membership["foundups_role"],
+        "studio_role": membership["studio_role"], "surface": surface,
         "target_channel_id": str(target_channel_id or "").strip() or None,
-        "video_id": str(video_id or "").strip() or None,
-        "session_id": str(session_id or "").strip() or None,
+        "video_id": str(video_id or "").strip() or None, "session_id": str(session_id or "").strip() or None,
         "text": str(text or "")[:1000],
         "dae_reply": str(dae_reply)[:1000] if isinstance(dae_reply, str) and dae_reply.strip() else None,
-        "liked": liked if isinstance(liked, bool) else None,
-        "hearted": hearted if isinstance(hearted, bool) else None,
+        "liked": liked if isinstance(liked, bool) else None, "hearted": hearted if isinstance(hearted, bool) else None,
     }
     try:
         with open(log_path, "a", encoding="utf-8", newline="\n") as fh:
