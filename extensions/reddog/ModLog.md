@@ -1,3 +1,7 @@
+## 2027-01-03 — `GEOZE` 70-Cue Micro-Foley Soundboard & Transition-Safe Single-Sink OBS/Speaker Router runtime digest sync (`GEOZE-ONBOARD-20261212#SFX`)
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`5d1aa9da6f2d1e9e336cc31bf43ec193b894f975b90364322fb45620ef517a04`) and `MAX_RUNTIME_FILES` (`1601 -> 1606`) in `backend_compatibility_constants.js` after adding `modules/gamification/games/geoze/src/{sfx_audio_io,sfx_resolver,sfx_router}.py` and updating `geoze_mud_db.py`, `geoze_mud_formatter.py`, `geoze_mud_kernel.py`, and `world_lore.py`. WSP 3, 11, 15, 22, 49, 50, 62, 71, 84, 91, 97.
+
 ## 2027-01-03 — Move2Japan Comment Cooldown, Polymer Member/Delegate `UC...` & Hostile Troll Mockery runtime digest sync
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`481409456a27d7837352f12789ffddfe6c155cc378a11bd316f2c79ddc2b5509`) in `backend_compatibility_constants.js` (`1600` runtime files) after hardening `foundup_member_dossier.py`, `comment_row_context.py`, `moderator_lookup.py`, `commenter_classifier.py`, `intelligent_reply_generator.py`, `comment_processor.py`, `comment_engagement_dae.py`, `delay_utils.py`, and `account_swapper_skill.py`. WSP 11, 15, 22, 50, 62, 71, 73, 91, 97.

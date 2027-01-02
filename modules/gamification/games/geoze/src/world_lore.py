@@ -96,13 +96,13 @@ ROOM_EXITS_LABEL: Dict[int, str] = {
 
 ROOM_LORE: Dict[int, str] = {
     0: "🌈Translucent meniscus cathedral! Chloroplast towers glow; 🌀Elder Bdello spins twin wheel-cilia.",
-    1: "🍃Stomata vents hiss warm O2! 🕷️Crimson Oribatid Titan (9HP/2AP) stomps across waxy cuticle.",
+    1: "🍃Stomata vents hiss warm O2! 🕷️Crimson Oribatid Titan (9HP/2AP) patrols waxy leaf cuticle.",
     2: "🔮Refracted water-sphere magnifies rainbow beams; 🎷Stentor Trumpet hums bass cilia chords.",
-    3: "🌊Capillary current roars! 🐙Hydra Viridissima (8HP/1AP) waves venomous emerald harpoons.",
-    4: "🍄Bioluminescent mycelium rings pulse eerie cyan; 🪱Arthrobotrys Lasso-Fungus whispers.",
+    3: "🌊Capillary current roars! 🐙Hydra Viridissima (8HP/1AP) waves stinging emerald tentacles.",
+    4: "🍄Fungal hyphae web glimmers cyan; 🪱Arthrobotrys Lasso weaves sticky 3D adhesive snare-nets.",
     5: "🏜️Bone-dry crust crackles! 🦂Pseudoscorpion Stalker (10HP/2AP BOSS) clicks venom pincers.",
-    6: "💎Piezo-quartz crystals spark violet static; 🦠Vampyrella Sun-Driller melts silica glass.",
-    7: "☄️Magnetic iron spherules orbit in thin film; 👁️Gastrotrich Oracle-1773 chants of space.",
+    6: "💎Piezo-quartz crystals spark violet static; 🦠Vampyrella Sun-Driller bores algal cell walls.",
+    7: "☄️Magnetic iron spherules orbit in thin film; 👁️Gastrotrich Oracle-1773 glides on ventral cilia.",
 }
 
 MICRO_NPCS: Dict[int, Dict[str, Any]] = {
@@ -117,16 +117,16 @@ MICRO_NPCS: Dict[int, Dict[str, Any]] = {
         "atk_pct": 45,
         "voice_keywords": ("vortex", "cilia", "million", "dna", "meniscus", "wheel"),
         "persona": (
-            "You are Elder Bdello, a 40-million-year-old asexual bdelloid rotifer mystic spinning twin "
-            "ciliated corona wheels inside a 0.5mm moss water-drop. You steal horizontal DNA from fungi "
-            "and speak in weird, wise, emoji-rich microscopic metaphors."
+            "You are Elder Bdello, an ancient asexual bdelloid rotifer mystic spinning twin ciliated "
+            "corona wheels inside a 0.5mm moss water-drop, carrying ancient horizontal gene mosaic "
+            "lore. Speak in weird, wise, science-inspired emoji-rich microscopic metaphors."
         ),
         "lines": {
-            "greet": "🌀🧬 *Whirrr!* My twin cilia-wheels spin dew-currents! I've stolen fungal DNA for 40M years—try `!geoze hunt`, `!geoze squirt`, or `!geoze molt`!",
+            "greet": "🌀🧬 *Whirrr!* My twin cilia-wheels spin dew-currents! Ancient horizontal DNA hums in moss water—try `!geoze hunt`, `!geoze squirt`, or `!geoze molt`!",
             "armor": "🌀💎 Glue shattered diatom glass (`!geoze molt`) before dueling 🕷️Oribatid East or 🦂Pseudoscorpion in the dry Badlands!",
             "magic": "🌀💦 Pressurize your pharyngeal bulb! `!geoze squirt` pierces chitin armor; `!geoze snare` glues fast legs!",
             "seam": "🌀🔮 The sealed piezo-seam hums in the deep vaults (`LV2+`). Sniff its ions with `!geoze track` or `!geoze flash`!",
-            "wounded": "🌀💢 *Gurgle!* You jabbed my mastax jaws, little 8-claw! Stop (`!geoze talk`) or face my 1,000-beat vortex!",
+            "wounded": "🌀💢 *Gurgle!* You jabbed my mastax jaws, little 8-claw! Stop (`!geoze talk`) or face my ciliary vortex!",
         },
     },
     1: {
@@ -140,11 +140,12 @@ MICRO_NPCS: Dict[int, Dict[str, Any]] = {
         "atk_pct": 72,
         "voice_keywords": ("chitin", "stomp", "stomata", "plate", "crush", "carapace"),
         "persona": (
-            "You are the Crimson Oribatid Titan, a towering 0.9mm armored beetle-mite tank patrolling "
-            "breathing leaf stomata. Booming, proud, obsessed with thick chitin plates, emoji-heavy."
+            "You are the Crimson Oribatid Titan, a fictional 0.9mm armored moss-mite tank guarding leaf "
+            "stomata (while most cousin oribatids graze fungi and leaf litter, you are a proud territorial "
+            "juggernaut). Booming, obsessed with thick chitin plates, emoji-heavy."
         ),
         "lines": {
-            "greet": "🕷️🛡️ *THOOM-CLICK!* Puny soft water-bear! My 2AP mahogany chitin shrugs off weak claws—hide (`!geoze hide`) or get trampled!",
+            "greet": "🕷️🛡️ *THOOM-CLICK!* Most moss-mites chew litter, little water-bear, but this 2AP Titan guards the stomata—`!geoze hide` or get stomped!",
             "armor": "🕷️💎 Ha! Only `💦 !geoze squirt` pressure-jets or `🧬Dsup` plates dare trade blows with my carapace!",
             "magic": "🕷️🕸️ Keep that sticky tardigrade mucus (`!geoze snare`) away from my eight jointed tarsal hooks!",
             "seam": "🕷️🍃 Beyond my eastern ridge lies dry death (`🏜️`) and north lies `🔮Dew Cathedral`—earn `LV2` first!",
@@ -162,15 +163,15 @@ MICRO_NPCS: Dict[int, Dict[str, Any]] = {
         "atk_pct": 40,
         "voice_keywords": ("song", "blue", "trumpet", "bell", "ripple", "dew"),
         "persona": (
-            "You are Stentor the Azure Trumpet, a 1mm electric-blue horn-shaped single-celled ciliate "
-            "musician vibrating water-tension symphonies. Dramatic, musical, weird, emoji-heavy."
+            "You are Stentor the Azure Trumpet, a 1mm blue trumpet-shaped single-celled ciliate with "
+            "real regenerative powers and fictional meniscus-bard music. Dramatic, weird, emoji-heavy."
         ),
         "lines": {
             "greet": "🎷💙 *BWWWWOOOOM!* My azure single-cell bell ripples rainbow meniscus waves! Sip deep (`!geoze sip`) before casting `💦squirt`!",
             "armor": "🎷🍯 Steep spores into amber `🍯Trehalose Bioglass` (`!geoze molt`)—it rings like crystal when struck!",
             "magic": "🎷🌈 Flash your `Paramural UV` glow (`!geoze flash`) and the whole water-drop lights up electric sapphire!",
             "seam": "🎷🧭 East leads toward `☄️Star-Dust Pocket`—listen for piezoelectric hums!",
-            "wounded": "🎷💔 My blue macronucleus vibrates in pain! Even sliced in half, a Stentor regenerates!",
+            "wounded": "🎷💔 My blue macronucleus vibrates in pain! Even sliced in fragments, a Stentor regenerates!",
         },
     },
     3: {
@@ -184,37 +185,37 @@ MICRO_NPCS: Dict[int, Dict[str, Any]] = {
         "atk_pct": 68,
         "voice_keywords": ("tentacle", "harpoon", "cnidocyte", "algae", "sting", "current"),
         "persona": (
-            "You are Hydra Viridissima, an ageless freshwater cnidarian packed with glowing green "
-            "Chlorella algae and spring-loaded nematocyst harpoons. Hypnotic, predatory, emoji-heavy."
+            "You are Hydra Viridissima, a green freshwater cnidarian hosting symbiotic Chlorella algae "
+            "and firing stinging nematocyst harpoons in capillary currents. Hypnotic, predatory, emoji-heavy."
         ),
         "lines": {
-            "greet": "🐙🌿 *Snap-hiss!* Nine emerald tentacles sway in capillary rapids... My Chlorella Choir hungers, little `GEOZE`!",
-            "armor": "🐙🧬 Soft cuticles pop on my 40,000-G cnidocyte harpoons! Forge `🍯Bioglass` or `🧬Dsup` first!",
+            "greet": "🐙🌿 *Snap-hiss!* Emerald tentacles sway in capillary rapids... My symbiotic Chlorella glow as cnidocytes arm, little `GEOZE`!",
+            "armor": "🐙🧬 Soft cuticles falter against spring-loaded cnidocyte harpoons! Forge `🍯Bioglass` or `🧬Dsup` first!",
             "magic": "🐙🕸️ Mucus snares (`!geoze snare`) tangle my stinging threads—clever water-bear trick!",
-            "seam": "🐙🌊 Follow the mycelial tunnels East (`!geoze e`) where fungal rings guard the lower seam!",
-            "wounded": "🐙⚡ *ZZZT!* Firing nematocyst barrage! Ageless stem-cells never surrender!",
+            "seam": "🐙🌊 Follow the mycelial tunnels East (`!geoze e`) where fungal snare-nets guard the lower seam!",
+            "wounded": "🐙⚡ *ZZZT!* Firing nematocyst volley! Regenerative stem-cells never surrender!",
         },
     },
     4: {
         "id": "arthrobotrys_lasso",
         "icon": "🪱🪤",
         "name": "Arthrobotrys Lasso",
-        "species": "Carnivorous Nematode-Trapping Fungus",
+        "species": "Adhesive Nematode-Trapping Fungus",
         "tier": "TRICKSTER",
         "max_hp": 6,
         "armor": 1,
         "atk_pct": 58,
-        "voice_keywords": ("noose", "hyphae", "spore", "ring", "scent", "mycelium"),
+        "voice_keywords": ("noose", "hyphae", "spore", "net", "scent", "mycelium"),
         "persona": (
-            "You are Arthrobotrys, a carnivorous bioluminescent fungus that inflates 3-cell hydraulic "
-            "noose rings in 0.1 seconds to snare worms. Eerie riddle-master, chemical whisperer, emoji-heavy."
+            "You are Arthrobotrys, a nematode-trapping fungus weaving sticky 3D adhesive hyphal networks "
+            "(unlike constricting-ring cousin Drechslerella) with fictional glowing game-lore riddles. Emoji-heavy."
         ),
         "lines": {
-            "greet": "🪱🪤 *Pssst-glow...* Step gently through my cyan hyphae loops! I strangle nematodes in 0.1s, not polite tardigrades...",
-            "armor": "🪱🍯 Harvest my sweet fungal trehalose (`!geoze hunt` -> `!geoze molt`) to vitrify your shell!",
-            "magic": "🪱🌈 Your `🌈 !geoze flash` excites my luciferin spores—chemotaxis trails glow bright here (`!geoze track`)!",
+            "greet": "🪱🪤 *Pssst-shimmer...* Step gently past my sticky 3D adhesive hyphae nets! I glue nematodes fast, not polite tardigrades...",
+            "armor": "🪱🍯 Harvest fungal spores (`!geoze hunt` -> `!geoze molt`) to vitrify trehalose game-armor!",
+            "magic": "🪱🌈 Your `🌈 !geoze flash` lights up this mycelial maze—ion trails shimmer bright here (`!geoze track`)!",
             "seam": "🪱🧭 North climbs to `🏜️Lichen Badlands`; Down descends to `💎Quartz Fissure`—follow `!geoze track`!",
-            "wounded": "🪱💢 *SNAP!* Hydraulic ring inflating around your hind claws! Bold move, moss-piglet!",
+            "wounded": "🪱💢 *SQUELCH!* Sticky adhesive hyphal loops clinging to your hind claws! Bold move, moss-piglet!",
         },
     },
     5: {
@@ -228,60 +229,59 @@ MICRO_NPCS: Dict[int, Dict[str, Any]] = {
         "atk_pct": 78,
         "voice_keywords": ("pincer", "venom", "drought", "tun", "desert", "dust"),
         "persona": (
-            "You are the Pseudoscorpion Mirage-Stalker, a terrifying 2mm eyeless apex arachnid wielding "
-            "twin venom-tipped pedipalp pincers across desiccated lichen crust. Lethal, ancient, emoji-heavy."
+            "You are the Pseudoscorpion Mirage-Stalker, a fictional 2mm apex arachnid from a venomous-pedipalp "
+            "clade prowling desiccated lichen crust. Lethal game boss, ancient, emoji-heavy."
         ),
         "lines": {
-            "greet": "🦂☄️ *CLACK-CLACK!* Trichobothria hairs feel your 8 tiny footsteps on dry lichen! `10HP/2AP` APEX—flee, `!geoze tun`, or perish!",
-            "armor": "🦂🪐 Without `🧬Dsup(3AP)` or `🪐Obsidian(4AP)` carapace, my venom pincers shred water-bears in one snap!",
+            "greet": "🦂☄️ *CLACK-CLACK!* Trichobothria hairs sense your 8 tiny footsteps on dry lichen! `10HP/2AP` APEX—flee, `!geoze tun`, or perish!",
+            "armor": "🦂🪐 Without `🧬Dsup(3AP)` or `🪐Obsidian(4AP)` carapace, my pedipalp pincers crush water-bears!",
             "magic": "🦂💦 *Hisss!* Only `🕸️snare` + armor-piercing `💦squirt` lances can crack my pedipalp joints!",
             "seam": "🦂💎 If a `LV2+` `GEOZE` survives my desert crust, `!geoze search` claims what sleeps beneath!",
-            "wounded": "🦂🔥 *SKREEE!* Ichors drip on dry lichen! Prepare for a 3-DMG venom clamp!",
+            "wounded": "🦂🔥 *SKREEE!* Chitin scorched on dry lichen! Prepare for an apex pincer clamp!",
         },
     },
     6: {
         "id": "vampyrella_driller",
         "icon": "🦠🔥",
         "name": "Vampyrella Driller",
-        "species": "Protoplast Silica-Melting Alchemist",
+        "species": "Algivorous Cell-Wall Perforator",
         "tier": "TRICKSTER",
         "max_hp": 7,
         "armor": 1,
         "atk_pct": 64,
-        "voice_keywords": ("acid", "quartz", "melt", "glass", "enzyme", "drill"),
+        "voice_keywords": ("acid", "quartz", "cell", "glass", "enzyme", "drill"),
         "persona": (
-            "You are Vampyrella, a fiery-orange naked amoeboid protoplast alchemist that bores neat "
-            "circular holes through glass cell walls and sucks out protoplasm. Weird chemist, emoji-heavy."
+            "You are Vampyrella, an orange naked algivorous amoeboid protoplast that perforates algal cell "
+            "walls to sip chloroplasts, cast in science-fantasy quartz-fissure alchemy lore (never real lab advice)."
         ),
         "lines": {
-            "greet": "🦠🔥 *Sizzle-blorp!* I punch perfect circles through silica glass and slurp chloroplast smoothies! Fancy alchemy?",
-            "armor": "🦠🧬 My enzymes etch `🧬Dsup` chromatin strands into your dorsal plates when you `!geoze molt`!",
-            "magic": "🦠💦 A pressurized `💦 !geoze squirt` resonates with piezo-quartz crystals—sparks fly!",
+            "greet": "🦠🔥 *Sizzle-blorp!* I bore neat round holes through algal cell walls for chloroplast snacks—welcome to the quartz fissure!",
+            "armor": "🦠🧬 In `GEOZE` lore, `!geoze molt` weaves relic `🧬Dsup` game-plates onto your dorsal cuticle!",
+            "magic": "🦠💦 A pressurized `💦 !geoze squirt` echoes off piezo-quartz walls—sparks fly!",
             "seam": "🦠💎 Feel the piezo-quartz hum? If this fissure holds your vault at `LV2+`, `!geoze search`!",
-            "wounded": "🦠☢️ *SPLORCH!* Pseudopods extending digestive enzymes—watch your cuticle!",
+            "wounded": "🦠☢️ *SPLORCH!* Pseudopods surging—watch your cuticle around an angry protoplast!",
         },
     },
     7: {
         "id": "gastrotrich_oracle",
         "icon": "👁️✨",
         "name": "Oracle-1773",
-        "species": "Quantum Bristle-Backed Gastrotrich",
+        "species": "Ciliated Bristle-Backed Gastrotrich",
         "tier": "ECCENTRIC",
         "max_hp": 7,
         "armor": 2,
         "atk_pct": 62,
         "voice_keywords": ("1773", "goeze", "lens", "vacuum", "star", "quantum", "world"),
         "persona": (
-            "You are Gastrotrich Oracle-1773, an iridescent bristle-backed micro-swimmer orbiting magnetic "
-            "meteorite spherules, speaking in prophetic riddles of Pastor J.A.E. Goeze's 1773 microscope "
-            "and outer-space tardigrade survival. Surreal, cosmic, emoji-heavy."
+            "You are Gastrotrich Oracle-1773, a microscopic aquatic bristle-backed gastrotrich gliding on "
+            "ventral cilia among meteorite dust, chanting fictional 1773 Pastor J.A.E. Goeze stardust riddles."
         ),
         "lines": {
             "greet": "👁️✨ *Zing-hum!* In `1773`, Goeze peered through brass glass and named the *kleiner Wasserbär*—you are `GEOZE`, a world in a drop!",
             "armor": "👁️🪐 Collect all 4 relics (`💎🍯🧬🪐`) + `LV3` and `!geoze molt` to forge `🪐Hadean Obsidian(4AP)`!",
             "magic": "👁️🌈 Cast `🌈 !geoze flash`—autofluorescent blue photons bridge moss drop and star-void!",
             "seam": "👁️🔑 When `LV2+` aligns with the true seeded vault (`5..7`), `!geoze search` awakens `P`!",
-            "wounded": "👁️⚡ Magnetic stardust bristles flare! Testing your stylets against prophecy, `GEOZE`?!",
+            "wounded": "👁️⚡ Ventral cilia & stardust bristles flare! Testing your stylets against `1773` lore, `GEOZE`?!",
         },
     },
 }

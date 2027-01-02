@@ -313,6 +313,9 @@ def _assert_manifest_digest_pin(generated: dict[str, object]) -> None:
         'modules/gamification/games/geoze/src/npc_agents.py',
         'modules/gamification/games/geoze/src/npc_autoresearch.py',
         'modules/gamification/games/geoze/src/world_lore.py',
+        'modules/gamification/games/geoze/src/sfx_audio_io.py',
+        'modules/gamification/games/geoze/src/sfx_resolver.py',
+        'modules/gamification/games/geoze/src/sfx_router.py',
         'modules/communication/video_comments/skillz/tars_account_swapper/pre_task_page_guard.py',
         'modules/communication/video_comments/src/foundup_member_dossier.py',
         'modules/communication/video_comments/src/m2j_comment_triage.py',
@@ -320,7 +323,7 @@ def _assert_manifest_digest_pin(generated: dict[str, object]) -> None:
         'modules/infrastructure/foundups_vision/src/o12_takeover_detector.py',
     ):
         assert resident_member in generated['required_runtime_files']
-    assert digest == "481409456a27d7837352f12789ffddfe6c155cc378a11bd316f2c79ddc2b5509"
+    assert digest == "5d1aa9da6f2d1e9e336cc31bf43ec193b894f975b90364322fb45620ef517a04"
     constants = (
         REPO_ROOT / "extensions/reddog/backend_compatibility_constants.js"
     ).read_text(encoding="utf-8")

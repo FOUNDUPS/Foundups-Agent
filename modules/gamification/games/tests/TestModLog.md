@@ -1,5 +1,9 @@
 # Games Module - Test Log
 
+## 2027-01-03 — `GEOZE` 70-Cue Micro-Foley Soundboard & Single-Sink OBS/Speaker Suite (`GEOZE-ONBOARD-20261212#SFX`)
+
+- Added `geoze/tests/test_geoze_sfx_soundboard.py` covering SHA-256 verification of all 70 MP3 cues, untouched `games_kernel.wasm` ABI, `48` outcome events (`43` audible + `5` silent), `6` world events, `8` room ambiences + pause-on-hide/tun, `8` creature entrance cues, threshold-crossing overlays, single-sink `OBS` vs `PC Speaker` auto-detection (`0` double playback), silence on duplicate receipts/cooldowns/views/NPC talk, biological lore fidelity, and committed numerical delta badges.
+
 ## 2027-01-02 — `!GEOZE` Blood WASM Differential Parity, RuneQuest MUD & Fail-Closed Entitlement Suite (`GEOZE-ONBOARD-20261212#CHAT-MUD`)
 
 - Added `test_geoze_mud.py`, `geoze/tests/test_geoze_npc_magic_autoresearch.py`, and `modules/communication/livechat/tests/test_geoze_routing.py` verifying `games_kernel.wasm` (`22,110` bytes, `0` host imports, SHA-256 `bc31604d422faafaa94a9f499bd2d1d030e220d9a7f155fffa7b837194678203`) bit-exact WASM-vs-Python parity across all 22 opcodes (`geoze.blood` + `geoze_combat.blood`), `3/3 HP` + `8/10 Hyd` + `8/10 Nut` initialization, 30-second reading grace & zero idle drain, cryptobiotic `tun -> wake -> sip`, 8 attackable NPCs, 5-tier Bio-Armor, 4 Biotic Magic Arts (`squirt`, `snare`, `flash`, `molt`), 6 random micro-world events, Free-AI NPC dialogue & `GeozeNpcAutoResearcher` `0..10000` bp champion selection, `/games` registration, reachable `P` win surviving restart, atomic receipt dedupe, and destination-change send suppression.

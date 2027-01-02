@@ -1,17 +1,5 @@
 # -*- coding: utf-8 -*-
-"""WSP 78 Transactional `ModuleDB("geoze_mud")` Persistence, Channel Gate & Fail-Closed Entitlement Stub.
-
-Key invariants (`GEOZE-ONBOARD-20261212#CHAT-MUD` & `WSP 71` / `WSP 78` / `WSP 97`):
-  - Default-off reversible flag `GEOZE_LIVECHAT_ENABLED` (default `"false"`).
-  - Verified channel gate via `resolve_channel_key(channel_id=receiving_channel_id)` ONLY;
-    never trusts display names, personas, stream titles, or bot accounts.
-  - Default allowed channel key `"move2japan"`, extensible via `GEOZE_ALLOWED_CHANNELS`
-    (e.g. `"move2japan,foundups,undaodu,antifafm"` or `"*"` for all registered channels).
-  - Player life keyed by `(receiving_channel_id, author_id)`; excludes raw chat text and names.
-  - Event receipts keyed by `(receiving_channel_id, live_chat_id, message_id)` inside ONE
-    atomic DB transaction with optimistic `turn_version` CAS guard and per-player UTC cooldown.
-  - Fail-closed private entitlement stub `verify_geoze_private_entitlement(...)`.
-"""
+"""WSP 78 Transactional `ModuleDB("geoze_mud")` Persistence, Channel Gate & Fail-Closed Entitlement Stub."""
 
 from __future__ import annotations
 
@@ -24,24 +12,15 @@ import time
 from typing import Any, Callable, Dict, Optional, Set
 
 from modules.communication.livechat.src.persona_registry import resolve_channel_key
+from modules.gamification.games.geoze.src.sfx_router import get_geoze_sfx_router
 from modules.infrastructure.database.src.module_db import ModuleDB
 from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channels_readonly
 
 from .blood_games_bridge import geoze_wasm_init, geoze_wasm_step
 from .geoze_mud_formatter import (
-    format_geoze_npc_talk_reply,
-    format_geoze_turn_reply,
-    format_geoze_usage,
-    format_geoze_view,
-    sanitize_geoze_mention,
+    format_geoze_npc_talk_reply, format_geoze_turn_reply, format_geoze_usage, format_geoze_view, sanitize_geoze_mention,
 )
-from .geoze_mud_kernel import (
-    GEOZE_CMD_LOOK,
-    is_geoze_command,
-    parse_geoze_command,
-    unpack_geoze_meta,
-    unpack_geoze_state,
-)
+from .geoze_mud_kernel import GEOZE_CMD_LOOK, is_geoze_command, parse_geoze_command, unpack_geoze_meta, unpack_geoze_state
 
 logger = logging.getLogger(__name__)
 
@@ -111,10 +90,12 @@ class GeozeMudStore(ModuleDB):
         clock_ms: Optional[Callable[[], int]] = None,
         cooldown_ms: Optional[int] = None,
         backend: str = "auto",
+        sfx_router: Optional[Any] = None,
     ) -> None:
         self._clock_ms = clock_ms or _default_clock_ms
         self._cooldown_override = cooldown_ms
         self._backend = backend
+        self._sfx_router = sfx_router
         self._write_guard = threading.Lock()
         super().__init__("geoze_mud")
 
@@ -213,6 +194,10 @@ class GeozeMudStore(ModuleDB):
         players_tbl = self._get_full_table_name("players")
         receipts_tbl = self._get_full_table_name("receipts")
         deferred_talk: Optional[tuple[Dict[str, Any], int]] = None
+        deferred_view: Optional[tuple[str, Dict[str, Any], int]] = None
+        committed_sfx: Optional[tuple[str, int, Optional[Dict[str, Any]], Dict[str, Any], Dict[str, Any]]] = None
+        committed_reply: Optional[str] = None
+        is_new_spawn = False
 
         with self._write_guard:
             try:
@@ -242,48 +227,19 @@ class GeozeMudStore(ModuleDB):
                     ).fetchall()
 
                     if not existing_rows:
-                        seed = derive_player_seed(chan_id, player_id)
-                        lo0, hi0 = geoze_wasm_init(seed, backend=self._backend)
-                        st0 = unpack_geoze_state(lo0, hi0)
-                        grace0 = now_ms + GRACE_DURATION_MS
-                        init_next_allowed = (now_ms + cooldown_ms) if kind == "talk" else now_ms
-                        conn.execute(
-                            f"""
-                            INSERT INTO {players_tbl} (
-                                receiving_channel_id, author_id, schema_version, seed,
-                                state_lo, state_hi, turn_version, room, hp, max_hp,
-                                hydration, nutrition, level, xp, p_unlocked,
-                                grace_until_ms, next_allowed_ms, updated_utc_ms
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                            """,
-                            (
-                                chan_id, player_id, GEOZE_SCHEMA_VERSION, seed,
-                                str(lo0), str(hi0), 1, st0["room"], st0["hp"], st0["max_hp"],
-                                st0["hydration"], st0["nutrition"], st0["level"], st0["xp"],
-                                int(st0["p_unlocked"]), grace0, init_next_allowed, now_ms,
-                            ),
+                        is_new_spawn = True
+                        spawn_res = self._spawn_initial_player(
+                            conn, players_tbl, receipts_tbl, chan_id, chat_id, msg_id,
+                            player_id, display_name, kind, action_val, now_ms, cooldown_ms,
                         )
-                        conn.execute(
-                            f"""
-                            UPDATE {receipts_tbl} SET accepted_version = ?
-                            WHERE receiving_channel_id = ? AND live_chat_id = ? AND message_id = ?
-                            """,
-                            (1, chan_id, chat_id, msg_id),
-                        )
-                        if kind == "view":
-                            others = self._count_others_in_room(conn, players_tbl, chan_id, st0["room"], player_id)
-                            return format_geoze_view(str(action_val), display_name, st0, others)
-                        if kind == "talk":
-                            others = self._count_others_in_room(conn, players_tbl, chan_id, st0["room"], player_id)
-                            deferred_talk = (st0, others)
-                        elif int(action_val) == GEOZE_CMD_LOOK:
-                            others = self._count_others_in_room(conn, players_tbl, chan_id, st0["room"], player_id)
-                            _, _, meta0 = geoze_wasm_step(lo0, hi0, seed, GEOZE_CMD_LOOK, 1, 1, backend=self._backend)
-                            return format_geoze_turn_reply(
-                                display_name, st0, unpack_geoze_meta(meta0), others_in_room=others,
-                            )
+                        if isinstance(spawn_res, str):
+                            return spawn_res
+                        if spawn_res[0] == "view":
+                            deferred_view = spawn_res[1]
+                        elif spawn_res[0] == "talk":
+                            deferred_talk = spawn_res[1]
                         else:
-                            prev_ver, seed_val, cur_lo, cur_hi, grace_until, next_allowed = 1, seed, lo0, hi0, grace0, now_ms
+                            prev_ver, seed_val, cur_lo, cur_hi, grace_until, next_allowed = spawn_res[1]
                     else:
                         row = dict(existing_rows[0])
                         prev_ver = int(row["turn_version"])
@@ -293,7 +249,7 @@ class GeozeMudStore(ModuleDB):
                         grace_until = int(row["grace_until_ms"])
                         next_allowed = int(row["next_allowed_ms"])
 
-                    if deferred_talk is None:
+                    if deferred_talk is None and deferred_view is None:
                         cur_st = unpack_geoze_state(cur_lo, cur_hi)
                         if kind == "view":
                             conn.execute(
@@ -304,8 +260,8 @@ class GeozeMudStore(ModuleDB):
                                 (prev_ver, chan_id, chat_id, msg_id),
                             )
                             others = self._count_others_in_room(conn, players_tbl, chan_id, cur_st["room"], player_id)
-                            return format_geoze_view(str(action_val), display_name, cur_st, others)
-                        if kind == "talk":
+                            deferred_view = (str(action_val), cur_st, others)
+                        elif kind == "talk":
                             if now_ms < next_allowed:
                                 rem_s = max(1, (next_allowed - now_ms + 999) // 1000)
                                 prefix = sanitize_geoze_mention(display_name)
@@ -331,7 +287,7 @@ class GeozeMudStore(ModuleDB):
                             others = self._count_others_in_room(conn, players_tbl, chan_id, cur_st["room"], player_id)
                             deferred_talk = (cur_st, others)
 
-                    if deferred_talk is None:
+                    if deferred_talk is None and deferred_view is None:
                         cmd_code = int(action_val)
                         if cmd_code != GEOZE_CMD_LOOK and now_ms < next_allowed:
                             rem_s = max(1, (next_allowed - now_ms + 999) // 1000)
@@ -378,11 +334,76 @@ class GeozeMudStore(ModuleDB):
                             (final_ver, chan_id, chat_id, msg_id),
                         )
                         others = self._count_others_in_room(conn, players_tbl, chan_id, new_st["room"], player_id)
-                        return format_geoze_turn_reply(display_name, new_st, meta, others_in_room=others)
+                        committed_sfx = (
+                            f"{chan_id}:{chat_id}:{msg_id}",
+                            final_ver,
+                            None if is_new_spawn else cur_st,
+                            new_st,
+                            meta,
+                        )
+                        committed_reply = format_geoze_turn_reply(
+                            display_name, new_st, meta, others_in_room=others, prev_st=cur_st,
+                        )
             except Exception as exc:
                 logger.error("[GEOZE] Atomic transaction rolled back: %s", type(exc).__name__)
                 return None
 
+        return self._finish_post_lock_dispatch(
+            display_name, action_val, deferred_view, committed_sfx, committed_reply, deferred_talk
+        )
+
+    def _spawn_initial_player(
+        self, conn: Any, players_tbl: str, receipts_tbl: str, chan_id: str, chat_id: str,
+        msg_id: str, player_id: str, display_name: str, kind: str, action_val: Any,
+        now_ms: int, cooldown_ms: int,
+    ) -> Any:
+        seed = derive_player_seed(chan_id, player_id)
+        lo0, hi0 = geoze_wasm_init(seed, backend=self._backend)
+        st0 = unpack_geoze_state(lo0, hi0)
+        grace0 = now_ms + GRACE_DURATION_MS
+        init_next_allowed = (now_ms + cooldown_ms) if kind == "talk" else now_ms
+        conn.execute(
+            f"INSERT INTO {players_tbl} (receiving_channel_id, author_id, schema_version, seed, "
+            "state_lo, state_hi, turn_version, room, hp, max_hp, hydration, nutrition, level, xp, "
+            "p_unlocked, grace_until_ms, next_allowed_ms, updated_utc_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (chan_id, player_id, GEOZE_SCHEMA_VERSION, seed, str(lo0), str(hi0), 1, st0["room"], st0["hp"],
+             st0["max_hp"], st0["hydration"], st0["nutrition"], st0["level"], st0["xp"], int(st0["p_unlocked"]),
+             grace0, init_next_allowed, now_ms),
+        )
+        conn.execute(
+            f"UPDATE {receipts_tbl} SET accepted_version = ? WHERE receiving_channel_id = ? AND live_chat_id = ? AND message_id = ?",
+            (1, chan_id, chat_id, msg_id),
+        )
+        others = self._count_others_in_room(conn, players_tbl, chan_id, st0["room"], player_id)
+        if kind == "view":
+            return ("view", (str(action_val), st0, others))
+        if kind == "talk":
+            return ("talk", (st0, others))
+        if int(action_val) == GEOZE_CMD_LOOK:
+            _, _, meta0 = geoze_wasm_step(lo0, hi0, seed, GEOZE_CMD_LOOK, 1, 1, backend=self._backend)
+            return format_geoze_turn_reply(display_name, st0, unpack_geoze_meta(meta0), others_in_room=others)
+        return ("step", (1, seed, lo0, hi0, grace0, now_ms))
+
+    def _finish_post_lock_dispatch(
+        self, display_name: str, action_val: Any,
+        deferred_view: Optional[tuple[str, Dict[str, Any], int]],
+        committed_sfx: Optional[tuple[str, int, Optional[Dict[str, Any]], Dict[str, Any], Dict[str, Any]]],
+        committed_reply: Optional[str],
+        deferred_talk: Optional[tuple[Dict[str, Any], int]],
+    ) -> Optional[str]:
+        if deferred_view is not None:
+            v_mode, v_st, v_others = deferred_view
+            return format_geoze_view(v_mode, display_name, v_st, v_others, sfx_router=self._sfx_router)
+        if committed_sfx is not None:
+            r_key, f_ver, prev_sfx_st, new_sfx_st, sfx_meta = committed_sfx
+            try:
+                router = self._sfx_router if self._sfx_router is not None else get_geoze_sfx_router()
+                router.emit_committed_turn(
+                    receipt_key=r_key, turn_version=f_ver, prev_state=prev_sfx_st, new_state=new_sfx_st, meta=sfx_meta,
+                )
+            except Exception as exc:
+                logger.debug("[GEOZE] Post-commit SFX dispatch skipped: %s", type(exc).__name__)
+            return committed_reply
         assert deferred_talk is not None
         st_talk, others_talk = deferred_talk
         return format_geoze_npc_talk_reply(display_name, st_talk, str(action_val), others_in_room=others_talk)
