@@ -22,6 +22,7 @@ from .autoresearch_ledger import (
     SEOAutoResearchLedger,
     env_truthy,
     is_protected_video,
+    persistence_allowed,
     score_video_seo_copy,
     zero_unlisted_reschedule_enabled,
 )
@@ -103,11 +104,12 @@ async def ensure_unlisted_ask_seo_before_schedule(
         elapsed_ms = int((time.monotonic() - t0) * 1000)
         if not ask_res.success:
             return False
-        store = VideoIndexStore(base_path=str(idx_root / scheduler.channel_key))
-        store.save_index(
-            video_id,
-            ask_owner._ask_result_to_index_data(ask_res, channel_key=scheduler.channel_key, content_type=content_type),
-        )
+        if persistence_allowed(idx_root):
+            store = VideoIndexStore(base_path=str(idx_root / scheduler.channel_key))
+            store.save_index(
+                video_id,
+                ask_owner._ask_result_to_index_data(ask_res, channel_key=scheduler.channel_key, content_type=content_type),
+            )
         try:
             ask_owner._close_ask_studio_panel()
         except Exception:
@@ -198,7 +200,8 @@ async def run_zero_unlisted_seo_reschedule_pass(
     for tag, gain in (measure_report.get("promoted_hashtags") or {}).items():
         if tag not in insights["winning_hashtags"] and gain > 0:
             insights["winning_hashtags"] = ([tag] + insights["winning_hashtags"])[:5]
-    persist_rsi_cohort_insights(scheduler.channel_key, insights, base_dir=idx_root)
+    if persistence_allowed(idx_root):
+        persist_rsi_cohort_insights(scheduler.channel_key, insights, base_dir=idx_root)
     summary["cohort"] = cohort
     summary["measure_accounting"] = measure_report
 
@@ -287,13 +290,15 @@ async def run_zero_unlisted_seo_reschedule_pass(
                 continue
 
             idx_data = ask_owner._ask_result_to_index_data(ask_res, channel_key=scheduler.channel_key, content_type=ct)
-            store.save_index(vid, idx_data)
+            if persistence_allowed(idx_root):
+                store.save_index(vid, idx_data)
+                saved_idx = load_index_json(channel_key=scheduler.channel_key, video_id=vid, base_dir=idx_root) or {}
+            else:
+                saved_idx = idx_data if isinstance(idx_data, dict) else {}
             try:
                 ask_owner._close_ask_studio_panel()
             except Exception:
                 pass
-
-            saved_idx = load_index_json(channel_key=scheduler.channel_key, video_id=vid, base_dir=idx_root) or {}
             payload = _extract_verified_reframe_payload(saved_idx, vid, scheduler.channel_key)
             if not payload:
                 summary["errors"].append(f"{vid}:payload_unverified")

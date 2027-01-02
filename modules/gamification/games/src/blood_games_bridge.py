@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Verified Python <-> Blood v0.0.26 WASM Adapter for `games_kernel.wasm` (<380 LOC).
+"""Verified Python <-> Blood v0.0.26 WASM Adapter for `games_kernel.wasm` (<440 LOC).
 
-Enforces WSP 71 fail-closed SHA-256 + 0-host-import verification and provides
-100% bit-identical pure-Python parity inside offline tests / `EffectGuard`.
+Enforces WSP 71 fail-closed SHA-256 + 0-host-import verification, provides
+bit-identical rule-transition + Tic-Tac-Toe/Othello/Nim/RPS AI parity inside
+offline tests / `EffectGuard`, and compact multi-ply negamax fallbacks for Chess/Connect-4.
 """
 
 from __future__ import annotations
@@ -252,20 +253,47 @@ def ttt_step(board: int, cell: int, player: int, *, backend: str = "auto") -> in
     return (status << 24) | (nb & 0x00FFFFFF)
 
 
+def _ttt_winner(b: int) -> int:
+    for a, m, c in ((0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)):
+        va = (b >> (a * 2)) & 3
+        if va and va == ((b >> (m * 2)) & 3) == ((b >> (c * 2)) & 3):
+            return va
+    return 0 if any(((b >> (i * 2)) & 3) == 0 for i in range(9)) else 3
+
+
+def _py_ttt_minimax(board: int, turn: int, ai: int, depth: int) -> int:
+    w = _ttt_winner(board)
+    if w == ai:
+        return 100 - depth
+    if w == 3:
+        return 0
+    if w != 0:
+        return depth - 100
+    opp = 2 if turn == 1 else 1
+    maximizing = turn == ai
+    best = -1000 if maximizing else 1000
+    for c in range(9):
+        if ((board >> (c * 2)) & 3) == 0:
+            nb = (board & ~(3 << (c * 2))) | ((turn & 3) << (c * 2))
+            sc = _py_ttt_minimax(nb, opp, ai, depth + 1)
+            best = max(best, sc) if maximizing else min(best, sc)
+    return best
+
+
 def ttt_ai_move(board: int, ai: int, *, backend: str = "auto") -> int:
     if _use_wasm(backend):
         return int(_WORKER.call({"op": "ttt_ai_move", "board": board, "ai": ai}))
-    lines = ((0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6))
+    if ai not in (1, 2):
+        return 9
     opp = 2 if ai == 1 else 1
-    for target in (ai, opp):
-        for a, b, c in lines:
-            vals = [((board >> (x * 2)) & 3) for x in (a, b, c)]
-            if vals.count(target) == 2 and vals.count(0) == 1:
-                return (a, b, c)[vals.index(0)]
+    best_cell, best_sc = 9, -10000
     for c in (4, 0, 2, 6, 8, 1, 3, 5, 7):
         if ((board >> (c * 2)) & 3) == 0:
-            return c
-    return 9
+            nb = (board & ~(3 << (c * 2))) | ((ai & 3) << (c * 2))
+            sc = _py_ttt_minimax(nb, opp, ai, 0)
+            if sc > best_sc:
+                best_sc, best_cell = sc, c
+    return best_cell
 
 
 def c4_drop(lo: int, hi: int, col: int, player: int, *, backend: str = "auto") -> Optional[Tuple[int, int, int]]:

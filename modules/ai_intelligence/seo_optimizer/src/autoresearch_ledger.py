@@ -138,7 +138,7 @@ def _default_index_root() -> Path:
     return get_index_base_dir()
 
 
-def _persistence_allowed(base_dir: Optional[Path]) -> bool:
+def persistence_allowed(base_dir: Optional[Path]) -> bool:
     if os.getenv("PYTHON_DOTENV_DISABLED") != "1":
         return True
     if base_dir is None:
@@ -149,6 +149,9 @@ def _persistence_allowed(base_dir: Optional[Path]) -> bool:
         return repo_root.resolve() not in (resolved, *resolved.parents)
     except OSError:
         return False
+
+
+_persistence_allowed = persistence_allowed
 
 
 class SEOAutoResearchLedger:
@@ -302,17 +305,18 @@ class SEOAutoResearchLedger:
         )
         self.save(doc)
         self._append_event({"event": "seo_intervention_recorded", **entry})
-        record_rsi_experiment(
-            self.channel_key,
-            video_id=video_id,
-            action=action,
-            baseline_views=max(0, int(views_before)),
-            hashtags=tags,
-            slot_et=scheduled_slot,
-            content_type=content_type,
-            base_dir=self.root,
-            now=datetime.fromtimestamp(now_val, tz=timezone.utc),
-        )
+        if persistence_allowed(self.root):
+            record_rsi_experiment(
+                self.channel_key,
+                video_id=video_id,
+                action=action,
+                baseline_views=max(0, int(views_before)),
+                hashtags=tags,
+                slot_et=scheduled_slot,
+                content_type=content_type,
+                base_dir=self.root,
+                now=datetime.fromtimestamp(now_val, tz=timezone.utc),
+            )
         return entry
 
     def evaluate_checkpoints(

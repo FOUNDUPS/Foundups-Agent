@@ -223,8 +223,8 @@ class GameManager:
         return self.join_game("checkers", username, user_id, vs_ai=vs_ai, force_new=force_new)
 
     def _find_game_for_user_locked(self, user_id: str, preferred_type: Optional[str] = None) -> Optional[GameState]:
-        if preferred_type and self._active.get(preferred_type) is not None:
-            return self._active[preferred_type]
+        if preferred_type:
+            return self._active.get(preferred_type)
         for gtype in GAME_ORDER:
             g = self._active.get(gtype)
             if g is not None and user_id in (g.white_id, g.black_id):
@@ -258,21 +258,27 @@ class GameManager:
             if step_out["status"] != "moved":
                 return step_out
 
-            # Automatic 0102 Blood WASM AI response when opponent is 0102!
-            next_id = game.white_id if game.current_turn == "white" else game.black_id
-            if next_id == AI_USER_ID and game.status == "active":
+            # Automatic 0102 Blood WASM AI response chain (handles Othello forced pass_turn loops)
+            human_desc = step_out["move_label"]
+            ai_labels: List[str] = []
+            for _ in range(16):
+                next_id = game.white_id if game.current_turn == "white" else game.black_id
+                if next_id != AI_USER_ID or game.status != "active":
+                    break
                 ai_move = self._pick_ai_move_locked(game)
-                if ai_move:
-                    human_desc = step_out["move_label"]
-                    ai_out = self._apply_single_turn_locked(game, ai_move, game.current_turn)
-                    if ai_out["status"] in {"checkmate", "win", "draw"}:
-                        ai_out["message"] = f"You: {human_desc} -> 0102: {ai_move} | {ai_out['message']}"
-                        return ai_out
-                    board_hint = f" | {game.chat_board}" if game.chat_board and game.game_type != "chess" else ""
-                    return {
-                        "status": "moved",
-                        "message": f"You: {human_desc} -> 🤖0102: {ai_out['move_label']}{board_hint} | @{username} your move!",
-                    }
+                if not ai_move:
+                    break
+                ai_out = self._apply_single_turn_locked(game, ai_move, game.current_turn)
+                ai_labels.append(str(ai_out.get("move_label") or ai_move))
+                if ai_out["status"] in {"checkmate", "win", "draw"}:
+                    ai_out["message"] = f"You: {human_desc} -> 0102: {' -> '.join(ai_labels)} | {ai_out['message']}"
+                    return ai_out
+            if ai_labels:
+                board_hint = f" | {game.chat_board}" if game.chat_board and game.game_type != "chess" else ""
+                return {
+                    "status": "moved",
+                    "message": f"You: {human_desc} -> 🤖0102: {' -> '.join(ai_labels)}{board_hint} | @{username} your move!",
+                }
             return step_out
 
     def _pick_ai_move_locked(self, game: GameState) -> Optional[str]:
@@ -293,8 +299,10 @@ class GameManager:
     def _apply_single_turn_locked(self, game: GameState, move: str, player_color: str) -> Dict[str, Any]:
         engine = self._get_engine(game.game_type)
         player_num = 1 if player_color == "white" else 2
-        if game.game_type in ("chess", "checkers"):
+        if game.game_type == "chess":
             result = engine.make_move(game.board_fen, move)
+        elif game.game_type == "checkers":
+            result = engine.make_move(game.board_fen, move, expected_color=player_color)
         else:
             result = engine.make_move(game.board_fen, move, player=player_num)
 

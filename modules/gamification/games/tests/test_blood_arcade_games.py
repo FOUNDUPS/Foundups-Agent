@@ -127,3 +127,41 @@ def test_two_player_inline_chess_and_concurrent_arcade_games_via_command_handler
     assert "0102:" in ch.handle_whack_command("/nim 2", "Charlie", "UC_C", "OWNER", True)
     rps_out = ch.handle_whack_command("/rps rock", "Charlie", "UC_C", "OWNER", True)
     assert "ROCK" in rps_out and "0102" in rps_out
+
+
+def test_r2_review_regressions_san_case_isolation_pass_turn_and_checkers_color():
+    eng = ChessEngine()
+    # 1. Case-sensitive b-pawn vs Bishop capture (`bxc4` vs `Bxc4`)
+    fen_both = "4k3/8/8/1B6/2p5/1P6/8/4K3 w - - 0 1"
+    assert eng.make_move(fen_both, "Bxc4")["move_uci"] == "b5c4"
+    assert eng.make_move(fen_both, "bxc4")["move_uci"] == "b3c4"
+    fen_both_hi = "4k3/8/8/8/2p5/1P6/8/4KB2 w - - 0 1"
+    assert eng.make_move(fen_both_hi, "bxc4")["move_uci"] == "b3c4"
+    assert eng.make_move(fen_both_hi, "Bxc4")["move_uci"] == "f1c4"
+    # Illegal `Bxc4` when Bishop is on a5 must reject rather than hijacking `b3c4` pawn!
+    fen_no_bishop = "4k3/8/8/B7/2p5/1P6/8/4K3 w - - 0 1"
+    assert eng.make_move(fen_no_bishop, "Bxc4")["valid"] is False
+
+    # 2. TTT fork-board WASM vs Python exact Minimax parity
+    fork_board = (1 << 0) | (2 << 8) | (1 << 16)
+    assert ttt_ai_move(fork_board, 2, backend="wasm") == ttt_ai_move(fork_board, 2, backend="python") == 1
+
+    # 3. preferred_type cross-game isolation: `/chess d3` must NOT mutate active Othello
+    gm = GameManager()
+    gm.join_game("othello", "Alice", "UC_A", vs_ai=True)
+    before_fen = gm._active["othello"].board_fen
+    cross = gm.make_move("Alice", "UC_A", "d3", game_type="chess")
+    assert cross["status"] == "no_game"
+    assert gm._active["othello"].board_fen == before_fen
+
+    # 4. Othello forced `pass_turn` vs 0102 AI must never leave current_turn stuck on 0102
+    gm._active["othello"].board_fen = f"{(1 << 1) | (1 << 63)}:{(1 << 0) | (1 << 54) | (1 << 62)}"
+    gm._active["othello"].current_turn = "white"
+    oth_res = gm.make_move("Alice", "UC_A", "c1", game_type="othello")
+    assert gm._active["othello"] is None or gm._active["othello"].current_turn == "white"
+    assert oth_res["status"] in {"moved", "win", "draw"}
+
+    # 5. Checkers rejects moving opponent's Black piece on White's turn
+    gm.join_game("checkers", "Alice", "UC_A", vs_ai=True)
+    bad_chk = gm.make_move("Alice", "UC_A", "a6b5", game_type="checkers")
+    assert bad_chk["status"] == "invalid_move"

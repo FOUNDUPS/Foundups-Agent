@@ -1,6 +1,6 @@
-## 2027-01-02 — Canonical `seo_optimizer` & `Blood v0.0.26` WASM 7-Game LiveChat Arcade runtime digest sync
+## 2027-01-02 — Canonical `seo_optimizer` & `Blood v0.0.26` WASM 7-Game LiveChat Arcade runtime digest sync (R2)
 
-Synchronized `EXPECTED_MANIFEST_SHA256` (`529be8e5cc515883ad9baa5f1166f87cda5b1e521d940a3c6e27aa6eebb904af`) and `MAX_RUNTIME_FILES` (`1574 -> 1585`) in `backend_compatibility_constants.js` after adding `modules/ai_intelligence/seo_optimizer`, `modules/gamification/games/src/{arcade_engines,blood_chess_oracle,blood_games_bridge,livechat_game_router}.py`, and `youtube_shorts_scheduler` adapters (`seo_autoresearch_ledger.py`, `zero_unlisted_seo_rescheduler.py`). WSP 3, 11, 15, 22, 49, 50, 62, 71, 91, 97.
+Synchronized `EXPECTED_MANIFEST_SHA256` (`3f5111f08951fe0b4b4b0ac0246556e9f600952ac9a805b60caf9e6e32b8e8f6`) and `MAX_RUNTIME_FILES` (`1574 -> 1585`) in `backend_compatibility_constants.js` after R2 exact-head hardening across `modules/ai_intelligence/seo_optimizer`, `modules/gamification/games`, and `foundups_selenium/src/human_behavior.py`. WSP 3, 11, 15, 22, 49, 50, 62, 71, 91, 97.
 
 ## 2027-01-02 — PR #2677 exact-head review fix (hostname URL guard & fail-closed Google Auth hold) digest sync
 

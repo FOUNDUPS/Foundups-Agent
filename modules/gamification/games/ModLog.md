@@ -32,3 +32,23 @@ belongs to EDUIT. Cross-game transfer remains unverified. WSP 95/97; docs only.
 - `assets/chess_board.html` - OBS browser source for chess
 - `assets/checkers_board.html` - OBS browser source for checkers
 - `data/*.json` - State files for IPC with browser sources
+
+**WSP Compliance:**
+- WSP 3: gamification domain
+- WSP 49: Standard module structure
+- WSP 72: Independent of other modules (uses file IPC)
+
+**Dependencies:**
+- python-chess >= 1.9.0
+
+**Integration:**
+- Command routing via livechat/command_handler.py
+- Command detection via livechat/message_processor.py
+
+**Testing (V1.0.0)**:
+- **17/17 tests passing** (see tests/TestModLog.md)
+- Manual test runner (`run_tests.py`) bypasses web3 pytest plugin issues
+- Chess: 5 tests (new_game, moves, board display, legal moves)
+- Checkers: 5 tests (new_game, moves, jumps, king promotion)
+- GameManager: 7 tests (matchmaking, turns, resign, state)
+- Bug fixed: Checkers jump test used light squares instead of dark

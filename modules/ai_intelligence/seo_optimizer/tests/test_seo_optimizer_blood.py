@@ -114,6 +114,13 @@ def test_fast_human_type_and_short_context_implicit_ask_prompt():
     for call in el.send_keys.call_args_list:
         assert "\n" not in call.args[0]
 
+    # Multi-line string passed into contenteditable must NEVER emit raw '\n' or '\r'
+    el.reset_mock()
+    with patch("time.sleep"):
+        hb.human_type(el, "line one\r\nline two\nline three")
+    for call in el.send_keys.call_args_list:
+        assert "\n" not in call.args[0] and "\r" not in call.args[0]
+
 
 def test_audit_video_seo_upgrades_antifafm_boilerplate_and_indexing_unlisted_gap(tmp_path):
     idx = {

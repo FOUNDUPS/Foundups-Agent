@@ -230,6 +230,12 @@ class HumanBehavior:
             n = len(text)
             while idx < n:
                 ch = text[idx]
+                if ch in "\r\n":
+                    if ch == "\n":
+                        element.send_keys(" ")
+                        words_typed += 1
+                    idx += 1
+                    continue
                 if ch == " ":
                     element.send_keys(ch)
                     idx += 1
@@ -243,7 +249,7 @@ class HumanBehavior:
                 else:
                     max_burst = random.randint(6, 14) if fast_studio else random.randint(1, 3)
                     burst_len = min(max_burst, n - idx)
-                    stop_chars = " \n" if fast_studio else " .,!?:;{}[]\"'\n"
+                    stop_chars = " \r\n" if fast_studio else " .,!?:;{}[]\"'\r\n"
                     end_idx = idx
                     while end_idx < idx + burst_len and text[end_idx] not in stop_chars:
                         end_idx += 1

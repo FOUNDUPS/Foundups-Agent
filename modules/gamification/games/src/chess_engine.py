@@ -197,12 +197,15 @@ class ChessEngine:
         chosen: Optional[Tuple[int, int, int, str, str]] = None
         for entry in legal:
             f, t, pr, uci, san = entry
-            if clean_uci == uci or (len(clean_uci) == 4 and pr == 5 and uci == clean_uci + "q"):
+            if clean_uci == uci or (len(clean_uci) == 4 and pr == 5 and uci == clean_uci + "q") or clean_san == san:
                 chosen = entry
                 break
-            if clean_san == san or clean_san.lower() == san.lower():
-                chosen = entry
-                break
+        if chosen is None:
+            for entry in legal:
+                san = entry[4]
+                if clean_san.lower() == san.lower() and not (clean_san[:1] == "B" and san[:1] == "b"):
+                    chosen = entry
+                    break
 
         if chosen is None:
             sample = [e[4] for e in legal[:10]]
