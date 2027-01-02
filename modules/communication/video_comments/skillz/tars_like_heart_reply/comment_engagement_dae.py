@@ -313,12 +313,8 @@ class CommentEngagementDAE:
         return flags
 
     def _should_take_break(self, comments_processed: int) -> bool:
-        """
-        Decide if 0102 should take a 012 Digital Twin break after an engagement session.
-
-        Evaluated via the verified Blood v0.0.26 `yt_dae_012_cooldown_packed` kernel
-        with OS-entropy rolls and Tokyo circadian weighting.
-        """
+        """Decide if 0102 should take a 012 Digital Twin break via Blood v0.0.26 kernel."""
+        from modules.communication.video_comments.src.m2j_comment_triage import should_suppress_comment_break
         from modules.infrastructure.shared_utilities.delay_utils import (
             ACTION_TO_REASON,
             O12_CD_SHORT_TEA,
@@ -327,7 +323,9 @@ class CommentEngagementDAE:
             evaluate_012_cooldown_decision,
         )
 
-        if not O12DigitalTwinPacer.cooldowns_enabled():
+        if not O12DigitalTwinPacer.cooldowns_enabled() or should_suppress_comment_break(
+            comments_processed, getattr(self, "stats", None)
+        ):
             self._pending_012_break = None
             return False
 
@@ -741,60 +739,11 @@ class CommentEngagementDAE:
         if os.getenv("YT_COMMENT_REPLY_ENABLED", "true").strip().lower() in {"0", "false", "no", "off"}:
             return False
         model_id = os.getenv("QWEN_MODEL_ID", "qwen3.5-4b").strip() or "qwen3.5-4b"
-
-        def _probe_and_load() -> bool:
-            import subprocess
-            import urllib.request
-
-            api_url = f"{TARS_API_URL.rstrip('/')}/api/v0/models"
-            try:
-                with urllib.request.urlopen(api_url, timeout=2.5) as resp:
-                    payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            except Exception as exc:
-                logger.debug(f"[DAE-MODEL] LM Studio models probe skipped: {exc}")
-                return False
-
-            entries = payload.get("data") if isinstance(payload, dict) else None
-            if not isinstance(entries, list):
-                return False
-            target = next((m for m in entries if isinstance(m, dict) and m.get("id") == model_id), None)
-            if not target:
-                return False
-            if target.get("state") == "loaded":
-                return True
-
-            lms_candidates = [
-                Path(os.getenv("USERPROFILE", "")) / ".lmstudio" / "bin" / ("lms.exe" if os.name == "nt" else "lms"),
-                Path.home() / ".lmstudio" / "bin" / ("lms.exe" if os.name == "nt" else "lms"),
-            ]
-            lms_bin = next((p for p in lms_candidates if p.is_file()), None)
-            if lms_bin is None:
-                logger.warning(f"[DAE-MODEL] '{model_id}' is not-loaded and lms CLI not found")
-                return False
-
-            logger.info(f"[DAE-MODEL] Loading '{model_id}' into LM Studio for comment reply generation...")
-            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
-            try:
-                proc = subprocess.run(
-                    [str(lms_bin), "load", model_id, "-y", "--gpu", "max", "--context-length", "4096", "--parallel", "1"],
-                    capture_output=True,
-                    text=True,
-                    timeout=35,
-                    check=False,
-                    creationflags=creationflags,
-                )
-                if proc.returncode == 0:
-                    logger.info(f"[DAE-MODEL] ✅ '{model_id}' loaded co-resident in LM Studio")
-                    return True
-                logger.warning(f"[DAE-MODEL] lms load '{model_id}' exited rc={proc.returncode}")
-            except Exception as exc:
-                logger.warning(f"[DAE-MODEL] lms load '{model_id}' failed: {type(exc).__name__}")
-            return False
-
+        from modules.communication.video_comments.src.m2j_comment_triage import ensure_lmstudio_model_resident
         to_thread = getattr(asyncio, "to_thread", None)
         if callable(to_thread):
-            return bool(await to_thread(_probe_and_load))
-        return _probe_and_load()
+            return bool(await to_thread(ensure_lmstudio_model_resident, TARS_API_URL, model_id))
+        return ensure_lmstudio_model_resident(TARS_API_URL, model_id)
 
     def _focus_studio_window_if_needed(self) -> None:
         """Focus active studio.youtube.com window handle without closing internal Edge pre-render handles."""

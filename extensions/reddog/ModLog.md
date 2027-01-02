@@ -1,3 +1,7 @@
+## 2027-01-03 — Move2Japan Comment Cooldown, Polymer Member/Delegate `UC...` & Hostile Troll Mockery runtime digest sync
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`481409456a27d7837352f12789ffddfe6c155cc378a11bd316f2c79ddc2b5509`) in `backend_compatibility_constants.js` (`1600` runtime files) after hardening `foundup_member_dossier.py`, `comment_row_context.py`, `moderator_lookup.py`, `commenter_classifier.py`, `intelligent_reply_generator.py`, `comment_processor.py`, `comment_engagement_dae.py`, `delay_utils.py`, and `account_swapper_skill.py`. WSP 11, 15, 22, 50, 62, 71, 73, 91, 97.
+
 ## 2027-01-02 — PR #2682 `livechat_core.py` stub attribute guard runtime digest sync (`GEOZE-ONBOARD-20261212#CHAT-MUD`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`17aff33a6e67cdc9f362c9257f77fcfc71dfb7f8a1d0173029de018c956482ec`) in `backend_compatibility_constants.js` (`1600` runtime files) after guarding `getattr(self, 'live_chat_id', None)` and `getattr(self, 'bot_channel_id', None)` for `object.__new__(LiveChatCore)` stubs in `livechat_core.py`. WSP 11, 22, 50, 62, 71, 97.

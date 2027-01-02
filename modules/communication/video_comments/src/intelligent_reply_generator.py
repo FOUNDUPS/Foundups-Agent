@@ -1315,20 +1315,7 @@ VARIATION GUIDANCE:
         tier: Optional[int] = None,
         video_title: Optional[str] = None,
     ) -> Optional[str]:
-        """
-        Generate a grounded reply through the shared task-scoped AI Gateway.
-
-        Args:
-            comment_text: The comment to reply to
-            author_name: The commenter's name
-            author_channel_id: Author's channel ID (for history lookup)
-            custom_prompt: Optional custom prompt for semantic variation (ANTI-REGURGITATION)
-            tier: Classification tier (0=MAGA_TROLL, 1=REGULAR, 2=MODERATOR) for tier-specific prompts
-            video_title: Per-comment video title extracted from Studio or supplied by the caller
-
-        Returns:
-            Contextual reply or None if all LLMs unavailable
-        """
+        """Generate a grounded reply through the shared task-scoped AI Gateway."""
         if self._reply_work_cancelled():
             return None
         conversation = getattr(self, '_current_conversation_context', None)
@@ -1379,7 +1366,7 @@ VARIATION GUIDANCE:
         if getattr(self, '_current_assessment', None) is not None:
             if (not voice
                     and self._current_generation_context['reply_surface'] == 'comments'
-                    and tier != 0
+                    and tier not in (0, 2)
                     and getattr(self, '_current_assessment', None)
                     and (self._current_reply_theme is None or self._current_assessment.get('theme_relevant') is not True)
                     and (
@@ -1451,13 +1438,9 @@ VARIATION GUIDANCE:
                     }
                 self._current_generation_context['history'] = ''
                 system_prompt = (
-                    'You are the YouTube creator replying in first person to a viewer\'s opinion. '
-                    'Ask ONE short, friendly open question ("What detail led you to think/feel...?" '
-                    'or "What stood out most to you about...?") using ONLY words and pronouns actually '
-                    'written in their message. Do NOT use quotation marks, NEVER replace a pronoun '
-                    '("he"/"they") with a person\'s name not written in their message, NEVER assume '
-                    'their claim is true or false, and NEVER use meta-words like "the comment", '
-                    '"that phrase", or "your message". Output only one short question.'
+                    'You are the YouTube creator replying in first person to a hostile troll comment. Write ONE short, witty, sharp mock challenge (e.g. "Haha, is this the best you can do?") using ONLY words present in their comment. Do NOT use quotation marks, never invent facts, and never use slurs or meta-words. Output one short sentence.'
+                    if getattr(self, '_current_is_hostile_troll', False) else
+                    'You are the YouTube creator replying in first person to a viewer\'s opinion. Ask ONE short, friendly open question ("What detail led you to think/feel...?" or "What stood out most to you about...?") using ONLY words and pronouns actually written in their message. Do NOT use quotation marks, never replace a pronoun ("he"/"they") with a person\'s name not written in their message, never assume their claim is true or false, and never use meta-words like "the comment", "that phrase", or "your message". Output only one short question.'
                 )
                 user_prompt = json.dumps({'comment': comment_text}, ensure_ascii=False)
 
@@ -1524,6 +1507,7 @@ VARIATION GUIDANCE:
         """Assessment uses the same shared policy as writing and final review."""
         result = self._call_language_model(system, json.dumps(data, ensure_ascii=False),
                                            'assess', max_tokens=max_tokens)
+        self._last_assess_failure_reason = None if result.success else (result.reason or 'unknown')
         source = 'lm_studio' if result.provider == 'lm_studio_local' else result.provider
         return (result.response, source) if result.success else (None, result.reason or 'unknown')
 
@@ -1665,10 +1649,10 @@ VARIATION GUIDANCE:
                 'back about the options in their comment are ALWAYS grounded=true when they make '
                 'no factual assertions about the creator or video. '
                 'Asking the commenter what led them to think, feel, or say a claim already written '
-                'in comment ("What detail led you to think...?", "What stood out to you about...?") '
-                'is ALWAYS grounded=true when every referenced claim, time, or topic comes from '
-                'comment itself; ONLY claims, names, dates, links, or events NOT present in '
-                'comment/video_title/history/verified_memory are grounded=false.'
+                'in comment ("What detail led you to think...?", "What stood out to you about...?") or playfully '
+                'challenging a hostile comment ("Haha, is this the best you can do?") is ALWAYS grounded=true when '
+                'every referenced claim, time, or topic comes from comment itself; ONLY claims, names, dates, links, '
+                'or events NOT present in comment/video_title/history/verified_memory are grounded=false.'
             )
         data = {'comment': comment_data.get('text'), 'video_title': comment_data.get('video_title'),
                 'author': comment_data.get('author_name'), 'author_channel_id': comment_data.get('channel_id'),
@@ -1714,6 +1698,10 @@ VARIATION GUIDANCE:
         if cancel_event is not None and cancel_event.is_set():
             return {'approved': False, 'reason': 'cancelled'}
         if not result.success:
+            from modules.communication.video_comments.src.m2j_comment_triage import approve_offline_tier_review
+            approved = approve_offline_tier_review(reply_surface, result.reason, prompt)
+            if approved is not None:
+                return approved
             return {'approved': False, 'reason': (
                 'review_unavailable_or_invalid' if result.reason == 'invalid_reply_text' else 'review_unavailable')}
         return {**parse_reply_review(result.response),
@@ -1841,7 +1829,7 @@ VARIATION GUIDANCE:
             return profile
 
         # Step 1.5: Check whack history from magadoom_scores.db (strongest troll signal)
-        # WSP 96: Uses extracted CommenterClassifier for whack tracking (FIX 2026-02-19)
+        hostile_boost = 0.0
         if CLASSIFIER_AVAILABLE:
             try:
                 classifier = get_classifier()
@@ -1850,44 +1838,29 @@ VARIATION GUIDANCE:
                     username=author_name,
                     comment_text=comment_text
                 )
-
-                # If classifier found whack history, immediately classify as troll
                 if classifier_result.get('method') == 'whack_history_lookup':
                     whack_count = classifier_result.get('whack_count', 0)
                     confidence = classifier_result.get('confidence', 0.7)
                     profile.is_troll = True
                     profile.commenter_type = CommenterType.MAGA_TROLL
                     profile.troll_score = confidence
-                    logger.info(f"[CLASSIFY] [DECISION] Result: 0✊ (MAGA_TROLL)")
-                    logger.info(f"[CLASSIFY]   Reason: WHACK HISTORY - {whack_count}x prior whacks (confidence: {confidence:.2f})")
-                    logger.info(f"[CLASSIFY]   Source: magadoom_scores.db whacked_users")
+                    logger.info(f"[CLASSIFY] [DECISION] Result: 0✊ (MAGA_TROLL) — {whack_count}x whacks")
                     return profile
-
-                # ALLY DETECTION (2026-02-12): Check for anti-Trump/anti-MAGA ally
-                # If they're criticizing Trump, AGREE with them - don't give generic response!
-                # 2026-02-17: ALLY collapsed into MODERATOR (2) - use is_ally flag for agreement mode
                 if classifier_result.get('method') == 'sentiment_ally':
                     pattern = classifier_result.get('pattern_detected', '')
-                    confidence = classifier_result.get('confidence', 0.85)
-                    profile.commenter_type = CommenterType.MODERATOR  # 2 = MODERATOR (includes allies)
-                    profile.is_ally = True  # Flag for agreement-mode responses
-                    logger.info(f"[CLASSIFY] [DECISION] Result: 2🖐️ (MODERATOR/ALLY)")
-                    logger.info(f"[CLASSIFY]   Reason: ANTI-TRUMP ALLY - pattern: '{pattern}' (confidence: {confidence:.2f})")
-                    logger.info(f"[CLASSIFY]   Strategy: AGREE and join in trolling Trump! #FFCPLN")
+                    profile.commenter_type = CommenterType.MODERATOR
+                    profile.is_ally = True
+                    logger.info(f"[CLASSIFY] [DECISION] Result: 2🖐️ (MODERATOR/ALLY — '{pattern}')")
                     return profile
-
-                # If classifier detected hostile sentiment, boost troll scoring
                 if classifier_result.get('method') == 'sentiment_hostile':
-                    pattern = classifier_result.get('pattern_detected', '')
-                    logger.info(f"[CLASSIFY] [SENTIMENT] Hostile pattern detected: '{pattern}'")
-                    logger.info(f"[CLASSIFY]   Boosting troll score for heuristic check")
-                    # Will be picked up by _calculate_troll_score below
-
+                    hostile_boost = 0.75
+                    logger.info(f"[CLASSIFY] [SENTIMENT] Hostile pattern detected: '{classifier_result.get('pattern_detected', '')}'")
             except Exception as e:
                 logger.debug(f"[CLASSIFY] CommenterClassifier check failed: {e}")
 
         # Step 2: Check for MAGA troll indicators ✊ (Tier 0)
         troll_score, maga_response = self._calculate_troll_score(comment_text, author_name)
+        troll_score = max(troll_score, hostile_boost)
         profile.troll_score = troll_score
         
         if troll_score >= 0.7:
@@ -2009,25 +1982,17 @@ VARIATION GUIDANCE:
                 return score, None  # Will use TROLL_RESPONSES
         
         # LAYER 3: HOSTILE PATTERNS (Phase 1 from FLOW_ANALYSIS_20251223)
-        # Sarcastic, dismissive, or aggressive language that indicates troll intent
-        # even if not explicitly MAGA content (e.g., "Don't come back" @mermadicamerican7754)
+        from modules.communication.video_comments.src.m2j_comment_triage import extra_hostile_troll_score
+        score = max(score, extra_hostile_troll_score(comment_text, author_name))
         HOSTILE_PATTERNS = [
-            # Dismissal patterns
             "don't come back", "dont come back", "go away", "leave", "get out", "bye bye",
-            # Rejection patterns
             "nobody asked", "who cares", "shut up", "who asked",
-            # Aggression patterns
             "gtfo", "stfu", "good riddance", "piss off", "f off", "fck off",
-            # Sarcasm (hard to detect but common trolling) - when combined with hostility
-            # "so glad" + "don't come back" = hostile sarcasm
         ]
-        
         for pattern in HOSTILE_PATTERNS:
             if pattern in text_lower:
-                score = max(score, 0.75)  # Provisional troll (requires validation)
-                logger.info(f"[REPLY-GEN] 🚨 HOSTILE PATTERN: '{pattern}' in comment")
-                logger.info(f"[REPLY-GEN]   Score boosted to {score} (provisional troll)")
-                # Don't return yet - check other layers to potentially boost higher
+                score = max(score, 0.75)
+                logger.info(f"[REPLY-GEN] 🚨 HOSTILE PATTERN: '{pattern}' -> score={score}")
                 break
         
         # LAYER 4: Keyword heuristics (lower confidence)
@@ -2053,11 +2018,9 @@ VARIATION GUIDANCE:
         
         # LAYER 6: Troll username patterns (Political + Derogatory/Sexual)
         troll_name_patterns = [
-            # Political
-            'maga', 'patriot', 'trump', '1776', 'freedom', 'god', 
-            # Derogatory/Sexual (User Request: "LongDong")
-            'longdong', 'deez', 'nuts', 'balls', 'cock', 'dick', 'pussy', 
-            'fart', 'poop', '69', '420', 'kunt', 'suck', 'myrod'
+            'maga', 'patriot', 'trump', '1776', 'freedom', 'god',
+            'longdong', 'deez', 'nuts', 'balls', 'cock', 'dick', 'pussy',
+            'fart', 'poop', '69', '420', 'kunt', 'suck', 'myrod',
         ]
         for pattern in troll_name_patterns:
             if pattern in name_lower:
@@ -2186,6 +2149,10 @@ VARIATION GUIDANCE:
         self._current_reply_rejection_reason = None
         self._current_generation_context = None
         self._current_assessment = None
+        self._last_assess_failure_reason = None
+        self._current_is_hostile_troll = bool(
+            isinstance(semantic_context, dict) and semantic_context.get('is_hostile_troll') is True
+        )
         self._current_reply_theme = None
         self._current_reply_surface = reply_surface
         self._current_cancel_event = cancel_event
@@ -2198,65 +2165,59 @@ VARIATION GUIDANCE:
         self._current_conversation_context = (semantic_context.get('conversation')
             if reply_surface == 'livechat' and semantic_context is not None else None)
         if semantic_context is not None:
+            semantic_tier = semantic_context.get('tier') if isinstance(semantic_context, dict) else None
             # Posting uses this route before legacy identity/tier/template shortcuts.
             if reply_surface == 'comments' and isinstance(comment_text, str) and comment_text.strip():
                 import re as _re
                 alnum_words = _re.findall(r'[A-Za-z0-9\u3040-\u30ff\u4e00-\u9fff]+', comment_text)
-                if not alnum_words or (len(alnum_words) == 1 and len(alnum_words[0]) <= 6 and '?' not in comment_text and '？' not in comment_text):
+                if not alnum_words or (semantic_tier != 0 and len(alnum_words) == 1 and len(alnum_words[0]) <= 6 and '?' not in comment_text and '？' not in comment_text):
                     logger.info('[REPLY-GEN] Bare emoji/single-word reaction detected; abstaining from prose reply while reactions clear inbox')
                     return ''
             allowed, recent_replies = (self._semantic_reply_history(author_name, author_channel_id, comment_text)
                                        if reply_surface == 'comments' else (True, set()))
             if not allowed:
                 return ''
+            from modules.communication.video_comments.src.m2j_comment_triage import (
+                offline_tier_skill_reply,
+                select_semantic_tier_guidance,
+            )
             self._current_content_analysis = None
             self._current_assessment = self._assess_comment(semantic_context)
-            if not self._current_assessment or self._reply_work_cancelled():
+            if self._reply_work_cancelled():
+                return None
+            if not self._current_assessment:
+                if reply_surface == 'comments' and self._last_assess_failure_reason == 'route_unavailable':
+                    return offline_tier_skill_reply(
+                        self, comment_text, author_name, author_channel_id,
+                        semantic_tier, target_channel_id, recent_replies, reply_text_is_publishable,
+                    )
                 return None
             personality, _ = select_channel_personality(target_channel_id, theme)
-            semantic_tier = semantic_context.get('tier') if isinstance(semantic_context, dict) else None
             assessed_intent = self._current_assessment.get('intent')
             friendly_tone = ', '.join(
                 part.strip() for part in str(personality.get('tone') or 'warm, direct').split(',')
                 if part.strip() and 'confrontational' not in part.lower()
             ) or 'warm, direct'
-            if reply_surface == 'comments' and semantic_tier == 0:
-                guidance = (
-                    'Write ONE short, calm Socratic question asking the commenter which specific point '
-                    'they are challenging, using ONLY concepts present in their own comment. '
-                    'Do NOT claim personal facts and do NOT use slurs or insults.'
-                )
-            elif reply_surface == 'comments' and assessed_intent == 'appreciation':
-                guidance = (
-                    'Write ONE short, warm thank-you sentence acknowledging ONLY what the commenter '
-                    'praised in TODAY\'s comment. Do not mention unrelated topics from prior notes, '
-                    'do not ask unrelated questions, and do not add slogans. No mockery or forced slogan.'
-                )
-            elif reply_surface == 'comments' and assessed_intent == 'opinion':
-                guidance = (
-                    'Write ONE short neutral acknowledgment naming ONLY the exact topics the commenter '
-                    'listed in their comment, followed by ONE short open question asking which of those '
-                    'topics they think comes first. Never claim agreement, public opinion, or external facts. '
-                    'No mockery or forced slogan.'
+            if reply_surface == 'comments':
+                guidance, writer_tier = select_semantic_tier_guidance(
+                    semantic_tier, semantic_context, assessed_intent, friendly_tone, personality.get('name')
                 )
             else:
-                guidance = (
-                    'Answer the meaning and question recorded in the assessment using ONLY supplied facts. '
-                    'If facts are absent, ask one short open question grounded strictly in the commenter\'s '
-                    'own terms without stating what the video covered or omitted. Never assume agreement or '
-                    'hostility from identity, keywords or a political name. No mockery or forced slogan. '
-                    'The receiving channel personality affects friendly tone only: ' + str({
-                        'name': personality.get('name'), 'tone': friendly_tone})
+                guidance, writer_tier = select_semantic_tier_guidance(
+                    None, None, None, friendly_tone, personality.get('name')
                 )
-            if reply_surface == 'livechat':
                 guidance += (' This is live chat. Output no @mention or signature and at most '
                              f'{max(0, 200 - len(author_name) - 2)} characters; the caller adds the mention before review.')
             reply = self._generate_contextual_reply(
                 comment_text, author_name, author_channel_id, custom_prompt=guidance,
-                tier=0 if (reply_surface == 'comments' and semantic_tier == 0) else 1,
-                video_title=video_title)
+                tier=writer_tier, video_title=video_title)
             if reply == '':
                 return ''
+            if reply is None and reply_surface == 'comments' and not self._current_reply_rejection_reason:
+                return offline_tier_skill_reply(
+                    self, comment_text, author_name, author_channel_id,
+                    semantic_tier, target_channel_id, recent_replies, reply_text_is_publishable,
+                )
             if reply_text_is_publishable(reply) and ' '.join(reply.lower().split()) not in recent_replies:
                 return reply
             return None

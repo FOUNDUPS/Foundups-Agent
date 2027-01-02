@@ -234,6 +234,36 @@ COMMENT_ROW_SCRIPT = r"""
                 const authorName = author ? author.author_name : 'Unknown';
                 const authorHandle = author ? author.author_handle : 'Unknown';
                 const channelId = author ? author.channel_id : null;
+                const origComment = rowOriginalComment(thread);
+                let polymerChannelId = null;
+                if (!channelId && origComment) {
+                    const ucRe = /^UC[A-Za-z0-9_-]{22}$/;
+                    const seenObjs = new Set();
+                    function findPolymerUc(obj, depth) {
+                        if (!obj || typeof obj !== 'object' || depth > 5 || seenObjs.has(obj)) return null;
+                        seenObjs.add(obj);
+                        for (const k of ['authorChannelId', 'externalChannelId', 'browseId', 'channelId']) {
+                            const v = obj[k];
+                            if (typeof v === 'string' && ucRe.test(v)) return v;
+                            if (v && typeof v === 'object' && typeof v.value === 'string' && ucRe.test(v.value)) return v.value;
+                        }
+                        for (const k of ['comment', 'author', 'authorEndpoint', 'browseEndpoint', 'authorText', 'navigationEndpoint', 'commentRenderer', 'commentViewModel', '__data', 'data']) {
+                            if (obj[k]) {
+                                const hit = findPolymerUc(obj[k], depth + 1);
+                                if (hit) return hit;
+                            }
+                        }
+                        return null;
+                    }
+                    polymerChannelId = findPolymerUc(origComment, 0) || findPolymerUc(thread, 0);
+                    if (!polymerChannelId && origComment.querySelectorAll) {
+                        for (const a of origComment.querySelectorAll('a[href*="/channel/UC"]')) {
+                            if (!rowOwnsNode(thread, origComment, a)) continue;
+                            const m = (a.getAttribute('href') || '').match(/\/channel\/(UC[A-Za-z0-9_-]{22})(?:\/|$|\?)/);
+                            if (m) { polymerChannelId = m[1]; break; }
+                        }
+                    }
+                }
 
                 // Check for mod badge (moderator indicator)
                 const modBadge = thread.querySelector('.mod-badge, [aria-label*="Moderator"], .moderator-badge');
@@ -319,6 +349,7 @@ COMMENT_ROW_SCRIPT = r"""
                     author_name: authorName,
                     author_handle: authorHandle,
                     channel_id: channelId,
+                    polymer_author_channel_id: polymerChannelId,
                     author_url: author ? author.author_url : null,
                     is_mod: isMod,
                     is_subscriber: isSubscriber,
@@ -335,7 +366,7 @@ def _log_row_context(data):
         "[DAE] Extracted comment by %s (comment_id=%s, channel_id=%s, len=%s)",
         data.get("author_name"),
         data.get("comment_id"),
-        data.get("channel_id", "N/A"),
+        data.get("channel_id") or data.get("polymer_author_channel_id") or "N/A",
         len(data.get("text", "") or ""),
     )
     # FIX (2025-12-30): Log published_time for debugging
