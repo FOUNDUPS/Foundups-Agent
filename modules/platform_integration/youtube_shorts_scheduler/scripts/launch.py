@@ -1295,21 +1295,8 @@ def run_multi_channel_scheduler(
     channels = list(browser_channels[browser])
     port = BROWSER_PORTS[browser]
 
-    # SHORTS_SCHEDULE_ROTATION_FAIRNESS_PHASE1: per-channel per-pass budget.
-    # Without this, each channel is scheduled with max_videos=max_per_channel
-    # (default 9999), so the FIRST channel drains its ENTIRE backlog (up to the
-    # 60-day window / ~180 videos at the HARD_CAP_PER_DAY=3 spread) before the
-    # loop ever reaches the next channel -> unfair, channel-starving.
-    #
-    # FAIRNESS: cap each channel to ~3 days of content per pass
-    # (YT_SHORTS_PER_CHANNEL_PER_PASS, default "9" = 3 days x 3/day). The loop
-    # then ROTATES to the next channel, and the daemon's NEXT PHASE 3 cycle
-    # re-invokes run_multi_channel_scheduler -> draining continues round-robin
-    # until every backlog is empty. This requires NO change to
-    # run_scheduling_cycle internals: max_videos only limits the count.
-    #
-    # Default-ON (this is the requested rotation behavior). Tunable: set
-    # YT_SHORTS_PER_CHANNEL_PER_PASS very high to restore old drain-one-fully.
+    # SHORTS_SCHEDULE_ROTATION_FAIRNESS_PHASE1: cap each channel per pass (default 9 = ~3 days @ 3/day)
+    # so multi-channel rotation drains backlogs round-robin without starving sibling channels.
     try:
         per_channel_per_pass = int(os.getenv("YT_SHORTS_PER_CHANNEL_PER_PASS", "9"))
     except (TypeError, ValueError):
@@ -1952,6 +1939,14 @@ def run_multi_channel_scheduler(
                         results["channels"].setdefault(channel_key_audit, {})["audit"] = archived_audit
                         continue
 
+                if ch_res_audit.get("error") == "receiving_channel_not_verified":
+                    continue
+                audit_target = _DISPLAY_NAMES.get(channel_key_audit, channel_key_audit)
+                audit_swapper = TarsAccountSwapper(driver)
+                audit_swapped = asyncio.run(audit_swapper.swap_to(audit_target, navigate_to_comments=False))
+                if not (audit_swapped is True and asyncio.run(_has_schedule_target_access(audit_swapper, channel_key_audit, ch_id_audit))):
+                    print(f"[AUDIT][SKIP] {channel_key_audit}: receiving account not verified; skipping cross-account audit")
+                    continue
                 from modules.platform_integration.youtube_shorts_scheduler.src.content_page_scheduler import ContentPageScheduler
                 audit_cps = ContentPageScheduler(driver)
                 audit_result = audit_cps.audit_calendar(channel_key_audit, max_per_day=8)

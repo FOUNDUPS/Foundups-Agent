@@ -1,5 +1,10 @@
 # Games Module - ModLog
 
+## 2027-01-02 — Mind Chess & Mind Checkers Duke/Quake PC Speaker Voice Tracking, Capture Removal & Undo
+
+- Added `src/mind_game_announcer.py` (`< 280` LOC) connecting Mind Chess (`/chess`, `/mindchess`) and Mind Checkers (`/checkers`, `/mindcheckers`) to `QuakeSoundAnnouncer.announce_callout(...)` (`YT_MIND_GAMES_VOICE_ENABLED=1`) so start, piece-to-piece moves (including combined `0102` counter-moves), captured/removed pieces (`"<Piece> on <Sq> REMOVED!"`, including *en passant* and checkers jumps), Checkers King crownings, `CHECK`, `APOCALYPSE! CHECKMATE! ... See you in hell!`, illegal moves, and move removals (`/chess remove`, `/checkers remove`, `/undo`) are spoken aloud with Duke Nukem x Quake III Arena vocalization.
+- Enhanced `src/chess_engine.py`, `src/checkers_engine.py` (jump-and-king-priority AI, blocked-opponent victory, `b3-c4`/`b3xd5` separators, `mind_board_summary`), `src/game_manager.py` (`board_history`, `undo_move`, `get_mind_board`, `< 420` LOC), and `src/livechat_game_router.py` (`WSP 11`, `WSP 15`, `WSP 22`, `WSP 62`, `WSP 84`, `WSP 97`).
+
 ## 2027-01-02 — Zero-Dependency `Blood v0.0.26` WASM Chess + 7-Game LiveChat Arcade
 
 - Replaced the missing external `python-chess` dependency with a zero-capability `Blood v0.0.26` WASM FIDE Chess & Arcade kernel (`wasm/games_kernel.wasm`, SHA-256 `f79b1afd7bfa301d770c58f1030c9d51c6c1def6d0b3f99c3d7395c1aec28df4`, `0` host imports, `pkg/verify` `Verdict.Proved`).

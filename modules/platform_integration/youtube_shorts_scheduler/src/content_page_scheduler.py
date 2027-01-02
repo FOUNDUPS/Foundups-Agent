@@ -8,19 +8,8 @@ NAVIGATION: Standalone scheduler operating on the Studio Content page (video lis
 
 WHY THIS EXISTS (vs. existing Video Edit Page scheduler):
 1. FASTER: No per-video page navigation — stays on content table, clicks inline popup
-2. RESCHEDULE: Can change dates on already-scheduled videos (calendar slot optimization)
-3. CALENDAR AUDIT: Reads scheduled dates from table, detects conflicts and gaps
-4. FALLBACK: When individual video page scheduling fails (click_save timeout etc.)
-
-DOM Flow (Content Page):
-1. Navigate to Studio Content page with filters (Shorts + Unlisted/Private)
-2. Sort by date (oldest first)
-3. For each row: click visibility edit triangle → popup opens
-4. In popup: expand schedule section → set date → set time → click "Schedule"
-5. F5 to refresh — scheduled video disappears from unlisted list
-
-The popup uses the SAME ytcp-visibility-scheduler > ytcp-datetime-picker components
-as the individual video edit page, so set_schedule_date/set_schedule_time reuse works.
+2. RESCHEDULE & CALENDAR AUDIT: Reads scheduled dates from table, detects conflicts/gaps
+3. FALLBACK: Uses shared ytcp-visibility-scheduler > ytcp-datetime-picker components.
 """
 
 from modules.infrastructure.foundups_selenium.src.youtube_verification import VerificationHandoff
@@ -258,16 +247,23 @@ class ContentPageScheduler:
         logger.info(f"[CPS] Navigating to {channel_key} content page ({content_type})")
 
         try:
-            # Check if already on this channel's studio — avoid full reload
+            from modules.communication.video_comments.skillz.tars_account_swapper.pre_task_page_guard import (
+                ensure_cps_channel_ready,
+            )
             current_url = self.driver.current_url or ""
             if config["id"] in current_url and "/videos" in current_url:
                 logger.debug("[CPS] Already on Studio content — switching tab only")
+                if not ensure_cps_channel_ready(self.driver, channel_key, config["id"], content_type):
+                    logger.warning(f"[CPS] Channel access/OOPS check failed for {channel_key}")
+                    return False
                 self._switch_content_tab(content_type)
             else:
                 self.driver.get(base_url)
                 time_module.sleep(3)
+                if not ensure_cps_channel_ready(self.driver, channel_key, config["id"], content_type):
+                    logger.warning(f"[CPS] Refusing OOPS/wrong-account Studio page for {channel_key}")
+                    return False
 
-            # Wait for video table to load
             WebDriverWait(self.driver, 15).until(
                 EC.presence_of_element_located((By.CSS_SELECTOR, "ytcp-video-row, ytcp-video-section-content"))
             )

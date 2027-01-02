@@ -304,3 +304,102 @@ def test_discovery_cooldown_caps_comment_break_inheritance_to_3_minutes(
     # After 3m05s, Studio commenting remains on its multi-hour break while live discovery wakes up!
     assert pacer.get_active_cooldown(now_ts=t0 + 185.0, surface="comments")[0] is True
     assert pacer.get_active_cooldown(now_ts=t0 + 185.0, surface="discovery") == (False, 0.0, None)
+
+
+def test_infer_driver_debug_port_binds_edge_9223_and_chrome_9222(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import modules.communication.video_comments.skillz.tars_account_swapper.account_swapper_skill as tas_mod
+    from modules.communication.video_comments.skillz.tars_account_swapper.pre_task_page_guard import (
+        infer_driver_debug_port,
+    )
+
+    edge_drv = SimpleNamespace(
+        capabilities={"browserName": "msedge", "ms:edgeOptions": {"debuggerAddress": "127.0.0.1:9223"}}
+    )
+    chrome_drv = SimpleNamespace(
+        capabilities={"browserName": "chrome", "goog:chromeOptions": {"debuggerAddress": "127.0.0.1:9222"}}
+    )
+    assert infer_driver_debug_port(edge_drv) == 9223
+    assert infer_driver_debug_port(chrome_drv) == 9222
+
+    captured_ports: List[int] = []
+
+    class _FakeBridge:
+        def __init__(self, browser_port: int = 9222) -> None:
+            captured_ports.append(browser_port)
+
+    monkeypatch.setattr(tas_mod, "UI_TARS_AVAILABLE", True)
+    monkeypatch.setattr(tas_mod, "UITarsBridge", _FakeBridge)
+    monkeypatch.setattr(tas_mod, "get_human_behavior", lambda _d: SimpleNamespace(human_delay=lambda *_a: 0.0))
+
+    edge_swapper = TarsAccountSwapper(edge_drv, ui_tars_verify=True)
+    assert edge_swapper.browser_port == 9223
+    assert captured_ports == [9223]
+
+
+def test_verify_tars_step_not_oops_fails_closed_on_post_swap_oops_screen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from modules.communication.video_comments.skillz.tars_account_swapper.pre_task_page_guard import (
+        verify_tars_step_not_oops,
+    )
+
+    oops_url = "https://studio.youtube.com/channel/UC_lY08knSkEV5FCZj9Xf37A/videos/short?sttick=0"
+    drv = _FakeTabDriver(
+        {"h0": oops_url},
+        active_handle="h0",
+        active_channel_id="UC-LSSlOZwpGIRIYihaz8zCw",
+        oops_urls={oops_url},
+    )
+    swapper = _make_swapper(drv, monkeypatch)
+    # Pre-task inspection is allowed to observe OOPS so it can route recovery
+    assert asyncio.run(verify_tars_step_not_oops(swapper, "pre_task_page_check", "Precheck")) is True
+    # Final post-swap step MUST fail closed when OOPS permission error is still on screen
+    assert asyncio.run(verify_tars_step_not_oops(swapper, "step4_swap_complete", "HornetHunter Studio")) is False
+
+
+def test_ensure_cps_channel_ready_recovers_oops_and_refuses_unrecovered_oops(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import modules.communication.video_comments.skillz.tars_account_swapper.account_swapper_skill as tas_mod
+    from modules.communication.video_comments.skillz.tars_account_swapper.pre_task_page_guard import (
+        ensure_cps_channel_ready,
+    )
+
+    hornet_id = "UC_lY08knSkEV5FCZj9Xf37A"
+    m2j_id = "UC-LSSlOZwpGIRIYihaz8zCw"
+    oops_url = f"https://studio.youtube.com/channel/{hornet_id}/videos/short"
+
+    # Case 1: Recovery fails -> returns False (ContentPageScheduler refuses to mount stale SPA!)
+    drv_fail = _FakeTabDriver(
+        {"h0": oops_url}, active_handle="h0", active_channel_id=m2j_id, oops_urls={oops_url}
+    )
+
+    class _FailSwapper:
+        def __init__(self, driver) -> None:
+            self.driver = driver
+
+        async def swap_from_oops_page(self, target: str, *, navigate_to_comments: bool = False) -> bool:
+            return False
+
+    monkeypatch.setattr(tas_mod, "TarsAccountSwapper", _FailSwapper)
+    assert ensure_cps_channel_ready(drv_fail, "hornethunter", hornet_id, "short") is False
+
+    # Case 2: Recovery succeeds -> updates active_channel_id, clears OOPS, returns True
+    drv_ok = _FakeTabDriver(
+        {"h0": oops_url}, active_handle="h0", active_channel_id=m2j_id, oops_urls={oops_url}
+    )
+
+    class _OkSwapper:
+        def __init__(self, driver) -> None:
+            self.driver = driver
+
+        async def swap_from_oops_page(self, target: str, *, navigate_to_comments: bool = False) -> bool:
+            self.driver.active_channel_id = hornet_id
+            self.driver.oops_urls.clear()
+            self.driver.tabs["h0"] = oops_url
+            return True
+
+    monkeypatch.setattr(tas_mod, "TarsAccountSwapper", _OkSwapper)
+    assert ensure_cps_channel_ready(drv_ok, "hornethunter", hornet_id, "short") is True

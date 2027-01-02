@@ -130,59 +130,31 @@ class TarsAccountSwapper:
             pass
         return channels
 
-    def __init__(self, driver, ui_tars_verify: bool = True):
+    def __init__(self, driver, ui_tars_verify: bool = True, browser_port: Optional[int] = None):
         self.driver = driver
         self.human = get_human_behavior(driver)
         self.ui_tars_verify = ui_tars_verify and UI_TARS_AVAILABLE
         self._ui_tars = None
+        from .pre_task_page_guard import infer_driver_debug_port
+        self.browser_port = browser_port if type(browser_port) is int else infer_driver_debug_port(driver)
 
-        # Initialize UI-TARS if available and verification requested
         if self.ui_tars_verify:
             try:
-                self._ui_tars = UITarsBridge()
-                logger.info("[TARS-SWAP] UI-TARS verification enabled")
+                self._ui_tars = UITarsBridge(browser_port=self.browser_port)
+                logger.info("[TARS-SWAP] UI-TARS verification enabled (port=%d)", self.browser_port)
             except Exception as e:
                 logger.warning(f"[TARS-SWAP] UI-TARS unavailable: {e}")
                 self.ui_tars_verify = False
-
         logger.info("[TARS-SWAP] Initialized Improved Account Swapper")
 
     async def sleep_human(self, base=1.0, std=0.2):
         """Human-like delay."""
-        delay = self.human.human_delay(base, std)
-        await asyncio.sleep(delay)
+        await asyncio.sleep(self.human.human_delay(base, std))
 
     async def _verify_step(self, step_name: str, expected_state: str) -> bool:
-        """
-        Use UI-TARS to verify a step completed successfully.
-
-        Args:
-            step_name: Name of the step for logging
-            expected_state: Description of what we expect to see
-
-        Returns:
-            True if verified or verification skipped, False if verification failed
-        """
-        if not self.ui_tars_verify or not self._ui_tars:
-            logger.debug(f"[TARS-SWAP] Skipping verification for {step_name} (UI-TARS not enabled)")
-            return True
-
-        try:
-            # Capture screenshot for verification
-            screenshot = await self._ui_tars.capture_screenshot()
-            logger.info(f"[TARS-SWAP] Captured screenshot for {step_name}: {screenshot.path}")
-
-            # Log expected state for manual review / training data
-            logger.info(f"[TARS-SWAP] Verifying {step_name}: expecting '{expected_state}'")
-
-            # For now, return True (screenshot captured for training)
-            # Future: Use UI-TARS vision model to verify expected_state
-            return True
-
-        except Exception as e:
-            logger.warning(f"[TARS-SWAP] Verification failed for {step_name}: {e}")
-            # Don't block on verification failures
-            return True
+        """Verify step using port-bound UI-TARS capture and live DOM OOPS permission check."""
+        from .pre_task_page_guard import verify_tars_step_not_oops
+        return await verify_tars_step_not_oops(self, step_name, expected_state)
 
     async def navigate_to_comments(self, target: str):
         """Navigate directly to the channel's studio comments."""

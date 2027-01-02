@@ -1048,10 +1048,12 @@ class CommandHandler:
             elif any(
                 text_lower.split()[0] == cmd
                 for cmd in (
-                    '/games', '!games', '/chess', '!chess', '/checkers', '!checkers',
+                    '/games', '!games', '/chess', '!chess', '/mindchess', '!mindchess',
+                    '/checkers', '!checkers', '/mindcheckers', '!mindcheckers',
                     '/c4', '!c4', '/connect4', '!connect4', '/ttt', '!ttt', '/tictactoe', '!tictactoe',
                     '/othello', '!othello', '/reversi', '!reversi', '/nim', '!nim', '/rps', '!rps',
                     '/move', '!move', '/resign', '!resign', '/board', '!board',
+                    '/mind', '!mind', '/undo', '!undo', '/takeback', '!takeback', '/remove', '!remove',
                 )
             ):
                 observe_command(text_lower.split()[0], 0.0)
@@ -1084,42 +1086,19 @@ class CommandHandler:
                 logger.info(f"[FC] {username} fact-checking @{target_user} ({len(messages)} messages)")
                 return self._model_fact_check(target_user, messages, username, user_id)
 
-            elif text_lower.startswith('/troll'):
-                # Troll/roast command (OWNER, MOD, or TOP 10 whackers)
+            elif text_lower.split()[0] in ('/troll', '!troll'):
                 observe_command('/troll', 0.0)
-
-                # Permission check
-                can_troll = False
-                if role in ['OWNER', 'MOD']:
-                    can_troll = True
-                else:
-                    # Check if user is top 10 whacker
-                    try:
-                        position, _ = get_user_position(user_id)
-                        if position > 0 and position <= 10:
-                            can_troll = True
-                    except Exception:
-                        pass
-
-                if not can_troll:
-                    return f"{mention} /troll is for ADMINS and TOP 10 WHACKERS! Get whacking to unlock! ✊✋🖐️"
-
-                # Parse target username
-                parts = text.split()
-                if len(parts) < 2:
-                    return f"{mention} Usage: /troll @username ✊✋🖐️"
-
-                target_user = parts[1].lstrip('@')
-
-                # Retrieve recent messages
-                messages = self._get_user_recent_messages(target_user, limit=5)
-
-                if not messages:
-                    return f"{mention} No recent messages from @{target_user} ✊✋🖐️"
-
-                # Respond through shared model routing
-                logger.info(f"[TROLL] {username} roasting @{target_user} ({len(messages)} messages)")
-                return self._model_roast(target_user, messages, username, user_id)
+                from modules.gamification.whack_a_magat.src.duke_troll_roaster import (
+                    execute_duke_quake_troll,
+                    parse_troll_arguments,
+                )
+                _, tgt = parse_troll_arguments(text)
+                recent_msgs = self._get_user_recent_messages(tgt, limit=3) if tgt else []
+                res = execute_duke_quake_troll(
+                    raw_command=text, actor_name=username, actor_id=user_id,
+                    role=role, is_member=is_member, recent_messages=recent_msgs,
+                )
+                return res["chat_message"]
 
             # Handle deprecated/removed commands with helpful messages
             elif text_lower.startswith('/level'):

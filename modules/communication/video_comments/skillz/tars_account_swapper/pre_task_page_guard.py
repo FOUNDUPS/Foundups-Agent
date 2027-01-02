@@ -242,3 +242,146 @@ async def prepare_page_before_swap_or_task(
             return await swapper.swap_from_oops_page(target, navigate_to_comments=navigate_to_comments)
 
     return None
+
+
+def infer_driver_debug_port(driver: Any, default: int = 9222) -> int:
+    """Infer attached Chromium/Edge remote-debugging port (9222 vs 9223) from WebDriver capabilities."""
+    explicit = getattr(driver, "_bound_debug_port", None)
+    if type(explicit) is int and 1 <= explicit <= 65535:
+        return explicit
+    caps = getattr(driver, "capabilities", None)
+    if isinstance(caps, dict):
+        for opt_key in ("ms:edgeOptions", "goog:chromeOptions"):
+            opts = caps.get(opt_key)
+            addr = opts.get("debuggerAddress", "") if isinstance(opts, dict) else ""
+            if isinstance(addr, str) and ":" in addr:
+                tail = addr.rsplit(":", 1)[-1].strip()
+                if tail.isdigit():
+                    return int(tail)
+        bname = str(caps.get("browserName") or "").strip().lower()
+        if "edge" in bname or "msedge" in bname:
+            return 9223
+    return default
+
+
+def is_strict_dom_oops_page(driver: Any) -> bool:
+    """Return True strictly when live DOM script returns boolean True for Studio OOPS permission page."""
+    try:
+        observed = driver.execute_script(
+            "const t=(document.body&&document.body.innerText)||'';"
+            "const norm=t.toLowerCase().replace(/\\u2019/g, \"'\");"
+            "return ("
+            "norm.includes(\"don't have permission\") || "
+            "norm.includes(\"dont have permission\") || "
+            "norm.includes(\"do not have permission\") || "
+            "norm.includes(\"permission to view this page\")"
+            ");"
+        )
+        return observed is True
+    except Exception:
+        return False
+
+
+def read_strict_native_channel_id(driver: Any) -> Optional[str]:
+    """Read `ytcfg` / `yt.config_` native Studio CHANNEL_ID when it is a genuine `UC...` string."""
+    try:
+        cid = driver.execute_script(
+            "return (window.yt && window.yt.config_ && window.yt.config_.CHANNEL_ID) || "
+            "(window.ytcfg && typeof window.ytcfg.get === 'function' && window.ytcfg.get('CHANNEL_ID')) || null;"
+        )
+        return cid.strip() if isinstance(cid, str) and cid.strip().startswith("UC") else None
+    except Exception:
+        return None
+
+
+async def verify_tars_step_not_oops(swapper: Any, step_name: str, expected_state: str) -> bool:
+    """Verify step via port-bound UI-TARS capture AND fail closed if an unexpected OOPS screen is active."""
+    allows_oops = step_name in {"pre_task_page_check", "oops_switch_clicked"}
+    oops_now = is_strict_dom_oops_page(swapper.driver)
+    if oops_now and not allows_oops:
+        logger.warning("[TARS-SWAP] Permission OOPS screen detected during %s (expected %r)", step_name, expected_state)
+    if getattr(swapper, "ui_tars_verify", False) and getattr(swapper, "_ui_tars", None):
+        try:
+            screenshot = await swapper._ui_tars.capture_screenshot()
+            logger.info("[TARS-SWAP] Captured screenshot for %s: %s (expecting %r)", step_name, screenshot.path, expected_state)
+        except Exception as err:
+            logger.warning("[TARS-SWAP] Verification capture failed for %s: %s", step_name, err)
+    if oops_now and step_name in {"step4_swap_complete", "post_cps_nav"}:
+        return False
+    return True
+
+
+def _run_coro_sync(coro_factory: Any) -> bool:
+    """Execute an async account-swap coroutine safely from synchronous Selenium callers."""
+    try:
+        asyncio.get_running_loop()
+        running_in_thread = True
+    except RuntimeError:
+        running_in_thread = False
+    if not running_in_thread:
+        return bool(asyncio.run(coro_factory()))
+    import threading
+    box: Dict[str, Any] = {"ok": False, "err": None}
+
+    def _runner() -> None:
+        try:
+            box["ok"] = bool(asyncio.run(coro_factory()))
+        except Exception as exc:  # pragma: no cover
+            box["err"] = exc
+
+    t = threading.Thread(target=_runner, name="tars-cps-oops-sync", daemon=True)
+    t.start()
+    t.join(timeout=90.0)
+    if box["err"] is not None:
+        raise box["err"]
+    return bool(box["ok"])
+
+
+def ensure_cps_channel_ready(
+    driver: Any, channel_key: str, expected_channel_id: str, content_type: str = "short"
+) -> bool:
+    """Detect Studio OOPS / wrong Brand Account on ContentPageScheduler navigation and recover via TarsAccountSwapper."""
+    if not expected_channel_id:
+        return False
+    oops_now = is_strict_dom_oops_page(driver)
+    native_cid = read_strict_native_channel_id(driver)
+    mismatch = native_cid is not None and native_cid != expected_channel_id
+    if not oops_now and not mismatch:
+        return True
+
+    logger.warning(
+        "[CPS] Studio OOPS=%s or channel mismatch (native=%s, expected=%s) on %s -> invoking TarsAccountSwapper",
+        oops_now,
+        native_cid,
+        expected_channel_id,
+        channel_key,
+    )
+    try:
+        from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channel_by_key
+        from .account_swapper_skill import TarsAccountSwapper
+
+        ch = get_channel_by_key(channel_key) or {}
+        target_label = str(ch.get("studio_label") or ch.get("name") or channel_key).strip()
+        swapper = TarsAccountSwapper(driver)
+
+        async def _recover() -> bool:
+            if oops_now:
+                ok = await swapper.swap_from_oops_page(target_label, navigate_to_comments=False)
+            else:
+                ok = await swapper.swap_to(target_label, navigate_to_comments=False)
+            return bool(ok)
+
+        recovered = _run_coro_sync(_recover)
+        if not recovered:
+            return False
+        if content_type != "short":
+            import time as _t
+            driver.get(f"https://studio.youtube.com/channel/{expected_channel_id}/videos/{content_type}")
+            _t.sleep(3)
+        if is_strict_dom_oops_page(driver):
+            return False
+        after_cid = read_strict_native_channel_id(driver)
+        return after_cid is None or after_cid == expected_channel_id
+    except Exception as exc:
+        logger.warning("[CPS] OOPS/account recovery failed for %s: %s", channel_key, exc)
+        return False

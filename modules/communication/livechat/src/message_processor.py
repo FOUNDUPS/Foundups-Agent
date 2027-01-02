@@ -1156,28 +1156,28 @@ class MessageProcessor:
         commands = [
             '/score', '/rank', '/stats', '/leaderboard', '/frags', '/whacks', '/whacked',
             '/help', '/quizboard', '/quizleader', '/quiz', '/facts', '/sprees', '/toggle', '/session',
-            '/fuc',  # FFCPLN Mining economy (OWNER only)
+            '/fuc', '/troll', '/fc',
             # antifaFM schema commands (with typo variants)
             '/karaoke', '/karaoki', '/karaokie', '/lyrics',
             '/video', '/grid', '/full', '/news',
             '/entangled', '/bell', '/0102', '/wave',
-            # Blood WASM Arcade & Board Games commands
-            '/games', '/chess', '/checkers', '/c4', '/connect4', '/ttt', '/tictactoe',
-            '/othello', '/reversi', '/nim', '/rps', '/move', '/resign', '/board',
+            # Blood WASM Arcade & Mind Chess/Checkers commands
+            '/games', '/chess', '/mindchess', '/checkers', '/mindcheckers', '/c4', '/connect4', '/ttt', '/tictactoe',
+            '/othello', '/reversi', '/nim', '/rps', '/move', '/resign', '/board', '/mind', '/undo', '/takeback', '/remove',
             # Deprecated but handled with helpful messages:
             '/level', '/answer', '/top', '/fscale', '/rate'
         ]
 
         # Additional ! commands routed through CommandHandler (non-quiz)
         bang_commands = [
-            '!party', '!about',
+            '!party', '!about', '!troll',
             # antifaFM schema commands (with typo variants)
             '!karaoke', '!karaoki', '!karaokie', '!lyrics',
             '!video', '!grid', '!full', '!news',
             '!entangled', '!bell', '!0102', '!wave',
-            # Blood WASM Arcade & Board Games commands
-            '!games', '!chess', '!checkers', '!c4', '!connect4', '!ttt', '!tictactoe',
-            '!othello', '!reversi', '!nim', '!rps', '!move', '!resign', '!board'
+            # Blood WASM Arcade & Mind Chess/Checkers commands
+            '!games', '!chess', '!mindchess', '!checkers', '!mindcheckers', '!c4', '!connect4', '!ttt', '!tictactoe',
+            '!othello', '!reversi', '!nim', '!rps', '!move', '!resign', '!board', '!mind', '!undo', '!takeback', '!remove'
         ]
 
         text_lower = text.lower().strip()
