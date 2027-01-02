@@ -195,12 +195,13 @@ COMMUNITY_PRESENTERS = [
 - **Purpose**: Non-blocking entrypoint invoked by `TimeoutManager.record_timeout(...)` to synthesize and play dynamic multi-act Quake III Arena × Duke Nukem × Hell voice callouts through Windows PC speakers (`winsound.PlaySound`), skipping historical/pre-attach events (`event_timestamp` older than boot or `>90s` old -> `reason="historical_event_skipped"`).
 - **Environment Controls**:
   - `MAGADOOM_PC_SOUND_ENABLED` (`"1"` default; `"0"` disables PC speaker output; automatically muted during `PYTEST_CURRENT_TEST` unless `MAGADOOM_PC_SOUND_FORCE_IN_PYTEST="1"`).
-  - `MAGADOOM_TTS_PROVIDER` (`"auto"` default -> uses `"duke_quake_pattern_v5"` 4-act SAPI5 XML + `librubberband` formant-preserved Pattern Vocalizer on Windows unless `MAGADOOM_GEMINI_API_KEY` or `MAGADOOM_OPENAI_API_KEY` is explicitly set; also supports `"pattern"`, `"gemini"`, `"openai"`, `"sapi"` with fast HTTP `401/402/403` circuit breaking).
+  - `MAGADOOM_TTS_PROVIDER` (`"auto"` default -> uses `"duke_quake_pattern_v6"` 5-register SAPI5 XML + `librubberband` formant-preserved Pattern Vocalizer on Windows unless `MAGADOOM_GEMINI_API_KEY` or `MAGADOOM_OPENAI_API_KEY` is explicitly set; also supports `"pattern"`, `"gemini"`, `"openai"`, `"sapi"` with fast HTTP `401/402/403` circuit breaking).
+  - `MAGADOOM_SOUND_VOLUME` (`"1.0"` default, clamped `0.05..2.0`) and `MAGADOOM_LOUDNESS_BOOST_DB` (`"4.8"` default, clamped `0.0..12.0`), dynamically adjustable at runtime via `QuakeSoundAnnouncer.set_volume(volume, loudness_boost_db)` and paired with psychoacoustic upper-bass + Fletcher-Munson loudness mastering.
   - `MAGADOOM_SOUND_CACHE_DIR` (optional custom directory override for SHA-256 WAV cache; defaults to git-ignored `modules/gamification/whack_a_magat/memory/quake_sound_cache/`, bounded to 128 WAV files).
   - `MAGADOOM_SOUND_COOLDOWN_SEC` (`"1.5"` default anti-spam cooldown for priority-1 slaps; priority-3 rank-ups and 24h `APOCALYPSE` banishments always bypass cooldown).
 
-### `decompose_callout_into_acts(script, *, event_kind="frag", mod_spoken="Moderator", target_spoken="Intruder") -> List[VocalAct]`
-- **Purpose**: Splits MAGADOOM scripts into typed `VocalAct` registers (`herald`, `apocalypse`, `duke_swagger` + pump-shotgun cock, and `hell_drop` / `duke_finisher`) with `normalize_for_vocalizer_phonetics` (`"Found Ups" -> "Foundupps"`, `"Un Dao Du" -> "Un Dow Doo"`).
+### `decompose_callout_into_acts(script, *, event_kind="frag", mod_spoken="Moderator", target_spoken="Intruder", duke_line=None, rotation_index=0) -> List[VocalAct]`
+- **Purpose**: Splits MAGADOOM scripts into typed `VocalAct` registers (`herald`, higher-pitched soaring `spree_high`, `apocalypse`, `duke_swagger` + pump-shotgun cock, and `hell_drop` / 20-line `DUKE_NUKEM_ARSENAL` `duke_finisher` via `select_duke_nukem_line`) with `normalize_for_vocalizer_phonetics`.
 
 ### `build_quake_callout(*, mod_name, target_name, duration_sec, multi_count=1, streak=1, new_rank=None, new_title=None) -> QuakeCalloutSpec`
 - **Purpose**: Produces sanitized, prompt-injection-safe Quake arena scripts (e.g., `"Un Dao Du, ranked up to HUNTER! Now, Seasoned Warrior! APOCALYPSE! Banish Intruder for 24 hours! See you in hell!"`).

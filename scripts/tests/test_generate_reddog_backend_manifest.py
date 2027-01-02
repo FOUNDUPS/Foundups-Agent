@@ -303,9 +303,10 @@ def _assert_manifest_digest_pin(generated: dict[str, object]) -> None:
         'modules/infrastructure/idle_automation/src/resident_reconcile_schedule_adapter.py',
         'modules/gamification/whack_a_magat/src/quake_sound_announcer.py',
         'modules/gamification/whack_a_magat/src/quake_pattern_vocalizer.py',
+        'modules/communication/video_comments/skillz/tars_account_swapper/pre_task_page_guard.py',
     ):
         assert resident_member in generated['required_runtime_files']
-    assert digest == "98c68676f081fd4eceb63db136096a586913a6bd544b150ce207b6657809fea6"
+    assert digest == "1f33c3e6443751c436f2db0054bc6a664d0d3d9cdb603c092e68f6ebafb754d0"
     constants = (
         REPO_ROOT / "extensions/reddog/backend_compatibility_constants.js"
     ).read_text(encoding="utf-8")

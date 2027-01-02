@@ -1,5 +1,9 @@
 # video_comments TestModLog
 
+## 2027-01-02 — Edge/UI-TARS pre-task page guard, off-domain startup alignment & 3m discovery cap
+
+Added `tests/test_pre_task_page_guard.py` (`7` offline cases) covering URL classification (`antigravity.com`, `ntp.msn.com`, `edge://newtab`, Google auth/challenge), multi-tab `studio.youtube.com` handle selection without destructive tab closure, channel-neutral `https://studio.youtube.com/` pre-landing + `antifaFM -> FoundUps` `navigate_to_comments=False` `/videos/short` switching, OOPS recovery to `/videos/short`, fail-closed auth hold, and `180s` daytime `surface="discovery"` cooldown inheritance cap. WSP 5, 15, 22, 62, 97.
+
 ## 2026-12-28 — Quiet cold-memory non-question opinion abstention & non-destructive Studio handle focus (`YT-DAE-S21c`)
 
 Updated `tests/test_s19_comment_engagement_and_memory.py` (`12` offline cases) verifying quiet `""` abstention on cold-memory (`voice == ""`) non-troll non-question `opinion` monologues, first-person open-question generation on `opinion` comments with questions, and non-destructive `studio.youtube.com` window-handle focus without closing Edge's internal pre-render handle alongside all 696 sealed `youtube_repair_offline.py` controls. WSP 5, 15, 22, 97.

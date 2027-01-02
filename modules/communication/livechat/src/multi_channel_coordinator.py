@@ -503,24 +503,11 @@ class MultiChannelCoordinator:
                 return 0
 
             logger.info(f"[ROTATE] Connected to Edge on port {edge_port} (with retry)")
-            # Bind Edge to its active Studio tab without closing internal Edge NTP pre-render handles
-            # (closing the active handle on a VerificationGate-wrapped driver invalidates current_window_handle).
-            try:
-                from urllib.parse import urlsplit as _urlsplit
-                handles = list(edge_driver.window_handles or [])
-                if len(handles) > 1:
-                    studio_h = None
-                    for h in handles:
-                        edge_driver.switch_to.window(h)
-                        cur_u = str(edge_driver.current_url or "").strip()
-                        if _urlsplit(cur_u).hostname == "studio.youtube.com":
-                            studio_h = h
-                            break
-                    if studio_h is not None:
-                        edge_driver.switch_to.window(studio_h)
-                        logger.info("[ROTATE] [Edge] Focused active studio.youtube.com window handle")
-            except Exception as tab_err:
-                logger.debug(f"[ROTATE] [Edge] Tab focus pre-check skipped: {tab_err}")
+            from modules.communication.video_comments.skillz.tars_account_swapper.pre_task_page_guard import (
+                focus_best_studio_or_youtube_handle,
+                is_off_domain_or_startup_url,
+            )
+            focus_best_studio_or_youtube_handle(edge_driver)
             edge_swapper = TarsAccountSwapper(edge_driver)
 
         except Exception as e:
@@ -563,15 +550,20 @@ class MultiChannelCoordinator:
             try:
                 from modules.infrastructure.dependency_launcher.src.dae_dependencies import STUDIO_FILTER
 
-                # Navigate directly to Studio inbox for this channel
-                # (Account picker swap is optional - direct URL navigation often works if both accounts signed in)
-                studio_url = (
-                    f"https://studio.youtube.com/channel/{channel_id}/comments/inbox?filter={STUDIO_FILTER}"
-                )
-                logger.info(f"[ROTATE] [Edge] Navigating directly to {account_name} Studio inbox...")
-                logger.info(f"[ROTATE] [Edge] URL: {studio_url}")
-                await asyncio.to_thread(edge_driver.get, studio_url)
-                await asyncio.sleep(5)
+                studio_url = f"https://studio.youtube.com/channel/{channel_id}/comments/inbox?filter={STUDIO_FILTER}"
+                cur_edge_url = str(getattr(edge_driver, "current_url", "") or "").strip()
+                pre_aligned = False
+                if edge_swapper and (
+                    is_off_domain_or_startup_url(cur_edge_url)
+                    or not cur_edge_url.startswith(f"https://studio.youtube.com/channel/{channel_id}/")
+                    or _is_oops_page(edge_driver)
+                ):
+                    logger.info(f"[ROTATE] [Edge] Pre-task page inspection & alignment for {account_name} (from {cur_edge_url[:72]})...")
+                    pre_aligned = await edge_swapper.swap_to(account_name, navigate_to_comments=True)
+                if not pre_aligned:
+                    logger.info(f"[ROTATE] [Edge] Navigating directly to {account_name} Studio inbox...")
+                    await asyncio.to_thread(edge_driver.get, studio_url)
+                    await asyncio.sleep(5)
 
                 # Check for permission error (wrong account signed in)
                 # HARDENED: Use bidirectional fallback before account switch

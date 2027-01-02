@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 2012,
+  "total_tests": 2013,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -14529,6 +14529,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Test posting a comment on a Move2Japan video"
+    },
+    {
+      "id": "test::modules::communication::video_comments::tests::test_pre_task_page_guard",
+      "path": "modules/communication/video_comments/tests/test_pre_task_page_guard.py",
+      "owner": "modules/communication/video_comments",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-video-comments-unit-part-02",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Unit tests for UI-TARS / TarsAccountSwapper Pre-Task Page Guard and Discovery Cooldown Cap."
     },
     {
       "id": "test::modules::communication::video_comments::tests::test_reply_context_pipeline",

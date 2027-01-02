@@ -1,5 +1,9 @@
 # WSP Module ModLog: Shared Utilities
 
+## 2027-01-02 — 3-Minute Daytime Live-Stream Discovery Break Cap (`on_break_started_at`)
+
+- Updated `O12DigitalTwinPacer._discovery_cap_sec` and `get_active_cooldown(..., surface="discovery")` in `delay_utils.py` (`615` LOC, `-9` net lines) to track `on_break_started_at` and cap `surface="discovery"` inheritance from multi-hour Studio comment breaks at `180s` (`3m`) during daytime JST (`600s` `10m` during `01:00–05:59 JST`, configurable via `YT_012_DISCOVERY_MAX_BREAK_SEC`) so new live broadcasts on `Move2Japan` / `UnDaoDu` are detected within `<= 3 minutes` while Studio commenting retains full `15m..4h` human breaks. WSP 15, 22, 50, 62, 91, 97.
+
 ## 2026-12-31 — Unified `012` Digital Twin Random Cooldown & Right-Skewed Cadence Engine (`YT-BLOOD-S04`)
 
 - Extended `delay_utils.py` (`624` LOC, `<800` WSP 62 threshold, reusing the canonical delay owner per WSP 84) with OS-entropy (`SystemRandom`) right-skewed Beta reaction/inter-channel/scrape delays (`sample_012_bounded_delay`, `sample_012_reaction_delay`, `sample_012_inter_channel_delay`, `sample_012_scrape_backoff`) and the thread-safe `O12DigitalTwinPacer` singleton separating `comments` vs `discovery` break surfaces (so comment cooldowns never starve `PHASE 3` Scheduling, `PHASE 2` Indexing, or `PHASE 2.5` Video Creation Lab, and `clear_active_cooldown` wakes immediately on `StreamTrigger`) via `Blood v0.0.26` (`yt_dae_012_cooldown_packed`) with unit-test isolation when `YT_012_BREAK_STATE_FILE` is unset. WSP 15, 22, 50, 62, 71, 77, 84, 91, 97.

@@ -1350,28 +1350,12 @@ def run_multi_channel_scheduler(
                                              dry_run=dry_run, stop_event=stop_event,
                                              inspect_only=stream_schedule_inspect_only)
 
-    # FIX: Close extra tabs if session restore opened multiple (2026-01-18)
-    # HARDENED 2026-03-18: Handle Chrome 146 timeout issues gracefully
-    handles = driver.window_handles
-    if len(handles) > 1:
-        print(f"[FIX] Closing {len(handles) - 1} extra tab(s) from session restore...")
-        main_handle = handles[0]
-        for handle in handles[1:]:
-            try:
-                driver.switch_to.window(handle)
-                # Use JavaScript to close tab (more reliable than driver.close())
-                driver.execute_script("window.close();")
-            except Exception as close_err:
-                print(f"[WARN] Tab close failed (non-fatal): {close_err}")
-                # Tab may already be closed or unresponsive - continue
-        try:
-            driver.switch_to.window(main_handle)
-            print(f"[OK] Now operating on single tab")
-        except Exception as switch_err:
-            print(f"[WARN] Switch to main tab failed: {switch_err}")
-            # Try to get any available handle
-            if driver.window_handles:
-                driver.switch_to.window(driver.window_handles[0])
+    # Focus best existing Studio/YouTube handle without closing Studio tabs behind Edge NTP/startup handles
+    from modules.communication.video_comments.skillz.tars_account_swapper.pre_task_page_guard import (
+        focus_best_studio_or_youtube_handle,
+        is_safe_studio_restore_url,
+    )
+    focus_best_studio_or_youtube_handle(driver)
 
     # Import scheduler components
     from modules.platform_integration.youtube_shorts_scheduler.src.scheduler import YouTubeShortsScheduler
@@ -2035,7 +2019,7 @@ def run_multi_channel_scheduler(
 
     # 2026-01-30: RESTORE browser to origin URL after scheduling rotation only when
     # doing so does not split a Studio Brand-Account Manager session across channel IDs.
-    if origin_url and len(channels) > 1:
+    if origin_url and len(channels) > 1 and is_safe_studio_restore_url(origin_url):
         try:
             current_url = driver.current_url
             if current_url != origin_url:

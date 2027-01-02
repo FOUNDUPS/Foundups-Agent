@@ -1,5 +1,9 @@
 # TestModLog — MAGADOOM Whack-a-Magat DAE
 
+## 2027-01-02 — Higher Killing Spree Register, Psychoacoustic Loudness Maximizer & 20-Line Duke Nukem 3D Arsenal (`v6`)
+
+- Expanded `tests/test_quake_sound_announcer.py` (`11/11` passing) covering `spree_high` (`+5`/`+8` pitch XML + rising `_apply_terminal_pitch_glide`), 20-line `DUKE_NUKEM_ARSENAL` rotation (`"Let God sort 'em out!"` + `(?<!\w)'em\b -> them` phonetic rewrite), `QuakeSoundAnnouncer.set_volume(...)`, and `_psychoacoustic_loudness_maximize` RMS gain and `<=0.985` ceiling limiting. WSP 5, 22, 62, 97.
+
 ## 2027-01-02 — Duke Nukem × Quake Pattern Vocalizer, Circuit Breaker & Live-Time Cutoff Suite
 
 **WSP References**: WSP 22, WSP 34, WSP 50, WSP 62, WSP 71, WSP 91, WSP 97
