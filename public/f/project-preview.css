@@ -1,0 +1,80 @@
+.project-preview-button,
+.project-preview button,
+.project-preview a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--preview-ink);
+  border-radius: 10px;
+  min-height: 44px;
+  min-width: 44px;
+  background: #10111a;
+  color: var(--preview-ink);
+  padding: 0 1rem;
+  font: 600 .9rem/1.3 Inter, sans-serif;
+  cursor: pointer;
+}
+.entry-hero .project-preview-button { margin-top: 1rem; }
+.project-preview-button:hover,
+.project-preview button:hover,
+.project-preview a {
+  color: #10111a;
+  background: var(--preview-ink);
+  text-decoration: none;
+}
+.project-preview-button:focus-visible,
+.project-preview :focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.project-preview::backdrop { background: rgb(3 4 10 / 82%); }
+.project-preview {
+  position: fixed;
+  box-sizing: border-box;
+  width: min(28rem, 92vw);
+  max-height: 90vh;
+  max-height: 90dvh;
+  margin: auto;
+  padding: clamp(1.25rem, 6vw, 2rem);
+  color: #fff;
+  background: linear-gradient(145deg, var(--preview-wash), #10111a 75%);
+  border: 1px solid var(--preview-ink);
+  border-radius: 24px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font: 1rem/1.5 Inter, sans-serif;
+}
+.project-preview button {
+  position: absolute;
+  inset: 1rem 1rem auto auto;
+  padding: 0;
+  font-size: 1.5rem;
+  border-radius: 50%;
+}
+.project-preview svg {
+  display: block;
+  width: 4rem;
+  height: 3.125rem;
+  stroke: var(--preview-ink);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+  margin-bottom: 1.5rem;
+}
+.project-preview small {
+  font: 600 .75rem/1.5 monospace;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: var(--preview-ink);
+}
+.project-preview h2 {
+  margin: .35rem 0 1.25rem;
+  font-size: clamp(1.65rem, 6vw, 2.35rem);
+  line-height: 1.08;
+  letter-spacing: -.035em;
+}
+.project-preview p { margin: .4rem 0 1.5rem; color: #e1e1e8; }
+.project-preview a { box-sizing: border-box; width: 100%; }
+.project-preview a:hover { text-decoration: underline; }
