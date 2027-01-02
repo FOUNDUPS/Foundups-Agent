@@ -459,6 +459,45 @@ def verify_work_order_admission(
     }
 
 
+# This is an exclusive claim record. Never discard unknown fields from a raw
+# Kitchen row to make it fit: they may contain an active lease or a nested hold.
+_OPEN_FIELDS = frozenset({
+    "ticket_id", "revision", "status", "assigned_owner", "owner", "claim_state", "active",
+})
+_ACTIVE_FIELDS = _OPEN_FIELDS | {"claimant", "claim_op_id", "claim_revision"}
+
+
+def _claim_precondition(row, actor, action, revision, operation_id):
+    if not isinstance(row, Mapping) or not _valid_key(row.get("ticket_id")):
+        return "invalid_claim_record"
+    if action == "claim":
+        if row.get("status") == "CLAIMED" or row.get("active") is True:
+            return "duplicate_claim" if row.get("owner") == actor else "claim_already_active"
+        if (row.get("status") != "OPEN" or set(row) - _OPEN_FIELDS
+                or row.get("active", False) is not False
+                or row.get("claim_state", "UNCLAIMED") not in ("UNCLAIMED", "RELEASED")):
+            return "ineligible_claim_record"
+        if row.get("owner") not in (None, actor):
+            return "conflicting_claim_owner"
+    elif action == "release":
+        if (set(row) - _ACTIVE_FIELDS or row.get("status") != "CLAIMED"
+                or row.get("active") is not True or row.get("claim_state") != "ACTIVE"):
+            return "no_active_claim"
+        if row.get("owner") != actor or row.get("claimant") != actor:
+            return "forged_owner_release"
+        if not _valid_key(row.get("claim_revision")) or row.get("claim_revision") == revision:
+            return "stale_owner_release"
+        if row.get("claim_op_id") != operation_id:
+            return "wrong_claim_operation"
+    else:
+        return "invalid_claim_action"
+    if row.get("assigned_owner", actor) != actor:
+        return "conflicting_claim_owner"
+    if row.get("revision") != revision:
+        return "stale_owner_release" if action == "release" else "stale_claim_revision"
+    return None
+
+
 def enforce_claim_integrity(
     active_claim: Mapping[str, Any] | None,
     *,
@@ -467,54 +506,45 @@ def enforce_claim_integrity(
     claim_revision: str,
     expected_revision: str,
     requested_owner: str | None = None,
+    operation_id: str | None = None,
+    written_revision: str | None = None,
+    readback_row: Mapping[str, Any] | None = None,
+    receipt_id: str | None = None,
 ) -> dict[str, Any]:
-    """Preserve existing active claims and reject forged or stale owner releases."""
+    """Verify a trusted host's conditional write. No provider calls or dispatch rights."""
     preserved = deepcopy(dict(active_claim)) if isinstance(active_claim, Mapping) else None
-    reasons: list[str] = []
-
+    reason = _claim_precondition(preserved, actor, action, expected_revision, operation_id)
     if not _valid_key(actor):
-        reasons.append("invalid_claim_actor")
-    if action not in {"claim", "release"}:
-        reasons.append("invalid_claim_action")
-    if not _valid_key(claim_revision) or not _valid_key(expected_revision):
-        reasons.append("unkeyed_row")
+        reason = "invalid_claim_actor"
+    elif requested_owner is not None and requested_owner != actor:
+        reason = "forged_claim_owner"
+    elif not _valid_key(expected_revision) or claim_revision != expected_revision:
+        reason = "stale_owner_release" if action == "release" else "stale_claim_revision"
+    elif not reason and not _valid_key(operation_id):
+        reason = "missing_claim_operation"
+    elif not reason and action == "release" and not _valid_key(receipt_id):
+        reason = "missing_release_receipt"
 
-    is_active = bool(
-        isinstance(active_claim, Mapping)
-        and (active_claim.get("status") == "CLAIMED" or active_claim.get("active") is True)
-    )
-    active_owner = active_claim.get("owner") if isinstance(active_claim, Mapping) else None
-    active_rev = active_claim.get("claim_revision") if isinstance(active_claim, Mapping) else None
-
-    if action == "claim":
-        if requested_owner is not None and requested_owner != actor:
-            reasons.append("forged_claim_owner")
-        if is_active:
-            reasons.append("duplicate_claim" if actor == active_owner else "claim_already_active")
-        elif _valid_key(claim_revision) and _valid_key(expected_revision) and claim_revision != expected_revision:
-            reasons.append("stale_claim_revision")
-    elif action == "release":
-        if not is_active:
-            reasons.append("no_active_claim")
+    resulting = preserved
+    if not reason:
+        expected = dict(preserved, revision=written_revision)
+        if action == "claim":
+            expected.update(owner=actor, claimant=actor, status="CLAIMED", active=True,
+                            claim_state="ACTIVE", claim_op_id=operation_id,
+                            claim_revision=expected_revision)
         else:
-            if actor != active_owner:
-                reasons.append("forged_owner_release")
-            if claim_revision != active_rev or claim_revision != expected_revision:
-                reasons.append("stale_owner_release")
-
-    unique_reasons = tuple(sorted(set(reasons)))
-    if unique_reasons:
-        resulting = preserved
-    elif action == "claim":
-        resulting = {"owner": actor, "status": "CLAIMED", "claim_revision": claim_revision, "active": True}
-    else:
-        resulting = {"owner": active_owner, "status": "RELEASED", "claim_revision": claim_revision, "active": False}
-
+            expected.update(status="RELEASED", active=False, claim_state="RELEASED",
+                            receipt_id=receipt_id)
+        if (not _valid_key(written_revision) or written_revision == expected_revision
+                or not isinstance(readback_row, Mapping)
+                or readback_row.get("active") is not expected["active"]
+                or dict(readback_row) != expected):
+            reason = "missing_or_mismatched_readback"
+        else:
+            resulting = expected
     return {
-        "accepted": not unique_reasons,
-        "reasons": unique_reasons,
-        "preserved_claim": preserved,
-        "resulting_claim": resulting,
+        "accepted": not reason, "reasons": (reason,) if reason else (),
+        "preserved_claim": preserved, "resulting_claim": resulting, "work_authority": False,
     }
 
 
@@ -844,142 +874,83 @@ def verify_claim_mirror_recovery(
     readback_row: Mapping[str, Any] | None = None,
     action: str = "claim",
     actor: str | None = None,
+    operation_id: str | None = None,
+    written_revision: str | None = None,
+    receipt_id: str | None = None,
 ) -> dict[str, Any]:
-    """Enforce KITCHEN-SCHEMA-RSI-20261212 single-winner claim CAS and legacy mirror recovery."""
-    if not isinstance(root_drive_row, Mapping) or not _valid_key(required_revision):
+    """Select only the operation observed after CAS, regardless of attempt order."""
+    row = root_drive_row if isinstance(root_drive_row, Mapping) else {}
+    rejected = []
+
+    def result(reason=None, winner=None):
         return {
-            "accepted": False,
-            "reasons": ("invalid_claim_recovery_input",),
-            "winners": (),
-            "rejected": (),
-            "mirror_count": 0,
-            "preserved_owner": None,
+            "accepted": reason is None,
+            "reasons": (reason,) if reason else (),
+            "winners": (winner,) if winner else (),
+            "rejected": tuple(rejected),
+            "mirror_count": int(action == "mirror" and bool(winner)),
+            "preserved_owner": winner or row.get("owner"),
             "work_authority": False,
         }
 
-    ticket_id = _extract_ticket_id(root_drive_row) or ""
-    row_status = str(root_drive_row.get("status", "")).strip()
-    row_owner = root_drive_row.get("owner")
-    row_rev = root_drive_row.get("revision")
-
-    if action == "release":
-        if row_status != "CLAIMED" or not _valid_key(row_owner):
-            return {
-                "accepted": False,
-                "reasons": ("no_active_claim",),
-                "winners": (),
-                "rejected": (),
-                "mirror_count": 0,
-                "preserved_owner": row_owner,
-                "work_authority": False,
-            }
-        reasons: list[str] = []
-        if not _valid_key(actor) or actor != row_owner:
-            reasons.append("forged_owner_release")
-        if row_rev != required_revision:
-            reasons.append("stale_owner_release")
-        return {
-            "accepted": not reasons,
-            "reasons": tuple(sorted(set(reasons))),
-            "winners": (),
-            "rejected": (),
-            "mirror_count": 0,
-            "preserved_owner": row_owner,
-            "work_authority": False,
-        }
-
+    if not _valid_key(required_revision) or not _valid_key(row.get("ticket_id")):
+        return result("invalid_claim_recovery_input")
     if action == "mirror":
-        reasons = []
-        if not isinstance(legacy_gmail_claim, Mapping):
-            reasons.append("missing_legacy_claim")
-        else:
-            legacy_owner = legacy_gmail_claim.get("owner")
-            legacy_ticket = _extract_ticket_id(legacy_gmail_claim)
-            if legacy_gmail_claim.get("unique") is not True or legacy_gmail_claim.get("released") is not False:
-                reasons.append("ambiguous_or_released_legacy_claim")
-            if not _valid_key(legacy_ticket) or legacy_ticket != ticket_id:
-                reasons.append("ambiguous_claim_ticket_mismatch")
-            if not _valid_key(legacy_owner):
-                reasons.append("invalid_claim_actor")
-            assigned_owner = root_drive_row.get("assigned_owner")
-            if _valid_key(assigned_owner) and assigned_owner != legacy_owner:
-                reasons.append("conflicting_claim_owner")
-            if row_status == "CLAIMED":
-                if row_owner != legacy_owner:
-                    reasons.append("claim_already_active")
-                else:
-                    reasons.append("already_mirrored")
-            if row_rev != required_revision:
-                reasons.append("required_revision_mismatch")
-            rb_ok = (
-                isinstance(readback_row, Mapping)
-                and _extract_ticket_id(readback_row) == ticket_id
-                and readback_row.get("owner") == legacy_owner
-                and readback_row.get("status") == "CLAIMED"
-                and _valid_key(readback_row.get("revision"))
-            )
-            if not rb_ok:
-                reasons.append("missing_or_mismatched_readback")
+        legacy = legacy_gmail_claim
+        if not isinstance(legacy, Mapping):
+            return result("missing_legacy_claim")
+        if legacy.get("unique") is not True or legacy.get("released") is not False:
+            return result("ambiguous_or_released_legacy_claim")
+        if _extract_ticket_id(legacy) != row["ticket_id"] or any(
+            legacy[k] != row["ticket_id"] for k in ("Ticket", "ticket_id", "id") if k in legacy
+        ):
+            return result("ambiguous_claim_ticket_mismatch")
+        if actor is not None and legacy.get("owner") != actor:
+            return result("conflicting_claim_owner")
+        actor = legacy.get("owner")
+    if action in ("mirror", "release"):
+        decision = enforce_claim_integrity(
+            row, actor=actor, action="claim" if action == "mirror" else "release",
+            claim_revision=required_revision, expected_revision=required_revision,
+            operation_id=operation_id, written_revision=written_revision,
+            readback_row=readback_row, receipt_id=receipt_id,
+        )
+        if not decision["accepted"]:
+            return result(decision["reasons"][0])
+        return result(winner=actor if action == "mirror" else None)
+    if action != "claim" or not isinstance(claim_attempts, (list, tuple)) or not claim_attempts:
+        return result("invalid_claim_attempts")
 
-        unique_reasons = tuple(sorted(set(reasons)))
-        return {
-            "accepted": not unique_reasons,
-            "reasons": unique_reasons,
-            "winners": (legacy_gmail_claim["owner"],) if not unique_reasons and isinstance(legacy_gmail_claim, Mapping) else (),
-            "rejected": (),
-            "mirror_count": 1 if not unique_reasons else 0,
-            "preserved_owner": row_owner if row_status == "CLAIMED" else (
-                legacy_gmail_claim.get("owner") if not unique_reasons and isinstance(legacy_gmail_claim, Mapping) else None
-            ),
-            "work_authority": False,
-        }
-
-    # Default action == "claim": simultaneous new claim single-winner CAS enforcement.
-    winners: list[str] = []
-    rejected: list[dict[str, str]] = []
-    global_reasons: list[str] = []
-    if row_status == "CLAIMED":
-        global_reasons.append("claim_already_active")
-    elif row_rev != required_revision:
-        global_reasons.append("required_revision_mismatch")
-
+    winner = None
+    seen = set()
     for attempt in claim_attempts:
-        att_actor = str(attempt.get("actor", "")).strip() if isinstance(attempt, Mapping) else ""
-        att_rev = attempt.get("claim_revision") if isinstance(attempt, Mapping) else None
-        att_obs = attempt.get("observed_revision", att_rev) if isinstance(attempt, Mapping) else None
-        if not _valid_key(att_actor):
-            rejected.append({"actor": att_actor, "reason": "invalid_claim_actor"})
+        if not isinstance(attempt, Mapping) or set(attempt) - {
+            "actor", "claim_revision", "observed_revision", "operation_id", "ticket_id"
+        }:
+            return result("invalid_claim_attempts")
+        if attempt.get("ticket_id", row["ticket_id"]) != row["ticket_id"]:
+            return result("ambiguous_claim_ticket_mismatch")
+        candidate = attempt.get("actor")
+        op = attempt.get("operation_id")
+        if not _valid_key(op) or op in seen:
+            return result("ambiguous_claim_operation")
+        seen.add(op)
+        if attempt.get("observed_revision", required_revision) != required_revision:
+            rejected.append({"actor": candidate, "reason": "stale_claim_revision"})
             continue
-        if row_status == "CLAIMED" or winners:
-            rejected.append({"actor": att_actor, "reason": "claim_already_active"})
-            continue
-        if row_rev != required_revision or att_rev != required_revision or att_obs != required_revision:
-            rejected.append({"actor": att_actor, "reason": "stale_claim_revision"})
-            continue
-        if readback_row is not None:
-            rb_ok = (
-                isinstance(readback_row, Mapping)
-                and _extract_ticket_id(readback_row) == ticket_id
-                and readback_row.get("owner") == att_actor
-                and readback_row.get("status") == "CLAIMED"
-                and _valid_key(readback_row.get("revision"))
-            )
-            if not rb_ok:
-                rejected.append({"actor": att_actor, "reason": "missing_or_mismatched_readback"})
-                global_reasons.append("missing_or_mismatched_readback")
-                continue
-        winners.append(att_actor)
-
-    unique_reasons = tuple(sorted(set(global_reasons)))
-    return {
-        "accepted": bool(winners) and not unique_reasons,
-        "reasons": unique_reasons,
-        "winners": tuple(winners),
-        "rejected": tuple(rejected),
-        "mirror_count": 0,
-        "preserved_owner": winners[0] if winners else row_owner,
-        "work_authority": False,
-    }
+        decision = enforce_claim_integrity(
+            row, actor=candidate, action="claim", claim_revision=attempt.get("claim_revision"),
+            expected_revision=required_revision, operation_id=op,
+            written_revision=written_revision, readback_row=readback_row,
+        )
+        if decision["accepted"]:
+            if ((actor is not None and actor != candidate)
+                    or (operation_id is not None and operation_id != op)):
+                return result("wrong_claim_operation")
+            winner = candidate
+        else:
+            rejected.append({"actor": candidate, "reason": decision["reasons"][0]})
+    return result(winner=winner) if winner else result("no_verified_winner")
 
 
 def main():

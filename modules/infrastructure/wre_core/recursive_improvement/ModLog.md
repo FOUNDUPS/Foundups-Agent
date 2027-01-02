@@ -10,6 +10,13 @@ Track development progress and changes for the WSP 48 Recursive Self-Improvement
 
 ## Change Log
 
+### 2026-12-30 — Exclusive Kitchen claim evidence
+
+- Reject raw nested or incomplete claims and require a positive OPEN record.
+- Verify the observed owner and operation against distinct provider revisions.
+  Release also requires a receipt reference. No writer or dispatch activation.
+- Existing callers must follow the tightened INTERFACE.md input contract.
+
 ### 2026-12-13 - RD-WORKORDER-INTEGRITY-20261213 + KITCHEN-SCHEMA-RSI-20261212 (Phase 2)
 
 - Added `reconcile_merged_pr_vs_kitchen_tickets()` in `src/kitchen_audit.py` and
