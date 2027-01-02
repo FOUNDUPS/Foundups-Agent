@@ -1,6 +1,6 @@
 # WSP_102: FoundUps Web Design Protocol
 
-**Version**: 1.2.0
+**Version**: 1.3.0
 **Status**: Active
 **Created**: 2026-02-18
 **Author**: 012 (canonical insight)
@@ -96,6 +96,44 @@ browser-emulated, or physical. The provisional score has no pass threshold.
   and [Mall dock roadmap](../../modules/foundups/pfmall/ROADMAP.md#single-floating-bottom-dock--012-clarification-2026-11-18)
   for the existing layout and acceptance scope. Use synthetic or explicitly
   approved local fixtures. A review does not authorize telemetry collection.
+
+### 2.6 Desktop pointer economy (provisional)
+
+Compare the existing path with a proposed shortcut from the same selection,
+focus, permissions and pointer anchor to the same observable result. Freeze
+the build, CSS viewport (W × H), zoom, layout and controller position. Record
+the ordered controls and their rendered centers relative to the visible top
+left. Treat the starting point as position zero, never as an activation.
+
+- **Actions.** Count each deliberate activation or continuous drag once.
+  Record repositioning separately if the fixture assumes a preplaced pad.
+  Compare both paths with the fewest actions on the permitted navigation
+  graph (one edge per action). Name any excluded alternatives. The fewest
+  actions need not give the shortest pointer path.
+- **Travel.** For consecutive points, sum `hypot(Δx, Δy)` in CSS pixels.
+  Record normalized centers `(x/W, y/H)` and report travel divided by
+  `hypot(W, H)` alongside pixels. Measure targets in the state where each
+  is available. Include defined drag endpoints. Restart on layout changes.
+  Missing geometry, an unknown graph minimum or an unspecified drag path
+  stays **unknown**. Keep any independently known counts.
+- **Evidence.** Keep §2.1 grades and §2.4 one-handed touch costs unchanged.
+  Report keyboard access separately. Neither modeled travel nor action
+  count measures elapsed time, comfort or individual pointer trajectories.
+
+Worked comparison for the [desktop pad](#8b-fractal-mall-template-checklist):
+1440 × 900 CSS px, pointer at Home center, pad already placed, straight
+segments between rounded target centers, excluding scroll distance.
+Each destination differs from the start, so each single permitted shortcut
+reaches the one-action lower bound.
+
+| Same destination | Existing path | Controller shortcut | Minimum actions |
+|---|---:|---:|---:|
+| Reading in lesson 1 to its counterpart in lesson 2 | Back, Back, lesson 2, reading (4 actions) · 2,659 px | Jump + (1 action) · 68 px | 1 |
+| Oral objective 1 to 2 within lesson 2 | Back, objective 2 (2 actions) · 2,402 px | Right (1 action) · 48 px | 1 |
+
+These are modeled prototype estimates. Recompute from the target layout
+before comparing another template. No human study or runtime acceptance
+is implied.
 
 ## 3. Authentication Flow
 
@@ -285,6 +323,82 @@ components own their responsive geometry. Sections 4 and 6 continue to govern
 ordinary web content and forms. Implementation ownership and entry contracts
 are in the [master architecture](../../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#one-fractal-mall-player)
 and [WSP 104](WSP_104_FoundUp_Route_Namespace_and_Tenant_Isolation_Protocol.md).
+
+## 8B. Fractal Mall template checklist
+
+Use this design checklist with the existing Fractal Mall Engine owner.
+The square pad is a desktop prototype candidate. Test its benefit against
+the existing controls before adopting it. This guidance installs no skill
+and grants no runtime access.
+
+### Place the controls
+
+Keep one mounted stage and one persistent Search Dock under
+[FMA-04](../../modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#fma-04--shared-hud-and-search-dock).
+Keep Search visible on mobile. Use one shared tile schema and fixed footprint
+per layout across content types. Reserve the top right for a passive child
+count of permitted items and the bottom right for Info. Open a centered
+viewer on desktop or a full-screen viewer on mobile with Close near the
+bottom. Avoid inline flips and hidden hit areas. Use one Plus endcap for
+eligible actions without duplicating Add.
+
+| Left column | Center column | Right column |
+|---|---|---|
+| Back (candidate) | Up · parent | Forward (candidate) |
+| Left · previous sibling | Home · Mall root | Right · next sibling |
+| Jump − · previous module | Down · enter selection | Jump + · next module |
+
+Provide a visible drag handle and a keyboard alternative for placement.
+Keep targets on screen and clear of the Dock. Test chronological Back and
+Forward separately before reserving those corners. The pad labels apply
+only to its buttons. Preserve field keys, anchor zones, touch gestures,
+Search and Red Dog bindings in the [navigation contract](../../modules/foundups/docs/PFMALL_MALL_NAVIGATION_CONTRACT.md)
+§§4 and 13–15. Keep mobile thumb tests independent of the desktop pad.
+
+### Jump across equivalent content
+
+1. Filter the collection for the current viewer **before** ordering,
+   counting or matching (FMA-05). Use the permitted ordered children,
+   stable IDs and typed relations from FMA-02. Never expose restricted
+   names, positions, counts or gaps.
+2. The adapter declares the ancestor axis, semantic role, ordinal within
+   that role and nested role path. For example, from lesson A's second
+   reading, Jump + seeks lesson B's second reading. For an exercise,
+   specify whether to traverse objectives or lessons. Left and Right
+   stay among local siblings. Never infer a match from titles or grid cells.
+3. Advance one permitted module in the chosen direction, wrapping at both
+   ends without adding containment edges. Accept only a unique permitted
+   match. For a visible module with no unique visible match, show “No
+   equivalent item” and allow continuation or label the skip explicitly.
+   Scan at most one circuit. Disable both Jumps for empty, singleton or
+   no-other-match sets and explain using only visible state.
+4. Recheck access on open and history restore. Preserve independent workspace
+   and media state (FMA-03). On return restore caller, selection, focus
+   and per-object scroll only where still permitted.
+
+### Reuse the template
+
+Extend the existing owner's [WSP 95](WSP_95_WRE_SKILLz_Wardrobe_Protocol.md)
+source at `modules/<domain>/<module>/skillz/<skill_name>/SKILLz.md`.
+Use the [skill builder](../../modules/foundups/docs/WSP_SKILL_BUILDER.md)
+for role, inputs, steps, output, examples and stop conditions.
+Keep the canonical WRE filename. Apply WSP 00
+for role and authority, WSP 97 for evidence and WSP 102 for interaction.
+
+- [ ] Pin source and asset revisions. Preserve originals, attribution and
+      audience. Supply the adapter axis, ordered IDs, role keys, geometry,
+      entry routes and expected return state. Keep domain records outside
+      the shared engine.
+- [ ] Example: from reading 2 in A, Jump + to reading 2 in B. If C
+      is visible but lacks that role, label the gap before wrapping to A.
+      Stop on unresolved access or an undeclared axis. Never guess a target.
+- [ ] Run the same fixture from Mall root and scoped entry. Check both wrap
+      directions, visible gaps, duplicate matches, restricted siblings,
+      empty and singleton sets, revoked access, media return and focus.
+- [ ] Compare paths under [§2.6](#26-desktop-pointer-economy-provisional)
+      and test both hands under §2.4. Record assumptions, observed results
+      and unknowns separately for modeled, browser-emulated and physical
+      runs. Keep release review separate from template design.
 
 ## 9. Testing Checklist
 
