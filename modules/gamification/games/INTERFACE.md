@@ -25,3 +25,10 @@
 
 ## `route_livechat_game_command(text, username, user_id) -> Optional[str]`
 - Canonical LiveChat slash/bang command router (`src/livechat_game_router.py`).
+
+## Geoze MUD adapter
+
+route_geoze_mud_command is the default-off, channel-gated Move2Japan
+prologue. The caller supplies a proven channel_key, opaque author_id, native
+event_id and a WSP 78 store. It returns one bounded reply for a fresh event and
+None for wrong channels, lookalike tokens and replays. It never calls YouTube.
