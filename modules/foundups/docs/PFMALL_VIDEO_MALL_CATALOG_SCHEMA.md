@@ -1,5 +1,60 @@
 # Video Mall Catalog Schema
 
+## Scoped cards and collection views (proposed host contract)
+
+Play resolves intent against the authorized graph before ranking or rendering.
+Reuse the existing WikiTube tile field and caller history. A collection uses
+`collection_refs` to point at admitted records without changing containment.
+A hostname can select a view only after routing approval. It grants no access.
+Filter the targets, edges, counts and artwork by the same current grants.
+
+| Requested view | Source key | Existing relationship |
+| --- | --- | --- |
+| Games | `magadoom_001` | Registered project with a repository source. Preserve its audience. |
+| Games | Additional proposals | No validated record. Omit until onboarding and owner approval. |
+| Media | `antifafm` | Channel with a relation to `antifafm_001`. |
+| Media | `move2japan` | Move2Japan Media channel, distinct from the housing project. |
+| Media | `undaodu` | UnDaoDu Media channel. No project ID inferred. |
+| Media | `foundups_main` | FoundUps Media channel. No project ID inferred. |
+
+For Media use the pair `(youtube_channel, source_id)` from the existing
+discovery and video catalogs. Verify channel_id in the Social Media
+Orchestrator config. Derived shows can share a channel and remain separate.
+Preserve existing WikiTube playback and AutoPost consent. Proposed hosts
+`games.foundups.com` and `media.foundups.com` await binding and verification.
+AI Koban describes distributed compute in repurposed facilities within the
+eSingularity project. Preserve the project ID and verify any new alias first.
+
+Public faces use only approved illustrations and reviewed public metadata.
+Render verified domains and editable captions separately from the image.
+Hover or focus gives a short hint. Tap, click or Enter opens accessible
+details with capabilities and description. Escape restores focus. Guest
+faces and details link both `Level: Members only` and `Rating: Members only`
+to the existing member portal. Public payloads omit both values. Render
+text, URLs, logos and taglines from editable metadata outside the artwork.
+
+* **Level** requires verified progression. Historical sources place idea at
+  L1, crowdfunding at L3, team formation at L5 and OPO (Open Public Offering)
+  at L7. The proposed revision moves idea to L0 and requires first independent
+  validation at L1. Keep Level unknown until owners reconcile the gates and
+  evidence. Never infer it from tiers or maturity.
+* **Rating** uses a neutral pepper while unrated. Economics R03 venture
+  potential is the model to review. Require model version, eligibility,
+  validated inputs and simulator acceptance before assigning any rating.
+  Exclude non-ventures. No browser calculation, temperature bands or
+  disclosure of institutional signals.
+* WSP 15 prioritization and CABR benefit remain separate internal evidence.
+  Neither appears as a card field or substitutes for Rating. Preserve zero
+  separately from unknown. A protected host must recheck source and session
+  grants before display and discard results on withdrawal or account change.
+  The guest renderer never fetches protected metrics.
+
+The owner Canvas uses one ungrouped image grid. Keep names accessible and
+show metadata on selection. Require a current owner grant per source
+including candidate and document records. Appearance approval alone grants
+no discovery or membership rights. Preserve the existing public catalog.
+
+
 ## 2026-11-25 — Optional local member-card records
 
 The VOTE-owned `modules/foundups/voteballots/web/congressional-cards.json` is

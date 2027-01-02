@@ -30,6 +30,21 @@ function shouldNeverCache(url) {
   return NEVER_CACHE.some(pattern => url.includes(pattern));
 }
 
+// Match the full same-origin path, including old query variants of these files.
+const CARD_ASSETS = new Set(['/f/card-face.js', '/f/card-face.css', '/f/card-details.json']);
+
+function isCardAsset(url) {
+  const target = new URL(url);
+  return target.origin === self.location.origin && CARD_ASSETS.has(target.pathname);
+}
+
+async function retireCardAssets() {
+  const cache = await caches.open(CACHE_NAME);
+  const requests = await cache.keys();
+  await Promise.all(requests.filter(request => isCardAsset(request.url))
+    .map(request => cache.delete(request, {ignoreVary: true})));
+}
+
 // Install: pre-cache static assets
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -48,9 +63,8 @@ self.addEventListener('activate', (event) => {
         keys.filter((key) => /^foundups-root-v\d+$/.test(key) && key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       );
-    })
+    }).then(retireCardAssets).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 // Fetch: network-first for HTML/auth, cache-first for static assets
@@ -62,6 +76,12 @@ self.addEventListener('fetch', (event) => {
 
   // Never cache auth/API/dynamic URLs
   if (shouldNeverCache(url)) return;
+
+  // Do not consult CacheStorage or let stale HTTP cache entries restore old metrics.
+  if (isCardAsset(url)) {
+    event.respondWith(fetch(event.request, {cache: 'no-store'}));
+    return;
+  }
 
   // HTML pages: network-first with cache fallback
   if (event.request.mode === 'navigate' || event.request.headers.get('accept')?.includes('text/html')) {

@@ -1,4 +1,4 @@
-// Decorate existing authorized tiles only. No routing, search or access decisions.
+// Decorate existing authorized tiles only. Use the existing member portal for gated detail.
 (() => {
   let pending;
   function field(tag, name, value) {
@@ -6,23 +6,6 @@
     element.className = name;
     element.textContent = value;
     return element;
-  }
-
-  function metrics(row) {
-    const day = Date.parse(row.as_of + 'T00:00:00Z');
-    const age = Date.now() - day;
-    const current = row.status === 'assessed' && age >= 0 &&
-      Number.isInteger(row.ttl_days) && Math.floor(age / 86400000) <= row.ttl_days;
-    const status = current ? 'Assessed' : row.status === 'unreviewed' ? 'Unreviewed' :
-      ['stale', 'assessed'].includes(row.status) ? 'Stale' : 'Unknown';
-    const priority = Number.isInteger(row.wsp15_mps) && row.wsp15_mps >= 0 ?
-      row.wsp15_mps : 'Unknown';
-    const cabr = row.cabr_score;
-    return [
-      ['WSP 15 · advisory priority', priority + ' · ' + status],
-      ['CABR', current && Number.isFinite(cabr) && cabr >= 0 && cabr <= 1 ?
-        String(cabr) : current ? 'Unknown' : status]
-    ];
   }
 
   async function illustrate(frame, art) {
@@ -47,40 +30,69 @@
   }
 
   window.decorateFoundupCards = function (grid) {
-    pending ||= fetch('/f/card-details.json', {credentials:'omit', redirect:'error'})
+    pending ||= fetch('/f/card-details.json?v=member-gate-2', {
+      cache:'no-store', credentials:'omit', redirect:'error'
+    })
       .then(r => r.ok ? r.json() : {}).catch(() => ({}));
     for (const links of grid.querySelectorAll('.portfolio-card-links')) {
       const card = links.closest('.portfolio-card');
       if (!card || card.querySelector('.fu-face')) continue;
       const id = links.dataset.foundupId;
       const name = card.querySelector('.portfolio-card-name').textContent;
-      const frame = field('div', 'fu-face', '');
-      const mark = field('strong', '', name.slice(0, 2).toUpperCase());
-      mark.setAttribute('aria-hidden', 'true');
-      frame.append(mark, field('span', '', 'Artwork pending'));
+      const frame = field('button', 'fu-face', '');
+      frame.type = 'button';
+      frame.setAttribute('aria-label', 'Open details for ' + name);
+      frame.setAttribute('aria-haspopup', 'dialog');
+      const art = field('span', 'fu-art', 'Artwork pending');
+      const title = field('span', 'fu-domain', '');
+      const tip = field('span', 'fu-tip', 'View details');
+      tip.setAttribute('aria-hidden', 'true');
+      const mark = field('span', 'fu-mark', '');
+      const pepper = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      pepper.setAttribute('viewBox', '0 0 24 24');
+      pepper.setAttribute('aria-hidden', 'true');
+      const line = document.createElementNS(pepper.namespaceURI, 'path');
+      line.setAttribute('d', 'M17 6Q16 2 20 2M13 7Q18 4 21 10Q18 22 2 21Q12 16 13 7ZM13 9L16 11L18 9L21 10');
+      pepper.append(line);
+      mark.append(pepper);
+      frame.append(art, title, mark, tip);
       frame.style.setProperty('--tone', Array.from(id).reduce((n,c) =>
         (n * 31 + c.charCodeAt(0)) % 360, 0));
       card.prepend(frame);
-      const stats = field('dl', 'fu-stats', '');
-      links.before(stats);
-      function show(row) {
-        stats.replaceChildren();
-        for (const [key, value] of metrics(row)) {
-          const group = field('div', '', '');
-          group.append(field('dt', '', key), field('dd', '', value));
-          stats.append(group);
-        }
-      }
-      show({});
+      const summary = card.querySelector('.portfolio-card-summary');
+      const description = summary.textContent;
+      const gates = ['Level', 'Rating'].map(label => {
+        const link = field('a', 'fu-gate', label + ': Members only');
+        link.tabIndex = 0;
+        link.href = window.mallVideoProjection.memberPortalUrl();
+        return link;
+      });
+      links.before(...gates);
+      const panel = document.createElement('dialog');
+      panel.className = 'fu-detail';
+      panel.setAttribute('aria-label', name);
+      const close = field('button', 'fu-close', 'Back to cards');
+      close.type = 'button';
+      close.onclick = () => panel.close();
+      const capability = field('p', 'fu-capability', '');
+      panel.append(close, field('h2', '', name), capability,
+        field('p', '', description), ...gates.map(link => link.cloneNode(true)));
+      card.append(panel);
+      frame.onclick = () => panel.showModal();
+      panel.onclose = () => frame.focus({preventScroll:true});
+      frame.onkeydown = e => {
+        if (e.key === 'Escape') tip.hidden = true;
+      };
+      frame.onblur = frame.onmouseleave = () => { tip.hidden = false; };
       pending.then(data => {
         if (!card.isConnected || !data || !Object.hasOwn(data, id)) return;
         const row = data[id] || {};
-        show(row);
-        if (/^F\d+_[A-Z0-9_]+$/.test(row.f_stage)) {
-          card.querySelector('.portfolio-card-badges').append(
-            field('span', 'portfolio-badge', row.f_stage.replaceAll('_', ' ')));
+        if (row.domain) title.textContent = row.domain;
+        if (row.capability) {
+          capability.textContent = row.capability;
+          tip.textContent = row.capability;
         }
-        illustrate(frame, row.art).catch(() => {}); // Retain the text fallback.
+        illustrate(art, row.art).catch(() => {});
       });
     }
   };
