@@ -28,9 +28,9 @@
 - Routes `!geoze` (`!GEOZE`) to `GeozeMudStore.process_chat_command(...)` when `GEOZE_LIVECHAT_ENABLED` is truthy and `receiving_channel_id` resolves via `resolve_channel_key(channel_id=...)` to an allowed channel (`GEOZE_ALLOWED_CHANNELS`, default `move2japan`).
 
 ## `geoze` Subpackage (`modules.gamification.games.geoze`) & `geoze_mud_db`
-- See [geoze/INTERFACE.md](geoze/INTERFACE.md) for `world_lore`, `talk_to_geoze_npc` (Free-AI & procedural NPC dialogue), and `GeozeNpcAutoResearcher` (`0..10000` bp character rubric).
+- See [geoze/INTERFACE.md](geoze/INTERFACE.md) for `world_lore`, `sfx_resolver` / `sfx_router` (70-cue opt-in `OBS` vs `PC Speaker` single-sink soundboard), `talk_to_geoze_npc` (Free-AI & procedural NPC dialogue), and `GeozeNpcAutoResearcher` (`0..10000` bp character rubric).
 - `is_geoze_stream_authorized(receiving_channel_id) -> bool`
-- `get_geoze_mud_store() -> GeozeMudStore` (`WSP 78` `ModuleDB("geoze_mud")`, atomic single-transaction `(receiving_channel_id, live_chat_id, message_id)` receipt dedupe + `(receiving_channel_id, author_id)` optimistic `turn_version` CAS + injectable UTC cooldown; NPC `talk` runs outside SQLite write lock)
+- `get_geoze_mud_store() -> GeozeMudStore` (`WSP 78` `ModuleDB("geoze_mud")`, atomic single-transaction `(receiving_channel_id, live_chat_id, message_id)` receipt dedupe + `(receiving_channel_id, author_id)` optimistic `turn_version` CAS + injectable UTC cooldown; NPC `talk` and post-commit `GeozeSfxRouter` audio dispatch run outside SQLite write lock)
 - `verify_geoze_private_entitlement(*, receiving_channel_id, authenticated_channel_id, claimed_author_id=None, verified_at_ms=None, now_ms=None, max_age_ms=300000, store=None) -> dict` (fail-closed private entitlement stub verifying server-earned `P` unlock with `qtarra_keys=0`)
 
 ## Standalone `GEOZE` MUD Prologue Adapter (`src/geoze_mud.py`)

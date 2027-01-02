@@ -1,3 +1,7 @@
+## 2027-01-03 — `GEOZE` 70-Cue Micro-Foley Soundboard & Single-Sink OBS/Speaker Router runtime digest sync (`GEOZE-ONBOARD-20261212#SFX`)
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`b787d4a9a92442ebd836e971300958e6699f9371456bd0873bb84e1ed11be092`) and `MAX_RUNTIME_FILES` (`1600 -> 1604`) in `backend_compatibility_constants.js` after adding `modules/gamification/games/geoze/src/{sfx_resolver,sfx_router}.py` and updating `geoze_mud_db.py`, `geoze_mud_formatter.py`, `geoze_mud_kernel.py`, and `world_lore.py`. WSP 3, 11, 15, 22, 49, 50, 62, 71, 84, 91, 97.
+
 ## 2027-01-02 — PR #2682 `livechat_core.py` stub attribute guard runtime digest sync (`GEOZE-ONBOARD-20261212#CHAT-MUD`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`17aff33a6e67cdc9f362c9257f77fcfc71dfb7f8a1d0173029de018c956482ec`) in `backend_compatibility_constants.js` (`1600` runtime files) after guarding `getattr(self, 'live_chat_id', None)` and `getattr(self, 'bot_channel_id', None)` for `object.__new__(LiveChatCore)` stubs in `livechat_core.py`. WSP 11, 22, 50, 62, 71, 97.

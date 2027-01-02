@@ -94,6 +94,7 @@ for _aliases, _target in (
     (("npc", "creature", "foe", "bestiary"), ("view", "npc")),
     (("magic", "spells", "arts", "cast"), ("view", "magic")),
     (("research", "models", "ai", "autoresearch"), ("view", "research")),
+    (("sound", "sfx", "audio", "soundboard"), ("view", "sfx")),
 ):
     for _k in _aliases:
         _VERB_TO_ACTION[_k] = _target

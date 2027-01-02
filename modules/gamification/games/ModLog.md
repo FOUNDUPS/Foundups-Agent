@@ -1,5 +1,11 @@
 # Games Module - ModLog
 
+## 2027-01-03 — `GEOZE` 70-Cue Original Micro-Foley Soundboard & Single-Sink OBS/PC Speaker Auto-Detection (`GEOZE-ONBOARD-20261212#SFX`)
+
+- Integrated 70 SHA-256-verified original synthetic micro-Foley cues under `geoze/assets/sfx/` (`manifest.json`, `web/*.mp3`, `Soundboard.html`, `geoze_obs_soundboard.html`) plus `geoze/src/sfx_resolver.py` and `geoze/src/sfx_router.py`.
+- Wired `GeozeMudStore.process_chat_command` (`src/geoze_mud_db.py`, `< 500` LOC) to emit cues outside the SQLite write lock strictly after committed receipts, routing to **`obs`** when OBS Studio + a `GEOZE` OBS sink are active or automatically falling back to **`pc_speaker`** (`0` double playback, opt-in `GEOZE_SFX_ENABLED=true`, `!geoze sfx` view).
+- Refined `geoze/src/world_lore.py` biological accuracy notes and `src/geoze_mud_formatter.py` committed numerical delta emoji badges (`❤️‍🩹+HP`, `🔴-HP`, `💧+Hyd`/`💧MAX`, `🌿+Nut`, `🍄+Spore`, `🟠HUNGRY`, `💧LOW`) with zero Blood WASM ABI or entitlement changes. WSP 3, 11, 15, 22, 49, 62, 71, 84, 91, 97.
+
 ## 2027-01-02 — `!GEOZE` Emoji Micro-Biosphere, Attackable Free-AI NPCs, AutoResearcher, Bio-Armor & Biotic Magic under `games/geoze/` (`GEOZE-ONBOARD-20261212#CHAT-MUD`)
 
 - Added `WSP 49` subpackage `geoze/` (`world_lore.py`, `combat_companion.py`, `npc_agents.py`, `npc_autoresearch.py`) and `blood/games_kernel/{geoze,geoze_combat}.blood` compiled into zero-import `wasm/games_kernel.wasm` (`22,110` bytes, SHA-256 `bc31604d422faafaa94a9f499bd2d1d030e220d9a7f155fffa7b837194678203`), adding 8 living/attackable `0.5mm` NPCs (`🌀Bdello` to `🦂Pseudoscorpion` `10HP/2AP` Apex Boss), 5-tier Tardigrade Bio-Armor (`🫧 -> 💎 -> 🍯 -> 🧬Dsup -> 🪐Obsidian`), 4 Biotic Magic Arts (`💦squirt`, `🕸️snare`, `🌈flash`, `🧬molt`), 6 random micro-world events, free local/OpenRouter `$0` NPC dialogue + `GeozeNpcAutoResearcher`, and `/games` `!GEOZE` registration.

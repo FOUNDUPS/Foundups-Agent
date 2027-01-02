@@ -285,6 +285,8 @@ function assertRuntimeFileCountBoundary() {
     'modules/gamification/games/geoze/src/npc_agents.py',
     'modules/gamification/games/geoze/src/npc_autoresearch.py',
     'modules/gamification/games/geoze/src/world_lore.py',
+    'modules/gamification/games/geoze/src/sfx_resolver.py',
+    'modules/gamification/games/geoze/src/sfx_router.py',
     'modules/ai_intelligence/seo_optimizer/src/studio_surface_advisor.py',
     'modules/infrastructure/foundups_vision/src/o12_takeover_detector.py'
   ]) {
@@ -297,13 +299,13 @@ function assertRuntimeFileCountBoundary() {
     candidate.required_runtime_files.push(member);
     candidate.required_runtime_sha256[member] = '0'.repeat(64);
   };
-  while (candidate.required_runtime_files.length < 1600) {
+  while (candidate.required_runtime_files.length < 1604) {
     addMember(candidate.required_runtime_files.length);
   }
-  assert.strictEqual(candidate.required_runtime_files.length, 1600);
+  assert.strictEqual(candidate.required_runtime_files.length, 1604);
   assert.deepStrictEqual(validator.validateManifest(candidate), []);
-  addMember(1600);
-  assert.strictEqual(candidate.required_runtime_files.length, 1601);
+  addMember(1604);
+  assert.strictEqual(candidate.required_runtime_files.length, 1605);
   assert.deepStrictEqual(validator.validateManifest(candidate), [
     'backend_runtime_file_contract_mismatch'
   ]);

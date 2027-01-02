@@ -10,13 +10,14 @@ Enforces:
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
 from modules.gamification.games.geoze.src.npc_agents import talk_to_geoze_npc
 from modules.gamification.games.geoze.src.npc_autoresearch import (
     GeozeNpcAutoResearcher,
     discover_free_npc_candidates,
 )
+from modules.gamification.games.geoze.src.sfx_router import get_geoze_sfx_router
 from modules.gamification.games.geoze.src.world_lore import (
     ARMOR_TIERS,
     MICRO_NPCS,
@@ -102,6 +103,34 @@ def _vitals_tag(st: Dict[str, Any]) -> str:
     return f"[L{st['level']} ❤️{st['hp']}/{st['max_hp']} 💧{st['hydration']} 🌿{st['nutrition']} {ap_icon}{ap}AP]"
 
 
+def _committed_delta_tag(prev_st: Optional[Dict[str, Any]], st: Dict[str, Any], meta: Dict[str, Any]) -> str:
+    """Render exact numerical deltas & low-vital threshold crossings from committed before/after state."""
+    if prev_st is None or not meta.get("turn_consumed") or int(st.get("hp", 0)) <= 0:
+        return ""
+    if int(meta.get("event", 0)) == GEOZE_EV_RESTARTED:
+        return ""
+    parts: List[str] = []
+    d_hp = int(st["hp"]) - int(prev_st["hp"])
+    d_hyd = int(st["hydration"]) - int(prev_st["hydration"])
+    d_nut = int(st["nutrition"]) - int(prev_st["nutrition"])
+    d_sp = int(st["food_bag"]) - int(prev_st["food_bag"])
+    if d_hp > 0:
+        parts.append(f"❤️‍🩹+{d_hp}HP")
+    elif d_hp < 0:
+        parts.append(f"🔴{d_hp}HP")
+    if d_hyd > 0:
+        parts.append(f"💧+{d_hyd}")
+    if d_nut > 0:
+        parts.append(f"🌿+{d_nut}")
+    if d_sp > 0:
+        parts.append(f"🍄+{d_sp}")
+    if int(prev_st["nutrition"]) > 2 >= int(st["nutrition"]):
+        parts.append("🟠HUNGRY")
+    if int(prev_st["hydration"]) > 2 >= int(st["hydration"]):
+        parts.append("💧LOW")
+    return (" " + " ".join(parts)) if parts else ""
+
+
 def format_geoze_usage(display_name: str) -> str:
     prefix = sanitize_geoze_mention(display_name)
     body = (
@@ -119,7 +148,26 @@ def format_geoze_npc_talk_reply(
     return _clamp_200(prefix, f"{line}{_crowd_tag(others_in_room)}")
 
 
-def format_geoze_view(view_kind: str, display_name: str, st: Dict[str, Any], others_in_room: int = 0) -> str:
+def _format_sfx_view(rname: str, sfx_router: Optional[Any]) -> str:
+    active_router = sfx_router if sfx_router is not None else get_geoze_sfx_router()
+    info = active_router.get_status_summary()
+    vol_pct = int(round(float(info["volume"]) * 100))
+    if info["enabled"] and info["selected_sink"] != "none":
+        sink_lbl = "📺OBS" if info["selected_sink"] == "obs" else "🔈PC-SPEAKER"
+        return f"🔊🔬GEOZE Soundboard: ON | Sink: {sink_lbl} (Vol {vol_pct}% • 70 Foley cues) | Room: {rname}"
+    return f"🔇🔬GEOZE Soundboard: OFF (70 Foley cues • opt-in `GEOZE_SFX_ENABLED=true` • OBS/Speaker single-sink Vol {vol_pct}%)"
+
+
+def _vital_gain_label(prev_st: Optional[Dict[str, Any]], st: Dict[str, Any], key: str, icon: str, fallback: str) -> str:
+    if prev_st is None:
+        return fallback
+    diff = int(st[key]) - int(prev_st[key])
+    return f"{icon}+{diff}" if diff > 0 else f"{icon}MAX"
+
+
+def format_geoze_view(
+    view_kind: str, display_name: str, st: Dict[str, Any], others_in_room: int = 0, *, sfx_router: Optional[Any] = None,
+) -> str:
     prefix = sanitize_geoze_mention(display_name)
     room = st["room"]
     rname = ROOM_NAMES.get(room, "🌿💧Moss Dome")
@@ -131,68 +179,41 @@ def format_geoze_view(view_kind: str, display_name: str, st: Dict[str, Any], oth
     if view_kind == "actions":
         return format_geoze_usage(display_name)
     if view_kind == "skills":
-        body = (
-            f"🐻‍❄️📜GEOZE L{st['level']} {title} d100 | 🌿Forage {st['sk_forage']}% • "
-            f"🥷Stealth {st['sk_stealth']}% • 🧭Track {st['sk_track']}% • 💦Stylet/Biotic {st['sk_crypto']}%!"
-        )
-        return _clamp_200(prefix, body)
+        return _clamp_200(prefix, f"🐻‍❄️📜GEOZE L{st['level']} {title} d100 | 🌿Forage {st['sk_forage']}% • 🥷Stealth {st['sk_stealth']}% • 🧭Track {st['sk_track']}% • 💦Stylet/Biotic {st['sk_crypto']}%!")
     if view_kind == "magic":
-        body = (
-            "💦✨GEOZE Biotic Arts: `!geoze squirt`(1💧 armor-pierce jet) • `!geoze snare`(1🌿 mucus web) • "
-            "`!geoze flash`(1💧 UV shock+radar) • `!geoze molt`(🍄 forge Bio-Armor+heal)!"
-        )
-        return _clamp_200(prefix, body)
+        return _clamp_200(prefix, "💦✨GEOZE Biotic Arts: `!geoze squirt`(1💧 armor-pierce jet) • `!geoze snare`(1🌿 mucus web) • `!geoze flash`(1💧 UV shock+radar) • `!geoze molt`(🍄 forge Bio-Armor+heal)!")
     if view_kind == "npc":
         hp_left = max(1, int(npc["max_hp"]) - int(st.get("npc_dmg", 0)))
         snare_s = " 🕸️SNARED" if st.get("snared") else ""
-        body = (
-            f"{npc['icon']} {npc['name']} ({npc['species']} • {npc['tier']}) in {rname} | "
-            f"❤️{hp_left}/{npc['max_hp']} 🛡️{npc['armor']}AP ⚔️{npc['atk_pct']}%{snare_s} | `!geoze talk` or `!geoze attack`!"
-        )
-        return _clamp_200(prefix, body)
+        return _clamp_200(prefix, f"{npc['icon']} {npc['name']} ({npc['species']} • {npc['tier']}) in {rname} | ❤️{hp_left}/{npc['max_hp']} 🛡️{npc['armor']}AP ⚔️{npc['atk_pct']}%{snare_s} | `!geoze talk` or `!geoze attack`!")
     if view_kind == "research":
-        arena = GeozeNpcAutoResearcher()
-        champ = arena.get_champion_for_room(room)
+        champ = GeozeNpcAutoResearcher().get_champion_for_room(room)
         free_cnt = len(discover_free_npc_candidates())
-        body = (
-            f"🧪🤖GEOZE NPC AutoResearcher | {npc['icon']}{npc['name']} Champion: `{champ}` "
-            f"({free_cnt} $0-free AI models registered) | Try `!geoze talk hello`!"
-        )
-        return _clamp_200(prefix, body)
+        return _clamp_200(prefix, f"🧪🤖GEOZE NPC AutoResearcher | {npc['icon']}{npc['name']} Champion: `{champ}` ({free_cnt} $0-free AI models registered) | Try `!geoze talk hello`!")
+    if view_kind == "sfx":
+        return _clamp_200(prefix, _format_sfx_view(rname, sfx_router))
     if view_kind == "inv":
         mode_s = "🛡️TUN" if st["mode"] == "tun" else ("🥷HIDDEN" if st["hidden"] else "🐻‍❄️AWAKE")
-        relics_s = format_relic_badges(int(st.get("relics", 0)))
-        body = (
-            f"🎒🔬GEOZE Pack in {rname}{_crowd_tag(others_in_room)} | {armor_info['short']} • "
-            f"🍄Spores:{st['food_bag']} • Relics:{relics_s} • {mode_s} • {p_tag}"
-        )
-        return _clamp_200(prefix, body)
-
-    body = (
+        return _clamp_200(prefix, f"🎒🔬GEOZE Pack in {rname}{_crowd_tag(others_in_room)} | {armor_info['short']} • 🍄Spores:{st['food_bag']} • Relics:{format_relic_badges(int(st.get('relics', 0)))} • {mode_s} • {p_tag}")
+    return _clamp_200(
+        prefix,
         f"🐻‍❄️🔬GEOZE L{st['level']} {title} ({st['xp']}XP {p_tag}) in {rname}{_crowd_tag(others_in_room)} | "
-        f"❤️{st['hp']}/{st['max_hp']} 💧{st['hydration']}/10 🌿{st['nutrition']}/10 {armor_info['short']} | "
-        f"CON{st['con']} DEX{st['dex']} POW{st['pow']}"
+        f"❤️{st['hp']}/{st['max_hp']} 💧{st['hydration']}/10 🌿{st['nutrition']}/10 {armor_info['short']} | CON{st['con']} DEX{st['dex']} POW{st['pow']}",
     )
-    return _clamp_200(prefix, body)
 
 
 def format_geoze_turn_reply(
-    display_name: str, st: Dict[str, Any], meta: Dict[str, Any], *, others_in_room: int = 0,
+    display_name: str, st: Dict[str, Any], meta: Dict[str, Any], *, others_in_room: int = 0, prev_st: Optional[Dict[str, Any]] = None,
 ) -> str:
-    prefix = sanitize_geoze_mention(display_name)
-    ev, roll = meta["event"], meta["roll"]
-    tier_lbl = TIER_LABELS.get(meta["tier"], "")
-    lvl_up = meta["leveled_up"]
-    hint = DIR_NAMES.get(meta["hint_dir"], "east")
-    wev_tag = WORLD_EVENTS.get(int(meta.get("world_event", 0)), "")
+    prefix, ev, roll = sanitize_geoze_mention(display_name), meta["event"], meta["roll"]
+    tier_lbl, lvl_up = TIER_LABELS.get(meta["tier"], ""), meta["leveled_up"]
+    hint, wev_tag = DIR_NAMES.get(meta["hint_dir"], "east"), WORLD_EVENTS.get(int(meta.get("world_event", 0)), "")
     room = st["room"]
-    rname = ROOM_NAMES.get(room, "🌿💧Moss Dome")
-    exits = ROOM_EXITS_LABEL.get(room, "E,S,D")
-    npc = MICRO_NPCS.get(room, MICRO_NPCS[0])
+    rname, exits, npc = ROOM_NAMES.get(room, "🌿💧Moss Dome"), ROOM_EXITS_LABEL.get(room, "E,S,D"), MICRO_NPCS.get(room, MICRO_NPCS[0])
     npc_hp_left = max(1, int(npc["max_hp"]) - int(st.get("npc_dmg", 0)))
     armor_info = ARMOR_TIERS.get(int(st.get("armor", 0)), ARMOR_TIERS[0])
-    crowd = _crowd_tag(others_in_room)
-    vtag = _vitals_tag(st)
+    crowd, delta_s = _crowd_tag(others_in_room), _committed_delta_tag(prev_st, st, meta)
+    vtag = f"{delta_s} {_vitals_tag(st)}".strip()
     lvl_s = f" 🎉LV{lvl_up} {LEVEL_TITLES.get(lvl_up, '')}!" if lvl_up else ""
 
     if ev == GEOZE_EV_SEARCH_P_FOUND:
@@ -203,12 +224,12 @@ def format_geoze_turn_reply(
         blurb = ROOM_LORE.get(room, "🌈Water-film shimmers.")
         if room == st["vault_room"] and st["level"] >= 2 and not st["p_unlocked"]:
             blurb = f"💎✨A piezo-glint hums on the wet seam beside {npc['icon']}{npc['name']}! Try `!geoze search`!"
-        return _clamp_200(prefix, f"🐻‍❄️🔬GEOZE in {rname}{crowd} [{exits}]. {blurb} {vtag}")
+        return _clamp_200(prefix, f"🐻‍❄️🔬GEOZE in {rname}{crowd} [{exits}]. {blurb} {_vitals_tag(st)}")
     if ev == GEOZE_EV_DEAD_LOCKED:
         return _clamp_200(prefix, "💀🫧Your GEOZE floats motionless at 0 HP. Type `!geoze restart` to hatch in 🌿💧Moss Dome!")
     if ev == GEOZE_EV_RESTARTED:
         p_note = " (🔑P retained)" if st["p_unlocked"] else ""
-        return _clamp_200(prefix, f"🐻‍❄️🌱GEOZE reborn in 🌿💧Moss Dome{p_note}! 30s grace. Try `!geoze talk`, `!geoze hunt`, or `!geoze squirt`! {vtag}")
+        return _clamp_200(prefix, f"🐻‍❄️🌱GEOZE reborn in 🌿💧Moss Dome{p_note}! 30s grace. Try `!geoze talk`, `!geoze hunt`, or `!geoze squirt`! {_vitals_tag(st)}")
     if ev == GEOZE_EV_DIED:
         return _clamp_200(prefix, f"💀💥GEOZE perished in {rname} vs {npc['icon']}{npc['name']} (0/{st['max_hp']} HP)! Type `!geoze restart`!")
     if ev == GEOZE_EV_TUN_ENTERED:
@@ -219,29 +240,31 @@ def format_geoze_turn_reply(
     if ev == GEOZE_EV_WAKE_READY:
         return _clamp_200(prefix, f"🫧✨GEOZE stirs inside amber Tun glass! Type `!geoze sip` to drink dew & uncurl! {vtag}")
     if ev == GEOZE_EV_ALREADY_AWAKE:
-        return _clamp_200(prefix, f"🐻‍❄️💧GEOZE is awake in {rname} [{exits}] with {npc['icon']}{npc['name']}. {vtag}")
+        return _clamp_200(prefix, f"🐻‍❄️💧GEOZE is awake in {rname} [{exits}] with {npc['icon']}{npc['name']}. {_vitals_tag(st)}")
     if ev == GEOZE_EV_TUN_REHYDRATED:
         return _clamp_200(prefix, f"💧🌱Osmotic surge! Awake in {rname} [{exits}]!{lvl_s} {vtag}")
     if ev == GEOZE_EV_NO_EXIT:
-        return _clamp_200(prefix, f"🚧🫧Meniscus wall blocks that way in {rname}. Exits [{exits}]. Try `!geoze look`. {vtag}")
+        return _clamp_200(prefix, f"🚧🫧Meniscus wall blocks that way in {rname}. Exits [{exits}]. Try `!geoze look`. {_vitals_tag(st)}")
     if ev == GEOZE_EV_MOVED_PREDATOR:
-        return _clamp_200(prefix, f"{rname}{crowd} [{exits}]! {npc['icon']}{npc['name']}({npc['max_hp']}HP/{npc['armor']}AP) looms!{lvl_s} `!geoze hide`, `snare`, or `talk`! {vtag}")
+        return _clamp_200(prefix, f"{rname}{crowd} [{exits}]! ⚠️{npc['icon']}{npc['name']}({npc['max_hp']}HP/{npc['armor']}AP) looms!{lvl_s} `!geoze hide`, `snare`, or `talk`! {vtag}")
     if ev == GEOZE_EV_AMBUSH_HIT:
-        blk = " (🧬Dsup tanked it!)" if meta.get("dmg_flag", 0) == 0 else " (-1❤️ ambush!)"
+        blk = " (🧬Dsup tanked it!)" if meta.get("dmg_flag", 0) == 0 else " (🔴-1HP ambush!)"
         return _clamp_200(prefix, f"💥🐾Ambush{blk} Scrambled into {rname}{crowd} [{exits}] ({npc['icon']}{npc['name']}).{lvl_s} {vtag}")
     if ev == GEOZE_EV_MOVED_SAFE:
         glint = " ✨Wet seam glints—`!geoze search`!" if (room == st["vault_room"] and st["level"] >= 2) else f" {npc['icon']}{npc['name']} watches."
         return _clamp_200(prefix, f"{rname}{crowd} [{exits}].{glint}{lvl_s} {vtag}")
     if ev == GEOZE_EV_SIPPED:
-        return _clamp_200(prefix, f"💧🔮Slurped surface-tension dew (+Hyd)!{lvl_s} [{exits}] {vtag}")
+        d_hyd_lbl = _vital_gain_label(prev_st, st, "hydration", "💧", "+Hyd")
+        return _clamp_200(prefix, f"💧🔮Slurped surface-tension dew ({d_hyd_lbl})!{lvl_s} [{exits}] {vtag}")
     if ev == GEOZE_EV_DRY_NO_DEW:
         return _clamp_200(prefix, f"🏜️☀️Lichen Badlands are bone-dry! Crawl W/S for dew or `!geoze tun`! {vtag}")
     if ev == GEOZE_EV_GRAZED:
-        return _clamp_200(prefix, f"🌿🟢Pierced moss cells with stylets (+Nut, Forage {st['sk_forage']}%)!{lvl_s} {vtag}")
+        d_nut_lbl = _vital_gain_label(prev_st, st, "nutrition", "🌿", "+Nut")
+        return _clamp_200(prefix, f"🌿🥣Pierced moss cells with stylets ({d_nut_lbl}, Forage {st['sk_forage']}%)!{lvl_s} {vtag}")
     if ev == GEOZE_EV_HUNT_CRIT:
-        return _clamp_200(prefix, f"🏹💎d100={roll} {tier_lbl} Impaled diatom prey (+4🌿,+1🍄,+Relic {format_relic_badges(st['relics'])})!{wev_tag}{lvl_s} {vtag}")
+        return _clamp_200(prefix, f"🏹💎d100={roll} {tier_lbl} Impaled diatom prey (+Relic {format_relic_badges(st['relics'])})!{wev_tag}{lvl_s} {vtag}")
     if ev == GEOZE_EV_HUNT_OK:
-        return _clamp_200(prefix, f"🏹🦠d100={roll} Speared micro-algae prey (+3🌿,+1🍄)!{wev_tag}{lvl_s} {vtag}")
+        return _clamp_200(prefix, f"🏹🥣d100={roll} Speared micro-algae prey!{wev_tag}{lvl_s} {vtag}")
     if ev == GEOZE_EV_HUNT_MISS:
         return _clamp_200(prefix, f"💨🦠d100={roll} Ciliate prey jetted away (Forage->{st['sk_forage']}%)!{wev_tag}{lvl_s} {vtag}")
     if ev == GEOZE_EV_HUNT_FUMBLE:

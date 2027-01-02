@@ -13,7 +13,7 @@ Zero-dependency chat-based board & arcade games for YouTube Live streams, powere
 | `/othello` | **Reversi / Othello (8x8)** | `/othello` -> `/othello d3` | `/othello ai` |
 | `/nim` | **21-Stones Mind Duel** | `/nim` -> `/nim 2` (take 1–3) | `/nim ai` (`mod 4` proved!) |
 | `/rps` | **Rock-Paper-Scissors** | `/rps rock` / `paper` / `scissors` | Instant vs `0102` Markov AI |
-| `!geoze` (`!GEOZE`) | **🐻‍❄️🔬 GEOZE Classic RuneQuest Tardigrade MUD (`geoze/`)** | `!geoze [look|n/s/e/w/u/d|talk|attack|squirt|snare|flash|molt|hunt|graze|sip|hide|track|search|tun|wake|rest|stats|skills|inv|npc|magic|research|restart]` | Emoji `0.5mm` micro-world + 8 attackable Free-AI NPCs + Bio-Armor + Biotic Squirts + `P` unlock (`GEOZE_LIVECHAT_ENABLED=true`) |
+| `!geoze` (`!GEOZE`) | **🐻‍❄️🔬 GEOZE Classic RuneQuest Tardigrade MUD (`geoze/`)** | `!geoze [look|n/s/e/w/u/d|talk|attack|squirt|snare|flash|molt|hunt|graze|sip|hide|track|search|tun|wake|rest|stats|skills|inv|npc|magic|research|sfx|restart]` | Emoji `0.5mm` micro-world + 8 attackable Free-AI NPCs + Bio-Armor + Biotic Squirts + 70-Cue OBS/Speaker Soundboard + `P` unlock (`GEOZE_LIVECHAT_ENABLED=true`) |
 | `/games` | **Arcade Menu** | Lists all LiveChat Blood games | — |
 
 Also supports `!` prefixes (`!chess`, `!mindchess`, `!checkers`, `!mindcheckers`, `!c4`, `!move e2e4`, `!mind`, `!undo`, `!remove`, `!board`, `!resign`), `@opponent` direct challenges (`/chess @User`), `/chess mind` & `/checkers mind` mental-board piece-coordinate readouts, `/chess remove` & `/checkers remove` move takebacks, Duke Nukem x Quake III Arena PC speaker voice announcements (`YT_MIND_GAMES_VOICE_ENABLED=1`), and `/chess new` to reset abandoned matches.
@@ -23,6 +23,7 @@ Also supports `!` prefixes (`!chess`, `!mindchess`, `!checkers`, `!mindcheckers`
 - `assets/chess_board.html` — 800x800 live Chess board
 - `assets/checkers_board.html` — 800x800 live Checkers board
 - `assets/arcade_board.html` — 800x800 unified 0102 Blood Arcade overlay
+- `geoze/assets/sfx/geoze_obs_soundboard.html` — `GEOZE` 70-cue micro-Foley OBS Browser Source audio/HUD overlay (plus `geoze/assets/sfx/Soundboard.html` local preview)
 
 ## Pinned `Blood` Provenance (`WSP 71` §5.6)
 

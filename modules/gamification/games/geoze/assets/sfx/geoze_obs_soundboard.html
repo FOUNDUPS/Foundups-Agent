@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GEOZE — OBS Soundboard &amp; Micro-Foley Overlay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: transparent;
+      color: #dff9eb;
+      font: 600 15px/1.35 'Segoe UI', system-ui, sans-serif;
+      padding: 12px;
+      overflow: hidden;
+    }
+    #hud {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(7, 20, 18, 0.86);
+      border: 1px solid rgba(145, 244, 203, 0.45);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    #hud.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #hud.hidden-hud {
+      display: none !important;
+    }
+    .badge {
+      color: #91f4cb;
+      letter-spacing: 0.4px;
+    }
+    #cue-label {
+      color: #ffffff;
+    }
+    #unlock-btn {
+      display: none;
+      margin-top: 8px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid #38715b;
+      background: #123b31;
+      color: #dff9eb;
+      cursor: pointer;
+      font: inherit;
+    }
+    #unlock-btn.needed {
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud" role="status" aria-live="polite">
+    <span class="badge">🐻‍❄️🔬 GEOZE SFX</span>
+    <span id="cue-label">Ready</span>
+  </div>
+  <div>
+    <button id="unlock-btn" type="button">🔊 Tap once to unlock browser audio (OBS plays automatically)</button>
+  </div>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const eventsUrl = params.get('events') || '../../../../../../data/geoze_sfx/obs_events.json';
+      const showHud = params.get('hud') !== '0';
+      const paramVolume = params.has('volume') ? Number(params.get('volume')) : null;
+      const paramMuted = params.get('muted') === '1' || params.get('muted') === 'true';
+      const paramAmbience = params.has('ambience')
+        ? (params.get('ambience') === '1' || params.get('ambience') === 'true')
+        : null;
+
+      const hud = document.getElementById('hud');
+      const cueLabel = document.getElementById('cue-label');
+      const unlockBtn = document.getElementById('unlock-btn');
+      if (!showHud) hud.classList.add('hidden-hud');
+
+      let initialized = false;
+      let lastSeq = 0;
+      const seenReceipts = new Set();
+      const seenOrder = [];
+      const activeVoices = [];
+      const MAX_OVERLAP = 2;
+      let hideTimer = null;
+
+      let ambienceAudio = null;
+      let currentAmbienceId = null;
+
+      function clampVol(v) {
+        if (!Number.isFinite(v)) return 0.55;
+        return Math.max(0, Math.min(1, v));
+      }
+
+      function rememberReceipt(key) {
+        if (!key) return true;
+        if (seenReceipts.has(key)) return false;
+        seenReceipts.add(key);
+        seenOrder.push(key);
+        while (seenOrder.length > 256) {
+          seenReceipts.delete(seenOrder.shift());
+        }
+        return true;
+      }
+
+      function flashHud(text) {
+        if (!showHud) return;
+        cueLabel.textContent = text;
+        hud.classList.add('visible');
+        if (hideTimer) clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => hud.classList.remove('visible'), 2400);
+      }
+
+      function playCue(cueId, volume, delayMs) {
+        if (!cueId || paramMuted || volume <= 0) return;
+        setTimeout(async () => {
+          while (activeVoices.length >= MAX_OVERLAP) {
+            const oldest = activeVoices.shift();
+            try { oldest.pause(); } catch (_) {}
+          }
+          const audio = new Audio('web/' + encodeURIComponent(cueId) + '.mp3');
+          audio.volume = clampVol(volume);
+          const cleanup = () => {
+            const idx = activeVoices.indexOf(audio);
+            if (idx >= 0) activeVoices.splice(idx, 1);
+          };
+          audio.addEventListener('ended', cleanup, { once: true });
+          audio.addEventListener('error', cleanup, { once: true });
+          activeVoices.push(audio);
+          try {
+            await audio.play();
+            unlockBtn.classList.remove('needed');
+            flashHud(cueId.replaceAll('_', ' '));
+          } catch (err) {
+            cleanup();
+            if (err && err.name === 'NotAllowedError') {
+              unlockBtn.classList.add('needed');
+            }
+          }
+        }, Math.max(0, delayMs));
+      }
+
+      function syncAmbience(ambId, pauseAmbience, enabled, volume) {
+        const allow = (paramAmbience !== null ? paramAmbience : Boolean(enabled)) && !paramMuted && volume > 0;
+        if (!allow || !ambId || pauseAmbience) {
+          if (ambienceAudio) {
+            try { ambienceAudio.pause(); } catch (_) {}
+          }
+          return;
+        }
+        const ambVol = clampVol(volume * 0.38);
+        if (!ambienceAudio || currentAmbienceId !== ambId) {
+          if (ambienceAudio) {
+            try { ambienceAudio.pause(); } catch (_) {}
+          }
+          ambienceAudio = new Audio('web/' + encodeURIComponent(ambId) + '.mp3');
+          ambienceAudio.loop = true;
+          currentAmbienceId = ambId;
+        }
+        ambienceAudio.volume = ambVol;
+        if (ambienceAudio.paused) {
+          ambienceAudio.play().catch((err) => {
+            if (err && err.name === 'NotAllowedError') unlockBtn.classList.add('needed');
+          });
+        }
+      }
+
+      function processEvent(ev, fallbackVol, ambienceEnabled) {
+        if (!ev || !rememberReceipt(ev.receipt_key)) return;
+        const vol = clampVol(paramVolume !== null ? paramVolume : Number(ev.volume ?? fallbackVol ?? 0.55));
+        if (ev.muted || paramMuted || vol <= 0) return;
+        const cues = Array.isArray(ev.feedback_cues) ? ev.feedback_cues.slice(0, 3) : [];
+        cues.forEach((cueId, idx) => playCue(cueId, vol, idx * 240));
+        syncAmbience(ev.ambience_cue, Boolean(ev.pause_ambience), ambienceEnabled, vol);
+      }
+
+      unlockBtn.addEventListener('click', () => {
+        const probe = new Audio('web/sip_dew.mp3');
+        probe.volume = clampVol(paramVolume !== null ? paramVolume : 0.35);
+        probe.play().then(() => {
+          unlockBtn.classList.remove('needed');
+          flashHud('audio unlocked');
+        }).catch(() => {});
+      });
+
+      async function poll() {
+        try {
+          const sep = eventsUrl.includes('?') ? '&' : '?';
+          const resp = await fetch(eventsUrl + sep + 't=' + Date.now(), { cache: 'no-store' });
+          if (!resp.ok) return;
+          const pkt = await resp.json();
+          const pktSeq = Number(pkt.seq || 0);
+          const nowMs = Date.now();
+          const list = Array.isArray(pkt.recent_events) ? pkt.recent_events : [];
+
+          if (!initialized) {
+            initialized = true;
+            const fresh = list.filter((e) => Number(e.emitted_utc_ms || 0) >= (nowMs - 2500));
+            lastSeq = pktSeq;
+            fresh.slice(-1).forEach((ev) => processEvent(ev, pkt.volume, pkt.ambience_enabled));
+            return;
+          }
+          if (pktSeq <= lastSeq) return;
+          const pending = list.filter((e) => Number(e.seq || 0) > lastSeq).slice(-3);
+          lastSeq = pktSeq;
+          pending.forEach((ev) => processEvent(ev, pkt.volume, pkt.ambience_enabled));
+        } catch (_) {}
+      }
+
+      setInterval(poll, 350);
+      poll();
+    })();
+  </script>
+</body>
+</html>
