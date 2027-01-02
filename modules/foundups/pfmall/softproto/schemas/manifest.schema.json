@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SoftProto manifest candidate 0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "status",
+    "runtime_enabled",
+    "files"
+  ],
+  "properties": {
+    "version": {
+      "const": "0.1.0"
+    },
+    "status": {
+      "const": "candidate"
+    },
+    "runtime_enabled": {
+      "const": false
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "acceptance.json",
+        "README.md",
+        "rules.json",
+        "crosswalk.example.json",
+        "schemas/rules.schema.json",
+        "schemas/crosswalk.schema.json",
+        "schemas/manifest.schema.json"
+      ],
+      "properties": {
+        "acceptance.json": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "README.md": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "rules.json": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "crosswalk.example.json": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "schemas/rules.schema.json": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "schemas/crosswalk.schema.json": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "schemas/manifest.schema.json": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        }
+      }
+    }
+  }
+}

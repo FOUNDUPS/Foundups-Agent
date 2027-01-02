@@ -1,0 +1,150 @@
+{
+  "doc_index_version": "1.0",
+  "collection": "modules/foundups/docs",
+  "generated_at": "2027-01-02T02:42:52Z",
+  "documents": [
+    {
+      "path": "modules/foundups/docs/SOFTPROTO_COMMAND_PATH_AND_PROTECTED_MODULE_CONTRACT.md",
+      "doc_type": "architecture",
+      "module_hint": "pfmall",
+      "wsp_refs": [],
+      "hash_sha256": "1c0e39fbe05e7094024cb8613389c92da75941ff72da15f45e8bfb5d21153b12",
+      "size_bytes": 18386,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/docs/SOFTPROTO_FOUNDATION_ARCHITECTURE_2026-04-01.md",
+      "doc_type": "architecture",
+      "module_hint": "pfmall",
+      "wsp_refs": [],
+      "hash_sha256": "697b4f8f9e20b7a64632317841cc52928d0e7aa5ccea26762d6ff55f046308c1",
+      "size_bytes": 13378,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/docs/SOFTPROTO_FOUNDUP_INTERIOR_GUARDRAIL_CONTRACT.md",
+      "doc_type": "architecture",
+      "module_hint": "pfmall",
+      "wsp_refs": [],
+      "hash_sha256": "3fb1a79b6a05425e88bfd0e2feaf44d06b0f16fdab987f13d65f0d4b4a1dd936",
+      "size_bytes": 9347,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/docs/SOFTPROTO_GESTURE_RESOLUTION_AND_OVERRIDE_CONTRACT.md",
+      "doc_type": "architecture",
+      "module_hint": "pfmall",
+      "wsp_refs": [],
+      "hash_sha256": "497b37b82e65bc0a45653e353e05ec1afac31ecc0e2beb81bf2a3d5c69a44ef4",
+      "size_bytes": 21326,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/docs/SOFTPROTO_LIVE_CODESIGN_PREVIEW_EXTENSION.md",
+      "doc_type": "architecture",
+      "module_hint": "pfmall",
+      "wsp_refs": [
+        "WSP 00",
+        "WSP 102",
+        "WSP 48",
+        "WSP 71",
+        "WSP 91",
+        "WSP 95",
+        "WSP 97"
+      ],
+      "hash_sha256": "6aeb12858b8c3ac20f37b21f17b83d0f5d263ddb77b5d446995ed5d5efcc4111",
+      "size_bytes": 18223,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/docs/SOFTPROTO_MODULE_REGISTRY_CONTRACT.md",
+      "doc_type": "architecture",
+      "module_hint": "pfmall",
+      "wsp_refs": [],
+      "hash_sha256": "78299c903657292c4497d470f963a2de7c6325c93ddc781680c5742830e5db06",
+      "size_bytes": 26555,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/docs/SOFTPROTO_ROLLOUT_PLAN_2026-04-01.md",
+      "doc_type": "architecture",
+      "module_hint": "pfmall",
+      "wsp_refs": [],
+      "hash_sha256": "62f807c16e04293465db4b401d3f2fb5031e724f2dae185f79f507a68688e916",
+      "size_bytes": 8686,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/docs/SOFTPROTO_SCHEMA_BUNDLE_AND_MIGRATION_CONTRACT.md",
+      "doc_type": "architecture",
+      "module_hint": "pfmall",
+      "wsp_refs": [],
+      "hash_sha256": "067485bc733ad8bccc0dca30389d3f31e07d4ba135104a12ad9e5b8ee827ab53",
+      "size_bytes": 30161,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/docs/SOFTPROTO_VALIDATION_AND_ERROR_ENVELOPE_CONTRACT.md",
+      "doc_type": "architecture",
+      "module_hint": "pfmall",
+      "wsp_refs": [],
+      "hash_sha256": "497ef903e10f0fe644f9b710ef53dac04379e8b2d93946193ab25ce76e03cb51",
+      "size_bytes": 32062,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    }
+  ]
+}

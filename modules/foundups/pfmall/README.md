@@ -1,5 +1,8 @@
 # p.fMALL Platform Layer
 
+See the [SoftProto co-design package](softproto/README.md) for the proposed
+private preview handoff and offline checks. No runtime admission is implied.
+
 ## 2026-11-23 — Clean video gestures and local DAEmon candidate
 
 **IMPLEMENTED_CANDIDATE.** Shared owners now supply clean app video surfaces,
