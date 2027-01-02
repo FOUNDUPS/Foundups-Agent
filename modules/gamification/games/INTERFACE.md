@@ -28,7 +28,8 @@
 
 ## Geoze MUD adapter
 
-route_geoze_mud_command is the default-off, channel-gated Move2Japan
-prologue. The caller supplies a proven channel_key, opaque author_id, native
-event_id and a WSP 78 store. It returns one bounded reply for a fresh event and
-None for wrong channels, lookalike tokens and replays. It never calls YouTube.
+route_geoze_mud_command in src/geoze_mud.py is a default-off, channel-gated
+Move2Japan prologue. The caller supplies a proven channel_key, opaque
+author_id, native event_id and a WSP 78 store. It returns one bounded reply for
+a fresh event and None for wrong channels, lookalike tokens and replays. It
+never calls YouTube or mutates the canonical live-chat router.
