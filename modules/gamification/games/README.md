@@ -37,3 +37,12 @@ It retains failures and independent evidence through existing WRE boundaries;
 it is not a production worker or a proven cross-game improvement. Storytime's
 browser engine remains EDUIT-owned; this module's chat board/arcade manager
 is not a replacement for it. Forward-test the candidate on the next real task.
+
+## Geoze Move2Japan MUD
+
+src/geoze_mud.py exposes the default-off, channel-gated Move2Japan prologue.
+A caller supplies the proven channel key, opaque author id, native event id and
+an injected WSP 78 store. The engine is deterministic, independent of YouTube,
+deduplicates native message ids, keeps replies bounded and records the private
+P entitlement only after the synthetic prologue finds P. The live processor
+must pass those verified values before wiring this adapter into production.
