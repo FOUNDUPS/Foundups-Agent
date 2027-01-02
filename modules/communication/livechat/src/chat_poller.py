@@ -62,6 +62,19 @@ class ChatPoller:
             
             items = response.get("items", [])
             messages = []
+            conn_ts = getattr(self, "connection_time", None)
+
+            def _is_hist(pub_ts: str) -> bool:
+                if self.first_poll:
+                    return True
+                if not pub_ts:
+                    return False
+                try:
+                    from datetime import datetime
+                    ev_ts = datetime.fromisoformat(pub_ts.replace("Z", "+00:00")).timestamp()
+                    return bool((conn_ts and ev_ts < (conn_ts - 2.0)) or ((time.time() - ev_ts) > 90.0))
+                except Exception:
+                    return False
             
             for item in items:
                 if "snippet" in item:
@@ -88,7 +101,7 @@ class ChatPoller:
                         published_at = snippet.get("publishedAt", "")
                         
                         # Skip old events on first poll or published prior to live attach
-                        if self._is_historical_event(published_at):
+                        if _is_hist(published_at):
                             logger.debug(f"⏭️ Skipping historical/pre-attach timeout: {target_name} ({published_at})")
                         else:
                             logger.info(f"[U+1F528] TIMEOUT EVENT DETECTED! Target: {target_name} by {moderator_name}")
@@ -143,7 +156,7 @@ class ChatPoller:
                                                   if current_time - v < 60}
                         
                         # Skip old events on first poll or published prior to live attach
-                        if self._is_historical_event(published_at):
+                        if _is_hist(published_at):
                             logger.debug(f"⏭️ Skipping historical/pre-attach ban: {target_name} ({published_at})")
                         else:
                             # Log the ban with clear details
@@ -309,20 +322,7 @@ class ChatPoller:
     
     def _is_historical_event(self, published_at: str) -> bool:
         """Return True if event belongs to initial backfill, occurred before attach, or is >90s old."""
-        if self.first_poll:
-            return True
-        if not published_at:
-            return False
-        try:
-            from datetime import datetime
-            ev_ts = datetime.fromisoformat(published_at.replace("Z", "+00:00")).timestamp()
-            if self.connection_time and ev_ts < (self.connection_time - 2.0):
-                return True
-            if (time.time() - ev_ts) > 90.0:
-                return True
-        except Exception:
-            pass
-        return False
+        return _is_historical_moderation_event(self.first_poll, self.connection_time, published_at)
 
     def reset_polling_state(self):
         """Reset polling state (useful after reconnection)."""
@@ -331,3 +331,21 @@ class ChatPoller:
         self.connection_time = time.time()
         self.error_backoff_seconds = 5
         logger.info("[REFRESH] Polling state reset (live-time cutoff refreshed)")
+
+
+def _is_historical_moderation_event(first_poll: bool, connection_time: Optional[float], published_at: str) -> bool:
+    """Module-level historical moderation filter supporting both ChatPoller and SimpleNamespace poll stubs."""
+    if first_poll:
+        return True
+    if not published_at:
+        return False
+    try:
+        from datetime import datetime
+        ev_ts = datetime.fromisoformat(published_at.replace("Z", "+00:00")).timestamp()
+        if connection_time and ev_ts < (connection_time - 2.0):
+            return True
+        if (time.time() - ev_ts) > 90.0:
+            return True
+    except Exception:
+        pass
+    return False

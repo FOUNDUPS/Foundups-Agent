@@ -1968,7 +1968,7 @@
     "modules/communication/livechat/src/automation_gates.py": "ee0539cb08e67e1a372f6fa2e42aa7b7522ceb5200df40be6e1503c14f8f7fdd",
     "modules/communication/livechat/src/breadcrumb_telemetry.py": "26382006fc5ea27104adb6c348eebcc464eab0afca3a7395a4d754ded9c80eab",
     "modules/communication/livechat/src/chat_memory_manager.py": "ff58fdd3392682ede1b6a2bbd5da81fe31fa07965265e9ec38b9ec7571b294b7",
-    "modules/communication/livechat/src/chat_poller.py": "6a3157ad243d893c73876f2d1ce778d96a5d1789bf3ebe1008fa1611717b8341",
+    "modules/communication/livechat/src/chat_poller.py": "050d6ce90ac450d44575991d997f3c8f447db66273336e4e45b1cd31c4edaa3f",
     "modules/communication/livechat/src/chat_sender.py": "ee44b9fab1d9dc2dfb19f330569f3b34a522108123a06526fc550a74a6e55084",
     "modules/communication/livechat/src/chat_telemetry_store.py": "b7a90db5384f35ddc4669fe88e742ff67b575594c9d7855cb552474062d64a8e",
     "modules/communication/livechat/src/command_handler.py": "576620dd25a1d9a292aebc93aa9c75f0c65078353ac5863d4bc4e92d0b465068",

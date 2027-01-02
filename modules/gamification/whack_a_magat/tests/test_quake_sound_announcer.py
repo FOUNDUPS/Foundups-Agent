@@ -34,6 +34,7 @@ from modules.gamification.whack_a_magat.src.quake_sound_announcer import (
     reset_api_circuit_breakers,
     sanitize_handle_for_speech,
 )
+from modules.gamification.whack_a_magat.src import timeout_announcer as timeout_announcer_mod
 from modules.gamification.whack_a_magat.src.timeout_announcer import TimeoutManager
 from modules.gamification.whack_a_magat.src import whack as whack_mod
 from modules.gamification.whack_a_magat.src.whack import (
@@ -49,8 +50,8 @@ def _isolate_magadoom_state_and_mcp(monkeypatch: pytest.MonkeyPatch) -> None:
     """Guarantee tests never touch live data/magadoom_scores.db or spawn live MCP background threads."""
     monkeypatch.setattr(whack_mod, "_profiles_repo", ProfilesRepo(persist=False))
     monkeypatch.setattr(whack_mod, "_actions_repo", ActionsRepo())
-    monkeypatch.setattr("modules.gamification.whack_a_magat.src.timeout_announcer.observe_timeout", lambda *a, **kw: None)
-    monkeypatch.setattr("modules.gamification.whack_a_magat.src.timeout_announcer.observe_spree", lambda *a, **kw: None)
+    monkeypatch.setattr(timeout_announcer_mod, "observe_timeout", lambda *a, **kw: None)
+    monkeypatch.setattr(timeout_announcer_mod, "observe_spree", lambda *a, **kw: None)
     monkeypatch.setattr(event_handler_mod, "MCP_AVAILABLE", False)
     reset_api_circuit_breakers()
 
@@ -302,7 +303,7 @@ def test_pytest_isolation_guard_and_timeout_manager_integration(
         kw.pop("event_timestamp", None)
         return custom_announcer.announce_whack(**kw, blocking=True)
 
-    monkeypatch.setattr("modules.gamification.whack_a_magat.src.timeout_announcer.announce_whack_on_pc_speakers", spy_announce)
+    monkeypatch.setattr(timeout_announcer_mod, "announce_whack_on_pc_speakers", spy_announce)
     manager = TimeoutManager(memory_dir=str(tmp_path / "mem"))
 
     first_res = manager.record_timeout(
