@@ -57,9 +57,11 @@ class ModeratorLookup:
             chat_db_path: Override default memory/chat_logs.db path (for testing)
             conversation_dir: Override default memory/conversation dir (for testing)
         """
+        from modules.communication.video_comments.src.m2j_comment_triage import resolve_worktree_memory_roots
+        roots = resolve_worktree_memory_roots(_REPO_ROOT)
         if db_path is None:
             rel = Path("modules/communication/livechat/memory/auto_moderator.db")
-            self.db_path = rel if rel.exists() else (_REPO_ROOT / rel)
+            self.db_path = next((r / rel for r in roots if (r / rel).exists()), _REPO_ROOT / rel)
         else:
             self.db_path = Path(db_path)
 
@@ -69,10 +71,7 @@ class ModeratorLookup:
         elif env_chat:
             self.chat_db_paths = [Path(env_chat)]
         else:
-            self.chat_db_paths = [
-                _REPO_ROOT / "memory" / "chat_logs.db",
-                _REPO_ROOT / "modules" / "communication" / "livechat" / "memory" / "chat_logs.db",
-            ]
+            self.chat_db_paths = [r / sub for r in roots for sub in ("memory/chat_logs.db", "modules/communication/livechat/memory/chat_logs.db")]
 
         env_conv = os.getenv("YT_CONVERSATION_LOG_DIR", "").strip()
         if conversation_dir is not None:
@@ -80,10 +79,7 @@ class ModeratorLookup:
         elif env_conv:
             self.conversation_dirs = [Path(env_conv)]
         else:
-            self.conversation_dirs = [
-                _REPO_ROOT / "memory" / "conversation",
-                _REPO_ROOT / "modules" / "communication" / "livechat" / "memory" / "conversation",
-            ]
+            self.conversation_dirs = [r / sub for r in roots for sub in ("memory/conversation", "modules/communication/livechat/memory/conversation")]
 
         self.mod_db_exists = self.db_path.exists()
         self.chat_db_exists = any(p.exists() for p in self.chat_db_paths)

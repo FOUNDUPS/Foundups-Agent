@@ -32,6 +32,63 @@ HOSTILE_TROLL_HANDLES: Tuple[str, ...] = (
     "deusvult", "deus_vult", "1488", "groyper", "whitepower", "antiwoke",
 )
 
+OWNED_STUDIO_CHANNEL_IDS: frozenset[str] = frozenset({
+    "UC-LSSlOZwpGIRIYihaz8zCw",  # Move2Japan
+    "UCfHM9Fw9HD-NwiS0seD_oIA",  # UnDaoDu
+    "UCSNTUXjAgpd4sgWYP0xoJgw",  # FoundUps
+    "UCVSmg5aOhP4tnQ9KFUg97qA",  # antifaFM
+})
+
+
+def sanitize_author_channel_id(
+    raw_cid: Optional[str],
+    target_channel_id: Optional[str] = None,
+    is_owned_author: bool = False,
+) -> Optional[str]:
+    """Reject Studio receiving-channel `UC...` leaks onto third-party commenters."""
+    if not isinstance(raw_cid, str):
+        return None
+    cid = raw_cid.strip()
+    if not cid.startswith("UC") or len(cid) != 24:
+        return None
+    if target_channel_id and cid == target_channel_id.strip() and not is_owned_author:
+        return None
+    if cid in OWNED_STUDIO_CHANNEL_IDS and not is_owned_author:
+        return None
+    return cid
+
+
+def allow_comment_dossier_capture(
+    surface: str,
+    author_channel_id: Optional[str],
+    target_channel_id: Optional[str],
+    author_name: Optional[str],
+    text: str,
+) -> Optional[str]:
+    """Return rejection reason if a video_comment event must not write to Member dossier logs."""
+    if surface != "video_comment":
+        return None
+    if sanitize_author_channel_id(author_channel_id, target_channel_id, is_owned_author=False) is None:
+        return "receiving_or_owned_channel_id_rejected"
+    if extra_hostile_troll_score(text, str(author_name or "")) >= 0.8:
+        return "hostile_troll_override"
+    return None
+
+
+def resolve_worktree_memory_roots(repo_root: Path) -> Tuple[Path, ...]:
+    """Return unique candidate roots (`repo_root`, `YT_PRIMARY_REPO_ROOT`, runtime `Path.cwd()`) for memory DBs."""
+    roots = [repo_root]
+    env_root = os.getenv("YT_PRIMARY_REPO_ROOT", "").strip()
+    extras = ([Path(env_root)] if env_root else []) + ([] if "PYTEST_CURRENT_TEST" in os.environ else [Path.cwd()])
+    for extra in extras:
+        try:
+            r = extra.resolve()
+            if r not in [p.resolve() for p in roots]:
+                roots.append(extra)
+        except Exception:
+            pass
+    return tuple(roots)
+
 
 def should_suppress_comment_break(
     comments_processed: int, stats: Optional[Dict[str, Any]] = None
@@ -96,7 +153,10 @@ def ensure_lmstudio_model_resident(tars_api_url: str, model_id: str) -> bool:
         return False
     try:
         proc = subprocess.run(
-            [str(lms_bin), "load", model_id, "-y", "--gpu", "max", "--context-length", "4096", "--parallel", "1"],
+            [
+                str(lms_bin), "load", model_id, "-y", "--identifier", model_id,
+                "--ttl", "3600", "--gpu", "max", "--context-length", "4096", "--parallel", "1",
+            ],
             capture_output=True, text=True, timeout=35, check=False, creationflags=cflags,
         )
         return proc.returncode == 0
@@ -104,31 +164,71 @@ def ensure_lmstudio_model_resident(tars_api_url: str, model_id: str) -> bool:
         return False
 
 
+def is_hostile_troll_override(
+    comment_text: str, author_name: str, author_channel_id: Optional[str] = None
+) -> bool:
+    """Return True when hostile troll handle/slurs must override unverified DOM/name mod flags."""
+    if extra_hostile_troll_score(comment_text, author_name) < 0.8:
+        return False
+    clean_cid = sanitize_author_channel_id(author_channel_id, None, is_owned_author=False)
+    if clean_cid:
+        try:
+            from modules.communication.video_comments.src.foundup_member_dossier import (
+                classify_foundup_member_or_delegate,
+            )
+            if classify_foundup_member_or_delegate(clean_cid) is not None:
+                return False
+        except Exception:
+            pass
+    return True
+
+
+def _resolve_dossier_for_row(
+    processor: Any, effective_cid: Optional[str], mod_hint: Optional[str],
+    comment_data: Dict[str, Any], results: Dict[str, Any],
+) -> Tuple[Optional[str], Optional[Dict[str, str]]]:
+    if not (processor.check_moderators and (effective_cid or mod_hint)):
+        return effective_cid, None
+    try:
+        from modules.communication.video_comments.src.foundup_member_dossier import (
+            classify_foundup_member_or_delegate,
+            resolve_member_channel_id,
+        )
+        chat_dbs = getattr(getattr(processor, "mod_lookup", None), "chat_db_paths", ()) or ()
+        resolved_cid = resolve_member_channel_id(effective_cid, author_handle=mod_hint, chat_db_paths=chat_dbs)
+        resolved_cid = sanitize_author_channel_id(
+            resolved_cid, getattr(processor, "target_channel_id", None), bool(results.get("owned_channel_detected"))
+        )
+        if resolved_cid:
+            effective_cid = resolved_cid
+            comment_data["_resolved_author_channel_id"] = resolved_cid
+            results["commenter_channel_id"] = resolved_cid
+        return effective_cid, classify_foundup_member_or_delegate(effective_cid)
+    except Exception:
+        return effective_cid, None
+
+
 def resolve_row_member_and_role(
     processor: Any, comment_data: Dict[str, Any], results: Dict[str, Any]
 ) -> Optional[Dict[str, str]]:
     """Resolve Member/Delegate `UC...` ID without mutating `comment_data['channel_id']`."""
     mod_hint = comment_data.get("author_name") or comment_data.get("author_handle")
-    effective_cid = comment_data.get("channel_id") or comment_data.get("polymer_author_channel_id")
+    is_owned = bool(results.get("owned_channel_detected"))
+    target_cid = getattr(processor, "target_channel_id", None)
+    raw_direct = sanitize_author_channel_id(comment_data.get("channel_id"), target_cid, is_owned)
+    raw_poly = sanitize_author_channel_id(comment_data.get("polymer_author_channel_id"), target_cid, is_owned)
+    if comment_data.get("polymer_author_channel_id") and raw_poly is None:
+        comment_data["polymer_author_channel_id"] = None
+    effective_cid = raw_direct or raw_poly
+    results["commenter_channel_id"] = effective_cid
     if effective_cid:
         comment_data["_resolved_author_channel_id"] = effective_cid
-        if not results.get("commenter_channel_id"):
-            results["commenter_channel_id"] = effective_cid
-    dossier_role = None
-    if processor.check_moderators and (effective_cid or mod_hint):
-        try:
-            from modules.communication.video_comments.src.foundup_member_dossier import (
-                classify_foundup_member_or_delegate,
-                resolve_member_channel_id,
-            )
-            resolved_cid = resolve_member_channel_id(effective_cid, author_handle=mod_hint)
-            if resolved_cid:
-                effective_cid = resolved_cid
-                comment_data["_resolved_author_channel_id"] = resolved_cid
-                results["commenter_channel_id"] = resolved_cid
-            dossier_role = classify_foundup_member_or_delegate(effective_cid)
-        except Exception:
-            dossier_role = None
+    effective_cid, dossier_role = _resolve_dossier_for_row(processor, effective_cid, mod_hint, comment_data, results)
+    if not is_owned and dossier_role is None and extra_hostile_troll_score(comment_data.get("text", ""), mod_hint or "") >= 0.8:
+        comment_data["is_mod"] = False
+        comment_data["is_hostile_troll"] = True
+        results["moderator_detected"] = False
+        return None
     if dossier_role is not None:
         processor.stats["moderators_detected"] += 1
         results.update(
@@ -159,16 +259,17 @@ def resolve_row_member_and_role(
 async def untoggle_mistaken_troll_like(
     processor: Any, comment_idx: int, dom_threads_accessible: bool, results: Dict[str, Any]
 ) -> None:
-    """Remove a prior mistaken Creator Like if a classified troll row is currently liked."""
+    """Remove prior mistaken Creator Like and/or Heart if a classified troll row has active reactions."""
     if not (dom_threads_accessible and processor.use_dom):
         return
-    try:
-        if processor._read_action_ui_state(comment_idx, "like").pressed:
-            await processor.click_element_dom(comment_idx, "like")
-            results["troll_unliked"] = True
-            logger.info("  [PRE-EVAL] ✊ Removed prior mistaken LIKE from troll comment")
-    except Exception:
-        pass
+    for action, res_key in (("like", "troll_unliked"), ("heart", "troll_unhearted")):
+        try:
+            if processor._read_action_ui_state(comment_idx, action).pressed:
+                await processor.click_element_dom(comment_idx, action)
+                results[res_key] = True
+                logger.info("  [PRE-EVAL] ✊ Removed prior mistaken %s from troll comment", action.upper())
+        except Exception:
+            pass
 
 
 def extra_hostile_troll_score(comment_text: str, author_name: str) -> float:

@@ -235,19 +235,25 @@ COMMENT_ROW_SCRIPT = r"""
                 const authorHandle = author ? author.author_handle : 'Unknown';
                 const channelId = author ? author.channel_id : null;
                 const origComment = rowOriginalComment(thread);
+                const locPath = (typeof location !== 'undefined' && location && typeof location.pathname === 'string') ? location.pathname : '';
+                const winCfg = (typeof window !== 'undefined' && window && window.ytcfg && typeof window.ytcfg.get === 'function') ? window.ytcfg.get('CHANNEL_ID') : null;
+                const studioChannelId = ((locPath.match(/^\/channel\/(UC[A-Za-z0-9_-]{22})(?:\/|$)/) || [])[1]) || winCfg;
                 let polymerChannelId = null;
                 if (!channelId && origComment) {
                     const ucRe = /^UC[A-Za-z0-9_-]{22}$/;
+                    const validAuthorUc = (val) => (typeof val === 'string' && ucRe.test(val) && val !== studioChannelId) ? val : null;
                     const seenObjs = new Set();
                     function findPolymerUc(obj, depth) {
                         if (!obj || typeof obj !== 'object' || depth > 5 || seenObjs.has(obj)) return null;
                         seenObjs.add(obj);
-                        for (const k of ['authorChannelId', 'externalChannelId', 'browseId', 'channelId']) {
+                        for (const k of ['authorChannelId', 'externalChannelId']) {
                             const v = obj[k];
-                            if (typeof v === 'string' && ucRe.test(v)) return v;
-                            if (v && typeof v === 'object' && typeof v.value === 'string' && ucRe.test(v.value)) return v.value;
+                            const direct = validAuthorUc(v) || (v && typeof v === 'object' ? validAuthorUc(v.value) : null);
+                            if (direct) return direct;
                         }
-                        for (const k of ['comment', 'author', 'authorEndpoint', 'browseEndpoint', 'authorText', 'navigationEndpoint', 'commentRenderer', 'commentViewModel', '__data', 'data']) {
+                        const authorBrowse = obj.authorEndpoint && obj.authorEndpoint.browseEndpoint && obj.authorEndpoint.browseEndpoint.browseId;
+                        if (validAuthorUc(authorBrowse)) return authorBrowse;
+                        for (const k of ['comment', 'author', 'authorEndpoint', 'authorText', 'commentRenderer', 'commentViewModel', '__data', 'data']) {
                             if (obj[k]) {
                                 const hit = findPolymerUc(obj[k], depth + 1);
                                 if (hit) return hit;
@@ -257,16 +263,19 @@ COMMENT_ROW_SCRIPT = r"""
                     }
                     polymerChannelId = findPolymerUc(origComment, 0) || findPolymerUc(thread, 0);
                     if (!polymerChannelId && origComment.querySelectorAll) {
-                        for (const a of origComment.querySelectorAll('a[href*="/channel/UC"]')) {
+                        const authorLinkSel = '#author-text a[href*="/channel/UC"], yt-formatted-string.author-text a[href*="/channel/UC"], a#name[href*="/channel/UC"], .author-name a[href*="/channel/UC"], ytcp-comment-author a[href*="/channel/UC"]';
+                        for (const a of origComment.querySelectorAll(authorLinkSel)) {
                             if (!rowOwnsNode(thread, origComment, a)) continue;
                             const m = (a.getAttribute('href') || '').match(/\/channel\/(UC[A-Za-z0-9_-]{22})(?:\/|$|\?)/);
-                            if (m) { polymerChannelId = m[1]; break; }
+                            if (m && m[1] !== studioChannelId) { polymerChannelId = m[1]; break; }
                         }
                     }
                 }
 
-                // Check for mod badge (moderator indicator)
-                const modBadge = thread.querySelector('.mod-badge, [aria-label*="Moderator"], .moderator-badge');
+                // Check for visible author mod badge (exclude hidden badges & action menu items)
+                const modBadge = origComment && Array.from(origComment.querySelectorAll('.mod-badge, [aria-label*="Moderator"], .moderator-badge'))
+                    .find(b => rowOwnsNode(thread, origComment, b) && !b.hidden && b.offsetParent !== null &&
+                        !b.closest('ytcp-menu, tp-yt-paper-listbox, #action-menu, [role="menu"], [role="menuitem"]'));
                 const isMod = !!modBadge;
 
                 // Check for subscriber/member badge

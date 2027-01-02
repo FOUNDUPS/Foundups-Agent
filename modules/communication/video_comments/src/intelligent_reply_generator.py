@@ -1820,8 +1820,8 @@ VARIATION GUIDANCE:
         gemma_insight = self._gemma_pattern_recognition(comment_text, author_name)
         logger.info(f"[CLASSIFY] [GEMMA-ASSOCIATE] Patterns: {json.dumps(gemma_insight['patterns']) if 'json' in globals() else gemma_insight['patterns']}")
 
-        # Step 1: Check if moderator 🖐️ (Tier 2)
-        if is_mod or check_moderator_in_db(author_name, author_channel_id):
+        from modules.communication.video_comments.src.m2j_comment_triage import is_hostile_troll_override
+        if (is_mod or check_moderator_in_db(author_name, author_channel_id)) and not is_hostile_troll_override(comment_text, author_name, author_channel_id):
             profile.is_moderator = True
             profile.commenter_type = CommenterType.MODERATOR
             logger.info(f"[CLASSIFY] [DECISION] Result: 2🖐️ (MODERATOR)")
