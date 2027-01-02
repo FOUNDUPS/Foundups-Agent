@@ -20,12 +20,10 @@ import logging
 from typing import Optional
 
 from .game_manager import get_game_manager
-from .geoze_mud import MemoryGeozeStore, route_geoze_mud_command
 from .mind_game_announcer import announce_game_challenge
 from .obs_detector import is_game_allowed_for_obs_state, is_obs_running
 
 logger = logging.getLogger(__name__)
-_geoze_store = MemoryGeozeStore()
 
 GAME_COMMAND_PREFIXES = (
     "/games", "!games",
@@ -36,7 +34,6 @@ GAME_COMMAND_PREFIXES = (
     "/othello", "!othello", "/reversi", "!reversi",
     "/nim", "!nim",
     "/rps", "!rps",
-    "!geoze",
     "/move", "!move",
     "/board", "!board",
     "/mind", "!mind",
@@ -79,27 +76,15 @@ def route_livechat_game_command(
     text: str,
     username: str,
     user_id: str,
-    *,
-    channel_key: Optional[str] = None,
-    event_id: Optional[str] = None,
-    now_ms: int = 0,
 ) -> Optional[str]:
     """Route any `/chess`, `/mindchess`, `/checkers`, `/mindcheckers`, `/undo`, or arcade command."""
     raw = (text or "").strip()
     if not is_livechat_game_command(raw):
         return None
 
+    mention = f"@{username.lstrip('@')}"
     parts = raw.split()
     head = parts[0][1:].lower()
-    if head == "geoze":
-        if channel_key is None or event_id is None:
-            return None
-        return route_geoze_mud_command(
-            raw, channel_key=channel_key, author_id=user_id,
-            event_id=event_id, store=_geoze_store, now_ms=now_ms
-        )
-
-    mention = f"@{username.lstrip('@')}"
     arg = parts[1].strip() if len(parts) > 1 else ""
     arg_low = arg.lower()
     gm = get_game_manager()
