@@ -1,0 +1,476 @@
+/// Zero-capability (`caps: []`) FIDE 2-Player & vs-0102 AI Chess Engine in Blood (<490 LOC).
+/// 68-byte compact board state (`state68`):
+///   `0..63`: `a1 (0) .. h8 (63)` (`0`=empty, `1..6`=P..K white, `9..14`=p..k black)
+///   `64`: `side_to_move` (`0`=White, `1`=Black), `65`: `castling` (`1=K,2=Q,4=k,8=q`),
+///   `66`: `ep_sq` (`0..63` or `64`=none), `67`: `halfmove_clock`.
+namespace games_kernel
+
+pub const PIECE_PAWN: u8 = 1
+pub const PIECE_KNIGHT: u8 = 2
+pub const PIECE_BISHOP: u8 = 3
+pub const PIECE_ROOK: u8 = 4
+pub const PIECE_QUEEN: u8 = 5
+pub const PIECE_KING: u8 = 6
+pub const COLOR_BLACK_BIT: u8 = 8
+
+pub const SPECIAL_NORMAL: u32 = 0
+pub const SPECIAL_DOUBLE_PAWN: u32 = 1
+pub const SPECIAL_EN_PASSANT: u32 = 2
+pub const SPECIAL_CASTLE_K: u32 = 3
+pub const SPECIAL_CASTLE_Q: u32 = 4
+pub const SPECIAL_PROMOTION: u32 = 5
+
+pub struct AppliedChessMove {
+    pub valid: bool
+    pub board: [u8; 64]
+    pub next_castling: u8
+    pub next_ep: u8
+    pub next_halfmove: u8
+    pub captured: u8
+    pub special: u32
+    pub eff_promo: u32
+}
+
+priv fn abs_i32(v: i32) -> i32 {
+    if v < 0 { -v } else { v }
+}
+
+pub fn is_sq_attacked(board: [u8; 64], sq: u32, by_black: bool) -> bool {
+    let r0: i32 = (sq / 8).to_i32()
+    let f0: i32 = (sq % 8).to_i32()
+    let cbit: u8 = if by_black { COLOR_BLACK_BIT } else { 0 }
+
+    let pr: i32 = r0 + (if by_black { 1 } else { -1 })
+    if pr >= 0 && pr < 8 {
+        if f0 - 1 >= 0 && board[(pr * 8 + (f0 - 1)).to_u64()] == (PIECE_PAWN | cbit) { return true }
+        if f0 + 1 < 8 && board[(pr * 8 + (f0 + 1)).to_u64()] == (PIECE_PAWN | cbit) { return true }
+    }
+
+    let kdrs: [i32; 8] = [-2, -2, -1, -1, 1, 1, 2, 2]
+    let kdfs: [i32; 8] = [-1, 1, -2, 2, -2, 2, -1, 1]
+    let i: u64 = 0
+    while i < 8 {
+        let nr: i32 = r0 + kdrs[i]
+        let nf: i32 = f0 + kdfs[i]
+        if nr >= 0 && nr < 8 && nf >= 0 && nf < 8 {
+            if board[(nr * 8 + nf).to_u64()] == (PIECE_KNIGHT | cbit) { return true }
+        }
+        i += 1
+    }
+
+    let dr: i32 = -1
+    while dr <= 1 {
+        let df: i32 = -1
+        while df <= 1 {
+            if dr != 0 || df != 0 {
+                let kr: i32 = r0 + dr
+                let kf: i32 = f0 + df
+                if kr >= 0 && kr < 8 && kf >= 0 && kf < 8 {
+                    if board[(kr * 8 + kf).to_u64()] == (PIECE_KING | cbit) { return true }
+                }
+            }
+            df += 1
+        }
+        dr += 1
+    }
+
+    let sdrs: [i32; 8] = [-1, 1, 0, 0, -1, -1, 1, 1]
+    let sdfs: [i32; 8] = [0, 0, -1, 1, -1, 1, -1, 1]
+    let d: u64 = 0
+    while d < 8 {
+        let sr: i32 = r0 + sdrs[d]
+        let sf: i32 = f0 + sdfs[d]
+        let orth: bool = d < 4
+        while sr >= 0 && sr < 8 && sf >= 0 && sf < 8 {
+            let p: u8 = board[(sr * 8 + sf).to_u64()]
+            if p != 0 {
+                if (p & COLOR_BLACK_BIT) == cbit {
+                    let pt: u8 = p & 7
+                    if pt == PIECE_QUEEN || (orth && pt == PIECE_ROOK) || (!orth && pt == PIECE_BISHOP) {
+                        return true
+                    }
+                }
+                break
+            }
+            sr += sdrs[d]
+            sf += sdfs[d]
+        }
+        d += 1
+    }
+    false
+}
+
+priv fn find_king_sq(board: [u8; 64], is_black: bool) -> u32 {
+    let target: u8 = PIECE_KING | (if is_black { COLOR_BLACK_BIT } else { 0 })
+    let idx: u32 = 0
+    while idx < 64 {
+        if board[idx.to_u64()] == target { return idx }
+        idx += 1
+    }
+    64
+}
+
+priv fn clear_rook_castling(castling: u8, sq: u32) -> u8 {
+    if sq == 0 { castling & (0xff ^ 2u8) }
+    else if sq == 7 { castling & (0xff ^ 1u8) }
+    else if sq == 56 { castling & (0xff ^ 8u8) }
+    else if sq == 63 { castling & (0xff ^ 4u8) }
+    else { castling }
+}
+
+pub fn try_apply_chess_move(
+    board: [u8; 64],
+    is_black: bool,
+    castling: u8,
+    ep_sq: u8,
+    halfmove: u8,
+    from_sq: u32,
+    to_sq: u32,
+    promo: u32,
+) -> AppliedChessMove {
+    let invalid: AppliedChessMove = AppliedChessMove {
+        valid: false, board: board, next_castling: castling, next_ep: 64,
+        next_halfmove: halfmove, captured: 0, special: 0, eff_promo: 0,
+    }
+    if from_sq >= 64 || to_sq >= 64 || from_sq == to_sq { return invalid }
+    let p: u8 = board[from_sq.to_u64()]
+    if p == 0 { return invalid }
+    let my_cbit: u8 = if is_black { COLOR_BLACK_BIT } else { 0 }
+    if (p & COLOR_BLACK_BIT) != my_cbit { return invalid }
+    let dst: u8 = board[to_sq.to_u64()]
+    if dst != 0 && (dst & COLOR_BLACK_BIT) == my_cbit { return invalid }
+
+    let pt: u8 = p & 7
+    let r1: i32 = (from_sq / 8).to_i32()
+    let f1: i32 = (from_sq % 8).to_i32()
+    let r2: i32 = (to_sq / 8).to_i32()
+    let f2: i32 = (to_sq % 8).to_i32()
+    let dr: i32 = r2 - r1
+    let df: i32 = f2 - f1
+
+    let nb: [u8; 64] = board
+    let ncast: u8 = castling
+    let nep: u8 = 64
+    let special: u32 = SPECIAL_NORMAL
+    let eff_promo: u32 = 0
+    let captured: u8 = dst
+
+    if pt == PIECE_PAWN {
+        let dir: i32 = if is_black { -1 } else { 1 }
+        let start_r: i32 = if is_black { 6 } else { 1 }
+        let promo_r: i32 = if is_black { 0 } else { 7 }
+
+        if df == 0 && dr == dir && dst == 0 {
+            // 1-step
+        } else if df == 0 && dr == 2 * dir && r1 == start_r && dst == 0
+            && board[((r1 + dir) * 8 + f1).to_u64()] == 0 {
+            special = SPECIAL_DOUBLE_PAWN
+            nep = ((r1 + dir) * 8 + f1).to_u8()
+        } else if abs_i32(df) == 1 && dr == dir && dst != 0 {
+            // capture
+        } else if abs_i32(df) == 1 && dr == dir && dst == 0 && to_sq == ep_sq.to_u32() {
+            special = SPECIAL_EN_PASSANT
+            let cap_sq: u64 = (r1 * 8 + f2).to_u64()
+            captured = nb[cap_sq]
+            nb[cap_sq] = 0
+        } else {
+            return invalid
+        }
+
+        if r2 == promo_r {
+            special = SPECIAL_PROMOTION
+            eff_promo = if promo >= 2 && promo <= 5 { promo } else { 5 }
+        } else if promo != 0 {
+            return invalid
+        }
+    } else if pt == PIECE_KNIGHT {
+        if promo != 0 || !((abs_i32(dr) == 2 && abs_i32(df) == 1) || (abs_i32(dr) == 1 && abs_i32(df) == 2)) {
+            return invalid
+        }
+    } else if pt == PIECE_BISHOP || pt == PIECE_ROOK || pt == PIECE_QUEEN {
+        if promo != 0 { return invalid }
+        let diag: bool = abs_i32(dr) == abs_i32(df) && dr != 0
+        let orth: bool = (dr == 0 || df == 0) && (dr != 0 || df != 0)
+        if pt == PIECE_BISHOP && !diag { return invalid }
+        if pt == PIECE_ROOK && !orth { return invalid }
+        if pt == PIECE_QUEEN && !(diag || orth) { return invalid }
+        let step_r: i32 = if dr == 0 { 0 } else if dr > 0 { 1 } else { -1 }
+        let step_f: i32 = if df == 0 { 0 } else if df > 0 { 1 } else { -1 }
+        let cr: i32 = r1 + step_r
+        let cf: i32 = f1 + step_f
+        while cr != r2 || cf != f2 {
+            if board[(cr * 8 + cf).to_u64()] != 0 { return invalid }
+            cr += step_r
+            cf += step_f
+        }
+    } else if pt == PIECE_KING {
+        if promo != 0 { return invalid }
+        if abs_i32(dr) <= 1 && abs_i32(df) <= 1 {
+            // 1-step king
+        } else if dr == 0 && df == 2 {
+            let right_bit: u8 = if is_black { 4 } else { 1 }
+            let home_sq: u32 = if is_black { 60 } else { 4 }
+            if from_sq != home_sq || (castling & right_bit) == 0 || dst != 0 { return invalid }
+            if board[(home_sq + 1).to_u64()] != 0 || board[(home_sq + 2).to_u64()] != 0 { return invalid }
+            if board[(home_sq + 3).to_u64()] != (PIECE_ROOK | my_cbit) { return invalid }
+            if is_sq_attacked(board, home_sq, !is_black) || is_sq_attacked(board, home_sq + 1, !is_black) {
+                return invalid
+            }
+            special = SPECIAL_CASTLE_K
+            nb[(home_sq + 1).to_u64()] = nb[(home_sq + 3).to_u64()]
+            nb[(home_sq + 3).to_u64()] = 0
+        } else if dr == 0 && df == -2 {
+            let right_bit: u8 = if is_black { 8 } else { 2 }
+            let home_sq: u32 = if is_black { 60 } else { 4 }
+            if from_sq != home_sq || (castling & right_bit) == 0 || dst != 0 { return invalid }
+            if board[(home_sq - 1).to_u64()] != 0 || board[(home_sq - 2).to_u64()] != 0 || board[(home_sq - 3).to_u64()] != 0 {
+                return invalid
+            }
+            if board[(home_sq - 4).to_u64()] != (PIECE_ROOK | my_cbit) { return invalid }
+            if is_sq_attacked(board, home_sq, !is_black) || is_sq_attacked(board, home_sq - 1, !is_black) {
+                return invalid
+            }
+            special = SPECIAL_CASTLE_Q
+            nb[(home_sq - 1).to_u64()] = nb[(home_sq - 4).to_u64()]
+            nb[(home_sq - 4).to_u64()] = 0
+        } else {
+            return invalid
+        }
+    }
+
+    nb[from_sq.to_u64()] = 0
+    nb[to_sq.to_u64()] = if eff_promo != 0 { (eff_promo.to_u8() | my_cbit) } else { p }
+    if pt == PIECE_KING {
+        ncast = if is_black { ncast & (0xff ^ 12u8) } else { ncast & (0xff ^ 3u8) }
+    }
+    ncast = clear_rook_castling(ncast, from_sq)
+    ncast = clear_rook_castling(ncast, to_sq)
+
+    let my_king: u32 = find_king_sq(nb, is_black)
+    if my_king >= 64 || is_sq_attacked(nb, my_king, !is_black) { return invalid }
+
+    let nhalf: u8 = if pt == PIECE_PAWN || captured != 0 { 0 }
+        else if halfmove < 254 { halfmove + 1 }
+        else { 255 }
+
+    AppliedChessMove {
+        valid: true, board: nb, next_castling: ncast, next_ep: nep,
+        next_halfmove: nhalf, captured: captured, special: special, eff_promo: eff_promo,
+    }
+}
+
+pub fn count_legal_chess_moves(board: [u8; 64], is_black: bool, castling: u8, ep_sq: u8) -> u32 {
+    let my_cbit: u8 = if is_black { COLOR_BLACK_BIT } else { 0 }
+    let cnt: u32 = 0
+    let f: u32 = 0
+    while f < 64 {
+        let p: u8 = board[f.to_u64()]
+        if p != 0 && (p & COLOR_BLACK_BIT) == my_cbit {
+            let t: u32 = 0
+            while t < 64 {
+                if try_apply_chess_move(board, is_black, castling, ep_sq, 0, f, t, 0).valid {
+                    if (p & 7) == PIECE_PAWN && ((is_black && (t / 8) == 0) || (!is_black && (t / 8) == 7)) {
+                        cnt += 4
+                    } else {
+                        cnt += 1
+                    }
+                }
+                t += 1
+            }
+        }
+        f += 1
+    }
+    cnt
+}
+
+priv fn is_insufficient_material(board: [u8; 64]) -> bool {
+    let minors: u32 = 0
+    let i: u64 = 0
+    while i < 64 {
+        let pt: u8 = board[i] & 7
+        if pt == PIECE_PAWN || pt == PIECE_ROOK || pt == PIECE_QUEEN { return false }
+        if pt == PIECE_KNIGHT || pt == PIECE_BISHOP {
+            minors += 1
+            if minors > 1 { return false }
+        }
+        i += 1
+    }
+    true
+}
+
+priv fn decode_state68(state68: [u8]) -> [u8; 64] {
+    let b: [u8; 64] = [0; 64]
+    let i: u64 = 0
+    while i < 64 && i < state68.len() {
+        b[i] = state68[i]
+        i += 1
+    }
+    b
+}
+
+priv fn eval_chess_board(board: [u8; 64], for_black: bool) -> i32 {
+    let score: i32 = 0
+    let sq: u32 = 0
+    while sq < 64 {
+        let p: u8 = board[sq.to_u64()]
+        if p != 0 {
+            let pt: u8 = p & 7
+            let base: i32 = if pt == PIECE_PAWN { 100 }
+                else if pt == PIECE_KNIGHT { 320 }
+                else if pt == PIECE_BISHOP { 330 }
+                else if pt == PIECE_ROOK { 500 }
+                else if pt == PIECE_QUEEN { 900 }
+                else { 0 }
+            let r: i32 = (sq / 8).to_i32()
+            let f: i32 = (sq % 8).to_i32()
+            let val: i32 = base + (4 - abs_i32(3 - r) - abs_i32(3 - f)) * 4
+            if (p & COLOR_BLACK_BIT) != 0 { score -= val } else { score += val }
+        }
+        sq += 1
+    }
+    if for_black { -score } else { score }
+}
+
+priv fn chess_negamax(
+    board: [u8; 64],
+    is_black: bool,
+    castling: u8,
+    ep_sq: u8,
+    depth: i32,
+    alpha_in: i32,
+    beta: i32,
+) -> i32 {
+    if depth <= 0 { return eval_chess_board(board, is_black) }
+    let alpha: i32 = alpha_in
+    let my_cbit: u8 = if is_black { COLOR_BLACK_BIT } else { 0 }
+    let best: i32 = -30000
+    let found_any: bool = false
+    let f: u32 = 0
+    while f < 64 {
+        let p: u8 = board[f.to_u64()]
+        if p != 0 && (p & COLOR_BLACK_BIT) == my_cbit {
+            let t: u32 = 0
+            while t < 64 {
+                let res: AppliedChessMove = try_apply_chess_move(board, is_black, castling, ep_sq, 0, f, t, 0)
+                if res.valid {
+                    found_any = true
+                    let sc: i32 = -chess_negamax(
+                        res.board, !is_black, res.next_castling, res.next_ep, depth - 1, -beta, -alpha
+                    )
+                    if sc > best { best = sc }
+                    if sc > alpha { alpha = sc }
+                    if alpha >= beta { return best }
+                }
+                t += 1
+            }
+        }
+        f += 1
+    }
+    if !found_any {
+        let ksq: u32 = find_king_sq(board, is_black)
+        if ksq < 64 && is_sq_attacked(board, ksq, !is_black) { return -(20000 + depth * 100) }
+        return 0
+    }
+    best
+}
+
+pub fn validate_chess_move_packed(state68: [u8], from_sq: u32, to_sq: u32, promo: u32) -> u64 {
+    if state68.len() < 68 { return 0 }
+    let board: [u8; 64] = decode_state68(state68)
+    let is_black: bool = state68[64] != 0
+    let res: AppliedChessMove = try_apply_chess_move(
+        board, is_black, state68[65], state68[66], state68[67], from_sq, to_sq, promo
+    )
+    if !res.valid { return 0 }
+
+    let opp_black: bool = !is_black
+    let opp_king: u32 = find_king_sq(res.board, opp_black)
+    let in_check: bool = opp_king < 64 && is_sq_attacked(res.board, opp_king, is_black)
+    let opp_replies: u32 = count_legal_chess_moves(res.board, opp_black, res.next_castling, res.next_ep)
+    let checkmate: bool = opp_replies == 0 && in_check
+    let stalemate: bool = opp_replies == 0 && !in_check
+    let draw: bool = stalemate || (res.next_halfmove >= 100) || is_insufficient_material(res.board)
+    let capped_replies: u32 = if opp_replies > 255 { 255 } else { opp_replies }
+
+    1u64
+        | ((res.special.to_u64() & 0x7) << 1)
+        | ((res.eff_promo.to_u64() & 0x7) << 4)
+        | ((res.next_castling.to_u64() & 0xf) << 8)
+        | ((res.next_ep.to_u64() & 0x7f) << 12)
+        | ((if in_check { 1u64 } else { 0u64 }) << 20)
+        | ((if checkmate { 1u64 } else { 0u64 }) << 21)
+        | ((if stalemate { 1u64 } else { 0u64 }) << 22)
+        | ((if draw { 1u64 } else { 0u64 }) << 23)
+        | ((capped_replies.to_u64() & 0xff) << 24)
+        | ((res.captured.to_u64() & 0xff) << 32)
+        | ((res.next_halfmove.to_u64() & 0xff) << 40)
+}
+
+@export("games_chess_validate_move")
+pub fn games_chess_validate_move(state68: [u8], from_sq: u32, to_sq: u32, promo: u32) -> u64 {
+    validate_chess_move_packed(state68, from_sq, to_sq, promo)
+}
+
+@export("games_chess_best_move")
+pub fn games_chess_best_move(state68: [u8], depth: u32) -> u64 {
+    if state68.len() < 68 { return 0 }
+    let board: [u8; 64] = decode_state68(state68)
+    let is_black: bool = state68[64] != 0
+    let castling: u8 = state68[65]
+    let ep_sq: u8 = state68[66]
+    let my_cbit: u8 = if is_black { COLOR_BLACK_BIT } else { 0 }
+    let eff_depth: i32 = if depth < 1 { 1 } else if depth > 3 { 3 } else { depth.to_i32() }
+
+    let best_sc: i32 = -30000
+    let best_from: u32 = 64
+    let best_to: u32 = 64
+    let best_promo: u32 = 0
+
+    let f: u32 = 0
+    while f < 64 {
+        let p: u8 = board[f.to_u64()]
+        if p != 0 && (p & COLOR_BLACK_BIT) == my_cbit {
+            let t: u32 = 0
+            while t < 64 {
+                let res: AppliedChessMove = try_apply_chess_move(board, is_black, castling, ep_sq, 0, f, t, 0)
+                if res.valid {
+                    let sc: i32 = -chess_negamax(
+                        res.board, !is_black, res.next_castling, res.next_ep, eff_depth - 1, -30000, 30000
+                    )
+                    if sc > best_sc {
+                        best_sc = sc
+                        best_from = f
+                        best_to = t
+                        best_promo = res.eff_promo
+                    }
+                }
+                t += 1
+            }
+        }
+        f += 1
+    }
+    if best_from >= 64 { return 0 }
+    1u64
+        | ((best_from.to_u64() & 0x3f) << 1)
+        | ((best_to.to_u64() & 0x3f) << 7)
+        | ((best_promo.to_u64() & 0x7) << 13)
+}
+
+@export("games_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x3031_3032 {
+        let s68: [u8; 68] = [0; 68]
+        let _ = games_ttt_step(0, 4, 1)
+        let _ = games_ttt_ai_move(0, 2)
+        let _ = games_c4_drop(0, 0, 3, 1)
+        let _ = games_c4_ai_col(0, 0, 2)
+        let _ = games_othello_flips(0x00000010_08000000, 0x00000008_10000000, 19, 1)
+        let _ = games_othello_ai_sq(0x00000010_08000000, 0x00000008_10000000, 1)
+        let _ = games_nim_step(21, 1)
+        let _ = games_nim_ai_take(21)
+        let _ = games_rps_ai_pick(0, 0, 1)
+        let _ = games_chess_validate_move(s68, 12, 28, 0)
+        let _ = games_chess_best_move(s68, 1)
+    }
+    0x3031_3032
+}

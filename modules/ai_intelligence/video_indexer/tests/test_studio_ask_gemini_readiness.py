@@ -346,14 +346,12 @@ def test_readiness_classifier():
 
 
 def test_video_prompt_names_the_specific_video():
-    p = StudioAskIndexer._build_video_prompt('My Title', "abc123")
-    assert "abc123" in p
-    assert "studio.youtube.com/video/abc123" in p
-    assert "My Title" in p
-    assert "JSON" in p
-    assert '"source_video_id":"abc123"' in p
-    # Single line (no embedded newline -> no stray ENTER in the contenteditable).
-    assert "\n" not in p
+    p_page = StudioAskIndexer._build_video_prompt('My Title', "abc123", on_video_page=True)
+    assert "this open video" in p_page and "My Title" not in p_page
+    assert "studio.youtube.com/video/abc123" not in p_page and "JSON" in p_page
+    assert '"source_video_id":"abc123"' in p_page and "\n" not in p_page
+    p_off = StudioAskIndexer._build_video_prompt('My Title', "abc123", on_video_page=False)
+    assert "abc123" in p_off and "My Title" in p_off and "\n" not in p_off
 
 
 @pytest.mark.asyncio

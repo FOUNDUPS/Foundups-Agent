@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2027-01-02 — `Antifa FM` 8/Day Scheduling Expansion & Zero-Unlisted `seo_optimizer` Rescheduler Delegation
+
+- **`src/peak_window.py`, `src/channel_config.py`, `src/schedule_tracker.py` & `scripts/launch.py`**: Expanded `antifafm` (`UCVSmg5aOhP4tnQ9KFUg97qA`) default cadence to `8/day` (`08:00..22:00 ET`, `pipe_target = 48`) with surplus unlisted draining, delegated pre-schedule unlisted Ask Studio SEO acquisition in `src/scheduler.py` (`-24` net lines) and zero-unlisted low-view re-SEO/rescheduling in `scripts/launch.py` (`-12` net lines) to canonical `modules/ai_intelligence/seo_optimizer` via thin adapters `src/seo_autoresearch_ledger.py` and `src/zero_unlisted_seo_rescheduler.py`. WSP 3, 15, 22, 50, 62, 71, 84, 91, 97.
+
 ## 2027-01-02 — Non-Destructive Multi-Tab Studio Handle Selection & Safe Studio Origin Restore Guard
 
 - **`scripts/launch.py`**: Replaced blind `main_handle = handles[0]` multi-tab closure (which closed `studio.youtube.com` behind Edge startup/NTP tabs like `ntp.msn.com` or `antigravity.com`) with `focus_best_studio_or_youtube_handle(driver)`, and guarded post-rotation `[RESTORE]` via `is_safe_studio_restore_url(origin_url)` (`-16` net lines). WSP 15, 22, 50, 62, 91, 97.

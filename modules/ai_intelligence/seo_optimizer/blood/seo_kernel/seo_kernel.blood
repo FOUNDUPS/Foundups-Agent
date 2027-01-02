@@ -1,0 +1,287 @@
+/// Zero-capability (`caps: []`) YouTube SEO Optimizer, Anti-Spam Scorer,
+/// WSP 15 Low-View Reschedule Ranker, and 24h/72h/7d Auto-Research Lift Kernel.
+///
+/// WSP Compliance:
+///   - WSP 3 / WSP 49: Canonical `modules/ai_intelligence/seo_optimizer` kernel.
+///   - WSP 62: Compact deterministic policy & scoring engine (< 300 LOC).
+///   - WSP 71: Zero host imports, zero network/FS/env/clock capability (`caps: []`).
+///   - WSP 97: Formally proved via `pkg/verify` finite-state exploration.
+namespace seo_kernel
+
+// ── Metadata Input Flag Bits ──────────────────────────────────────────────────
+pub const FLAG_LONG_FORM_UPLOAD: u32 = 1
+pub const FLAG_PLACEHOLDER_OR_HIGHLIGHT: u32 = 2
+pub const FLAG_GENERIC_TEMPLATE_SPAM: u32 = 4
+pub const FLAG_HAS_ASK_GROUNDING: u32 = 8
+pub const FLAG_TOPIC_ALIGNED: u32 = 16
+
+// ── SEO Issue Bitmask ─────────────────────────────────────────────────────────
+pub const ISSUE_PLACEHOLDER: u32 = 1
+pub const ISSUE_TEMPLATE_SPAM: u32 = 2
+pub const ISSUE_TITLE_HASHTAG_STUFFED: u32 = 4
+pub const ISSUE_TITLE_LENGTH: u32 = 8
+pub const ISSUE_DESC_THIN: u32 = 16
+pub const ISSUE_DESC_HASHTAG_EXCESS: u32 = 32
+pub const ISSUE_MISSING_CHAPTERS: u32 = 64
+pub const ISSUE_TOPIC_DRIFT: u32 = 128
+
+// ── SEO Quality Tiers ─────────────────────────────────────────────────────────
+pub const TIER_CRITICAL_REWRITE: u32 = 0
+pub const TIER_UPGRADE_RECOMMENDED: u32 = 1
+pub const TIER_PASS: u32 = 2
+
+// ── Auto-Research Lift Verdicts & Windows ─────────────────────────────────────
+pub const LIFT_PENDING_24H: u32 = 0
+pub const LIFT_NEUTRAL: u32 = 1
+pub const LIFT_CONFIRMED: u32 = 2
+pub const LIFT_UNDERPERFORMED: u32 = 3
+
+pub const WIN_24H: u32 = 1
+pub const WIN_72H: u32 = 2
+pub const WIN_7D: u32 = 4
+
+pub fn min_u32(a: u32, b: u32) -> u32 {
+    if a < b { a } else { b }
+}
+
+pub fn max_u32(a: u32, b: u32) -> u32 {
+    if a > b { a } else { b }
+}
+
+/// Deterministic YouTube SEO metadata quality scorer (`0..10000` basis points).
+/// When `enforce_spam_cap` is `true` (production invariant), placeholder, generic-template
+/// spam, or `>= 2` inline title hashtags can NEVER reach `TIER_PASS` (`>= 7500 bp`).
+pub fn evaluate_seo_metadata_packed(
+    title_chars: u32,
+    title_hashtags: u32,
+    desc_chars: u32,
+    desc_hashtags: u32,
+    chapter_count: u32,
+    flags: u32,
+    enforce_spam_cap: bool,
+) -> u64 {
+    let score: u32 = 5000
+    let issues: u32 = 0
+
+    let is_upload: bool = (flags & FLAG_LONG_FORM_UPLOAD) != 0
+    let is_placeholder: bool = (flags & FLAG_PLACEHOLDER_OR_HIGHLIGHT) != 0
+    let is_template_spam: bool = (flags & FLAG_GENERIC_TEMPLATE_SPAM) != 0
+    let has_grounding: bool = (flags & FLAG_HAS_ASK_GROUNDING) != 0
+    let topic_aligned: bool = (flags & FLAG_TOPIC_ALIGNED) != 0
+
+    // 1. Title length CTR curve (`28..72` chars optimal)
+    if title_chars >= 28 && title_chars <= 72 {
+        score += 1800
+    } else if title_chars >= 18 && title_chars <= 95 {
+        score += 700
+    } else {
+        issues = issues | ISSUE_TITLE_LENGTH
+        if score >= 1400 { score -= 1400 } else { score = 0 }
+    }
+
+    // 2. Title hashtag stuffing (`>= 2` inline `#tags` looks like spam to viewers/recommendation)
+    if title_hashtags == 0 {
+        score += 900
+    } else if title_hashtags == 1 {
+        score += 200
+    } else {
+        issues = issues | ISSUE_TITLE_HASHTAG_STUFFED
+        if score >= 2200 { score -= 2200 } else { score = 0 }
+    }
+
+    // 3. Placeholder (`Highlight`, raw date) & boilerplate template spam (`#FFCPLN ... #MAGA`)
+    if is_placeholder {
+        issues = issues | ISSUE_PLACEHOLDER
+        if score >= 3500 { score -= 3500 } else { score = 0 }
+    }
+    if is_template_spam {
+        issues = issues | ISSUE_TEMPLATE_SPAM
+        if score >= 2800 { score -= 2800 } else { score = 0 }
+    }
+
+    // 4. Description richness & hashtag discipline (`1..5` hashtags ideal)
+    let min_desc: u32 = if is_upload { 110 } else { 55 }
+    if desc_chars >= min_desc {
+        score += 1200
+    } else {
+        issues = issues | ISSUE_DESC_THIN
+        if score >= 900 { score -= 900 } else { score = 0 }
+    }
+
+    if desc_hashtags >= 1 && desc_hashtags <= 5 {
+        score += 600
+    } else if desc_hashtags > 5 {
+        issues = issues | ISSUE_DESC_HASHTAG_EXCESS
+        if score >= 800 { score -= 800 } else { score = 0 }
+    }
+
+    // 5. Chapters for long-form uploads (`>= 3` ordered timestamps)
+    if is_upload {
+        if chapter_count >= 3 {
+            score += 700
+        } else {
+            issues = issues | ISSUE_MISSING_CHAPTERS
+            if score >= 400 { score -= 400 } else { score = 0 }
+        }
+    }
+
+    // 6. Ask Studio grounding & topic alignment
+    if has_grounding {
+        if topic_aligned {
+            score += 1200
+        } else {
+            issues = issues | ISSUE_TOPIC_DRIFT
+            if score >= 1100 { score -= 1100 } else { score = 0 }
+        }
+    }
+
+    if score > 10000 {
+        score = 10000
+    }
+
+    if enforce_spam_cap {
+        let hard_spam: bool = is_placeholder || is_template_spam || (title_hashtags >= 2)
+        if hard_spam && score >= 4400 {
+            score = 4400
+        }
+    }
+
+    let tier: u32 = if score >= 7500 {
+        TIER_PASS
+    } else if score >= 4500 {
+        TIER_UPGRADE_RECOMMENDED
+    } else {
+        TIER_CRITICAL_REWRITE
+    }
+
+    ((tier.to_u64() & 0xff) << 56)
+        | ((issues.to_u64() & 0xffff) << 32)
+        | (score.to_u64() & 0xffff_ffff)
+}
+
+/// Evaluate 24h / 72h / 7d post-intervention view-velocity lift.
+/// Returns `((verdict & 0xff) << 56) | ((win_mask & 0xff) << 48) | ((ratio_bp_u16) << 32) | positive_delta`.
+pub fn evaluate_autoresearch_lift_packed(
+    elapsed_sec: u64,
+    views_before: u32,
+    age_days_x100_before: u32,
+    views_now: u32,
+    require_24h_maturity: bool,
+) -> u64 {
+    if require_24h_maturity && elapsed_sec < 86400 {
+        return 0
+    }
+
+    let win_mask: u32 = if elapsed_sec >= 604800 {
+        WIN_24H | WIN_72H | WIN_7D
+    } else if elapsed_sec >= 259200 {
+        WIN_24H | WIN_72H
+    } else if elapsed_sec >= 86400 {
+        WIN_24H
+    } else {
+        0
+    }
+
+    let pos_delta: u32 = if views_now > views_before {
+        views_now - views_before
+    } else {
+        0
+    }
+
+    // Baseline velocity floor: 0.25 views/day = 250 milli-views/day
+    let safe_age_x100: u64 = if age_days_x100_before < 100 { 100 } else { age_days_x100_before.to_u64() }
+    let raw_vpd_before_milli: u64 = (views_before.to_u64() * 100000) / safe_age_x100
+    let vpd_before_milli: u64 = if raw_vpd_before_milli < 250 { 250 } else { raw_vpd_before_milli }
+
+    let safe_elapsed: u64 = if elapsed_sec < 86400 { 86400 } else { elapsed_sec }
+    let vpd_after_milli: u64 = (pos_delta.to_u64() * 86400 * 1000) / safe_elapsed
+
+    let raw_ratio_bp: u64 = (vpd_after_milli * 10000) / vpd_before_milli
+    let ratio_u16: u64 = if raw_ratio_bp > 65535 { 65535 } else { raw_ratio_bp }
+
+    let verdict: u32 = if pos_delta > 0 && raw_ratio_bp >= 12500 {
+        LIFT_CONFIRMED
+    } else if elapsed_sec >= 604800 && raw_ratio_bp < 8000 {
+        LIFT_UNDERPERFORMED
+    } else {
+        LIFT_NEUTRAL
+    }
+
+    ((verdict.to_u64() & 0xff) << 56)
+        | ((win_mask.to_u64() & 0xff) << 48)
+        | ((ratio_u16 & 0xffff) << 32)
+        | (pos_delta.to_u64() & 0xffff_ffff)
+}
+
+/// Deterministic WSP 15 zero-unlisted reschedule candidate priority (`0` = ineligible).
+pub fn evaluate_reschedule_priority(
+    views: u32,
+    cutoff_views: u32,
+    age_days_x100: u32,
+    seo_score_bp: u32,
+    blocked_flag: u32,
+) -> u32 {
+    if blocked_flag != 0 {
+        return 0
+    }
+    if age_days_x100 < 100 {
+        return 0
+    }
+    let eff_cutoff: u32 = if cutoff_views < 1 { 1 } else { cutoff_views }
+    if views >= eff_cutoff {
+        return 0
+    }
+    let view_gap_bp: u32 = ((eff_cutoff - views) * 10000) / eff_cutoff
+    let clamped_seo: u32 = min_u32(seo_score_bp, 10000)
+    let seo_gap_bp: u32 = 10000 - clamped_seo
+    let maturity_bonus: u32 = min_u32(age_days_x100 / 10, 3000)
+    let zero_view_bonus: u32 = if views == 0 { 2500 } else { 0 }
+    1 + view_gap_bp + seo_gap_bp + maturity_bonus + zero_view_bonus
+}
+
+@export("seo_score_metadata_packed")
+pub fn seo_score_metadata_packed(
+    title_chars: u32,
+    title_hashtags: u32,
+    desc_chars: u32,
+    desc_hashtags: u32,
+    chapter_count: u32,
+    flags: u32,
+) -> u64 {
+    evaluate_seo_metadata_packed(
+        title_chars, title_hashtags, desc_chars, desc_hashtags, chapter_count, flags, true
+    )
+}
+
+@export("seo_autoresearch_lift_packed")
+pub fn seo_autoresearch_lift_packed(
+    elapsed_sec: u64,
+    views_before: u32,
+    age_days_x100_before: u32,
+    views_now: u32,
+) -> u64 {
+    evaluate_autoresearch_lift_packed(
+        elapsed_sec, views_before, age_days_x100_before, views_now, true
+    )
+}
+
+@export("seo_reschedule_priority")
+pub fn seo_reschedule_priority(
+    views: u32,
+    cutoff_views: u32,
+    age_days_x100: u32,
+    seo_score_bp: u32,
+    blocked_flag: u32,
+) -> u32 {
+    evaluate_reschedule_priority(views, cutoff_views, age_days_x100, seo_score_bp, blocked_flag)
+}
+
+@export("seo_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x3031_3032 {
+        let _ = seo_score_metadata_packed(52, 0, 140, 3, 4, FLAG_HAS_ASK_GROUNDING | FLAG_TOPIC_ALIGNED)
+        let _ = seo_autoresearch_lift_packed(90000, 1, 300, 12)
+        let _ = seo_reschedule_priority(0, 5, 300, 2800, 0)
+    }
+    0x3031_3032
+}

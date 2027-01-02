@@ -1,3 +1,7 @@
+## 2027-01-02 — LiveChat Routing for Zero-Dependency `Blood v0.0.26` WASM `/chess` & 7-Game Arcade
+
+- **`src/command_handler.py` (`-61` net lines) & `src/message_processor.py` (`-3` net lines)**: Delegated `/games`, `/chess`, `/checkers`, `/c4`, `/connect4`, `/ttt`, `/othello`, `/reversi`, `/nim`, `/rps`, `/move`, `/board`, and `/resign` (plus `!` aliases, inline piece-to-piece moves like `/chess e2e4` / `/chess Nf3`, `@user` challenges, and `ai` vs `0102` mode) to `modules.gamification.games.src.livechat_game_router.route_livechat_game_command` and surfaced the arcade commands in `/help`. WSP 11, 15, 22, 50, 62, 71, 97.
+
 ## 2027-01-02 — Edge Pre-Task Page Inspection & Brand-Account Alignment Before Studio Inbox Navigation
 
 - **`src/multi_channel_coordinator.py`**: Wired `align_driver_startup_or_hold`, `is_google_auth_or_challenge_url` fail-closed operator holds, and off-domain startup `edge_swapper.swap_to(account_name)` alignment before `_run_edge_engagement` audits or navigates to `/channel/<id>/comments/inbox`, preventing Edge startup defaults (`antigravity.com`, `ntp.msn.com`, `edge://newtab`) from clobbering Google Auth/challenge screens or triggering `"Oops! You don't have permission to view this page."` on `FoundUps` while preserving existing Studio inbox + `CHANNEL_FALLBACKS` flows (`-3` net lines). WSP 15, 22, 50, 62, 91, 97.

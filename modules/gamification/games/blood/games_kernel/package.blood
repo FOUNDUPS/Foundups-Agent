@@ -1,0 +1,11 @@
+Package {
+    name: "games_kernel"
+    version: "0.1.0"
+    src: "."
+    entry: "games_kernel.root"
+    caps: []
+    test_caps: []
+    deps: [Dep { name: "abi", source: .Blood }]
+    test_deps: [Dep { name: "verify", source: .Blood }]
+    ffi: Ffi { symbols: ["games_*"] }
+}

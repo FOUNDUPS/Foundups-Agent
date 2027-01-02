@@ -216,14 +216,15 @@ class HumanBehavior:
 
         if not is_contenteditable:
             element.clear()
-        time.sleep(self.human_delay(0.2, 0.4))
-        
+        fast_studio = os.getenv("YT_012_STUDIO_TYPING_SPEED", "fast").strip().lower() != "slow"
+        time.sleep(self.human_delay(0.08 if fast_studio else 0.2, 0.35))
+
         # 012 Behavior: Configurable typing variance (default 50%)
         typing_variance = float(os.getenv("YT_012_TYPING_VARIANCE", "0.5"))
 
-        if is_contenteditable and len(text) > 120:
-            # 012 natural burst cadence for long Studio contenteditable prompts:
-            # 1-3 char finger-roll bursts + space/punctuation/thinking pauses, zero lingering typos.
+        if is_contenteditable and (fast_studio or len(text) > 120):
+            # Fast 012 touch-typist word-burst cadence for Studio Ask / Polymer contenteditable boxes:
+            # 4-10 char word bursts with micro-pauses (~1.2-2.2s total instead of ~40s), zero typos, zero raw '\n'.
             idx = 0
             words_typed = 0
             n = len(text)
@@ -233,38 +234,37 @@ class HumanBehavior:
                     element.send_keys(ch)
                     idx += 1
                     words_typed += 1
-                    if words_typed % random.randint(10, 15) == 0:
-                        time.sleep(self.human_delay(0.26, typing_variance))
-                    else:
-                        time.sleep(self.human_delay(0.075, typing_variance + 0.1))
-                elif ch in ".,!?:;{}[]\"'":
+                    pause_base = 0.016 if fast_studio else (0.26 if words_typed % 12 == 0 else 0.075)
+                    time.sleep(self.human_delay(pause_base, typing_variance))
+                elif not fast_studio and ch in ".,!?:;{}[]\"'":
                     element.send_keys(ch)
                     idx += 1
                     time.sleep(self.human_delay(0.095, typing_variance))
                 else:
-                    burst_len = min(random.randint(1, 3), n - idx)
+                    max_burst = random.randint(6, 14) if fast_studio else random.randint(1, 3)
+                    burst_len = min(max_burst, n - idx)
+                    stop_chars = " \n" if fast_studio else " .,!?:;{}[]\"'\n"
                     end_idx = idx
-                    while end_idx < idx + burst_len and text[end_idx] not in " .,!?:;{}[]\"'\n":
+                    while end_idx < idx + burst_len and text[end_idx] not in stop_chars:
                         end_idx += 1
                     chunk = text[idx:max(idx + 1, end_idx)]
                     element.send_keys(chunk)
                     idx += len(chunk)
-                    time.sleep(self.human_delay(0.028 * len(chunk), typing_variance))
-            time.sleep(self.human_delay(0.45, 0.5))
+                    per_char = 0.0035 if fast_studio else 0.028
+                    time.sleep(self.human_delay(per_char * len(chunk), typing_variance))
+            time.sleep(self.human_delay(0.12 if fast_studio else 0.45, 0.4))
             return
 
+        char_scale = 0.35 if (fast_studio and len(text) > 32) else 1.0
         for i, char in enumerate(text):
             if char == ' ':
-                delay = self.human_delay(0.12, typing_variance + 0.1)  # 20% faster (was 0.15)
+                delay = self.human_delay(0.12 * char_scale, typing_variance + 0.1)
             elif char in '.,!?':
-                delay = self.human_delay(0.16, typing_variance)  # 20% faster (was 0.2)
+                delay = self.human_delay(0.16 * char_scale, typing_variance)
             else:
-                delay = self.human_delay(0.064, typing_variance)  # 20% faster (was 0.08)
+                delay = self.human_delay(0.064 * char_scale, typing_variance)
 
-            if not is_contenteditable and random.random() < 0.05 and i > 0:
-                # 2026-01-29: FIX - Use Keys.BACKSPACE instead of '\b'
-                # '\b' was NOT being interpreted as backspace by the browser,
-                # causing typos to remain in the final text (e.g., "btterlife" instead of "better life")
+            if not is_contenteditable and not fast_studio and random.random() < 0.05 and i > 0:
                 wrong_char = random.choice('abcdefghijklmnopqrstuvwxyz')
                 element.send_keys(wrong_char)
                 time.sleep(self.human_delay(0.15, typing_variance))
@@ -274,7 +274,7 @@ class HumanBehavior:
             element.send_keys(char)
             time.sleep(delay)
 
-        time.sleep(self.human_delay(0.5, 0.6))
+        time.sleep(self.human_delay(0.18 if fast_studio else 0.5, 0.5))
 
     def scroll_to_element(self, element):
         """Scroll to element with human-like smooth scrolling."""

@@ -803,16 +803,15 @@ class StudioAskIndexer(StudioAskParsingMixin):
             survivor = driver.current_window_handle
         except Exception:
             survivor = None
-            for handle in created:
-                if handle == survivor:
-                    # Keep the active working tab; just drop it from bookkeeping.
-                    if handle in self._created_handles:
-                        try:
-                            self._created_handles.remove(handle)
-                        except ValueError:
-                            pass
-                    continue
-                self._close_handle(handle, restore_to=survivor)
+        for handle in created:
+            if handle == survivor:
+                if handle in self._created_handles:
+                    try:
+                        self._created_handles.remove(handle)
+                    except ValueError:
+                        pass
+                continue
+            self._close_handle(handle, restore_to=survivor)
 
     def _close_ask_studio_panel(self) -> None:
         """Best-effort close of the Ask Studio side panel so an unanswered/captionless clip leaves a clean editor."""
@@ -1325,6 +1324,8 @@ class StudioAskIndexer(StudioAskParsingMixin):
         channel_entry: Optional[Dict[str, Any]] = None,
         channel_id: Optional[str] = None,
         content_type: Optional[str] = None,
+        *,
+        skip_channel_nav: bool = False,
     ) -> AskResult:
         """
         Use the YouTube Studio "Ask Studio" feature to index a specific video.
@@ -1382,13 +1383,7 @@ class StudioAskIndexer(StudioAskParsingMixin):
                 error="No browser driver available"
             )
 
-        # STEP 3 - channel_id REQUIRED (NO guessing from body/path/video URL).
-        # Resolve the OWNING channel_id from the explicit kwarg, else the passed
-        # registry entry's id. Then CONFIRM it is a registry-known channel
-        # (get_channel_by_id). Missing / blank / unknown -> fail closed
-        # "channel_unresolved". An EXPLICITLY-passed channel_entry is preserved
-        # for PROMPT selection (ownership comes from channel_id; prompt comes
-        # from the caller's entry when supplied).
+        # STEP 3 - channel_id REQUIRED (confirm registry-known channel, fail closed otherwise).
         resolved_channel_id = (channel_id or "").strip()
         if not resolved_channel_id and channel_entry:
             resolved_channel_id = str(channel_entry.get("id") or "").strip()
@@ -1449,16 +1444,15 @@ class StudioAskIndexer(StudioAskParsingMixin):
                     error="studio_target_unavailable",
                 )
 
-            # STEP 1 - SET OWNING-CHANNEL CONTEXT via the channel-scoped URL
-            # (mirror the batch path) BEFORE the channel-agnostic edit page.
-            self._set_channel_context(resolved_channel_id)
-            await self._human_delay(3.0, 0.4)
-
-            # PRIMARY: navigate to the Studio video-edit page (Ask Studio lives here).
             studio_url = f"https://studio.youtube.com/video/{video_id}/edit"
-            logger.info(f"[STUDIO-ASK] Navigating to {studio_url}")
-            self.driver.get(studio_url)
-            await self._human_delay(3.0, 0.4)
+            cur_u = str(getattr(self.driver, "current_url", "") or "").strip()
+            already_on_edit = skip_channel_nav and self._is_studio_youtube_url(cur_u) and urlparse(cur_u).path == f"/video/{video_id}/edit"
+            if not already_on_edit:
+                self._set_channel_context(resolved_channel_id)
+                await self._human_delay(2.5, 0.35)
+                logger.info(f"[STUDIO-ASK] Navigating to {studio_url}")
+                self.driver.get(studio_url)
+                await self._human_delay(2.5, 0.35)
 
             # STEP 2 - OBSERVABLE channel verification (NOT URL-only). Fail
             # closed "wrong_channel_context" on permission/not-found/sign-in/
@@ -1507,7 +1501,7 @@ class StudioAskIndexer(StudioAskParsingMixin):
                     content_type=getattr(self, "_current_content_type", "upload") or "upload",
                 )
             else:
-                primary_prompt = self._build_video_prompt(title, video_id)
+                primary_prompt = prompt if prompt else self._build_video_prompt(title, video_id, on_video_page=True)
             from modules.communication.livechat.src.studio_stall import studio_step
             from modules.platform_integration.youtube_shorts_scheduler.src.video_policy import observe_stalled_editor
             ask_tab = getattr(self.driver, "current_window_handle", None)

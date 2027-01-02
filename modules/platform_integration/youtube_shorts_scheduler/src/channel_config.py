@@ -27,7 +27,7 @@ from modules.infrastructure.shared_utilities.youtube_channel_registry import (
 # while keeping module-level `get_channels` patchable for tests.
 get_channels = get_channels_readonly
 
-from .peak_window import channel_interval, get_peak_slots_et, is_move2japan
+from .peak_window import channel_interval, get_peak_slots_et, is_antifafm, is_move2japan
 
 # Browser ports
 CHROME_PORT = 9222
@@ -91,7 +91,7 @@ def _build_channel_config() -> Dict[str, Dict[str, Any]]:
         interval = channel_interval(ch.get("id", ""))
         if interval:
             shorts = {**shorts, "time_slots": interval.slots, "max_per_day": interval.cap}
-        elif is_move2japan(ch.get("id", "")):
+        elif is_move2japan(ch.get("id", "")) or is_antifafm(ch.get("id", "")):
             shorts = {**shorts, "time_slots": get_peak_slots_et(ch["id"]), "max_per_day": 8}
         channels[key] = {
             "id": ch.get("id"),

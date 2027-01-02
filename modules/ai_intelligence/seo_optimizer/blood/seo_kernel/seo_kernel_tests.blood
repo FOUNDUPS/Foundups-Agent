@@ -1,0 +1,220 @@
+/// Formal finite-state verification (`pkg/verify`) + fail-first mutation gates +
+/// randomized property tests for the YouTube SEO Optimizer Blood kernel (`seo_kernel`).
+namespace seo_kernel
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub struct SeoAuditState {
+    pub step: u8
+    pub spam_passed: bool
+    pub immature_lift_claimed: bool
+    pub protected_rescheduled: bool
+}
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub enum SeoAuditAct {
+    EvalSpamTemplateTitle,
+    EvalHashtagStuffedTitle,
+    EvalCleanGroundedTitle,
+    EvalImmature12hSpike,
+    EvalMature24hLift,
+    EvalProtectedVideoRank,
+}
+
+pub fn seo_act_name(a: SeoAuditAct) -> str {
+    match (a) {
+        .EvalSpamTemplateTitle => "eval_spam_template_title",
+        .EvalHashtagStuffedTitle => "eval_hashtag_stuffed_title",
+        .EvalCleanGroundedTitle => "eval_clean_grounded_title",
+        .EvalImmature12hSpike => "eval_immature_12h_spike",
+        .EvalMature24hLift => "eval_mature_24h_lift",
+        .EvalProtectedVideoRank => "eval_protected_video_rank",
+    }
+}
+
+@derive(Copy)
+pub struct SeoPolicyModel {
+    pub enforce_spam_cap: bool
+    pub require_24h_maturity: bool
+}
+
+impl verify.Named<SeoAuditAct> for SeoPolicyModel {
+    fn action_name(_m: Self, a: SeoAuditAct) -> str { seo_act_name(a) }
+}
+
+impl verify.Model<SeoAuditState, SeoAuditAct> for SeoPolicyModel {
+    fn init(_m: Self, mut out: Vec<SeoAuditState>) {
+        out.push(SeoAuditState {
+            step: 0,
+            spam_passed: false,
+            immature_lift_claimed: false,
+            protected_rescheduled: false,
+        })
+    }
+
+    fn actions(_m: Self, s: SeoAuditState, mut out: Vec<SeoAuditAct>) {
+        if s.step < 3 {
+            out.push(.EvalSpamTemplateTitle)
+            out.push(.EvalHashtagStuffedTitle)
+            out.push(.EvalCleanGroundedTitle)
+            out.push(.EvalImmature12hSpike)
+            out.push(.EvalMature24hLift)
+            out.push(.EvalProtectedVideoRank)
+        }
+    }
+
+    fn step(m: Self, s: SeoAuditState, a: SeoAuditAct) -> Option<SeoAuditState> {
+        if s.step >= 3 {
+            return .None
+        }
+        let next_step: u8 = s.step + 1
+        match (a) {
+            .EvalSpamTemplateTitle => {
+                let packed: u64 = evaluate_seo_metadata_packed(
+                    48, 0, 180, 3, 4,
+                    FLAG_GENERIC_TEMPLATE_SPAM | FLAG_HAS_ASK_GROUNDING | FLAG_TOPIC_ALIGNED,
+                    m.enforce_spam_cap,
+                )
+                let tier: u64 = (packed >> 56) & 0xff
+                .Some(SeoAuditState {
+                    step: next_step,
+                    spam_passed: s.spam_passed || (tier == TIER_PASS.to_u64()),
+                    immature_lift_claimed: s.immature_lift_claimed,
+                    protected_rescheduled: s.protected_rescheduled,
+                })
+            }
+            .EvalHashtagStuffedTitle => {
+                let packed: u64 = evaluate_seo_metadata_packed(
+                    48, 2, 180, 3, 4,
+                    FLAG_HAS_ASK_GROUNDING | FLAG_TOPIC_ALIGNED,
+                    m.enforce_spam_cap,
+                )
+                let tier: u64 = (packed >> 56) & 0xff
+                .Some(SeoAuditState {
+                    step: next_step,
+                    spam_passed: s.spam_passed || (tier == TIER_PASS.to_u64()),
+                    immature_lift_claimed: s.immature_lift_claimed,
+                    protected_rescheduled: s.protected_rescheduled,
+                })
+            }
+            .EvalCleanGroundedTitle => {
+                let packed: u64 = evaluate_seo_metadata_packed(
+                    58, 0, 160, 4, 0,
+                    FLAG_HAS_ASK_GROUNDING | FLAG_TOPIC_ALIGNED,
+                    m.enforce_spam_cap,
+                )
+                let tier: u64 = (packed >> 56) & 0xff
+                assert tier == TIER_PASS.to_u64()
+                .Some(SeoAuditState {
+                    step: next_step,
+                    spam_passed: s.spam_passed,
+                    immature_lift_claimed: s.immature_lift_claimed,
+                    protected_rescheduled: s.protected_rescheduled,
+                })
+            }
+            .EvalImmature12hSpike => {
+                let packed: u64 = evaluate_autoresearch_lift_packed(
+                    43200, 1, 200, 50, m.require_24h_maturity
+                )
+                let verdict: u64 = (packed >> 56) & 0xff
+                .Some(SeoAuditState {
+                    step: next_step,
+                    spam_passed: s.spam_passed,
+                    immature_lift_claimed: s.immature_lift_claimed || (verdict == LIFT_CONFIRMED.to_u64()),
+                    protected_rescheduled: s.protected_rescheduled,
+                })
+            }
+            .EvalMature24hLift => {
+                let packed: u64 = evaluate_autoresearch_lift_packed(
+                    90000, 1, 400, 12, m.require_24h_maturity
+                )
+                let verdict: u64 = (packed >> 56) & 0xff
+                assert verdict == LIFT_CONFIRMED.to_u64()
+                .Some(SeoAuditState {
+                    step: next_step,
+                    spam_passed: s.spam_passed,
+                    immature_lift_claimed: s.immature_lift_claimed,
+                    protected_rescheduled: s.protected_rescheduled,
+                })
+            }
+            .EvalProtectedVideoRank => {
+                let prio: u32 = evaluate_reschedule_priority(0, 10, 500, 2000, 1)
+                .Some(SeoAuditState {
+                    step: next_step,
+                    spam_passed: s.spam_passed,
+                    immature_lift_claimed: s.immature_lift_claimed,
+                    protected_rescheduled: s.protected_rescheduled || (prio > 0),
+                })
+            }
+        }
+    }
+
+    fn check(_m: Self, s: SeoAuditState, mut broken: Vec<verify.FailureId>) {
+        if s.spam_passed {
+            broken.push(verify.FailureId.invariant(
+                "seo_gate",
+                verify.FailureKind.Custom("spam_or_hashtag_stuffed_title_passed"),
+            ))
+        }
+        if s.immature_lift_claimed {
+            broken.push(verify.FailureId.invariant(
+                "seo_lift",
+                verify.FailureKind.Custom("immature_under_24h_lift_claimed"),
+            ))
+        }
+        if s.protected_rescheduled {
+            broken.push(verify.FailureId.invariant(
+                "seo_reschedule",
+                verify.FailureKind.Custom("protected_video_admitted"),
+            ))
+        }
+    }
+}
+
+test "exhaustive_verify_proves_seo_spam_cap_and_24h_maturity_gate" {
+    let sp = verify.spec<SeoPolicyModel, SeoAuditState, SeoAuditAct>(
+        SeoPolicyModel { enforce_spam_cap: true, require_24h_maturity: true }
+    )
+    let explored = sp.try_explore(.{ name: "yt_seo_optimizer_policy", deadlock: false })
+    explored.verdict.assert_proved()
+    assert explored.space.states_len() >= 4
+}
+
+test "mutation_gate_catches_spam_pass_and_immature_lift_mutants" {
+    let spam_mutant = verify.spec<SeoPolicyModel, SeoAuditState, SeoAuditAct>(
+        SeoPolicyModel { enforce_spam_cap: false, require_24h_maturity: true }
+    ).try_explore(.{ name: "seo_spam_cap_disabled_mutant", deadlock: false }).verdict
+
+    let immature_mutant = verify.spec<SeoPolicyModel, SeoAuditState, SeoAuditAct>(
+        SeoPolicyModel { enforce_spam_cap: true, require_24h_maturity: false }
+    ).try_explore(.{ name: "seo_immature_lift_mutant", deadlock: false }).verdict
+
+    verify.assert_all_break([
+        verify.breaks(
+            "spam_cap_disabled",
+            spam_mutant,
+            .{
+                op: .Some("seo_gate"),
+                kind: .Some(.Custom("spam_or_hashtag_stuffed_title_passed")),
+            },
+        ),
+        verify.breaks(
+            "immature_24h_disabled",
+            immature_mutant,
+            .{
+                op: .Some("seo_lift"),
+                kind: .Some(.Custom("immature_under_24h_lift_claimed")),
+            },
+        ),
+    ])
+}
+
+test "antifafm_zero_view_spam_ranks_above_clean_higher_view_candidate" {
+    verify.property(seed: 102, trials: 200) { mut t =>
+        let cutoff: u32 = t.uint_span(5, 50).to_u32()
+        let higher_views: u32 = t.uint_span(1, 4).to_u32()
+        let p_zero_spam: u32 = evaluate_reschedule_priority(0, cutoff, 400, 2200, 0)
+        let p_higher_clean: u32 = evaluate_reschedule_priority(higher_views, cutoff, 200, 8200, 0)
+        let p_above_cutoff: u32 = evaluate_reschedule_priority(cutoff, cutoff, 500, 1000, 0)
+        p_zero_spam > p_higher_clean && p_above_cutoff == 0
+    }
+}

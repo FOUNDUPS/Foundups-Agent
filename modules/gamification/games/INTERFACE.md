@@ -1,71 +1,17 @@
-# Games Module - Interface
+# Games Module — Public Interface (`WSP 11`)
 
-## Public API
+## `GameManager` (`modules.gamification.games.src.game_manager`)
 
-### GameManager
+- `get_game_manager() -> GameManager`
+- `gm.join_game(game_type, username, user_id, *, vs_ai=False, force_new=False) -> dict`
+  - `game_type in {"chess", "checkers", "connect4", "ttt", "othello", "nim"}`
+- `gm.join_chess(username, user_id, *, vs_ai=False, force_new=False) -> dict`
+- `gm.join_checkers(username, user_id, *, vs_ai=False, force_new=False) -> dict`
+- `gm.make_move(username, user_id, move, *, game_type=None) -> dict`
+  - Routes by active `user_id` membership so concurrent games across different types never collide, and chains instant `0102` Blood WASM AI replies when `vs_ai=True`.
+- `gm.play_rps(username, user_id, choice) -> dict`
+- `gm.resign(username, user_id, *, game_type=None) -> dict`
+- `gm.get_board(username, game_type=None) -> dict`
 
-```python
-from modules.gamification.games.src.game_manager import get_game_manager
-
-gm = get_game_manager()
-
-# Join chess game (creates or waits for opponent)
-result = gm.join_chess(username: str, user_id: str) -> Dict
-# Returns: {status, message, game?}
-# status: 'waiting', 'started', 'already_playing', 'game_in_progress'
-
-# Join checkers game
-result = gm.join_checkers(username: str, user_id: str) -> Dict
-
-# Make a move
-result = gm.make_move(username: str, user_id: str, move: str) -> Dict
-# move format: 'e2e4' (chess UCI) or 'a3b4' (checkers)
-# Returns: {status, message}
-# status: 'moved', 'invalid_move', 'not_your_turn', 'checkmate', 'draw'
-
-# Resign from current game
-result = gm.resign(username: str, user_id: str) -> Dict
-
-# Get board state as text
-result = gm.get_board(username: str, game_type: str = None) -> Dict
-```
-
-## Chat Commands
-
-| Command | Description |
-|---------|-------------|
-| `!chess` | Join/start chess game |
-| `!checkers` | Join/start checkers game |
-| `!move xxx` | Make move (e.g., `!move e2e4`) |
-| `!resign` | Forfeit current game |
-| `!board` | Display current board |
-
-## State Files (for OBS Browser Source)
-
-- `data/chess_state.json` - Current chess game state
-- `data/checkers_state.json` - Current checkers game state
-
-### State JSON Format
-
-```json
-{
-  "game_type": "chess",
-  "white_player": "Alice",
-  "black_player": "Bob",
-  "white_id": "UC...",
-  "black_id": "UC...",
-  "current_turn": "white",
-  "board_fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
-  "moves": ["e2e4"],
-  "started_at": "2026-03-05T12:00:00",
-  "status": "active",
-  "last_move": "e2e4"
-}
-```
-
-## OBS Browser Sources
-
-- `assets/chess_board.html` - Chess board display (800x800)
-- `assets/checkers_board.html` - Checkers board display (800x800)
-
-Poll state files every 1 second for updates.
+## `route_livechat_game_command(text, username, user_id) -> Optional[str]`
+- Canonical LiveChat slash/bang command router (`src/livechat_game_router.py`).

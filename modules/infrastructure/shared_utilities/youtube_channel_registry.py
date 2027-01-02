@@ -55,7 +55,7 @@ def _default_channels() -> List[Dict[str, Any]]:
                 "available_ports": [_CHROME_PORT, _EDGE_PORT],
                 "account_section": 0,
             },
-            "shorts": {"time_slots": _DEFAULT_TIME_SLOTS, "max_per_day": 3, "description_template": "ffcpln"},
+            "shorts": {"time_slots": [f"{hour:02d}:00" for hour in range(8, 23, 2)], "max_per_day": 8, "pipe_target": 48, "description_template": "ffcpln"},
             "social": {"linkedin_company": "move2japan", "x_account": "geozai", "enabled": True, "signature": "0102🦞"},
         },
         {
@@ -106,7 +106,7 @@ def _default_channels() -> List[Dict[str, Any]]:
                 "available_ports": [_CHROME_PORT, _EDGE_PORT],
                 "account_section": 1,
             },
-            "shorts": {"time_slots": _DEFAULT_TIME_SLOTS, "max_per_day": 3, "description_template": "ffcpln"},
+            "shorts": {"time_slots": [f"{hour:02d}:00" for hour in range(8, 23, 2)], "max_per_day": 8, "pipe_target": 48, "description_template": "ffcpln"},
             "social": {"linkedin_company": "move2japan", "x_account": "antifafm", "enabled": True, "signature": "0102🦞"},  # wsp01: antifaFM posts to move2japan
         },
     ]
@@ -154,7 +154,7 @@ def _normalize_channel(channel: Dict[str, Any]) -> Dict[str, Any]:
         "time_slots": list(shorts.get("time_slots") or _DEFAULT_TIME_SLOTS),
         "max_per_day": int(shorts.get("max_per_day", 3)),
         # Preserve opt-in scheduling, including invalid values for explicit refusal.
-        **{k: shorts[k] for k in ("interval_hours", "start_window", "description_hashtag") if k in shorts},
+        **{k: shorts[k] for k in ("interval_hours", "start_window", "description_hashtag", "pipe_target") if k in shorts},
         "description_template": str(shorts.get("description_template", "ffcpln")),
         # Preserve explicit policy, including malformed input for consumer refusal.
         # Never coerce a string such as "false" to a truthy audience selection.

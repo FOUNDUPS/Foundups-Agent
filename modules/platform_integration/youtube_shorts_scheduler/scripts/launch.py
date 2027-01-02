@@ -197,6 +197,12 @@ def _should_skip_channel(channel_key: str, cache: dict, *, channel_id: str = Non
     entry = cache.get(channel_key) or {}
     last_ts = entry.get("last_checked_ts", 0)
     elapsed = _time.time() - last_ts
+    from modules.platform_integration.youtube_shorts_scheduler.src.zero_unlisted_seo_rescheduler import (
+        zero_unlisted_reschedule_enabled,
+    )
+    if zero_unlisted_reschedule_enabled():
+        re_seo_cd = float(os.getenv("YT_ZERO_UNLISTED_RESCHEDULE_INTERVAL_SEC", "1800"))
+        return elapsed < re_seo_cd
     return elapsed < _channel_empty_cooldown_seconds(entry)
 
 
@@ -1523,11 +1529,14 @@ def run_multi_channel_scheduler(
                 vitals.record_channel(processed=False)
                 continue
 
-            # SHORTS_SCHEDULE_ROTATION_FAIRNESS_PHASE1: cap THIS channel to the
-            # per-pass budget so we schedule ~3 days then rotate. max_videos only
-            # limits the count inside run_scheduling_cycle (no other behavior).
+            from modules.platform_integration.youtube_shorts_scheduler.src.zero_unlisted_seo_rescheduler import (
+                channel_effective_pipe_target,
+                run_zero_unlisted_seo_reschedule_pass,
+                zero_unlisted_reschedule_enabled,
+            )
             pass_budget = min(max_per_channel, per_channel_per_pass)
             known = future_counts.get(channel_key)
+            ch_pipe_target = channel_effective_pipe_target(channel_key, refill_target, channel_config)
             cache_row = schedule_cache.get(channel_key) if isinstance(schedule_cache, dict) else None
             cached_unlisted = (
                 max(0, int(cache_row.get("last_unlisted_count", 0) or 0))
@@ -1544,12 +1553,13 @@ def run_multi_channel_scheduler(
             except ValueError:
                 surplus_drain_cap = 4
             allow_surplus_drain = bool(
-                refill_target > 0 and known is not None and known >= refill_target
-                and not sibling_needs_refill and cached_unlisted > 0 and surplus_drain_cap > 0
+                ch_pipe_target > 0 and known is not None and known >= ch_pipe_target
+                and (not sibling_needs_refill or channel_key == "antifafm")
+                and cached_unlisted > 0 and surplus_drain_cap > 0
             )
-            if refill_target > 0 and known is not None and known >= refill_target and not allow_surplus_drain:
+            if ch_pipe_target > 0 and known is not None and known >= ch_pipe_target and not allow_surplus_drain:
                 print(
-                    f"[PIPE-TARGET-MET] {channel_key}: {known} >= {refill_target} scheduled in pipe "
+                    f"[PIPE-TARGET-MET] {channel_key}: {known} >= {ch_pipe_target} scheduled in pipe "
                     f"-> rotating to Indexing / Enhancement / Comments"
                 )
                 preopt_summary = None
@@ -1563,55 +1573,50 @@ def run_multi_channel_scheduler(
                             preoptimize_unlisted_batch,
                         )
                         preopt_cap = max(1, int(os.getenv("YT_UNLISTED_PREOPT_PER_PASS", "2")))
-                        print(
-                            f"[PRE-OPTIMIZE] {channel_key}: pipe >= {refill_target} met; "
-                            f"pre-optimizing up to {preopt_cap} still-Unlisted video(s) via Ask Studio"
-                        )
                         preopt_summary = asyncio.run(
                             preoptimize_unlisted_batch(
-                                driver,
-                                channel_key,
-                                expected_channel_id,
-                                content_type="short",
-                                max_videos=preopt_cap,
-                                stop_event=stop_event,
+                                driver, channel_key, expected_channel_id,
+                                content_type="short", max_videos=preopt_cap, stop_event=stop_event,
                             )
                         )
                     except Exception as preopt_exc:
                         print(f"[PRE-OPTIMIZE] {channel_key}: skipped ({preopt_exc})")
                 channel_results = {
-                    "channel": scheduler.channel_name,
-                    "channel_id": expected_channel_id,
-                    "requested_channel_id": expected_channel_id,
-                    "status": "pipe_target_met",
-                    "saved_state_verified": True,
-                    "confirmed_future_scheduled": known,
-                    "pipe_target": refill_target,
-                    "total_scheduled": 0,
-                    "total_errors": 0,
-                    "total_skipped": 0,
-                    "scheduled": [],
-                    "skipped": [],
-                    "errors": [],
-                    "submitted_ids": [],
-                    "reserved_ids": [],
-                    "cycle_seconds": 0,
+                    "channel": scheduler.channel_name, "channel_id": expected_channel_id,
+                    "requested_channel_id": expected_channel_id, "status": "pipe_target_met",
+                    "saved_state_verified": True, "confirmed_future_scheduled": known,
+                    "pipe_target": ch_pipe_target, "total_scheduled": 0, "total_errors": 0,
+                    "total_skipped": 0, "scheduled": [], "skipped": [], "errors": [],
+                    "submitted_ids": [], "reserved_ids": [], "cycle_seconds": 0,
                 }
                 if preopt_summary is not None:
                     channel_results["unlisted_preoptimization"] = preopt_summary
             else:
                 if allow_surplus_drain:
                     pass_budget = min(pass_budget, surplus_drain_cap)
-                    print(
-                        f"[SURPLUS-DRAIN] {channel_key}: pipe {known}>={refill_target} met across active siblings; "
-                        f"draining up to {pass_budget} of {cached_unlisted} cached unlisted videos"
-                    )
-                elif known is not None and 0 < refill_target - known < pass_budget:
-                    pass_budget = refill_target - known
+                    print(f"[SURPLUS-DRAIN] {channel_key}: draining up to {pass_budget} of {cached_unlisted} unlisted videos")
+                elif known is not None and 0 < ch_pipe_target - known < pass_budget:
+                    pass_budget = ch_pipe_target - known
                 cycle_started = True
                 channel_results = asyncio.run(
                     scheduler.run_scheduling_cycle(max_videos=pass_budget)
                 )
+            if (
+                not dry_run
+                and isinstance(channel_results, dict)
+                and not channel_results.get("editor_hold")
+                and channel_results.get("total_scheduled", 0) == 0
+                and (
+                    channel_results.get("status") == "no_eligible_candidates"
+                    or (channel_results.get("status") == "pipe_target_met" and cached_unlisted == 0)
+                )
+                and zero_unlisted_reschedule_enabled()
+            ):
+                re_seo_res = asyncio.run(
+                    run_zero_unlisted_seo_reschedule_pass(scheduler, stop_event=stop_event)
+                )
+                channel_results["zero_unlisted_seo_reschedule"] = re_seo_res
+                print(f"[SEO-RESCHEDULE] {channel_key}: {len(re_seo_res.get('optimized', []))} re-SEO'd / {len(re_seo_res.get('rescheduled', []))} rescheduled")
             if isinstance(channel_results, dict) and channel_results.get("editor_hold") is True:
                 result = dict(channel_results, requested_channel_id=expected_channel_id)
                 if result.get("channel_id") != expected_channel_id:
@@ -1640,8 +1645,6 @@ def run_multi_channel_scheduler(
             vitals.record_channel(processed=True)
             
             print(f"[OK] {channel_key}: Scheduled {scheduled}, Errors {errors}")
-            # SHORTS_SCHEDULE_ROTATION_FAIRNESS_PHASE1 breadcrumb: per-channel
-            # scheduled count vs per-pass budget; rotation moves to next channel.
             print(
                 f"[ROTATION] {channel_key}: scheduled {scheduled}/{pass_budget} this pass "
                 f"-> rotating to next channel (remaining backlog drains next PHASE 3)"
@@ -1649,9 +1652,7 @@ def run_multi_channel_scheduler(
             print(vitals.to_dashboard())  # Show updated vitals
             vitals.emit_to_telemetry(phase=f"channel_{channel_key}")  # Store for 012 review
 
-            # 2026-01-30: Record result for pre-check cache.
-            # "unlisted_found" = total videos the scheduler saw (scheduled + skipped + errors).
-            # If 0, the channel had no unlisted content at all → skip next cycle.
+            # Record pre-check cache (0 unlisted -> skip next cycle unless zero-unlisted re-SEO due).
             unlisted_found = scheduled + errors + len(channel_results.get("skipped", []))
             inventory_complete = channel_results.get("inventory_complete") is True
             if unlisted_found > 0 or inventory_complete:
@@ -1659,21 +1660,7 @@ def run_multi_channel_scheduler(
                     len(channel_results.get("skipped", [])), channel_id=expected_channel_id,
                     inventory_complete=inventory_complete)
             
-            # 2026-02-05: VIDEO PROCESSING PASS -- process Videos tab for channels
-            # that produce uploads (vlogs), not just shorts (FFCPLN songs).
-            # LONG_FORM_SCHEDULING_ENABLE_PHASE1: master-gated by
-            # YT_VIDEO_PROCESSING_ENABLED (DEFAULT OFF -- OUTWARD-FACING: scheduling a
-            # long-form upload publishes it PUBLIC at its slot, so 012 enables this
-            # deliberately). When ON, every channel whose registry content_types
-            # include "upload" runs the Videos-tab pass (now all 4 channels).
-            #
-            # YOUTUBE_ROTATION_UNIFIED_SHORTS_VIDEOS_SIGNAL_PHASE1 priority gate:
-            # If _pass_video_ranking has a ranking for this channel and its
-            # total_deficit == 0 (videos coverage sufficient), skip the video pass
-            # for this channel this cycle. This is priority-ONLY: does NOT change
-            # YT_VIDEO_PROCESSING_ENABLED default, does NOT alter upload scheduling
-            # behavior, does NOT create new navigation outside the existing pass.
-            # Addendum F: VIDEO_PASS_PRIORITY_ONLY_NO_VIDEO_BEHAVIOR_CHANGE.
+            # VIDEO PROCESSING PASS (master-gated by YT_VIDEO_PROCESSING_ENABLED; priority-gated by _pass_video_ranking).
             video_processing_enabled = os.getenv("YT_VIDEO_PROCESSING_ENABLED", "false").lower() in ("1", "true", "yes")
             if video_processing_enabled and not asyncio.run(_has_schedule_target_access(swapper, channel_key, expected_channel_id)):
                 channel_results["video_pass_error"] = "receiving_channel_changed"

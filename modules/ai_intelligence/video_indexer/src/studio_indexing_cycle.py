@@ -18,8 +18,6 @@ from . import studio_ask_indexer as _sai
 logger = logging.getLogger(__name__)
 
 
-# Canonical, ordered Studio list passes for a channel: long-form first, shorts
-# second. A channel with no usable registry content_types is indexed on BOTH.
 _DEFAULT_INDEX_PASSES = ("upload", "short")
 
 
@@ -199,6 +197,7 @@ def _score_channel_indexing_need(
         and sched_row.get("last_unlisted_count") == 0
     )
     cached_unlisted = max(0, int(sched_row.get("last_unlisted_count", 0) or 0)) if valid_sched else 0
+    non_ask_backlog += max(0, cached_unlisted - total_artifacts)
 
     pipe_met = False
     if pipe_target > 0 and channel_id:

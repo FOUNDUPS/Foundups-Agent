@@ -95,8 +95,8 @@ class CheckersEngine:
         if board[to_row][to_col] != '.':
             return {'valid': False, 'error': 'Destination not empty'}
 
-        if (to_row + to_col) % 2 == 0:
-            return {'valid': False, 'error': 'Must move to dark square'}
+        if (to_row + to_col) % 2 != (from_row + from_col) % 2:
+            return {'valid': False, 'error': 'Must move diagonally on same square color'}
 
         # Calculate move distance
         row_diff = to_row - from_row

@@ -492,15 +492,13 @@ async def test_fallback_path_single_submit(monkeypatch):
 
 def test_build_video_prompt_sanitizes_raw_hashtags_and_uses_natural_creator_tone():
     prompt = StudioAskIndexer._build_video_prompt("wtf #trump & #gaza @news update", "b1Fn-NH_D5Q")
-    assert "#trump" not in prompt
-    assert "#gaza" not in prompt
-    assert "@news" not in prompt
-    assert "video id b1Fn-NH_D5Q" in prompt
-    assert "studio.youtube.com/video/b1Fn-NH_D5Q" in prompt
-    assert "searchable topic terms" in prompt
-    assert "suggested_title" in prompt
-    assert "Respond ONLY" not in prompt
-    assert "clickbait lies" not in prompt
+    assert "#trump" not in prompt and "#gaza" not in prompt and "@news" not in prompt
+    assert "this open video" in prompt and "studio.youtube.com/video/b1Fn-NH_D5Q" not in prompt
+    assert len(prompt) < 460 and '"source_video_id":"b1Fn-NH_D5Q"' in prompt
+    assert "searchable topic terms" in prompt and "suggested_title" in prompt
+    assert "Respond ONLY" not in prompt and "clickbait lies" not in prompt
+    off_page = StudioAskIndexer._build_video_prompt("wtf #trump & #gaza @news update", "b1Fn-NH_D5Q", on_video_page=False)
+    assert "#trump" not in off_page and "@news" not in off_page and "video id b1Fn-NH_D5Q" in off_page
 
 
 async def test_cant_help_with_that_refusal_retries_once_with_gentle_012_human_prompt(monkeypatch):
@@ -551,8 +549,9 @@ async def test_cant_help_with_that_refusal_retries_once_with_gentle_012_human_pr
 
     assert result.success is True
     assert len(typed_prompts) == 2
-    assert "Provocative Raw Title" in typed_prompts[0]
+    assert "Provocative Raw Title" not in typed_prompts[0]
+    assert "this open video" in typed_prompts[0]
     assert "Provocative Raw Title" not in typed_prompts[1]
-    assert "video id vidX" in typed_prompts[1]
+    assert '"source_video_id":"vidX"' in typed_prompts[1]
     assert calls["human_type"] == 2
     assert result.topics == ["emergence", "0102"]

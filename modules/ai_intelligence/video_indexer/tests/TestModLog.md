@@ -1,5 +1,9 @@
 # Video Indexer Tests - ModLog
 
+## 2027-01-02 — Context-Implicit Ask Studio Prompts & `_cleanup_created_tabs` Tab-Leak Fix (`54/54` Passed)
+
+- Updated `test_studio_ask_gemini_readiness.py` and `test_studio_ask_human_input.py` (`on_video_page=True` vs `on_video_page=False`) and verified `test_cleanup_only_closes_flow_created_tabs` + `test_s16_highlight_ask_seo.py` pass (`54/54` green). WSP 5, 22, 62, 97.
+
 ## 2026-12-29 — `studio_ask_indexer.py` Tier-5 Mega-Monolith `WSP_62` decomposition parity verification (`YT-BLOOD-S03`)
 
 - Verified `test_action_surface.py`, `test_audio_label_observe.py`, `test_clean_editor_and_upload_ask_layer8.py`, `test_s14_no_ad_reframe_and_appeal.py`, `test_s16_highlight_ask_seo.py`, `test_studio_ask_seo_skill.py`, and `youtube_shorts_scheduler/tests/test_workload_priority_layer7.py` pass unchanged against `StudioAskParsingMixin`, `studio_ask_reframe_runner.py`, and `studio_indexing_cycle.py`. WSP 5, 22, 62, 97.
