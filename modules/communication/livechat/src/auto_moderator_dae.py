@@ -1685,14 +1685,18 @@ class AutoModeratorDAE:
             try:
                 cycle_count += 1
                 cycle_start = time.time()
-                logger.info("")
-                logger.info("=" * 60)
-                logger.info(f"[{tag}-LOOP] CYCLE #{cycle_count} STARTING")
-                logger.info(f"[{tag}-LOOP]   Shorts scheduling: {'ENABLED' if self._shorts_scheduler_available else 'UNAVAILABLE'}")
-                logger.info("=" * 60)
-
+                logger.info(f"[{tag}-LOOP] CYCLE #{cycle_count} STARTING | Shorts={'ENABLED' if self._shorts_scheduler_available else 'OFF'}")
+                try:
+                    from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
+                    _tk_on, _tk_rem, _tk_rsn = get_012_pacer().get_browser_takeover_cooldown(browser_name)
+                    if _tk_on and _tk_rem > 0:
+                        logger.info(f"[{tag}-LOOP] 🖐️ 012 TAKEOVER COOLDOWN active ({_tk_rsn}, {_tk_rem/60:.1f}m rem) — yielding Studio browser")
+                        await asyncio.sleep(min(max(15.0, _tk_rem), float(interval_seconds)))
+                        continue
+                except Exception:
+                    pass
                 comments_processed = 0
-                ran_comments_first = _env_truthy("YT_WSP15_COMMENTS_FIRST", "false")
+                ran_comments_first = _env_truthy("YT_WSP15_COMMENTS_FIRST", "true")
 
                 async def _execute_phase1_comments() -> int:
                     p1_hdr = "PHASE 1"
@@ -2049,15 +2053,10 @@ class AutoModeratorDAE:
                     if index_activity.inspected:
                         return {"status": "operator_handoff_required"}
 
-                # ============================================
-                # PHASE 1: COMMENT ENGAGEMENT (this browser only; skipped if already executed at P0 top of cycle)
-                # ============================================
+                # PHASE 1: COMMENT ENGAGEMENT (skipped if already executed at P0 top of cycle)
                 if not ran_comments_first:
                     comments_processed = await _execute_phase1_comments()
-
-                # ============================================
                 # PHASE 2.5: VIDEO CREATION LAB DAILY FEEDER (per-browser, DAE auto-governed)
-                # ============================================
                 video_lab_enabled = os.getenv("YT_VIDEO_LAB_DAILY_FEEDER_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on", "auto")
                 video_lab_minted = 0
                 video_lab_scheduled = 0

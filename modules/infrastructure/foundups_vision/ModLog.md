@@ -1,5 +1,10 @@
 # FoundUps Vision - ModLog
 
+## 2027-01-02 — Real Studio Viewport Capture & `012` Human-Takeover UI-TARS Cooldown Detector
+
+- Fixed `UITarsBridge.capture_screenshot(driver=...)` (`src/ui_tars_bridge.py`) to save real Selenium viewport PNGs and prioritize `studio.youtube.com` CDP tabs instead of returning unsaved `edge://newtab/` stubs, plus added `observe_012_takeover_visual`.
+- Added `src/o12_takeover_detector.py` (`detect_012_takeover_and_cooldown`, `probe_012_browser_activity`) combining DOM trusted-input sensing (`event.isTrusted === true` outside DAE windows), active Studio modal detection, and UI-TARS visual confirmation to yield Chrome `:9222` / Edge `:9223` into a non-overridden `012_takeover` cooldown (`O12DigitalTwinPacer.trigger_012_takeover_cooldown`) + `OrchestrationSwitchboard` `012_human_takeover` P0 signal. WSP 15, 22, 48, 62, 73, 77, 91, 97.
+
 ## Bounded Studio observation — 2026-12-24
 
 Added local classification of the two audience controls for an unavailable Save. The observer can report a filled top or bottom circle, blank, unknown or unavailable. Channel policy and every action remain with the DAE.

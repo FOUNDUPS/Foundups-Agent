@@ -275,11 +275,18 @@
       "catalog_path": "public/member/mall-video-catalog.json",
       "content_type": "short",
       "supported_content_types": [
-        "short"
+        "short",
+        "upload"
       ],
+      "mashup_mode": "multi_live_chronicle",
+      "mashup_max_sources": 2,
       "max_per_day": 1,
       "min_unlisted_buffer": 2,
       "short_target_duration_sec": 48.0,
+      "upload_target_duration_sec": 180.0,
+      "upload_window_span_sec": 540.0,
+      "strip_music": true,
+      "brand_url": "https://hornethunter.com",
       "auto_schedule_upload": true,
       "announce_social": true,
       "default_hashtag": "#hornethuntercom"

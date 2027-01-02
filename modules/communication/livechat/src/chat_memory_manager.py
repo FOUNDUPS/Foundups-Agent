@@ -191,29 +191,17 @@ class ChatMemoryManager:
 
     def store_message(self, author_name: str, message_text: str, role: str = 'USER',
                      author_id: str = None, youtube_name: str = None) -> None:
-        """
-        Store message using hybrid approach with session logging.
-
-        Args:
-            author_name: User's display name
-            message_text: Message content
-            role: User role (USER, MOD, OWNER)
-            author_id: YouTube channel ID
-            youtube_name: YouTube display name
-        """
+        """Store message in buffer + SQLite, and append per-person dossier ONLY for Delegates & FoundUps Members."""
         try:
-            # Update in-memory buffer (always)
-            self.message_buffers[author_name].append({
-                'text': message_text,
-                'timestamp': time.time(),
-                'role': role
-            })
-
-            # CRITICAL: Persist to SQLite immediately (survives crashes/stream endings)
-            # This captures ALL messages for troll training and history
+            self.message_buffers[author_name].append({'text': message_text, 'timestamp': time.time(), 'role': role})
             self._persist_message_to_db(author_name, message_text, role, author_id)
-
-            # Update user statistics
+            if author_id:
+                try:
+                    from modules.communication.video_comments.src.foundup_member_dossier import record_member_livechat_event
+                    record_member_livechat_event(author_channel_id=author_id, author_name=author_name,
+                                                 message_text=message_text, session_id=self.current_session)
+                except Exception:
+                    pass
             stats = self.user_stats[author_name]
             stats['message_count'] += 1
             stats['last_seen'] = time.time()

@@ -27,6 +27,11 @@ from .autoresearch_ledger import (
     zero_unlisted_reschedule_enabled,
 )
 from .seo_wasm_bridge import compute_reschedule_priority
+from .studio_surface_advisor import (
+    emit_dae_cube_signal,
+    is_studio_row_description_missing,
+    weave_ecosystem_seo_links,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -213,22 +218,26 @@ async def run_zero_unlisted_seo_reschedule_pass(
     for row in pub_rows:
         vid = str(row.get("video_id") or "").strip()
         views = numeric_views(row.get("views_text")) if "views_text" in row else row.get("views")
-        if not vid or not isinstance(views, int) or views >= eff_cutoff:
+        missing_desc = is_studio_row_description_missing(row)
+        if not vid or not isinstance(views, int) or (views >= eff_cutoff and not missing_desc):
             continue
         blocked = 1 if ledger.is_in_cooldown(vid) else 0
         if blocked:
             summary["skipped"].append({"video_id": vid, "reason": "cooldown_or_protected"})
             continue
         age_days = _published_age(row, now_tz, tz_name)
-        if age_days is not None and age_days < 1:
+        if age_days is not None and age_days < 1 and not missing_desc:
             summary["skipped"].append({"video_id": vid, "reason": "published_under_24h"})
             continue
-        age_f = float(age_days or 1.0)
+        age_f = float(age_days if age_days is not None else 1.0)
         row_title = str(row.get("title") or "")
-        seo_eval = score_video_seo_copy(row_title, "", content_type=ct)
+        row_desc = "" if missing_desc else str(row.get("description_text") or "")
+        seo_eval = score_video_seo_copy(row_title, row_desc, content_type=ct)
         prio = compute_reschedule_priority(
-            views, eff_cutoff, int(round(age_f * 100)), seo_eval["score_bp"], 0
+            views, eff_cutoff, int(round(max(1.0, age_f) * 100)), seo_eval["score_bp"], 0
         )
+        if missing_desc:
+            prio = max(prio, 9600)
         if prio <= 0:
             continue
         eligible.append({
@@ -238,6 +247,7 @@ async def run_zero_unlisted_seo_reschedule_pass(
             "title": row_title,
             "priority": prio,
             "seo_score_bp": seo_eval["score_bp"],
+            "missing_description": missing_desc,
         })
 
     eligible.sort(key=lambda c: (-c["priority"], c["views"], -c["age_days"]))
@@ -328,6 +338,12 @@ async def run_zero_unlisted_seo_reschedule_pass(
                 base_dir=idx_root,
                 content_type=ct,
             )
+            new_desc = weave_ecosystem_seo_links(
+                new_desc,
+                channel_id=scheduler.channel_id,
+                channel_key=scheduler.channel_key,
+                channel_entry=ch_entry,
+            )
 
             if new_title != orig_title:
                 dom.edit_title(new_title)
@@ -385,7 +401,24 @@ async def run_zero_unlisted_seo_reschedule_pass(
                 "new_title": new_title,
                 "scheduled_slot": slot_str,
                 "ask_elapsed_ms": ask_ms,
+                "repaired_empty_description": not bool(orig_desc.strip()),
             })
+            emit_dae_cube_signal(
+                "empty_description_repaired" if not orig_desc.strip() else "seo_enhancement_complete",
+                source_dae="seo_optimizer_dae",
+                metadata={
+                    "channel_key": scheduler.channel_key,
+                    "video_id": vid,
+                    "scheduled_slot": slot_str,
+                    "experiment_id": receipt["experiment_id"],
+                },
+            )
+            if slot_str:
+                emit_dae_cube_signal(
+                    "social_amplification_trigger",
+                    source_dae="seo_optimizer_dae",
+                    metadata={"channel_key": scheduler.channel_key, "video_id": vid, "slot": slot_str},
+                )
         except Exception as exc:
             logger.warning("[SEO-OPTIMIZER] %s optimization failed: %s", vid, exc)
             summary["errors"].append(f"{vid}:{type(exc).__name__}")

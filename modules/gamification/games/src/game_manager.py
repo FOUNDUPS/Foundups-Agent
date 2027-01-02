@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .mind_game_announcer import (
     MIND_GAMES,
+    announce_ai_game_start,
     announce_mind_game_start,
     announce_mind_illegal_move,
     announce_mind_move_removed,
@@ -54,6 +55,7 @@ class GameState:
     current_turn: str; board_fen: str; moves: list; started_at: str; status: str
     last_move: str = ""; chat_board: str = ""; updated_ts: float = field(default_factory=time.time)
     board_history: List[str] = field(default_factory=list); captures_count: int = 0
+    turn_history: List[str] = field(default_factory=list); captures_history: List[int] = field(default_factory=list)
 
 
 class GameManager:
@@ -130,11 +132,16 @@ class GameManager:
                 self._waiting[game_type] = None
                 started_payload = self._start_match_locked(game_type, p1, p2, human_first=False)
 
-        if started_payload and game_type in MIND_GAMES:
+        if started_payload:
             g = started_payload["game"]
-            started_payload["voice"] = announce_mind_game_start(
-                game_type, g.white_player, g.black_player, announcer=self._voice_announcer
-            )
+            if vs_ai:
+                started_payload["voice"] = announce_ai_game_start(
+                    game_type, username, announcer=self._voice_announcer
+                )
+            elif game_type in MIND_GAMES:
+                started_payload["voice"] = announce_mind_game_start(
+                    game_type, g.white_player, g.black_player, announcer=self._voice_announcer
+                )
         return started_payload
 
     def _start_match_locked(
@@ -152,6 +159,7 @@ class GameManager:
             white_id=white[1], black_id=black[1], current_turn="white",
             board_fen=init_board, moves=[], started_at=datetime.now().isoformat(),
             status="active", chat_board=chat_preview, board_history=[init_board],
+            turn_history=["white"], captures_history=[0],
         )
         self._active[game_type] = game
         self._persist_state(game)
@@ -276,6 +284,8 @@ class GameManager:
             game.chat_board = engine.compact_chat_board(game.board_fen)
         if not result.get("pass_turn"):
             game.current_turn = "black" if game.current_turn == "white" else "white"
+        game.turn_history.append(game.current_turn)
+        game.captures_history.append(game.captures_count)
 
         winner_slot = result.get("winner_slot") or result.get("winner") or player_color
         winner = game.white_player if winner_slot == "white" else game.black_player
@@ -316,15 +326,25 @@ class GameManager:
             if not game.moves or len(game.board_history) < 2:
                 return {"status": "nothing_to_undo", "message": f"@{username} no moves recorded yet to remove!"}
 
+            if len(game.turn_history) < len(game.board_history):
+                game.turn_history = ["white"] + ["black" if i % 2 == 1 else "white" for i in range(1, len(game.board_history))]
+            if len(game.captures_history) < len(game.board_history):
+                game.captures_history = [0] * (len(game.board_history) - 1) + [game.captures_count]
+
             vs_ai = AI_USER_ID in (game.white_id, game.black_id)
-            plies = 2 if (vs_ai and len(game.moves) >= 2 and len(game.board_history) >= 3) else 1
-            for _ in range(plies):
+            human_color = "white" if user_id == game.white_id else "black"
+            while len(game.board_history) > 1 and game.moves:
                 removed.append(str(game.moves.pop()))
                 game.board_history.pop()
-                game.current_turn = "black" if game.current_turn == "white" else "white"
+                game.turn_history.pop()
+                game.captures_history.pop()
+                if not vs_ai or game.turn_history[-1] == human_color:
+                    break
 
             removed.reverse()
             game.board_fen = game.board_history[-1]
+            game.current_turn = game.turn_history[-1]
+            game.captures_count = game.captures_history[-1]
             game.last_move = game.moves[-1] if game.moves else ""
             game.updated_ts = time.time()
             engine = self._get_engine(game.game_type)
@@ -339,9 +359,18 @@ class GameManager:
             res["voice"] = announce_mind_move_removed(target_gtype, username, removed, turn_player, announcer=self._voice_announcer)
         return res
 
-    def get_mind_board(self, username: str, game_type: Optional[str] = None) -> Dict[str, Any]:
+    def get_mind_board(self, username: str, game_type: Optional[str] = None, *, user_id: str = "") -> Dict[str, Any]:
         with self._lock:
-            game = self._find_game_for_user_locked("", preferred_type=game_type) if game_type else (self._active.get("chess") or self._active.get("checkers"))
+            game = self._find_game_for_user_locked(user_id, preferred_type=game_type) if game_type else None
+            if game is None and not game_type:
+                if user_id:
+                    for mg in MIND_GAMES:
+                        cand = self._active.get(mg)
+                        if cand is not None and user_id in (cand.white_id, cand.black_id):
+                            game = cand
+                            break
+                if game is None:
+                    game = self._active.get("chess") or self._active.get("checkers")
             if game is None:
                 return {"status": "no_game", "message": f"@{username} no active Mind Chess or Mind Checkers game!"}
             engine = self._get_engine(game.game_type)

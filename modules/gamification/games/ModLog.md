@@ -1,5 +1,10 @@
 # Games Module - ModLog
 
+## 2027-01-02 — Duke Nukem Challenge / All-AI / Capture Mockery Voice & OBS Auto-Detection Gate
+
+- Added `src/obs_detector.py` (`is_obs_running`, `is_game_allowed_for_obs_state`) gating visual-overlay-dependent grid games (`/c4`, `/othello`) when OBS Studio (`obs64.exe`/`obs32.exe` or WebSocket `:4455`) is offline while keeping text & Mind-Voice games (`/chess`, `/mindchess`, `/checkers`, `/mindcheckers`, `/ttt`, `/nim`, `/rps`) active.
+- Extended `src/mind_game_announcer.py`, `src/game_manager.py`, and `src/livechat_game_router.py` so `@target` challenges, EVERY `vs 0102` AI game start, and piece captures mock opponents over PC speakers like Duke Nukem (`"Haha! Is this the best you can do?!"`, `"Thanks for the free <Piece>, baby!"`). WSP 15, 22, 62, 84, 91, 97.
+
 ## 2027-01-02 — Mind Chess & Mind Checkers Duke/Quake PC Speaker Voice Tracking, Capture Removal & Undo
 
 - Added `src/mind_game_announcer.py` (`< 280` LOC) connecting Mind Chess (`/chess`, `/mindchess`) and Mind Checkers (`/checkers`, `/mindcheckers`) to `QuakeSoundAnnouncer.announce_callout(...)` (`YT_MIND_GAMES_VOICE_ENABLED=1`) so start, piece-to-piece moves (including combined `0102` counter-moves), captured/removed pieces (`"<Piece> on <Sq> REMOVED!"`, including *en passant* and checkers jumps), Checkers King crownings, `CHECK`, `APOCALYPSE! CHECKMATE! ... See you in hell!`, illegal moves, and move removals (`/chess remove`, `/checkers remove`, `/undo`) are spoken aloud with Duke Nukem x Quake III Arena vocalization.

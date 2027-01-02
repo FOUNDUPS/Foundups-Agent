@@ -52,7 +52,7 @@ def _is_permanent_auth_or_quota_error(err: BaseException) -> bool:
 def is_pc_sound_enabled() -> bool:
     if os.getenv("MAGADOOM_PC_SOUND_ENABLED", "1").strip().lower() in {"0", "false", "no", "off"}:
         return False
-    return (os.getenv("MAGADOOM_PC_SOUND_FORCE_IN_PYTEST", "0").strip().lower() in {"1", "true", "yes", "on"}) if os.getenv("PYTEST_CURRENT_TEST") else True
+    return (os.getenv("MAGADOOM_PC_SOUND_FORCE_IN_PYTEST", "0").strip().lower() in {"1", "true", "yes", "on"}) if (os.getenv("PYTEST_CURRENT_TEST") or os.getenv("PYTHON_DOTENV_DISABLED") == "1") else True
 
 
 def sanitize_handle_for_speech(raw_name: Optional[str], fallback: str = "Intruder") -> str:

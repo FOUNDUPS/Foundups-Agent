@@ -299,3 +299,123 @@ def test_sound_announcer_synthesizes_wav_exclusively_in_custom_cache_dir(tmp_pat
     ann.shutdown(timeout=3.0)
     assert res["ok"] is True
     assert all(str(p).startswith(str(tmp_path)) for p in played)
+
+
+def test_r2_troll_chat_target_blocks_slurs_and_bidi_control_chars() -> None:
+    rec = _RecordingAnnouncer()
+    res = execute_duke_quake_troll(
+        raw_command="/troll @kike_test\u202e\x07",
+        actor_name="Mem1",
+        actor_id="u_m1",
+        role="USER",
+        is_member=True,
+        announcer=rec,
+    )
+    assert res["ok"] is True
+    assert "kike" not in res["chat_message"].lower()
+    assert "\u202e" not in res["chat_message"] and "\x07" not in res["chat_message"]
+    assert "@Camper" in res["chat_message"]
+    assert rec.specs[-1].target_spoken == "Camper"
+
+
+def test_r2_effect_guard_dotenv_disabled_mutes_pc_sound_even_without_pytest_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from modules.gamification.whack_a_magat.src.quake_sound_announcer import is_pc_sound_enabled
+
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.delenv("MAGADOOM_PC_SOUND_FORCE_IN_PYTEST", raising=False)
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    monkeypatch.setenv("MAGADOOM_PC_SOUND_ENABLED", "1")
+    assert is_pc_sound_enabled() is False
+
+
+def test_r2_undo_move_restores_captures_count_and_othello_pass_turn_and_mind_prefers_caller(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rec = _RecordingAnnouncer()
+    gm = GameManager(voice_announcer=rec)
+    monkeypatch.setattr(gm_mod, "_game_manager", gm)
+
+    # 1. `captures_count` decrements cleanly on capture undo
+    gm.join_chess("Alice", "u_a")
+    gm.join_chess("Bob", "u_b")
+    gc = gm._active_chess
+    assert gc is not None
+    w_n, w_id, b_n, b_id = gc.white_player, gc.white_id, gc.black_player, gc.black_id
+    gm.make_move(w_n, w_id, "e4", game_type="chess")
+    gm.make_move(b_n, b_id, "d5", game_type="chess")
+    gm.make_move(w_n, w_id, "exd5", game_type="chess")
+    assert gc.captures_count == 1
+    gm.undo_move(w_n, w_id, game_type="chess")
+    assert gc.captures_count == 0 and gc.current_turn == "white"
+
+    # 2. Bare `/mind` prefers the caller's active Mind Checkers game when Mind Chess is also active
+    gm.join_checkers("Charlie", "u_c", vs_ai=True)
+    mind_c = route_livechat_game_command("/mind", "Charlie", "u_c")
+    assert mind_c and "MIND CHECKERS" in mind_c
+    mind_a = route_livechat_game_command("/mind", w_n, w_id)
+    assert mind_a and "MIND CHESS" in mind_a
+
+    # 3. 2P Othello forced `pass_turn` undo restores `current_turn == "white"` (never flips to `"black"`)
+    gm.join_game("othello", "Oth1", "u_o1")
+    gm.join_game("othello", "Oth2", "u_o2")
+    go = gm._active["othello"]
+    assert go is not None
+    pass_fen = f"{(1 << 1) | (1 << 62)}:{(1 << 0) | (1 << 63)}"
+    go.board_fen = pass_fen
+    go.board_history = [pass_fen]
+    go.turn_history = ["white"]
+    go.captures_history = [0]
+    go.current_turn = "white"
+    ow_n, ow_id = go.white_player, go.white_id
+    mv_pass = gm.make_move(ow_n, ow_id, "c1", game_type="othello")
+    assert mv_pass["status"] == "moved" and go.current_turn == "white"
+    un_pass = gm.undo_move(ow_n, ow_id, game_type="othello")
+    assert un_pass["status"] == "move_removed"
+    assert go.board_fen == pass_fen and go.current_turn == "white"
+
+
+def test_duke_voice_challenges_all_ai_games_piece_capture_mockery_and_obs_gate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rec = _RecordingAnnouncer()
+    gm = GameManager(voice_announcer=rec)
+    monkeypatch.setattr(gm_mod, "_game_manager", gm)
+
+    # 1. `@target` challenge announces over PC speakers
+    chal_txt = route_livechat_game_command("/chess @RivalPlayer", "UnDaoDu", "u_012")
+    assert chal_txt and "CHALLENGED @RivalPlayer" in chal_txt
+    assert rec.specs[-1].event_kind == "game_challenge"
+    assert "Challenge issued!" in rec.specs[-1].script
+
+    # 2. EVERY `vs 0102` AI game (`ttt`, `nim`, `connect4`, `chess`, `checkers`) announces & trolls challenger
+    ttt_txt = route_livechat_game_command("/ttt ai", "UnDaoDu", "u_012")
+    assert ttt_txt and "0102" in ttt_txt
+    assert rec.specs[-1].event_kind == "ai_game_start"
+    assert "Tic Tac Toe engaged!" in rec.specs[-1].script
+    assert rec.specs[-1].duke_line != "__NONE__"
+
+    # 3. Piece capture triggers Duke Nukem mockery finisher
+    gm.join_chess("UnDaoDu", "u_012", vs_ai=False, force_new=True)
+    gm.join_chess("Rival", "u_riv", vs_ai=False)
+    gc = gm._active_chess
+    assert gc is not None
+    w_n, w_id, b_n, b_id = gc.white_player, gc.white_id, gc.black_player, gc.black_id
+    gm.make_move(w_n, w_id, "e4", game_type="chess")
+    gm.make_move(b_n, b_id, "d5", game_type="chess")
+    gm.make_move(w_n, w_id, "exd5", game_type="chess")
+    assert "Pawn on D 5 REMOVED!" in rec.specs[-1].script
+    assert "best you can do" in rec.specs[-1].duke_line.lower()
+
+    # 4. OBS offline (`YT_OBS_ACTIVE=0`) restricts visual-only `/c4` & `/othello` to text & Mind games
+    monkeypatch.setenv("YT_OBS_ACTIVE", "0")
+    games_menu = route_livechat_game_command("/games", "UnDaoDu", "u_012")
+    assert games_menu and "OBS OFFLINE" in games_menu and "/chess" in games_menu
+    c4_blocked = route_livechat_game_command("/c4 ai", "UnDaoDu", "u_012")
+    assert c4_blocked and "OBS stream overlay is OFFLINE" in c4_blocked
+    oth_blocked = route_livechat_game_command("/othello ai", "UnDaoDu", "u_012")
+    assert oth_blocked and "OBS stream overlay is OFFLINE" in oth_blocked
+    # Text & Mind games still work when OBS is offline!
+    nim_ok = route_livechat_game_command("/nim ai", "UnDaoDu", "u_012")
+    assert nim_ok and "NIM" in nim_ok.upper()

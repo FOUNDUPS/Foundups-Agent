@@ -1343,26 +1343,27 @@ def run_multi_channel_scheduler(
                                              dry_run=dry_run, stop_event=stop_event,
                                              inspect_only=stream_schedule_inspect_only)
 
-    # Focus best existing Studio/YouTube handle without closing Studio tabs behind Edge NTP/startup handles
+    # Focus best Studio handle, yield if 012 took over manually, and click Return to Studio -> prioritize active channel
     from modules.communication.video_comments.skillz.tars_account_swapper.pre_task_page_guard import (
         focus_best_studio_or_youtube_handle,
         is_safe_studio_restore_url,
+        recover_oops_and_prioritize_active_channel,
+    )
+    from modules.infrastructure.foundups_vision.src.o12_takeover_detector import (
+        probe_012_browser_activity,
+        takeover_detection_enabled,
     )
     focus_best_studio_or_youtube_handle(driver)
+    if takeover_detection_enabled():
+        _tk_probe = probe_012_browser_activity(driver)
+        if _tk_probe.get("takeover_detected"):
+            from modules.infrastructure.shared_utilities.delay_utils import get_012_pacer
+            _rcpt = get_012_pacer().trigger_012_takeover_cooldown(browser=browser, reason=f"012_takeover:{_tk_probe.get('primary_reason')}")
+            logger.warning("[SCHEDULER] 012 takeover detected on %s (%s) -> yielding %.1fm", browser, _tk_probe.get("reasons"), _rcpt["wait_sec"] / 60.0)
+            return {"browser": browser, "channels": {}, "yielded_to_012_takeover": True, "cooldown_sec": _rcpt["wait_sec"]}
 
-    # Import scheduler components
     from modules.platform_integration.youtube_shorts_scheduler.src.scheduler import YouTubeShortsScheduler
     from modules.communication.video_comments.skillz.tars_account_swapper.account_swapper_skill import TarsAccountSwapper
-
-    # SHORTS_PRIORITY_WIRING_PHASE1 + YOUTUBE_SHORTS_ROTATION_LIVE_SCHEDULE_SIGNAL_PRIORITY_PHASE1:
-    # Priority steering is now done AFTER driver connect so the live 'Has schedule'
-    # DOM check (shorts_live_schedule_signal) can be wired in when
-    # YT_LIVE_SCHEDULE_SIGNAL_ENABLED=1. When the flag is off or driver is
-    # unavailable, _prioritize_channels degrades to offline tracker (no behavior
-    # change vs. the original SHORTS_PRIORITY_WIRING_PHASE1 path). On any error
-    # the original channel order is returned unchanged -> scheduler never breaks.
-    # 2026-01-30: Load schedule cache BEFORE ranking so verified 0-unlisted channels
-    # are demoted behind active backlog channels instead of jumping to #1 on 0 < 20.
     schedule_cache = _load_schedule_cache()
 
     try:
@@ -1375,6 +1376,7 @@ def run_multi_channel_scheduler(
         channels, future_counts = _refill_rotation(channels, refill_target, schedule_cache=schedule_cache)
     else:
         channels = _prioritize_channels(channels, driver=driver)
+    channels = recover_oops_and_prioritize_active_channel(driver, channels)
 
     results = {"browser": browser, "channels": {}}
 
@@ -1913,7 +1915,7 @@ def run_multi_channel_scheduler(
     # Trust the last healthy archived calendar audit in Memex when 0 new videos were scheduled
     # on that channel this pass, eliminating repetitive 'Has schedule' Studio table scans.
     audit_enabled = os.getenv("YT_SCHEDULE_AUDIT_ENABLED", "true").lower() in ("1", "true", "yes")
-    if audit_enabled and not dry_run and not results.get("abort"):
+    if audit_enabled and not dry_run and not results.get("abort") and not results.get("aborted_by_stop_signal"):
         print(f"\n[AUDIT] Checking calendar audit / Memex archive for {len(channels)} channels...")
         for channel_key_audit in channels:
             try:

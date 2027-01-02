@@ -1,13 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Delay Utilities & Unified `012` Digital Twin Random Cooldown Engine (`WSP 3`, `WSP 62`, `YT-BLOOD-S04`).
-
-Centralizes:
-  1. `DelayUtils` exponential backoff, activity-poll throttling, and jitter helpers.
-  2. OS-entropy (`SystemRandom`) right-skewed Beta `012` reaction, inter-channel, and scrape delays.
-  3. `O12DigitalTwinPacer` persistent `.break_state.json` coordinator backed by the zero-import
-     `Blood v0.0.26` WebAssembly kernel (`yt_dae_012_cooldown_packed`) across No-Quota stream
-     scraping, Chrome `:9222` & Edge `:9223` Studio browser loops, and comment engagement.
-"""
+"""Delay Utilities & Unified `012` Digital Twin Cooldown + Takeover Engine (`WSP 3`, `WSP 62`)."""
 
 from __future__ import annotations
 
@@ -62,32 +54,18 @@ DEFAULT_BREAK_STATE_PATH = (
 
 
 class DelayUtils:
-    """Delay calculation utilities for exponential backoff, activity throttling, and jitter."""
-
-    MIN_DELAY = 5.0
-    MAX_DELAY = 1800.0
-    JITTER_FACTOR = 0.1
-    EXPONENTIAL_BACKOFF_BASE = 2.0
-    MAX_BACKOFF_DELAY = 300.0
+    """Exponential backoff, activity-poll throttling, and jitter helpers."""
+    MIN_DELAY, MAX_DELAY, JITTER_FACTOR = 5.0, 1800.0, 0.1
+    EXPONENTIAL_BACKOFF_BASE, MAX_BACKOFF_DELAY = 2.0, 300.0
     ACTIVITY_POLL_DELAYS_SECONDS = (60, 120, 240, 480, 960, 1920, 3600)
 
     @staticmethod
-    def calculate_activity_poll_delay(
-        previous_delay_seconds: int = 60, *, activity: Optional[bool] = None
-    ) -> int:
-        """Return the next exact activity-poll delay, without sleeping or I/O."""
-        if (
-            type(previous_delay_seconds) is not int
-            or previous_delay_seconds not in DelayUtils.ACTIVITY_POLL_DELAYS_SECONDS
-        ):
+    def calculate_activity_poll_delay(previous_delay_seconds: int = 60, *, activity: Optional[bool] = None) -> int:
+        if type(previous_delay_seconds) is not int or previous_delay_seconds not in DelayUtils.ACTIVITY_POLL_DELAYS_SECONDS:
             raise ValueError("invalid_activity_poll_delay_seconds")
         if activity is not None and type(activity) is not bool:
             raise ValueError("activity_must_be_bool_or_none")
-        if activity is None:
-            return previous_delay_seconds
-        if activity:
-            return 60
-        return min(previous_delay_seconds * 2, 3600)
+        return previous_delay_seconds if activity is None else (60 if activity else min(previous_delay_seconds * 2, 3600))
 
     @staticmethod
     def calculate_enhanced_delay(
@@ -112,21 +90,12 @@ class DelayUtils:
             base_delay = min(1200 + ((consecutive_failures - 15) * 120), DelayUtils.MAX_DELAY)
 
         if active_users > 0:
-            if active_users > 1000:
-                base_delay = DelayUtils.MIN_DELAY
-            elif active_users > 100:
-                base_delay = DelayUtils.MIN_DELAY * 2
-            elif active_users > 10:
-                base_delay = DelayUtils.MIN_DELAY * 4
-            else:
-                base_delay = 30
+            base_delay = DelayUtils.MIN_DELAY if active_users > 1000 else (DelayUtils.MIN_DELAY * 2 if active_users > 100 else (DelayUtils.MIN_DELAY * 4 if active_users > 10 else 30))
 
         if retry_count > 0:
             base_delay = min(base_delay * (DelayUtils.EXPONENTIAL_BACKOFF_BASE ** retry_count), DelayUtils.MAX_BACKOFF_DELAY)
-
         if previous_delay is not None and previous_delay > 0:
             base_delay = (base_delay * 0.3) + (previous_delay * 0.7)
-
         jitter = base_delay * DelayUtils.JITTER_FACTOR
         delay = max(DelayUtils.MIN_DELAY, min(base_delay + random.uniform(-jitter, jitter), DelayUtils.MAX_DELAY))
         if delay >= 60:
@@ -179,24 +148,15 @@ def sample_012_bounded_delay(
     skew_alpha: float = 2.2,
     skew_beta: float = 3.4,
 ) -> float:
-    """Sample a right-skewed `012` delay strictly within `[min_sec, max_sec]` using OS entropy."""
-    lo = max(0.0, float(min_sec))
-    hi = max(lo, float(max_sec))
-    if hi <= lo:
-        return lo
-    draw = _SYS_RNG.betavariate(max(0.2, skew_alpha), max(0.2, skew_beta))
-    return lo + (hi - lo) * max(0.0, min(1.0, draw))
+    """Sample right-skewed `012` delay in `[min_sec, max_sec]`."""
+    lo, hi = max(0.0, float(min_sec)), max(max(0.0, float(min_sec)), float(max_sec))
+    return lo if hi <= lo else lo + (hi - lo) * max(0.0, min(1.0, _SYS_RNG.betavariate(max(0.2, skew_alpha), max(0.2, skew_beta))))
 
 
 def sample_012_reaction_delay(base: float, variance: float = 0.5) -> float:
-    """Right-skewed `012` reaction delay within `[max(0, base*(1-variance)), base*(1+variance)]`."""
-    b = max(0.0, float(base))
-    v = max(0.0, float(variance))
-    if v == 0.0 or b == 0.0:
-        return b
-    lo = max(0.0, b * (1.0 - v))
-    hi = max(lo, b * (1.0 + v))
-    return sample_012_bounded_delay(lo, hi, skew_alpha=2.2, skew_beta=3.4)
+    """Right-skewed `012` reaction delay."""
+    b, v = max(0.0, float(base)), max(0.0, float(variance))
+    return b if (v == 0.0 or b == 0.0) else sample_012_bounded_delay(max(0.0, b * (1.0 - v)), max(0.0, b * (1.0 + v)))
 
 
 def sample_012_inter_channel_delay(min_sec: float = 2.0, max_sec: float = 7.5) -> float:
@@ -329,6 +289,7 @@ class O12DigitalTwinPacer:
             "sessions_since_long_break": 0, "last_break_reason": None, "total_breaks_taken": 0,
             "discovery_break_until": 0.0, "discovery_break_reason": None,
             "discovery_sweeps_since_roll": 0, "last_action_code": O12_CD_WORK, "last_updated": 0.0,
+            "takeover_chrome_until": 0.0, "takeover_edge_until": 0.0, "takeover_reason": None,
         }
 
     def _resolve_state_path(self) -> Optional[Path]:
@@ -374,6 +335,9 @@ class O12DigitalTwinPacer:
                 merged["discovery_sweeps_since_roll"] = int(data.get("discovery_sweeps_since_roll") or 0)
                 merged["last_action_code"] = int(data.get("last_action_code") or O12_CD_WORK)
                 merged["last_updated"] = float(data.get("last_updated") or 0.0)
+                merged["takeover_chrome_until"] = float(data.get("takeover_chrome_until") or 0.0)
+                merged["takeover_edge_until"] = float(data.get("takeover_edge_until") or 0.0)
+                merged["takeover_reason"] = data.get("takeover_reason")
                 self._mem_state = merged
         except Exception as exc:
             logger.debug("[012-COOLDOWN] State read fallback: %s", exc)
@@ -585,6 +549,38 @@ class O12DigitalTwinPacer:
             "wait_sec": eff_wait,
             "tokyo_hour": jst_hr,
         }
+
+    def trigger_012_takeover_cooldown(
+        self, *, browser: str = "chrome", reason: str = "012_takeover",
+        duration_sec: Optional[float] = None, now_ts: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """Put `browser` Studio automation on cooldown when 012 takes manual control (not bypassed by live_override)."""
+        now_val = float(now_ts if now_ts is not None else time.time())
+        bkey = "edge" if "edge" in str(browser or "").lower() else "chrome"
+        if duration_sec is not None:
+            wait_sec = max(30.0, float(duration_sec))
+        else:
+            base = float(os.getenv("YT_012_TAKEOVER_COOLDOWN_SEC", "600") or "600")
+            wait_sec = sample_012_bounded_delay(base * 0.8, base * 1.3)
+        field_key = f"takeover_{bkey}_until"
+        with self._lock:
+            st = self._load_locked()
+            st[field_key] = max(float(st.get(field_key) or 0.0), now_val + wait_sec)
+            st["takeover_reason"] = str(reason or "012_takeover")
+            self._save_locked(st)
+        return {"browser": bkey, "on_takeover": True, "wait_sec": round(st[field_key] - now_val, 1), "reason": st["takeover_reason"]}
+
+    def get_browser_takeover_cooldown(
+        self, browser: str = "chrome", *, now_ts: Optional[float] = None,
+    ) -> Tuple[bool, float, Optional[str]]:
+        now_val = float(now_ts if now_ts is not None else time.time())
+        bkey = "edge" if "edge" in str(browser or "").lower() else "chrome"
+        with self._lock:
+            st = self._load_locked()
+        until = float(st.get(f"takeover_{bkey}_until") or 0.0)
+        if until > now_val:
+            return (True, round(until - now_val, 1), str(st.get("takeover_reason") or "012_takeover"))
+        return (False, 0.0, None)
 
     def snapshot(self, *, now_ts: Optional[float] = None) -> Dict[str, Any]:
         now_val = float(now_ts if now_ts is not None else time.time())

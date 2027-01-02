@@ -1022,22 +1022,27 @@ class CommentProcessor:
              # This logging is kept just for confirmation.
              logger.info("[OCCAM] Mode active via Environment Variable - All AI layers will fallback if slow.")
 
-        # Phase 0.5: Moderator Detection - Check by channel_id AND @handle/author_name
+        # Phase 0.5: Moderator / Delegate / FoundUps Member Detection
         mod_author_hint = comment_data.get('author_name') or comment_data.get('author_handle')
-        if self.check_moderators and self.mod_lookup and (comment_data.get('channel_id') or mod_author_hint):
+        _dossier_role = None
+        if comment_data.get('channel_id'):
+            try:
+                from modules.communication.video_comments.src.foundup_member_dossier import classify_foundup_member_or_delegate
+                _dossier_role = classify_foundup_member_or_delegate(comment_data.get('channel_id'))
+            except Exception:
+                _dossier_role = None
+        if _dossier_role is not None:
+            self.stats['moderators_detected'] += 1
+            results['moderator_detected'] = True
+            results['moderator_name'] = mod_author_hint or comment_data.get('channel_id')
+            results['foundups_role'] = _dossier_role['foundups_role']
+            comment_data['is_mod'] = True
+        elif self.check_moderators and self.mod_lookup and (comment_data.get('channel_id') or mod_author_hint):
             channel_id = comment_data.get('channel_id')
             try:
-                is_active_mod, mod_name = self.mod_lookup.is_active_moderator(
-                    channel_id,
-                    activity_window_minutes=10,
-                    username=mod_author_hint,
-                )
+                is_active_mod, mod_name = self.mod_lookup.is_active_moderator(channel_id, activity_window_minutes=10, username=mod_author_hint)
             except TypeError:
-                is_active_mod, mod_name = self.mod_lookup.is_active_moderator(
-                    channel_id or mod_author_hint,
-                    activity_window_minutes=10,
-                )
-
+                is_active_mod, mod_name = self.mod_lookup.is_active_moderator(channel_id or mod_author_hint, activity_window_minutes=10)
             if is_active_mod:
                 logger.info(f"[MOD-DETECT] [POSTER-LOOKUP] 🔍 Verified in DB: @{mod_name} (MODERATOR)")
                 self.stats['moderators_detected'] += 1
@@ -1045,7 +1050,6 @@ class CommentProcessor:
                 results['moderator_name'] = mod_name
                 comment_data['is_mod'] = True
             else:
-                logger.info(f"[MOD-DETECT] [POSTER-LOOKUP] 🔍 User not in moderator DB")
                 results['moderator_detected'] = False
         else:
             results['moderator_detected'] = False
@@ -1645,27 +1649,20 @@ class CommentProcessor:
             or results.get("reply")
         )
 
-        # ============================================================
-        # DAEmon VISIBILITY: Clear interaction summary for 012 monitoring
-        # Shows: Comment → Classification (0/1/2) → Reply
-        # ============================================================
-        tier_emoji = {0: "✊", 1: "✋", 2: "🖐️"}.get(comment_data.get('tier'), "❓")
-        tier_num = comment_data.get('tier', '?')
-        comment_preview = (comment_data.get('text', '') or '')[:80].replace('\n', ' ')
-        reply_preview = (results.get('reply_text_posted', '') or '')[:80].replace('\n', ' ')
-
-        logger.info(f"[DAEMON] ═══════════════════════════════════════════════════════")
-        logger.info(f"[DAEMON] 💬 COMMENT: \"{comment_preview}{'...' if len(comment_data.get('text', '')) > 80 else ''}\"")
-        logger.info(f"[DAEMON]    Author: @{results.get('author_name', 'Unknown')} | Type: {tier_emoji} ({tier_num})")
-        logger.info(f"[DAEMON]    Actions: Like={results.get('like')} | Heart={results.get('heart')} | Reply={results.get('reply')}")
-        if results.get('reply') and reply_preview:
-            logger.info(f"[DAEMON] 🤖 REPLY: \"{reply_preview}{'...' if len(results.get('reply_text_posted', '')) > 80 else ''}\"")
-        logger.info(f"[DAEMON] ═══════════════════════════════════════════════════════")
-
-        # Final Log of the action plan state
+        # Capture per-individual dossier log ONLY for verified Delegates & FoundUps Members
+        if results.get("commenter_channel_id"):
+            try:
+                from modules.communication.video_comments.src.foundup_member_dossier import record_member_comment_event
+                record_member_comment_event(
+                    author_channel_id=results.get("commenter_channel_id"), author_name=results.get("author_name"),
+                    comment_text=comment_data.get("text", ""), dae_reply=results.get("reply_text_posted"),
+                    liked=bool(results.get("like")), hearted=bool(results.get("heart")),
+                    target_channel_id=self.target_channel_id, video_id=results.get("video_id"), session_id=self.session_id,
+                )
+            except Exception:
+                pass
         if self.action_debug:
             logger.info(f"[DAE-ENGAGE] Results for {results['author_name']}: L={results['like']} H={results['heart']} R={results['reply']} Type={results['commenter_type']}")
-            
         return results
 
     def get_comment_count(self) -> int:

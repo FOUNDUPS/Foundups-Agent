@@ -26,6 +26,7 @@ from . import quake_sound_announcer as _qsa
 from .quake_sound_announcer import (
     QuakeCalloutSpec,
     QuakeSoundAnnouncer,
+    _BLOCKED_SPEECH_SUBSTRINGS,
     sanitize_handle_for_speech,
 )
 
@@ -121,13 +122,16 @@ def reset_troll_roaster_state() -> None:
         _LAST_CALLER_TS.clear()
 
 
-def sanitize_chat_target(raw_target: str) -> str:
-    """Return a clean, single-line `@`-stripped display handle safe for LiveChat."""
+def sanitize_chat_target(raw_target: str, fallback: str = "Camper") -> str:
+    """Return a clean, single-line `@`-stripped display handle safe for public LiveChat."""
     cleaned = re.sub(r"https?://\S+|www\.\S+", "", str(raw_target or ""), flags=re.IGNORECASE)
+    cleaned = re.sub(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069`]+", " ", cleaned)
     cleaned = cleaned.lstrip("@").strip()
-    cleaned = re.sub(r"[\r\n\t`]+", " ", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()[:32].strip()
-    return cleaned or "Troll"
+    compact_key = re.sub(r"[^a-z0-9]", "", cleaned.lower())
+    if not cleaned or any(bad in compact_key for bad in _BLOCKED_SPEECH_SUBSTRINGS):
+        return fallback
+    return cleaned
 
 
 def is_authorized_to_troll(role: str, is_member: bool) -> bool:

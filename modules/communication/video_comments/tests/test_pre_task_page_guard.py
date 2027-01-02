@@ -403,3 +403,36 @@ def test_ensure_cps_channel_ready_recovers_oops_and_refuses_unrecovered_oops(
 
     monkeypatch.setattr(tas_mod, "TarsAccountSwapper", _OkSwapper)
     assert ensure_cps_channel_ready(drv_ok, "hornethunter", hornet_id, "short") is True
+
+
+def test_swap_to_returns_false_when_step4_swap_complete_detects_oops(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    foundups_id = "UCSNTUXjAgpd4sgWYP0xoJgw"
+    drv = _FakeTabDriver(
+        {"h0": "https://studio.youtube.com/channel/UCVSmg5aOhP4tnQ9KFUg97qA"},
+        active_handle="h0",
+        active_channel_id="UCVSmg5aOhP4tnQ9KFUg97qA",
+    )
+    swapper = _make_swapper(drv, monkeypatch)
+
+    async def _ok(*_a, **_k) -> bool:
+        return True
+
+    async def _nav_sets_oops(target: str, comments: bool) -> None:
+        url = f"https://studio.youtube.com/channel/{foundups_id}/videos/short"
+        drv.tabs["h0"] = url
+        drv.active_channel_id = foundups_id
+
+    async def _access_after_nav(*_a, **_k) -> bool:
+        return drv.active_channel_id == foundups_id
+
+    swapper.click_avatar = _ok
+    swapper.click_switch_account = _ok
+    swapper.select_account = _ok
+    swapper._navigate_to_target_surface = _nav_sets_oops
+    swapper._ensure_target_access = _access_after_nav
+    # Simulate sudden OOPS overlay appearing right as step4_swap_complete runs
+    drv.oops_urls.add(f"https://studio.youtube.com/channel/{foundups_id}/videos/short")
+
+    assert asyncio.run(swapper.swap_to("FoundUps", navigate_to_comments=False)) is False

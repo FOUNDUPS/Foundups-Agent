@@ -20,6 +20,8 @@ import logging
 from typing import Optional
 
 from .game_manager import get_game_manager
+from .mind_game_announcer import announce_game_challenge
+from .obs_detector import is_game_allowed_for_obs_state, is_obs_running
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +90,12 @@ def route_livechat_game_command(
     gm = get_game_manager()
 
     if head == "games":
+        if not is_obs_running():
+            return (
+                f"{mention} 🎮 0102 MIND & DUKE VOICE ARCADE (📺 OBS OFFLINE -> Text & Mind Games Active): "
+                "/chess [e2e4|ai|mind|remove] • /checkers [b3c4|ai|mind|remove] • "
+                "/ttt [1-9|ai] • /nim [1-3|ai] • /rps [rock|paper|scissors] ✊✋🖐️"
+            )
         return (
             f"{mention} 🎮 0102 MIND & BLOOD ARCADE (2P or `ai` vs 0102 + Duke/Quake Voice): "
             "/chess [e2e4|ai|mind|remove] • /checkers [b3c4|ai|mind|remove] • /c4 [1-7|ai] • "
@@ -113,7 +121,7 @@ def route_livechat_game_command(
 
     if head == "mind":
         gtype = _CMD_TO_GAMETYPE.get(arg_low)
-        res = gm.get_mind_board(username, game_type=gtype)
+        res = gm.get_mind_board(username, game_type=gtype, user_id=user_id)
         return f"{mention} {res['message']} ✊✋🖐️"
 
     if head == "resign":
@@ -130,6 +138,9 @@ def route_livechat_game_command(
     if gtype is None:
         return None
     icon = _ICONS.get(gtype, "🎮")
+    obs_ok, obs_msg = is_game_allowed_for_obs_state(gtype)
+    if not obs_ok:
+        return f"{mention} {obs_msg} ✊✋🖐️"
 
     if not arg:
         res = gm.join_game(gtype, username, user_id)
@@ -148,7 +159,7 @@ def route_livechat_game_command(
         return f"{mention} {icon} {res['message']} ✊✋🖐️"
 
     if arg_low in {"mind", "pieces", "coords"}:
-        res = gm.get_mind_board(username, game_type=gtype)
+        res = gm.get_mind_board(username, game_type=gtype, user_id=user_id)
         return f"{mention} {icon} {res['message']} ✊✋🖐️"
 
     if arg_low == "resign":
@@ -164,7 +175,11 @@ def route_livechat_game_command(
         if res["status"] == "waiting":
             target = arg.lstrip("@")
             cmd = "/c4" if gtype == "connect4" else f"/{gtype}"
-            return f"{mention} {icon} CHALLENGED @{target} to MIND {gtype.upper()}! @{target} type {cmd} to accept! ✊✋🖐️"
+            announce_game_challenge(gtype, username, target, announcer=gm._voice_announcer)
+            return (
+                f"{mention} {icon} CHALLENGED @{target} to {gtype.upper()}! "
+                f"@{target} type {cmd} to accept — or are you scared?! ✊✋🖐️"
+            )
         return f"{mention} {icon} {res['message']} ✊✋🖐️"
 
     res = gm.make_move(username, user_id, arg, game_type=gtype)

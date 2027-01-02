@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import time
 from typing import Any, Dict, Optional
 from urllib.parse import urlsplit
 
@@ -302,7 +304,10 @@ async def verify_tars_step_not_oops(swapper: Any, step_name: str, expected_state
         logger.warning("[TARS-SWAP] Permission OOPS screen detected during %s (expected %r)", step_name, expected_state)
     if getattr(swapper, "ui_tars_verify", False) and getattr(swapper, "_ui_tars", None):
         try:
-            screenshot = await swapper._ui_tars.capture_screenshot()
+            try:
+                screenshot = await swapper._ui_tars.capture_screenshot(driver=swapper.driver)
+            except TypeError:
+                screenshot = await swapper._ui_tars.capture_screenshot()
             logger.info("[TARS-SWAP] Captured screenshot for %s: %s (expecting %r)", step_name, screenshot.path, expected_state)
         except Exception as err:
             logger.warning("[TARS-SWAP] Verification capture failed for %s: %s", step_name, err)
@@ -385,3 +390,62 @@ def ensure_cps_channel_ready(
     except Exception as exc:
         logger.warning("[CPS] OOPS/account recovery failed for %s: %s", channel_key, exc)
         return False
+
+
+def recover_oops_and_prioritize_active_channel(
+    driver: Any, channels: list, *, sleep_sec: float = 2.5
+) -> list:
+    """Click `Return to Studio` if on OOPS, inspect the active signed-in channel, and sort it FIRST.
+
+    Implements 012's data-driven rule: click Return to Studio -> Look -> work the active channel first
+    instead of forcing needless account switches across `?sttick=0` URLs.
+    """
+    if driver is None or not channels:
+        return list(channels)
+    focus_best_studio_or_youtube_handle(driver)
+    if is_strict_dom_oops_page(driver):
+        try:
+            clicked = bool(driver.execute_script(
+                "const btns=[...document.querySelectorAll('a.button.tonal, a, button, [role=\"button\"]')];"
+                "for(const el of btns){"
+                "  const t=(el.textContent||'').trim().toLowerCase();"
+                "  if(t.includes('return to studio')||t.includes('go to studio')){el.click();return true;}"
+                "}"
+                "return false;"
+            ))
+            if clicked:
+                logger.info("[TARS-PRECHECK] Clicked 'Return to Studio' on OOPS screen -> aligning to active account")
+                if "PYTEST_CURRENT_TEST" not in os.environ and sleep_sec > 0:
+                    time.sleep(sleep_sec)
+        except Exception as exc:
+            logger.debug("[TARS-PRECHECK] Return to Studio click skipped: %s", exc)
+
+    active_cid = read_strict_native_channel_id(driver)
+    if not active_cid:
+        return list(channels)
+
+    id_by_key: Dict[str, str] = {}
+    try:
+        from modules.infrastructure.shared_utilities.youtube_channel_registry import get_channels_readonly
+        for ch in get_channels_readonly():
+            k = str(ch.get("key") or "").strip().lower()
+            cid = str(ch.get("id") or "").strip()
+            if k and cid:
+                id_by_key[k] = cid
+    except Exception:
+        pass
+
+    front, rest = [], []
+    for item in channels:
+        item_cid = None
+        if isinstance(item, tuple) and len(item) >= 2:
+            item_cid = str(item[1] or "").strip()
+        elif isinstance(item, str):
+            item_cid = id_by_key.get(item.strip().lower())
+        if item_cid and item_cid == active_cid:
+            front.append(item)
+        else:
+            rest.append(item)
+    if front and front[0] != channels[0]:
+        logger.info("[TARS-PRECHECK] Data-driven active-channel-first reorder: %s moved to front (cid=%s)", front[0], active_cid)
+    return front + rest

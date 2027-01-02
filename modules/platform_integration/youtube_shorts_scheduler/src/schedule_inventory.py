@@ -17,8 +17,6 @@ _DATE = re.compile(r"\b([A-Za-z]{3,9}\s+\d{1,2},\s+\d{4})\b")
 _TIME = re.compile(r"\b(\d{1,2}:\d{2}\s*[AP]M)\b", re.I)
 
 # One read binds rows, applied chips, native receiving channel and URL together.
-# These selectors are grounded in the existing DOM/CPS/Skillz owners. Offline
-# fixtures qualify the contract; installed browser selectors still need live QA.
 _SHADOW_QUERY_SCRIPT = r"""
 const visible = el => !!el && !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
 // Same open-shadow traversal as the existing shadow_dom_finder/Skillz owner;
@@ -689,9 +687,11 @@ return {
         const date = first(row, 'div.tablecell-date');
         const views = first(row, 'div.tablecell-views, .cell-body.tablecell-views');
         const restrictions = first(row, 'div.tablecell-restrictions, .cell-body.tablecell-restrictions');
+        const desc = first(row, '#description, .description, div.description');
         return {
             video_id: match ? match[1] : '',
             title: link ? (link.textContent || '').trim() : '',
+            description_text: desc ? (desc.innerText || desc.textContent || '').trim() : '',
             schedule_text: visibility ? (visibility.innerText || visibility.textContent || '').trim() : '',
             date_text: date ? (date.innerText || date.textContent || '').trim() : '',
             date_label: date ? [date.getAttribute('aria-label'), date.getAttribute('title')].filter(Boolean).join('\n') : '',

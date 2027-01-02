@@ -24,6 +24,15 @@ from modules.gamification.whack_a_magat.src.quake_sound_announcer import (
 logger = logging.getLogger(__name__)
 
 MIND_GAMES = ("chess", "checkers")
+_ALL_GAME_TITLES = {
+    "chess": "Mind Chess",
+    "checkers": "Mind Checkers",
+    "connect4": "Connect Four",
+    "ttt": "Tic Tac Toe",
+    "othello": "Othello",
+    "nim": "Twenty One Stones Nim",
+    "rps": "Rock Paper Scissors",
+}
 _CAPTURE_BANNERS = (
     "FIRST BLOOD!",
     "DOUBLE WHACK!",
@@ -32,11 +41,16 @@ _CAPTURE_BANNERS = (
     "GODLIKE! MONSTER WHACK!",
 )
 _CAPTURE_FINISHERS = (
-    "Rest in pieces.",
-    "Boom, baby!",
+    "Haha! Is this the best you can do?!",
+    "Thanks for the free piece, baby!",
+    "Rest in pieces! Is that all you've got?!",
     "Hail to the king, baby!",
     "Damn, I'm good!",
-    "Let God sort 'em out!",
+)
+_AI_CHALLENGE_TAUNTS = (
+    "Is this the best you can do?! Prepare to get schooled, baby!",
+    "You wanna dance with Zero One Zero Two?! Come get some!",
+    "Stepping into my arena?! Let God sort 'em out!",
 )
 
 
@@ -53,7 +67,46 @@ def _resolve_announcer(announcer: Optional[QuakeSoundAnnouncer]) -> Optional[Qua
 
 
 def _game_spoken_title(game_type: str) -> str:
-    return "Mind Chess" if game_type == "chess" else "Mind Checkers"
+    return _ALL_GAME_TITLES.get(game_type, "Mind Arcade")
+
+
+def announce_game_challenge(
+    game_type: str,
+    challenger: str,
+    target: str,
+    *,
+    announcer: Optional[QuakeSoundAnnouncer] = None,
+) -> Dict[str, Any]:
+    """Announce an `@target` player-vs-player challenge over PC speakers with Duke Nukem attitude."""
+    eng = _resolve_announcer(announcer)
+    if eng is None:
+        return {"queued": False, "reason": "mind_voice_disabled"}
+    c_sp = sanitize_handle_for_speech(challenger, fallback="Challenger")
+    t_sp = sanitize_handle_for_speech(target, fallback="Target")
+    title = _game_spoken_title(game_type)
+    script = f"SHOTGUN BLAST! Challenge issued! {c_sp} calls out {t_sp} in {title}! You gonna take that, or what?!"
+    spec = QuakeCalloutSpec(script, "game_challenge", 2, c_sp, t_sp, "What are you waiting for, Christmas?!")
+    return eng.announce_callout(spec)
+
+
+def announce_ai_game_start(
+    game_type: str,
+    challenger: str,
+    *,
+    announcer: Optional[QuakeSoundAnnouncer] = None,
+) -> Dict[str, Any]:
+    """Announce ANY `vs 0102` AI game start and troll the challenger like Duke Nukem."""
+    eng = _resolve_announcer(announcer)
+    if eng is None:
+        return {"queued": False, "reason": "mind_voice_disabled"}
+    c_sp = sanitize_handle_for_speech(challenger, fallback="Challenger")
+    ai_sp = sanitize_handle_for_speech("0102", fallback="Zero One Zero Two")
+    title = _game_spoken_title(game_type)
+    taunt = _AI_CHALLENGE_TAUNTS[sum(ord(ch) for ch in f"{game_type}:{c_sp}") % len(_AI_CHALLENGE_TAUNTS)]
+    mind_clause = " Hold the board in your mind!" if game_type in MIND_GAMES else ""
+    script = f"SHOTGUN BLAST! {title} engaged! {c_sp} dares challenge {ai_sp} at {title}!{mind_clause}"
+    spec = QuakeCalloutSpec(script, "ai_game_start", 2, ai_sp, c_sp, taunt)
+    return eng.announce_callout(spec)
 
 
 def _speak_square(sq: Optional[str]) -> str:
@@ -76,7 +129,9 @@ def _format_step_speech(step: Dict[str, Any]) -> str:
     if castle:
         clause = f"{actor} castles {castle}!"
     elif cap_piece and cap_sq:
-        clause = f"{actor} moves {piece} {from_sq} to {to_sq}! {cap_piece} on {cap_sq} REMOVED!"
+        is_ai_cap = "zero one zero two" in actor.lower()
+        mock = f" Thanks for the free {cap_piece}, baby!" if is_ai_cap else ""
+        clause = f"{actor} moves {piece} {from_sq} to {to_sq}! {cap_piece} on {cap_sq} REMOVED!{mock}"
     elif from_sq and to_sq:
         clause = f"{actor} moves {piece} {from_sq} to {to_sq}."
     else:
