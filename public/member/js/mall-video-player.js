@@ -75,6 +75,7 @@
   var inline = false;
   var floating = false;
   var floatingLandscapeQuery = null;
+  var floatingDesktopQuery = null;
   var theater = false;
   var wikitube = false;
   var tucked = false;
@@ -559,7 +560,10 @@
     var isLandscapeCompact = floatingLandscapeQuery
       ? floatingLandscapeQuery.matches
       : window.innerWidth > window.innerHeight && window.innerHeight <= 500;
-    if (!wrapper || isLandscapeCompact) {
+    var isDesktopOverlay = floatingDesktopQuery
+      ? floatingDesktopQuery.matches
+      : window.innerWidth >= 900 && window.innerHeight > 500;
+    if (!wrapper || isLandscapeCompact || isDesktopOverlay) {
       root.style.setProperty('--floating-player-clearance', '0px');
       return;
     }
@@ -782,6 +786,10 @@
     if (typeof window.matchMedia === 'function') {
       floatingLandscapeQuery = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
       floatingLandscapeQuery.addEventListener('change', function () {
+        if (isOpen && (floating || theater)) syncFloatingGeometry();
+      });
+      floatingDesktopQuery = window.matchMedia('(min-width: 900px) and (min-height: 501px)');
+      floatingDesktopQuery.addEventListener('change', function () {
         if (isOpen && (floating || theater)) syncFloatingGeometry();
       });
     }

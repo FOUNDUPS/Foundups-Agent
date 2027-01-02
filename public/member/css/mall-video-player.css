@@ -503,6 +503,24 @@
   width: auto;
 }
 
+/* On PC / desktop viewports, float a larger 16:9 video cleanly over the Mall
+   without pushing the grid down; preserve compact phone portrait and 844x390
+   landscape-phone dimensions below this breakpoint. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .video-player-fullscreen.video-player-floating,
+  .video-player-fullscreen.video-player-floating.has-floating-position {
+    max-width: none;
+    width: min(clamp(32rem, 46vw, 50rem), calc(100vw - 2rem));
+  }
+
+  .video-player-fullscreen.video-player-floating .video-player-stage {
+    height: auto;
+    aspect-ratio: 16 / 9;
+    min-height: 260px;
+    max-height: min(62vh, 460px);
+  }
+}
+
 .video-player-floating [data-action="save"],
 .video-player-floating [data-action="share"],
 .video-player-floating [data-action="more"] {
@@ -529,6 +547,7 @@
   width: 42px;
   height: var(--floating-height, 224px);
   min-height: 200px;
+  max-height: 240px;
   padding: 0.5rem 0.25rem;
   border: 1px solid rgba(214, 189, 248, 0.55);
   border-right: 0;

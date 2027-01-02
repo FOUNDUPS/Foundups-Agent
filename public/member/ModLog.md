@@ -1,5 +1,11 @@
 # Member Area Module Change Log
 
+## 2026-12-17 — Desktop floating player overlay & larger PC stage (`fix/desktop-floating-player-overlay-size`)
+
+- Expanded `.video-player-fullscreen.video-player-floating` (and `.has-floating-position`) inside `@media (min-width: 900px) and (min-height: 501px)` in `public/member/css/mall-video-player.css` to `width: min(clamp(32rem, 46vw, 50rem), calc(100vw - 2rem))` with a 16:9 stage (`min-height: 260px`, `max-height: min(62vh, 460px)`), while capping `.video-player-tuck-handle` at `max-height: 240px` and keeping mobile portrait (`25rem`, `clamp(200px, 54vw, 228px)`) and compact landscape (`24rem`, `<= 500px` height) unchanged.
+- Added `floatingDesktopQuery` (`(min-width: 900px) and (min-height: 501px)`) to `syncFloatingGeometry()` in `public/member/js/mall-video-player.js` so PC viewports keep `--floating-player-clearance: 0px` and let the floating video sit directly over the Mall tile grid while preserving positive grid clearance on portrait phones.
+- Added `TestDesktopFloatingPlayerOverlay` regression coverage in `public/member/tests/test_video_mall_field_runtime.py`. WSP 15/22/50/97.
+
 ## 2026-12-14 — Authenticated spoken Red Dog private member Mall creation (`MALL-REDDOG-MEMBER-CREATE-20261208`)
 
 - Extended `public/member/js/mall-tile-field.js` with session-bound private member Mall creation (`setAuthenticatedMemberSession`, `getAuthenticatedMemberSession`, `parseMemberMallSpokenIntent`, `requestMemberMallCreate`, `confirmMemberMallCreate`, `cancelMemberMallCreate`, `getPendingMemberMallRequest`, `getMemberMalls`, `openMemberMall`, `returnToCaller`) and `member_mall` scope filtering + banner/return button rendering, preserving `hpc` / `foundup_registry.json` (`parent_foundup_id: "hpc"`, `civic_parent_lineage: ["voteballots", "hpc"]`) without mutating HPC.
