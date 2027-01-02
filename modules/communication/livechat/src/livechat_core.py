@@ -416,9 +416,10 @@ class LiveChatCore:
         
         # Send message FIRST (before recording success); recheck destination snapshot after throttle sleep
         dest_snap = getattr(message_text, 'destination_snapshot', None)
+        sender_cur = getattr(self, 'chat_sender', None)
         cur_dest = (
-            (getattr(self.chat_sender, 'live_chat_id', None), getattr(self.chat_sender, 'bot_channel_id', None))
-            if self.chat_sender is not None else (self.live_chat_id, self.bot_channel_id)
+            (getattr(sender_cur, 'live_chat_id', None), getattr(sender_cur, 'bot_channel_id', None))
+            if sender_cur is not None else (getattr(self, 'live_chat_id', None), getattr(self, 'bot_channel_id', None))
         )
         if dest_snap is not None and dest_snap != cur_dest:
             logger.info('[LIVECHAT] Send suppressed: destination changed during throttling')
@@ -688,7 +689,7 @@ class LiveChatCore:
                     self.bot_channel_id = sender.bot_channel_id
             conversation_destination = (
                 (getattr(sender, 'live_chat_id', None), getattr(sender, 'bot_channel_id', None))
-                if sender is not None else (self.live_chat_id, self.bot_channel_id)
+                if sender is not None else (getattr(self, 'live_chat_id', None), getattr(self, 'bot_channel_id', None))
             )
             response = await self.message_processor.generate_response(processed)
             if response and processed.get('response_type') == 'conversation':

@@ -1,3 +1,7 @@
+## 2027-01-02 — PR #2682 `livechat_core.py` stub attribute guard runtime digest sync (`GEOZE-ONBOARD-20261212#CHAT-MUD`)
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`17aff33a6e67cdc9f362c9257f77fcfc71dfb7f8a1d0173029de018c956482ec`) in `backend_compatibility_constants.js` (`1600` runtime files) after guarding `getattr(self, 'live_chat_id', None)` and `getattr(self, 'bot_channel_id', None)` for `object.__new__(LiveChatCore)` stubs in `livechat_core.py`. WSP 11, 22, 50, 62, 71, 97.
+
 ## 2027-01-02 — `!GEOZE` Blood v0.0.26 WASM RuneQuest MUD, `games/geoze/` Micro-Biosphere & Free-AI NPC AutoResearcher runtime digest sync (`GEOZE-ONBOARD-20261212#CHAT-MUD`)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`4937e55401357fd7c4cf99992c8c8cf537538a5a595c3b868a77a86b94d6d213`) and `MAX_RUNTIME_FILES` (`1591 -> 1600`) in `backend_compatibility_constants.js` after adding `modules/gamification/games/src/{geoze_mud_db,geoze_mud_formatter,geoze_mud_kernel}.py` and `modules/gamification/games/geoze/{__init__,src/__init__,src/combat_companion,src/npc_agents,src/npc_autoresearch,src/world_lore}.py` and updating `blood_games_bridge.py`, `livechat_game_router.py`, `command_handler.py`, `message_processor.py`, and `livechat_core.py`. WSP 3, 11, 15, 22, 48, 49, 50, 62, 71, 77, 78, 84, 97.

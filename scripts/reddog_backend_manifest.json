@@ -2015,7 +2015,7 @@
     "modules/communication/livechat/src/holiday_awareness.py": "fe05a98b6bb5ad42197bccea59b8aeb27c6581166ecdbe9f5960ddd0e4a7b802",
     "modules/communication/livechat/src/intelligent_livechat_reply.py": "9039187101d6fba521e94f27af4a5f336a683ddb9201661fd6a76a6e1e58c181",
     "modules/communication/livechat/src/intelligent_throttle_manager.py": "a7fe6778c2294d1b4e405fad2b9cb9fb0d6b60dc9f82799dc8caf9e4dfa2df95",
-    "modules/communication/livechat/src/livechat_core.py": "35e5785a9e7bcc93047cf69744f6bb194269cd2ab36bd1d55b462e203af24f41",
+    "modules/communication/livechat/src/livechat_core.py": "e3425411ddf6e9b559d330e1a3ecaa67577b0d8839cf7033da345e64f9ff807a",
     "modules/communication/livechat/src/llm_bypass_engine.py": "2d33af67834866614cffd1563b2218c611e68df23e4279a59256548670fa979f",
     "modules/communication/livechat/src/llm_integration.py": "612385cb9534e98a87f0fce202f5ebb45691fd3e3b7a3261476c62dee63c0e1c",
     "modules/communication/livechat/src/m2j_handler.py": "fd47d3307168417b3db81456013c7ae6c9e5cac7d3fa3299a3be5ea4c6bd09e1",
