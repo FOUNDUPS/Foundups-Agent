@@ -1,5 +1,9 @@
 # WSP Module ModLog: Shared Utilities
 
+## 2027-01-03 — Optional `YT_012_COMMENT_MAX_BREAK_SEC` Comment Cooldown Cap
+
+- Updated `O12DigitalTwinPacer.get_active_cooldown(..., surface="comments")` in `delay_utils.py` to support optional `YT_012_COMMENT_MAX_BREAK_SEC` capping from `on_break_started_at` so Always-On `YT_WSP15_COMMENTS_FIRST=true` loops re-check YouTube Studio comment inboxes on a bounded cadence without mutating default offline break distributions. WSP 15, 22, 50, 62, 91, 97.
+
 ## 2027-01-02 — `Antifa FM` 8/Day Default Cadence & Per-Channel `shorts.pipe_target` Normalization
 
 - Updated `DEFAULT_CHANNELS` and `_normalize_channel` in `youtube_channel_registry.py` so `antifafm` defaults to `8/day` (`max_per_day: 8`, `pipe_target: 48`, 2h US-ET slots) and registry `shorts.pipe_target` values propagate cleanly to scheduler horizon checks. WSP 15, 22, 50, 84, 97.

@@ -777,8 +777,8 @@ class TarsAccountSwapper:
                 logger.error(f"[TARS-SWAP] Failed to reach {target} comments page with access")
                 return False
         
-        # UI-TARS verify: Final verification - fail closed if OOPS permission screen remains visible
-        if not await self._verify_step("step4_swap_complete", f"YouTube Studio comments inbox for {target} channel"):
+        surface_label = "comments" if navigate_to_comments else "Studio shorts/content"
+        if not await self._verify_step("step4_swap_complete", f"YouTube {surface_label} for {target} channel"):
             logger.error(f"[TARS-SWAP] Final step4 verification failed for {target} (OOPS detected)")
             return False
 
@@ -786,11 +786,11 @@ class TarsAccountSwapper:
         try:
             final_url = self.driver.current_url
             final_id = await self._detect_current_channel_id()
-            logger.info(f"[TARS-SWAP] 🚀 Successfully transitioned to {target} comments.")
+            logger.info(f"[TARS-SWAP] 🚀 Successfully transitioned to {target} {surface_label}.")
             logger.info(f"[TARS-SWAP] Final URL: {final_url}")
             logger.info(f"[TARS-SWAP] Final channel ID: {final_id} (expected: {target_id})")
         except Exception as log_err:
-            logger.info(f"[TARS-SWAP] 🚀 Successfully transitioned to {target} comments (final state logging failed: {log_err})")
+            logger.info(f"[TARS-SWAP] 🚀 Successfully transitioned to {target} {surface_label} (final state logging failed: {log_err})")
         return True
 
 async def main():

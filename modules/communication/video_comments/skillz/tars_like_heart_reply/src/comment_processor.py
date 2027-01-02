@@ -146,7 +146,8 @@ class CommentProcessor:
     CONTEXTUAL_PROVIDERS = frozenset({"lm_studio", "openrouter"})
     CONTEXTUAL_SKILLS = frozenset({"skill_1", "skill_1_sub", "skill_2", "skill_3"})
     CONTEXTUAL_STRATEGIES = frozenset({
-        "skill_0:grok_greeting", "skill_0:contextual_mockery",
+        "skill_0:grok_greeting", "skill_0:contextual_mockery", "skill_0:whack_a_maga_fallback",
+        "skill_2:member_delegate_appreciation",
         "gemma_emoji:heuristic_love", "gemma_emoji:heuristic_funny",
         "gemma_emoji:heuristic_positive", "gemma_emoji:gemma_celebration",
         "gemma_emoji:gemma_love", "gemma_emoji:gemma_funny",
@@ -1023,36 +1024,11 @@ class CommentProcessor:
              logger.info("[OCCAM] Mode active via Environment Variable - All AI layers will fallback if slow.")
 
         # Phase 0.5: Moderator / Delegate / FoundUps Member Detection
-        mod_author_hint = comment_data.get('author_name') or comment_data.get('author_handle')
-        _dossier_role = None
-        if self.check_moderators and comment_data.get('channel_id'):
-            try:
-                from modules.communication.video_comments.src.foundup_member_dossier import classify_foundup_member_or_delegate
-                _dossier_role = classify_foundup_member_or_delegate(comment_data.get('channel_id'))
-            except Exception:
-                _dossier_role = None
-        if _dossier_role is not None:
-            self.stats['moderators_detected'] += 1
-            results['moderator_detected'] = True
-            results['moderator_name'] = mod_author_hint or comment_data.get('channel_id')
-            results['foundups_role'] = _dossier_role['foundups_role']
-            comment_data['is_mod'] = True
-        elif self.check_moderators and self.mod_lookup and (comment_data.get('channel_id') or mod_author_hint):
-            channel_id = comment_data.get('channel_id')
-            try:
-                is_active_mod, mod_name = self.mod_lookup.is_active_moderator(channel_id, activity_window_minutes=10, username=mod_author_hint)
-            except TypeError:
-                is_active_mod, mod_name = self.mod_lookup.is_active_moderator(channel_id or mod_author_hint, activity_window_minutes=10)
-            if is_active_mod:
-                logger.info(f"[MOD-DETECT] [POSTER-LOOKUP] 🔍 Verified in DB: @{mod_name} (MODERATOR)")
-                self.stats['moderators_detected'] += 1
-                results['moderator_detected'] = True
-                results['moderator_name'] = mod_name
-                comment_data['is_mod'] = True
-            else:
-                results['moderator_detected'] = False
-        else:
-            results['moderator_detected'] = False
+        from modules.communication.video_comments.src.m2j_comment_triage import (
+            resolve_row_member_and_role,
+            untoggle_mistaken_troll_like,
+        )
+        _dossier_role = resolve_row_member_and_role(self, comment_data, results)
 
         # Detect whether DOM comment threads are accessible (YouTube Studio often uses shadow DOM)
         dom_threads_accessible = self.get_comment_count() > 0
@@ -1093,7 +1069,7 @@ class CommentProcessor:
                     return generator.classify_commenter(
                         author_name=comment_data.get('author_name', ''),
                         comment_text=comment_data.get('text', ''),
-                        author_channel_id=comment_data.get('channel_id'),
+                        author_channel_id=results.get('commenter_channel_id') or comment_data.get('channel_id'),
                         is_mod=comment_data.get('is_mod', False) or bool(results.get('moderator_detected')),
                         is_subscriber=comment_data.get('is_subscriber', False),
                     )
@@ -1120,6 +1096,7 @@ class CommentProcessor:
 
                 if tier == 0:
                     # TROLLS (0✊): NEVER reward with Like or Heart; use Reply as educational/troll opportunity!
+                    comment_data['is_hostile_troll'] = True
                     if do_like:
                         do_like = False
                         action_plan["like"]["intended"] = False
@@ -1128,8 +1105,10 @@ class CommentProcessor:
                         do_heart = False
                         action_plan["heart"]["intended"] = False
                         action_plan["heart"]["reason"] = "troll_no_heart"
+                    await untoggle_mistaken_troll_like(self, comment_idx, dom_threads_accessible, results)
                     logger.info("  [PRE-EVAL] ✊ Troll detected -> Suppressing LIKE & HEART; keeping REPLY opportunity active")
                 elif tier == 2:
+                    comment_data['foundups_member_or_delegate'] = bool(_dossier_role or results.get('moderator_detected') or comment_data.get('is_mod'))
                     deterministic_like = True
                     deterministic_heart = True
                 else:
@@ -1436,7 +1415,7 @@ class CommentProcessor:
                         return generator.classify_commenter(
                             author_name=comment_data.get('author_name', ''),
                             comment_text=comment_data.get('text', ''),
-                            author_channel_id=comment_data.get('channel_id'),
+                            author_channel_id=comment_data.get('_resolved_author_channel_id') or comment_data.get('channel_id'),
                             is_mod=comment_data.get('is_mod', False),
                             is_subscriber=comment_data.get('is_subscriber', False)
                         )
@@ -1815,7 +1794,7 @@ class CommentProcessor:
             **receipt_args,
             author_name=comment_data.get('author_name', ''),
             comment_text=comment_data.get('text', ''),
-            author_channel_id=comment_data.get('channel_id'),
+            author_channel_id=comment_data.get('_resolved_author_channel_id') or comment_data.get('channel_id'),
             is_mod=comment_data.get('is_mod', False),
             is_subscriber=comment_data.get('is_subscriber', False),
             published_time=comment_data.get('published_time'),

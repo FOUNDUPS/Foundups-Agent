@@ -1,5 +1,9 @@
 # video_comments TestModLog
 
+## 2027-01-03 — Move2Japan zero-work break prevention, Polymer Member/Delegate `UC...` resolution & hostile troll mockery
+
+Extended `tests/test_foundup_member_dossier_and_012_takeover.py` (`7` offline cases) covering zero-comment / unfinished-inbox `CommentEngagementDAE._should_take_break` suppression, `YT_012_COMMENT_MAX_BREAK_SEC` comment-surface cooldown capping, Node VM Polymer `__data` `polymer_author_channel_id` extraction (preserving sealed `channel_id=None` on `@handle` anchors), unambiguous `resolve_member_channel_id` handle-to-`UC` mapping for 012's 54 Members/Delegates, `@DeusVult85` (`"Gay af. White guilt cringe."`) `0✊ MAGA_TROLL` classification, and online/offline Tier-0 mockery + Tier-2 Member appreciation review approval. WSP 5, 15, 22, 62, 73, 97.
+
 ## 2027-01-02 — Edge/UI-TARS pre-task page guard, off-domain startup alignment & 3m discovery cap
 
 Added `tests/test_pre_task_page_guard.py` (`8` offline cases) covering parsed-hostname URL classification and query/path substring-spoofing resistance (`antigravity.com`, `ntp.msn.com`, `edge://newtab`, Google auth/challenge `/sorry`), multi-tab `studio.youtube.com` handle selection without destructive tab closure, channel-neutral `https://studio.youtube.com/` pre-landing + `antifaFM -> FoundUps` `navigate_to_comments=False` `/videos/short` switching, OOPS recovery to `/videos/short`, fail-closed auth/challenge holds in both `TarsAccountSwapper` and `MultiChannelCoordinator._run_edge_engagement`, and `180s` daytime `surface="discovery"` cooldown inheritance cap. WSP 5, 15, 22, 62, 97.
