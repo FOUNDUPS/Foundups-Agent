@@ -41,6 +41,7 @@ _CODE_TO_UNICODE = {
 _PROMO_CHAR_TO_CODE = {"n": 2, "b": 3, "r": 4, "q": 5}
 _PROMO_CODE_TO_SAN = {2: "N", 3: "B", 4: "R", 5: "Q"}
 _PT_TO_SAN = {2: "N", 3: "B", 4: "R", 5: "Q", 6: "K"}
+_PT_TO_NAME = {1: "Pawn", 2: "Knight", 3: "Bishop", 4: "Rook", 5: "Queen", 6: "King"}
 
 
 def sq_to_name(sq: int) -> str:
@@ -221,6 +222,17 @@ class ChessEngine:
             return {"valid": False, "error": "Move rejected by Blood chess kernel"}
 
         applied = py_try_apply_chess_move(board, bool(side), castling, ep_sq, halfmove, f, t, pr)
+        moving_pt = board[f] & 7
+        from_name, to_name = sq_to_name(f), sq_to_name(t)
+        is_ep = applied["special"] == SPECIAL_EN_PASSANT
+        cap_code = applied["captured"]
+        cap_piece = "Pawn" if is_ep else (_PT_TO_NAME.get(cap_code & 7) if cap_code else None)
+        cap_sq = sq_to_name((f // 8) * 8 + (t % 8)) if is_ep else (to_name if cap_code else None)
+        castle_side = (
+            "kingside" if applied["special"] == SPECIAL_CASTLE_K
+            else ("queenside" if applied["special"] == SPECIAL_CASTLE_Q else None)
+        )
+        promo_name = _PT_TO_NAME.get(applied["eff_promo"] or pr) if (applied["special"] == SPECIAL_PROMOTION or pr) else None
         next_side = 1 - side
         next_full = fullmove + (1 if side == 1 else 0)
         new_fen = serialize_fen(
@@ -238,6 +250,13 @@ class ChessEngine:
             "board": new_fen,
             "move_uci": uci,
             "move_san": san + suffix,
+            "piece_name": _PT_TO_NAME.get(moving_pt, "Piece"),
+            "from_sq": from_name,
+            "to_sq": to_name,
+            "captured_piece": cap_piece,
+            "captured_sq": cap_sq,
+            "castle_side": castle_side,
+            "promoted_to": promo_name,
             "check": verdict["check"],
             "checkmate": verdict["checkmate"],
             "stalemate": verdict["stalemate"],
@@ -271,6 +290,28 @@ class ChessEngine:
             r_str = "".join(_CODE_TO_UNICODE.get(board[rank * 8 + f], "·") for f in range(8))
             top_ranks.append(f"{rank+1}:{r_str}")
         return f"Move {fullmove} ({'Black' if side else 'White'}) W:{w_cnt} B:{b_cnt} | " + " ".join(top_ranks)
+
+    def mind_board_summary(self, fen: str) -> str:
+        """Single-line blindfold Mind Chess piece-coordinate map for YouTube LiveChat."""
+        board, side, _, _, _, fullmove = parse_fen(fen)
+
+        def _fmt_side(is_blk: bool) -> str:
+            cbit = CHESS_COLOR_BLACK if is_blk else 0
+            majors: List[str] = []
+            pawns: List[str] = []
+            for pt_order, sym in ((6, "K"), (5, "Q"), (4, "R"), (3, "B"), (2, "N")):
+                sqs = [sq_to_name(i) for i, c in enumerate(board) if c and (c & CHESS_COLOR_BLACK) == cbit and (c & 7) == pt_order]
+                if sqs:
+                    majors.append(f"{sym}{','.join(sqs)}")
+            for i, c in enumerate(board):
+                if c and (c & CHESS_COLOR_BLACK) == cbit and (c & 7) == 1:
+                    pawns.append(sq_to_name(i))
+            if pawns:
+                majors.append(f"P({','.join(pawns)})" if len(pawns) <= 4 else f"P×{len(pawns)}")
+            return " ".join(majors) or "none"
+
+        turn_lbl = "Black" if side else "White"
+        return f"🧠 MIND CHESS M{fullmove} ({turn_lbl}) | W: {_fmt_side(False)} | B: {_fmt_side(True)}"
 
     def get_legal_moves(self, fen: str) -> List[str]:
         board, side, castling, ep_sq, halfmove, _ = parse_fen(fen)

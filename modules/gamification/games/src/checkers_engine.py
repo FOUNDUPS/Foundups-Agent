@@ -14,6 +14,7 @@ Move format: "a3b4" (from square to square)
 - Black starts at rows 6-8, moves down
 """
 import logging
+import re
 from typing import Dict, List, Tuple, Optional
 
 logger = logging.getLogger(__name__)
@@ -64,7 +65,11 @@ class CheckersEngine:
             Dict with: valid, board, no_pieces (win condition), error
         """
         board = self._string_to_board(board_str)
-        move_str = move_str.strip().lower()
+        raw_clean = move_str.strip().lower()
+        if re.fullmatch(r"[a-h][1-8][-x:][a-h][1-8]", raw_clean):
+            move_str = raw_clean[:2] + raw_clean[3:]
+        else:
+            move_str = raw_clean
 
         # Parse move
         if len(move_str) != 4:
@@ -111,15 +116,19 @@ class CheckersEngine:
             if not is_white and row_diff >= 0:
                 return {'valid': False, 'error': 'Black must move down (lower row)'}
 
+        from_sq = move_str[:2]
+        to_sq = move_str[2:4]
+        moving_piece_name = 'King' if is_king else 'Checker'
+        captured_piece_name: Optional[str] = None
+        captured_sq_name: Optional[str] = None
+
         # Simple move (1 diagonal)
         if abs(row_diff) == 1 and col_diff == 1:
-            # Valid simple move
             board[to_row][to_col] = piece
             board[from_row][from_col] = '.'
 
         # Jump (2 diagonal, must capture)
         elif abs(row_diff) == 2 and col_diff == 2:
-            # Check for piece to capture
             mid_row = (from_row + to_row) // 2
             mid_col = (from_col + to_col) // 2
             captured = board[mid_row][mid_col]
@@ -127,12 +136,12 @@ class CheckersEngine:
             if captured == '.':
                 return {'valid': False, 'error': 'Jump must capture a piece'}
 
-            # Can only capture opponent's piece
             captured_is_white = captured.lower() == 'w'
             if captured_is_white == is_white:
                 return {'valid': False, 'error': "Can't capture your own piece"}
 
-            # Execute jump
+            captured_piece_name = 'King' if captured.isupper() else 'Checker'
+            captured_sq_name = chr(ord('a') + mid_col) + str(mid_row + 1)
             board[to_row][to_col] = piece
             board[from_row][from_col] = '.'
             board[mid_row][mid_col] = '.'  # Remove captured piece
@@ -141,25 +150,43 @@ class CheckersEngine:
             return {'valid': False, 'error': 'Invalid move distance (1 or 2 diagonals)'}
 
         # Check for king promotion
+        crowned = False
         if is_white and to_row == 7:
             board[to_row][to_col] = 'W'
+            crowned = not is_king
         elif not is_white and to_row == 0:
             board[to_row][to_col] = 'B'
+            crowned = not is_king
 
-        # Check for win condition (opponent has no pieces)
+        new_board_str = self._board_to_string(board)
         white_pieces = sum(1 for row in board for c in row if c.lower() == 'w')
         black_pieces = sum(1 for row in board for c in row if c.lower() == 'b')
+        no_pieces = white_pieces == 0 or black_pieces == 0
+        opp_legal = [] if no_pieces else self.get_legal_moves(new_board_str, is_white_turn=(not is_white))
+        blocked_win = (not no_pieces) and (len(opp_legal) == 0)
+        sep = 'x' if captured_piece_name else '-'
+        san = f"{from_sq}{sep}{to_sq}" + ("=K" if crowned else "")
 
-        result = {
+        result: Dict = {
             'valid': True,
-            'board': self._board_to_string(board),
-            'no_pieces': white_pieces == 0 or black_pieces == 0
+            'board': new_board_str,
+            'move_san': san,
+            'piece_name': moving_piece_name,
+            'from_sq': from_sq,
+            'to_sq': to_sq,
+            'captured_piece': captured_piece_name,
+            'captured_sq': captured_sq_name,
+            'crowned_king': crowned,
+            'no_pieces': no_pieces,
+            'win': no_pieces or blocked_win,
         }
 
-        if white_pieces == 0:
+        if white_pieces == 0 or (blocked_win and not is_white):
             result['winner'] = 'black'
-        elif black_pieces == 0:
+            result['winner_slot'] = 'black'
+        elif black_pieces == 0 or (blocked_win and is_white):
             result['winner'] = 'white'
+            result['winner_slot'] = 'white'
 
         return result
 
@@ -189,6 +216,61 @@ class CheckersEngine:
     def _string_to_board(self, board_str: str) -> List[List[str]]:
         """Convert string to 2D board."""
         return [[board_str[row * 8 + col] for col in range(8)] for row in range(8)]
+
+    def compact_chat_board(self, board_str: str) -> str:
+        """Compact Mind Checkers piece & King tally for single-line YouTube chat."""
+        w_men = board_str.count('w')
+        w_kings = board_str.count('W')
+        b_men = board_str.count('b')
+        b_kings = board_str.count('B')
+        w_lbl = f"W:{w_men + w_kings}" + (f"({w_kings}K)" if w_kings else "")
+        b_lbl = f"B:{b_men + b_kings}" + (f"({b_kings}K)" if b_kings else "")
+        return f"🧠 {w_lbl} {b_lbl}"
+
+    def mind_board_summary(self, board_str: str) -> str:
+        """Single-line Mind Checkers square coordinate readout for blindfold play."""
+        board = self._string_to_board(board_str)
+        w_sqs: List[str] = []
+        b_sqs: List[str] = []
+        for row in range(8):
+            for col in range(8):
+                p = board[row][col]
+                if p == '.':
+                    continue
+                sq = chr(ord('a') + col) + str(row + 1) + ('K' if p.isupper() else '')
+                if p.lower() == 'w':
+                    w_sqs.append(sq)
+                else:
+                    b_sqs.append(sq)
+        w_txt = ','.join(w_sqs[:8]) + ('…' if len(w_sqs) > 8 else '')
+        b_txt = ','.join(b_sqs[:8]) + ('…' if len(b_sqs) > 8 else '')
+        return f"🧠 MIND CHECKERS | W({len(w_sqs)}): {w_txt or 'none'} | B({len(b_sqs)}): {b_txt or 'none'}"
+
+    def pick_ai_move(self, board_str: str, *, is_white_turn: bool = False) -> Optional[str]:
+        """Jump-and-king-priority heuristic AI for Mind Checkers vs `0102`."""
+        legal = self.get_legal_moves(board_str, is_white_turn=is_white_turn)
+        if not legal:
+            return None
+        board = self._string_to_board(board_str)
+        best_mv = legal[0]
+        best_score = -9999
+        for mv in legal:
+            fc, fr = ord(mv[0]) - ord('a'), int(mv[1]) - 1
+            tc, tr = ord(mv[2]) - ord('a'), int(mv[3]) - 1
+            piece = board[fr][fc]
+            score = 0
+            if abs(tc - fc) == 2:
+                mc, mr = (fc + tc) // 2, (fr + tr) // 2
+                cap = board[mr][mc]
+                score += 500 + (200 if cap.isupper() else 0)
+            if not piece.isupper() and ((is_white_turn and tr == 7) or (not is_white_turn and tr == 0)):
+                score += 260
+            center_bonus = 14 - abs(7 - 2 * tc) - abs(7 - 2 * tr)
+            score += center_bonus
+            if score > best_score:
+                best_score = score
+                best_mv = mv
+        return best_mv
 
     def get_legal_moves(self, board_str: str, is_white_turn: bool) -> List[str]:
         """Get list of legal moves for current player."""

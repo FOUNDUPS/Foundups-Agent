@@ -1,5 +1,14 @@
 # ModLog — MAGADOOM Whack-a-Magat Autonomous DAE
 
+## Member & Moderator `/troll @name` Duke Nukem × Quake III Arena Roaster & Generic `announce_callout` (2027-01-02)
+
+**WSP References**: WSP 00, WSP 3, WSP 11, WSP 15, WSP 22, WSP 50, WSP 62, WSP 71, WSP 84, WSP 91, WSP 97
+
+- **Duke/Quake `/troll @name` Roaster (`src/duke_troll_roaster.py`, `< 255` LOC)**: Unlocked `/troll @name` and `!troll [duke|quake] @name` for Channel Members (`is_member=True`, 15s cooldown), Moderators (`MOD`, 5s cooldown), and `OWNER` (`0s` cooldown) with 10 rotating Duke Nukem 3D × Quake III Arena arcade insults, handle/URL/slur speech sanitization, and real-time PC speaker playback even when `@target` has 0 prior stored chat rows.
+- **Reusable Callout Dispatch & Digit-Zero `0102` Phonetics (`src/quake_sound_announcer.py`, `src/quake_pattern_vocalizer.py`)**: Extracted `QuakeSoundAnnouncer.announce_callout(spec)` (`< 500` LOC), added `"__NONE__"` finisher suppression for crisp mid-turn Mind Chess/Checkers move callouts, and added `0102 -> Zero One Zero Two` / `012 -> Zero One Two` phonetic normalization.
+
+---
+
 ## Higher Killing Spree Register, Psychoacoustic Loudness Maximizer & 20-Line Duke Nukem 3D Arsenal (`v6`, 2027-01-02)
 
 **WSP References**: WSP 00, WSP 3, WSP 11, WSP 15, WSP 22, WSP 50, WSP 62, WSP 71, WSP 90, WSP 91, WSP 97

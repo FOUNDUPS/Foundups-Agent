@@ -26,6 +26,8 @@ except Exception:  # pragma: no cover
     np, sp_signal, _HAS_DSP_LIBS = None, None, False  # type: ignore[assignment]
 
 _PHONETIC_REPLACEMENTS: Tuple[Tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\b0102\b"), "Zero One Zero Two"),
+    (re.compile(r"\b012\b"), "Zero One Two"),
     (re.compile(r"\bUn Dao Du\b", re.IGNORECASE), "Un Dow Doo"),
     (re.compile(r"\bFound Ups\b", re.IGNORECASE), "Foundupps"),
     (re.compile(r"\bFoundups\b", re.IGNORECASE), "Foundupps"),
@@ -207,7 +209,7 @@ def decompose_callout_into_acts(
             "hell_drop", "See you in hell.",
             '<rate absspeed="0"><pitch absmiddle="-10">See you <silence msec="65"/> in <emph>hell.</emph></pitch></rate>', 0,
         ))
-    elif acts:
+    elif acts and duke_line != "__NONE__":
         if not acts[-1].add_shotgun_cock_after:
             last = acts[-1]
             acts[-1] = VocalAct(last.role, last.plain_text, last.sapi_xml, last.pause_after_ms, True)

@@ -1,35 +1,4 @@
-"""
-Multi-Channel Comment Engagement Coordinator
-
-Extracted from AutoModeratorDAE per WSP 62 (Large File Refactoring).
-Handles Chrome + Edge browser rotation for multi-channel comment engagement.
-
-Architecture (2025-12-28, Hardened 2026-01-18):
-- Chrome (port 9222): Registry-driven channel group (same Google account)
-- Edge (port 9223): Registry-driven channel group (same Edge session)
-
-Hardening Features (2026-01-18):
-1. BIDIRECTIONAL FALLBACK:
-   - Chrome: Registry-driven fallback within same account section
-   - Edge: Registry-driven fallback within same account section
-   - If target channel shows "Oops" page, try fallback before account switch
-
-2. OOPS PAGE DETECTION:
-   - Detects "don't have permission" / "Oops" / "access denied" pages
-   - Triggers fallback logic automatically
-
-3. BROWSER SESSION RECOVERY:
-   - Handles NoSuchWindowException (window closed)
-   - Step 1: Try reconnect to existing browser
-   - Step 2: If reconnect fails, relaunch browser
-   - Step 3: If relaunch fails, skip remaining channels
-
-WSP References:
-- WSP 62: Large File Refactoring Enforcement Protocol
-- WSP 72: Module Independence (single responsibility)
-- WSP 84: Code Reuse (delegates to existing browser infrastructure)
-- WSP 73: Digital Twin Architecture (browser routing)
-"""
+"""Multi-Channel Comment Engagement Coordinator — Chrome (:9222) & Edge (:9223) rotation (WSP 62/72/73/84)."""
 
 import os
 import time
@@ -93,8 +62,7 @@ def _is_oops_page(driver) -> bool:
     return is_studio_permission_oops_page(driver)
 
 
-# Bidirectional fallback mapping (built from registry, per account section)
-# When target channel shows Oops, try fallback first before account switch
+# Architecture: Chrome (:9222) + Edge (:9223) registry-driven multi-channel comment rotation (WSP 62/72/73/84).
 CHANNEL_FALLBACKS = build_fallbacks(role="comments")
 
 # Account Section Mapping (for "wrong Google account" detection)
@@ -505,10 +473,17 @@ class MultiChannelCoordinator:
             logger.info(f"[ROTATE] Connected to Edge on port {edge_port} (with retry)")
             from modules.communication.video_comments.skillz.tars_account_swapper.pre_task_page_guard import (
                 align_driver_startup_or_hold, is_google_auth_or_challenge_url, is_off_domain_or_startup_url,
+                read_strict_native_channel_id, recover_oops_and_prioritize_active_channel,
             )
+            from modules.infrastructure.foundups_vision.src.o12_takeover_detector import detect_012_takeover_and_cooldown
             if not await align_driver_startup_or_hold(edge_driver, label="Edge", sleep_fn=asyncio.sleep):
                 return 0
             edge_swapper = TarsAccountSwapper(edge_driver)
+            _tk = await detect_012_takeover_and_cooldown(edge_driver, browser="edge", ui_tars_bridge=getattr(edge_swapper, "_ui_tars", None))
+            if _tk.get("takeover"):
+                logger.info("[ROTATE] [Edge] 🖐️ 012 takeover active (%s) — yielding Edge Studio", _tk.get("reason"))
+                return 0
+            edge_accounts = recover_oops_and_prioritize_active_channel(edge_driver, edge_accounts)
 
         except Exception as e:
             logger.warning(f"[ROTATE] Edge connection failed: {e}")
@@ -556,8 +531,9 @@ class MultiChannelCoordinator:
                     logger.warning(f"[ROTATE] [Edge] Auth/challenge active before {account_name} — holding fail-closed")
                     break
                 pre_aligned = False
-                if edge_swapper and is_off_domain_or_startup_url(cur_edge_url):
-                    logger.info(f"[ROTATE] [Edge] Pre-task startup alignment for {account_name} (from {cur_edge_url[:72]})...")
+                _native_edge_cid = read_strict_native_channel_id(edge_driver)
+                if edge_swapper and (is_off_domain_or_startup_url(cur_edge_url) or (_native_edge_cid and _native_edge_cid != channel_id)):
+                    logger.info(f"[ROTATE] [Edge] Smart account align to {account_name} (active={_native_edge_cid})...")
                     pre_aligned = await edge_swapper.swap_to(account_name)
                     if not pre_aligned and is_google_auth_or_challenge_url(getattr(edge_driver, "current_url", "")):
                         logger.warning(f"[ROTATE] [Edge] Auth/challenge after {account_name} precheck — holding fail-closed")
@@ -895,7 +871,14 @@ class MultiChannelCoordinator:
             except Exception as warmup_err:
                 logger.warning(f"[ROTATE] [Chrome] Warmup check failed: {warmup_err}")
 
-            # Smart rotation: detect current account to minimize switching
+            # Smart rotation: click Return to Studio if on OOPS, detect 012 takeover, and put active channel FIRST
+            from modules.communication.video_comments.skillz.tars_account_swapper.pre_task_page_guard import recover_oops_and_prioritize_active_channel
+            from modules.infrastructure.foundups_vision.src.o12_takeover_detector import detect_012_takeover_and_cooldown
+            _tk_c = await detect_012_takeover_and_cooldown(chrome_driver, browser="chrome", ui_tars_bridge=getattr(swapper, "_ui_tars", None))
+            if _tk_c.get("takeover"):
+                logger.info("[ROTATE] [Chrome] 🖐️ 012 takeover active (%s) — yielding Chrome Studio", _tk_c.get("reason"))
+                return 0
+            chrome_accounts = recover_oops_and_prioritize_active_channel(chrome_driver, chrome_accounts)
             chrome_accounts = await self._optimize_rotation_order(chrome_driver, chrome_accounts)
 
             # ============================================

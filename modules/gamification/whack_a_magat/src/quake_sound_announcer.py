@@ -28,8 +28,8 @@ QUAKE_VOICE_INSTRUCTIONS = (
 )
 GEMINI_SPEECH_STYLE = "intense, commanding, gravelly baritone, punchy"
 _CANONICAL_SPOKEN_HANDLES = {
-    "undaodu": "Un Dao Du", "move2japan": "Move 2 Japan",
-    "antifafm": "Antifa F M", "foundups": "Found Ups", "reddog": "Red Dog",
+    "undaodu": "Un Dao Du", "move2japan": "Move 2 Japan", "0102": "Zero One Zero Two",
+    "antifafm": "Antifa F M", "foundups": "Found Ups", "reddog": "Red Dog", "012": "Zero One Two",
 }
 _BLOCKED_SPEECH_SUBSTRINGS = ("nigger", "nigga", "faggot", "kike", "chink", "wetback")
 _MULTI_WHACK_CALLOUTS = {2: "DOUBLE WHACK!", 3: "MULTI WHACK!", 4: "MEGA WHACK!", 5: "ULTRA WHACK!", 6: "MONSTER WHACK!", 7: "LUDICROUS WHACK!"}
@@ -52,7 +52,7 @@ def _is_permanent_auth_or_quota_error(err: BaseException) -> bool:
 def is_pc_sound_enabled() -> bool:
     if os.getenv("MAGADOOM_PC_SOUND_ENABLED", "1").strip().lower() in {"0", "false", "no", "off"}:
         return False
-    return (os.getenv("MAGADOOM_PC_SOUND_FORCE_IN_PYTEST", "0").strip().lower() in {"1", "true", "yes", "on"}) if os.getenv("PYTEST_CURRENT_TEST") else True
+    return (os.getenv("MAGADOOM_PC_SOUND_FORCE_IN_PYTEST", "0").strip().lower() in {"1", "true", "yes", "on"}) if (os.getenv("PYTEST_CURRENT_TEST") or os.getenv("PYTHON_DOTENV_DISABLED") == "1") else True
 
 
 def sanitize_handle_for_speech(raw_name: Optional[str], fallback: str = "Intruder") -> str:
@@ -327,8 +327,8 @@ class QuakeSoundAnnouncer:
             pv_kw = dict(
                 script=spec.script, event_kind=spec.event_kind, mod_spoken=spec.mod_spoken,
                 target_spoken=spec.target_spoken, dest_path=staged_out, work_dir=tmp_root,
-                duke_line=spec.duke_line or None, volume=self.volume,
-                loudness_boost_db=self.loudness_boost_db, priority=spec.priority,
+                duke_line=(spec.duke_line if spec.duke_line == "__NONE__" else (spec.duke_line or None)),
+                volume=self.volume, loudness_boost_db=self.loudness_boost_db, priority=spec.priority,
             )
             if self._voice_synth_fn is not None:
                 has_voice, backend_used = self._voice_synth_fn(spec.script, raw_voice_path)
@@ -404,16 +404,9 @@ class QuakeSoundAnnouncer:
                 with self._lock: self._dropped_count += 1
                 return False, "queue_full"
 
-    def announce_whack(
-        self, *, mod_name: str, target_name: str, duration_sec: int, multi_count: int = 1,
-        streak: int = 1, new_rank: Optional[str] = None, new_title: Optional[str] = None,
-        duke_line: Optional[str] = None, blocking: bool = False, event_timestamp: Optional[str] = None,
+    def announce_callout(
+        self, spec: QuakeCalloutSpec, *, blocking: bool = False, event_timestamp: Optional[str] = None,
     ) -> Dict[str, Any]:
-        spec = build_quake_callout(
-            mod_name=mod_name, target_name=target_name, duration_sec=int(duration_sec),
-            multi_count=int(multi_count), streak=int(streak), new_rank=new_rank,
-            new_title=new_title, duke_line=duke_line,
-        )
         if not self.is_enabled():
             return {"queued": False, "reason": "disabled", "script": spec.script, "duke_line": spec.duke_line, "kind": spec.event_kind}
         if event_timestamp:
@@ -442,6 +435,18 @@ class QuakeSoundAnnouncer:
         if not ok:
             return {"queued": False, "reason": reason, "script": spec.script, "duke_line": spec.duke_line, "kind": spec.event_kind}
         return {"queued": True, "script": spec.script, "duke_line": spec.duke_line, "kind": spec.event_kind, "priority": spec.priority}
+
+    def announce_whack(
+        self, *, mod_name: str, target_name: str, duration_sec: int, multi_count: int = 1,
+        streak: int = 1, new_rank: Optional[str] = None, new_title: Optional[str] = None,
+        duke_line: Optional[str] = None, blocking: bool = False, event_timestamp: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        spec = build_quake_callout(
+            mod_name=mod_name, target_name=target_name, duration_sec=int(duration_sec),
+            multi_count=int(multi_count), streak=int(streak), new_rank=new_rank,
+            new_title=new_title, duke_line=duke_line,
+        )
+        return self.announce_callout(spec, blocking=blocking, event_timestamp=event_timestamp)
 
     def get_health_status(self) -> Dict[str, Any]:
         with self._lock:

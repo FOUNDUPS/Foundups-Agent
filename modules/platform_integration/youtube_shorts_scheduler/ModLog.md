@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2027-01-02 — Account-Swapped Calendar Audit & `ContentPageScheduler` Studio OOPS Recovery Guard
+
+- **`scripts/launch.py` (`-5` net lines) & `src/content_page_scheduler.py` (`-4` net lines)**: Fixed the post-rotation `[AUDIT]` loop in `run_multi_channel_scheduler` so calendar audits swap to the target Brand Account via `TarsAccountSwapper` + `_has_schedule_target_access` before invoking `audit_calendar` (preventing Chrome `9222` from landing un-swapped on `HornetHunter` `UC_lY08knSkEV5FCZj9Xf37A` OOPS and Edge `9223` from hitting cross-account OOPS after `Us_Story_Time`), and guarded `ContentPageScheduler.navigate_to_content` with `ensure_cps_channel_ready` so stale `<ytcp-video-section-content>` nodes beneath an OOPS overlay are never reported as mounted. WSP 15, 22, 50, 62, 91, 97.
+
 ## 2027-01-02 — `Antifa FM` 8/Day Scheduling Expansion & Zero-Unlisted `seo_optimizer` Rescheduler Delegation
 
 - **`src/peak_window.py`, `src/channel_config.py`, `src/schedule_tracker.py` & `scripts/launch.py`**: Expanded `antifafm` (`UCVSmg5aOhP4tnQ9KFUg97qA`) default cadence to `8/day` (`08:00..22:00 ET`, `pipe_target = 48`) with surplus unlisted draining, delegated pre-schedule unlisted Ask Studio SEO acquisition in `src/scheduler.py` (`-24` net lines) and zero-unlisted low-view re-SEO/rescheduling in `scripts/launch.py` (`-12` net lines) to canonical `modules/ai_intelligence/seo_optimizer` via thin adapters `src/seo_autoresearch_ledger.py` and `src/zero_unlisted_seo_rescheduler.py`. WSP 3, 15, 22, 50, 62, 71, 84, 91, 97.

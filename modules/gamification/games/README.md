@@ -6,8 +6,8 @@ Zero-dependency chat-based board & arcade games for YouTube Live streams, powere
 
 | Command | Game | 2-Player / Inline Move | Single-Player vs `0102` AI |
 |---------|------|------------------------|----------------------------|
-| `/chess` | **FIDE Chess** | `/chess` -> `/chess e2e4` or `/chess Nf3` | `/chess ai` |
-| `/checkers` | **8x8 Checkers** | `/checkers` -> `/checkers b3c4` | `/checkers ai` |
+| `/chess` (`/mindchess`) | **Mind Chess (FIDE + Duke/Quake Voice)** | `/chess` -> `/chess e2e4`, `/chess mind`, `/chess remove` | `/chess ai` |
+| `/checkers` (`/mindcheckers`) | **Mind Checkers (8x8 + Duke/Quake Voice)** | `/checkers` -> `/checkers b3c4`, `/checkers mind`, `/checkers remove` | `/checkers ai` |
 | `/c4` | **Connect-4 (7x6)** | `/c4` -> `/c4 4` (column 1–7) | `/c4 ai` |
 | `/ttt` | **Tic-Tac-Toe (3x3)** | `/ttt` -> `/ttt 5` (cell 1–9) | `/ttt ai` (Unbeatable Minimax!) |
 | `/othello` | **Reversi / Othello (8x8)** | `/othello` -> `/othello d3` | `/othello ai` |
@@ -15,7 +15,7 @@ Zero-dependency chat-based board & arcade games for YouTube Live streams, powere
 | `/rps` | **Rock-Paper-Scissors** | `/rps rock` / `paper` / `scissors` | Instant vs `0102` Markov AI |
 | `/games` | **Arcade Menu** | Lists all 7 LiveChat Blood games | — |
 
-Also supports `!` prefixes (`!chess`, `!c4`, `!move e2e4`, `!board`, `!resign`), `@opponent` direct challenges (`/chess @User`), and `/chess new` to reset abandoned matches.
+Also supports `!` prefixes (`!chess`, `!mindchess`, `!checkers`, `!mindcheckers`, `!c4`, `!move e2e4`, `!mind`, `!undo`, `!remove`, `!board`, `!resign`), `@opponent` direct challenges (`/chess @User`), `/chess mind` & `/checkers mind` mental-board piece-coordinate readouts, `/chess remove` & `/checkers remove` move takebacks, Duke Nukem x Quake III Arena PC speaker voice announcements (`YT_MIND_GAMES_VOICE_ENABLED=1`), and `/chess new` to reset abandoned matches.
 
 ## OBS Browser Sources
 

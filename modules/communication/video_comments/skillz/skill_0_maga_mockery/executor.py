@@ -80,6 +80,8 @@ class MagaMockerySkill:
     # Updated with #FFCPLN requirements (2025-12-22)
     # Updated with 1933 Trump/Hitler parallels (2025-12-23)
     TROLL_RESPONSES = [
+        "Haha, is this the best you can do? 😂 #FFCPLN",
+        "Lol, is that really the best you can do? 💀 #FFCPLN",
         "Another MAGA genius emerges from the depths 🤡 #FFCPLN",
         "Did Tucker tell you to say that? 📺 #FFCPLN",
         "Bless your heart 💀 #FFCPLN",
@@ -118,6 +120,7 @@ class MagaMockerySkill:
         ],
         # Generic negative sentiment
         'negative': [
+            "Haha, is this the best you can do? 😂 #FFCPLN",
             "Imagine being this triggered by a YouTube channel 😂 #FFCPLN",
             "Your comment history must be a masterpiece of intellectual discourse 🎨 #FFCPLN",
             "Tell us you have TDS (Trump Devotion Syndrome) without telling us 🧠 #FFCPLN",

@@ -130,59 +130,31 @@ class TarsAccountSwapper:
             pass
         return channels
 
-    def __init__(self, driver, ui_tars_verify: bool = True):
+    def __init__(self, driver, ui_tars_verify: bool = True, browser_port: Optional[int] = None):
         self.driver = driver
         self.human = get_human_behavior(driver)
         self.ui_tars_verify = ui_tars_verify and UI_TARS_AVAILABLE
         self._ui_tars = None
+        from .pre_task_page_guard import infer_driver_debug_port
+        self.browser_port = browser_port if type(browser_port) is int else infer_driver_debug_port(driver)
 
-        # Initialize UI-TARS if available and verification requested
         if self.ui_tars_verify:
             try:
-                self._ui_tars = UITarsBridge()
-                logger.info("[TARS-SWAP] UI-TARS verification enabled")
+                self._ui_tars = UITarsBridge(browser_port=self.browser_port)
+                logger.info("[TARS-SWAP] UI-TARS verification enabled (port=%d)", self.browser_port)
             except Exception as e:
                 logger.warning(f"[TARS-SWAP] UI-TARS unavailable: {e}")
                 self.ui_tars_verify = False
-
         logger.info("[TARS-SWAP] Initialized Improved Account Swapper")
 
     async def sleep_human(self, base=1.0, std=0.2):
         """Human-like delay."""
-        delay = self.human.human_delay(base, std)
-        await asyncio.sleep(delay)
+        await asyncio.sleep(self.human.human_delay(base, std))
 
     async def _verify_step(self, step_name: str, expected_state: str) -> bool:
-        """
-        Use UI-TARS to verify a step completed successfully.
-
-        Args:
-            step_name: Name of the step for logging
-            expected_state: Description of what we expect to see
-
-        Returns:
-            True if verified or verification skipped, False if verification failed
-        """
-        if not self.ui_tars_verify or not self._ui_tars:
-            logger.debug(f"[TARS-SWAP] Skipping verification for {step_name} (UI-TARS not enabled)")
-            return True
-
-        try:
-            # Capture screenshot for verification
-            screenshot = await self._ui_tars.capture_screenshot()
-            logger.info(f"[TARS-SWAP] Captured screenshot for {step_name}: {screenshot.path}")
-
-            # Log expected state for manual review / training data
-            logger.info(f"[TARS-SWAP] Verifying {step_name}: expecting '{expected_state}'")
-
-            # For now, return True (screenshot captured for training)
-            # Future: Use UI-TARS vision model to verify expected_state
-            return True
-
-        except Exception as e:
-            logger.warning(f"[TARS-SWAP] Verification failed for {step_name}: {e}")
-            # Don't block on verification failures
-            return True
+        """Verify step using port-bound UI-TARS capture and live DOM OOPS permission check."""
+        from .pre_task_page_guard import verify_tars_step_not_oops
+        return await verify_tars_step_not_oops(self, step_name, expected_state)
 
     async def navigate_to_comments(self, target: str):
         """Navigate directly to the channel's studio comments."""
@@ -463,83 +435,48 @@ class TarsAccountSwapper:
         # 2026-02-03: Emit OOPS breadcrumb to orchestration switchboard
         _emit_oops_signal("oops_page_detected", channel_name=target, browser="unknown", attempt_count=1)
 
-        # === CASCADE 1: Try "Switch account" (DOM then UI-TARS) ===
-        logger.info("[TARS-SWAP] Step 1: Clicking 'Switch account' on OOPS page...")
+        # === CASCADE 1 (012 Rule): Click "Return to Studio" FIRST -> LOOK -> Swap cleanly from neutral Studio ===
+        logger.info("[TARS-SWAP] Step 1: Clicking 'Return to Studio' FIRST to clear ?sttick=0 OOPS state...")
+        return_clicked = self._click_return_to_studio()
+        if not return_clicked:
+            return_clicked = await self._ui_tars_click_oops_button("Return to Studio button on the permission error page")
+        if return_clicked:
+            await self.sleep_human(2.5, 0.4)
+            await self._verify_step("pre_task_page_check", "Studio dashboard after Return to Studio")
+            current_channel = await self._detect_current_channel_name()
+            logger.info(f"[TARS-SWAP] Returned to Studio -> LOOK detected active account: {current_channel}")
+            if current_channel == target:
+                await self._navigate_to_target_surface(target, navigate_to_comments)
+                if await self._ensure_target_access(target, navigate_to_comments=navigate_to_comments):
+                    _emit_oops_signal("oops_page_recovered", channel_name=target, recovery_method="return_to_studio_direct")
+                    return True
+            elif await self.click_avatar():
+                await self.sleep_human(1.4, 0.3)
+                if await self.click_switch_account():
+                    await self.sleep_human(1.8, 0.4)
+                    match_terms = (self.CHANNELS.get(target, {}) or {}).get("match_terms") or []
+                    if await self.select_account(target, match_terms=match_terms):
+                        await self.sleep_human(3.0, 0.5)
+                        await self._navigate_to_target_surface(target, navigate_to_comments)
+                        if await self._ensure_target_access(target, navigate_to_comments=navigate_to_comments):
+                            _emit_oops_signal("oops_page_recovered", channel_name=target, recovery_method="return_to_studio_swap")
+                            return True
 
-        switch_clicked = self._click_permission_switch()
-        if not switch_clicked:
-            logger.warning("[TARS-SWAP] DOM click failed for 'Switch account' - trying UI-TARS...")
-            switch_clicked = await self._ui_tars_click_oops_button(
-                "Switch Account button on the permission error page"
-            )
-
+        # === CASCADE 2: Fallback "Switch account" button on OOPS page (with ?next=Studio root rewrite) ===
+        logger.info("[TARS-SWAP] Step 2: Fallback 'Switch account' on OOPS page...")
+        switch_clicked = self._click_permission_switch() or await self._ui_tars_click_oops_button(
+            "Switch Account button on the permission error page"
+        )
         if switch_clicked:
             await self.sleep_human(2.0, 0.5)
-
-            # UI-TARS verify: Account picker should now be visible
             await self._verify_step("oops_switch_clicked", "Account picker dropdown visible after clicking OOPS switch button")
-
-            # Step 2: Select target account from picker
-            logger.info(f"[TARS-SWAP] Step 2: Selecting {target} from account picker...")
             match_terms = (self.CHANNELS.get(target, {}) or {}).get("match_terms") or []
             if await self.select_account(target, match_terms=match_terms):
                 await self.sleep_human(3.0, 0.5)
                 await self._navigate_to_target_surface(target, navigate_to_comments)
                 if await self._ensure_target_access(target, navigate_to_comments=navigate_to_comments):
-                    try:
-                        final_url = self.driver.current_url
-                        logger.info(f"[TARS-SWAP] 🚀 OOPS page switch to {target} successful!")
-                        logger.info(f"[TARS-SWAP] Final URL: {final_url}")
-                    except Exception:
-                        logger.info(f"[TARS-SWAP] 🚀 OOPS page switch to {target} successful!")
                     _emit_oops_signal("oops_page_recovered", channel_name=target, recovery_method="switch_account")
                     return True
-
-                logger.warning(f"[TARS-SWAP] Account switch completed but {target} still inaccessible")
-            else:
-                logger.warning(f"[TARS-SWAP] Failed to select {target} from picker after Switch Account")
-
-        # === CASCADE 2: Try "Return to Studio" (DOM then UI-TARS) ===
-        # 2026-02-27: IMPROVED - Detect which account we land on, THEN decide if swap needed
-        logger.info("[TARS-SWAP] Step 3: Trying 'Return to Studio' button...")
-
-        return_clicked = self._click_return_to_studio()
-        if not return_clicked:
-            logger.warning("[TARS-SWAP] DOM click failed for 'Return to Studio' - trying UI-TARS...")
-            return_clicked = await self._ui_tars_click_oops_button(
-                "Return to Studio button on the permission error page"
-            )
-
-        if return_clicked:
-            await self.sleep_human(3.0, 0.5)
-
-            # DETECT which account we landed on
-            current_channel = await self._detect_current_channel_name()
-            logger.info(f"[TARS-SWAP] Returned to Studio - detected current account: {current_channel}")
-
-            if current_channel == target:
-                logger.info(f"[TARS-SWAP] Already on {target} - navigating to requested surface...")
-                await self._navigate_to_target_surface(target, navigate_to_comments)
-                if await self._ensure_target_access(target, navigate_to_comments=navigate_to_comments):
-                    logger.info(f"[TARS-SWAP] 🚀 Return to Studio + direct navigate to {target} successful!")
-                    _emit_oops_signal("oops_page_recovered", channel_name=target, recovery_method="return_to_studio_direct")
-                    return True
-            else:
-                logger.info(f"[TARS-SWAP] On {current_channel}, need {target} - initiating account swap...")
-                if await self.click_avatar():
-                    await self.sleep_human(1.5, 0.3)
-                    if await self.click_switch_account():
-                        await self.sleep_human(2.0, 0.5)
-                        match_terms = (self.CHANNELS.get(target, {}) or {}).get("match_terms") or []
-                        if await self.select_account(target, match_terms=match_terms):
-                            await self.sleep_human(3.0, 0.5)
-                            await self._navigate_to_target_surface(target, navigate_to_comments)
-                            if await self._ensure_target_access(target, navigate_to_comments=navigate_to_comments):
-                                logger.info(f"[TARS-SWAP] 🚀 Return to Studio + smart swap to {target} successful!")
-                                _emit_oops_signal("oops_page_recovered", channel_name=target, recovery_method="return_to_studio_swap")
-                                return True
-
-            logger.warning(f"[TARS-SWAP] Return to Studio cascade did not reach {target}")
 
         # === CASCADE 3: Direct URL navigation (last resort) ===
         logger.info(f"[TARS-SWAP] Step 4: LAST RESORT - Direct URL navigation to {target}...")
@@ -698,6 +635,23 @@ class TarsAccountSwapper:
                 const sectionIdx = arguments[2];
                 const itemIdx = arguments[3];
                 const textMatch = arguments[4];
+                function sanitizePickerSwitchTarget(node) {
+                    try {
+                        if (window.location.hostname === 'studio.youtube.com' && window.location.pathname.startsWith('/channel/')) {
+                            window.history.replaceState(null, '', '/');
+                        }
+                        const root = (node && node.closest && node.closest('ytd-account-item-renderer, ytcp-account-item-renderer')) || node;
+                        const links = root && root.querySelectorAll ? root.querySelectorAll('a[href]') : [];
+                        for (const a of links) {
+                            const h = a.getAttribute('href') || '';
+                            if (h.includes('next=') || h.includes('signin') || h.includes('channel_switcher')) {
+                                const u = new URL(h, window.location.origin);
+                                if (u.searchParams.has('next')) u.searchParams.set('next', 'https://studio.youtube.com/');
+                                a.setAttribute('href', u.toString());
+                            }
+                        }
+                    } catch (e) {}
+                }
 
                 // Strategy 1: Index-based selection (most reliable when picker structure is known)
                 if (sectionIdx !== null && sectionIdx !== undefined && itemIdx !== null && itemIdx !== undefined) {
@@ -711,11 +665,10 @@ class TarsAccountSwapper:
                                 const targetItem = items[itemIdx];
                                 const paperItem = targetItem.querySelector('tp-yt-paper-icon-item');
                                 if (paperItem) {
-                                    // Verify it's the right account by text
                                     const itemText = paperItem.textContent.toLowerCase();
                                     if (itemText.includes(textMatch)) {
+                                        sanitizePickerSwitchTarget(targetItem);
                                         paperItem.click();
-                                        console.log('[TARS-SWAP] Selected via index:', textMatch);
                                         return true;
                                     }
                                 }
@@ -729,8 +682,8 @@ class TarsAccountSwapper:
                 for (const item of allPaperItems) {
                     const text = item.textContent.toLowerCase();
                     if (wanted.some(w => text.includes(w))) {
+                        sanitizePickerSwitchTarget(item);
                         item.click();
-                        console.log('[TARS-SWAP] Selected via text match:', text.substring(0, 40));
                         return true;
                     }
                 }
@@ -740,6 +693,7 @@ class TarsAccountSwapper:
                 for (const item of items) {
                     const text = item.textContent.toLowerCase();
                     if (wanted.some(w => text.includes(w))) {
+                        sanitizePickerSwitchTarget(item);
                         item.click();
                         return true;
                     }
@@ -823,8 +777,10 @@ class TarsAccountSwapper:
                 logger.error(f"[TARS-SWAP] Failed to reach {target} comments page with access")
                 return False
         
-        # UI-TARS verify: Final verification - should be on target channel comments page
-        await self._verify_step("step4_swap_complete", f"YouTube Studio comments inbox for {target} channel")
+        # UI-TARS verify: Final verification - fail closed if OOPS permission screen remains visible
+        if not await self._verify_step("step4_swap_complete", f"YouTube Studio comments inbox for {target} channel"):
+            logger.error(f"[TARS-SWAP] Final step4 verification failed for {target} (OOPS detected)")
+            return False
 
         # 2026-01-29: Log final state for debugging
         try:

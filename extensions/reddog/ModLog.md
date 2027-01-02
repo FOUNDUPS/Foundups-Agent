@@ -1,3 +1,11 @@
+## 2027-01-02 — PR #2680 R3 exact-head review & CodeQL URL sanitization runtime digest sync
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`6d76b64ccce445b256f230a58d5c6b4556234a459870dbea32fb9d3782a712b2`) in `backend_compatibility_constants.js` (`1591` runtime files) after R3 exact-head hardening across `auto_moderator_dae.py`, `ui_tars_bridge.py` (`Screenshot.png_bytes`, sealed-CI disk guard, and `urlsplit` hostname checks), and `comment_processor.py` (`check_moderators` gate). WSP 11, 22, 50, 62, 71, 91, 97.
+
+## 2027-01-02 — FoundUps Member/Delegate Dossier, `012` Takeover UI-TARS Cooldown, OBS Gate, Studio Surface Advisor & Mind Games R2 runtime digest sync
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`f728b9fed02e1e8e1addea75eb5954ef048d84041fb6423ef8ae5537cf35c923`) and `MAX_RUNTIME_FILES` (`1585 -> 1591`) in `backend_compatibility_constants.js` after adding `duke_troll_roaster.py`, `mind_game_announcer.py`, `obs_detector.py`, `foundup_member_dossier.py`, `studio_surface_advisor.py`, and `o12_takeover_detector.py` and hardening `quake_sound_announcer.py`, `game_manager.py`, `livechat_game_router.py`, `pre_task_page_guard.py`, `account_swapper_skill.py`, `ui_tars_bridge.py`, `delay_utils.py`, `auto_moderator_dae.py`, `multi_channel_coordinator.py`, `chat_memory_manager.py`, `moderator_lookup.py`, `comment_processor.py`, `schedule_inventory.py`, `studio_seo_rescheduler.py`, `orchestration_switchboard.py`, and `youtube_shorts_scheduler/scripts/launch.py`. WSP 3, 11, 15, 22, 48, 49, 50, 60, 62, 71, 73, 77, 91, 97.
+
 ## 2027-01-02 — Canonical `seo_optimizer` & `Blood v0.0.26` WASM 7-Game LiveChat Arcade runtime digest sync (R2)
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`3f5111f08951fe0b4b4b0ac0246556e9f600952ac9a805b60caf9e6e32b8e8f6`) and `MAX_RUNTIME_FILES` (`1574 -> 1585`) in `backend_compatibility_constants.js` after R2 exact-head hardening across `modules/ai_intelligence/seo_optimizer`, `modules/gamification/games`, and `foundups_selenium/src/human_behavior.py`. WSP 3, 11, 15, 22, 49, 50, 62, 71, 91, 97.

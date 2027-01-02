@@ -1,3 +1,7 @@
+## 2027-01-02 — Member/Mod `/troll @name` Duke/Quake Voice Routing & Mind Chess/Checkers Commands
+
+- **`src/command_handler.py` (`-21` net lines) & `src/message_processor.py` (`0` net lines)**: Added `/troll` and `!troll` to `MessageProcessor._check_whack_command` and routed them in `CommandHandler.handle_whack_command` to `execute_duke_quake_troll` (`is_member=True`, `MOD`, `OWNER`); added `/mindchess`, `/mindcheckers`, `/mind`, `/undo`, `/takeback`, and `/remove` (plus `!` aliases) to `route_livechat_game_command`. WSP 11, 15, 22, 50, 62, 84, 97.
+
 ## 2027-01-02 — LiveChat Routing for Zero-Dependency `Blood v0.0.26` WASM `/chess` & 7-Game Arcade
 
 - **`src/command_handler.py` (`-61` net lines) & `src/message_processor.py` (`-3` net lines)**: Delegated `/games`, `/chess`, `/checkers`, `/c4`, `/connect4`, `/ttt`, `/othello`, `/reversi`, `/nim`, `/rps`, `/move`, `/board`, and `/resign` (plus `!` aliases, inline piece-to-piece moves like `/chess e2e4` / `/chess Nf3`, `@user` challenges, and `ai` vs `0102` mode) to `modules.gamification.games.src.livechat_game_router.route_livechat_game_command` and surfaced the arcade commands in `/help`. WSP 11, 15, 22, 50, 62, 71, 97.

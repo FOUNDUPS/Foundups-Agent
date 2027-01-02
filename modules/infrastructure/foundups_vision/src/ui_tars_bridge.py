@@ -32,6 +32,11 @@ def observe_earnings_notice(png):
     return _read_studio_crop(png, "notice")
 
 
+def observe_012_takeover_visual(png):
+    """Use UI-TARS vision to classify whether an active operator Settings/Upload/Editor modal is open."""
+    return _read_studio_crop(png, "operator_takeover")
+
+
 def _read_studio_crop(png, kind):
     """Only return a known label. Do not put screen text or image bytes into logs."""
     import base64
@@ -47,6 +52,10 @@ def _read_studio_crop(png, kind):
             "Inspect the YouTube Studio Title and Description fields in this crop. "
             "Are both Title and Description visibly populated with text? "
             "Answer POPULATED, EMPTY_TITLE, EMPTY_DESCRIPTION, BOTH_EMPTY, or UNKNOWN. One token only."
+        ),
+        "operator_takeover": (
+            "Inspect this YouTube Studio viewport. Is a Settings dialog, Upload dialog, "
+            "or Oops permission error visible? Answer DIALOG, OOPS, STUDIO, or UNKNOWN. One word only."
         ),
     }
     if not png or kind not in prompts:
@@ -69,12 +78,11 @@ def _read_studio_crop(png, kind):
             if kind == "editor":
                 return {"dimmed": "save_dimmed", "enabled": "save_visible"}.get(label, "unknown")
             if kind == "details_fields":
-                return {
-                    "populated": "fields_populated",
-                    "empty_title": "title_empty",
-                    "empty_description": "description_empty",
-                    "both_empty": "both_empty",
-                }.get(label, "unknown")
+                return {"populated": "fields_populated", "empty_title": "title_empty",
+                        "empty_description": "description_empty", "both_empty": "both_empty"}.get(label, "unknown")
+            if kind == "operator_takeover":
+                return {"dialog": "operator_active_dialog", "oops": "oops_permission",
+                        "studio": "studio_ready"}.get(label, "unknown")
             return "no_ad_earnings" if label == "no ad earnings" else "unknown"
     except (KeyError, IndexError, TypeError, ValueError, OSError, RuntimeError, AttributeError):
         pass
@@ -222,6 +230,7 @@ class Screenshot:
     hash: Optional[str] = None
     width: int = 0
     height: int = 0
+    png_bytes: Optional[bytes] = None
 
 
 class UITarsConnectionError(Exception):
@@ -276,9 +285,9 @@ class UITarsBridge:
         self._connected = False
         self._session_id = None
         
-        # Ensure directories exist
-        SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
-        UI_TARS_TELEMETRY.mkdir(parents=True, exist_ok=True)
+        if os.getenv("PYTHON_DOTENV_DISABLED") != "1" and "PYTEST_CURRENT_TEST" not in os.environ:
+            SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
+            UI_TARS_TELEMETRY.mkdir(parents=True, exist_ok=True)
         
         logger.info(f"[UI-TARS] Bridge initialized, path: {self.ui_tars_path}")
         self._emit_event("bridge_init", {"path": str(self.ui_tars_path), "port": browser_port})
@@ -292,13 +301,13 @@ class UITarsBridge:
             except Exception as e:
                 logger.warning(f"[UI-TARS] Observer error: {e}")
         
-        # Also write to telemetry file for AI Overseer
-        try:
-            telemetry_file = UI_TARS_TELEMETRY / "bridge_events.jsonl"
-            with open(telemetry_file, "a", encoding="utf-8") as f:
-                f.write(json.dumps({"event": event, **payload}) + "\n")
-        except Exception as e:
-            logger.debug(f"[UI-TARS] Telemetry write failed: {e}")
+        if os.getenv("PYTHON_DOTENV_DISABLED") != "1" and "PYTEST_CURRENT_TEST" not in os.environ:
+            try:
+                telemetry_file = UI_TARS_TELEMETRY / "bridge_events.jsonl"
+                with open(telemetry_file, "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"event": event, **payload}) + "\n")
+            except Exception as e:
+                logger.debug(f"[UI-TARS] Telemetry write failed: {e}")
 
     def register_observer(self, observer: Callable[[str, Dict[str, Any]], None]) -> None:
         """Register a telemetry observer."""
@@ -356,72 +365,58 @@ class UITarsBridge:
         
         return True
 
-    async def capture_screenshot(self) -> Screenshot:
-        """
-        Capture current browser state.
-        
-        Returns:
-            Screenshot object with image data and metadata
-        """
+    async def capture_screenshot(self, driver: Any = None) -> Screenshot:
+        """Capture active Studio browser viewport (via Selenium driver when provided, else ranked CDP tab)."""
         import hashlib
-        
+        from urllib.parse import urlsplit
         timestamp = datetime.now()
-        filename = f"screenshot_{timestamp.strftime('%Y%m%d_%H%M%S')}.png"
-        filepath = SCREENSHOT_DIR / filename
-        
+        filepath = SCREENSHOT_DIR / f"screenshot_{timestamp.strftime('%Y%m%d_%H%M%S')}.png"
+        persist_disk = os.getenv("PYTHON_DOTENV_DISABLED") != "1" and "PYTEST_CURRENT_TEST" not in os.environ
         self._emit_event("screenshot_start", {"path": str(filepath)})
-        
         try:
-            # Use Chrome DevTools Protocol to capture screenshot
-            # This requires browser with --remote-debugging-port=9222
+            if driver is not None:
+                raw_png = await asyncio.to_thread(driver.get_screenshot_as_png)
+                current_url = str(getattr(driver, "current_url", "") or "")
+                data = bytes(raw_png) if isinstance(raw_png, (bytes, bytearray)) else None
+                if data and persist_disk:
+                    await asyncio.to_thread(filepath.parent.mkdir, parents=True, exist_ok=True)
+                    await asyncio.to_thread(filepath.write_bytes, data)
+                file_hash = hashlib.sha256(data).hexdigest()[:16] if data else (hashlib.sha256(current_url.encode()).hexdigest()[:16] if current_url else None)
+                logger.info(f"[UI-TARS] Browser URL: {current_url}")
+                self._emit_event("screenshot_complete", {"path": str(filepath), "url": current_url, "hash": file_hash})
+                return Screenshot(path=str(filepath), timestamp=timestamp, url=current_url, hash=file_hash, png_bytes=data)
             import requests
-            
-            # Get browser tabs
             tabs_url = f"http://127.0.0.1:{self.browser_port}/json"
             try:
-                # Use to_thread for browse info check
                 response = await asyncio.to_thread(requests.get, tabs_url, timeout=5)
                 tabs = response.json()
             except Exception as e:
                 logger.warning(f"[UI-TARS] Could not connect to browser: {e}")
-                # Fallback: create placeholder
                 self._emit_event("screenshot_failed", {"error": str(e)})
-                return Screenshot(
-                    path=str(filepath),
-                    timestamp=timestamp,
-                    url=None,
-                    hash=None,
-                )
-            
+                return Screenshot(path=str(filepath), timestamp=timestamp, url=None, hash=None)
             if tabs:
-                # Get WebSocket URL for first tab
-                ws_url = tabs[0].get("webSocketDebuggerUrl")
-                current_url = tabs[0].get("url")
-                
-                # For now, use simple screenshot via pyautogui or similar
-                # Full CDP implementation would require websocket connection
+                def _tab_rank(t: Dict[str, Any]) -> int:
+                    u = str(t.get("url") or "").strip()
+                    parsed = urlsplit(u)
+                    host = (parsed.hostname or "").lower()
+                    scheme = (parsed.scheme or "").lower()
+                    p = 100 if t.get("type") == "page" else 0
+                    if host == "studio.youtube.com":
+                        return p + 40
+                    if host == "youtube.com" or host.endswith(".youtube.com"):
+                        return p + 25
+                    if scheme in {"edge", "chrome", "about"} or "newtab" in (parsed.path or "").lower():
+                        return p
+                    return p + 10
+                best = sorted(tabs, key=_tab_rank, reverse=True)[0]
+                current_url = best.get("url")
                 logger.info(f"[UI-TARS] Browser URL: {current_url}")
-                
-                # Calculate hash for deduplication
                 file_hash = hashlib.sha256(current_url.encode()).hexdigest()[:16] if current_url else None
-                
-                self._emit_event("screenshot_complete", {
-                    "path": str(filepath),
-                    "url": current_url,
-                    "hash": file_hash,
-                })
-                
-                return Screenshot(
-                    path=str(filepath),
-                    timestamp=timestamp,
-                    url=current_url,
-                    hash=file_hash,
-                )
-            
+                self._emit_event("screenshot_complete", {"path": str(filepath), "url": current_url, "hash": file_hash})
+                return Screenshot(path=str(filepath), timestamp=timestamp, url=current_url, hash=file_hash)
         except Exception as e:
             self._emit_event("screenshot_failed", {"error": str(e)})
             logger.error(f"[UI-TARS] Screenshot failed: {e}")
-        
         return Screenshot(path=str(filepath), timestamp=timestamp)
 
     async def execute_action(

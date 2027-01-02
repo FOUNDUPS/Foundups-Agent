@@ -11,6 +11,9 @@
 ### classify_behavior(duration_sec: int, repeats: int) -> BehaviorTier
 - Heuristic classification of moderation behavior.
 
+### execute_duke_quake_troll(*, raw_command: str, actor_name: str, actor_id: str, role: str, is_member: bool, recent_messages: list = None, announcer: QuakeSoundAnnouncer = None) -> dict
+- Authorizes Channel Members (`is_member=True`), Moderators (`MOD`), and `OWNER` to unleash a rotating Duke Nukem 3D / Quake III Arena insult at `@target` (`src/duke_troll_roaster.py`), enforcing per-caller cooldowns (`MOD` 5s, `MEMBER` 15s, `OWNER` 0s) and queueing PC speaker audio via `QuakeSoundAnnouncer.announce_callout(spec)`.
+
 ## Data Structures
 - UserProfile { user_id: str, score: int, rank: str, level: int }
 - TimeoutAction { moderator_id: str, target_id: str, duration_sec: int, ts: datetime, points: int }

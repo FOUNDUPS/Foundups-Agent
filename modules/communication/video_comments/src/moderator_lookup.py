@@ -120,17 +120,10 @@ class ModeratorLookup:
                 logger.debug(f"[MOD-LOOKUP] User not found: {user_id}")
                 return None
 
-            user = {
-                'user_id': row[0],
-                'username': row[1],
-                'role': row[2],
-                'last_seen': datetime.fromisoformat(row[3]) if row[3] else None,
-                'message_count': row[4]
-            }
-
+            user = {'user_id': row[0], 'username': row[1], 'role': row[2],
+                    'last_seen': datetime.fromisoformat(row[3]) if row[3] else None, 'message_count': row[4]}
             logger.debug(f"[MOD-LOOKUP] Found user: {user['username']} (Role: {user['role']})")
             return user
-
         except Exception as e:
             logger.debug(f"[MOD-LOOKUP] Database query skipped/failed: {e}")
             return None
@@ -246,14 +239,19 @@ class ModeratorLookup:
         return (matched_speaker, collected)
 
     def is_moderator(
-        self,
-        user_id: Optional[str] = None,
-        username: Optional[str] = None,
+        self, user_id: Optional[str] = None, username: Optional[str] = None,
     ) -> Tuple[bool, Optional[str]]:
-        """
-        Check if user has moderator role (MOD or OWNER) across auto_moderator.db,
-        livechat chat_logs.db, and stripped per-session mod_messages.txt logs.
-        """
+        """Check moderator/delegate status via FoundUps Member Dossier, auto_moderator.db, chat_logs.db, and session logs."""
+        if user_id and str(user_id).strip().startswith("UC"):
+            try:
+                from .foundup_member_dossier import classify_foundup_member_or_delegate
+                dossier = classify_foundup_member_or_delegate(user_id)
+                if dossier is not None:
+                    label = str(username or user_id).strip()
+                    logger.info("[MOD-LOOKUP] ✅ %s (%s): %s", dossier["foundups_role"].upper(), dossier["studio_role"], label)
+                    return (True, label)
+            except Exception:
+                pass
         if not self.db_available:
             return (False, None)
 

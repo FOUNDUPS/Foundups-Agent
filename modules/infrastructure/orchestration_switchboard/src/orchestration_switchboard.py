@@ -88,33 +88,31 @@ class SwitchboardDecision:
 
 # Signal type to priority mapping (WSP 15 compliant)
 SIGNAL_PRIORITIES = {
-    # P0 Critical - Always execute immediately
     "oauth_reauth": SignalPriority.P0_CRITICAL,
     "oauth_invalid_grant": SignalPriority.P0_CRITICAL,
     "live_stream_started": SignalPriority.P0_CRITICAL,
     "emergency_shutdown": SignalPriority.P0_CRITICAL,
-
-    # P1 High - Core activity flow
+    "012_human_takeover": SignalPriority.P0_CRITICAL,
     "rotation_complete": SignalPriority.P1_HIGH,
     "comment_processing": SignalPriority.P1_HIGH,
     "browser_available": SignalPriority.P1_HIGH,
-    "oops_page_detected": SignalPriority.P1_HIGH,      # 2026-02-03: OOPS blocks browser activity
-    "oops_page_recovered": SignalPriority.P1_HIGH,      # 2026-02-03: Browser available after OOPS recovery
-
-    # P2 Medium - Social and scheduling
+    "oops_page_detected": SignalPriority.P1_HIGH,
+    "oops_page_recovered": SignalPriority.P1_HIGH,
     "linkedin_notification": SignalPriority.P2_MEDIUM,
     "tweet_trigger": SignalPriority.P2_MEDIUM,
     "shorts_scheduling": SignalPriority.P2_MEDIUM,
     "shorts_scheduling_complete": SignalPriority.P2_MEDIUM,
+    "seo_enhancement_complete": SignalPriority.P2_MEDIUM,
+    "empty_description_repaired": SignalPriority.P2_MEDIUM,
+    "social_amplification_trigger": SignalPriority.P2_MEDIUM,
+    "video_lab_remix_ready": SignalPriority.P2_MEDIUM,
     "party_requested": SignalPriority.P2_MEDIUM,
     "git_push_requested": SignalPriority.P2_MEDIUM,
-
-    # P3 Low - Learning and indexing
     "video_indexing": SignalPriority.P3_LOW,
+    "studio_surface_insight": SignalPriority.P3_LOW,
+    "member_dossier_captured": SignalPriority.P3_LOW,
     "digital_twin_learning": SignalPriority.P3_LOW,
     "pattern_learning": SignalPriority.P3_LOW,
-
-    # P4 Idle - Background maintenance
     "maintenance": SignalPriority.P4_IDLE,
     "cleanup": SignalPriority.P4_IDLE,
     "health_check": SignalPriority.P4_IDLE,
