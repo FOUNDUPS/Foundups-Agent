@@ -40,9 +40,9 @@ is not a replacement for it. Forward-test the candidate on the next real task.
 
 ## Geoze Move2Japan MUD
 
-!geoze is available through the explicit channel_key="move2japan" adapter path.
-The engine is default-off, deterministic and independent of YouTube. It keys state by
-the receiving channel and opaque author id, deduplicates native message ids, keeps
-replies bounded and records the private P entitlement only after the synthetic
-prologue finds P. See src/geoze_mud.py and its offline test for the WSP 97
-contract. The live processor must pass the proven channel key and native event id.
+src/geoze_mud.py exposes the default-off, channel-gated Move2Japan prologue.
+A caller supplies the proven channel key, opaque author id, native event id and
+an injected WSP 78 store. The engine is deterministic, independent of YouTube,
+deduplicates native message ids, keeps replies bounded and records the private
+P entitlement only after the synthetic prologue finds P. The live processor
+must pass those verified values before wiring this adapter into production.
