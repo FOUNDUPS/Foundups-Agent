@@ -484,13 +484,7 @@ class TarsAccountSwapper:
             match_terms = (self.CHANNELS.get(target, {}) or {}).get("match_terms") or []
             if await self.select_account(target, match_terms=match_terms):
                 await self.sleep_human(3.0, 0.5)
-
-                # Step 3: Navigate to target comments (optional)
-                if navigate_to_comments:
-                    await self.navigate_to_comments(target)
-                    await asyncio.sleep(3)
-
-                # Verify we made it
+                await self._navigate_to_target_surface(target, navigate_to_comments)
                 if await self._ensure_target_access(target, navigate_to_comments=navigate_to_comments):
                     try:
                         final_url = self.driver.current_url
@@ -524,36 +518,22 @@ class TarsAccountSwapper:
             logger.info(f"[TARS-SWAP] Returned to Studio - detected current account: {current_channel}")
 
             if current_channel == target:
-                # Already on target account - just navigate to comments
-                logger.info(f"[TARS-SWAP] Already on {target} - navigating directly to comments...")
-                if navigate_to_comments:
-                    await self.navigate_to_comments(target)
-                    await asyncio.sleep(3)
-
+                logger.info(f"[TARS-SWAP] Already on {target} - navigating to requested surface...")
+                await self._navigate_to_target_surface(target, navigate_to_comments)
                 if await self._ensure_target_access(target, navigate_to_comments=navigate_to_comments):
                     logger.info(f"[TARS-SWAP] 🚀 Return to Studio + direct navigate to {target} successful!")
                     _emit_oops_signal("oops_page_recovered", channel_name=target, recovery_method="return_to_studio_direct")
                     return True
             else:
-                # On different account - need to swap first
                 logger.info(f"[TARS-SWAP] On {current_channel}, need {target} - initiating account swap...")
-
-                # Click avatar to open account picker
                 if await self.click_avatar():
                     await self.sleep_human(1.5, 0.3)
                     if await self.click_switch_account():
                         await self.sleep_human(2.0, 0.5)
-
-                        # Select target account
                         match_terms = (self.CHANNELS.get(target, {}) or {}).get("match_terms") or []
                         if await self.select_account(target, match_terms=match_terms):
                             await self.sleep_human(3.0, 0.5)
-
-                            # Now navigate to target comments
-                            if navigate_to_comments:
-                                await self.navigate_to_comments(target)
-                                await asyncio.sleep(3)
-
+                            await self._navigate_to_target_surface(target, navigate_to_comments)
                             if await self._ensure_target_access(target, navigate_to_comments=navigate_to_comments):
                                 logger.info(f"[TARS-SWAP] 🚀 Return to Studio + smart swap to {target} successful!")
                                 _emit_oops_signal("oops_page_recovered", channel_name=target, recovery_method="return_to_studio_swap")
@@ -772,43 +752,29 @@ class TarsAccountSwapper:
             logger.error(f"[TARS-SWAP] Failed to select account {target_name}: {e}")
             return False
 
+    async def inspect_page_before_task(self) -> Dict[str, Any]:
+        """Inspect current browser tab before dispatching a Studio channel task."""
+        from .pre_task_page_guard import inspect_page_before_task as _inspect
+        return await _inspect(self)
+
     async def swap_to(self, target: str, *, navigate_to_comments: bool = True) -> bool:
-        """
-        Improved swap sequence with direct Studio navigation.
-        target: 'UnDaoDu', 'Move2Japan', 'FoundUps', or 'antifaFM'
-        """
-        # 2026-01-29: Enhanced logging for debugging swap failures
+        """Inspect active page first (UI-TARS precheck), align startup/OOPS state, and switch to target."""
         try:
             start_url = self.driver.current_url
         except Exception:
             start_url = "<unknown>"
-        logger.info(f"[TARS-SWAP] STARTING IMPROVED SWAP TO {target}")
-        logger.info(f"[TARS-SWAP] Current URL: {start_url}")
-
+        logger.info(f"[TARS-SWAP] STARTING IMPROVED SWAP TO {target} (url={start_url})")
         if target not in self.CHANNELS:
             logger.error(f"[TARS-SWAP] Unknown target account: {target}")
             return False
-
-        # FAST PATH: Check ID from current state (no navigation needed)
-        current_id = await self._detect_current_channel_id()
         target_id = self.CHANNELS[target]["id"]
-        logger.debug(f"[TARS-SWAP] Channel IDs - current: {current_id}, target: {target_id}")
-
-        if await self._ensure_target_access(target, navigate_to_comments=navigate_to_comments):
-            logger.info(f"[TARS-SWAP] Already on the requested {target} Studio surface - skipping account switch")
-            return True
-
-        # 2026-02-03: OOPS PAGE PRE-CHECK - Route to swap_from_oops_page() BEFORE click_avatar
-        # On OOPS pages, there's no avatar button - click_avatar will always fail.
-        # Instead, use the "Switch account" / "Return to Studio" buttons on the OOPS page directly.
-        if self._is_permission_error():
-            logger.info(f"[TARS-SWAP] 🚨 OOPS page detected - routing to swap_from_oops_page() (skipping click_avatar)")
-            return await self.swap_from_oops_page(target, navigate_to_comments=navigate_to_comments)
-
-        # Ensure we are on a page where account switching is possible
-        if "youtube.com" not in self.driver.current_url:
-            self.driver.get("https://www.youtube.com")
-            await asyncio.sleep(2)
+        from .pre_task_page_guard import is_off_domain_or_startup_url, prepare_page_before_swap_or_task
+        precheck = await prepare_page_before_swap_or_task(self, target, navigate_to_comments=navigate_to_comments)
+        if precheck is not None:
+            return precheck
+        if is_off_domain_or_startup_url(getattr(self.driver, "current_url", "")):
+            self.driver.get("https://studio.youtube.com/")
+            await asyncio.sleep(3)
 
         # Step 1: Click avatar button
         if not await self.click_avatar():
@@ -841,9 +807,8 @@ class TarsAccountSwapper:
         logger.info(f"[TARS-SWAP] ✅ Account switch selected. Waiting for session update...")
         await asyncio.sleep(5) 
 
-        # FINAL STEP: Optionally navigate directly to the target comments URL
-        if navigate_to_comments:
-            await self.navigate_to_comments(target)
+        # FINAL STEP: Navigate directly to the requested target Studio surface (comments OR shorts)
+        await self._navigate_to_target_surface(target, navigate_to_comments)
 
         # Verify access; retry once if permission error detected
         if not await self._ensure_target_access(target, navigate_to_comments=navigate_to_comments):
@@ -852,8 +817,7 @@ class TarsAccountSwapper:
                 await self.sleep_human(2.0, 0.5)
                 if await self.select_account(target, match_terms=match_terms):
                     await asyncio.sleep(3)
-                    if navigate_to_comments:
-                        await self.navigate_to_comments(target)
+                    await self._navigate_to_target_surface(target, navigate_to_comments)
 
             if not await self._ensure_target_access(target, navigate_to_comments=navigate_to_comments):
                 logger.error(f"[TARS-SWAP] Failed to reach {target} comments page with access")

@@ -1,5 +1,9 @@
 # YouTube Shorts Scheduler - ModLog
 
+## 2027-01-02 — Non-Destructive Multi-Tab Studio Handle Selection & Safe Studio Origin Restore Guard
+
+- **`scripts/launch.py`**: Replaced blind `main_handle = handles[0]` multi-tab closure (which closed `studio.youtube.com` behind Edge startup/NTP tabs like `ntp.msn.com` or `antigravity.com`) with `focus_best_studio_or_youtube_handle(driver)`, and guarded post-rotation `[RESTORE]` via `is_safe_studio_restore_url(origin_url)` (`-16` net lines). WSP 15, 22, 50, 62, 91, 97.
+
 ## 2026-12-29 — Live `Blood v0.0.26` WASM Channel-Relative View Cohort & 24h/7d RSI Lift Wiring (`YT-BLOOD-S03`)
 
 - **`src/low_view_recovery.py`**: Wired `compute_relative_view_cohort` and `evaluate_rsi_lift` directly to `compute_view_cohort_bounds_live` (`yt_dae_view_cohort`) and `evaluate_rsi_lift_window_live` (`yt_dae_rsi_lift_window`) in `wasm/yt_dae_kernel.wasm` (`21,485` bytes, `pkg/verify`-proved zero hardcoded `< 100` lock-in) with automatic zero-subprocess pure-Python parity fallback under `PYTEST_CURRENT_TEST` / `EffectGuard`. WSP 15, 22, 48, 62, 71, 84, 91, 97.

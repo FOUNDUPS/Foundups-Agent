@@ -1,5 +1,18 @@
 # ModLog — MAGADOOM Whack-a-Magat Autonomous DAE
 
+## Higher Killing Spree Register, Psychoacoustic Loudness Maximizer & 20-Line Duke Nukem 3D Arsenal (`v6`, 2027-01-02)
+
+**WSP References**: WSP 00, WSP 3, WSP 11, WSP 15, WSP 22, WSP 50, WSP 62, WSP 71, WSP 90, WSP 91, WSP 97
+
+- **Higher `"KILLING SPREE!"` Register (`spree_high` in `src/quake_pattern_vocalizer.py`, <500 LOC)**:
+  - Separated trailing spree banners (`KILLING SPREE!`, `RAMPAGE!`, `DOMINATING!`, `GODLIKE!`, etc.) into a dedicated soaring `spree_high` vocal act (`+1.8 st` formant-preserved `librubberband` + `+1.5 st` terminal rising pitch swell on `"SPREEEE!"` + `3.15 kHz` presence + arena slapback) contrasting sharply against the `[chk-CHK!]` pump-shotgun rack and `-3.9..-6.1 st` Duke Nukem / Hell baritone drop.
+- **Volume Controls & Psychoacoustic "Illusion of Louder" Mastering (`src/quake_pattern_vocalizer.py`, `src/quake_sound_announcer.py`)**:
+  - Added `MAGADOOM_SOUND_VOLUME` (`0.05..2.0`), `MAGADOOM_LOUDNESS_BOOST_DB` (`0.0..12.0`), `QuakeSoundAnnouncer.set_volume(...)`, macro-dynamic contrast staging (`herald` staged at `-13.8 dBFS` / `0.74` ceiling vs `spree_high` / `apocalypse` / `duke_finisher` / `hell_drop` at `-8.5..-8.8 dBFS` / `0.98` ceiling), missing-fundamental `75–175 Hz -> 150–350 Hz` upper-bass harmonic exciter for PC speakers, Fletcher-Munson `2.7–4.3 kHz` ear-canal shelf, and sliding-RMS density leveling.
+- **Complete 20-Line *Duke Nukem 3D* Arsenal (`DUKE_NUKEM_ARSENAL`)**:
+  - Added category-matched non-repeating rotation across 20 classic Jon St. John *Duke Nukem 3D* lines (`"Let God sort 'em out!"`, `"Kill 'em all, and let God sort 'em out!"`, `"It's time to kick ass and chew bubble gum, and I'm all outta gum."`, `"Hail to the king, baby!"`, `"Come get some!"`, `"I've got balls of steel!"`, `"Damn, I'm good!"`, `"Rest in pieces."`, `"Groovy."`, `"Piece of cake."`, etc.) with `(?<!\w)'em\b -> them` phonetic normalization.
+
+---
+
 ## Duke Nukem × Quake III Arena × Lower Hell Drop Pattern Vocalizer & Live-Time Cutoff (2027-01-02)
 
 **WSP References**: WSP 00, WSP 3, WSP 11, WSP 15, WSP 22, WSP 34, WSP 49, WSP 50, WSP 62, WSP 71, WSP 90, WSP 91, WSP 97

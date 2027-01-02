@@ -1,3 +1,7 @@
+## 2027-01-02 — Edge Pre-Task Page Inspection & Brand-Account Alignment Before Studio Inbox Navigation
+
+- **`src/multi_channel_coordinator.py`**: Wired `align_driver_startup_or_hold`, `is_google_auth_or_challenge_url` fail-closed operator holds, and off-domain startup `edge_swapper.swap_to(account_name)` alignment before `_run_edge_engagement` audits or navigates to `/channel/<id>/comments/inbox`, preventing Edge startup defaults (`antigravity.com`, `ntp.msn.com`, `edge://newtab`) from clobbering Google Auth/challenge screens or triggering `"Oops! You don't have permission to view this page."` on `FoundUps` while preserving existing Studio inbox + `CHANNEL_FALLBACKS` flows (`-3` net lines). WSP 15, 22, 50, 62, 91, 97.
+
 ## 2027-01-02 — Live-Time-Only MAGADOOM Moderation Cutoff & `YT_LIVECHAT_MAX_POLL_SECONDS` Cap
 
 - **`src/chat_poller.py`, `src/event_handler.py` & `src/livechat_core.py`**: Enforced strict live-time moderation cutoff (`ChatPoller._is_historical_event` and `EventHandler.attach_time_utc` skipping initial backfill, pre-attach, and `>90s`-old YouTube `userBannedEvent`/`messageDeletedEvent` items, plus refreshing `first_poll=True` and `connection_time` on `reset_polling_state`) so MAGADOOM chat and PC speaker announcements never replay historical smashes on attach/reconnect; added optional `YT_LIVECHAT_MAX_POLL_SECONDS` cap on adaptive live-chat polling with zero net line growth in `livechat_core.py`. WSP 15, 22, 50, 62, 91, 97.

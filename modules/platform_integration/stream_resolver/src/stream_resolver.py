@@ -714,10 +714,11 @@ class StreamResolver:
 
                 logger.info(f"[TEST] Searching {channel_name} ({current_channel_id[:12]}...) for live streams...")
                 check_start = time.time()
-                # Phase 2R: Direct call (resolve_stream is sync, not async)
                 result = self.no_quota_checker.check_channel_for_live(current_channel_id, channel_name)
                 check_duration = int((time.time() - check_start) * 1000)
-
+                if isinstance(result, dict) and result.get('skipped'):
+                    logger.info(f"[SKIP] Skipped {channel_name} live scrape ({result.get('reason', 'cooldown')})")
+                    continue
                 if self.db:
                     found = bool(result and result.get('live'))
                     self.db.record_check(current_channel_id, found, check_duration)
@@ -744,8 +745,7 @@ class StreamResolver:
                     if video_id:
                         logger.info(f"[SUCCESS] Found live stream on {channel_name}: {video_id} [CELEBRATE]")
 
-                        # HEARTBEAT SIGNAL: Write live stream signal for comment DAE
-                        # This allows comment rotation to pause when live stream detected
+                        # HEARTBEAT SIGNAL: Write live stream signal for comment DAE pause
                         try:
                             from .live_stream_signal import write_live_signal
                             write_live_signal(

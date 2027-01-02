@@ -12,6 +12,10 @@ This log tracks changes specific to the **stream_resolver** module in the **plat
 
 ## MODLOG ENTRIES
 
+### 2027-01-02 — Truthful Skipped Cooldown Scrape Handling in `StreamResolver.resolve_stream`
+
+- **`src/stream_resolver.py`**: When `NoQuotaStreamChecker.check_channel_for_live` returns `{"skipped": True, ...}` (e.g. `012_human_break`), logged `[SKIP]` and bypassed `self.db.record_check(..., False, ...)` so skipped cooldown sweeps are never recorded as fake `"offline"` observations in QWEN's live-stream pattern DB (`0` net line growth). WSP 15, 22, 50, 62, 91, 97.
+
 ### 2026-12-31 — Full 5-Way `Blood v0.0.26` Scrape Gate Wiring, `/streams` `302 sorry` CAPTCHA Guard & `012` Inter-Channel Cadence (`YT-BLOOD-S04`)
 
 - **`src/no_quota_antibot_pacing.py`, `src/no_quota_stream_checker.py` & `src/stream_resolver.py`**: Wired `_evaluate_channel_scrape_gate` to pass live `012` Digital Twin break state (`O12DigitalTwinPacer.get_active_cooldown()`), CAPTCHA cooldowns, per-channel rate limits, and false-live suppression directly into `evaluate_antibot_scrape_gate` (`yt_dae_scrape_gate_packed` WASM kernel); moved `/streams` `Location` + body `_looks_like_captcha` detection ahead of `status_code == 200` so `302 google.com/sorry` redirects and `429` hits trigger escalating CAPTCHA defense immediately; replaced flat `random.uniform(10, 18)` scrape backoff and fixed `2.0s` inter-channel rotation delays with right-skewed `012` heavy-tail cadence. WSP 15, 22, 50, 62, 71, 91, 97.

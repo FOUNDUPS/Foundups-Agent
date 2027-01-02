@@ -325,15 +325,10 @@ class O12DigitalTwinPacer:
     @staticmethod
     def _empty_state() -> Dict[str, Any]:
         return {
-            "on_break_until": 0.0,
-            "sessions_since_long_break": 0,
-            "last_break_reason": None,
-            "total_breaks_taken": 0,
-            "discovery_break_until": 0.0,
-            "discovery_break_reason": None,
-            "discovery_sweeps_since_roll": 0,
-            "last_action_code": O12_CD_WORK,
-            "last_updated": 0.0,
+            "on_break_until": 0.0, "on_break_started_at": 0.0,
+            "sessions_since_long_break": 0, "last_break_reason": None, "total_breaks_taken": 0,
+            "discovery_break_until": 0.0, "discovery_break_reason": None,
+            "discovery_sweeps_since_roll": 0, "last_action_code": O12_CD_WORK, "last_updated": 0.0,
         }
 
     def _resolve_state_path(self) -> Optional[Path]:
@@ -370,6 +365,7 @@ class O12DigitalTwinPacer:
             if isinstance(data, dict):
                 merged = self._empty_state()
                 merged["on_break_until"] = float(data.get("on_break_until") or 0.0)
+                merged["on_break_started_at"] = float(data.get("on_break_started_at") or 0.0)
                 merged["sessions_since_long_break"] = int(data.get("sessions_since_long_break") or 0)
                 merged["last_break_reason"] = data.get("last_break_reason")
                 merged["total_breaks_taken"] = int(data.get("total_breaks_taken") or 0)
@@ -408,12 +404,8 @@ class O12DigitalTwinPacer:
         }
 
     def save_comment_break_fields(
-        self,
-        *,
-        on_break_until: float,
-        sessions_since_long_break: int,
-        last_break_reason: Optional[str],
-        total_breaks_taken: int,
+        self, *, on_break_until: float, sessions_since_long_break: int,
+        last_break_reason: Optional[str], total_breaks_taken: int,
     ) -> None:
         with self._lock:
             st = self._load_locked()
@@ -441,25 +433,32 @@ class O12DigitalTwinPacer:
                 self._save_locked(st)
                 logger.info("[012-COOLDOWN] Cleared active %s cooldown (%s)", surface, reason)
 
+    @staticmethod
+    def _discovery_cap_sec(jst_hr: int) -> float:
+        default_cap = "600" if (1 <= (jst_hr % 24) <= 5) else "180"
+        try:
+            return max(60.0, float(os.getenv("YT_012_DISCOVERY_MAX_BREAK_SEC", default_cap)))
+        except ValueError:
+            return 180.0
+
     def get_active_cooldown(
-        self,
-        *,
-        now_ts: Optional[float] = None,
-        live_override: bool = False,
-        surface: str = "comments",
+        self, *, now_ts: Optional[float] = None, live_override: bool = False, surface: str = "comments",
     ) -> Tuple[bool, float, Optional[str]]:
         now_val = float(now_ts if now_ts is not None else time.time())
+        jst_hr = current_tokyo_hour(now_val)
         enabled = self.cooldowns_enabled()
         with self._lock:
             st = self._load_locked()
         c_until = float(st.get("on_break_until") or 0.0)
         d_until = float(st.get("discovery_break_until") or 0.0)
         if surface == "discovery":
-            if d_until >= c_until and d_until > 0:
+            c_started = float(st.get("on_break_started_at") or st.get("last_updated") or now_val)
+            c_disc_until = min(c_until, c_started + self._discovery_cap_sec(jst_hr)) if c_until > 0 else 0.0
+            if d_until >= c_disc_until and d_until > 0:
                 brk_until = d_until
                 brk_reason = st.get("discovery_break_reason") or st.get("last_break_reason") or "short"
             else:
-                brk_until = c_until
+                brk_until = c_disc_until
                 brk_reason = st.get("last_break_reason") or "short"
         else:
             brk_until = c_until
@@ -481,16 +480,10 @@ class O12DigitalTwinPacer:
         return (False, 0.0, None)
 
     def roll_session_cooldown(
-        self,
-        *,
-        units_in_session: int = 1,
-        live_override: bool = False,
-        allow_micro_pause: bool = False,
-        allow_off_day: Optional[bool] = None,
-        now_ts: Optional[float] = None,
-        trigger_roll_bp: Optional[int] = None,
-        tier_roll_bp: Optional[int] = None,
-        dur_roll_bp: Optional[int] = None,
+        self, *, units_in_session: int = 1, live_override: bool = False,
+        allow_micro_pause: bool = False, allow_off_day: Optional[bool] = None,
+        now_ts: Optional[float] = None, trigger_roll_bp: Optional[int] = None,
+        tier_roll_bp: Optional[int] = None, dur_roll_bp: Optional[int] = None,
     ) -> Dict[str, Any]:
         now_val = float(now_ts if now_ts is not None else time.time())
         enabled = self.cooldowns_enabled()
@@ -519,6 +512,7 @@ class O12DigitalTwinPacer:
             st["last_action_code"] = int(act)
             st["discovery_sweeps_since_roll"] = 0
             if act >= O12_CD_SHORT_TEA and wait_sec > 0:
+                st["on_break_started_at"] = now_val
                 st["on_break_until"] = now_val + float(wait_sec)
                 st["last_break_reason"] = reason
                 st["total_breaks_taken"] = int(st.get("total_breaks_taken") or 0) + 1
@@ -552,10 +546,7 @@ class O12DigitalTwinPacer:
             sweeps_target = max(1, int(os.getenv("YT_012_SWEEPS_PER_SESSION", "12")))
         except ValueError:
             sweeps_target = 12
-        try:
-            disc_cap_sec = max(300.0, float(os.getenv("YT_012_DISCOVERY_MAX_BREAK_SEC", "3600" if (1 <= jst_hr <= 5) else "1800")))
-        except ValueError:
-            disc_cap_sec = 1800.0
+        disc_cap_sec = self._discovery_cap_sec(jst_hr)
         with self._lock:
             st = self._load_locked()
             sweeps = int(st.get("discovery_sweeps_since_roll") or 0) + 1

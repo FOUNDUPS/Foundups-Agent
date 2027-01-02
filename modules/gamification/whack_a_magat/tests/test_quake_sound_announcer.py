@@ -18,10 +18,15 @@ from modules.communication.livechat.src import event_handler as event_handler_mo
 from modules.communication.livechat.src.chat_poller import ChatPoller
 from modules.communication.livechat.src.event_handler import EventHandler
 from modules.gamification.whack_a_magat.src.quake_pattern_vocalizer import (
+    ALL_DUKE_NUKEM_LINES,
+    DUKE_NUKEM_ARSENAL,
     _HAS_DSP_LIBS,
     _apply_terminal_hell_glide,
+    _apply_terminal_pitch_glide,
+    _psychoacoustic_loudness_maximize,
     decompose_callout_into_acts,
     normalize_for_vocalizer_phonetics,
+    select_duke_nukem_line,
 )
 from modules.gamification.whack_a_magat.src.quake_sound_announcer import (
     QuakeCalloutSpec,
@@ -94,19 +99,34 @@ def test_decompose_callout_into_multi_act_duke_quake_hell_registers() -> None:
     assert acts[2].add_shotgun_cock_after is True and "twenty-four hours" in acts[2].sapi_xml
     assert acts[3].plain_text == "See you in hell." and 'pitch absmiddle="-10"' in acts[3].sapi_xml
 
-    multi = build_quake_callout(mod_name="UnDaoDu", target_name="Bot2", duration_sec=300, multi_count=2, streak=5)
-    m_acts = decompose_callout_into_acts(
-        multi.script, event_kind=multi.event_kind,
-        mod_spoken=multi.mod_spoken, target_spoken=multi.target_spoken,
+    multi = build_quake_callout(
+        mod_name="UnDaoDu", target_name="Bot2", duration_sec=300,
+        multi_count=2, streak=5, rotation_index=0,
     )
-    assert [a.role for a in m_acts] == ["herald", "duke_finisher"]
-    assert m_acts[0].add_shotgun_cock_after is True
-    assert m_acts[1].plain_text == "Come get some."
+    assert multi.duke_line == "Let God sort 'em out!"
+    m_acts = decompose_callout_into_acts(
+        multi.script, event_kind=multi.event_kind, mod_spoken=multi.mod_spoken,
+        target_spoken=multi.target_spoken, duke_line=multi.duke_line,
+    )
+    assert [a.role for a in m_acts] == ["herald", "spree_high", "duke_finisher"]
+    assert m_acts[1].plain_text == "KILLING SPREE!"
+    assert 'pitch absmiddle="+5"' in m_acts[1].sapi_xml and 'pitch absmiddle="+8"' in m_acts[1].sapi_xml
+    assert m_acts[1].add_shotgun_cock_after is True
+    assert m_acts[2].plain_text == "Let God sort 'em out!"
+    assert "Let God sort them out!" in m_acts[2].sapi_xml
+
+    assert len(ALL_DUKE_NUKEM_LINES) == 20
+    rotated = [select_duke_nukem_line("DOUBLE WHACK! KILLING SPREE!", rotation_index=i) for i in range(len(DUKE_NUKEM_ARSENAL["spree"]))]
+    assert "Let God sort 'em out!" in rotated and len(set(rotated)) == len(DUKE_NUKEM_ARSENAL["spree"])
 
     if _HAS_DSP_LIBS:
         import numpy as np
-        dummy = np.sin(np.linspace(0.0, 60.0, 44100, dtype=np.float32))
+        dummy = (0.18 * np.sin(np.linspace(0.0, 220.0 * 2.0 * np.pi, 44100, dtype=np.float32))).astype(np.float32)
         assert len(_apply_terminal_hell_glide(dummy, drop_semitones=-1.7)) > len(dummy)
+        assert len(_apply_terminal_pitch_glide(dummy, shift_semitones=+1.5)) < len(dummy)
+        loud = _psychoacoustic_loudness_maximize(dummy, target_rms_db=-8.8, ceiling=0.97, boost_db=4.8)
+        assert float(np.sqrt(np.mean(loud * loud))) > float(np.sqrt(np.mean(dummy * dummy))) * 2.0
+        assert float(np.max(np.abs(loud))) <= 0.985
 
 
 def test_build_quake_callout_rank_up_and_24h_apocalypse_banish() -> None:
@@ -234,7 +254,11 @@ def test_cooldown_env_fallback_and_queue_full_priority_eviction(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("MAGADOOM_SOUND_COOLDOWN_SEC", "invalid_number")
-    assert QuakeSoundAnnouncer(cache_dir=tmp_path / "env_cache", enabled=False).cooldown_sec == 1.5
+    ann_cfg = QuakeSoundAnnouncer(cache_dir=tmp_path / "env_cache", enabled=False)
+    assert ann_cfg.cooldown_sec == 1.5
+    updated = ann_cfg.set_volume(1.45, loudness_boost_db=6.5)
+    assert updated == {"volume": 1.45, "loudness_boost_db": 6.5}
+    assert ann_cfg.get_health_status()["volume"] == 1.45
 
     a_q = QuakeSoundAnnouncer(cache_dir=tmp_path / "q_cache", enabled=True, cooldown_sec=0.0, max_queue_size=1)
     low_spec = build_quake_callout(mod_name="Mod", target_name="T1", duration_sec=60, streak=2)
