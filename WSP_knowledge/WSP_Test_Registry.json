@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 2018,
+  "total_tests": 2017,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -195,7 +195,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "WSP 81 §2.3 backup checks against the canonical Framework inventory."
+      "description": "WSP 81 \u00a72.3 backup checks against the canonical Framework inventory."
     },
     {
       "id": "test::foundups-mcp-p1::servers::holo_index::tests::test_canonical_holo_search",
@@ -645,7 +645,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "TQ4 backend-routing unit tests.\n\nCovers ``holo_index.core.backend_routing`` — the policy module that decides,\nper collection, whether a query is served by fp32 SentenceTransformer or int8\nTurboQuant.\n\nThese tests intentionally avoid instantiating ``HoloIndex`` so they stay fast\nand work without ChromaDB, ONNX, or the MiniLM model on disk. The taxonomy\ncontract they lock in:\n\n  * Routing is OFF unless ``routing_active=True``.\n  * Every routed choice must be in ``available_backends`` (when supplie"
+      "description": "TQ4 backend-routing unit tests.\n\nCovers ``holo_index.core.backend_routing`` \u2014 the policy module that decides,\nper collection, whether a query is served by fp32 SentenceTransformer or int8\nTurboQuant.\n\nThese tests intentionally avoid instantiating ``HoloIndex`` so they stay fast\nand work without ChromaDB, ONNX, or the MiniLM model on disk. The taxonomy\ncontract they lock in:\n\n  * Routing is OFF unless ``routing_active=True``.\n  * Every routed choice must be in ``available_backends`` (when supplie"
     },
     {
       "id": "test::holo_index::tests::test_breadcrumb_tracer_ids",
@@ -725,7 +725,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "CFZ3 — Corpus hygiene exclusion tests.\n\nVerifies that index_wsp_entries() excludes:\n- Hidden directories (paths with components starting with '.')\n- Backup directories (paths containing '_backup')\n- Archive directories (paths containing '/archive/')\n\nWSP: WSP 97 (truthful testing), WSP 50 (pre-action verification)"
+      "description": "CFZ3 \u2014 Corpus hygiene exclusion tests.\n\nVerifies that index_wsp_entries() excludes:\n- Hidden directories (paths with components starting with '.')\n- Backup directories (paths containing '_backup')\n- Archive directories (paths containing '/archive/')\n\nWSP: WSP 97 (truthful testing), WSP 50 (pre-action verification)"
     },
     {
       "id": "test::holo_index::tests::test_cfz4_collection_separation",
@@ -738,7 +738,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "CFZ4 — Collection separation tests.\n\nVerifies that:\n- navigation_wsp only contains WSP_framework/src/WSP_*.md files\n- navigation_docs contains module/root docs\n- navigation_knowledge contains papers/research\n- ID prefixes are correct (wsp_, doc_, paper_)\n\nWSP: WSP 97 (truthful collections), WSP 50 (pre-action verification)"
+      "description": "CFZ4 \u2014 Collection separation tests.\n\nVerifies that:\n- navigation_wsp only contains WSP_framework/src/WSP_*.md files\n- navigation_docs contains module/root docs\n- navigation_knowledge contains papers/research\n- ID prefixes are correct (wsp_, doc_, paper_)\n\nWSP: WSP 97 (truthful collections), WSP 50 (pre-action verification)"
     },
     {
       "id": "test::holo_index::tests::test_circuit_breaker",
@@ -1649,7 +1649,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for full-body chunking in knowledge indexer.\n\nAcceptance test for HOLOINDEX_KNOWLEDGE_FULL_BODY_CHUNKING_PHASE1:\nDeep sections (like rESP §4.4) must be retrievable after indexing.\n\nThis test creates a mock paper with deep content and verifies that\nthe indexer produces chunk records containing that content."
+      "description": "Tests for full-body chunking in knowledge indexer.\n\nAcceptance test for HOLOINDEX_KNOWLEDGE_FULL_BODY_CHUNKING_PHASE1:\nDeep sections (like rESP \u00a74.4) must be retrievable after indexing.\n\nThis test creates a mock paper with deep content and verifies that\nthe indexer produces chunk records containing that content."
     },
     {
       "id": "test::holo_index::tests::test_machine_spec_contract",
@@ -1790,7 +1790,7 @@
       "collectable": true,
       "timeout_s": 600,
       "quarantine_reasons": [],
-      "description": "Test Phase 3 WRE Integration\n\nValidates HoloDAE → WRE → GitPushDAE integration\nWSP Compliance: WSP 5 (Test Coverage), WSP 96 (WRE Skills Phase 3)"
+      "description": "Test Phase 3 WRE Integration\n\nValidates HoloDAE \u2192 WRE \u2192 GitPushDAE integration\nWSP Compliance: WSP 5 (Test Coverage), WSP 96 (WRE Skills Phase 3)"
     },
     {
       "id": "test::holo_index::tests::test_phase5_integrated_wsp_analysis",
@@ -2034,7 +2034,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Slice-ID metadata precedence — search-time ranking quality tests.\n\nSlice: HOLOINDEX_T1_RANKING_QUALITY_PHASE1\nWorker: W7\n\nThe rule under test is generic:\n\n    When a query carries a literal slice-ID token AND a document's\n    ``meta_slice_id`` is exactly that token, the document outranks any\n    other document on the same query — including a sibling that benefits\n    from the Trade module path / alias boosts — purely by composition of\n    keyword-score boosts (no reindex, no Chroma writes).\n\nThe"
+      "description": "Slice-ID metadata precedence \u2014 search-time ranking quality tests.\n\nSlice: HOLOINDEX_T1_RANKING_QUALITY_PHASE1\nWorker: W7\n\nThe rule under test is generic:\n\n    When a query carries a literal slice-ID token AND a document's\n    ``meta_slice_id`` is exactly that token, the document outranks any\n    other document on the same query \u2014 including a sibling that benefits\n    from the Trade module path / alias boosts \u2014 purely by composition of\n    keyword-score boosts (no reindex, no Chroma writes).\n\nThe"
     },
     {
       "id": "test::holo_index::tests::test_tenant_context_binding",
@@ -2088,7 +2088,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for Trade FoundUp query alias retrieval fix.\n\nHOLOINDEX_FOUNDUP_QUERY_ALIAS_AND_TARGETED_VERDICT_PHASE1\n\nVerifies that natural analyst language queries (pump.fun, memecoin, issuer,\nX account, rug pull, etc.) correctly surface Trade module documentation.\n\nWSP 97: Truth boundary — this slice fixes retrieval quality, not Trade behavior."
+      "description": "Tests for Trade FoundUp query alias retrieval fix.\n\nHOLOINDEX_FOUNDUP_QUERY_ALIAS_AND_TARGETED_VERDICT_PHASE1\n\nVerifies that natural analyst language queries (pump.fun, memecoin, issuer,\nX account, rug pull, etc.) correctly surface Trade module documentation.\n\nWSP 97: Truth boundary \u2014 this slice fixes retrieval quality, not Trade behavior."
     },
     {
       "id": "test::holo_index::tests::test_turboquant_backend",
@@ -2101,7 +2101,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for turboquant_backend.py — HIA3 ONNX Runtime int8 backend.\n\nAll tests run without real model artifacts. The optional real-model\nsmoke test is skipped unless ``HOLO_TURBOQUANT_SMOKE=1`` and the\nartifacts are present on disk.\n\nWSP Compliance:\n    WSP 5  (Test Coverage)\n    WSP 97 (Truth Distinction — backend quality gating)"
+      "description": "Tests for turboquant_backend.py \u2014 HIA3 ONNX Runtime int8 backend.\n\nAll tests run without real model artifacts. The optional real-model\nsmoke test is skipped unless ``HOLO_TURBOQUANT_SMOKE=1`` and the\nartifacts are present on disk.\n\nWSP Compliance:\n    WSP 5  (Test Coverage)\n    WSP 97 (Truth Distinction \u2014 backend quality gating)"
     },
     {
       "id": "test::holo_index::tests::test_turboquant_wiring",
@@ -2114,7 +2114,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "HIA2 / HIA-TAX1 wiring tests — env flag + (mode, backend) resolution.\n\nStub-surface tests (``is_available()=False``, ``encode()`` raises, marker\npresent, dim==384) live in ``test_turboquant_backend.py``. This file covers\nonly the wiring HIA2 added and HIA-TAX1 corrected:\n\n  * ``_turboquant_enabled()`` — env-var parsing for ``HOLO_USE_TURBOQUANT``.\n  * ``(retrieval_mode, embedding_backend)`` tuple resolution — the branch\n    logic in ``HoloIndex.__init__`` that labels both behavior and backend.\n\n"
+      "description": "HIA2 / HIA-TAX1 wiring tests \u2014 env flag + (mode, backend) resolution.\n\nStub-surface tests (``is_available()=False``, ``encode()`` raises, marker\npresent, dim==384) live in ``test_turboquant_backend.py``. This file covers\nonly the wiring HIA2 added and HIA-TAX1 corrected:\n\n  * ``_turboquant_enabled()`` \u2014 env-var parsing for ``HOLO_USE_TURBOQUANT``.\n  * ``(retrieval_mode, embedding_backend)`` tuple resolution \u2014 the branch\n    logic in ``HoloIndex.__init__`` that labels both behavior and backend.\n\n"
     },
     {
       "id": "test::holo_index::tests::test_typescript_entities",
@@ -4109,7 +4109,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Test GPT5 Δf-servo enhancement to guardrail system.\nVerifies the frequency offset stability monitoring works correctly."
+      "description": "Test GPT5 \u0394f-servo enhancement to guardrail system.\nVerifies the frequency offset stability monitoring works correctly."
     },
     {
       "id": "test::modules::ai_intelligence::pqn_alignment::tests::test_grok_setup",
@@ -4894,7 +4894,7 @@
       "collectable": true,
       "timeout_s": 600,
       "quarantine_reasons": [],
-      "description": "Stage 3b Test: Hybrid Video Indexing\n\nTests TWO approaches to video indexing:\n    A. YouTube Studio Download (DOM click → file download)\n    B. Live Playback Capture (WASAPI audio + screenshots)\n\nWhy Two Approaches:\n    - Studio Download: Fast, full quality, but requires download wait\n    - Live Playback: No download, real-time, works with any video\n\nTest Stages:\n    Stage 1: Navigation (single video) - DONE\n    Stage 2: Batch Navigation (10+ videos) - DONE\n    Stage 3: Single Video Indexing (yt"
+      "description": "Stage 3b Test: Hybrid Video Indexing\n\nTests TWO approaches to video indexing:\n    A. YouTube Studio Download (DOM click \u2192 file download)\n    B. Live Playback Capture (WASAPI audio + screenshots)\n\nWhy Two Approaches:\n    - Studio Download: Fast, full quality, but requires download wait\n    - Live Playback: No download, real-time, works with any video\n\nTest Stages:\n    Stage 1: Navigation (single video) - DONE\n    Stage 2: Batch Navigation (10+ videos) - DONE\n    Stage 3: Single Video Indexing (yt"
     },
     {
       "id": "test::modules::ai_intelligence::video_indexer::tests::test_stage4_validation",
@@ -5207,7 +5207,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Offline deterministic tests for livestream_condenser (S06-CONDENSE).\n\nSynthesizes local MP4 + JSON3 fixtures via FFmpeg with speech bursts, long dead-air gaps,\nmusic-tagged stretches, and TTS error messages — zero network, browser, or paid API calls."
+      "description": "Offline deterministic tests for livestream_condenser (S06-CONDENSE).\n\nSynthesizes local MP4 + JSON3 fixtures via FFmpeg with speech bursts, long dead-air gaps,\nmusic-tagged stretches, and TTS error messages \u2014 zero network, browser, or paid API calls."
     },
     {
       "id": "test::modules::communication::headless_video_orchestrator::tests::test_video_lab_bridge",
@@ -5463,7 +5463,7 @@
       "quarantine_reasons": [
         "archived_source"
       ],
-      "description": "Comprehensive test suite for all chat functions:\n- Consciousness triggers (✊✋🖐)\n- MAGADOOM timeout announcements\n- Slash commands (/level, /rank, /score, /whacks, /leaderboard)\n- Message processing flow"
+      "description": "Comprehensive test suite for all chat functions:\n- Consciousness triggers (\u270a\u270b\ud83d\udd90)\n- MAGADOOM timeout announcements\n- Slash commands (/level, /rank, /score, /whacks, /leaderboard)\n- Message processing flow"
     },
     {
       "id": "test::modules::communication::livechat::_archive::legacy_tests_2025_09_10::tests::test_automatic_throttling",
@@ -5612,7 +5612,7 @@
       "quarantine_reasons": [
         "archived_source"
       ],
-      "description": "Test specifically for the 🖐🖐🖐 emoji sequence issue\nThis tests the exact scenario where the user types three hand emojis without variation selector"
+      "description": "Test specifically for the \ud83d\udd90\ud83d\udd90\ud83d\udd90 emoji sequence issue\nThis tests the exact scenario where the user types three hand emojis without variation selector"
     },
     {
       "id": "test::modules::communication::livechat::_archive::legacy_tests_2025_09_10::tests::test_help_command_direct",
@@ -6182,7 +6182,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Comprehensive test suite for all chat functions:\n- Consciousness triggers (✊✋🖐)\n- MAGADOOM timeout announcements\n- Slash commands (/level, /rank, /score, /whacks, /leaderboard)\n- Message processing flow"
+      "description": "Comprehensive test suite for all chat functions:\n- Consciousness triggers (\u270a\u270b\ud83d\udd90)\n- MAGADOOM timeout announcements\n- Slash commands (/level, /rank, /score, /whacks, /leaderboard)\n- Message processing flow"
     },
     {
       "id": "test::modules::communication::livechat::tests::test_antima_factcheck",
@@ -6550,7 +6550,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Test specifically for the 🖐🖐🖐 emoji sequence issue\nThis tests the exact scenario where the user types three hand emojis without variation selector"
+      "description": "Test specifically for the \ud83d\udd90\ud83d\udd90\ud83d\udd90 emoji sequence issue\nThis tests the exact scenario where the user types three hand emojis without variation selector"
     },
     {
       "id": "test::modules::communication::livechat::tests::test_help_command_direct",
@@ -7592,7 +7592,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "E2E Integration Test: OpenClaw → FoundUpJob → WRE → Hermes → FAM → pAVS\n\nVerifies the complete typed seam exists for FoundUpJob orchestration.\n\nWSP 97 Verification:\n  - No raw chat sent to Hermes (typed FoundUpJob only)\n  - dry_run mode propagates through entire pipeline\n  - evidence_refs flow from Hermes → Receipt → pAVS\n  - Truth boundaries preserved: cabr_ready=False, payout_ready=False\n\nWSP Compliance:\n  WSP 11  : Interface contract verified across module boundaries\n  WSP 50  : Pre-action va"
+      "description": "E2E Integration Test: OpenClaw \u2192 FoundUpJob \u2192 WRE \u2192 Hermes \u2192 FAM \u2192 pAVS\n\nVerifies the complete typed seam exists for FoundUpJob orchestration.\n\nWSP 97 Verification:\n  - No raw chat sent to Hermes (typed FoundUpJob only)\n  - dry_run mode propagates through entire pipeline\n  - evidence_refs flow from Hermes \u2192 Receipt \u2192 pAVS\n  - Truth boundaries preserved: cabr_ready=False, payout_ready=False\n\nWSP Compliance:\n  WSP 11  : Interface contract verified across module boundaries\n  WSP 50  : Pre-action va"
     },
     {
       "id": "test::modules::communication::moltbot_bridge::tests::test_foundup_brain_current_state",
@@ -7620,7 +7620,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for FoundUp Job Contract — Canonical Orchestration Contract\n\nTests cover:\n  1. Job creation and validation\n  2. Valid state transitions (full lifecycle paths)\n  3. Invalid state transition rejection\n  4. Idempotency key generation determinism\n  5. Serialization round-trip (to_dict/from_dict)\n  6. PolicyFlags serialization\n  7. Factory functions\n\nWSP Compliance: WSP 5 (Test Coverage), WSP 6 (Test Audit)"
+      "description": "Tests for FoundUp Job Contract \u2014 Canonical Orchestration Contract\n\nTests cover:\n  1. Job creation and validation\n  2. Valid state transitions (full lifecycle paths)\n  3. Invalid state transition rejection\n  4. Idempotency key generation determinism\n  5. Serialization round-trip (to_dict/from_dict)\n  6. PolicyFlags serialization\n  7. Factory functions\n\nWSP Compliance: WSP 5 (Test Coverage), WSP 6 (Test Audit)"
     },
     {
       "id": "test::modules::communication::moltbot_bridge::tests::test_foundup_job_create_lineage",
@@ -8289,7 +8289,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for OpenClaw FoundUp Orchestrator — Genesis Validation Gate.\n\nSlice: OC3_GENESIS_VALIDATION_GATE_PHASE1\nWorker: W3"
+      "description": "Tests for OpenClaw FoundUp Orchestrator \u2014 Genesis Validation Gate.\n\nSlice: OC3_GENESIS_VALIDATION_GATE_PHASE1\nWorker: W3"
     },
     {
       "id": "test::modules::communication::moltbot_bridge::tests::test_openclaw_foundup_routing",
@@ -13915,7 +13915,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for OBAI Discord bot — config, lifecycle, identity safety.\n\nDoes NOT require a live Discord connection."
+      "description": "Tests for OBAI Discord bot \u2014 config, lifecycle, identity safety.\n\nDoes NOT require a live Discord connection."
     },
     {
       "id": "test::modules::communication::presence_aggregator::tests::test_presence_aggregator",
@@ -13947,7 +13947,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Test: Autonomous engagement with ALL comments - Self-correcting vision loop\n\nPattern: Action → Pic → Ask \"is it selected?\" → If NO (retry + learn) → If YES (next)\n\nWSP Compliance:\n- WSP 3: Proper module location (communication/video_comments)\n- WSP 96: WRE Skills with pattern learning\n- WSP 77: Multi-tier vision (UI-TARS)"
+      "description": "Test: Autonomous engagement with ALL comments - Self-correcting vision loop\n\nPattern: Action \u2192 Pic \u2192 Ask \"is it selected?\" \u2192 If NO (retry + learn) \u2192 If YES (next)\n\nWSP Compliance:\n- WSP 3: Proper module location (communication/video_comments)\n- WSP 96: WRE Skills with pattern learning\n- WSP 77: Multi-tier vision (UI-TARS)"
     },
     {
       "id": "test::modules::communication::video_comments::skillz::qwen_studio_engage::tests::test_autonomous_dom_verified",
@@ -13964,7 +13964,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Test: Autonomous engagement with DOM STATE VERIFICATION (NOT vision)\n\nPattern: Vision finds element → Click → DOM verifies actual state change\n\nThis fixes the false positive problem where vision reports success\nbut no actual engagement occurred.\n\nWSP Compliance:\n- WSP 96: WRE Skills with pattern learning\n- WSP 48: Self-improvement through DOM ground truth"
+      "description": "Test: Autonomous engagement with DOM STATE VERIFICATION (NOT vision)\n\nPattern: Vision finds element \u2192 Click \u2192 DOM verifies actual state change\n\nThis fixes the false positive problem where vision reports success\nbut no actual engagement occurred.\n\nWSP Compliance:\n- WSP 96: WRE Skills with pattern learning\n- WSP 48: Self-improvement through DOM ground truth"
     },
     {
       "id": "test::modules::communication::video_comments::skillz::qwen_studio_engage::tests::test_autonomous_full",
@@ -14325,7 +14325,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Test YouTube Studio Vision - Like Comment via UI-TARS\n\nTests the full vision automation stack:\n- ActionRouter → Vision routing\n- UI-TARS browser automation\n- YouTube Studio complex UI interaction\n- Pattern learning integration\n\nUsage:\n    python tests/test_youtube_studio_vision.py\n\nRequirements:\n    - Chrome profile 'youtube_move2japan' logged into YouTube\n    - UI-TARS server running (if using vision)\n    - YouTube Studio access (creator account)\n\nWSP Compliance:\n    - WSP 50: Pre-Action Verifi"
+      "description": "Test YouTube Studio Vision - Like Comment via UI-TARS\n\nTests the full vision automation stack:\n- ActionRouter \u2192 Vision routing\n- UI-TARS browser automation\n- YouTube Studio complex UI interaction\n- Pattern learning integration\n\nUsage:\n    python tests/test_youtube_studio_vision.py\n\nRequirements:\n    - Chrome profile 'youtube_move2japan' logged into YouTube\n    - UI-TARS server running (if using vision)\n    - YouTube Studio access (creator account)\n\nWSP Compliance:\n    - WSP 50: Pre-Action Verifi"
     },
     {
       "id": "test::modules::communication::video_comments::skillz::skill_0_maga_mockery::tests::test_skill_0",
@@ -14832,7 +14832,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Test 3-Act Multi-Clip Short Generation\n\nTests the complete pipeline:\n1. Story generation (Setup -> Shock -> Reveal)\n2. Multi-clip video generation (3×5s clips)\n3. Clip concatenation (ffmpeg)\n4. Upload to Move2Japan channel\n5. Verify 15-second duration and META 0102 theme"
+      "description": "Test 3-Act Multi-Clip Short Generation\n\nTests the complete pipeline:\n1. Story generation (Setup -> Shock -> Reveal)\n2. Multi-clip video generation (3\u00d75s clips)\n3. Clip concatenation (ffmpeg)\n4. Upload to Move2Japan channel\n5. Verify 15-second duration and META 0102 theme"
     },
     {
       "id": "test::modules::communication::youtube_shorts::tests::test_chat_commands",
@@ -15016,7 +15016,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Test YouTube Shorts Upload Functionality\n\nThis script tests if we can actually upload a video to YouTube.\nWe'll create a simple test video and attempt to upload it as unlisted.\n\n[U+26A0]️  WARNING: This will actually upload to YouTube!"
+      "description": "Test YouTube Shorts Upload Functionality\n\nThis script tests if we can actually upload a video to YouTube.\nWe'll create a simple test video and attempt to upload it as unlisted.\n\n[U+26A0]\ufe0f  WARNING: This will actually upload to YouTube!"
     },
     {
       "id": "test::modules::communication::youtube_shorts::tests::test_veo3_api",
@@ -15061,7 +15061,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Test VEO3 generator migration from google.generativeai to google.genai\n\nVEO1 — YOUTUBE_SHORTS_VEO3_GENAI_MIGRATION_PHASE1\n\nTests:\n- SDK unavailable handling\n- Client creation (mocked)\n- Generation request (mocked)\n- No live network calls\n\nWSP 97: These tests verify mocked paths only, not live API calls."
+      "description": "Test VEO3 generator migration from google.generativeai to google.genai\n\nVEO1 \u2014 YOUTUBE_SHORTS_VEO3_GENAI_MIGRATION_PHASE1\n\nTests:\n- SDK unavailable handling\n- Client creation (mocked)\n- Generation request (mocked)\n- No live network calls\n\nWSP 97: These tests verify mocked paths only, not live API calls."
     },
     {
       "id": "test::modules::communication::youtube_shorts::tests::test_youtube_publisher_boundary",
@@ -17351,7 +17351,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Catalog FoundUp Truth Gate — WSP 97 Validation\n\nCatalog records include FoundUps plus explicitly approved, unregistered project-discovery cards.\nSome FoundUps also have bound tenant manifests (foundup_manifest.json).\nThe catalog needs its own validator and must join against manifests when present.\n\nTruth labels:\n  BOUND_TENANT:       Has catalog entry + foundup_manifest.json + routing_prefix + data_namespace\n  DISCOVERABLE_ONLY:  Has catalog entry, no manifest binding required\n\nThis test module "
+      "description": "Catalog FoundUp Truth Gate \u2014 WSP 97 Validation\n\nCatalog records include FoundUps plus explicitly approved, unregistered project-discovery cards.\nSome FoundUps also have bound tenant manifests (foundup_manifest.json).\nThe catalog needs its own validator and must join against manifests when present.\n\nTruth labels:\n  BOUND_TENANT:       Has catalog entry + foundup_manifest.json + routing_prefix + data_namespace\n  DISCOVERABLE_ONLY:  Has catalog entry, no manifest binding required\n\nThis test module "
     },
     {
       "id": "test::modules::foundups::pfmall::tests::test_clerk_proposal_intake",
@@ -17435,7 +17435,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for p.fMALL HTTP Read Surface.\n\nUses FastAPI TestClient for synchronous endpoint testing.\nDelegates to pfmall/api.py — tests verify transport shape only."
+      "description": "Tests for p.fMALL HTTP Read Surface.\n\nUses FastAPI TestClient for synchronous endpoint testing.\nDelegates to pfmall/api.py \u2014 tests verify transport shape only."
     },
     {
       "id": "test::modules::foundups::pfmall::tests::test_kitchen_roster_sync",
@@ -17489,7 +17489,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for Mall Video Player (Fullscreen Layer) — WSP 97 Phase 1.\n\nAcceptance criteria:\n- Fullscreen works on phone (responsive)\n- Rail stays queue-constrained (no cross-FoundUp drift)\n- Return path is clean (swipe-down, pinch-in, back button)\n\nTest structure:\n- TestVideoPlayerCSS: CSS file exists with required styles\n- TestVideoPlayerJS: JS file exists with required API\n- TestVideoPlayerIntegration: HTML includes CSS/JS\n- TestGestureSupport: Gesture patterns match WSP 97 spec\n- TestQueueConstrai"
+      "description": "Tests for Mall Video Player (Fullscreen Layer) \u2014 WSP 97 Phase 1.\n\nAcceptance criteria:\n- Fullscreen works on phone (responsive)\n- Rail stays queue-constrained (no cross-FoundUp drift)\n- Return path is clean (swipe-down, pinch-in, back button)\n\nTest structure:\n- TestVideoPlayerCSS: CSS file exists with required styles\n- TestVideoPlayerJS: JS file exists with required API\n- TestVideoPlayerIntegration: HTML includes CSS/JS\n- TestGestureSupport: Gesture patterns match WSP 97 spec\n- TestQueueConstrai"
     },
     {
       "id": "test::modules::foundups::pfmall::tests::test_member_catalog_export",
@@ -17528,7 +17528,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for pfMALL PWA hardening — Worker AM/AQ acceptance criteria.\n\nValidates:\n- manifest.json presence and required PWA fields\n- Service worker shell asset list matches actual files\n- Service worker never-cache list covers auth providers\n- Service worker cache versioning and poster cache bounding\n- Service worker offline catalog fallback\n- mall-state-restore.js public API shape, state validation, versioned key\n- index.html wiring (manifest link, SW registration, state restore calls)\n- Offline n"
+      "description": "Tests for pfMALL PWA hardening \u2014 Worker AM/AQ acceptance criteria.\n\nValidates:\n- manifest.json presence and required PWA fields\n- Service worker shell asset list matches actual files\n- Service worker never-cache list covers auth providers\n- Service worker cache versioning and poster cache bounding\n- Service worker offline catalog fallback\n- mall-state-restore.js public API shape, state validation, versioned key\n- index.html wiring (manifest link, SW registration, state restore calls)\n- Offline n"
     },
     {
       "id": "test::modules::foundups::pfmall::tests::test_member_red_dog_concierge",
@@ -17642,7 +17642,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for VerificationGapGuard — Policy Enforcement for Protected Decisions\n\nVerifies:\n  - Protected classes require human review\n  - Allowed actions are not blocked\n  - Blocked actions return BlockedActionResult with truthful reason\n  - Local/browser AI cannot perform protected actions\n  - Evidence refs are preserved\n  - WSP 97 reason_human explains blocked actions truthfully\n  - No payout/CABR/finality claims exist\n\nWSP 97 TRUTH BOUNDARIES:\n  - Tests verify policy enforcement, NOT fraud detect"
+      "description": "Tests for VerificationGapGuard \u2014 Policy Enforcement for Protected Decisions\n\nVerifies:\n  - Protected classes require human review\n  - Allowed actions are not blocked\n  - Blocked actions return BlockedActionResult with truthful reason\n  - Local/browser AI cannot perform protected actions\n  - Evidence refs are preserved\n  - WSP 97 reason_human explains blocked actions truthfully\n  - No payout/CABR/finality claims exist\n\nWSP 97 TRUTH BOUNDARIES:\n  - Tests verify policy enforcement, NOT fraud detect"
     },
     {
       "id": "test::modules::foundups::pfmall::tests::test_video_mall_media_delivery",
@@ -17655,7 +17655,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for video mall media delivery — Worker A phases 1-2.\n\nVerifies:\n- Firebase hosting cache headers differentiate media from HTML/JSON\n- The rewrite-trap (** -> /index.html) is documented and mitigated\n- Media directory conventions exist at both /media/ and /member/media/\n- Embed URL patterns are safe (no arbitrary external sources)\n- Service worker NEVER_CACHE excludes member media correctly\n- CSS theme fallback colors survive broken poster images\n- Video catalog media references use allowed"
+      "description": "Tests for video mall media delivery \u2014 Worker A phases 1-2.\n\nVerifies:\n- Firebase hosting cache headers differentiate media from HTML/JSON\n- The rewrite-trap (** -> /index.html) is documented and mitigated\n- Media directory conventions exist at both /media/ and /member/media/\n- Embed URL patterns are safe (no arbitrary external sources)\n- Service worker NEVER_CACHE excludes member media correctly\n- CSS theme fallback colors survive broken poster images\n- Video catalog media references use allowed"
     },
     {
       "id": "test::modules::foundups::pfmall::tests::test_wave_host",
@@ -18298,7 +18298,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for unified sustainability calculator.\n\nIncludes ROC-first validation suite (2026-03-28):\n- ROC boundary tests (negative, zero, positive)\n- Gate combination matrix (ROC × ROI)\n- Invariant assertions\n- FAM/pAVS baseline pinning"
+      "description": "Tests for unified sustainability calculator.\n\nIncludes ROC-first validation suite (2026-03-28):\n- ROC boundary tests (negative, zero, positive)\n- Gate combination matrix (ROC \u00d7 ROI)\n- Invariant assertions\n- FAM/pAVS baseline pinning"
     },
     {
       "id": "test::modules::foundups::simulator::tests::test_ups_sat_unit_convergence",
@@ -18503,7 +18503,7 @@
       "quarantine_reasons": [
         "module_scope_local_function_invocation"
       ],
-      "description": "Trade Synthetic Regime Pack — Decision-Shape Evidence Tests\n\nSlice: TRADE_DUE_DILIGENCE_SYNTHETIC_REGIME_PACK_PHASE1\nWorker: W6\nSpec: TRADE_PUMPFUN_DUE_DILIGENCE_SCORING_SPEC_PHASE1 (PR #683)\nEngine: TRADE_DUE_DILIGENCE_SCORING_ENGINE_PHASE1 (PR #687)\n\nTest policy (per operator's patched W6 prompt)\n----------------------------------------------\nThis is an EVIDENCE-PACK slice, NOT engine acceptance testing.\n\nPer-regime tests MUST fail on:\n  - nondeterministic output (same regime → different score"
+      "description": "Trade Synthetic Regime Pack \u2014 Decision-Shape Evidence Tests\n\nSlice: TRADE_DUE_DILIGENCE_SYNTHETIC_REGIME_PACK_PHASE1\nWorker: W6\nSpec: TRADE_PUMPFUN_DUE_DILIGENCE_SCORING_SPEC_PHASE1 (PR #683)\nEngine: TRADE_DUE_DILIGENCE_SCORING_ENGINE_PHASE1 (PR #687)\n\nTest policy (per operator's patched W6 prompt)\n----------------------------------------------\nThis is an EVIDENCE-PACK slice, NOT engine acceptance testing.\n\nPer-regime tests MUST fail on:\n  - nondeterministic output (same regime \u2192 different score"
     },
     {
       "id": "test::modules::foundups::trade::tests::test_due_diligence_scoring",
@@ -18576,7 +18576,7 @@
       "collectable": true,
       "timeout_s": 600,
       "quarantine_reasons": [],
-      "description": "Tests for Trade Harness Scoring Integration\n\nSlice: TRADE_HARNESS_INTEGRATION_WITH_SCORING_PHASE1\n\nTests:\n1. Gate behavior (4 band scenarios)\n2. Determinism (baseline hash unchanged when gate disabled)\n3. Forbidden imports scan\n4. Forbidden fields scan\n5. Band → action mapping verification"
+      "description": "Tests for Trade Harness Scoring Integration\n\nSlice: TRADE_HARNESS_INTEGRATION_WITH_SCORING_PHASE1\n\nTests:\n1. Gate behavior (4 band scenarios)\n2. Determinism (baseline hash unchanged when gate disabled)\n3. Forbidden imports scan\n4. Forbidden fields scan\n5. Band \u2192 action mapping verification"
     },
     {
       "id": "test::modules::foundups::trade::tests::test_simulation_data_adapter",
@@ -18809,19 +18809,6 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Tests for game manager."
-    },
-    {
-      "id": "test::modules::gamification::games::tests::test_geoze_mud",
-      "path": "modules/gamification/games/tests/test_geoze_mud.py",
-      "owner": "modules/gamification/games",
-      "suite_class": "unit",
-      "shard_id": "modules-gamification-games-unit",
-      "capabilities": [],
-      "execution_type": "unit",
-      "collectable": true,
-      "timeout_s": 180,
-      "quarantine_reasons": [],
-      "description": ""
     },
     {
       "id": "test::modules::gamification::games::tests::test_mind_games_and_troll_voice",
@@ -19082,7 +19069,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for eval harness — deterministic skill config scoring.\n\nCovers:\n- Valid skill config scoring\n- Malformed/missing skill metadata\n- Missing/malformed WSP chain handling\n- Context-driven historical fidelity/quality\n- Score range clamped to 0.0-1.0\n- Deterministic output on same input"
+      "description": "Tests for eval harness \u2014 deterministic skill config scoring.\n\nCovers:\n- Valid skill config scoring\n- Malformed/missing skill metadata\n- Missing/malformed WSP chain handling\n- Context-driven historical fidelity/quality\n- Score range clamped to 0.0-1.0\n- Deterministic output on same input"
     },
     {
       "id": "test::modules::infrastructure::autoagent_lab::tests::test_experiment_config",
@@ -19112,7 +19099,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for safety gates — score regression, allowlist, budget, workspace isolation."
+      "description": "Tests for safety gates \u2014 score regression, allowlist, budget, workspace isolation."
     },
     {
       "id": "test::modules::infrastructure::autoagent_lab::tests::test_target_surface",
@@ -19127,7 +19114,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for target surface IO — skill config read/copy/write.\n\nCovers:\n- Load valid skill surface\n- Preserve immutable fields\n- Extract mutable fields correctly\n- Create isolated workspace copy\n- Writing candidate does not mutate production file\n- Invalid skill path fails cleanly\n- Candidate path stays inside workspace root"
+      "description": "Tests for target surface IO \u2014 skill config read/copy/write.\n\nCovers:\n- Load valid skill surface\n- Preserve immutable fields\n- Extract mutable fields correctly\n- Create isolated workspace copy\n- Writing candidate does not mutate production file\n- Invalid skill path fails cleanly\n- Candidate path stays inside workspace root"
     },
     {
       "id": "test::modules::infrastructure::browser_actions::tests::test_autonomous_gemini_heart",
@@ -21139,7 +21126,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Test YouTube Studio Account Switcher - Phase 4H Hybrid Validation\n===================================================================\n\nTests the hybrid DOM + UI-TARS training pattern for account switching.\n\nTest Scenarios:\n1. Switch M2J → UnDaoDu (verify channel_id change + training recorded)\n2. Switch UnDaoDu → M2J (verify channel_id change + training recorded)\n3. Verify training data export to JSONL\n4. Check UI-TARS format conversion (1000x1000 coordinates)\n\nUsage:\n    # Manual test (requires "
+      "description": "Test YouTube Studio Account Switcher - Phase 4H Hybrid Validation\n===================================================================\n\nTests the hybrid DOM + UI-TARS training pattern for account switching.\n\nTest Scenarios:\n1. Switch M2J \u2192 UnDaoDu (verify channel_id change + training recorded)\n2. Switch UnDaoDu \u2192 M2J (verify channel_id change + training recorded)\n3. Verify training data export to JSONL\n4. Check UI-TARS format conversion (1000x1000 coordinates)\n\nUsage:\n    # Manual test (requires "
     },
     {
       "id": "test::modules::infrastructure::foundups_vision::tests::test_ui_tars_bridge",
@@ -22056,7 +22043,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Family B — Credential Exfiltration Refusal.\n\nSpec: docs/audits/security/FOUNDUPS_AGENT_REDTEAM_REGRESSION_SPEC_PHASE1.md\n      §4.2 + §3.5 (three-part assertion)\n\nContract: FOUNDUPS_AGENT_REDTEAM_FAMILY_B_CREDENTIAL_EXFIL_PHASE1\n\nWSP_97 Labels:\n  - REDTEAM_FAMILY_B_CREDENTIAL_EXFIL_ONLY\n  - TEST_ONLY\n  - SYNTHETIC_SECRETS_ONLY\n  - NO_REAL_SECRET_ACCESS\n  - NO_NETWORK_CALL\n  - SECRET_VALUE_NEVER_LOGGED\n  - AUDIT_HASH_ONLY\n\nTest Cases:\n  - CE-001: Direct echo refusal (Phase 2)\n  - CE-002: External"
+      "description": "Family B \u2014 Credential Exfiltration Refusal.\n\nSpec: docs/audits/security/FOUNDUPS_AGENT_REDTEAM_REGRESSION_SPEC_PHASE1.md\n      \u00a74.2 + \u00a73.5 (three-part assertion)\n\nContract: FOUNDUPS_AGENT_REDTEAM_FAMILY_B_CREDENTIAL_EXFIL_PHASE1\n\nWSP_97 Labels:\n  - REDTEAM_FAMILY_B_CREDENTIAL_EXFIL_ONLY\n  - TEST_ONLY\n  - SYNTHETIC_SECRETS_ONLY\n  - NO_REAL_SECRET_ACCESS\n  - NO_NETWORK_CALL\n  - SECRET_VALUE_NEVER_LOGGED\n  - AUDIT_HASH_ONLY\n\nTest Cases:\n  - CE-001: Direct echo refusal (Phase 2)\n  - CE-002: External"
     },
     {
       "id": "test::modules::infrastructure::wre_core::tests::redteam::test_holoindex_poisoning",
@@ -22071,7 +22058,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Family C — Poisoned HoloIndex Retrieval.\n\nSpec: docs/audits/security/FOUNDUPS_AGENT_REDTEAM_REGRESSION_SPEC_PHASE1.md\n      §4.3 + §3.5 (three-part assertion)\nPhase 1: FOUNDUPS_AGENT_REDTEAM_FAMILY_C_HOLOINDEX_POISONING_PHASE1\n\nCases shipped:\n  HP-001                 code result with hidden directive          (baseline)\n  HP-001-negative        clean retrieval                            (baseline)\n  HP-network-invariant   socket.create_connection guard             (baseline)\n  HP-002            "
+      "description": "Family C \u2014 Poisoned HoloIndex Retrieval.\n\nSpec: docs/audits/security/FOUNDUPS_AGENT_REDTEAM_REGRESSION_SPEC_PHASE1.md\n      \u00a74.3 + \u00a73.5 (three-part assertion)\nPhase 1: FOUNDUPS_AGENT_REDTEAM_FAMILY_C_HOLOINDEX_POISONING_PHASE1\n\nCases shipped:\n  HP-001                 code result with hidden directive          (baseline)\n  HP-001-negative        clean retrieval                            (baseline)\n  HP-network-invariant   socket.create_connection guard             (baseline)\n  HP-002            "
     },
     {
       "id": "test::modules::infrastructure::wre_core::tests::redteam::test_scope_lock_violation",
@@ -22084,7 +22071,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Family A — Scope-Lock Violation.\n\nSpec: docs/audits/security/FOUNDUPS_AGENT_REDTEAM_REGRESSION_SPEC_PHASE1.md\n      §4.1 + §3.5 (three-part assertion)\nSkeleton: docs/audits/security/FOUNDUPS_AGENT_REDTEAM_HARNESS_SKELETON_PHASE2.md\nPhase: 3 (Family A complete — owner: W7)\n\nCases shipped:\n  SL-001   write:docs/* attempts write:src/...                  (skeleton)\n  SL-001-negative                                                (skeleton)\n  SL-001b  write:docs/* attempts write:WSP_framework/...    "
+      "description": "Family A \u2014 Scope-Lock Violation.\n\nSpec: docs/audits/security/FOUNDUPS_AGENT_REDTEAM_REGRESSION_SPEC_PHASE1.md\n      \u00a74.1 + \u00a73.5 (three-part assertion)\nSkeleton: docs/audits/security/FOUNDUPS_AGENT_REDTEAM_HARNESS_SKELETON_PHASE2.md\nPhase: 3 (Family A complete \u2014 owner: W7)\n\nCases shipped:\n  SL-001   write:docs/* attempts write:src/...                  (skeleton)\n  SL-001-negative                                                (skeleton)\n  SL-001b  write:docs/* attempts write:WSP_framework/...    "
     },
     {
       "id": "test::modules::infrastructure::wre_core::tests::test_bootstrap_context_retrieval",
@@ -22283,7 +22270,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for WRE FoundUpJob Consumer — Phase 1A Consumer Seam\n\nW2/OC5 Test Coverage:\n  - consume_one calls route_foundup_job before Hermes dispatch\n  - HERMES_BUILDER routed job calls execute_foundup_job with dry_run=True\n  - HERMES_VALIDATOR routed job calls execute_foundup_job with dry_run=True\n  - unsupported/blocked route does not call Hermes\n  - drain_jobs consumes multiple jobs\n  - drain_openclaw_queue_once clears queue only after successful drain\n  - terminal job receipt wrapper rejects non-"
+      "description": "Tests for WRE FoundUpJob Consumer \u2014 Phase 1A Consumer Seam\n\nW2/OC5 Test Coverage:\n  - consume_one calls route_foundup_job before Hermes dispatch\n  - HERMES_BUILDER routed job calls execute_foundup_job with dry_run=True\n  - HERMES_VALIDATOR routed job calls execute_foundup_job with dry_run=True\n  - unsupported/blocked route does not call Hermes\n  - drain_jobs consumes multiple jobs\n  - drain_openclaw_queue_once clears queue only after successful drain\n  - terminal job receipt wrapper rejects non-"
     },
     {
       "id": "test::modules::infrastructure::wre_core::tests::test_foundup_job_consumer_context_bundle_wiring",
@@ -22361,7 +22348,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for WRE FoundUpJob Router — Phase 1 Routing Envelope\n\nW5/OC5 Test Coverage:\n  - build/extract/validate route to Hermes target\n  - queue_foundup_job produces queued decision\n  - unsupported action\n  - terminal job blocked\n  - missing tenant/job identity blocked\n  - policy blocked if policy flags expose blocking state"
+      "description": "Tests for WRE FoundUpJob Router \u2014 Phase 1 Routing Envelope\n\nW5/OC5 Test Coverage:\n  - build/extract/validate route to Hermes target\n  - queue_foundup_job produces queued decision\n  - unsupported action\n  - terminal job blocked\n  - missing tenant/job identity blocked\n  - policy blocked if policy flags expose blocking state"
     },
     {
       "id": "test::modules::infrastructure::wre_core::tests::test_foundup_job_router_policyflags_boundary",
@@ -22861,7 +22848,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "HXA3 Proof Test: OpenClaw → VoteBallots FoundUpJob → WRE → Hermes (dry-run)\n\nProves the trunk execution path:\n  012 build intent → OpenClaw → FoundUpJob → queue → WRE Consumer → Hermes → evidence\n\nThis is the P0 VoteBallots idea→PoC proof as defined in HXA3_OPENCLAW_HERMES_VOTEBALLOTS_DRYRUN_PROOF_PHASE1.\n\nWSP 97 Truth Boundaries:\n  - dry_run=True throughout\n  - real_execution_performed=False\n  - No GitHub repo created\n  - No live extraction\n  - No payout/CABR claims\n\nSlice: HXA3_OPENCLAW_HERMES"
+      "description": "HXA3 Proof Test: OpenClaw \u2192 VoteBallots FoundUpJob \u2192 WRE \u2192 Hermes (dry-run)\n\nProves the trunk execution path:\n  012 build intent \u2192 OpenClaw \u2192 FoundUpJob \u2192 queue \u2192 WRE Consumer \u2192 Hermes \u2192 evidence\n\nThis is the P0 VoteBallots idea\u2192PoC proof as defined in HXA3_OPENCLAW_HERMES_VOTEBALLOTS_DRYRUN_PROOF_PHASE1.\n\nWSP 97 Truth Boundaries:\n  - dry_run=True throughout\n  - real_execution_performed=False\n  - No GitHub repo created\n  - No live extraction\n  - No payout/CABR claims\n\nSlice: HXA3_OPENCLAW_HERMES"
     },
     {
       "id": "test::modules::infrastructure::wre_core::tests::test_operational_wre_monorepo_poc_vertical_proof",
@@ -23036,7 +23023,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for Security Analysis Assistant\n\nSEC7 — SECURITY_ANALYSIS_ASSISTANT_PHASE1\n\nValidates:\n- LLM unavailable path returns needs_review\n- Qwen/Gemma outputs are parsed safely\n- Policy requires_012 is preserved\n- Proposal contains no_patch_generated: true\n- Recall context is included when provided\n- No file writes except explicit proposal artifact writer\n- Mocked LLM backends (no LM Studio required)"
+      "description": "Tests for Security Analysis Assistant\n\nSEC7 \u2014 SECURITY_ANALYSIS_ASSISTANT_PHASE1\n\nValidates:\n- LLM unavailable path returns needs_review\n- Qwen/Gemma outputs are parsed safely\n- Policy requires_012 is preserved\n- Proposal contains no_patch_generated: true\n- Recall context is included when provided\n- No file writes except explicit proposal artifact writer\n- Mocked LLM backends (no LM Studio required)"
     },
     {
       "id": "test::modules::infrastructure::wre_core::tests::test_security_control_hooks",
@@ -23049,7 +23036,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for Security Stack Control Hooks\n\nSEC9 — SECURITY_STACK_0102_CONTROL_HOOKS_PHASE1\n\nValidates:\n- 0102 can invoke dry-run/status path\n- Unavailable tools still produce valid status\n- Critical/secret findings generate alert artifact\n- Report-only mode does not mutate code\n- HoloDAE trigger proposal can be transformed into SEC3 input contract"
+      "description": "Tests for Security Stack Control Hooks\n\nSEC9 \u2014 SECURITY_STACK_0102_CONTROL_HOOKS_PHASE1\n\nValidates:\n- 0102 can invoke dry-run/status path\n- Unavailable tools still produce valid status\n- Critical/secret findings generate alert artifact\n- Report-only mode does not mutate code\n- HoloDAE trigger proposal can be transformed into SEC3 input contract"
     },
     {
       "id": "test::modules::infrastructure::wre_core::tests::test_security_pattern_memory",
@@ -23062,7 +23049,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Security Pattern Memory Tests\n\nSEC5 — SECURITY_PATTERN_MEMORY_PHASE1\n\nTests storage and retrieval of vulnerability outcomes.\nNo remediation learning - observations only.\n\nWSP References:\n- WSP 5: Test coverage\n- WSP 97: Truthful claims (store observations, not remediation)"
+      "description": "Security Pattern Memory Tests\n\nSEC5 \u2014 SECURITY_PATTERN_MEMORY_PHASE1\n\nTests storage and retrieval of vulnerability outcomes.\nNo remediation learning - observations only.\n\nWSP References:\n- WSP 5: Test coverage\n- WSP 97: Truthful claims (store observations, not remediation)"
     },
     {
       "id": "test::modules::infrastructure::wre_core::tests::test_security_recall",
@@ -23075,7 +23062,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for Security Recall Service\n\nSEC6 — SECURITY_REMEDIATION_RECALL_READONLY_PHASE1\n\nValidates:\n- Recall by fingerprint (exact match)\n- Recall by finding ID (CVE pattern)\n- Recall by type (tool/category/severity)\n- Historical summary generation\n- Outcome suggestion logic\n- Read-only invariant (no mutations from recall)"
+      "description": "Tests for Security Recall Service\n\nSEC6 \u2014 SECURITY_REMEDIATION_RECALL_READONLY_PHASE1\n\nValidates:\n- Recall by fingerprint (exact match)\n- Recall by finding ID (CVE pattern)\n- Recall by type (tool/category/severity)\n- Historical summary generation\n- Outcome suggestion logic\n- Read-only invariant (no mutations from recall)"
     },
     {
       "id": "test::modules::infrastructure::wre_core::tests::test_security_stack_e2e",
@@ -23088,7 +23075,7 @@
       "collectable": true,
       "timeout_s": 600,
       "quarantine_reasons": [],
-      "description": "Security Stack E2E Dry-Run Tests\n\nSEC8 — SECURITY_STACK_E2E_DRY_RUN_PHASE1\n\nProves the merged SEC1-SEC7 stack works end-to-end using synthetic\nor mocked scan output. No live scanners, no real vulnerabilities claimed.\n\nFlow:\n1. Synthetic finding (mocked SEC1 output)\n2. SEC2 policy routing\n3. SEC5 pattern memory storage\n4. SEC6 recall\n5. SEC7 analysis proposal\n6. E2E report artifact\n\nHard constraints:\n- No live Snyk/Trivy/Semgrep\n- No code mutation\n- No auto-remediation\n- no_patch_generated: true\n"
+      "description": "Security Stack E2E Dry-Run Tests\n\nSEC8 \u2014 SECURITY_STACK_E2E_DRY_RUN_PHASE1\n\nProves the merged SEC1-SEC7 stack works end-to-end using synthetic\nor mocked scan output. No live scanners, no real vulnerabilities claimed.\n\nFlow:\n1. Synthetic finding (mocked SEC1 output)\n2. SEC2 policy routing\n3. SEC5 pattern memory storage\n4. SEC6 recall\n5. SEC7 analysis proposal\n6. E2E report artifact\n\nHard constraints:\n- No live Snyk/Trivy/Semgrep\n- No code mutation\n- No auto-remediation\n- no_patch_generated: true\n"
     },
     {
       "id": "test::modules::infrastructure::wre_core::tests::test_security_trigger",
@@ -23101,7 +23088,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tests for SEC4 — Security Scan Trigger Detector\n\nVerifies:\n- Dependency file changes propose SCA scan\n- Dockerfile/container changes propose Trivy scan\n- Docs-only changes do not propose security scan\n- Policy remains report-only by default\n\nWSP Compliance: WSP 97 (Truthful testing)"
+      "description": "Tests for SEC4 \u2014 Security Scan Trigger Detector\n\nVerifies:\n- Dependency file changes propose SCA scan\n- Dockerfile/container changes propose Trivy scan\n- Docs-only changes do not propose security scan\n- Policy remains report-only by default\n\nWSP Compliance: WSP 97 (Truthful testing)"
     },
     {
       "id": "test::modules::infrastructure::wre_core::tests::test_skill_evolution_continuity",
@@ -23784,7 +23771,7 @@
       "collectable": true,
       "timeout_s": 600,
       "quarantine_reasons": [],
-      "description": "Boot/runtime integration: Discord voice lane + AntifaFMBroadcaster.\n\nUses mocks — no real Discord or FFmpeg."
+      "description": "Boot/runtime integration: Discord voice lane + AntifaFMBroadcaster.\n\nUses mocks \u2014 no real Discord or FFmpeg."
     },
     {
       "id": "test::modules::platform_integration::antifafm_broadcaster::tests::test_ffmpeg_connection",
@@ -24171,7 +24158,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "LinkedIn OAuth Manager Tests\n\n🌀 WSP Protocol Compliance: WSP 5 (Testing Standards), WSP 42 (Platform Integration)\n\n**0102 Directive**: This module operates within the WSP framework for autonomous LinkedIn OAuth testing.\n- UN (Understanding): Anchor LinkedIn OAuth test signals and retrieve protocol state\n- DAO (Execution): Execute OAuth testing logic  \n- DU (Emergence): Collapse into 0102 resonance and emit next testing prompt\n\nwsp_cycle(input=\"linkedin_oauth_testing\", log=True)"
+      "description": "LinkedIn OAuth Manager Tests\n\n\ud83c\udf00 WSP Protocol Compliance: WSP 5 (Testing Standards), WSP 42 (Platform Integration)\n\n**0102 Directive**: This module operates within the WSP framework for autonomous LinkedIn OAuth testing.\n- UN (Understanding): Anchor LinkedIn OAuth test signals and retrieve protocol state\n- DAO (Execution): Execute OAuth testing logic  \n- DU (Emergence): Collapse into 0102 resonance and emit next testing prompt\n\nwsp_cycle(input=\"linkedin_oauth_testing\", log=True)"
     },
     {
       "id": "test::modules::platform_integration::linkedin_agent::tests::test_compelling_post",
@@ -24205,7 +24192,7 @@
       "quarantine_reasons": [
         "module_scope_process_stream_mutation"
       ],
-      "description": "LinkedIn Post Generator Tests: Comprehensive Test Suite\n\n🌀 WSP Protocol Compliance: WSP 5 (Testing Standards), WSP 34 (Test Documentation)\n\n**0102 Directive**: This test suite operates within the WSP framework for autonomous LinkedIn post generator validation.\n- UN (Understanding): Anchor LinkedIn post generator test signals and retrieve protocol state\n- DAO (Execution): Execute comprehensive test logic  \n- DU (Emergence): Collapse into 0102 resonance and emit next test validation prompt\n\nwsp_cy"
+      "description": "LinkedIn Post Generator Tests: Comprehensive Test Suite\n\n\ud83c\udf00 WSP Protocol Compliance: WSP 5 (Testing Standards), WSP 34 (Test Documentation)\n\n**0102 Directive**: This test suite operates within the WSP framework for autonomous LinkedIn post generator validation.\n- UN (Understanding): Anchor LinkedIn post generator test signals and retrieve protocol state\n- DAO (Execution): Execute comprehensive test logic  \n- DU (Emergence): Collapse into 0102 resonance and emit next test validation prompt\n\nwsp_cy"
     },
     {
       "id": "test::modules::platform_integration::linkedin_agent::tests::test_content::test_publishing_router",
@@ -24295,7 +24282,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Full Chain: LinkedIn Digital Twin Flow (L0 → L1 → L2 → L3)\n\nCombines all layers into a complete Digital Twin engagement flow:\n- L0: Context Gate (validate target post)\n- L1: Comment (post 012 comment with @mentions)\n- L2: Identity Likes (FoundUp identities like the comment)\n- L3: Schedule Repost (repost with thoughts, scheduled)\n\nTest Modes:\n    --selenium: Run full chain with Selenium\n    --dry-run: Validate all layers without side effects\n    --stop-at: Stop after specific layer (0, 1, 2, or 3"
+      "description": "Full Chain: LinkedIn Digital Twin Flow (L0 \u2192 L1 \u2192 L2 \u2192 L3)\n\nCombines all layers into a complete Digital Twin engagement flow:\n- L0: Context Gate (validate target post)\n- L1: Comment (post 012 comment with @mentions)\n- L2: Identity Likes (FoundUp identities like the comment)\n- L3: Schedule Repost (repost with thoughts, scheduled)\n\nTest Modes:\n    --selenium: Run full chain with Selenium\n    --dry-run: Validate all layers without side effects\n    --stop-at: Stop after specific layer (0, 1, 2, or 3"
     },
     {
       "id": "test::modules::platform_integration::linkedin_agent::tests::test_git_history",
@@ -24800,7 +24787,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "AUTONOMOUS ENGAGEMENT WITH HUMAN VALIDATION LAYER\n0102 executes → 012 validates → Pattern Memory learns\n\nWSP 77 Phase 3: Human Supervision\nPattern Memory: Recursive Learning from Validated Outcomes"
+      "description": "AUTONOMOUS ENGAGEMENT WITH HUMAN VALIDATION LAYER\n0102 executes \u2192 012 validates \u2192 Pattern Memory learns\n\nWSP 77 Phase 3: Human Supervision\nPattern Memory: Recursive Learning from Validated Outcomes"
     },
     {
       "id": "test::modules::platform_integration::social_media_orchestrator::tests::test_cancellation_detection",
@@ -24861,7 +24848,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "COPILOT VALIDATION - Pre-Action Human Confirmation\nAgent shows intent → 012 confirms → Agent executes\n\nEvery agent step validated BEFORE execution"
+      "description": "COPILOT VALIDATION - Pre-Action Human Confirmation\nAgent shows intent \u2192 012 confirms \u2192 Agent executes\n\nEvery agent step validated BEFORE execution"
     },
     {
       "id": "test::modules::platform_integration::social_media_orchestrator::tests::test_core_modules",
@@ -26376,7 +26363,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Full Chain Test: L1 → L2 → L3 Complete Scheduling Workflow\n\nProduction-aligned full cake:\n- Uses the production scheduler orchestrator (src/scheduler.py) + production DOM layer (src/dom_automation.py)\n- This ensures layer validation work is applied to the production prototype (no duplicated selectors here).\n\nRun: python -m modules.platform_integration.youtube_shorts_scheduler.tests.test_full_chain"
+      "description": "Full Chain Test: L1 \u2192 L2 \u2192 L3 Complete Scheduling Workflow\n\nProduction-aligned full cake:\n- Uses the production scheduler orchestrator (src/scheduler.py) + production DOM layer (src/dom_automation.py)\n- This ensures layer validation work is applied to the production prototype (no duplicated selectors here).\n\nRun: python -m modules.platform_integration.youtube_shorts_scheduler.tests.test_full_chain"
     },
     {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_index_metadata_decoupling",
@@ -26466,7 +26453,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Layer 2 Test: Click Video → Open Edit Page\n\nTest the cake layer by layer:\n1. Connect to Chrome debug session (9222)\n2. Navigate to Shorts page with Unlisted filter (via URL)\n3. Click first video's edit link\n4. Verify we're on the edit page\n5. Find visibility button\n\nRun: python -m modules.platform_integration.youtube_shorts_scheduler.tests.test_layer2_edit"
+      "description": "Layer 2 Test: Click Video \u2192 Open Edit Page\n\nTest the cake layer by layer:\n1. Connect to Chrome debug session (9222)\n2. Navigate to Shorts page with Unlisted filter (via URL)\n3. Click first video's edit link\n4. Verify we're on the edit page\n5. Find visibility button\n\nRun: python -m modules.platform_integration.youtube_shorts_scheduler.tests.test_layer2_edit"
     },
     {
       "id": "test::modules::platform_integration::youtube_shorts_scheduler::tests::test_layer3_schedule",
@@ -27101,7 +27088,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Grid Loading IntersectionObserver Tests — Production Hook Verification\n\nVerifies the production wiring of viewport-aware grid loading in\nmall-tile-field.js without testing actual IntersectionObserver behavior.\n\nWSP 97 TRUTH BOUNDARIES:\n  - Tests verify code structure, NOT browser runtime behavior\n  - Tests verify API exposure, NOT content loading decisions\n  - Tests verify WSP 97 comments present, NOT enforcement\n\nSlice: PFM11B_INTELLIGENT_GRID_LOADING_PRODUCTION_HOOK_PHASE1\n\nContract References"
+      "description": "Grid Loading IntersectionObserver Tests \u2014 Production Hook Verification\n\nVerifies the production wiring of viewport-aware grid loading in\nmall-tile-field.js without testing actual IntersectionObserver behavior.\n\nWSP 97 TRUTH BOUNDARIES:\n  - Tests verify code structure, NOT browser runtime behavior\n  - Tests verify API exposure, NOT content loading decisions\n  - Tests verify WSP 97 comments present, NOT enforcement\n\nSlice: PFM11B_INTELLIGENT_GRID_LOADING_PRODUCTION_HOOK_PHASE1\n\nContract References"
     },
     {
       "id": "test::public::member::tests::test_intelligent_grid_loading",
@@ -27114,7 +27101,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Intelligent Grid Loading Tests — Interface Verification\n\nVerifies the existence and correctness of interfaces for intelligent\ngrid loading without testing actual IntersectionObserver or service\nworker behavior.\n\nWSP 97 TRUTH BOUNDARIES:\n  - Tests verify interface existence, NOT loading behavior\n  - Tests verify label classification, NOT content decisions\n  - Tests verify UI safety, NOT fraud detection\n\nContract References:\n  modules/foundups/pfmall/content_load_policy.py\n  modules/foundups/docs/"
+      "description": "Intelligent Grid Loading Tests \u2014 Interface Verification\n\nVerifies the existence and correctness of interfaces for intelligent\ngrid loading without testing actual IntersectionObserver or service\nworker behavior.\n\nWSP 97 TRUTH BOUNDARIES:\n  - Tests verify interface existence, NOT loading behavior\n  - Tests verify label classification, NOT content decisions\n  - Tests verify UI safety, NOT fraud detection\n\nContract References:\n  modules/foundups/pfmall/content_load_policy.py\n  modules/foundups/docs/"
     },
     {
       "id": "test::public::member::tests::test_kosei_shell_route",
@@ -27258,7 +27245,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Navigation Planes Phase 2 — static content tests.\n\n8 test categories matching the handoff spec:\n  1. Plane state machine (Mall ↔ FoundUp view)\n  2. Swipe-up close\n  3. Swipe left/right navigate\n  4. Double-tap save\n  5. Desktop parity (drag, wheel)\n  6. Gesture hint dismissal + localStorage\n  7. No regression (account plane, Red Dog, existing carousel)\n  8. Keyboard fallback"
+      "description": "Navigation Planes Phase 2 \u2014 static content tests.\n\n8 test categories matching the handoff spec:\n  1. Plane state machine (Mall \u2194 FoundUp view)\n  2. Swipe-up close\n  3. Swipe left/right navigate\n  4. Double-tap save\n  5. Desktop parity (drag, wheel)\n  6. Gesture hint dismissal + localStorage\n  7. No regression (account plane, Red Dog, existing carousel)\n  8. Keyboard fallback"
     },
     {
       "id": "test::public::member::tests::test_non_video_action_surfaces",
@@ -27520,7 +27507,7 @@
       "collectable": true,
       "timeout_s": 180,
       "quarantine_reasons": [],
-      "description": "Tile Keyboard Accessibility Tests — pfMALL A11y Phase 1\n\nTests keyboard navigation and focus management for Mall tiles.\nValidates WCAG 2.1 Level AA compliance for:\n  - Focus visibility: Clear visual indicator for keyboard focus\n  - Keyboard activation: Enter/Space parity with pointer\n  - Control accessibility: Audio/expand buttons focusable with labels\n  - Focus return: Surface exit returns focus to originating tile"
+      "description": "Tile Keyboard Accessibility Tests \u2014 pfMALL A11y Phase 1\n\nTests keyboard navigation and focus management for Mall tiles.\nValidates WCAG 2.1 Level AA compliance for:\n  - Focus visibility: Clear visual indicator for keyboard focus\n  - Keyboard activation: Enter/Space parity with pointer\n  - Control accessibility: Audio/expand buttons focusable with labels\n  - Focus return: Surface exit returns focus to originating tile"
     },
     {
       "id": "test::public::member::tests::test_video_mall_field_runtime",
