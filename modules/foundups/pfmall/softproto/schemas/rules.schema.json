@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SoftProto rules candidate 0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "namespace",
+    "source",
+    "conflicts",
+    "migration",
+    "permissions",
+    "writer_limit",
+    "checker",
+    "rollback",
+    "promotion",
+    "runtime_enabled"
+  ],
+  "properties": {
+    "version": {
+      "const": "0.1.0"
+    },
+    "namespace": {
+      "const": "foundup"
+    },
+    "source": {
+      "const": "current_pin_only"
+    },
+    "conflicts": {
+      "const": "reject_stale"
+    },
+    "migration": {
+      "const": "atomic_or_abort"
+    },
+    "permissions": {
+      "const": "deny_on_conflict"
+    },
+    "writer_limit": {
+      "const": 1
+    },
+    "checker": {
+      "const": "exact_pin_only"
+    },
+    "rollback": {
+      "const": "verified_snapshot_only"
+    },
+    "promotion": {
+      "const": "external_review_and_authorization"
+    },
+    "runtime_enabled": {
+      "const": false
+    }
+  }
+}

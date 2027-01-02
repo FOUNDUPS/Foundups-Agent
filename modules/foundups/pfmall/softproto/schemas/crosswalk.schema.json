@@ -1,0 +1,294 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SoftProto crosswalk candidate 0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "project",
+    "source_commit",
+    "expected_revision",
+    "writer",
+    "workspace",
+    "asset_digest",
+    "viewport",
+    "task",
+    "actions",
+    "issues",
+    "recovery"
+  ],
+  "properties": {
+    "version": {
+      "const": "0.1.0"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}(?![\\s\\S])"
+    },
+    "expected_revision": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "writer": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "workspace": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "asset_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "viewport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "surface",
+        "width_css_px",
+        "height_css_px",
+        "input"
+      ],
+      "properties": {
+        "surface": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "width_css_px": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height_css_px": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "input": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "task": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action_id",
+          "command",
+          "tile_id",
+          "context",
+          "event",
+          "inputs",
+          "outputs",
+          "architecture",
+          "roadmap",
+          "diagram",
+          "owner",
+          "symbol",
+          "wiring",
+          "backend",
+          "expected",
+          "on_return",
+          "on_empty",
+          "permission",
+          "privacy",
+          "side_effects",
+          "dependencies",
+          "acceptance",
+          "evidence"
+        ],
+        "properties": {
+          "action_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "command": {
+            "type": "string",
+            "pattern": "^foundup\\.(?!(?:_sys_|_tmp_|_protected_))[a-z0-9_]{1,32}\\.(?:plane|module|submodule|object)\\.(?!(?:_sys_|_tmp_|_protected_))[a-z0-9_]{1,32}(?:\\.(?!(?:_sys_|_tmp_|_protected_))[a-z0-9_]{1,32}){0,2}(?![\\s\\S])"
+          },
+          "tile_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "context": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "event": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "inputs": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "architecture": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "roadmap": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "diagram": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "owner": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "wiring": {
+            "enum": [
+              "visual_only",
+              "proposed",
+              "source_verified",
+              "wired_tested"
+            ]
+          },
+          "backend": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "expected": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "on_return": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "on_empty": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "permission": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "privacy": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "side_effects": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "dependencies": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "acceptance": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "evidence": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action_id",
+          "feedback",
+          "status",
+          "resolution",
+          "retest"
+        ],
+        "properties": {
+          "action_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "feedback": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved"
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "retest": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "recovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "owner",
+        "revision",
+        "procedure"
+      ],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "procedure": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    }
+  }
+}

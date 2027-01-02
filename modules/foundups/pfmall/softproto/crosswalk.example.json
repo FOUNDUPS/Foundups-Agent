@@ -1,0 +1,70 @@
+{
+  "version": "0.1.0",
+  "project": "demo",
+  "source_commit": "2bfa052c48dffd2c5748614b8df87cb850d73611",
+  "expected_revision": "fixture-1",
+  "writer": "synthetic-editor",
+  "workspace": "offline-fixture",
+  "asset_digest": "8834edfd97bc3efa07cbfcf00efce98fb2a5a6dac6167e8379ee1476765883ba",
+  "viewport": {
+    "surface": "opened reader",
+    "width_css_px": 390,
+    "height_css_px": 844,
+    "input": "emulated touch"
+  },
+  "task": "Return from Info without changing the reading",
+  "actions": [
+    {
+      "action_id": "close_info",
+      "command": "foundup.demo.object.info.close",
+      "tile_id": "reading_a2",
+      "context": "Reading A2, caller Info trigger, scroll 320 CSS px",
+      "event": "mock.close",
+      "inputs": [
+        "tile_id",
+        "caller",
+        "scroll"
+      ],
+      "outputs": [
+        "focus",
+        "scroll"
+      ],
+      "architecture": "FMA-03",
+      "roadmap": "pfmall/ROADMAP.md 2026-12-02",
+      "diagram": "Five-layer funnel: Discovery",
+      "owner": "public/member/js/mall-tile-field.js",
+      "symbol": "closeLeafSurface",
+      "wiring": "visual_only",
+      "backend": "No endpoint. Focus restoration unverified.",
+      "expected": "Dismiss once without consuming navigation history",
+      "on_return": "Focus the Info trigger at the same scroll offset",
+      "on_empty": "Focus the nearest permitted container",
+      "permission": "Recheck tile visibility before restore",
+      "privacy": "No retained identifiers outside fixture",
+      "side_effects": "Local view only",
+      "dependencies": [
+        "Shared dock",
+        "FMA-05 permissions"
+      ],
+      "acceptance": [
+        "Open A2 at 320 px. Open Info and dismiss once. Assert focus and scroll restored.",
+        "Remove access, dismiss and assert no A2 content or title is shown."
+      ],
+      "evidence": "Proposed test only"
+    }
+  ],
+  "issues": [
+    {
+      "action_id": "close_info",
+      "feedback": "Check keyboard focus after dismissal",
+      "status": "open",
+      "resolution": "Pending reader fixture",
+      "retest": "Not run"
+    }
+  ],
+  "recovery": {
+    "owner": "synthetic-editor",
+    "revision": "fixture-1",
+    "procedure": "Restore demo-card bytes, compare digest and reopen A2."
+  }
+}

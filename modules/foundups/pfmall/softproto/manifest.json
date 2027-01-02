@@ -1,0 +1,14 @@
+{
+  "version": "0.1.0",
+  "status": "candidate",
+  "runtime_enabled": false,
+  "files": {
+    "acceptance.json": "a17c223dd92ea55ef40004d7454a23a825242d3241de8a5775281df5b4513ef0",
+    "README.md": "380fbafe1b1431f3421a58da9e6ec2d7c9f006d421e94e71da17571a8153add2",
+    "rules.json": "e92f4d505754d2c476928253a2798371aeef4d53d8e7736b6b10cae9a84a2447",
+    "crosswalk.example.json": "a72fd2f17c5ec811d67fb42566ee8488ed4b1e58d1dc189b3206c27dd5d98a38",
+    "schemas/rules.schema.json": "f8d2ff17791781601eaa823f1dc0682f5bcf173bfe0ed524910a4dc37b7eaff8",
+    "schemas/crosswalk.schema.json": "b48ae57a94274f1d23bf39921a71cdbcb7ba197b1ff24a46c53f6f70f0432022",
+    "schemas/manifest.schema.json": "86ca6b538972aefeb5e6a1ce403adede5ad2216b18e27632bc54d5c639f62a53"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "version": "0.1.0",
+  "namespace": "foundup",
+  "source": "current_pin_only",
+  "conflicts": "reject_stale",
+  "migration": "atomic_or_abort",
+  "permissions": "deny_on_conflict",
+  "writer_limit": 1,
+  "checker": "exact_pin_only",
+  "rollback": "verified_snapshot_only",
+  "promotion": "external_review_and_authorization",
+  "runtime_enabled": false
+}

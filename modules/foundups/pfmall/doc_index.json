@@ -1,7 +1,7 @@
 {
   "doc_index_version": "1.0",
   "collection": "modules/foundups/pfmall",
-  "generated_at": "2026-10-23T09:02:04Z",
+  "generated_at": "2027-01-02T02:42:52Z",
   "documents": [
     {
       "path": "modules/foundups/pfmall/AUTOPOST_ITEM_CAPTURE_HANDOFF.md",
@@ -14,8 +14,8 @@
         "WSP 84",
         "WSP 97"
       ],
-      "hash_sha256": "601941205ce252bb71742518ce76a94de732b118bd41b3e5e77843de2572b6cd",
-      "size_bytes": 12466,
+      "hash_sha256": "d6e6fcb109c7f570fffccf17aa497be7fef9769900b8c5ecb86edf4f7ea728c2",
+      "size_bytes": 12930,
       "status": "active",
       "links": {
         "entry_points": [
@@ -35,7 +35,7 @@
     },
     {
       "doc_type": "readme",
-      "hash_sha256": "e46490ece8aa5a9dd52bb850a81b51beec11507c1e1a1287193b028c83700414",
+      "hash_sha256": "c3c30df307c4f4cc4678ac8c197dd9e86b6e2798bdb5c7dd0f606346cc8250d9",
       "links": {
         "automation": [
           "doc_dae"
@@ -46,7 +46,7 @@
       },
       "module_hint": "pfmall",
       "path": "modules/foundups/pfmall/README.md",
-      "size_bytes": 14355,
+      "size_bytes": 17777,
       "status": "active",
       "wsp_refs": [
         "WSP 12",
@@ -56,7 +56,7 @@
     },
     {
       "doc_type": "architecture",
-      "hash_sha256": "120c889aa9bb33f0a0398849353176c770c187c33d00f4476738518aaa9a2755",
+      "hash_sha256": "5ee83f6d44602d71172d9e150ff7f9faa651d3b677ab58351c2bde171174adc0",
       "links": {
         "automation": [
           "doc_dae"
@@ -67,7 +67,7 @@
       },
       "module_hint": "pfmall",
       "path": "modules/foundups/pfmall/INTERFACE.md",
-      "size_bytes": 20457,
+      "size_bytes": 38100,
       "status": "active",
       "wsp_refs": [
         "WSP 104"
@@ -75,7 +75,7 @@
     },
     {
       "doc_type": "roadmap",
-      "hash_sha256": "18298da22779a34fa14f8ec14ed54da91beab558e095c97c57ceb5f082215007",
+      "hash_sha256": "4b99192dafa94a60c1cacac884b0164ae37da05c0860f388e8a266187d3838fa",
       "links": {
         "automation": [
           "doc_dae"
@@ -86,7 +86,7 @@
       },
       "module_hint": "pfmall",
       "path": "modules/foundups/pfmall/ROADMAP.md",
-      "size_bytes": 37696,
+      "size_bytes": 81748,
       "status": "active",
       "wsp_refs": [
         "WSP 12",
@@ -99,7 +99,7 @@
     },
     {
       "doc_type": "summary",
-      "hash_sha256": "95e6fa34583aa6f2a028cc7d8c398fb19b6121bf43b41f791edf55bbdb503681",
+      "hash_sha256": "e8e8ef84fb110ae0e2e21e1a9ed4a4fa4f92d64f0fb1de9545b7f01c41d3ce24",
       "links": {
         "automation": [
           "doc_dae"
@@ -110,14 +110,17 @@
       },
       "module_hint": "pfmall",
       "path": "modules/foundups/pfmall/ModLog.md",
-      "size_bytes": 25387,
+      "size_bytes": 71083,
       "status": "active",
       "wsp_refs": [
         "WSP 00",
         "WSP 10",
+        "WSP 102",
+        "WSP 104",
         "WSP 12",
         "WSP 15",
         "WSP 22",
+        "WSP 48",
         "WSP 49",
         "WSP 50",
         "WSP 57",
@@ -125,9 +128,165 @@
         "WSP 83",
         "WSP 84",
         "WSP 87",
-        "WSP 97",
-        "WSP 104"
+        "WSP 95",
+        "WSP 97"
       ]
+    },
+    {
+      "path": "modules/foundups/pfmall/softproto/acceptance.json",
+      "doc_type": "other",
+      "module_hint": "pfmall",
+      "wsp_refs": [
+        "WSP 83",
+        "WSP 95",
+        "WSP 102"
+      ],
+      "hash_sha256": "a17c223dd92ea55ef40004d7454a23a825242d3241de8a5775281df5b4513ef0",
+      "size_bytes": 1834,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/pfmall/softproto/README.md",
+      "doc_type": "architecture",
+      "module_hint": "pfmall",
+      "wsp_refs": [
+        "WSP 102",
+        "WSP 31",
+        "WSP 48",
+        "WSP 81",
+        "WSP 83",
+        "WSP 95"
+      ],
+      "hash_sha256": "380fbafe1b1431f3421a58da9e6ec2d7c9f006d421e94e71da17571a8153add2",
+      "size_bytes": 9326,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/README.md",
+          "modules/foundups/pfmall/ModLog.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/pfmall/softproto/rules.json",
+      "doc_type": "other",
+      "module_hint": "pfmall",
+      "wsp_refs": [
+        "WSP 83",
+        "WSP 95",
+        "WSP 102"
+      ],
+      "hash_sha256": "e92f4d505754d2c476928253a2798371aeef4d53d8e7736b6b10cae9a84a2447",
+      "size_bytes": 357,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/pfmall/softproto/crosswalk.example.json",
+      "doc_type": "other",
+      "module_hint": "pfmall",
+      "wsp_refs": [
+        "WSP 83",
+        "WSP 95",
+        "WSP 102"
+      ],
+      "hash_sha256": "a72fd2f17c5ec811d67fb42566ee8488ed4b1e58d1dc189b3206c27dd5d98a38",
+      "size_bytes": 2257,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/pfmall/softproto/schemas/rules.schema.json",
+      "doc_type": "other",
+      "module_hint": "pfmall",
+      "wsp_refs": [
+        "WSP 83",
+        "WSP 95",
+        "WSP 102"
+      ],
+      "hash_sha256": "f8d2ff17791781601eaa823f1dc0682f5bcf173bfe0ed524910a4dc37b7eaff8",
+      "size_bytes": 1024,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/pfmall/softproto/schemas/crosswalk.schema.json",
+      "doc_type": "other",
+      "module_hint": "pfmall",
+      "wsp_refs": [
+        "WSP 83",
+        "WSP 95",
+        "WSP 102"
+      ],
+      "hash_sha256": "b48ae57a94274f1d23bf39921a71cdbcb7ba197b1ff24a46c53f6f70f0432022",
+      "size_bytes": 6654,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/pfmall/softproto/schemas/manifest.schema.json",
+      "doc_type": "other",
+      "module_hint": "pfmall",
+      "wsp_refs": [
+        "WSP 83",
+        "WSP 95",
+        "WSP 102"
+      ],
+      "hash_sha256": "86ca6b538972aefeb5e6a1ce403adede5ad2216b18e27632bc54d5c639f62a53",
+      "size_bytes": 1637,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
+    },
+    {
+      "path": "modules/foundups/pfmall/softproto/manifest.json",
+      "doc_type": "other",
+      "module_hint": "pfmall",
+      "wsp_refs": [
+        "WSP 83",
+        "WSP 95",
+        "WSP 102"
+      ],
+      "hash_sha256": "a59d64df44c01081eb50945f6b840018631126476f53fe71b98030d1753cb8f6",
+      "size_bytes": 765,
+      "status": "active",
+      "links": {
+        "entry_points": [
+          "modules/foundups/pfmall/softproto/README.md"
+        ],
+        "automation": []
+      }
     }
   ]
 }

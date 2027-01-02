@@ -1,0 +1,99 @@
+{
+  "version": "0.1.0",
+  "scope": "Synthetic review inputs only. No execution or promotion.",
+  "baseline": {
+    "skill": "v1",
+    "checker": "v1",
+    "migrated": 3,
+    "source": "current",
+    "recovery": "verified",
+    "current_revision": 4,
+    "authorized": true,
+    "deny": false,
+    "reviewer": "independent",
+    "approval": "explicit",
+    "dependency": "v1"
+  },
+  "expected_revision": 4,
+  "required_tiles": 3,
+  "author": "writer",
+  "negative_cases": [
+    {
+      "id": "stale_skill",
+      "replace": {
+        "skill": "v0"
+      },
+      "expect": "hold"
+    },
+    {
+      "id": "stale_checker",
+      "replace": {
+        "checker": "v0"
+      },
+      "expect": "hold"
+    },
+    {
+      "id": "partial_migration",
+      "replace": {
+        "migrated": 2
+      },
+      "expect": "hold"
+    },
+    {
+      "id": "historical_source",
+      "replace": {
+        "source": "archived"
+      },
+      "expect": "hold"
+    },
+    {
+      "id": "rollback_mismatch",
+      "replace": {
+        "recovery": "mismatch"
+      },
+      "expect": "hold"
+    },
+    {
+      "id": "concurrent_edit",
+      "replace": {
+        "current_revision": 5
+      },
+      "expect": "hold"
+    },
+    {
+      "id": "unauthorized_promotion",
+      "replace": {
+        "authorized": false
+      },
+      "expect": "hold"
+    },
+    {
+      "id": "conflicting_grants",
+      "replace": {
+        "deny": true
+      },
+      "expect": "hold"
+    },
+    {
+      "id": "self_review",
+      "replace": {
+        "reviewer": "writer"
+      },
+      "expect": "hold"
+    },
+    {
+      "id": "feedback_only",
+      "replace": {
+        "approval": "execution_feedback"
+      },
+      "expect": "hold"
+    },
+    {
+      "id": "changed_dependency",
+      "replace": {
+        "dependency": "v0"
+      },
+      "expect": "hold"
+    }
+  ]
+}

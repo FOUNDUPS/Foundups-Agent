@@ -1,3 +1,9 @@
+## 2027-01-02 - SoftProto handoff candidate
+
+[Package 0.1.0](softproto/README.md) attaches the existing preview contracts
+to a versioned action map, locked configuration and offline validation matrix.
+It keeps promotion and integration separate under WSP 48, 83, 95, 97 and 102.
+
 ## 2026-12-30 - Read-only roster guard
 
 Reject malformed fields and stale pins. Disable executable CLI batches.
