@@ -1,3 +1,7 @@
+## 2027-01-02 — Live-Time-Only MAGADOOM Moderation Cutoff & `YT_LIVECHAT_MAX_POLL_SECONDS` Cap
+
+- **`src/chat_poller.py`, `src/event_handler.py` & `src/livechat_core.py`**: Enforced strict live-time moderation cutoff (`ChatPoller._is_historical_event` and `EventHandler.attach_time_utc` skipping initial backfill, pre-attach, and `>90s`-old YouTube `userBannedEvent`/`messageDeletedEvent` items, plus refreshing `first_poll=True` and `connection_time` on `reset_polling_state`) so MAGADOOM chat and PC speaker announcements never replay historical smashes on attach/reconnect; added optional `YT_LIVECHAT_MAX_POLL_SECONDS` cap on adaptive live-chat polling with zero net line growth in `livechat_core.py`. WSP 15, 22, 50, 62, 91, 97.
+
 ## 2026-12-31 — Unified `012` Digital Twin Random Cooldowns, Single-Pass Empty-Cache Discovery & Non-Metronome Poll Jitter (`YT-BLOOD-S04`)
 
 - **`src/stream_discovery_service.py` & `src/stream_trigger.py`**: Fixed `_check_cached_stream` so an empty `SessionUtils.load_cache()` proceeds directly to the QWEN channel scan instead of invoking `resolve_stream(channel_id=None)` (cutting offline 4-channel No-Quota HTTP scrapes and WASM gate calls per sweep in half from `8 -> 4` channels / `16 -> 8` endpoints), and added OS-entropy right-skewed `0.86x..1.24x` `012` jitter to `create_intelligent_delay`.

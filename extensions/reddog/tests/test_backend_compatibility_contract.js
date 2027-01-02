@@ -273,7 +273,8 @@ function assertRuntimeFileCountBoundary() {
     'modules/ai_intelligence/ai_gateway/src/model_autoresearch_configured_gateway_posix_recovery.py',
     'modules/ai_intelligence/ai_gateway/src/youtube_model_routing.py',
     'modules/communication/livechat/src/operator_stream_schedule_owner.py',
-    'modules/gamification/whack_a_magat/src/quake_sound_announcer.py'
+    'modules/gamification/whack_a_magat/src/quake_sound_announcer.py',
+    'modules/gamification/whack_a_magat/src/quake_pattern_vocalizer.py'
   ]) {
     assert(manifest.required_runtime_files.includes(member));
   }
@@ -284,13 +285,13 @@ function assertRuntimeFileCountBoundary() {
     candidate.required_runtime_files.push(member);
     candidate.required_runtime_sha256[member] = '0'.repeat(64);
   };
-  while (candidate.required_runtime_files.length < 1572) {
+  while (candidate.required_runtime_files.length < 1573) {
     addMember(candidate.required_runtime_files.length);
   }
-  assert.strictEqual(candidate.required_runtime_files.length, 1572);
-  assert.deepStrictEqual(validator.validateManifest(candidate), []);
-  addMember(1572);
   assert.strictEqual(candidate.required_runtime_files.length, 1573);
+  assert.deepStrictEqual(validator.validateManifest(candidate), []);
+  addMember(1573);
+  assert.strictEqual(candidate.required_runtime_files.length, 1574);
   assert.deepStrictEqual(validator.validateManifest(candidate), [
     'backend_runtime_file_contract_mismatch'
   ]);

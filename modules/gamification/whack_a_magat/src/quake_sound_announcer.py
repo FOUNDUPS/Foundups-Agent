@@ -1,24 +1,28 @@
 # -*- coding: utf-8 -*-
 """
-Quake III Arena / Hell PC Speaker Sound Announcer for MAGADOOM (whack_a_magat).
+Quake III Arena x Duke Nukem x Hell PC Speaker Sound Announcer for MAGADOOM (whack_a_magat).
 WSP Compliance: WSP 3, WSP 11, WSP 62 (<500 LOC), WSP 71, WSP 84, WSP 90, WSP 91.
 """
 
 from __future__ import annotations
 
 import argparse, base64, hashlib, io, json, logging, math, os, queue, re, shutil
-import struct, subprocess, sys, tempfile, threading, time, urllib.request, wave
+import struct, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, wave
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Set, Tuple
+
+from modules.gamification.whack_a_magat.src.quake_pattern_vocalizer import synthesize_pattern_vocalized_callout
 
 logger = logging.getLogger(__name__)
-CREATE_NO_WINDOW, SAMPLE_RATE, MAX_CACHED_WAVS, DSP_CACHE_VER = getattr(subprocess, "CREATE_NO_WINDOW", 0), 44100, 128, "v2"
+CREATE_NO_WINDOW, SAMPLE_RATE, MAX_CACHED_WAVS = getattr(subprocess, "CREATE_NO_WINDOW", 0), 44100, 128
+DSP_CACHE_VER = "v5_duke_quake_pattern"
 QUAKE_VOICE_INSTRUCTIONS = (
-    "Speak like the booming, deep-voiced 1999 Quake III Arena and DOOM multiplayer "
-    "announcer. Commanding, ominous gothic arena cadence, fast punchy delivery."
+    "Speak like a fierce hybrid of the 1999 Quake III Arena announcer and Duke Nukem: "
+    "booming arena energy on rank-ups, gravelly dry cigar-swagger on banishments, and a "
+    "deep ominous sub-baritone drop on 'See you in hell.'"
 )
-GEMINI_SPEECH_STYLE = "intense, commanding, booming, fast-paced punchy"
+GEMINI_SPEECH_STYLE = "intense, commanding, gravelly baritone, punchy"
 _CANONICAL_SPOKEN_HANDLES = {
     "undaodu": "Un Dao Du", "move2japan": "Move 2 Japan",
     "antifafm": "Antifa F M", "foundups": "Found Ups", "reddog": "Red Dog",
@@ -26,11 +30,25 @@ _CANONICAL_SPOKEN_HANDLES = {
 _BLOCKED_SPEECH_SUBSTRINGS = ("nigger", "nigga", "faggot", "kike", "chink", "wetback")
 _MULTI_WHACK_CALLOUTS = {2: "DOUBLE WHACK!", 3: "MULTI WHACK!", 4: "MEGA WHACK!", 5: "ULTRA WHACK!", 6: "MONSTER WHACK!", 7: "LUDICROUS WHACK!"}
 _SPREE_MILESTONE_CALLOUTS = {5: "KILLING SPREE!", 10: "RAMPAGE!", 15: "DOMINATING!", 20: "UNSTOPPABLE!", 25: "GODLIKE!", 30: "WICKED SICK!", 50: "IMMORTAL!", 100: "CENTURY OF PAIN!"}
+_DISABLED_API_PROVIDERS: Set[str] = set()
 
 
 @dataclass(frozen=True)
 class QuakeCalloutSpec:
     script: str; event_kind: str; priority: int; mod_spoken: str; target_spoken: str
+
+
+def reset_api_circuit_breakers() -> None:
+    """Clear tripped API TTS circuit breakers (used in tests or key rotation)."""
+    _DISABLED_API_PROVIDERS.clear()
+
+
+def _is_permanent_auth_or_quota_error(err: BaseException) -> bool:
+    code = getattr(err, "code", None) or getattr(err, "status_code", None)
+    if code in {401, 402, 403}:
+        return True
+    msg = str(err).lower()
+    return any(tok in msg for tok in ("401", "402", "403", "invalid_api_key", "unauthorized", "billing"))
 
 
 def is_pc_sound_enabled() -> bool:
@@ -52,8 +70,7 @@ def sanitize_handle_for_speech(raw_name: Optional[str], fallback: str = "Intrude
         return _CANONICAL_SPOKEN_HANDLES[compact_key]
     cleaned = re.sub(r"[^A-Za-z0-9 _\-]", " ", cleaned)
     cleaned = re.sub(r"([a-z])([A-Z])", r"\1 \2", cleaned)
-    cleaned = re.sub(r"\s+", " ", re.sub(r"[_\-]+", " ", cleaned)).strip()
-    spoken = cleaned[:28].strip()
+    spoken = re.sub(r"\s+", " ", re.sub(r"[_\-]+", " ", cleaned)).strip()[:28].strip()
     return spoken if len(spoken) >= 2 else fallback
 
 
@@ -84,11 +101,9 @@ def build_quake_callout(
         if streak == 1 and duration_sec < 1800 and not new_rank:
             segments.append("FIRST BLOOD!")
         if duration_sec >= 3600:
-            segments.append(f"MEGA PUNISHMENT! Banish {target_spoken} for 1 hour!")
-            priority = max(priority, 2)
+            segments.append(f"MEGA PUNISHMENT! Banish {target_spoken} for 1 hour!"); priority = max(priority, 2)
         elif duration_sec >= 1800:
-            segments.append(f"DEVASTATOR! {target_spoken} obliterated!")
-            priority = max(priority, 2)
+            segments.append(f"DEVASTATOR! {target_spoken} obliterated!"); priority = max(priority, 2)
         elif duration_sec >= 600:
             segments.append(f"CRUSHING BLOW! {target_spoken} timed out!")
         elif duration_sec >= 300:
@@ -98,8 +113,7 @@ def build_quake_callout(
         else:
             segments.append(f"HUMILIATION! {target_spoken} slapped!")
     if streak in _SPREE_MILESTONE_CALLOUTS:
-        segments.append(_SPREE_MILESTONE_CALLOUTS[streak])
-        priority = max(priority, 2)
+        segments.append(_SPREE_MILESTONE_CALLOUTS[streak]); priority = max(priority, 2)
     return QuakeCalloutSpec(" ".join(segments), event_kind, priority, mod_spoken, target_spoken)
 
 
@@ -132,23 +146,19 @@ def _build_arena_stinger_wav_bytes(event_kind: str = "frag", sample_rate: int = 
     return _wrap_pcm16_as_wav(bytes(frames), sample_rate=sample_rate, channels=1)
 
 
-def _synthesize_gemini_tts_wav(script: str, out_path: Path) -> bool:
-    api_key = (
-        os.getenv("MAGADOOM_GEMINI_API_KEY") or os.getenv("GOOGLE_AISTUDIO_API_KEY")
-        or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or ""
-    ).strip()
+def _synthesize_gemini_tts_wav(script: str, out_path: Path, *, explicit: bool = True) -> bool:
+    if "gemini" in _DISABLED_API_PROVIDERS:
+        return False
+    fallback_keys = (os.getenv("GOOGLE_AISTUDIO_API_KEY") or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "") if explicit else ""
+    api_key = (os.getenv("MAGADOOM_GEMINI_API_KEY") or fallback_keys).strip()
     if not api_key:
         return False
     model = os.getenv("MAGADOOM_GEMINI_TTS_MODEL", "gemini-3.8-flash-tts").strip() or "gemini-3.8-flash-tts"
     voice = os.getenv("MAGADOOM_GEMINI_TTS_VOICE", "Algenib").strip() or "Algenib"
     payload = {
         "model": model, "store": False,
-        "input": [{"type": "user_input", "content": [{
-            "type": "text", "text": script,
-            "annotations": [{"type": "speech_metadata", "style": GEMINI_SPEECH_STYLE}],
-        }]}],
-        "response_format": {"type": "audio"},
-        "generation_config": {"speech_config": [{"voice": voice}]},
+        "input": [{"type": "user_input", "content": [{"type": "text", "text": script, "annotations": [{"type": "speech_metadata", "style": GEMINI_SPEECH_STYLE}]}]}],
+        "response_format": {"type": "audio"}, "generation_config": {"speech_config": [{"voice": voice}]},
     }
     req = urllib.request.Request(
         "https://generativelanguage.googleapis.com/v1beta/interactions",
@@ -156,7 +166,7 @@ def _synthesize_gemini_tts_wav(script: str, out_path: Path) -> bool:
         headers={"x-goog-api-key": api_key, "Content-Type": "application/json"}, method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=12) as resp:
+        with urllib.request.urlopen(req, timeout=6) as resp:
             body = json.loads(resp.read().decode("utf-8"))
         audios = [c for s in body.get("steps", []) if s.get("type") == "model_output" for c in s.get("content", []) if c.get("type") == "audio" and c.get("data")]
         raw = base64.b64decode(audios[-1]["data"]) if audios else b""
@@ -165,16 +175,21 @@ def _synthesize_gemini_tts_wav(script: str, out_path: Path) -> bool:
         out_path.write_bytes(raw if raw[:4] == b"RIFF" else _wrap_pcm16_as_wav(raw, sample_rate=24000))
         return True
     except Exception as err:
+        if _is_permanent_auth_or_quota_error(err):
+            _DISABLED_API_PROVIDERS.add("gemini")
         logger.debug("[QUAKE-SOUND] Gemini 3.8 TTS fallback (%s)", type(err).__name__)
         return False
 
 
-def _synthesize_openai_wav(script: str, out_path: Path) -> bool:
-    if not os.getenv("OPENAI_API_KEY"):
+def _synthesize_openai_wav(script: str, out_path: Path, *, explicit: bool = True) -> bool:
+    if "openai" in _DISABLED_API_PROVIDERS:
+        return False
+    api_key = (os.getenv("MAGADOOM_OPENAI_API_KEY") or (os.getenv("OPENAI_API_KEY") if explicit else "") or "").strip()
+    if not api_key:
         return False
     try:
         import openai
-        client = openai.OpenAI(timeout=12.0)
+        client = openai.OpenAI(api_key=api_key, timeout=6.0)
         pref = os.getenv("MAGADOOM_OPENAI_TTS_MODEL", "gpt-4o-mini-tts").strip()
         voice = os.getenv("MAGADOOM_OPENAI_TTS_VOICE", "onyx").strip() or "onyx"
         for model_name in ([pref] if pref == "tts-1" else [pref, "tts-1"]):
@@ -188,8 +203,12 @@ def _synthesize_openai_wav(script: str, out_path: Path) -> bool:
                     out_path.write_bytes(wav_bytes)
                     return True
             except Exception as inner_err:
+                if _is_permanent_auth_or_quota_error(inner_err):
+                    _DISABLED_API_PROVIDERS.add("openai"); break
                 logger.debug("[QUAKE-SOUND] OpenAI model %s fallback (%s)", model_name, type(inner_err).__name__)
     except Exception as err:
+        if _is_permanent_auth_or_quota_error(err):
+            _DISABLED_API_PROVIDERS.add("openai")
         logger.debug("[QUAKE-SOUND] OpenAI TTS unavailable (%s)", type(err).__name__)
     return False
 
@@ -199,22 +218,15 @@ def _synthesize_windows_sapi_wav(script: str, out_path: Path) -> bool:
         return False
     ps_exe = shutil.which("powershell.exe") or "powershell.exe"
     ps_cmd = (
-        "Add-Type -AssemblyName System.Speech; "
-        "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-        "try { $s.SelectVoice('Microsoft David Desktop') } catch { "
-        "$s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Male) }; "
-        "$s.Rate = 2; $s.Volume = 100; "
-        "$s.SetOutputToWaveFile($env:MAGADOOM_TTS_OUT); "
-        "$s.Speak($env:MAGADOOM_TTS_TEXT); $s.Dispose()"
+        "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+        "try { $s.SelectVoice('Microsoft David Desktop') } catch { $s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Male) }; "
+        "$s.Rate = 2; $s.Volume = 100; $s.SetOutputToWaveFile($env:MAGADOOM_TTS_OUT); $s.Speak($env:MAGADOOM_TTS_TEXT); $s.Dispose()"
     )
     child_env = os.environ.copy()
-    child_env["MAGADOOM_TTS_TEXT"] = script
-    child_env["MAGADOOM_TTS_OUT"] = str(out_path)
+    child_env["TEMP"] = child_env["TMP"] = str(out_path.parent)
+    child_env["MAGADOOM_TTS_TEXT"], child_env["MAGADOOM_TTS_OUT"] = script, str(out_path)
     try:
-        proc = subprocess.run(
-            [ps_exe, "-NoProfile", "-NonInteractive", "-Command", ps_cmd],
-            env=child_env, capture_output=True, timeout=12, check=False, creationflags=CREATE_NO_WINDOW,
-        )
+        proc = subprocess.run([ps_exe, "-NoProfile", "-NonInteractive", "-Command", ps_cmd], env=child_env, capture_output=True, timeout=12, check=False, creationflags=CREATE_NO_WINDOW)
         return proc.returncode == 0 and out_path.is_file() and out_path.stat().st_size > 44
     except Exception as err:
         logger.warning("[QUAKE-SOUND] Windows SAPI fallback failed (%s)", type(err).__name__)
@@ -226,23 +238,17 @@ def _apply_quake_arena_dsp(stinger_path: Path, voice_path: Optional[Path], dest_
     if ffmpeg_bin and voice_path and voice_path.is_file():
         filt = (
             "[0:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=mono[s];"
-            "[1:a]silenceremove=start_periods=1:start_threshold=-45dB:"
-            "stop_periods=-1:stop_duration=0.14:stop_threshold=-45dB,"
-            "aresample=24000,asetrate=24000*0.84,aresample=44100,atempo=1.22,"
+            "[1:a]silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=-1:stop_duration=0.14:stop_threshold=-45dB,"
+            "aresample=44100,rubberband=pitch=0.81225:tempo=1.05:formant=preserved:pitchq=quality,"
             "aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=mono,"
-            "equalizer=f=85:width_type=h:width=75:g=6,equalizer=f=2600:width_type=h:width=1000:g=4.5,"
+            "equalizer=f=95:width_type=h:width=75:g=6,equalizer=f=2500:width_type=h:width=1000:g=4.8,"
             "acompressor=threshold=-20dB:ratio=6:attack=3:release=45:makeup=5,"
-            "aecho=0.84:0.86:42|84:0.26|0.13,alimiter=limit=0.92[v];"
+            "aecho=0.84:0.86:42|84:0.22|0.11,alimiter=limit=0.92[v];"
             "[s][v]concat=n=2:v=0:a=1,alimiter=limit=0.93[out]"
         )
         try:
             proc = subprocess.run(
-                [
-                    ffmpeg_bin, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-                    "-i", str(stinger_path), "-i", str(voice_path),
-                    "-filter_complex", filt, "-map", "[out]",
-                    "-ar", str(SAMPLE_RATE), "-ac", "1", "-c:a", "pcm_s16le", str(dest_path),
-                ],
+                [ffmpeg_bin, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(stinger_path), "-i", str(voice_path), "-filter_complex", filt, "-map", "[out]", "-ar", str(SAMPLE_RATE), "-ac", "1", "-c:a", "pcm_s16le", str(dest_path)],
                 capture_output=True, timeout=15, check=False, creationflags=CREATE_NO_WINDOW,
             )
             if proc.returncode == 0 and dest_path.is_file() and dest_path.stat().st_size > 44:
@@ -270,7 +276,7 @@ def _safe_cooldown_sec(cooldown_sec: Optional[float]) -> float:
 
 
 class QuakeSoundAnnouncer:
-    """Bounded, non-blocking PC speaker Quake sound engine for MAGADOOM."""
+    """Bounded, non-blocking PC speaker Quake x Duke Nukem sound engine for MAGADOOM."""
 
     def __init__(
         self, *, cache_dir: Optional[Path] = None, provider: Optional[str] = None,
@@ -278,20 +284,16 @@ class QuakeSoundAnnouncer:
         max_queue_size: int = 8, player_fn: Optional[Callable[[Path], bool]] = None,
         voice_synth_fn: Optional[Callable[[str, Path], Tuple[bool, str]]] = None,
     ) -> None:
-        default_cache = Path(__file__).resolve().parent.parent / "memory" / "quake_sound_cache"
+        env_cache = (os.getenv("MAGADOOM_SOUND_CACHE_DIR") or "").strip()
+        default_cache = Path(env_cache) if env_cache else (Path(__file__).resolve().parent.parent / "memory" / "quake_sound_cache")
         self.cache_dir = Path(cache_dir) if cache_dir else default_cache
         self.provider = (provider or os.getenv("MAGADOOM_TTS_PROVIDER", "auto")).strip().lower()
-        self._explicit_enabled = enabled
-        self.cooldown_sec = _safe_cooldown_sec(cooldown_sec)
-        self._player_fn = player_fn or _default_windows_speaker_player
-        self._voice_synth_fn = voice_synth_fn
+        self._explicit_enabled, self.cooldown_sec = enabled, _safe_cooldown_sec(cooldown_sec)
+        self._player_fn, self._voice_synth_fn = player_fn or _default_windows_speaker_player, voice_synth_fn
         self._queue: "queue.Queue[Optional[QuakeCalloutSpec]]" = queue.Queue(maxsize=max_queue_size)
-        self._lock = threading.Lock()
-        self._stop_event = threading.Event()
-        self._worker: Optional[threading.Thread] = None
-        self._last_standard_enqueue_ts, self._last_event_ts = 0.0, 0.0
-        self._played_count, self._dropped_count, self._cache_hits = 0, 0, 0
-        self._last_backend = "none"
+        self._lock, self._stop_event, self._worker = threading.Lock(), threading.Event(), None
+        self._last_standard_enqueue_ts, self._last_event_ts, self._boot_epoch_sec = 0.0, 0.0, time.time()
+        self._played_count, self._dropped_count, self._cache_hits, self._last_backend = 0, 0, 0, "none"
 
     def is_enabled(self) -> bool:
         return self._explicit_enabled if self._explicit_enabled is not None else is_pc_sound_enabled()
@@ -303,32 +305,38 @@ class QuakeSoundAnnouncer:
 
     def synthesize_callout_wav(self, spec: QuakeCalloutSpec) -> Tuple[Path, str, bool]:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
-        key = f"{DSP_CACHE_VER}|{self.provider}|{spec.event_kind}|{spec.script}"
-        digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
+        digest = hashlib.sha256(f"{DSP_CACHE_VER}|{self.provider}|{spec.event_kind}|{spec.script}".encode("utf-8")).hexdigest()[:24]
         final_path = self.cache_dir / f"quake_{digest}.wav"
         if final_path.is_file() and final_path.stat().st_size > 44:
             with self._lock:
                 self._cache_hits += 1
             return final_path, "cache", True
 
-        with tempfile.TemporaryDirectory(prefix="quake_tts_") as tmp_dir:
+        with tempfile.TemporaryDirectory(prefix="quake_tts_", dir=str(self.cache_dir)) as tmp_dir:
             tmp_root = Path(tmp_dir)
-            stinger_path = tmp_root / "stinger.wav"
-            stinger_path.write_bytes(_build_arena_stinger_wav_bytes(spec.event_kind))
+            staged_out = self.cache_dir / f".tmp_{digest}_{threading.get_ident()}.wav"
             raw_voice_path = tmp_root / "raw_voice.wav"
-            backend_used, has_voice = "stinger_only", False
+            backend_used, has_voice, direct_master = "stinger_only", False, False
+            pv_kw = dict(script=spec.script, event_kind=spec.event_kind, mod_spoken=spec.mod_spoken, target_spoken=spec.target_spoken, dest_path=staged_out, work_dir=tmp_root)
 
             if self._voice_synth_fn is not None:
                 has_voice, backend_used = self._voice_synth_fn(spec.script, raw_voice_path)
-            elif self.provider in {"auto", "gemini"} and _synthesize_gemini_tts_wav(spec.script, raw_voice_path):
+            elif self.provider == "pattern":
+                if synthesize_pattern_vocalized_callout(**pv_kw):
+                    direct_master, backend_used = True, "duke_quake_pattern_v5"
+            elif self.provider in {"auto", "gemini"} and _synthesize_gemini_tts_wav(spec.script, raw_voice_path, explicit=(self.provider == "gemini")):
                 has_voice, backend_used = True, "gemini"
-            elif self.provider in {"auto", "openai"} and _synthesize_openai_wav(spec.script, raw_voice_path):
+            elif self.provider in {"auto", "openai"} and _synthesize_openai_wav(spec.script, raw_voice_path, explicit=(self.provider == "openai")):
                 has_voice, backend_used = True, "openai"
+            elif self.provider in {"auto", "sapi"} and synthesize_pattern_vocalized_callout(**pv_kw):
+                direct_master, backend_used = True, "duke_quake_pattern_v5"
             elif self.provider in {"auto", "sapi"} and _synthesize_windows_sapi_wav(spec.script, raw_voice_path):
                 has_voice, backend_used = True, "sapi"
 
-            staged_out = self.cache_dir / f".tmp_{digest}_{threading.get_ident()}.wav"
-            _apply_quake_arena_dsp(stinger_path, raw_voice_path if has_voice else None, staged_out)
+            if not direct_master:
+                stinger_path = tmp_root / "stinger.wav"
+                stinger_path.write_bytes(_build_arena_stinger_wav_bytes(spec.event_kind))
+                _apply_quake_arena_dsp(stinger_path, raw_voice_path if has_voice else None, staged_out)
             os.replace(staged_out, final_path)
 
         self._prune_cache()
@@ -351,15 +359,13 @@ class QuakeSoundAnnouncer:
             except queue.Empty:
                 continue
             if spec is None:
-                self._queue.task_done()
-                break
+                self._queue.task_done(); break
             try:
                 wav_path, backend, cached = self.synthesize_callout_wav(spec)
                 if not self._stop_event.is_set():
                     self._player_fn(wav_path)
                     with self._lock:
-                        self._played_count += 1
-                        self._last_event_ts = time.time()
+                        self._played_count += 1; self._last_event_ts = time.time()
                     logger.info("[QUAKE-SOUND] Played (%s, cached=%s): %s", backend, cached, spec.script)
             except Exception as err:
                 logger.warning("[QUAKE-SOUND] Playback error (%s)", type(err).__name__)
@@ -368,38 +374,30 @@ class QuakeSoundAnnouncer:
 
     def _try_enqueue(self, spec: QuakeCalloutSpec) -> Tuple[bool, str]:
         try:
-            self._queue.put_nowait(spec)
-            return True, "ok"
+            self._queue.put_nowait(spec); return True, "ok"
         except queue.Full:
             if spec.priority < 2:
-                with self._lock:
-                    self._dropped_count += 1
+                with self._lock: self._dropped_count += 1
                 return False, "queue_full"
             try:
-                evicted = self._queue.get_nowait()
-                self._queue.task_done()
+                evicted = self._queue.get_nowait(); self._queue.task_done()
                 if evicted is None:
-                    try:
-                        self._queue.put_nowait(None)
-                    except queue.Full:
-                        pass
+                    try: self._queue.put_nowait(None)
+                    except queue.Full: pass
                     return False, "shutting_down"
-                with self._lock:
-                    self._dropped_count += 1
+                with self._lock: self._dropped_count += 1
             except queue.Empty:
                 pass
             try:
-                self._queue.put_nowait(spec)
-                return True, "evicted_older"
+                self._queue.put_nowait(spec); return True, "evicted_older"
             except queue.Full:
-                with self._lock:
-                    self._dropped_count += 1
+                with self._lock: self._dropped_count += 1
                 return False, "queue_full"
 
     def announce_whack(
         self, *, mod_name: str, target_name: str, duration_sec: int, multi_count: int = 1,
         streak: int = 1, new_rank: Optional[str] = None, new_title: Optional[str] = None,
-        blocking: bool = False,
+        blocking: bool = False, event_timestamp: Optional[str] = None,
     ) -> Dict[str, Any]:
         spec = build_quake_callout(
             mod_name=mod_name, target_name=target_name, duration_sec=int(duration_sec),
@@ -407,6 +405,14 @@ class QuakeSoundAnnouncer:
         )
         if not self.is_enabled():
             return {"queued": False, "reason": "disabled", "script": spec.script, "kind": spec.event_kind}
+        if event_timestamp:
+            try:
+                from datetime import datetime
+                ev_ts = datetime.fromisoformat(str(event_timestamp).replace("Z", "+00:00")).timestamp()
+                if ev_ts < (self._boot_epoch_sec - 2.0) or (time.time() - ev_ts) > 90.0:
+                    return {"queued": False, "reason": "historical_event_skipped", "script": spec.script, "kind": spec.event_kind}
+            except Exception:
+                pass
 
         if spec.priority == 1:
             now = time.monotonic()
@@ -421,12 +427,8 @@ class QuakeSoundAnnouncer:
             played = self._player_fn(wav_path)
             with self._lock:
                 if played:
-                    self._played_count += 1
-                    self._last_event_ts = time.time()
-            return {
-                "queued": True, "played": played, "backend": backend, "cached": cached,
-                "wav_path": str(wav_path), "script": spec.script, "kind": spec.event_kind,
-            }
+                    self._played_count += 1; self._last_event_ts = time.time()
+            return {"queued": True, "played": played, "backend": backend, "cached": cached, "wav_path": str(wav_path), "script": spec.script, "kind": spec.event_kind}
 
         self._ensure_worker()
         ok, reason = self._try_enqueue(spec)
@@ -449,10 +451,8 @@ class QuakeSoundAnnouncer:
         with self._lock:
             worker = self._worker
         if worker and worker.is_alive():
-            try:
-                self._queue.put_nowait(None)
-            except queue.Full:
-                pass
+            try: self._queue.put_nowait(None)
+            except queue.Full: pass
             worker.join(timeout=timeout)
 
 
@@ -473,11 +473,9 @@ def announce_whack_on_pc_speakers(**kwargs: Any) -> Dict[str, Any]:
 
 
 def main() -> int:
-    try:
-        from dotenv import load_dotenv; load_dotenv()
-    except Exception:
-        pass
-    p = argparse.ArgumentParser(description="MAGADOOM Quake PC Speaker Sound Demo")
+    try: from dotenv import load_dotenv; load_dotenv()
+    except Exception: pass
+    p = argparse.ArgumentParser(description="MAGADOOM Quake x Duke Nukem PC Speaker Sound Demo")
     p.add_argument("--mod", default="UnDaoDu"); p.add_argument("--target", default="Troll")
     p.add_argument("--duration", type=int, default=86400); p.add_argument("--rank", default="HUNTER")
     p.add_argument("--title", default="Seasoned Warrior"); p.add_argument("--provider", default=None)

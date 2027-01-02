@@ -515,7 +515,7 @@ class TimeoutManager:
         result["sound_event"] = announce_whack_on_pc_speakers(
             mod_name=mod_name, target_name=target_name, duration_sec=int(duration),
             multi_count=multi_count, streak=streak,
-            new_rank=ranked_up_rank, new_title=ranked_up_title,
+            new_rank=ranked_up_rank, new_title=ranked_up_title, event_timestamp=timestamp,
         )
         self.save_stats()
         return result

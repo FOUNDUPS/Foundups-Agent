@@ -18861,7 +18861,9 @@
       "owner": "modules/gamification/whack_a_magat",
       "suite_class": "unit",
       "shard_id": "modules-gamification-whack-a-magat-unit",
-      "capabilities": [],
+      "capabilities": [
+        "network"
+      ],
       "execution_type": "unit",
       "collectable": true,
       "timeout_s": 180,

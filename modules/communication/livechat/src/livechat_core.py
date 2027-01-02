@@ -903,18 +903,17 @@ class LiveChatCore:
                     
                     last_stream_check = time.time()
                 
-                # AUTOMATIC: Check quota before polling
                 if self.intelligent_throttle:
-                    # Get intelligent delay based on current activity
                     messages_per_minute = len([ts for ts in self.message_timestamps if time.time() - ts < 60])
                     intelligent_delay = self.intelligent_throttle.calculate_adaptive_delay('poll')
-
-                    # Use intelligent delay if it's longer than current interval (handle None case)
+                    max_poll_s = float(os.getenv("YT_LIVECHAT_MAX_POLL_SECONDS") or 0) if os.getenv("YT_LIVECHAT_MAX_POLL_SECONDS", "").replace(".", "", 1).isdigit() else 0.0
+                    if max_poll_s >= 2.0 and intelligent_delay is not None:
+                        intelligent_delay = min(float(intelligent_delay), max_poll_s)
                     if intelligent_delay is not None and intelligent_delay * 1000 > poll_interval_ms:
                         poll_interval_ms = int(intelligent_delay * 1000)
                         logger.info(f"[AUTO-THROTTLE] Adjusted poll interval to {intelligent_delay:.1f}s based on activity")
-                    
-                    # Check quota state
+                    elif max_poll_s >= 2.0:
+                        poll_interval_ms = min(poll_interval_ms, int(max_poll_s * 1000))
                     status = self.intelligent_throttle.get_status()
                     for set_id, quota_info in status.get('quota_states', {}).items():
                         if quota_info['percentage'] < 10:
