@@ -11,6 +11,8 @@ from modules.gamification.games.src.blood_games_bridge import (
     c4_drop,
     chess_best_move,
     chess_validate_move,
+    geoze_wasm_init,
+    geoze_wasm_step,
     nim_ai_take,
     nim_step,
     othello_ai_sq,
@@ -33,8 +35,13 @@ from modules.gamification.games.src.game_manager import GameManager
 def test_games_wasm_wsp71_zero_imports_and_differential_parity():
     info = verify_games_wasm_artifact()
     assert info["host_imports"] == 0
-    assert info["wasm_bytes"] == 14131
+    assert info["wasm_bytes"] == 22110
     assert CHESS_AVAILABLE is True
+    assert geoze_wasm_init(42, backend="wasm") == geoze_wasm_init(42, backend="python")
+    g_lo, g_hi = geoze_wasm_init(42, backend="wasm")
+    assert geoze_wasm_step(g_lo, g_hi, 42, 8, 1, 1, backend="wasm") == geoze_wasm_step(
+        g_lo, g_hi, 42, 8, 1, 1, backend="python"
+    )
 
     board, side, castling, ep_sq, halfmove, _ = parse_fen(STARTING_FEN)
     s68 = encode_state68(board, side, castling, ep_sq, halfmove)
@@ -94,7 +101,7 @@ def test_two_player_inline_chess_and_concurrent_arcade_games_via_command_handler
     gm_mod._game_manager = GameManager()
 
     menu = ch.handle_whack_command("/games", "012", "UC_012", "OWNER", True)
-    assert "/chess" in menu and "/c4" in menu and "/othello" in menu
+    assert "!GEOZE" in menu and "/chess" in menu and "/c4" in menu and "/othello" in menu
 
     # 2-player /chess join + inline piece-to-piece `/chess e2e4`
     r1 = ch.handle_whack_command("/chess", "Alice", "UC_A", "OWNER", True)

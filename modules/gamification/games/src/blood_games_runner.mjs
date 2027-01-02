@@ -91,6 +91,24 @@ function evalOp(exp, item) {
       exp.blood_free(ptr, buf.length);
     }
   }
+  if (op === "geoze_init") {
+    const seed = item.seed >>> 0;
+    const lo = BigInt.asUintN(64, exp.games_geoze_init_lo(seed));
+    const hi = BigInt.asUintN(64, exp.games_geoze_init_hi(seed));
+    return [lo.toString(), hi.toString()];
+  }
+  if (op === "geoze_step") {
+    const loIn = BigInt(item.lo);
+    const hiIn = BigInt(item.hi);
+    const seed = item.seed >>> 0;
+    const cmd = item.cmd >>> 0;
+    const inGrace = item.in_grace >>> 0;
+    const turnNo = item.turn_no >>> 0;
+    const lo = BigInt.asUintN(64, exp.games_geoze_step_lo(loIn, hiIn, seed, cmd, inGrace, turnNo));
+    const hi = BigInt.asUintN(64, exp.games_geoze_step_hi(loIn, hiIn, seed, cmd, inGrace, turnNo));
+    const meta = exp.games_geoze_step_meta(loIn, hiIn, seed, cmd, inGrace, turnNo) >>> 0;
+    return [lo.toString(), hi.toString(), meta];
+  }
   throw new Error(`Unsupported games_kernel op: ${op}`);
 }
 

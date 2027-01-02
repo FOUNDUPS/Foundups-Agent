@@ -2,6 +2,9 @@
 
 ## Chronological Change Log
 
+### [2027-01-02] - `GEOZE` Subpackage under `games/geoze/` (`GEOZE-ONBOARD-20261212#CHAT-MUD`)
+- Added `modules/gamification/games/geoze/` (`WSP 3`, `WSP 49`, `WSP 62`) housing the emoji-heavy `0.5 mm` tardigrade RuneQuest (`d100`) MUD lore, 8 attackable NPCs, 5-tier Tardigrade Bio-Armor, 4 Biotic Magic Arts (`squirt`, `snare`, `flash`, `molt`), 6 random micro-world events, Free-AI NPC dialogue (`LMStudioBackend` / `$0` OpenRouter), and `GeozeNpcAutoResearcher`, and registered `!GEOZE` in `/games`.
+
 ### [2025-09-16] - WSP 3 & 49 Compliance Cleanup
 **Date**: 2025-09-16
 **WSP Protocol References**: WSP 3 (Domain Organization), WSP 49 (Module Structure), WSP 85 (Root Protection)

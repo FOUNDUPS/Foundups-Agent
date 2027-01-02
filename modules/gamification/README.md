@@ -38,7 +38,8 @@ Implements engagement mechanics, user rewards, token loops, and other systems de
 - **Token Mechanics**: Virtual currency systems and economic engagement loops
 
 ## [U+1F5C2]️ Current Modules
-- **`core/`** - Core gamification infrastructure and foundational systems
+- **`games/`** - Zero-dependency `Blood v0.0.26` WASM LiveChat Board/Arcade Games (`/chess`, `/checkers`, `/c4`, `/ttt`, `/othello`, `/nim`, `/rps`) & **`games/geoze/`** (`!GEOZE` Emoji-Heavy Classic RuneQuest Tardigrade Micro-World MUD + Free-AI NPCs & AutoResearcher)
+- **`whack_a_magat/`** - MAGADOOM moderation gamification, spree tracking & Duke/Quake PC speaker announcer
 
 ## [U+1F3D7]️ Architecture Patterns
 - **Rewards Engine**: Manages points, badges, achievements, and tangible rewards

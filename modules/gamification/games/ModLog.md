@@ -1,5 +1,10 @@
 # Games Module - ModLog
 
+## 2027-01-02 — `!GEOZE` Emoji Micro-Biosphere, Attackable Free-AI NPCs, AutoResearcher, Bio-Armor & Biotic Magic under `games/geoze/` (`GEOZE-ONBOARD-20261212#CHAT-MUD`)
+
+- Added `WSP 49` subpackage `geoze/` (`world_lore.py`, `combat_companion.py`, `npc_agents.py`, `npc_autoresearch.py`) and `blood/games_kernel/{geoze,geoze_combat}.blood` compiled into zero-import `wasm/games_kernel.wasm` (`22,110` bytes, SHA-256 `bc31604d422faafaa94a9f499bd2d1d030e220d9a7f155fffa7b837194678203`), adding 8 living/attackable `0.5mm` NPCs (`🌀Bdello` to `🦂Pseudoscorpion` `10HP/2AP` Apex Boss), 5-tier Tardigrade Bio-Armor (`🫧 -> 💎 -> 🍯 -> 🧬Dsup -> 🪐Obsidian`), 4 Biotic Magic Arts (`💦squirt`, `🕸️snare`, `🌈flash`, `🧬molt`), 6 random micro-world events, free local/OpenRouter `$0` NPC dialogue + `GeozeNpcAutoResearcher`, and `/games` `!GEOZE` registration.
+- Added `src/geoze_mud_kernel.py`, `src/geoze_mud_formatter.py` (`<= 200`-char emoji-rich replies, canonical `GEOZE` naming, anonymous same-room occupancy count), and `src/geoze_mud_db.py` (`WSP 78` `ModuleDB("geoze_mud")`, default-off `GEOZE_LIVECHAT_ENABLED`, verified `channel_id` gate, single-transaction receipt dedupe + optimistic `turn_version` CAS, and fail-closed `verify_geoze_private_entitlement` stub). WSP 3, 11, 15, 22, 48, 49, 62, 71, 77, 78, 84, 97.
+
 ## 2027-01-02 — Duke Nukem Challenge / All-AI / Capture Mockery Voice & OBS Auto-Detection Gate
 
 - Added `src/obs_detector.py` (`is_obs_running`, `is_game_allowed_for_obs_state`) gating visual-overlay-dependent grid games (`/c4`, `/othello`) when OBS Studio (`obs64.exe`/`obs32.exe` or WebSocket `:4455`) is offline while keeping text & Mind-Voice games (`/chess`, `/mindchess`, `/checkers`, `/mindcheckers`, `/ttt`, `/nim`, `/rps`) active.

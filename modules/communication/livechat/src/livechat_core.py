@@ -414,7 +414,16 @@ class LiveChatCore:
             'timestamp': time.time()
         })
         
-        # Send message FIRST (before recording success)
+        # Send message FIRST (before recording success); recheck destination snapshot after throttle sleep
+        dest_snap = getattr(message_text, 'destination_snapshot', None)
+        sender_cur = getattr(self, 'chat_sender', None)
+        cur_dest = (
+            (getattr(sender_cur, 'live_chat_id', None), getattr(sender_cur, 'bot_channel_id', None))
+            if sender_cur is not None else (getattr(self, 'live_chat_id', None), getattr(self, 'bot_channel_id', None))
+        )
+        if dest_snap is not None and dest_snap != cur_dest:
+            logger.info('[LIVECHAT] Send suppressed: destination changed during throttling')
+            return False
         start_time = time.time()
         success = await self.chat_sender.send_message(message_text, skip_delay=skip_delay, response_type=response_type)
         duration_ms = (time.time() - start_time) * 1000
@@ -669,36 +678,40 @@ class LiveChatCore:
                     logger.info(f"[LIGHTNING]🏆 Sent level up: {processed['level_up']}")
                 return  # Skip normal processing for events
             
-            # Skip if marked to skip
             if processed.get("skip"):
                 return
-            
-            # Generate response if needed
+            is_geoze = ((display_message or "").strip().split() or [""])[0].lower() == "!geoze"
             sender = getattr(self, 'chat_sender', None)
-            conversation_destination = (getattr(sender, 'live_chat_id', None), getattr(sender, 'bot_channel_id', None))
+            if is_geoze and sender is not None and not getattr(sender, 'bot_channel_id', None):
+                if getattr(sender, 'youtube', None) is not None and callable(getattr(sender, '_get_bot_channel_id', None)):
+                    await sender._get_bot_channel_id()
+                if isinstance(getattr(sender, 'bot_channel_id', None), str) and sender.bot_channel_id:
+                    self.bot_channel_id = sender.bot_channel_id
+            conversation_destination = (
+                (getattr(sender, 'live_chat_id', None), getattr(sender, 'bot_channel_id', None))
+                if sender is not None else (getattr(self, 'live_chat_id', None), getattr(self, 'bot_channel_id', None))
+            )
             response = await self.message_processor.generate_response(processed)
             if response and processed.get('response_type') == 'conversation':
                 if not conversation_destination[0] or not hasattr(response, 'reviewed_text'):
                     return
                 response.destination_snapshot = conversation_destination
-            
             if response:
-                # Handle list responses (e.g., /help sends multiple messages)
                 responses = response if isinstance(response, list) else [response]
-
                 for i, single_response in enumerate(responses):
                     if i > 0:
-                        await asyncio.sleep(1.5)  # Small delay between multi-messages
-
+                        await asyncio.sleep(1.5)
                     logger.info(f"📤 Generated response for {author_name}: {single_response[:100]}")
-                    # Check if this is a consciousness response or slash command
                     response_type = processed.get("response_type", "general")
-
-                    # SLASH COMMANDS go through intelligent throttling
                     if processed.get("has_whack_command") or display_message.startswith('/'):
-                        logger.info(f"[GAME] Sending slash command response (throttled)")
-                        # Commands use intelligent throttle with 'whack' priority
-                        success = await self.send_chat_message(single_response, response_type="whack")
+                        out_msg = single_response
+                        if is_geoze and isinstance(out_msg, str) and conversation_destination[0]:
+                            class _BoundCmdText(str):
+                                pass
+                            out_msg = _BoundCmdText(out_msg)
+                            out_msg.destination_snapshot = conversation_destination
+                        logger.info("[GAME] Sending slash command response (throttled)")
+                        success = await self.send_chat_message(out_msg, response_type="whack")
                     elif response_type == "consciousness":
                         logger.info(f"[AI] Sending consciousness response (throttled)")
                         # Consciousness responses use intelligent throttle
@@ -719,45 +732,27 @@ class LiveChatCore:
             logger.error(f"Error processing message: {e}")
     
     async def process_ban_event(self, ban_event: Dict[str, Any]) -> None:
-        """
-        Process a ban/timeout event and send announcement.
-        
-        Args:
-            ban_event: Ban event data from chat_poller
-        """
+        """Process a ban/timeout event and send announcement."""
         try:
             logger.info(f"[TARGET] Processing ban/timeout event: {ban_event.get('type')} - {ban_event.get('target_name')}")
-            
-            # Process through message processor to get announcement
             processed = self.message_processor.process_message(ban_event)
-            
-            # Check if this was queued for batching
             if processed.get("queued"):
                 logger.info(f"[BOX] Event queued for batching (pending: {self.message_processor.event_handler.get_pending_count()})")
                 return
-            
-            # Check if we should skip (already part of a batch)
             if processed.get("skip") and not processed.get("announcement"):
                 logger.info("⏭️ Skipping - part of batch")
                 return
-            
             logger.info(f"[NOTE] Processed result: announcement={bool(processed.get('announcement'))}, is_batched={processed.get('is_batched', False)}")
-            
-            # Send announcements
             if processed.get("announcement"):
-                if processed.get("is_batched"):
-                    logger.info(f"[TARGET] Sending BATCHED announcement: {processed['announcement'][:50]}...")
-                else:
-                    logger.info(f"[GAME] Sending timeout announcement: {processed['announcement'][:50]}...")
+                tag = "BATCHED" if processed.get("is_batched") else "timeout"
+                logger.info(f"[GAME] Sending {tag} announcement: {processed['announcement'][:50]}...")
                 await self.send_chat_message(processed["announcement"], response_type="timeout_announcement")
             else:
                 logger.warning("⚠️ No announcement generated for timeout event")
-            
             if processed.get("level_up"):
-                await asyncio.sleep(1)  # Small delay between messages
+                await asyncio.sleep(1)
                 logger.info(f"🏆 Sending level up: {processed['level_up']}")
                 await self.send_chat_message(processed["level_up"])
-                
         except Exception as e:
             logger.error(f"Error processing ban event: {e}")
     

@@ -471,6 +471,11 @@ pub fn root(flag: u32) -> u32 {
         let _ = games_rps_ai_pick(0, 0, 1)
         let _ = games_chess_validate_move(s68, 12, 28, 0)
         let _ = games_chess_best_move(s68, 1)
+        let glo: u64 = games_geoze_init_lo(7)
+        let ghi: u64 = games_geoze_init_hi(7)
+        let _ = games_geoze_step_lo(glo, ghi, 7, 0, 1, 1)
+        let _ = games_geoze_step_hi(glo, ghi, 7, 0, 1, 1)
+        let _ = games_geoze_step_meta(glo, ghi, 7, 0, 1, 1)
     }
     0x3031_3032
 }

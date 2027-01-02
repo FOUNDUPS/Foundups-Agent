@@ -13,7 +13,8 @@ Zero-dependency chat-based board & arcade games for YouTube Live streams, powere
 | `/othello` | **Reversi / Othello (8x8)** | `/othello` -> `/othello d3` | `/othello ai` |
 | `/nim` | **21-Stones Mind Duel** | `/nim` -> `/nim 2` (take 1–3) | `/nim ai` (`mod 4` proved!) |
 | `/rps` | **Rock-Paper-Scissors** | `/rps rock` / `paper` / `scissors` | Instant vs `0102` Markov AI |
-| `/games` | **Arcade Menu** | Lists all 7 LiveChat Blood games | — |
+| `!geoze` (`!GEOZE`) | **🐻‍❄️🔬 GEOZE Classic RuneQuest Tardigrade MUD (`geoze/`)** | `!geoze [look|n/s/e/w/u/d|talk|attack|squirt|snare|flash|molt|hunt|graze|sip|hide|track|search|tun|wake|rest|stats|skills|inv|npc|magic|research|restart]` | Emoji `0.5mm` micro-world + 8 attackable Free-AI NPCs + Bio-Armor + Biotic Squirts + `P` unlock (`GEOZE_LIVECHAT_ENABLED=true`) |
+| `/games` | **Arcade Menu** | Lists all LiveChat Blood games | — |
 
 Also supports `!` prefixes (`!chess`, `!mindchess`, `!checkers`, `!mindcheckers`, `!c4`, `!move e2e4`, `!mind`, `!undo`, `!remove`, `!board`, `!resign`), `@opponent` direct challenges (`/chess @User`), `/chess mind` & `/checkers mind` mental-board piece-coordinate readouts, `/chess remove` & `/checkers remove` move takebacks, Duke Nukem x Quake III Arena PC speaker voice announcements (`YT_MIND_GAMES_VOICE_ENABLED=1`), and `/chess new` to reset abandoned matches.
 
@@ -26,8 +27,8 @@ Also supports `!` prefixes (`!chess`, `!mindchess`, `!checkers`, `!mindcheckers`
 ## Pinned `Blood` Provenance (`WSP 71` §5.6)
 
 - **Compiler**: `anomalyco/blood` `v0.0.26` (`5e39bf1df33b6f948a10ad29dc8060682bf0233d`, MIT)
-- **Artifact**: `wasm/games_kernel.wasm` (`14,131` bytes, `0` host imports)
-- **SHA-256**: `f79b1afd7bfa301d770c58f1030c9d51c6c1def6d0b3f99c3d7395c1aec28df4`
+- **Artifact**: `wasm/games_kernel.wasm` (`22,110` bytes, `0` host imports)
+- **SHA-256**: `bc31604d422faafaa94a9f499bd2d1d030e220d9a7f155fffa7b837194678203`
 
 ## Reusable interaction review
 

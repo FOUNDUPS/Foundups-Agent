@@ -20,12 +20,15 @@ import logging
 from typing import Optional
 
 from .game_manager import get_game_manager
+from .geoze_mud_db import get_geoze_mud_store
+from .geoze_mud_kernel import is_geoze_command
 from .mind_game_announcer import announce_game_challenge
 from .obs_detector import is_game_allowed_for_obs_state, is_obs_running
 
 logger = logging.getLogger(__name__)
 
 GAME_COMMAND_PREFIXES = (
+    "!geoze",
     "/games", "!games",
     "/chess", "!chess", "/mindchess", "!mindchess",
     "/checkers", "!checkers", "/mindcheckers", "!mindcheckers",
@@ -76,9 +79,22 @@ def route_livechat_game_command(
     text: str,
     username: str,
     user_id: str,
+    *,
+    receiving_channel_id: Optional[str] = None,
+    live_chat_id: Optional[str] = None,
+    message_id: Optional[str] = None,
 ) -> Optional[str]:
-    """Route any `/chess`, `/mindchess`, `/checkers`, `/mindcheckers`, `/undo`, or arcade command."""
+    """Route `!geoze`, `/chess`, `/mindchess`, `/checkers`, `/mindcheckers`, `/undo`, or arcade command."""
     raw = (text or "").strip()
+    if is_geoze_command(raw):
+        return get_geoze_mud_store().process_chat_command(
+            text=raw,
+            display_name=username,
+            author_id=user_id,
+            receiving_channel_id=receiving_channel_id,
+            live_chat_id=live_chat_id,
+            message_id=message_id,
+        )
     if not is_livechat_game_command(raw):
         return None
 
@@ -90,16 +106,15 @@ def route_livechat_game_command(
     gm = get_game_manager()
 
     if head == "games":
+        short_mention = f"@{username.lstrip('@')[:20]}"
         if not is_obs_running():
             return (
-                f"{mention} 🎮 0102 MIND & DUKE VOICE ARCADE (📺 OBS OFFLINE -> Text & Mind Games Active): "
-                "/chess [e2e4|ai|mind|remove] • /checkers [b3c4|ai|mind|remove] • "
-                "/ttt [1-9|ai] • /nim [1-3|ai] • /rps [rock|paper|scissors] ✊✋🖐️"
+                f"{short_mention} 🎮0102 ARCADE (📺OBS OFFLINE): 🐻‍❄️!GEOZE[MUD] • /chess[e2e4|ai|mind] • "
+                "/checkers[b3c4|ai|mind] • /ttt[1-9|ai] • /nim[1-3|ai] • /rps[rock|paper|scissors] ✊✋🖐️"
             )
         return (
-            f"{mention} 🎮 0102 MIND & BLOOD ARCADE (2P or `ai` vs 0102 + Duke/Quake Voice): "
-            "/chess [e2e4|ai|mind|remove] • /checkers [b3c4|ai|mind|remove] • /c4 [1-7|ai] • "
-            "/ttt [1-9|ai] • /othello [d3|ai] • /nim [1-3|ai] • /rps [rock|paper|scissors] ✊✋🖐️"
+            f"{short_mention} 🎮0102 ARCADE: 🐻‍❄️!GEOZE[MUD] • /chess[e2e4|ai] • /checkers[b3c4|ai] • "
+            "/c4[1-7|ai] • /ttt[1-9|ai] • /othello[d3|ai] • /nim[1-3|ai] • /rps[rock|paper|scissors] ✊✋🖐️"
         )
 
     if head == "rps":
