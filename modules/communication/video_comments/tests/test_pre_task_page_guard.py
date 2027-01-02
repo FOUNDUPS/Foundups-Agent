@@ -227,6 +227,17 @@ def test_oops_permission_page_recovers_to_shorts_surface_when_navigate_to_commen
 def test_google_auth_challenge_holds_fail_closed_without_blind_navigation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from modules.communication.video_comments.skillz.tars_account_swapper.pre_task_page_guard import (
+        is_google_auth_or_challenge_url,
+    )
+
+    # Spoofed query/path substrings must never bypass hostname validation
+    assert is_off_domain_or_startup_url("https://antigravity.com/?continue=https://studio.youtube.com/") is True
+    assert is_off_domain_or_startup_url("https://evil.example/studio.youtube.com") is True
+    assert is_google_auth_or_challenge_url("https://antigravity.com/?next=https://accounts.google.com/") is False
+    assert is_google_auth_or_challenge_url("https://accounts.google.com/v3/signin?continue=https://studio.youtube.com/") is True
+    assert is_google_auth_or_challenge_url("https://www.google.com/sorry/index?continue=https://www.youtube.com/") is True
+
     drv = _FakeTabDriver(
         {"h0": "https://accounts.google.com/v3/signin/challenge"},
         active_handle="h0",
@@ -235,6 +246,39 @@ def test_google_auth_challenge_holds_fail_closed_without_blind_navigation(
     swapper = _make_swapper(drv, monkeypatch)
     assert asyncio.run(swapper.swap_to("FoundUps", navigate_to_comments=True)) is False
     assert drv.visited == []
+
+
+def test_coordinator_edge_engagement_holds_fail_closed_on_google_auth_or_sorry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+    from modules.communication.livechat.src.multi_channel_coordinator import MultiChannelCoordinator
+    import modules.infrastructure.dependency_launcher.src.dae_dependencies as dae_deps
+
+    drv = _FakeTabDriver(
+        {"h0": "https://www.google.com/sorry/index?continue=https://studio.youtube.com/"},
+        active_handle="h0",
+        active_channel_id=None,
+    )
+    monkeypatch.setattr(dae_deps, "connect_edge_with_retry", lambda **kw: drv)
+    coord = MultiChannelCoordinator(
+        log_studio_context=lambda *a: None,
+        verify_studio_inbox_clear=lambda *a: True,
+        reconnect_chrome_driver=lambda *a: None,
+        reconnect_edge_driver=lambda *a: None,
+        detect_current_channel_id=lambda *a: None,
+        update_engagement_status=lambda *a: None,
+        set_active_channel=lambda *a: None,
+        is_live_stream_pending=lambda: False,
+        get_confirmed_live_channel=lambda: None,
+    )
+    monkeypatch.setattr(coord, "_comments_halt", lambda *a, **k: False)
+    dispatched = []
+    runner = SimpleNamespace(run_engagement=lambda **kw: dispatched.append(kw))
+    res = asyncio.run(coord._run_edge_engagement(runner, [("FoundUps", "UCSNTUXjAgpd4sgWYP0xoJgw")], 1, False))
+    assert res == 0
+    assert drv.visited == []
+    assert dispatched == []
 
 
 def test_discovery_cooldown_caps_comment_break_inheritance_to_3_minutes(

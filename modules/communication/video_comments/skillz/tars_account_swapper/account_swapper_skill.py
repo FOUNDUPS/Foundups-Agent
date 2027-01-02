@@ -768,11 +768,11 @@ class TarsAccountSwapper:
             logger.error(f"[TARS-SWAP] Unknown target account: {target}")
             return False
         target_id = self.CHANNELS[target]["id"]
-        from .pre_task_page_guard import prepare_page_before_swap_or_task
+        from .pre_task_page_guard import is_off_domain_or_startup_url, prepare_page_before_swap_or_task
         precheck = await prepare_page_before_swap_or_task(self, target, navigate_to_comments=navigate_to_comments)
         if precheck is not None:
             return precheck
-        if "youtube.com" not in str(getattr(self.driver, "current_url", "") or ""):
+        if is_off_domain_or_startup_url(getattr(self.driver, "current_url", "")):
             self.driver.get("https://studio.youtube.com/")
             await asyncio.sleep(3)
 

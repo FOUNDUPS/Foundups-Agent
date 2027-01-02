@@ -2,7 +2,7 @@
 
 ## 2027-01-02 — Edge/UI-TARS pre-task page guard, off-domain startup alignment & 3m discovery cap
 
-Added `tests/test_pre_task_page_guard.py` (`7` offline cases) covering URL classification (`antigravity.com`, `ntp.msn.com`, `edge://newtab`, Google auth/challenge), multi-tab `studio.youtube.com` handle selection without destructive tab closure, channel-neutral `https://studio.youtube.com/` pre-landing + `antifaFM -> FoundUps` `navigate_to_comments=False` `/videos/short` switching, OOPS recovery to `/videos/short`, fail-closed auth hold, and `180s` daytime `surface="discovery"` cooldown inheritance cap. WSP 5, 15, 22, 62, 97.
+Added `tests/test_pre_task_page_guard.py` (`8` offline cases) covering parsed-hostname URL classification and query/path substring-spoofing resistance (`antigravity.com`, `ntp.msn.com`, `edge://newtab`, Google auth/challenge `/sorry`), multi-tab `studio.youtube.com` handle selection without destructive tab closure, channel-neutral `https://studio.youtube.com/` pre-landing + `antifaFM -> FoundUps` `navigate_to_comments=False` `/videos/short` switching, OOPS recovery to `/videos/short`, fail-closed auth/challenge holds in both `TarsAccountSwapper` and `MultiChannelCoordinator._run_edge_engagement`, and `180s` daytime `surface="discovery"` cooldown inheritance cap. WSP 5, 15, 22, 62, 97.
 
 ## 2026-12-28 — Quiet cold-memory non-question opinion abstention & non-destructive Studio handle focus (`YT-DAE-S21c`)
 

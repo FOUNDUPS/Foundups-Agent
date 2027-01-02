@@ -2,7 +2,7 @@
 """
 Multi-Act Pattern Vocalization Engine v6 for MAGADOOM (Quake III Arena x Duke Nukem 3D x Hell Drop).
 Registers: Quake Herald, Higher Killing Spree Shout, Apocalypse Roar, Duke Cigar-Gravel Swagger
-(+ pump-shotgun rack), Full 19-Line Duke Nukem 3D Finisher Arsenal, and Lower Hell Drop,
+(+ pump-shotgun rack), Full 20-Line Duke Nukem 3D Finisher Arsenal, and Lower Hell Drop,
 mastered with macro-dynamic contrast staging and Fletcher-Munson psychoacoustic loudness maximization.
 WSP Compliance: WSP 3, WSP 11, WSP 62 (<500 LOC), WSP 71, WSP 84, WSP 90, WSP 91.
 """

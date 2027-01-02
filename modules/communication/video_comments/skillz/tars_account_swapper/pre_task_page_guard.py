@@ -24,6 +24,16 @@ _AUTH_HOST_SUFFIXES = ("accounts.google.com", "consent.youtube.com", "consent.go
 _STARTUP_SCHEMES = ("about", "edge", "chrome", "devtools", "data")
 
 
+def is_google_auth_or_challenge_url(url: Optional[str]) -> bool:
+    """Return True when URL is a Google Auth, Consent, or `/sorry` CAPTCHA challenge screen."""
+    parsed = urlsplit(str(url or "").strip())
+    host = (parsed.hostname or "").lower()
+    path_low = (parsed.path or "").lower()
+    if any(host == s or host.endswith("." + s) for s in _AUTH_HOST_SUFFIXES):
+        return True
+    return (host == "google.com" or host.endswith(".google.com")) and "/sorry" in path_low
+
+
 def is_off_domain_or_startup_url(url: Optional[str]) -> bool:
     """Return True when URL is an off-domain startup/NTP tab rather than YouTube or Google Auth."""
     raw = str(url or "").strip()
@@ -34,10 +44,8 @@ def is_off_domain_or_startup_url(url: Optional[str]) -> bool:
     host = (parsed.hostname or "").lower()
     if scheme in _STARTUP_SCHEMES or not host:
         return True
-    if any(host == s or host.endswith("." + s) for s in _AUTH_HOST_SUFFIXES):
+    if is_google_auth_or_challenge_url(raw):
         return False
-    if host == "google.com" or host.endswith(".google.com"):
-        return "/sorry" not in (parsed.path or "").lower()
     if host == "youtube.com" or host.endswith(".youtube.com"):
         return False
     return True
@@ -47,6 +55,23 @@ def is_safe_studio_restore_url(url: Optional[str]) -> bool:
     """Return True only when an origin URL is a genuine `https://studio.youtube.com/...` page."""
     parsed = urlsplit(str(url or "").strip())
     return parsed.scheme == "https" and (parsed.hostname or "").lower() == "studio.youtube.com"
+
+
+async def align_driver_startup_or_hold(driver: Any, *, label: str = "Edge", sleep_fn: Any = asyncio.sleep) -> bool:
+    """Focus best Studio handle, align off-domain startup tab, and return False on Google Auth/challenge."""
+    focus_best_studio_or_youtube_handle(driver)
+    cur_url = str(getattr(driver, "current_url", "") or "").strip()
+    if is_google_auth_or_challenge_url(cur_url):
+        logger.warning("[ROTATE] [%s] Google auth/challenge page active — holding fail-closed for operator", label)
+        return False
+    if is_off_domain_or_startup_url(cur_url):
+        logger.info("[ROTATE] [%s] Startup tab (%s) -> opening %s", label, cur_url[:72], STUDIO_ROOT_URL)
+        await asyncio.to_thread(driver.get, STUDIO_ROOT_URL)
+        await sleep_fn(3)
+        if is_google_auth_or_challenge_url(getattr(driver, "current_url", "")):
+            logger.warning("[ROTATE] [%s] Studio redirected to auth/challenge — holding fail-closed", label)
+            return False
+    return True
 
 
 def focus_best_studio_or_youtube_handle(driver: Any) -> Optional[str]:
@@ -104,11 +129,8 @@ async def inspect_page_before_task(swapper: Any) -> Dict[str, Any]:
         cur_url = ""
     parsed = urlsplit(cur_url)
     host = (parsed.hostname or "").lower()
-    path_low = (parsed.path or "").lower()
 
-    is_auth = any(host == s or host.endswith("." + s) for s in _AUTH_HOST_SUFFIXES) or (
-        (host == "google.com" or host.endswith(".google.com")) and "/sorry" in path_low
-    )
+    is_auth = is_google_auth_or_challenge_url(cur_url)
     is_oops = False
     if not is_auth and (host == "studio.youtube.com" or host.endswith(".youtube.com")):
         is_oops = bool(swapper._is_permission_error())

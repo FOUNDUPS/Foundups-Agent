@@ -504,10 +504,10 @@ class MultiChannelCoordinator:
 
             logger.info(f"[ROTATE] Connected to Edge on port {edge_port} (with retry)")
             from modules.communication.video_comments.skillz.tars_account_swapper.pre_task_page_guard import (
-                focus_best_studio_or_youtube_handle,
-                is_off_domain_or_startup_url,
+                align_driver_startup_or_hold, is_google_auth_or_challenge_url, is_off_domain_or_startup_url,
             )
-            focus_best_studio_or_youtube_handle(edge_driver)
+            if not await align_driver_startup_or_hold(edge_driver, label="Edge", sleep_fn=asyncio.sleep):
+                return 0
             edge_swapper = TarsAccountSwapper(edge_driver)
 
         except Exception as e:
@@ -552,18 +552,23 @@ class MultiChannelCoordinator:
 
                 studio_url = f"https://studio.youtube.com/channel/{channel_id}/comments/inbox?filter={STUDIO_FILTER}"
                 cur_edge_url = str(getattr(edge_driver, "current_url", "") or "").strip()
+                if is_google_auth_or_challenge_url(cur_edge_url):
+                    logger.warning(f"[ROTATE] [Edge] Auth/challenge active before {account_name} — holding fail-closed")
+                    break
                 pre_aligned = False
-                if edge_swapper and (
-                    is_off_domain_or_startup_url(cur_edge_url)
-                    or not cur_edge_url.startswith(f"https://studio.youtube.com/channel/{channel_id}/")
-                    or _is_oops_page(edge_driver)
-                ):
-                    logger.info(f"[ROTATE] [Edge] Pre-task page inspection & alignment for {account_name} (from {cur_edge_url[:72]})...")
-                    pre_aligned = await edge_swapper.swap_to(account_name, navigate_to_comments=True)
+                if edge_swapper and is_off_domain_or_startup_url(cur_edge_url):
+                    logger.info(f"[ROTATE] [Edge] Pre-task startup alignment for {account_name} (from {cur_edge_url[:72]})...")
+                    pre_aligned = await edge_swapper.swap_to(account_name)
+                    if not pre_aligned and is_google_auth_or_challenge_url(getattr(edge_driver, "current_url", "")):
+                        logger.warning(f"[ROTATE] [Edge] Auth/challenge after {account_name} precheck — holding fail-closed")
+                        break
                 if not pre_aligned:
                     logger.info(f"[ROTATE] [Edge] Navigating directly to {account_name} Studio inbox...")
                     await asyncio.to_thread(edge_driver.get, studio_url)
                     await asyncio.sleep(5)
+                    if is_google_auth_or_challenge_url(getattr(edge_driver, "current_url", "")):
+                        logger.warning(f"[ROTATE] [Edge] Inbox redirected to auth/challenge — holding fail-closed")
+                        break
 
                 # Check for permission error (wrong account signed in)
                 # HARDENED: Use bidirectional fallback before account switch

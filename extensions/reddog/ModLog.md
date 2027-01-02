@@ -1,3 +1,7 @@
+## 2027-01-02 — PR #2677 exact-head review fix (hostname URL guard & fail-closed Google Auth hold) digest sync
+
+Synchronized `EXPECTED_MANIFEST_SHA256` (`bfcb29fc087540b88406334e28f0c792245bca73d996fc8ed40777ec302473f1`) in `backend_compatibility_constants.js` after updating `pre_task_page_guard.py`, `account_swapper_skill.py`, `multi_channel_coordinator.py`, and `quake_pattern_vocalizer.py` (`1574` runtime files). WSP 11, 22, 50, 62, 71, 91, 97.
+
 ## 2027-01-02 — MAGADOOM v6 Spree/Loudness/Duke Arsenal & Edge Pre-Task Page Guard runtime digest sync
 
 Synchronized `EXPECTED_MANIFEST_SHA256` (`1f33c3e6443751c436f2db0054bc6a664d0d3d9cdb603c092e68f6ebafb754d0`) and `MAX_RUNTIME_FILES` (`1573 -> 1574`) in `backend_compatibility_constants.js` after adding `modules/communication/video_comments/skillz/tars_account_swapper/pre_task_page_guard.py` and updating `quake_pattern_vocalizer.py`, `quake_sound_announcer.py`, `account_swapper_skill.py`, `multi_channel_coordinator.py`, `youtube_shorts_scheduler/scripts/launch.py`, `delay_utils.py`, and `stream_resolver.py`. WSP 11, 22, 50, 62, 71, 91, 97.
