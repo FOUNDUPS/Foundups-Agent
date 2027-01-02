@@ -257,7 +257,13 @@
             return;
           }
           if (pktSeq <= lastSeq) return;
-          const pending = list.filter((e) => Number(e.seq || 0) > lastSeq).slice(-3);
+          if (pktAgeMs > ttlMs) {
+            lastSeq = pktSeq;
+            return;
+          }
+          const pending = list.filter(
+            (e) => Number(e.seq || 0) > lastSeq && Number(e.emitted_utc_ms || 0) >= (nowMs - ttlMs)
+          ).slice(-3);
           lastSeq = pktSeq;
           pending.forEach((ev) => processEvent(ev, pkt.volume, pkt.ambience_enabled));
         } catch (_) {

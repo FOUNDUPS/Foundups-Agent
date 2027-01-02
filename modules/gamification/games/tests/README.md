@@ -10,6 +10,7 @@
 - `test_geoze_mud.py` - `!GEOZE` Blood WASM differential parity, persistence & fail-closed entitlement
 - `../geoze/tests/test_geoze_npc_magic_autoresearch.py` - 8 attackable NPCs, Bio-Armor, Biotic Magic & AutoResearcher
 - `../geoze/tests/test_geoze_sfx_soundboard.py` - 70-cue micro-Foley Soundboard & OBS/Speaker single-sink router
+- `../geoze/tests/test_geoze_sfx_transitions.py` - Dynamic `pc_speaker <-> obs` drain/cancel, mute & OBS ambience-TTL transitions
 
 ## Running Tests
 

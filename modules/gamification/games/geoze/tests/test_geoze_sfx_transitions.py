@@ -183,6 +183,15 @@ const hook = win.__geozeObsSoundboardTest;
   await hook.poll();
   assert.strictEqual(hook.getState().ambiencePaused, true);
   assert.strictEqual(hook.getState().activeVoicesCount, 0);
+  // Stale packet with new seq (pktSeq > lastSeq, pktAgeMs > ttlMs) must advance lastSeq without playing or restarting ambience
+  const staleTs = nowMs;
+  nowMs += 9000;
+  nextResp = { ok: true, pkt: { seq: 10, active_sink: 'obs', volume: 0.5, ambience_enabled: true, ambience_ttl_ms: 4000, updated_utc_ms: staleTs,
+    recent_events: [{ seq: 10, receipt_key: 'r_stale', feedback_cues: ['death'], ambience_cue: 'amb_moss_dome', pause_ambience: false, emitted_utc_ms: staleTs }] } };
+  await hook.poll();
+  assert.strictEqual(hook.getState().lastSeq, 10);
+  assert.strictEqual(hook.getState().ambiencePaused, true);
+  assert.strictEqual(hook.getState().activeVoicesCount, 0);
   console.log('OBS_OVERLAY_TRANSITIONS_OK');
 })();
 """

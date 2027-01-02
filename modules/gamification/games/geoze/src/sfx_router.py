@@ -199,7 +199,7 @@ class GeozeSfxRouter:
     def _stop_speaker_sink(self, drain_timeout: float) -> bool:
         with self._lock:
             self._speaker_epoch += 1
-            was_started = self._speaker_was_started
+            should_cancel = self._speaker_was_started or (not self._speaker_idle_event.is_set())
             self._speaker_was_started = False
         drained_items = 0
         while True:
@@ -218,7 +218,7 @@ class GeozeSfxRouter:
         if drained_items:
             with self._lock:
                 self._dropped_count += drained_items
-        if was_started or not self._speaker_idle_event.is_set():
+        if should_cancel:
             try:
                 self._speaker_canceller()
             except Exception:
@@ -300,12 +300,17 @@ class GeozeSfxRouter:
         if eff_vol <= 0.0:
             return False
         wav_p = self._materialize_scaled_wav(cue_id, eff_vol)
-        if not self._speaker_cue_allowed(item_epoch):
-            return False
-        self._speaker_idle_event.clear()
-        try:
+        if self.resolve_active_sink()[0] != "pc_speaker":
             with self._lock:
-                self._speaker_was_started = True
+                self._dropped_count += 1
+            return False
+        with self._lock:
+            if self._stop_event.is_set() or item_epoch != self._speaker_epoch:
+                self._dropped_count += 1
+                return False
+            self._speaker_idle_event.clear()
+            self._speaker_was_started = True
+        try:
             if self._speaker_player(wav_p) and self._speaker_cue_allowed(item_epoch):
                 with self._lock:
                     self._emitted_speaker_count += 1
