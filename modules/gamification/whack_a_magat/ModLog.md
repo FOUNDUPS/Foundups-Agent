@@ -1,5 +1,17 @@
 # ModLog — MAGADOOM Whack-a-Magat Autonomous DAE
 
+## Duke Nukem × Quake III Arena × Lower Hell Drop Pattern Vocalizer & Live-Time Cutoff (2027-01-02)
+
+**WSP References**: WSP 00, WSP 3, WSP 11, WSP 15, WSP 22, WSP 34, WSP 49, WSP 50, WSP 62, WSP 71, WSP 90, WSP 91, WSP 97
+
+- **4-Register Pattern Vocalizer (`src/quake_pattern_vocalizer.py`, <500 LOC)**:
+  - Decomposes MAGADOOM callouts into typed dramatic registers (`VocalAct`): (1) `herald` Quake III Arena stadium baritone (`-2.1 st` formant-preserved `librubberband`, stadium slapback), (2) `apocalypse` cataclysm roar (`-3.8 st` + `74->29 Hz` seismic sub-impact + gothic reverb), (3) `duke_swagger` dry close-mic Jon St. John / Duke Nukem cigar-gravel baritone (`-2.4 st`, voiced octave-down glottal grit, asymmetric tube drive, metallic double-click pump-shotgun rack), and (4) `hell_drop` (`-6.1 st` formant-preserved drop + `-1.7 st` downward terminal pitch glide + `48->25 Hz` underworld sub-thud on `"See you... in hell."`) or `duke_finisher` (`-4.0 st` dry Duke one-liner on shorter timeouts and multi-whacks).
+  - Added `normalize_for_vocalizer_phonetics` (`"Found Ups" -> "Foundupps"`, `"Un Dao Du" -> "Un Dow Doo"`, `"B F G 9000" -> "B.F.G. nine thousand"`, `"24 hours" -> "twenty-four hours"`) so SAPI5 never spells `"U-P-S"` or `"day-oh"`.
+- **Fast API Circuit Breaker & Live-Time-Only Cutoff (`src/quake_sound_announcer.py`, `src/timeout_announcer.py`)**:
+  - Added `_DISABLED_API_PROVIDERS` HTTP `401/402/403` fast circuit breaker + explicit `MAGADOOM_*_API_KEY` opt-in in `"auto"` mode (eliminating `~3.1s` dead-key retry latency), `MAGADOOM_SOUND_CACHE_DIR` override, and `event_timestamp` live-time cutoff (`historical_event_skipped` for pre-boot or `>90s`-old events).
+
+---
+
 ## Quake III Arena / Hell PC Speaker Sound Announcer (2027-01-02)
 
 **WSP References**: WSP 00, WSP 3, WSP 11, WSP 15, WSP 22, WSP 34, WSP 49, WSP 50, WSP 62, WSP 71, WSP 90, WSP 91, WSP 97

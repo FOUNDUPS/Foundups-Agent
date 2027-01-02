@@ -42,7 +42,8 @@ pytest modules/gamification/tests/test_whack.py -q
 - `src/whack.py` - Core gamification engine (simplified from RPG to pure fragging)
 - `src/quiz_engine.py` - Educational anti-fascism quiz with MAGADOOM XP integration
 - `src/timeout_announcer.py` - Quake/Duke Nukem style announcements with priorities and PC speaker audio hook
-- `src/quake_sound_announcer.py` - Quake III Arena / Hell PC speaker voice & DSP sound engine (Gemini 3.8 Flash TTS `Algenib` + OpenAI `onyx` TTS + Windows SAPI5 offline fallback + FFmpeg arena pitch/compression/reverb + SHA-256 WAV cache + bounded `winsound` playback worker)
+- `src/quake_sound_announcer.py` - Quake III Arena × Duke Nukem × Hell PC speaker voice & DSP sound orchestrator (`duke_quake_pattern_v5` multi-act offline synthesizer + optional Gemini 3.8 Flash TTS `Algenib` / OpenAI `onyx` TTS with `401/402/403` fast circuit breaker + live-time historical cutoff + SHA-256 WAV cache + bounded `winsound` playback worker)
+- `src/quake_pattern_vocalizer.py` - 4-register Pattern Vocalization engine decomposing callouts into Quake Herald (`-2.1 st` stadium slapback), Apocalypse Cataclysm (`-3.8 st` + seismic sub-impact), dry close-mic Duke Nukem Cigar-Gravel Swagger (`-2.4 st` + metallic pump-shotgun rack), and Lower `"See you... in hell."` Sub-Baritone Drop (`-6.1 st` formant-preserved `librubberband` + downward terminal pitch glide + `Foundupps`/`Un Dow Doo` phonetic normalizer)
 - `src/timeout_tracker.py` - Tracks timeouts and multi-kill windows
 - `src/enhanced_commands.py` - Command handling and troll mockery system
 - `src/simple_fact_checker.py` - Fact-check functionality without LLM dependencies

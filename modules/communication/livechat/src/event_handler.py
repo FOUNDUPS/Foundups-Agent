@@ -47,6 +47,8 @@ class EventHandler:
     """Handles moderation events (timeouts, bans) and generates announcements with smart batching."""
     
     def __init__(self, memory_dir: str = "memory"):
+        from datetime import datetime, timezone
+        self.attach_time_utc = datetime.now(timezone.utc)
         self.timeout_manager = TimeoutManager(memory_dir)
         
         # Thread pool for async MCP operations
@@ -149,22 +151,17 @@ class EventHandler:
         deleted_text = event.get("deleted_text", "")
         published_at = event.get("published_at", "")
         
-        # CRITICAL: Filter out old buffered timeout events (>5 minutes old)
+        # CRITICAL: Filter out pre-attach and non-live (>90s old) buffered timeout events
         if published_at:
-            from datetime import datetime, timezone
+            from datetime import datetime, timedelta, timezone
             try:
-                # Parse YouTube timestamp
                 event_time = datetime.fromisoformat(published_at.replace('Z', '+00:00'))
-                current_time = datetime.now(timezone.utc)
-                age_seconds = (current_time - event_time).total_seconds()
-                
-                # Skip events older than 5 minutes (300 seconds)
-                if age_seconds > 300:
-                    logger.info(f"⏰ Skipping old buffered timeout event for {target_name} ({int(age_seconds)}s old)")
+                age_seconds = (datetime.now(timezone.utc) - event_time).total_seconds()
+                if event_time < (self.attach_time_utc - timedelta(seconds=2)) or age_seconds > 90:
+                    logger.info(f"⏰ Skipping non-live timeout event for {target_name} ({int(age_seconds)}s old)")
                     return {"skip": True, "reason": "old_buffered_timeout"}
             except Exception as e:
                 logger.debug(f"Could not parse event timestamp: {e}")
-                # Continue processing if we can't parse timestamp
         
         # Get moderator info from event
         mod_id = event.get("moderator_id", "owner")
@@ -294,22 +291,17 @@ class EventHandler:
         is_permanent = event.get("is_permanent", False)
         published_at = event.get("published_at", "")
         
-        # CRITICAL: Filter out old buffered ban events (>5 minutes old)
+        # CRITICAL: Filter out pre-attach and non-live (>90s old) buffered ban events
         if published_at:
-            from datetime import datetime, timezone
+            from datetime import datetime, timedelta, timezone
             try:
-                # Parse YouTube timestamp
                 event_time = datetime.fromisoformat(published_at.replace('Z', '+00:00'))
-                current_time = datetime.now(timezone.utc)
-                age_seconds = (current_time - event_time).total_seconds()
-                
-                # Skip events older than 5 minutes (300 seconds)
-                if age_seconds > 300:
-                    logger.info(f"⏰ Skipping old buffered ban event for {target_name} ({int(age_seconds)}s old)")
+                age_seconds = (datetime.now(timezone.utc) - event_time).total_seconds()
+                if event_time < (self.attach_time_utc - timedelta(seconds=2)) or age_seconds > 90:
+                    logger.info(f"⏰ Skipping non-live ban event for {target_name} ({int(age_seconds)}s old)")
                     return {"skip": True, "reason": "old_buffered_ban"}
             except Exception as e:
                 logger.debug(f"Could not parse event timestamp: {e}")
-                # Continue processing if we can't parse timestamp
         duration = event.get("duration_seconds", 0)
         published_at = event.get("published_at", "")
         

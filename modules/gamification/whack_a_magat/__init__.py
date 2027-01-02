@@ -20,7 +20,14 @@ from .src.quake_sound_announcer import (
     announce_whack_on_pc_speakers,
     build_quake_callout,
     get_quake_sound_announcer,
+    reset_api_circuit_breakers,
     sanitize_handle_for_speech,
+)
+from .src.quake_pattern_vocalizer import (
+    VocalAct,
+    decompose_callout_into_acts,
+    normalize_for_vocalizer_phonetics,
+    synthesize_pattern_vocalized_callout,
 )
 
 # Educational quiz system
@@ -57,10 +64,15 @@ __all__ = [
     "TimeoutAnnouncer",
     "QuakeCalloutSpec",
     "QuakeSoundAnnouncer",
+    "VocalAct",
     "announce_whack_on_pc_speakers",
     "build_quake_callout",
+    "decompose_callout_into_acts",
     "get_quake_sound_announcer",
+    "normalize_for_vocalizer_phonetics",
+    "reset_api_circuit_breakers",
     "sanitize_handle_for_speech",
+    "synthesize_pattern_vocalized_callout",
     # Quiz modules
     "QuizEngine",
     "QuizQuestion",

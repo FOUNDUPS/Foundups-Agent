@@ -1,5 +1,15 @@
 # TestModLog — MAGADOOM Whack-a-Magat DAE
 
+## 2027-01-02 — Duke Nukem × Quake Pattern Vocalizer, Circuit Breaker & Live-Time Cutoff Suite
+
+**WSP References**: WSP 22, WSP 34, WSP 50, WSP 62, WSP 71, WSP 91, WSP 97
+
+- Expanded `tests/test_quake_sound_announcer.py` (`11/11` passing) covering:
+  - `normalize_for_vocalizer_phonetics` (`"Found Ups" -> "Foundupps"`, `"Un Dao Du" -> "Un Dow Doo"`, `"B F G 9000" -> "B.F.G. nine thousand"`, `"24 hours" -> "twenty-four hours"`).
+  - `decompose_callout_into_acts` 4-register decomposition (`herald` -> `apocalypse` -> `duke_swagger` + shotgun cock -> `hell_drop` `"See you in hell."` and `duke_finisher` on shorter timeouts / multi-whacks) + `_apply_terminal_hell_glide`.
+  - `_DISABLED_API_PROVIDERS` fast HTTP `402` billing/quota circuit breaker.
+  - 3-layer live-time-only historical event cutoff across `QuakeSoundAnnouncer` (`historical_event_skipped`), `ChatPoller._is_historical_event`, and `EventHandler.attach_time_utc`.
+
 ## 2027-01-02 — Quake III Arena PC Speaker Sound Announcer Suite
 
 **WSP References**: WSP 22, WSP 34, WSP 50, WSP 62, WSP 71, WSP 91, WSP 97
