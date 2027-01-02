@@ -1025,7 +1025,7 @@ class CommentProcessor:
         # Phase 0.5: Moderator / Delegate / FoundUps Member Detection
         mod_author_hint = comment_data.get('author_name') or comment_data.get('author_handle')
         _dossier_role = None
-        if comment_data.get('channel_id'):
+        if self.check_moderators and comment_data.get('channel_id'):
             try:
                 from modules.communication.video_comments.src.foundup_member_dossier import classify_foundup_member_or_delegate
                 _dossier_role = classify_foundup_member_or_delegate(comment_data.get('channel_id'))

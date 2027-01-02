@@ -1696,7 +1696,7 @@ class AutoModeratorDAE:
                 except Exception:
                     pass
                 comments_processed = 0
-                ran_comments_first = _env_truthy("YT_WSP15_COMMENTS_FIRST", "true")
+                ran_comments_first = _env_truthy("YT_WSP15_COMMENTS_FIRST", "false")
 
                 async def _execute_phase1_comments() -> int:
                     p1_hdr = "PHASE 1"

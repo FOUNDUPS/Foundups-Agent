@@ -282,10 +282,10 @@ def test_missing_description_short_detection_ecosystem_links_and_studio_surfaces
         channel_key="hornethunter",
         channel_entry={"key": "hornethunter", "description_website": "https://hornethunter.com", "shorts": {"made_for_kids": False}},
     )
+    from urllib.parse import urlsplit
     head, _, tail = woven.partition("[Ask Studio video index ")
-    assert "https://hornethunter.com" in head
-    assert "https://foundups.com" in head
-    assert "https://mtrout.com" in head
+    woven_hosts = {urlsplit(tok).hostname for tok in head.split() if tok.startswith("https://")}
+    assert {"hornethunter.com", "foundups.com", "mtrout.com"} <= woven_hosts
     assert tail.startswith("N9l49lvkSzA]")
 
     # COPPA made_for_kids channels NEVER get external URLs woven
@@ -316,3 +316,31 @@ def test_missing_description_short_detection_ecosystem_links_and_studio_surfaces
         metadata={"channel_key": "hornethunter", "video_id": "N9l49lvkSzA"},
     )
     assert sig["emitted"] is True
+
+
+def test_r3_ui_tars_bridge_in_memory_png_bytes_and_mock_driver_safety(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import MagicMock
+    from modules.infrastructure.foundups_vision.src.ui_tars_bridge import UITarsBridge
+
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    bridge = UITarsBridge(browser_port=9223)
+
+    class _BytesDriver:
+        current_url = "https://studio.youtube.com/channel/UCSNTUXjAgpd4sgWYP0xoJgw"
+
+        def get_screenshot_as_png(self) -> bytes:
+            return b"\x89PNG\r\n\x1a\nin_mem"
+
+    shot = asyncio.run(bridge.capture_screenshot(driver=_BytesDriver()))
+    assert shot.png_bytes == b"\x89PNG\r\n\x1a\nin_mem"
+    assert shot.url == "https://studio.youtube.com/channel/UCSNTUXjAgpd4sgWYP0xoJgw"
+    assert not Path(shot.path).exists()
+
+    # Non-bytes Mock driver never raises TypeError inside capture_screenshot
+    mock_drv = MagicMock()
+    mock_drv.current_url = "https://studio.youtube.com/"
+    shot_mock = asyncio.run(bridge.capture_screenshot(driver=mock_drv))
+    assert shot_mock.png_bytes is None
+    assert shot_mock.url == "https://studio.youtube.com/"
