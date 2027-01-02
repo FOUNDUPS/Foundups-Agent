@@ -1,0 +1,264 @@
+/// Tardigrade Combat, 8-Biome NPC Profiles, 5-Tier Bio-Armor, Biotic Magic & Micro-World Events (`!GEOZE`).
+/// Zero host imports (`caps: []`). Companion to `geoze.blood` in `namespace games_kernel`.
+namespace games_kernel
+
+pub const GEOZE_CMD_ATTACK: u32 = 17
+pub const GEOZE_CMD_SQUIRT: u32 = 18
+pub const GEOZE_CMD_SNARE: u32  = 19
+pub const GEOZE_CMD_FLASH: u32  = 20
+pub const GEOZE_CMD_MOLT: u32   = 21
+
+pub const GEOZE_FLAG_SNARED: u32 = 128
+
+pub const GEOZE_EV_NPC_SLAIN_MELEE: u32  = 32
+pub const GEOZE_EV_ATTACK_EXCHANGE: u32  = 33
+pub const GEOZE_EV_ATTACK_CLEAN: u32     = 34
+pub const GEOZE_EV_FOE_COUNTER_ONLY: u32 = 35
+pub const GEOZE_EV_DRY_NO_TURGOR: u32    = 36
+pub const GEOZE_EV_NPC_SLAIN_SQUIRT: u32 = 37
+pub const GEOZE_EV_SQUIRT_EXCHANGE: u32  = 38
+pub const GEOZE_EV_SQUIRT_CLEAN: u32     = 39
+pub const GEOZE_EV_COMBAT_CLASH: u32     = 40
+pub const GEOZE_EV_HUNGRY_NO_MUCUS: u32  = 41
+pub const GEOZE_EV_SNARE_HIT: u32        = 42
+pub const GEOZE_EV_SNARE_SLIP: u32       = 43
+pub const GEOZE_EV_FLASH_PULSE: u32      = 44
+pub const GEOZE_EV_NPC_SLAIN_FLASH: u32  = 45
+pub const GEOZE_EV_ARMOR_FORGED: u32     = 46
+pub const GEOZE_EV_MOLT_HEALED: u32      = 47
+pub const GEOZE_EV_MOLT_NEED_SPORES: u32 = 48
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub struct GeozeCombatOut {
+    pub hp: u32
+    pub hyd: u32
+    pub nut: u32
+    pub food_bag: u32
+    pub flags: u32
+    pub xp: u32
+    pub armor: u32
+    pub relics: u32
+    pub npc_dmg: u32
+    pub sk_track: u32
+    pub sk_crypto: u32
+    pub ev: u32
+    pub tier: u32
+    pub dmg_flag: u32
+}
+
+priv fn cap_cb(val: u32, hi_cap: u32) -> u32 {
+    if val > hi_cap { hi_cap } else { val }
+}
+
+pub fn geoze_npc_max_hp(room: u32) -> u32 {
+    // 0: Elder Bdello (5), 1: Crimson Oribatid Titan (9, STRONG), 2: Stentor Trumpet (4),
+    // 3: Hydra Viridissima (8, STRONG), 4: Arthrobotrys Lasso-Worm (6),
+    // 5: Pseudoscorpion Stalker (10, APEX), 6: Vampyrella Driller (7), 7: Gastrotrich Oracle (7)
+    if room == 0 { 5 }
+    else if room == 1 { 9 }
+    else if room == 2 { 4 }
+    else if room == 3 { 8 }
+    else if room == 4 { 6 }
+    else if room == 5 { 10 }
+    else { 7 }
+}
+
+pub fn geoze_npc_armor(room: u32) -> u32 {
+    if room == 1 || room == 5 || room == 7 { 2 }
+    else if room == 3 || room == 4 || room == 6 { 1 }
+    else { 0 }
+}
+
+pub fn geoze_npc_atk_pct(room: u32) -> u32 {
+    if room == 5 { 78 }
+    else if room == 1 { 72 }
+    else if room == 3 { 68 }
+    else if room == 6 { 64 }
+    else if room == 7 { 62 }
+    else if room == 4 { 58 }
+    else if room == 0 { 45 }
+    else { 40 }
+}
+
+pub fn geoze_npc_raw_dmg(room: u32, is_crit: bool) -> u32 {
+    let base: u32 = if room == 5 { 3 }
+        else if room == 1 || room == 3 || room == 6 { 2 }
+        else { 1 }
+    if is_crit { base + 1 } else { base }
+}
+
+pub fn geoze_room_relic_bit(room: u32) -> u32 {
+    // bit0(1)=Diatom Frustule, bit1(2)=Trehalose Amber, bit2(4)=Dsup Chromatin, bit3(8)=Hadean Star-Dust
+    if room == 0 || room == 1 { 1 }
+    else if room == 2 || room == 4 { 2 }
+    else if room == 3 || room == 6 { 4 }
+    else { 8 }
+}
+
+pub fn geoze_roll_world_event(seed: u32, turn_no: u32, room: u32, cmd: u32) -> u32 {
+    let active_cmd: bool = cmd == 8 || cmd == 11 || cmd == 17 || cmd == 18 || cmd == 19 || cmd == 20
+    if !active_cmd { return 0 }
+    let r: u32 = geoze_d100(seed ^ 0x517c_c1b7, turn_no, room, 77)
+    if r <= 4 { 1 }       // Dewdrop Meteor Impact (+2 Hyd)
+    else if r <= 8 { 2 }  // UV Solar Flare (Dsup armor >= 3 -> +25 XP; else -1 Hyd)
+    else if r <= 12 { 3 } // Bioluminescent Spore Bloom (+1 Spore, +1 Nut)
+    else if r <= 16 { 4 } // Micrometeorite Star-Dust (+Relic bit 8)
+    else if r <= 20 { 5 } // 1773 Goeze Brass Lens Shadow (+20 XP)
+    else if r <= 24 { 6 } // Horizontal Gene Drift (+2 skills)
+    else { 0 }
+}
+
+pub fn geoze_resolve_combat_or_magic(
+    room: u32, max_hp: u32, hp_in: u32, hyd_in: u32, nut_in: u32, level: u32,
+    bag_in: u32, flags_in: u32, xp_in: u32, armor_in: u32, relics_in: u32, npc_dmg_in: u32,
+    sk_track_in: u32, sk_crypto_in: u32, seed: u32, turn_no: u32, cmd: u32, roll: u32,
+) -> GeozeCombatOut {
+    let hp: u32 = hp_in
+    let hyd: u32 = hyd_in
+    let nut: u32 = nut_in
+    let food_bag: u32 = bag_in
+    let flags: u32 = flags_in
+    let xp: u32 = xp_in
+    let armor: u32 = armor_in
+    let relics: u32 = relics_in
+    let npc_dmg: u32 = npc_dmg_in
+    let sk_track: u32 = sk_track_in
+    let sk_crypto: u32 = sk_crypto_in
+    let ev: u32 = 1
+    let tier: u32 = 0
+    let dmg_flag: u32 = 0
+
+    if cmd == GEOZE_CMD_ATTACK || cmd == GEOZE_CMD_SQUIRT {
+        if cmd == GEOZE_CMD_SQUIRT && hyd == 0 {
+            ev = GEOZE_EV_DRY_NO_TURGOR
+        } else {
+            if cmd == GEOZE_CMD_SQUIRT { hyd -= 1 }
+            let snared_bonus: u32 = if (flags & GEOZE_FLAG_SNARED) != 0 { 15 } else { 0 }
+            let glow_bonus: u32 = if (flags & GEOZE_FLAG_TRACKED) != 0 { 8 } else { 0 }
+            let eff_skill: u32 = cap_cb(sk_crypto + (level * 3) + snared_bonus + glow_bonus, 97)
+            tier = geoze_rq_tier(roll, eff_skill)
+            let npc_hp_max: u32 = geoze_npc_max_hp(room)
+            let npc_ap: u32 = if cmd == GEOZE_CMD_SQUIRT { 0 } else { geoze_npc_armor(room) }
+            let dealt: u32 = 0
+            if tier <= 3 {
+                let raw_hit: u32 = (if cmd == GEOZE_CMD_SQUIRT { 3 } else { 2 })
+                    + (if tier == 1 { 2 } else if tier == 2 { 1 } else { 0 })
+                    + (if level >= 4 { 1 } else { 0 })
+                dealt = if raw_hit > npc_ap { raw_hit - npc_ap } else { 1 }
+                sk_crypto = cap_cb(sk_crypto + 4, 99)
+                dmg_flag = 1
+            } else {
+                sk_crypto = cap_cb(sk_crypto + 2, 99)
+            }
+
+            if (npc_dmg + dealt) >= npc_hp_max {
+                npc_dmg = 0
+                flags = flags & (0xff ^ GEOZE_FLAG_SNARED)
+                relics = relics | geoze_room_relic_bit(room)
+                food_bag = cap_cb(food_bag + 2, 15)
+                let prize_xp: u32 = if room == 5 { 95 } else if room == 1 || room == 3 { 75 } else { 50 }
+                xp = cap_cb(xp + prize_xp, 8000)
+                dmg_flag = 3
+                ev = if cmd == GEOZE_CMD_SQUIRT { GEOZE_EV_NPC_SLAIN_SQUIRT } else { GEOZE_EV_NPC_SLAIN_MELEE }
+            } else {
+                npc_dmg = cap_cb(npc_dmg + dealt, 15)
+                let foe_roll: u32 = geoze_d100(seed ^ 0xa5a5_5a5a, turn_no, room, 99)
+                let base_atk: u32 = geoze_npc_atk_pct(room)
+                let foe_atk: u32 = if (flags & GEOZE_FLAG_SNARED) != 0 && base_atk > 20 { base_atk - 20 } else { base_atk }
+                if foe_roll <= foe_atk {
+                    let is_crit: bool = foe_roll <= 8
+                    let raw_in: u32 = geoze_npc_raw_dmg(room, is_crit)
+                    let adj_in: u32 = if (flags & GEOZE_FLAG_SNARED) != 0 && raw_in > 1 { raw_in - 1 } else { raw_in }
+                    let taken: u32 = if adj_in > armor { adj_in - armor }
+                        else if is_crit && armor < 4 { 1 }
+                        else { 0 }
+                    if taken > 0 { dmg_flag = dmg_flag | 2 }
+                    if hp > taken { hp -= taken } else { hp = 0 }
+                    if hp == 0 {
+                        ev = GEOZE_EV_DIED
+                    } else if dealt > 0 {
+                        ev = if cmd == GEOZE_CMD_SQUIRT { GEOZE_EV_SQUIRT_EXCHANGE } else { GEOZE_EV_ATTACK_EXCHANGE }
+                    } else {
+                        ev = GEOZE_EV_FOE_COUNTER_ONLY
+                    }
+                } else {
+                    ev = if dealt > 0 {
+                        if cmd == GEOZE_CMD_SQUIRT { GEOZE_EV_SQUIRT_CLEAN } else { GEOZE_EV_ATTACK_CLEAN }
+                    } else {
+                        GEOZE_EV_COMBAT_CLASH
+                    }
+                }
+            }
+        }
+    } else if cmd == GEOZE_CMD_SNARE {
+        if nut == 0 {
+            ev = GEOZE_EV_HUNGRY_NO_MUCUS
+        } else {
+            nut -= 1
+            tier = geoze_rq_tier(roll, cap_cb(sk_crypto + 14, 96))
+            if tier <= 4 {
+                flags = flags | GEOZE_FLAG_SNARED
+                xp = cap_cb(xp + 22, 8000)
+                sk_crypto = cap_cb(sk_crypto + 3, 99)
+                ev = GEOZE_EV_SNARE_HIT
+            } else {
+                sk_crypto = cap_cb(sk_crypto + 2, 99)
+                ev = GEOZE_EV_SNARE_SLIP
+            }
+        }
+    } else if cmd == GEOZE_CMD_FLASH {
+        if hyd == 0 {
+            ev = GEOZE_EV_DRY_NO_TURGOR
+        } else {
+            hyd -= 1
+            flags = flags | GEOZE_FLAG_TRACKED
+            tier = geoze_rq_tier(roll, cap_cb(sk_crypto + 10, 96))
+            let dealt: u32 = if tier <= 3 { 2 } else { 1 }
+            let npc_hp_max: u32 = geoze_npc_max_hp(room)
+            xp = cap_cb(xp + 25, 8000)
+            sk_track = cap_cb(sk_track + 4, 99)
+            sk_crypto = cap_cb(sk_crypto + 3, 99)
+            if (npc_dmg + dealt) >= npc_hp_max {
+                npc_dmg = 0
+                relics = relics | geoze_room_relic_bit(room)
+                food_bag = cap_cb(food_bag + 2, 15)
+                xp = cap_cb(xp + 45, 8000)
+                dmg_flag = 3
+                ev = GEOZE_EV_NPC_SLAIN_FLASH
+            } else {
+                npc_dmg = cap_cb(npc_dmg + dealt, 15)
+                dmg_flag = 1
+                ev = GEOZE_EV_FLASH_PULSE
+            }
+        }
+    } else if cmd == GEOZE_CMD_MOLT {
+        let rcnt: u32 = (relics & 1) + ((relics >> 1) & 1) + ((relics >> 2) & 1) + ((relics >> 3) & 1)
+        let target_ap: u32 = if rcnt >= 4 && level >= 3 { 4 }
+            else if (relics & 4) != 0 || rcnt >= 3 { 3 }
+            else if (relics & 2) != 0 || rcnt >= 2 || food_bag >= 4 { 2 }
+            else if (relics & 1) != 0 || food_bag >= 1 { 1 }
+            else { armor }
+        if target_ap > armor && food_bag >= 1 {
+            food_bag -= 1
+            armor = target_ap
+            hp = cap_cb(hp + 2, max_hp)
+            xp = cap_cb(xp + 35, 8000)
+            sk_crypto = cap_cb(sk_crypto + 3, 99)
+            ev = GEOZE_EV_ARMOR_FORGED
+        } else if food_bag >= 2 && hp < max_hp {
+            food_bag -= 2
+            hp = cap_cb(hp + 2, max_hp)
+            xp = cap_cb(xp + 15, 8000)
+            ev = GEOZE_EV_MOLT_HEALED
+        } else {
+            ev = GEOZE_EV_MOLT_NEED_SPORES
+        }
+    }
+
+    GeozeCombatOut {
+        hp: hp, hyd: hyd, nut: nut, food_bag: food_bag, flags: flags, xp: xp,
+        armor: armor, relics: relics, npc_dmg: npc_dmg,
+        sk_track: sk_track, sk_crypto: sk_crypto,
+        ev: ev, tier: tier, dmg_flag: dmg_flag,
+    }
+}

@@ -1,0 +1,448 @@
+/// Zero-capability (`caps: []`) Classic RuneQuest `d100` Tardigrade MUD Kernel (`!GEOZE`).
+///
+/// Honors J.A.E. Goeze (1773) + GEO (1mm-in-1m Micro-World):
+///   - 8 interconnected micro-biome rooms with seeded vault chamber (`vault_room = 5 + (seed % 3)`).
+///   - Starting vitals: `3/3 HP` (LVL 1), `8/10 Hydration`, `8/10 Nutrition`, 30s grace, zero idle drain.
+///   - Cryptobiosis (`tun` -> `wake` -> `sip`), 8 attackable NPCs, 5-tier Tardigrade Bio-Armor,
+///     4 Biotic Magic Arts (`squirt`, `snare`, `flash`, `molt`), 6 random micro-events, and `P` unlock.
+namespace games_kernel
+
+pub const GEOZE_CMD_LOOK: u32    = 0
+pub const GEOZE_CMD_NORTH: u32   = 1
+pub const GEOZE_CMD_SOUTH: u32   = 2
+pub const GEOZE_CMD_EAST: u32    = 3
+pub const GEOZE_CMD_WEST: u32    = 4
+pub const GEOZE_CMD_UP: u32      = 5
+pub const GEOZE_CMD_DOWN: u32    = 6
+pub const GEOZE_CMD_GRAZE: u32   = 7
+pub const GEOZE_CMD_HUNT: u32    = 8
+pub const GEOZE_CMD_SIP: u32     = 9
+pub const GEOZE_CMD_HIDE: u32    = 10
+pub const GEOZE_CMD_TRACK: u32   = 11
+pub const GEOZE_CMD_TUN: u32     = 12
+pub const GEOZE_CMD_WAKE: u32    = 13
+pub const GEOZE_CMD_REST: u32    = 14
+pub const GEOZE_CMD_SEARCH: u32  = 15
+pub const GEOZE_CMD_RESTART: u32 = 16
+
+pub const GEOZE_FLAG_TUN: u32      = 1
+pub const GEOZE_FLAG_WAKE: u32     = 2
+pub const GEOZE_FLAG_HIDDEN: u32   = 4
+pub const GEOZE_FLAG_P_EARNED: u32 = 8
+pub const GEOZE_FLAG_TRACKED: u32  = 16
+pub const GEOZE_FLAG_GRAZED: u32   = 32
+pub const GEOZE_FLAG_TUN_XP: u32   = 64
+
+pub const GEOZE_EV_LOOK: u32              = 1
+pub const GEOZE_EV_DEAD_LOCKED: u32       = 2
+pub const GEOZE_EV_RESTARTED: u32         = 3
+pub const GEOZE_EV_TUN_ENTERED: u32       = 4
+pub const GEOZE_EV_TUN_HOLD: u32          = 5
+pub const GEOZE_EV_WAKE_READY: u32        = 6
+pub const GEOZE_EV_ALREADY_AWAKE: u32     = 7
+pub const GEOZE_EV_TUN_REHYDRATED: u32    = 8
+pub const GEOZE_EV_NO_EXIT: u32           = 9
+pub const GEOZE_EV_MOVED_SAFE: u32        = 10
+pub const GEOZE_EV_MOVED_PREDATOR: u32    = 11
+pub const GEOZE_EV_AMBUSH_HIT: u32        = 12
+pub const GEOZE_EV_DIED: u32              = 13
+pub const GEOZE_EV_SIPPED: u32            = 14
+pub const GEOZE_EV_DRY_NO_DEW: u32        = 15
+pub const GEOZE_EV_GRAZED: u32            = 16
+pub const GEOZE_EV_HUNT_CRIT: u32         = 17
+pub const GEOZE_EV_HUNT_OK: u32           = 18
+pub const GEOZE_EV_HUNT_MISS: u32         = 19
+pub const GEOZE_EV_HUNT_FUMBLE: u32       = 20
+pub const GEOZE_EV_HIDE_OK: u32           = 21
+pub const GEOZE_EV_HIDE_SLIP: u32         = 22
+pub const GEOZE_EV_TRACK_OK: u32          = 23
+pub const GEOZE_EV_TRACK_FAINT: u32       = 24
+pub const GEOZE_EV_RESTED: u32            = 25
+pub const GEOZE_EV_REST_DENIED: u32       = 26
+pub const GEOZE_EV_SEARCH_WRONG_ROOM: u32 = 27
+pub const GEOZE_EV_SEARCH_NEED_LEVEL: u32 = 28
+pub const GEOZE_EV_SEARCH_SKILL_GAIN: u32 = 29
+pub const GEOZE_EV_SEARCH_P_FOUND: u32    = 30
+pub const GEOZE_EV_SEARCH_P_ALREADY: u32  = 31
+
+@derive(Eq, Ord, Hash, Show, Copy)
+pub struct GeozeStepOut {
+    pub lo: u64
+    pub hi: u64
+    pub meta: u32
+}
+
+priv fn cap_u32(val: u32, hi_cap: u32) -> u32 {
+    if val > hi_cap { hi_cap } else { val }
+}
+
+@overflow(wrap)
+pub fn geoze_d100(seed: u32, turn_no: u32, room: u32, cmd: u32) -> u32 {
+    let x0: u32 = seed ^ (turn_no * 0x9e37_79b9) ^ (room * 0x85eb_ca6b) ^ (cmd * 0xc2b2_ae35)
+    let x1: u32 = (x0 ^ (x0 >> 16)) * 0x7feb_352d
+    let x2: u32 = (x1 ^ (x1 >> 15)) * 0x846c_a68b
+    let x3: u32 = x2 ^ (x2 >> 16)
+    (x3 % 100) + 1
+}
+
+pub fn geoze_rq_tier(roll: u32, skill: u32) -> u32 {
+    let crit_max: u32 = if (skill / 10) < 1 { 1 } else { skill / 10 }
+    let spec_max: u32 = if (skill / 5) < 2 { 2 } else { skill / 5 }
+    if roll <= crit_max { 1 }
+    else if roll <= spec_max { 2 }
+    else if roll <= skill { 3 }
+    else if roll >= 97 { 5 }
+    else { 4 }
+}
+
+pub fn geoze_level_for_xp(xp: u32) -> u32 {
+    if xp >= 1200 { 7 } else if xp >= 900 { 6 } else if xp >= 640 { 5 }
+    else if xp >= 420 { 4 } else if xp >= 240 { 3 } else if xp >= 100 { 2 }
+    else { 1 }
+}
+
+pub fn geoze_is_predator_room(room: u32) -> bool {
+    room == 1 || room == 3 || room == 6
+}
+
+pub fn geoze_room_exit(room: u32, dir: u32) -> u32 {
+    if room == 0 {
+        if dir == 3 { 1 } else if dir == 2 { 3 } else if dir == 6 { 6 } else { 8 }
+    } else if room == 1 {
+        if dir == 4 { 0 } else if dir == 1 { 2 } else if dir == 3 { 5 } else { 8 }
+    } else if room == 2 {
+        if dir == 2 { 1 } else if dir == 3 { 7 } else { 8 }
+    } else if room == 3 {
+        if dir == 1 { 0 } else if dir == 3 { 4 } else { 8 }
+    } else if room == 4 {
+        if dir == 4 { 3 } else if dir == 1 { 5 } else if dir == 6 { 6 } else { 8 }
+    } else if room == 5 {
+        if dir == 4 { 1 } else if dir == 2 { 4 } else if dir == 1 { 7 } else { 8 }
+    } else if room == 6 {
+        if dir == 5 { 0 } else if dir == 1 { 4 } else if dir == 3 { 7 } else { 8 }
+    } else if room == 7 {
+        if dir == 4 { 2 } else if dir == 2 { 5 } else if dir == 6 { 6 } else { 8 }
+    } else { 8 }
+}
+
+pub fn geoze_hint_dir(room: u32, vault_room: u32) -> u32 {
+    if room == vault_room { return 0 }
+    if vault_room == 5 {
+        if room == 0 { 3 } else if room == 1 { 3 } else if room == 2 { 2 }
+        else if room == 3 { 3 } else if room == 4 { 1 } else if room == 6 { 1 } else { 2 }
+    } else if vault_room == 6 {
+        if room == 0 { 6 } else if room == 1 { 4 } else if room == 2 { 3 }
+        else if room == 3 { 3 } else if room == 4 { 6 } else if room == 5 { 2 } else { 6 }
+    } else {
+        if room == 0 { 3 } else if room == 1 { 1 } else if room == 2 { 3 }
+        else if room == 3 { 3 } else if room == 4 { 1 } else if room == 5 { 1 } else { 3 }
+    }
+}
+
+pub fn geoze_pack_lo(
+    room: u32, hp: u32, max_hp: u32, hyd: u32, nut: u32, level: u32,
+    vault_room: u32, food_bag: u32, flags: u32, con: u32, siz: u32, dex: u32, pow: u32,
+) -> u64 {
+    (room.to_u64() & 0xf) | ((hp.to_u64() & 0xf) << 4) | ((max_hp.to_u64() & 0xf) << 8)
+        | ((hyd.to_u64() & 0xf) << 12) | ((nut.to_u64() & 0xf) << 16) | ((level.to_u64() & 0xf) << 20)
+        | ((vault_room.to_u64() & 0xf) << 24) | ((food_bag.to_u64() & 0xf) << 28)
+        | ((flags.to_u64() & 0xff) << 32) | ((con.to_u64() & 0x3f) << 40)
+        | ((siz.to_u64() & 0x3f) << 46) | ((dex.to_u64() & 0x3f) << 52) | ((pow.to_u64() & 0x3f) << 58)
+}
+
+pub fn geoze_pack_hi(
+    xp: u32, moves: u32, armor: u32, relics: u32, npc_dmg: u32,
+    sk_forage: u32, sk_stealth: u32, sk_track: u32, sk_crypto: u32,
+) -> u64 {
+    (xp.to_u64() & 0x1fff) | ((moves.to_u64() & 0xff) << 13)
+        | ((armor.to_u64() & 0x7) << 21) | ((relics.to_u64() & 0xf) << 24)
+        | ((npc_dmg.to_u64() & 0xf) << 28)
+        | ((sk_forage.to_u64() & 0xff) << 32) | ((sk_stealth.to_u64() & 0xff) << 40)
+        | ((sk_track.to_u64() & 0xff) << 48) | ((sk_crypto.to_u64() & 0xff) << 56)
+}
+
+priv fn pack_meta(
+    ev: u32, roll: u32, tier: u32, lvl_up: u32, hint: u32, world_ev: u32,
+    grace_ren: bool, consumed: bool, dmg_flag: u32,
+) -> u32 {
+    (ev & 0xff) | ((roll & 0xff) << 8) | ((tier & 0x7) << 16) | ((lvl_up & 0x7) << 19)
+        | ((hint & 0x7) << 22) | ((world_ev & 0x7) << 25)
+        | (if grace_ren { 1u32 << 28 } else { 0 })
+        | (if consumed { 1u32 << 29 } else { 0 })
+        | ((dmg_flag & 0x3) << 30)
+}
+
+pub fn geoze_init_lo(seed: u32) -> u64 {
+    let vault_room: u32 = 5 + (seed % 3)
+    let con: u32 = 11 + ((seed >> 3) % 7)
+    let siz: u32 = 8 + ((seed >> 7) % 7)
+    let dex: u32 = 11 + ((seed >> 11) % 7)
+    let pow: u32 = 11 + ((seed >> 15) % 7)
+    geoze_pack_lo(0, 3, 3, 8, 8, 1, vault_room, 1, 0, con, siz, dex, pow)
+}
+
+pub fn geoze_init_hi(seed: u32) -> u64 {
+    let con: u32 = 11 + ((seed >> 3) % 7)
+    let dex: u32 = 11 + ((seed >> 11) % 7)
+    let pow: u32 = 11 + ((seed >> 15) % 7)
+    geoze_pack_hi(0, 0, 0, 0, 0, 52 + (pow / 2), 54 + (dex / 2), 45 + (pow / 2), 58 + (con / 2))
+}
+
+@export("games_geoze_init_lo")
+pub fn games_geoze_init_lo(seed: u32) -> u64 { geoze_init_lo(seed) }
+
+@export("games_geoze_init_hi")
+pub fn games_geoze_init_hi(seed: u32) -> u64 { geoze_init_hi(seed) }
+
+pub fn geoze_apply_step(
+    lo: u64, hi: u64, seed: u32, cmd: u32, in_grace: u32, turn_no: u32,
+) -> GeozeStepOut {
+    let room: u32 = (lo & 0xf).to_u32()
+    let hp: u32 = ((lo >> 4) & 0xf).to_u32()
+    let max_hp: u32 = ((lo >> 8) & 0xf).to_u32()
+    let hyd: u32 = ((lo >> 12) & 0xf).to_u32()
+    let nut: u32 = ((lo >> 16) & 0xf).to_u32()
+    let level: u32 = ((lo >> 20) & 0xf).to_u32()
+    let vault_room: u32 = ((lo >> 24) & 0xf).to_u32()
+    let food_bag: u32 = ((lo >> 28) & 0xf).to_u32()
+    let flags: u32 = ((lo >> 32) & 0xff).to_u32()
+    let con: u32 = ((lo >> 40) & 0x3f).to_u32()
+    let siz: u32 = ((lo >> 46) & 0x3f).to_u32()
+    let dex: u32 = ((lo >> 52) & 0x3f).to_u32()
+    let pow: u32 = ((lo >> 58) & 0x3f).to_u32()
+
+    let xp: u32 = (hi & 0x1fff).to_u32()
+    let moves: u32 = ((hi >> 13) & 0xff).to_u32()
+    let armor: u32 = ((hi >> 21) & 0x7).to_u32()
+    let relics: u32 = ((hi >> 24) & 0xf).to_u32()
+    let npc_dmg: u32 = ((hi >> 28) & 0xf).to_u32()
+    let sk_forage: u32 = ((hi >> 32) & 0xff).to_u32()
+    let sk_stealth: u32 = ((hi >> 40) & 0xff).to_u32()
+    let sk_track: u32 = ((hi >> 48) & 0xff).to_u32()
+    let sk_crypto: u32 = ((hi >> 56) & 0xff).to_u32()
+    let hint0: u32 = geoze_hint_dir(room, vault_room)
+
+    if cmd == GEOZE_CMD_LOOK {
+        return GeozeStepOut { lo: lo, hi: hi, meta: pack_meta(GEOZE_EV_LOOK, 0, 0, 0, hint0, 0, true, false, 0) }
+    }
+    if cmd == GEOZE_CMD_RESTART {
+        let kept_p: u32 = flags & GEOZE_FLAG_P_EARNED
+        let base_lo: u64 = geoze_init_lo(seed) | ((kept_p.to_u64() & 0xff) << 32)
+        let base_hi: u64 = geoze_init_hi(seed)
+        let new_vault: u32 = ((base_lo >> 24) & 0xf).to_u32()
+        return GeozeStepOut {
+            lo: base_lo, hi: base_hi,
+            meta: pack_meta(GEOZE_EV_RESTARTED, 0, 0, 0, geoze_hint_dir(0, new_vault), 0, true, true, 0),
+        }
+    }
+    if hp == 0 {
+        return GeozeStepOut { lo: lo, hi: hi, meta: pack_meta(GEOZE_EV_DEAD_LOCKED, 0, 0, 0, hint0, 0, false, false, 0) }
+    }
+    if cmd == GEOZE_CMD_TUN {
+        flags = (flags | GEOZE_FLAG_TUN) & (0xff ^ (GEOZE_FLAG_WAKE | GEOZE_FLAG_SNARED))
+        if (flags & GEOZE_FLAG_TUN_XP) == 0 {
+            flags = flags | GEOZE_FLAG_TUN_XP
+            xp = cap_u32(xp + 20, 8000)
+            sk_crypto = cap_u32(sk_crypto + 3, 99)
+        }
+        let n_lvl: u32 = geoze_level_for_xp(xp)
+        let lvl_up: u32 = if n_lvl > level { n_lvl } else { 0 }
+        if n_lvl > level { max_hp = 2 + n_lvl; hp = cap_u32(hp + (n_lvl - level), max_hp); level = n_lvl }
+        return GeozeStepOut {
+            lo: geoze_pack_lo(room, hp, max_hp, hyd, nut, level, vault_room, food_bag, flags, con, siz, dex, pow),
+            hi: geoze_pack_hi(xp, moves, armor, relics, npc_dmg, sk_forage, sk_stealth, sk_track, sk_crypto),
+            meta: pack_meta(GEOZE_EV_TUN_ENTERED, 0, 0, lvl_up, hint0, 0, false, true, 0),
+        }
+    }
+    if cmd == GEOZE_CMD_WAKE {
+        if (flags & GEOZE_FLAG_TUN) != 0 {
+            flags = flags | GEOZE_FLAG_WAKE
+            return GeozeStepOut {
+                lo: geoze_pack_lo(room, hp, max_hp, hyd, nut, level, vault_room, food_bag, flags, con, siz, dex, pow),
+                hi: hi, meta: pack_meta(GEOZE_EV_WAKE_READY, 0, 0, 0, hint0, 0, false, true, 0),
+            }
+        }
+        return GeozeStepOut { lo: lo, hi: hi, meta: pack_meta(GEOZE_EV_ALREADY_AWAKE, 0, 0, 0, hint0, 0, false, false, 0) }
+    }
+    if (flags & GEOZE_FLAG_TUN) != 0 {
+        if cmd == GEOZE_CMD_SIP && (flags & GEOZE_FLAG_WAKE) != 0 {
+            flags = flags & (0xff ^ (GEOZE_FLAG_TUN | GEOZE_FLAG_WAKE))
+            hyd = cap_u32(hyd + 3, 10)
+            xp = cap_u32(xp + 20, 8000)
+            sk_crypto = cap_u32(sk_crypto + 3, 99)
+            let n_lvl: u32 = geoze_level_for_xp(xp)
+            let lvl_up: u32 = if n_lvl > level { n_lvl } else { 0 }
+            if n_lvl > level { max_hp = 2 + n_lvl; hp = cap_u32(hp + (n_lvl - level), max_hp); level = n_lvl }
+            return GeozeStepOut {
+                lo: geoze_pack_lo(room, hp, max_hp, hyd, nut, level, vault_room, food_bag, flags, con, siz, dex, pow),
+                hi: geoze_pack_hi(xp, moves, armor, relics, npc_dmg, sk_forage, sk_stealth, sk_track, sk_crypto),
+                meta: pack_meta(GEOZE_EV_TUN_REHYDRATED, 0, 0, lvl_up, hint0, 0, false, true, 0),
+            }
+        }
+        return GeozeStepOut { lo: lo, hi: hi, meta: pack_meta(GEOZE_EV_TUN_HOLD, 0, 0, 0, hint0, 0, false, false, 0) }
+    }
+
+    let roll: u32 = geoze_d100(seed, turn_no, room, cmd)
+    let tier: u32 = 0
+    let ev: u32 = GEOZE_EV_LOOK
+    let dmg_flag: u32 = 0
+
+    if cmd >= GEOZE_CMD_NORTH && cmd <= GEOZE_CMD_DOWN {
+        let dest: u32 = geoze_room_exit(room, cmd)
+        if dest >= 8 {
+            return GeozeStepOut { lo: lo, hi: hi, meta: pack_meta(GEOZE_EV_NO_EXIT, 0, 0, 0, hint0, 0, false, false, 0) }
+        }
+        let unhidden_pred: bool = geoze_is_predator_room(room) && (flags & GEOZE_FLAG_HIDDEN) == 0 && (flags & GEOZE_FLAG_SNARED) == 0 && dest != 0
+        room = dest
+        npc_dmg = 0
+        flags = flags & (0xff ^ (GEOZE_FLAG_HIDDEN | GEOZE_FLAG_TUN_XP | GEOZE_FLAG_SNARED))
+        moves = if moves < 250 { moves + 1 } else { 248 + ((moves + 1) & 1) }
+        xp = cap_u32(xp + 12, 8000)
+        if in_grace == 0 {
+            if (moves % 2) == 0 && nut > 0 { nut -= 1 }
+            if (moves >= 5 || room == 5) && hyd > 0 { hyd -= 1 }
+        }
+        if unhidden_pred {
+            let ambush_dmg: u32 = if armor >= 3 { 0 } else { 1 }
+            if ambush_dmg > 0 && hp > 0 { hp -= 1; dmg_flag = 2 }
+            sk_crypto = cap_u32(sk_crypto + 3, 99)
+            ev = if hp == 0 { GEOZE_EV_DIED } else { GEOZE_EV_AMBUSH_HIT }
+        } else {
+            if in_grace == 0 && (hyd == 0 || nut == 0) && hp > 0 { hp -= 1 }
+            ev = if hp == 0 { GEOZE_EV_DIED }
+                 else if geoze_is_predator_room(room) { GEOZE_EV_MOVED_PREDATOR }
+                 else { GEOZE_EV_MOVED_SAFE }
+        }
+    } else if cmd == GEOZE_CMD_SIP {
+        if room == 5 { ev = GEOZE_EV_DRY_NO_DEW }
+        else {
+            let gain: u32 = if room == 2 || room == 0 || room == 7 { 3 } else { 2 }
+            if hyd < 10 { xp = cap_u32(xp + 15, 8000) }
+            hyd = cap_u32(hyd + gain, 10)
+            ev = GEOZE_EV_SIPPED
+        }
+    } else if cmd == GEOZE_CMD_GRAZE {
+        if room == 5 && food_bag > 0 {
+            food_bag -= 1; nut = cap_u32(nut + 3, 10); xp = cap_u32(xp + 15, 8000)
+        } else {
+            if (flags & GEOZE_FLAG_GRAZED) == 0 || nut < 10 {
+                xp = cap_u32(xp + 25, 8000); sk_forage = cap_u32(sk_forage + 3, 99)
+            } else { xp = cap_u32(xp + 5, 8000) }
+            flags = flags | GEOZE_FLAG_GRAZED
+            nut = cap_u32(nut + 2, 10)
+        }
+        ev = GEOZE_EV_GRAZED
+    } else if cmd == GEOZE_CMD_HUNT {
+        tier = geoze_rq_tier(roll, sk_forage)
+        if tier == 1 || tier == 2 {
+            nut = cap_u32(nut + 4, 10); food_bag = cap_u32(food_bag + 1, 15)
+            relics = relics | geoze_room_relic_bit(room)
+            xp = cap_u32(xp + 50, 8000); sk_forage = cap_u32(sk_forage + 6, 99); ev = GEOZE_EV_HUNT_CRIT
+        } else if tier == 3 {
+            nut = cap_u32(nut + 3, 10); food_bag = cap_u32(food_bag + 1, 15)
+            xp = cap_u32(xp + 35, 8000); sk_forage = cap_u32(sk_forage + 4, 99); ev = GEOZE_EV_HUNT_OK
+        } else if tier == 5 {
+            if armor < 2 && hp > 0 { hp -= 1; dmg_flag = 2 }
+            xp = cap_u32(xp + 10, 8000); sk_crypto = cap_u32(sk_crypto + 3, 99)
+            ev = if hp == 0 { GEOZE_EV_DIED } else { GEOZE_EV_HUNT_FUMBLE }
+        } else {
+            if in_grace == 0 && hyd > 1 { hyd -= 1 }
+            xp = cap_u32(xp + 12, 8000); sk_forage = cap_u32(sk_forage + 5, 99); ev = GEOZE_EV_HUNT_MISS
+        }
+    } else if cmd == GEOZE_CMD_HIDE {
+        let cover_bonus: u32 = if room == 1 || room == 0 || room == 3 || room == 6 { 25 } else { 0 }
+        tier = geoze_rq_tier(roll, cap_u32(sk_stealth + cover_bonus, 96))
+        if tier <= 3 {
+            if (flags & GEOZE_FLAG_HIDDEN) == 0 {
+                xp = cap_u32(xp + 35, 8000); sk_stealth = cap_u32(sk_stealth + 4, 99)
+            }
+            flags = flags | GEOZE_FLAG_HIDDEN; ev = GEOZE_EV_HIDE_OK
+        } else {
+            xp = cap_u32(xp + 12, 8000); sk_stealth = cap_u32(sk_stealth + 8, 99); ev = GEOZE_EV_HIDE_SLIP
+        }
+    } else if cmd == GEOZE_CMD_TRACK {
+        let scent_bonus: u32 = if room == 4 { 20 } else { 0 }
+        tier = geoze_rq_tier(roll, cap_u32(sk_track + scent_bonus, 96))
+        if tier <= 3 {
+            xp = cap_u32(xp + (if (flags & GEOZE_FLAG_TRACKED) == 0 { 35 } else { 10 }), 8000)
+            flags = flags | GEOZE_FLAG_TRACKED; sk_track = cap_u32(sk_track + 5, 99); ev = GEOZE_EV_TRACK_OK
+        } else {
+            xp = cap_u32(xp + 12, 8000); sk_track = cap_u32(sk_track + 10, 99); ev = GEOZE_EV_TRACK_FAINT
+        }
+    } else if cmd == GEOZE_CMD_REST {
+        if (geoze_is_predator_room(room) && (flags & GEOZE_FLAG_HIDDEN) == 0) || hyd < 4 || nut < 4 || hp >= max_hp {
+            return GeozeStepOut { lo: lo, hi: hi, meta: pack_meta(GEOZE_EV_REST_DENIED, 0, 0, 0, hint0, 0, false, false, 0) }
+        }
+        hp = cap_u32(hp + 1, max_hp); if nut > 1 { nut -= 1 }; ev = GEOZE_EV_RESTED
+    } else if cmd == GEOZE_CMD_SEARCH {
+        if (flags & GEOZE_FLAG_P_EARNED) != 0 && room == vault_room {
+            return GeozeStepOut { lo: lo, hi: hi, meta: pack_meta(GEOZE_EV_SEARCH_P_ALREADY, 0, 0, 0, 0, 0, false, true, 0) }
+        }
+        if room != vault_room {
+            sk_track = cap_u32(sk_track + 3, 99); ev = GEOZE_EV_SEARCH_WRONG_ROOM
+        } else if level < 2 {
+            ev = GEOZE_EV_SEARCH_NEED_LEVEL
+        } else {
+            let bonus: u32 = (level * 6) + (if (flags & GEOZE_FLAG_TRACKED) != 0 { 15 } else { 0 })
+            tier = geoze_rq_tier(roll, cap_u32(sk_track + bonus, 98))
+            if tier <= 3 {
+                flags = flags | GEOZE_FLAG_P_EARNED; xp = cap_u32(xp + 60, 8000)
+                sk_track = cap_u32(sk_track + 6, 99); ev = GEOZE_EV_SEARCH_P_FOUND
+            } else {
+                xp = cap_u32(xp + 15, 8000); sk_track = cap_u32(sk_track + 15, 99); ev = GEOZE_EV_SEARCH_SKILL_GAIN
+            }
+        }
+    } else if cmd >= GEOZE_CMD_ATTACK && cmd <= GEOZE_CMD_MOLT {
+        let cb: GeozeCombatOut = geoze_resolve_combat_or_magic(
+            room, max_hp, hp, hyd, nut, level, food_bag, flags, xp,
+            armor, relics, npc_dmg, sk_track, sk_crypto, seed, turn_no, cmd, roll,
+        )
+        hp = cb.hp; hyd = cb.hyd; nut = cb.nut; food_bag = cb.food_bag; flags = cb.flags
+        xp = cb.xp; armor = cb.armor; relics = cb.relics; npc_dmg = cb.npc_dmg
+        sk_track = cb.sk_track; sk_crypto = cb.sk_crypto
+        ev = cb.ev; tier = cb.tier; dmg_flag = cb.dmg_flag
+    }
+
+    // Deterministic Micro-World Special Events on active biosphere actions
+    let world_ev: u32 = if hp > 0 { geoze_roll_world_event(seed, turn_no, room, cmd) } else { 0 }
+    if world_ev == 1 {
+        hyd = cap_u32(hyd + 2, 10)
+    } else if world_ev == 2 {
+        if armor >= 3 { xp = cap_u32(xp + 25, 8000); flags = flags | GEOZE_FLAG_TRACKED }
+        else if hyd > 1 { hyd -= 1 }
+    } else if world_ev == 3 {
+        food_bag = cap_u32(food_bag + 1, 15); nut = cap_u32(nut + 1, 10)
+    } else if world_ev == 4 {
+        relics = relics | 8
+    } else if world_ev == 5 {
+        xp = cap_u32(xp + 20, 8000)
+    } else if world_ev == 6 {
+        sk_forage = cap_u32(sk_forage + 2, 99); sk_stealth = cap_u32(sk_stealth + 2, 99)
+        sk_track = cap_u32(sk_track + 2, 99); sk_crypto = cap_u32(sk_crypto + 2, 99)
+    }
+
+    let new_lvl: u32 = geoze_level_for_xp(xp)
+    let leveled_up: u32 = if new_lvl > level && hp > 0 { new_lvl } else { 0 }
+    if leveled_up != 0 { max_hp = 2 + new_lvl; hp = cap_u32(hp + (new_lvl - level), max_hp); level = new_lvl }
+    let next_hint: u32 = geoze_hint_dir(room, vault_room)
+    GeozeStepOut {
+        lo: geoze_pack_lo(room, hp, max_hp, hyd, nut, level, vault_room, food_bag, flags, con, siz, dex, pow),
+        hi: geoze_pack_hi(xp, moves, armor, relics, npc_dmg, sk_forage, sk_stealth, sk_track, sk_crypto),
+        meta: pack_meta(ev, roll, tier, leveled_up, next_hint, world_ev, false, true, dmg_flag),
+    }
+}
+
+@export("games_geoze_step_lo")
+pub fn games_geoze_step_lo(lo: u64, hi: u64, seed: u32, cmd: u32, in_grace: u32, turn_no: u32) -> u64 {
+    geoze_apply_step(lo, hi, seed, cmd, in_grace, turn_no).lo
+}
+
+@export("games_geoze_step_hi")
+pub fn games_geoze_step_hi(lo: u64, hi: u64, seed: u32, cmd: u32, in_grace: u32, turn_no: u32) -> u64 {
+    geoze_apply_step(lo, hi, seed, cmd, in_grace, turn_no).hi
+}
+
+@export("games_geoze_step_meta")
+pub fn games_geoze_step_meta(lo: u64, hi: u64, seed: u32, cmd: u32, in_grace: u32, turn_no: u32) -> u32 {
+    geoze_apply_step(lo, hi, seed, cmd, in_grace, turn_no).meta
+}

@@ -1,5 +1,9 @@
 # Games Module - Test Log
 
+## 2027-01-02 — `!GEOZE` Blood WASM Differential Parity, RuneQuest MUD & Fail-Closed Entitlement Suite (`GEOZE-ONBOARD-20261212#CHAT-MUD`)
+
+- Added `test_geoze_mud.py`, `geoze/tests/test_geoze_npc_magic_autoresearch.py`, and `modules/communication/livechat/tests/test_geoze_routing.py` verifying `games_kernel.wasm` (`22,110` bytes, `0` host imports, SHA-256 `bc31604d422faafaa94a9f499bd2d1d030e220d9a7f155fffa7b837194678203`) bit-exact WASM-vs-Python parity across all 22 opcodes (`geoze.blood` + `geoze_combat.blood`), `3/3 HP` + `8/10 Hyd` + `8/10 Nut` initialization, 30-second reading grace & zero idle drain, cryptobiotic `tun -> wake -> sip`, 8 attackable NPCs, 5-tier Bio-Armor, 4 Biotic Magic Arts (`squirt`, `snare`, `flash`, `molt`), 6 random micro-world events, Free-AI NPC dialogue & `GeozeNpcAutoResearcher` `0..10000` bp champion selection, `/games` registration, reachable `P` win surviving restart, atomic receipt dedupe, and destination-change send suppression.
+
 ## 2027-01-02 — Mind Chess, Mind Checkers & Member/Mod `/troll` Duke/Quake Voice Suite (`43/43` Passed)
 
 - Added `test_mind_games_and_troll_voice.py` verifying Member/Moderator/Owner `/troll @name` & `!troll duke|quake @name` authorization, non-member denial, cooldowns, handle/URL sanitization, `0102 -> Zero One Zero Two` digit-zero phonetics, Mind Chess (*en passant* removed square, Fool's Mate `APOCALYPSE! CHECKMATE!`, vs-`0102` combined turn voice & 2-ply `/chess remove` undo, `/chess mind` coordinate readout), and Mind Checkers (jump piece removal, King crowning, victory, `/checkers undo`, `/checkers mind`).

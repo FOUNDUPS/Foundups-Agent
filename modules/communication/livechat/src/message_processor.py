@@ -751,23 +751,30 @@ class MessageProcessor:
                 else:
                     logger.warning(f"🎬[FAIL] No response from Shorts handler for '{message_text}'")
 
-            # Priority 4: Handle whack commands (score, level, rank)
+            # Priority 4: Handle whack & !geoze commands
             if processed_message.get("has_whack_command"):
+                is_geoze = ((message_text or "").strip().split() or [""])[0].lower() == "!geoze"
+                if is_geoze:
+                    from modules.gamification.games.src.geoze_mud_db import is_geoze_stream_authorized
+                    if not is_geoze_stream_authorized(getattr(self, "channel_id", None)):
+                        return None
                 logger.info("[BOT][AI] [QWEN-DAE-DECISION] EXECUTE whack_command_handler (confidence: 0.90)")
-                logger.info(f"[GAME] Calling handle_whack_command for: '{message_text}' from {author_name}")
-
-                # Check moderator throttling (WSP 84) - only for actual moderators
                 if self.intelligent_throttle and role == 'MOD':
                     allowed, block_msg = self.intelligent_throttle.check_moderator_command_allowed(author_id, author_name, role, message_text)
                     if not allowed:
                         logger.info(f"[GAME][FORBIDDEN] Moderator {author_name} blocked: {block_msg}")
                         return block_msg
-
-                # Extra debug for /quiz
-                if '/quiz' in message_text.lower():
-                    logger.warning(f"[AI][GAME] QUIZ DETECTED IN MESSAGE_PROCESSOR! Sending to handle_whack_command")
                 is_member = processed_message.get("is_member", False)
-                response = self._handle_whack_command(message_text, author_name, author_id, role, is_member)
+                if is_geoze:
+                    raw_item = processed_message.get("raw_message") or {}
+                    response = self._handle_whack_command(
+                        message_text, author_name, author_id, role, is_member,
+                        receiving_channel_id=getattr(self, "channel_id", None),
+                        live_chat_id=processed_message.get("live_chat_id"),
+                        message_id=raw_item.get("id") or processed_message.get("message_id"),
+                    )
+                else:
+                    response = self._handle_whack_command(message_text, author_name, author_id, role, is_member)
                 from modules.communication.livechat.src.llm_integration import ModelReplyRequest
                 if isinstance(response, ModelReplyRequest):
                     return await self._resolve_model_command(response)
@@ -1091,18 +1098,10 @@ class MessageProcessor:
             logger.error(f"[FAIL] Error logging message to file: {e}")
     
     def _check_factcheck_command(self, text: str) -> bool:
-        """
-        Check if message contains fact-check command.
-
-        Supports tiered analysis:
-        - FC @user = ALL comments (full history)
-        - FC1 @user = last 1 comment
-        - FC2 @user = last 2 comments
-        - ... up to FC9 @user = last 9 comments
-        - factcheck @user = alias for FC (all comments)
-        """
-        pattern = r'(?:factcheck|fc\d?)\s+@[\w\s]+'
-        return bool(re.search(pattern, text.lower()))
+        """Check if message contains tiered fact-check (`FC @user` .. `FC9 @user`); excludes `!geoze`."""
+        if ((text or "").strip().split() or [""])[0].lower() == "!geoze":
+            return False
+        return bool(re.search(r'(?:factcheck|fc\d?)\s+@[\w\s]+', (text or "").lower()))
     
     def _check_shorts_command(self, text: str) -> bool:
         """
@@ -1181,26 +1180,17 @@ class MessageProcessor:
         ]
 
         text_lower = text.lower().strip()
-
-        # Exact token match for quiz answers (!1-!4) and !trump / /trump fact quiz (never matches !trumpet etc.)
+        first_tok = (text_lower.split() or [''])[0]
+        has_geoze = first_tok == '!geoze'
         has_quiz_answer = bool(re.match(r'^![1-4]$', text_lower))
         has_trump_quiz = bool(re.match(r'^[!/]trump(?:\s+(?:[1-4]|leaderboard|scores))?$', text_lower))
-
-        # Check / commands
         has_slash_command = any(text_lower.startswith(cmd) for cmd in commands)
-
-        # Check non-quiz ! commands
-        has_bang_command = any(text_lower.startswith(cmd) for cmd in bang_commands)
-
+        has_bang_command = has_geoze or any(text_lower.startswith(cmd) for cmd in bang_commands)
         has_command = has_slash_command or has_quiz_answer or has_trump_quiz or has_bang_command
-
         if has_command:
             logger.info(f"[GAME] Detected gamification command: {text_lower}")
-        else:
-            # Log if it looks like a command but isn't recognized
-            if text_lower.startswith('/'):
-                logger.debug(f"[SEARCH] Unrecognized / command: {text_lower}")
-
+        elif text_lower.startswith('/'):
+            logger.debug(f"[SEARCH] Unrecognized / command: {text_lower}")
         return has_command
     
     async def _handle_factcheck(self, text: str, requester: str, role: str) -> Optional[str]:
@@ -1332,9 +1322,15 @@ class MessageProcessor:
 
         return all_messages
 
-    def _handle_whack_command(self, text: str, username: str, user_id: str, role: str, is_member: bool = False) -> Optional[str]:
-        """Delegate whack command handling to CommandHandler."""
-        return self.command_handler.handle_whack_command(text, username, user_id, role, is_member)
+    def _handle_whack_command(
+        self, text: str, username: str, user_id: str, role: str, is_member: bool = False,
+        *, receiving_channel_id: Optional[str] = None, live_chat_id: Optional[str] = None, message_id: Optional[str] = None,
+    ) -> Optional[str]:
+        """Delegate whack / !geoze command handling to CommandHandler."""
+        return self.command_handler.handle_whack_command(
+            text, username, user_id, role, is_member,
+            receiving_channel_id=receiving_channel_id, live_chat_id=live_chat_id, message_id=message_id,
+        )
 
     def _handle_m2j_command(self, text: str, username: str, user_id: str, role: str) -> Optional[str]:
         """Delegate Move2Japan commands to M2J handler (WSP 95 - Skillz Wardrobe)."""
@@ -1474,14 +1470,12 @@ class MessageProcessor:
             return f"@{username} 🎬 Error processing Shorts command. Try again later."
 
     def _check_pqn_command(self, text: str) -> bool:
-        """Check if message contains PQN research commands."""
-        text_lower = text.lower()
-        pqn_triggers = ['!pqn', '!research', '/pqn', '/research']
-        # Also check for common typos
-        typo_triggers = ['/pnq', '!pnq', '/pqm', '!pqm']  # Common typos
-
-        return (any(trigger in text_lower for trigger in pqn_triggers) or
-                any(trigger in text_lower for trigger in typo_triggers))
+        """Check if message contains PQN research commands (excludes `!geoze`)."""
+        if ((text or "").strip().split() or [""])[0].lower() == "!geoze":
+            return False
+        text_lower = (text or "").lower()
+        pqn_triggers = ('!pqn', '!research', '/pqn', '/research', '/pnq', '!pnq', '/pqm', '!pqm')
+        return any(trigger in text_lower for trigger in pqn_triggers)
 
     def _handle_pqn_research(self, text: str, author_name: str) -> Optional[str]:
         """Handle PQN research request through orchestrator.

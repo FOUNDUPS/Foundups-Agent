@@ -37,14 +37,15 @@ from .blood_chess_oracle import (
     py_try_apply_chess_move,
 )
 
-EXPECTED_GAMES_WASM_SHA256 = "f79b1afd7bfa301d770c58f1030c9d51c6c1def6d0b3f99c3d7395c1aec28df4"
-EXPECTED_GAMES_WASM_BYTES = 14131
+EXPECTED_GAMES_WASM_SHA256 = "bc31604d422faafaa94a9f499bd2d1d030e220d9a7f155fffa7b837194678203"
+EXPECTED_GAMES_WASM_BYTES = 22110
 REQUIRED_GAMES_EXPORTS = frozenset({
     "memory", "blood_alloc", "blood_free", "games_root",
     "games_ttt_step", "games_ttt_ai_move", "games_c4_drop", "games_c4_ai_col",
     "games_othello_flips", "games_othello_ai_sq", "games_nim_step",
     "games_nim_ai_take", "games_rps_ai_pick", "games_chess_validate_move",
-    "games_chess_best_move",
+    "games_chess_best_move", "games_geoze_init_lo", "games_geoze_init_hi",
+    "games_geoze_step_lo", "games_geoze_step_hi", "games_geoze_step_meta",
 })
 
 MODULE_ROOT = Path(__file__).resolve().parents[1]
@@ -403,3 +404,31 @@ def rps_ai_pick(last_human: int, prev_human: int, round_num: int, *, backend: st
     if 0 <= last_human < 3:
         return ((last_human + 1) % 3) if prev_human == last_human else ((last_human + 2 + (round_num % 2)) % 3)
     return (round_num * 5 + 1) % 3
+
+
+def geoze_wasm_init(seed: int, *, backend: str = "auto") -> Tuple[int, int]:
+    if _use_wasm(backend):
+        r = _WORKER.call({"op": "geoze_init", "seed": int(seed) & 0xFFFFFFFF})
+        return int(r[0]), int(r[1])
+    from .geoze_mud_kernel import py_geoze_init
+
+    return py_geoze_init(int(seed) & 0xFFFFFFFF)
+
+
+def geoze_wasm_step(
+    lo: int, hi: int, seed: int, cmd: int, in_grace: int, turn_no: int, *, backend: str = "auto",
+) -> Tuple[int, int, int]:
+    if _use_wasm(backend):
+        r = _WORKER.call({
+            "op": "geoze_step",
+            "lo": str(int(lo)),
+            "hi": str(int(hi)),
+            "seed": int(seed) & 0xFFFFFFFF,
+            "cmd": int(cmd),
+            "in_grace": int(in_grace),
+            "turn_no": int(turn_no) & 0xFFFFFFFF,
+        })
+        return int(r[0]), int(r[1]), int(r[2])
+    from .geoze_mud_kernel import py_geoze_apply_step
+
+    return py_geoze_apply_step(int(lo), int(hi), int(seed), int(cmd), int(in_grace), int(turn_no))

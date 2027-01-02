@@ -19,6 +19,7 @@ All go through throttling (5 tokens per API call)
 | `/facts` | - | 1933->2025 parallels | 0 (local) | Yes |
 | `/session` | - | Session stats (MOD only) | 0 (local) | Yes |
 | `/toggle` | - | Toggle consciousness (OWNER) | 0 (local) | Yes |
+| `!geoze` | `!GEOZE` (listed in `/games`) | Emoji-rich Classic RuneQuest (`d100`) Tardigrade Micro-World MUD (`look, n/s/e/w/u/d, talk, attack, squirt, snare, flash, molt, hunt, graze, sip, hide, track, search, tun, wake, rest, stats, skills, inv, npc, magic, research, actions, restart`); default-off via `GEOZE_LIVECHAT_ENABLED` on verified `GEOZE_ALLOWED_CHANNELS` | 0 (Blood WASM + local SQLite + optional `$0` free NPC AI) | Yes |
 
 ### 2. Deprecated Commands (Handled with redirects)
 These still work but show helpful messages

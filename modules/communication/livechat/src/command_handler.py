@@ -217,36 +217,40 @@ class CommandHandler:
             logger.debug(f"[SHORTS] Shorts commands unavailable: {e}")
             return None
 
-    def handle_whack_command(self, text: str, username: str, user_id: str, role: str, is_member: bool = False, *, _skip_flood_check: bool = False) -> Optional[str]:
-        """Handle whack gamification commands.
-
-        Permission Hierarchy:
-        - OWNER: Full access
-        - Managing Director (MD): MOD with /fuc access
-        - MOD: Stream controls
-        - SUBSCRIBER (is_member): Player commands
-        - USER (no sub): Blocked from game (must subscribe)
-        """
+    def handle_whack_command(
+        self, text: str, username: str, user_id: str, role: str, is_member: bool = False,
+        *, _skip_flood_check: bool = False, receiving_channel_id: Optional[str] = None,
+        live_chat_id: Optional[str] = None, message_id: Optional[str] = None,
+    ) -> Optional[str]:
+        """Handle whack gamification, arcade, and `!geoze` MUD commands."""
         import re
-        text_lower = text.lower().strip()
+        text_lower = (text or "").lower().strip()
+        first_tok = (text_lower.split() or [""])[0]
+        if first_tok == "!geoze":
+            from modules.gamification.games.src.geoze_mud_db import is_geoze_stream_authorized
+            if not is_geoze_stream_authorized(receiving_channel_id):
+                return None
+            if not _skip_flood_check:
+                is_cd, troll_msg = self.flood_detector.check_flood(role)
+                if is_cd:
+                    return troll_msg
+            observe_command("!geoze", 0.0)
+            from modules.gamification.games.src.livechat_game_router import route_livechat_game_command
+            return route_livechat_game_command(
+                text, username, user_id,
+                receiving_channel_id=receiving_channel_id, live_chat_id=live_chat_id, message_id=message_id,
+            )
         logger.info(f"[GAME] Processing whack command: '{text_lower}' from {username} (role: {role}, id: {user_id}, member: {is_member})")
-        # Normalize mention to avoid double '@' when display names already include it
         mention = f"@{username.lstrip('@')}"
         mention_budget = len(mention) + 1
 
-        # PRIORITY -1: Check flood detection FIRST (once per inbound command; no double count on !1-!4 alias)
         if not _skip_flood_check:
             is_cooldown, troll_msg = self.flood_detector.check_flood(role)
             if is_cooldown:
-                return troll_msg  # Returns troll message on first flood, None during cooldown
+                return troll_msg
 
-        # PRIORITY -0.5: Subscriber gate for PLAYER commands
-        # MOD/OWNER bypass, subscribers allowed, non-subscribers blocked
-        # This forces MAGAs to subscribe if they want to play
         has_player_access = role in ['MOD', 'OWNER'] or is_member
         is_trump_quiz_cmd = bool(re.match(r'^[!/]trump(?:\s+(?:[1-4]|leaderboard|scores))?$', text_lower))
-
-        # Check if this is a player command (not MOD/OWNER commands like /toggle, /fuc)
         player_commands = ['/score', '/rank', '/whacks', '/frags', '/leaderboard',
                           '/whacked', '/sprees', '/quiz', '/quizboard', '/quizleader',
                           '/level', '/answer', '/top', '!about']
@@ -334,18 +338,8 @@ class CommandHandler:
                 try:
                     import asyncio
                     from modules.communication.livechat.src.party_reactor import trigger_party
-
-                    # Parse click count if provided (e.g., !party 50)
                     parts = text_lower.split()
-                    clicks = 10  # Default (human-like, not spammy)
-                    if len(parts) > 1 and parts[1].isdigit():
-                        clicks = min(int(parts[1]), 100)  # Cap at 100
-                        logger.debug(f"[PARTY-DEBUG] Custom click count: {clicks} (capped at 100)")
-                    else:
-                        logger.debug(f"[PARTY-DEBUG] Using default click count: {clicks}")
-
-                    logger.debug(f"[PARTY-DEBUG] Calling trigger_party(total_clicks={clicks})")
-
+                    clicks = min(int(parts[1]), 100) if (len(parts) > 1 and parts[1].isdigit()) else 10
                     async def _run_party_background() -> None:
                         try:
                             result = await trigger_party(total_clicks=clicks)

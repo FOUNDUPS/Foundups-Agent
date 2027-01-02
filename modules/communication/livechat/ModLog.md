@@ -1,3 +1,7 @@
+## 2027-01-02 — `!GEOZE` Classic RuneQuest (`d100`) Tardigrade MUD LiveChat Routing & Destination-Snapshot Guard (`GEOZE-ONBOARD-20261212#CHAT-MUD`)
+
+- **`src/message_processor.py` (`-6` net lines), `src/command_handler.py` (`-6` net lines) & `src/livechat_core.py` (`-7` net lines)**: Wired exact-token `!geoze` (`!GEOZE`) detection (excluding lookalikes like `!geozex` and reserving `!geoze` before embedded `fc @user` or `!research`), fail-closed verified-`channel_id` stream authorization before flood/throttle/MAGADOOM DB or model fallback, context forwarding (`receiving_channel_id`, `live_chat_id`, native `message_id`) to `route_livechat_game_command`, and pre-wait `destination_snapshot` re-verification before delivery. WSP 11, 15, 22, 50, 62, 71, 78, 97.
+
 ## 2027-01-02 — Member/Mod `/troll @name` Duke/Quake Voice Routing & Mind Chess/Checkers Commands
 
 - **`src/command_handler.py` (`-21` net lines) & `src/message_processor.py` (`0` net lines)**: Added `/troll` and `!troll` to `MessageProcessor._check_whack_command` and routed them in `CommandHandler.handle_whack_command` to `execute_duke_quake_troll` (`is_member=True`, `MOD`, `OWNER`); added `/mindchess`, `/mindcheckers`, `/mind`, `/undo`, `/takeback`, and `/remove` (plus `!` aliases) to `route_livechat_game_command`. WSP 11, 15, 22, 50, 62, 84, 97.

@@ -1,7 +1,7 @@
 {
   "schema_version": "wsp_test_registry.v2",
   "generation_policy": "git-tracked-python-tests.v1",
-  "total_tests": 2017,
+  "total_tests": 2020,
   "quarantined_tests": 263,
   "tests": [
     {
@@ -6540,6 +6540,19 @@
       "description": "Test Feature Parity between old and new implementations\nWSP-Compliant test to ensure all functionality is preserved"
     },
     {
+      "id": "test::modules::communication::livechat::tests::test_geoze_routing",
+      "path": "modules/communication/livechat/tests/test_geoze_routing.py",
+      "owner": "modules/communication/livechat",
+      "suite_class": "unit",
+      "shard_id": "modules-communication-livechat-unit-part-01",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "LiveChat end-to-end routing, channel gating, batch dedupe, and suppressed-send tests for `!GEOZE`."
+    },
+    {
       "id": "test::modules::communication::livechat::tests::test_hand_emoji_issue",
       "path": "modules/communication/livechat/tests/test_hand_emoji_issue.py",
       "owner": "modules/communication/livechat",
@@ -6617,7 +6630,7 @@
       "path": "modules/communication/livechat/tests/test_live_handoff_selective_cancellation.py",
       "owner": "modules/communication/livechat",
       "suite_class": "unit",
-      "shard_id": "modules-communication-livechat-unit-part-01",
+      "shard_id": "modules-communication-livechat-unit-part-02",
       "capabilities": [
         "network"
       ],
@@ -7121,7 +7134,7 @@
       "path": "modules/communication/livechat/tests/test_s13_comments_memex_trump_quiz.py",
       "owner": "modules/communication/livechat",
       "suite_class": "unit",
-      "shard_id": "modules-communication-livechat-unit-part-02",
+      "shard_id": "modules-communication-livechat-unit-part-03",
       "capabilities": [],
       "execution_type": "unit",
       "collectable": true,
@@ -18759,6 +18772,19 @@
       "description": "Unit tests for confidence scoring hook.\n\nTests WSP 97 compliance: verified_fact, high_confidence_inference,\nlow_confidence_inference, unknown classification."
     },
     {
+      "id": "test::modules::gamification::games::geoze::tests::test_geoze_npc_magic_autoresearch",
+      "path": "modules/gamification/games/geoze/tests/test_geoze_npc_magic_autoresearch.py",
+      "owner": "modules/gamification/games",
+      "suite_class": "unit",
+      "shard_id": "modules-gamification-games-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Tests for `GEOZE` Emoji Micro-Biosphere, Attackable Free-AI NPCs, Bio-Armor, Biotic Magic & AutoResearcher."
+    },
+    {
       "id": "test::modules::gamification::games::tests::test_blood_arcade_games",
       "path": "modules/gamification/games/tests/test_blood_arcade_games.py",
       "owner": "modules/gamification/games",
@@ -18809,6 +18835,19 @@
       "timeout_s": 180,
       "quarantine_reasons": [],
       "description": "Tests for game manager."
+    },
+    {
+      "id": "test::modules::gamification::games::tests::test_geoze_mud",
+      "path": "modules/gamification/games/tests/test_geoze_mud.py",
+      "owner": "modules/gamification/games",
+      "suite_class": "unit",
+      "shard_id": "modules-gamification-games-unit",
+      "capabilities": [],
+      "execution_type": "unit",
+      "collectable": true,
+      "timeout_s": 180,
+      "quarantine_reasons": [],
+      "description": "Offline unit, Blood WASM differential parity, persistence, and fail-closed entitlement tests for `!GEOZE`."
     },
     {
       "id": "test::modules::gamification::games::tests::test_mind_games_and_troll_voice",
